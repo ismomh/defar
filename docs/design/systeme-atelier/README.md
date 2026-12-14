@@ -45,6 +45,8 @@ Il est né de la direction « Atelier », retenue en décembre 2026. Les maquett
 | `removed` | supprimé, erreur bloquante |
 | `accent-ink` | élément touché par la proposition dans un diagramme, étape actuelle |
 
+**Champs de saisie.** Le contour d'un champ, d'une liste déroulante et d'une case est `field-border`, à 3:1 au moins sur `bg` et sur toutes les surfaces dans les deux thèmes (WCAG 1.4.11) ; `control-border`, plus pâle, reste celui des boutons secondaires et des cartes cliquables, dont le libellé porte le contraste.
+
 Le bouton noir `primary` est réservé aux actions de la barre du haut et aux confirmations dans une alerte ; le bouton `accent` à l'action principale d'une colonne.
 
 **Typographie.** Une seule famille, celle du système (`sans`) : SF Pro sur Mac, Inter ailleurs. Corps 13 px (`body`), intitulés de ligne à 500 (`body-strong`), titres de groupe à 11 px semi-gras (`label`). Les titres de page (`title-page`, 26 px) et d'objet (`title-item`, 19 px) resserrent l'interlettrage. `mono` seulement pour un identifiant technique montré dans « Détail technique ».
@@ -99,6 +101,10 @@ Les entrées ajoutées depuis au groupe « Modèle » prennent leur icône au re
 | Recherche | Champ de la barre du haut (touche « / ») qui cherche dans tout le modèle ; résultats groupés par sorte, six au plus par sorte avec « et N autres : les voir » (recherche restreinte à la sorte), parcourus aux flèches ; Entrée ouvre le premier résultat affiché. |
 | ListeGroupee | Colonne d'objet du groupe « Modèle » : éléments groupés par module, repliables avec leur nombre, filtre de la colonne, défilement dans son cadre. |
 | Arbre | Colonne d'objet de la vue « Structures » : une Liste groupée par racine, chaque structure sous son parent en retrait selon sa profondeur, la profondeur répétée en clair dans le détail. |
+| Champ | Une propriété d'un élément sur sa fiche (`wf-input`, `wf-select`, `wf-checkbox`) : libellé dans les mots de l'analyste, contour `field-border`, enregistré à la sortie, erreur sous le champ, filtre au-delà de vingt choix, en lecture pendant une conversation Proposer. |
+| FormulaireFiche | Création ou geste à plusieurs champs, ouvert dans la fiche (pas de fenêtre) : Champs en grille, l'action nommée par son effet en `primary`, « Annuler » ; contraintes par phrase guidée, codes tirés des libellés. |
+| MenuActions | Bouton « Actions » d'une fiche ou d'un membre, nommé par son sujet (« Actions sur « … » »), qui déplie ses gestes en vrais boutons ; un geste qui détruit en `removed`, finissant par « … ». |
+| Confirmation | Suppression ou renommage essayé à blanc puis confirmé dans la fiche (`role="alertdialog"`) : « Utilisé par » chiffré, anomalies laissées, ce qu'aucune surface ne corrige ; le verbe en `danger`, « Annuler », Échap. |
 
 ## Accessibilité
 
@@ -106,6 +112,8 @@ Les entrées ajoutées depuis au groupe « Modèle » prennent leur icône au re
 - Vrais `<button>` et `<a href>`. Un bouton à icône seule a un `aria-label`. Un segmenté expose `aria-pressed` (ou `role="tab"` et `aria-selected` quand il change de vue).
 - Les états ne reposent jamais sur la couleur seule : un mot ou un signe (+, ~) les accompagne.
 - Le repli du menu est un `aria-expanded` sur son bouton ; replié, chaque entrée garde son nom en `aria-label`.
+- Un champ a son libellé visible ; son erreur est liée par `aria-describedby`, avec `aria-invalid`. La ligne d'état d'une fiche est un `role="status"` : elle dit chaque enregistrement et chaque refus sans déplacer le focus.
+- Un menu d'actions est un `<details>` dont le bouton porte « Actions sur « … » » ; une confirmation est un `role="alertdialog"` qui prend le focus et le rend au menu.
 
 ## À éviter
 

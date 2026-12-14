@@ -2,14 +2,16 @@
 // décision 3 : une adresse par élément ; décision 11 : l'étiquette `when` mène à la fiche de sa règle). Sans entrée
 // au menu : on y vient par les liens (« Utilisé par », données visibles d'un rôle), la recherche et l'adresse
 // (#/modele/regles/<module>/<fonctionnalité>[/<règle>]). La colonne d'objet liste les fonctionnalités groupées par
-// module ; le détail montre la fiche d'une fonctionnalité (ses règles, ses écrans), celle d'une règle (usage,
-// objet, niveau, « Utilisé par »), ou le résumé d'un module.
+// module ; le détail montre la fiche d'une fonctionnalité (son cycle de vie, ou de quoi le créer ; ses règles, ses
+// écrans), celle d'une règle (usage, objet, niveau, « Utilisé par »), ou le résumé d'un module.
 import { echapper, pluriel } from './commun.js';
 import { route } from './etat.js';
 import {
-  blocUtilisePar, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens,
+  blocUtilisePar, cleFiche, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens,
   moduleIndex, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
+import { bandeauGarde, statutSaisie } from './saisie.js';
+import { surfaceCycleDeLaFonctionnalite } from './surfaces-cycles.js';
 import { moduleCourant } from './vue-objets.js';
 
 /** Usage d'une règle (rules.schema.json), dit à l'analyste. */
@@ -64,6 +66,8 @@ function ficheFonctionnalite(f) {
   return `<div class="studio-fiche" data-modele-fonctionnalite="${echapper(`${f.module}:${f.nom}`)}">
 ${enteteFiche(f.label, echapper(`fonctionnalité ${f.nom} · ${libelleModule(f.module)}${f.incomplet ? ` · ${f.incomplet}` : ''}`))}
 ${f.description ? `<p class="studio-phrase">${echapper(f.description)}</p>` : ''}
+${bandeauGarde()}${statutSaisie(cleFiche({ sorte: 'fonctionnalite', module: f.module, nom: f.nom }))}
+${surfaceCycleDeLaFonctionnalite(f)}
 <h3>${echapper(`Règles (${regles.length})`)}</h3>
 ${regles.length ? listeLiens(regles, 'data-regles-fonctionnalite') : '<p class="studio-petit">Cette fonctionnalité ne nomme aucune règle.</p>'}
 <h3>${echapper(`Écrans (${ecrans.length})`)}</h3>

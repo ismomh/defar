@@ -752,7 +752,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 3f63037c045d1a8b (197 éléments)
+== objets 3f285c4dbc390029 (232 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -945,6 +945,41 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        section [aria-label="Saisies du module « Accès aux locaux »" class="studio-surface" data-surface-module="acces"]
+         div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+         div [class="studio-actions"]
+          wf-button [data-action="panneau-ouvrir" data-panneau="creer-entite:acces"]
+           button [class="wf-btn wf-btn-ghost"]
+            svg [aria-hidden="true" class="wf-ico"]
+            span « Créer un objet géré »
+         h3 « Listes de valeurs »
+         ul [class="studio-liens" data-listes-module=""]
+          li
+           a [href="#/modele/objets/acces/listes/ZoneAcces"] « Zone d'accès »
+           span [class="studio-petit"] « 3 valeurs »
+          li
+           a [href="#/modele/objets/acces/listes/StatutDemandeAcces"] « Statut d'une demande d'accès »
+           span [class="studio-petit"] « 5 valeurs »
+          li
+           a [href="#/modele/objets/acces/listes/StatutDemandeMateriel"] « Statut d'une demande de matériel »
+           span [class="studio-petit"] « 4 valeurs »
+          li
+           a [href="#/modele/objets/acces/listes/StatutEquipement"] « Statut d'un équipement »
+           span [class="studio-petit"] « 2 valeurs »
+         h3 « Modules du catalogue »
+         div [class="studio-formulaire-champs" data-versions-catalogue=""]
+          wf-input [class="studio-champ" data-cle-champ="version:rh-socle" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"acces\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"rh-socle\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"] « Version de « rh-socle » (catalogue) »
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
+          wf-input [class="studio-champ" data-cle-champ="version:business-lifecycle" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"acces\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"business-lifecycle\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"] « Version de « business-lifecycle » (catalogue) »
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -1308,7 +1343,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 2b159659cb5a275c (252 éléments)
+== droits c5d75a3d9b679512 (258 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1491,6 +1526,12 @@ body [class="studio-app"]
          div
           h2 [data-titre-fiche=""] « Qui fait quoi »
           p [class="studio-petit"] « 6 rôles applicatifs en colonnes, fonctionnalités en lignes »
+        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+        div [class="studio-actions"]
+         wf-button [data-action="panneau-ouvrir" data-panneau="role-applicatif-nouveau"]
+          button [class="wf-btn wf-btn-ghost"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un rôle applicatif »
         p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
         div [class="studio-matrice"]
          div [class="studio-matrice-module" data-deplie="" data-matrice-module="acces"]
@@ -1696,7 +1737,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres d1f9eb649e981a44 (148 éléments)
+== parametres c6a924e28f8b6e9f (155 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1840,6 +1881,13 @@ body [class="studio-app"]
         ul [class="studio-liens" data-parametres-module=""]
          li
           a [href="#/modele/parametres/acces/delaiPrevenance"] « Délai de prévenance d'une demande d'accès »
+        section [aria-label="Saisies des paramètres du module" class="studio-surface" data-surface-parametres="acces"]
+         div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+         div [class="studio-actions"]
+          wf-button [data-action="panneau-ouvrir" data-panneau="parametre-nouveau:acces"]
+           button [class="wf-btn wf-btn-ghost"]
+            svg [aria-hidden="true" class="wf-ico"]
+            span « Ajouter un paramètre »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2856,7 +2904,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/acces/demander-acces/demande-list"] « Demandes d'accès »
             span [class="studio-petit"] « par lien vers l'écran · Accès aux locaux »
  noscript
-== propositions-en-attente e6e5649754f6a254 (139 éléments)
+== propositions-en-attente c740160b0a7baf2b (139 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2988,7 +3036,7 @@ body [class="studio-app"]
             td
              a [class="wf-row-link" href="#/propositions/p1"] « p1 »
             td « Ajouter une note à « Demande d'accès » »
-            td « studio »
+            td « Saisie dans le studio »
             td « JJ/MM/AAAA HH:MM »
             td
              wf-badge
@@ -2996,7 +3044,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 71c103e9cf4265dd (232 éléments)
+== revue 2d5f33b5466db103 (232 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3152,10 +3200,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après acceptation des lignes retenues »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-52-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-52-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-54-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-54-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-52-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-54-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3225,11 +3273,11 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-52-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-54-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert f23dca177a46de3f (178 éléments)
+== brouillon-ouvert 6f4fa4a353171ee2 (178 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3343,14 +3391,14 @@ body [class="studio-app"]
         section [aria-labelledby="studio-etapes" class="studio-section studio-etapes" data-etapes=""]
          h2 « Étapes »
           span [class="studio-petit" data-compte-etapes=""] « 1 active »
-         p [class="studio-petit"] « Chaque proposition acceptée dans le brouillon en est une étape. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables. »
+         p [class="studio-petit"] « Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables. »
          wf-timeline
           ol [class="wf-timeline"]
            li [class="is-current"]
             span [class="wf-timeline-dot"]
             div [class="wf-timeline-date"] « JJ/MM/AAAA HH:MM »
             div [class="wf-timeline-title"]
-             span [class=""] « Étape 1 · proposition (studio) »
+             span [class=""] « Étape 1 · proposition (Saisie dans le studio) »
               a [href="#/propositions/p1"] « p1 »
              wf-badge
               span [class="wf-badge wf-badge-info"] « état actuel »
@@ -3408,7 +3456,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 219e3b30b9fe9c0d (231 éléments)
+== relecture-brouillon 96c62ebe266ea26b (241 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3527,7 +3575,7 @@ body [class="studio-app"]
        div [class="studio-revue-corps"]
         div [class="studio-messages" role="status"]
         div [class="studio-sous-titre"] « Étapes (1) »
-        p [class="studio-petit studio-consigne"] « Chaque proposition acceptée dans le brouillon en est une étape, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble. »
+        p [class="studio-petit studio-consigne"] « Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble. »
         ol [class="studio-etapes-lecture" data-etapes-lecture=""]
          li [data-etape-lecture="1"] « · proposition · « Ajouter une note à « Demande d'accès » » · »
           strong « Étape 1 »
@@ -3536,16 +3584,26 @@ body [class="studio-app"]
           span [class="studio-petit"] « 1 changement »
         div [class="studio-sous-titre"] « Changements par rapport au projet (1) »
         p [class="studio-petit studio-consigne"] « La différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite. »
-        div [class="studio-ligne est-decidee" data-changement="0"]
-         div [class="studio-ligne-tete"]
-          span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
-          span [class="studio-sorte"] « Objets »
-         div [class="studio-ligne-detail"]
-          details [class="studio-technique"]
-           summary « Détail technique »
-           ul
-            li
-             code
+        div [data-difference-repliee=""]
+         details [class="studio-groupe-relecture" data-groupe-module="acces"]
+          summary
+           strong « Accès aux locaux »
+           span [class="studio-petit"] « 1 changement · 1 élément »
+          details [class="studio-groupe-relecture studio-groupe-element" data-groupe-element="acces|[\"entite\",\"\",\"DemandeAcces\"]"]
+           summary
+            span « Demande d'accès »
+            span [class="studio-petit"] « 1 changement »
+           div [data-changements-element="acces|[\"entite\",\"\",\"DemandeAcces\"]"]
+            div [class="studio-ligne est-decidee" data-changement="0"]
+             div [class="studio-ligne-tete"]
+              span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+              span [class="studio-sorte"] « Objets »
+             div [class="studio-ligne-detail"]
+              details [class="studio-technique"]
+               summary « Détail technique »
+               ul
+                li
+                 code
         p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA. »
        div [class="studio-pied" data-actions-relecture=""]
         span [class="studio-compte"] « 1 changement à publier »
@@ -3563,10 +3621,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-65-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-65-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-67-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-67-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-65-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-67-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3636,7 +3694,7 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-65-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-67-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

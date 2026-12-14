@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rapportTexte } from '../execution/scenarios.js';
+import { lireTexte, transaction } from '../ecriture.js';
 import { chargerCible, cibleDeReference, fichiersDeLIlot } from './cibles.js';
 import { jouerSur, preparer } from './jouer.js';
 
@@ -338,17 +339,24 @@ export async function implementer({ dossierProjet, catalogue = null, cible: nomC
 
         // 4. Le fichier rejoint le projet, avec sa provenance : toutes les tentatives, tours abandonnés compris.
         historique.push({ tour, essai, date: maintenant().toISOString(), issue: 'accepté' });
+        // Écriture commune (docs/conception-edition-directe.md, section 11) : sous le verrou du projet, le fichier, le
+        // retrait des anciens fichiers de l'îlot et provenance.json forment une seule intention. Les fichiers de
+        // implementations/ n'entrent ni dans la base d'un brouillon ni dans sa publication : un brouillon ouvert
+        // reste publiable, et sa publication ne les écrase pas.
         const destination = join(projet.modules.get(module).dossier, 'implementations', cible.ilots?.dossier ?? cible.nom, nomFichier);
-        mkdirSync(dirname(destination), { recursive: true });
-        for (const ancien of fichiersDeLIlot(projet, partie.element, cible).fichiers) rmSync(ancien);
-        cpSync(fichier, destination);
-        const registre = join(dirname(destination), 'provenance.json');
-        const provenance = existsSync(registre) ? JSON.parse(readFileSync(registre, 'utf8')) : {};
-        provenance[partie.element] = {
-          auteur: 'agent de code', commande: agent.trim().split(/\s+/)[0], date: maintenant().toISOString(),
-          essais: historique.length, tentatives: historique, empreinte: empreinte(readFileSync(destination)), relecture: null,
-        };
-        writeFileSync(registre, `${JSON.stringify(provenance, null, 2)}\n`);
+        const contenu = readFileSync(fichier);
+        transaction(dossierProjet, (tx) => {
+          for (const ancien of fichiersDeLIlot(projet, partie.element, cible).fichiers) if (resolve(ancien) !== resolve(destination)) tx.supprimer(ancien);
+          tx.ecrire(destination, contenu);
+          const registre = join(dirname(destination), 'provenance.json');
+          const texte = lireTexte(registre);
+          const provenance = texte === null ? {} : JSON.parse(texte);
+          provenance[partie.element] = {
+            auteur: 'agent de code', commande: agent.trim().split(/\s+/)[0], date: maintenant().toISOString(),
+            essais: historique.length, tentatives: historique, empreinte: empreinte(contenu), relecture: null,
+          };
+          tx.ecrireJson(registre, provenance);
+        }, { ecrivain: 'atelier' });
         resultat.fichier = relative(dossierProjet, destination);
         resultat.statut = 'écrite';
         resultat.motif = null;

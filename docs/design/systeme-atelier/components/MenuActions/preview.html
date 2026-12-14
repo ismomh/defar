@@ -1,0 +1,31 @@
+<!-- @dsCard group="Saisie" height=300 subtitle="Menu d'actions d'une fiche : bouton nommé par son sujet, gestes en boutons, destruction signalée" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--surface-detail);padding:20px 24px;border:1px solid var(--hairline);border-radius:var(--radius-xl);height:250px;box-sizing:border-box}
+    .t{display:flex;align-items:center;gap:12px}
+    h3{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em;flex:1}
+    details{position:relative}
+    summary{list-style:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--bg);cursor:pointer;font-weight:500}
+    summary::-webkit-details-marker{display:none}
+    summary:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    ul{position:absolute;right:0;top:38px;margin:0;padding:4px;list-style:none;min-width:220px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--radius-lg);box-shadow:var(--shadow-window)}
+    button{display:flex;width:100%;align-items:center;gap:8px;height:32px;padding:0 10px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+    button:hover{background:var(--surface-muted)}
+    .x{color:var(--removed)}
+    hr{border:0;border-top:1px solid var(--hairline);margin:4px 0}
+  </style>
+  <div class="t">
+    <h3>Zone demandée</h3>
+    <details open>
+      <summary aria-label="Actions sur « Zone demandée »">⋯ Actions</summary>
+      <ul aria-label="Actions sur « Zone demandée »">
+        <li><button type="button">+ Ajouter un attribut</button></li>
+        <li><button type="button">+ Ajouter une relation</button></li>
+        <li><button type="button">+ Ajouter une contrainte</button></li>
+        <li><button type="button">Renommer l'objet…</button></li>
+        <li><hr></li>
+        <li><button type="button" class="x">Supprimer l'objet…</button></li>
+      </ul>
+    </details>
+  </div>
+</div>

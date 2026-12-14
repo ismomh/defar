@@ -10,13 +10,15 @@ import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { ErreurEcriture, existe, transaction } from '../ecriture.js';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ouvrirSession } from '../assistant/outils.js';
+import { elementDeLaFiche, ouvrirSession, SaisieDepassee } from '../assistant/outils.js';
+import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
-import { empreinteDossier } from '../empreintes.js';
+import { empreinteDossier, empreinteElement } from '../empreintes.js';
 import { masquerProposition } from '../assistant/scenarios.js';
 import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
@@ -28,10 +30,11 @@ import { vuesMetier } from './vues.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
-import { elementDemande, ElementIntrouvable, ficheElement } from './fiches.js';
+import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
 import { verificationPartagee } from './verification.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele } from './index-modele.js';
-import { elementVise, indexDesUtilisations } from '../utilisations.js';
+import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
+import { sorteDeFichier } from '../references.js';
 import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
@@ -59,7 +62,84 @@ const fermerServeur = (s) => {
 };
 
 class ErreurHttp extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  /** `details` : champs ajoutés au corps de la réponse d'erreur (code, fiche à jour…). */
+  constructor(status, message, details = null) { super(message); this.status = status; this.details = details; }
+}
+
+// ---- Saisies directes (docs/conception-edition-directe.md, décisions 1, 2, 6, 7, 9, 12 et 16 ; sections 5, 10 et 13)
+
+/** Élément d'une saisie (celui de la fiche ouverte) : une sorte de fiche, une énumération ou le besoin ; 400 sinon. */
+const NOM_SAISIE = /^[A-Za-z0-9_-]{1,120}$/;
+function elementDeSaisie(e, quoi = 'l\'élément de la fiche ouverte') {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) throw new ErreurHttp(400, `saisie : ${quoi} est attendu ({ sorte, module, nom, … })`);
+  if (e.sorte === 'besoin') return { sorte: 'besoin', nom: 'besoin' };
+  if (e.sorte === 'enumeration') {
+    for (const cle of ['module', 'nom']) if (typeof e[cle] !== 'string' || !NOM_SAISIE.test(e[cle])) throw new ErreurHttp(400, `élément demandé : « ${cle} » manquant ou illisible`);
+    return { sorte: 'enumeration', module: e.module, nom: e.nom };
+  }
+  if (e.sorte === 'membre') {
+    for (const cle of ['module', 'entite', 'nom']) if (typeof e[cle] !== 'string' || !NOM_SAISIE.test(e[cle])) throw new ErreurHttp(400, `élément demandé : « ${cle} » manquant ou illisible`);
+    return { sorte: 'membre', module: e.module, entite: e.entite, nom: e.nom };
+  }
+  try { return elementDemande(e); } catch (x) {
+    if (x instanceof ElementInconnu) throw new ErreurHttp(400, x.message);
+    throw x;
+  }
+}
+
+/** Noms des sortes d'éléments qui en citent un autre (« Utilisé par 4 écrans et 2 règles »). */
+const NOMS_DES_SORTES = {
+  ecran: ['écran', 'écrans'], cycle: ['cycle de vie', 'cycles de vie'], regle: ['règle', 'règles'], role: ['rôle', 'rôles'],
+  roleApplicatif: ['rôle applicatif', 'rôles applicatifs'], entite: ['entité', 'entités'], automatisme: ['automatisme', 'automatismes'],
+  abonnement: ['abonnement', 'abonnements'], evenement: ['événement', 'événements'], notification: ['notification', 'notifications'],
+  parametre: ['paramètre', 'paramètres'], fonctionnalite: ['fonctionnalité', 'fonctionnalités'], module: ['module', 'modules'],
+  application: ['réglage de l\'application', 'réglages de l\'application'], exigence: ['exigence', 'exigences'], hypothese: ['hypothèse', 'hypothèses'],
+  scenario: ['scénario', 'scénarios'], donnees: ['jeu de données', 'jeux de données'], jeuEssai: ['jeu d\'essai', 'jeux d\'essai'],
+  provenance: ['fichier de provenance', 'fichiers de provenance'],
+};
+const enListeEt = (v) => (v.length <= 1 ? v.join('') : `${v.slice(0, -1).join(', ')} et ${v.at(-1)}`);
+const nombreDe = (n, [un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`;
+
+/** « Utilisé par » d'un élément, compté par sorte : { total, parSorte: [{ sorte, nombre }], texte }. */
+function utilisePar(lignes) {
+  const parSorte = new Map();
+  for (const l of lignes) parSorte.set(l.source.sorte, (parSorte.get(l.source.sorte) ?? 0) + 1);
+  const ordre = Object.keys(NOMS_DES_SORTES);
+  const tri = [...parSorte].sort(([a], [b]) => ((ordre.indexOf(a) + 1 || 99) - (ordre.indexOf(b) + 1 || 99)));
+  return {
+    total: lignes.length,
+    parSorte: tri.map(([sorte, nombre]) => ({ sorte, nombre })),
+    texte: lignes.length ? `Utilisé par ${enListeEt(tri.map(([sorte, n]) => nombreDe(n, NOMS_DES_SORTES[sorte] ?? ['élément', 'éléments'])))}` : 'Utilisé par aucun élément',
+  };
+}
+
+/**
+ * Anomalies qu'aucune surface de saisie ne saura corriger (décision 6) : celles du jeu d'essai, des scénarios, des
+ * jeux de données, des événements, des notifications, des abonnements et de la provenance (section 18), comptées
+ * par ce qu'il faudra corriger (un persona, un scénario…) ; { groupes: [{ genre, nombre }], texte } ou null.
+ */
+const HORS_SURFACES = {
+  persona: ['persona du jeu d\'essai', 'personas du jeu d\'essai'], trial: ['jeu d\'essai', 'jeux d\'essai'],
+  scenarios: ['scénario', 'scénarios'], data: ['jeu de données', 'jeux de données'], events: ['événement', 'événements'],
+  notifications: ['notification', 'notifications', 'f'], subscriptions: ['abonnement', 'abonnements'], provenance: ['fichier de provenance', 'fichiers de provenance'],
+};
+function horsSurfaces(anomalies) {
+  const groupes = new Map();
+  for (const a of anomalies) {
+    const { sorte } = sorteDeFichier(a.fichier ?? '');
+    if (!sorte || !HORS_SURFACES[sorte]) continue;
+    const seg = segmentsDuPointeur(a.chemin);
+    const genre = sorte === 'trial' && seg[0] === 'personas' && seg[1] ? 'persona' : sorte;
+    const id = genre === 'persona' ? seg[1] : sorte === 'scenarios' && seg[0] === 'scenarios' ? `${a.fichier}|${seg[1]}` : `${a.fichier}|${sorte === 'trial' ? '' : seg[0] ?? ''}|${sorte === 'trial' ? '' : seg[1] ?? ''}`;
+    if (!groupes.has(genre)) groupes.set(genre, new Set());
+    groupes.get(genre).add(id);
+  }
+  if (!groupes.size) return null;
+  const liste = [...groupes].map(([genre, ids]) => ({ genre, nombre: ids.size }));
+  const total = liste.reduce((n, g) => n + g.nombre, 0);
+  const feminin = liste.every((g) => HORS_SURFACES[g.genre][2] === 'f');
+  const accord = `${total > 1 ? 'devront' : 'devra'} être corrigé${feminin ? 'e' : ''}${total > 1 ? 's' : ''}`;
+  return { groupes: liste, texte: `${enListeEt(liste.map((g) => nombreDe(g.nombre, HORS_SURFACES[g.genre])))} ${accord} par l'assistant` };
 }
 
 /** Dossier d'une copie locale de wf (contient wf.js et wf.css, à la racine ou dans lib/), ou null. */
@@ -142,9 +222,11 @@ function resumerPourLaPage(espace, session, analyse, empreinte) {
   const app = espace.fichiers.get('app.json') ?? {};
   const exigences = espace.fichiers.get('requirements.json');
   const brouillon = session.brouillon();
+  // Annuler et refaire de l'étape « Saisies directes » en cours (sans les lignes du journal).
+  const saisies = brouillon ? (({ etape, annuler, refaire }) => ({ etape, annuler, refaire }))(session.journalDesSaisies({ empreinte })) : null;
   return {
     cible: session.cible(),
-    brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions, etapes: (brouillon.etapes ?? []).filter((e) => e.statut !== 'annulée').length } : null,
+    brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom, ouvert: brouillon.ouvert, propositions: brouillon.propositions, etapes: (brouillon.etapes ?? []).filter((e) => e.statut !== 'annulée').length, saisies } : null,
     // Besoin (requirements.json) : compteurs du menu et de la vue d'ensemble ; null sans besoin décrit.
     besoin: exigences ? {
       exigences: (exigences.requirements ?? []).length,
@@ -315,8 +397,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
 
   /** Index « où est utilisé » de l'état courant, gardé par empreinte de l'espace. */
   let utilisations = null; // { empreinte, index }
-  function utilisationsDe(espace, empreinte) {
-    if (utilisations?.empreinte !== empreinte) utilisations = { empreinte, index: indexDesUtilisations(espace) };
+  function utilisationsDe(espace, empreinte, { avant = null, fichiers = null } = {}) {
+    if (utilisations?.empreinte !== empreinte) {
+      // Après une écriture de saisie (décision 16) : l'index de l'état d'avant est mis à jour par les fichiers écrits.
+      const precedent = avant && fichiers && utilisations?.empreinte === avant ? utilisations.index : null;
+      utilisations = { empreinte, index: indexDesUtilisations(espace, { precedent, changes: fichiers }) };
+    }
     return utilisations.index;
   }
 
@@ -343,11 +429,34 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     };
   }
 
-  /** GET /api/modele/index : index du modèle actuel (éléments par module, empreintes courtes). */
-  async function indexCourant() {
+  /**
+   * GET /api/modele/index[?modules=a,b] : index du modèle actuel (éléments par module, empreintes courtes). Avec
+   * `modules`, l'index partiel de ces seuls modules (`partiel: true`), avec l'empreinte de l'espace, les rôles
+   * applicatifs et les entités du catalogue : la page qui vient de saisir ne relit que le module touché (décision 16
+   * du chantier 13) et le recoud à l'index qu'elle garde.
+   */
+  async function indexCourant(req) {
     const { espace, analyse: a } = etatCourant();
     const brouillon = session.brouillon();
-    return indexDuModele(espace, { cible: brouillon ? 'brouillon' : 'projet', brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom } : null, elements: (await a).elements });
+    const index = indexDuModele(espace, { cible: brouillon ? 'brouillon' : 'projet', brouillon: brouillon ? { id: brouillon.id, nom: brouillon.nom } : null, elements: (await a).elements });
+    const demandes = new URL(req?.url ?? '/', 'http://127.0.0.1').searchParams.get('modules');
+    if (demandes === null) return index;
+    const voulus = new Set(demandes.split(',').map((x) => x.trim()).filter(Boolean));
+    return { ...index, partiel: true, modules: index.modules.filter((m) => voulus.has(m.nom)), ordre: index.modules.map((m) => m.nom) };
+  }
+
+  /**
+   * Modules que touchent des fichiers écrits (chemins relatifs) : { modules, global } ; `global` quand un fichier hors
+   * d'un module change (app.json : rôles applicatifs, modules déclarés), la page relit alors l'index entier.
+   */
+  function modulesTouches(fichiers = []) {
+    const modules = new Set();
+    let global = false;
+    for (const f of fichiers) {
+      const m = /^modules\/([^/]+)\//.exec(f)?.[1];
+      if (m) modules.add(m); else global = true;
+    }
+    return { modules: [...modules].sort(), global };
   }
 
   /**
@@ -465,22 +574,20 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   const DOSSIER_REVUES = join(session.dossier, '.defar', 'revues');
   const NOM_REVUE = /^(?:p\d+|brouillon)-[0-9TZ-]+\.html$/;
 
-  /** Écrit une page de revue sous .defar/revues/, sans jamais écraser une page déjà là (horodatage suivant). */
-  async function ecrireRevue(nommer, produire) {
-    await mkdir(DOSSIER_REVUES, { recursive: true });
-    let date = new Date().toISOString();
-    for (let essai = 0; ; essai += 1) {
+  /**
+   * Écrit une page de revue sous .defar/revues/, sans jamais écraser une page déjà là (horodatage suivant), puis
+   * `noter({ date, fichier })` (registre ou fiche du brouillon) : une section d'écriture, une seule intention.
+   */
+  function ecrireRevue(nommer, produire, noter) {
+    return session.section(() => transaction(session.dossier, (tx) => {
+      let date = new Date().toISOString();
+      // Deux demandes dans la même milliseconde : l'horodatage suivant.
+      while (existe(join(DOSSIER_REVUES, nommer(date)))) date = new Date(Date.parse(date) + 1).toISOString();
       const nom = nommer(date);
       const html = produire(date);
-      try {
-        await writeFile(join(DOSSIER_REVUES, nom), html, { flag: 'wx' });
-        return { date, nom, html };
-      } catch (e) {
-        if (e.code !== 'EEXIST' || essai > 20) throw e;
-        // Deux demandes dans la même milliseconde : l'horodatage suivant.
-        date = new Date(Date.parse(date) + 1).toISOString();
-      }
-    }
+      tx.ecrire(join(DOSSIER_REVUES, nom), html);
+      return { date, nom, html, note: noter({ date, fichier: nom }) };
+    }));
   }
 
   /** Personas demandés en plus pour une page de revue : dix identifiants au plus. */
@@ -505,8 +612,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       apercu = { indisponible: `le modèle après la proposition ne peut pas être exécuté (${e.message})` };
     }
     const app = espace.fichiers.get('app.json') ?? {};
-    const { date, nom, html } = await ecrireRevue((d) => nomFichierRevue(id, d), (d) => pageDeRevue({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, proposition, vues, apercu, date: d }));
-    const revue = await session.demanderRevue(id, { date, fichier: nom });
+    const { nom, html, note: revue } = await ecrireRevue((d) => nomFichierRevue(id, d), (d) => pageDeRevue({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, proposition, vues, apercu, date: d }), (demande) => session.noterDemandeDeRevue(id, demande));
     return { status: 201, corps: { fichier: nom, chemin: `.defar/revues/${nom}`, taille: Buffer.byteLength(html), revue, proposition: session.proposition(id) } };
   }
 
@@ -593,8 +699,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       apercu = { indisponible: `le brouillon ne peut pas être exécuté (${e.message})` };
     }
     const app = copie.fichiers.get('app.json') ?? {};
-    const { date, nom, html } = await ecrireRevue(nomFichierRevueBrouillon, (d) => pageDeRevueBrouillon({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, relecture, vues, apercu, date: d }));
-    const ouvert = noterRevueBrouillon(session.dossier, { date, fichier: nom });
+    const { date, nom, html, note: ouvert } = await ecrireRevue(nomFichierRevueBrouillon, (d) => pageDeRevueBrouillon({ app: { label: app.label ?? app.name ?? null, nom: app.name ?? null }, relecture, vues, apercu, date: d }), (demande) => noterRevueBrouillon(session.dossier, { ...demande, ecrivain: 'studio' }));
     return { status: 201, corps: { fichier: nom, chemin: `.defar/revues/${nom}`, taille: Buffer.byteLength(html), revue: { date, fichier: nom }, brouillon: ouvert } };
   }
 
@@ -617,15 +722,147 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const op = action === 'confirmer'
       ? { op: 'confirmerHypothese', identifiant, pourquoi: motif || 'confirmée par l\'analyste' }
       : { op: 'rejeterHypothese', identifiant, ...(motif ? { motif } : {}), pourquoi: motif || 'rejetée par l\'analyste' };
-    const p = await session.proposer({ demande: `${action === 'confirmer' ? 'Confirmer' : 'Rejeter'} l'hypothèse ${identifiant} : « ${h.text} »`, perimetre: [{ application: true }], operations: [op] }, { source: 'analyste' });
-    const r = await session.accepter(p.id, null);
-    return { proposition: p.id, ...r };
+    // Proposer et accepter dans une seule section d'écriture (file de la session, verrou du projet) : aucune autre
+    // écriture ne s'intercale entre les deux (conception-edition-directe.md, section 11).
+    return session.section(async ({ proposer, accepter }) => {
+      const p = await proposer({ demande: `${action === 'confirmer' ? 'Confirmer' : 'Rejeter'} l'hypothèse ${identifiant} : « ${h.text} »`, perimetre: [{ application: true }], operations: [op] }, { source: 'analyste' });
+      const r = await accepter(p.id, null);
+      return { proposition: p.id, ...r };
+    });
   }
 
   /** Changements hors étapes du brouillon ouvert, en résumés : null s'il n'y en a pas ; résumés null : non détaillés. */
   function horsEtapesResumes(fiche) {
     const ecart = ecartHorsEtapes(session.dossier, fiche, { catalogue });
     return ecart ? { etape: ecart.etape, changements: ecart.changements ? ecart.changements.map((c) => c.resume) : null } : null;
+  }
+
+  // ---- Saisies directes (POST /api/saisies, /api/saisies/annuler, /api/saisies/refaire ; GET /api/saisies)
+
+  /**
+   * Garde des saisies (décision 9, section 13) : pendant une conversation de l'assistant en mode Proposer (ou qui
+   * démarre), 409 ; en mode Discuter, la saisie reste permise. Revérifiée dans la file des décisions.
+   */
+  const gardeSaisie = () => {
+    if (conversations.modeEnCours() === 'proposer') throw new ErreurHttp(409, 'L\'assistant prépare des changements : vos saisies reprendront à la fin', { code: 'conversation-en-cours' });
+  };
+
+  /** Anomalies avec leur lieu et l'élément qu'elles désignent, comme celles de l'analyse. */
+  function anomaliesSituees(espace, anomalies) {
+    const lire = lecteurEspace(espace);
+    return anomalies.map(({ gravite, code, fichier, chemin, message }) => {
+      const element = elementVise(espace, fichier, chemin);
+      return { gravite, code, fichier, chemin, message, lieu: decrireLieu(fichier, chemin, lire), ...(element ? { element } : {}) };
+    });
+  }
+
+  /** Fiche d'un élément sur un état (celle de son entité pour un membre), ou null (sorte sans fiche, élément disparu). */
+  async function ficheDe(espace, element, empreinte) {
+    const demande = element.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
+    if (!SORTES_FICHE.includes(demande.sorte)) return null;
+    const modele = ['cycle', 'transition', 'regle'].includes(demande.sorte) ? await modeleResolu(espace, catalogue) : null;
+    try {
+      return ficheElement(espace, demande, { index: utilisationsDe(espace, empreinte), modele });
+    } catch (e) {
+      if (e instanceof ElementIntrouvable) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * L'état écrit par une saisie devient l'état analysé (l'analyse le reprend de la vérification partagée, déjà faite) :
+   * GET /api/projet ne le revalide pas. Rend l'analyse.
+   */
+  function analyseDe(espace, empreinte) {
+    const cle = JSON.stringify([empreinte, empreinteCatalogue(catalogue)]);
+    if (analyse?.cle !== cle) {
+      analyses += 1;
+      const resultat = analyser(espace);
+      analyse = { cle, resultat };
+      resultat.catch(() => { if (analyse?.resultat === resultat) analyse = null; });
+    }
+    return analyse.resultat;
+  }
+
+  /** Réponse commune d'une écriture de saisie (saisie, annulation, reprise) : fiche à jour, compteurs, anomalies. */
+  async function bilanDeSaisie(r, element) {
+    const a = await analyseDe(r.apres, r.empreinte);
+    utilisationsDe(r.apres, r.empreinte, { avant: r.empreinteAvant, fichiers: r.fichiers });
+    veille.noterEcriture(r.ecriture);
+    return {
+      ecrit: true,
+      ecriture: r.ecriture,
+      empreinte: r.empreinte,
+      element,
+      fiche: element ? await ficheDe(r.apres, element, r.empreinte) : null,
+      // L'empreinte de la fiche (celle de l'entité pour un membre) : la même que fiche.empreinteElement.
+      empreinteElement: element ? empreinteElement(r.apres, elementDeLaFiche(element)) : null,
+      validation: { valide: a.valide, erreurs: a.anomalies.filter((x) => x.gravite === 'erreur').length, avertissements: a.anomalies.filter((x) => x.gravite !== 'erreur').length },
+      compteurs: a.compteurs,
+      introduites: anomaliesSituees(r.apres, r.introduites),
+      corrigees: anomaliesSituees(r.avant, r.corrigees),
+      brouillon: r.brouillon,
+      etape: r.etape,
+      ligne: r.ligne,
+      pile: r.pile,
+      touches: modulesTouches(r.fichiers),
+      // L'état réduit du projet (celui de GET /api/projet) : la page se redessine depuis la réponse (décision 16).
+      projet: resumerPourLaPage(r.apres, session, a, r.empreinte),
+    };
+  }
+
+  /**
+   * POST /api/saisies { operation, element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5).
+   * L'élément est celui de la fiche ouverte, gardé par son empreinte (sinon 409 avec la fiche à jour). Avec `aBlanc`
+   * (confirmation d'une suppression, décision 6), rien n'est écrit : la réponse chiffre « Utilisé par » de `cible`
+   * (l'élément supprimé ; par défaut celui de la fiche) et nomme les anomalies hors des surfaces.
+   */
+  async function saisir(corps) {
+    const element = elementDeSaisie(corps.element);
+    const cible = corps.cible === undefined || corps.cible === null ? element : elementDeSaisie(corps.cible, 'l\'élément visé');
+    const attendue = corps.empreinteElement ?? null;
+    if (attendue !== null && typeof attendue !== 'string') throw new ErreurHttp(400, 'saisie : l\'empreinte de l\'élément (empreinteElement de la fiche) doit être un texte');
+    const aBlanc = corps.aBlanc === true;
+    if (!aBlanc) gardeSaisie();
+    let r;
+    try {
+      r = await session.saisir({ operation: corps.operation, element, empreinteElement: attendue, aBlanc, cible: aBlanc ? cible : null }, { garde: aBlanc ? null : gardeSaisie, verifier: verificationPartagee });
+    } catch (e) {
+      if (!(e instanceof SaisieDepassee)) throw e;
+      const fiche = await ficheDe(e.espace, element, empreinteEspace(e.espace));
+      throw new ErreurHttp(409, e.message, { code: e.code, fiche, empreinteElement: empreinteElement(e.espace, elementDeLaFiche(element)) });
+    }
+    if (r.sansEffet) return { ecrit: false, sansEffet: true, element, libelle: r.libelle, resumes: [], message: 'rien ne change : la saisie n\'a pas été enregistrée' };
+    if (r.aBlanc) {
+      const index = utilisationsDe(r.avant, empreinteEspace(r.avant));
+      const hors = horsSurfaces(r.introduites);
+      return {
+        ecrit: false,
+        aBlanc: true,
+        element,
+        cible,
+        libelle: r.libelle,
+        resumes: r.resumes,
+        valide: r.valide,
+        utilisePar: utilisePar(index.pour(cible, { membres: true })),
+        introduites: anomaliesSituees(r.apres, r.introduites),
+        corrigees: anomaliesSituees(r.avant, r.corrigees),
+        horsSurfaces: hors,
+      };
+    }
+    return { libelle: r.libelle, resumes: r.resumes, ...(await bilanDeSaisie(r, element)) };
+  }
+
+  /**
+   * POST /api/saisies/annuler et /refaire { numero } : la dernière saisie de l'étape en cours (section 10), si c'est
+   * encore celle que montre le bouton (`numero`) ; sinon 409 pile-changee avec la pile à jour, rien n'est écrit.
+   */
+  async function defaire(sens, corps) {
+    if (!Number.isInteger(corps?.numero)) throw new ErreurHttp(400, `${sens === 'annuler' ? 'annuler' : 'refaire'} : le numéro de la saisie que montre le bouton est attendu (numero)`, { code: 'numero-attendu' });
+    gardeSaisie();
+    const options = { garde: gardeSaisie, verifier: verificationPartagee, numero: corps.numero };
+    const r = sens === 'annuler' ? await session.annulerSaisie(options) : await session.refaireSaisie(options);
+    return { sens, ...(await bilanDeSaisie(r, r.ligne.element ?? null)) };
   }
 
   /** Lignes retenues passées dans l'adresse (?indices=0,2 ; vide : aucune) ; null si absentes (toutes). */
@@ -650,7 +887,18 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       return { status: 201, corps: session.proposition(p.id) };
     }
     let m = /^\/api\/propositions\/(p\d+)$/.exec(chemin);
-    if (methode === 'GET' && m) return session.proposition(m[1]);
+    if (methode === 'GET' && m) {
+      // Ouverture de la revue (conception-edition-directe.md, section 12) : une proposition en attente dont la base
+      // n'est plus l'état courant est rejouée ; mêmes résumés, sa base est mise à jour, sinon elle est périmée.
+      await session.rejouer(m[1]).catch((e) => { if (!(e instanceof ErreurEcriture)) throw e; });
+      return session.proposition(m[1]);
+    }
+    m = /^\/api\/propositions\/(p\d+)\/recalculer$/.exec(chemin);
+    if (methode === 'POST' && m) {
+      await lireCorps(req);
+      const recalcul = await session.recalculer(m[1]);
+      return { recalcul, proposition: session.proposition(m[1]) };
+    }
     m = /^\/api\/propositions\/(p\d+)\/vues$/.exec(chemin);
     if (methode === 'GET' && m) return vuesDe(m[1], indicesDe(req));
     m = /^\/api\/propositions\/(p\d+)\/apercu$/.exec(chemin);
@@ -675,12 +923,18 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       // Les vues métier sont figées avant l'écriture : après, l'état « avant » n'existe plus.
       const indices = corps.indices ?? null;
       const vues = session.proposition(m[1]).statut === 'en attente' && (indices === null || Array.isArray(indices)) ? await vuesDe(m[1], indices) : null;
-      const resultat = await session.accepter(m[1], indices, { brouillon: corps.brouillon === true });
-      if (vues && !vues.indisponible) session.noter(m[1], { vues });
+      // Version relue : l'état sur lequel la revue montrée a été calculée ; sans elle, la base enregistrée.
+      const resultat = await session.accepter(m[1], indices, { brouillon: corps.brouillon === true, version: typeof corps.version === 'string' ? corps.version : null });
+      if (vues && !vues.indisponible) await session.section(() => session.noter(m[1], { vues }));
       return { ...resultat, proposition: session.proposition(m[1]) };
     }
+    // ---- Saisies directes de l'analyste
+    if (methode === 'POST' && chemin === '/api/saisies') return saisir(await lireCorps(req));
+    m = /^\/api\/saisies\/(annuler|refaire)$/.exec(chemin);
+    if (methode === 'POST' && m) return defaire(m[1], await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/saisies') return session.journalDesSaisies();
     // ---- Modèle actuel (groupe « Modèle » du menu)
-    if (methode === 'GET' && chemin === '/api/modele/index') return indexCourant();
+    if (methode === 'GET' && chemin === '/api/modele/index') return indexCourant(req);
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
@@ -716,6 +970,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         changements: fiche ? changementsDuBrouillon(session.dossier, { catalogue }).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) : [],
         // Changements faits à la main dans la copie depuis la dernière étape : signalés (décision 10).
         horsEtapes: fiche ? horsEtapesResumes(fiche) : null,
+        // Journal des saisies directes : lignes, étape « Saisies directes » en cours, annuler et refaire.
+        saisies: fiche ? session.journalDesSaisies() : null,
         validation: validation ? { valide: validation.valide, erreurs: validation.anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: validation.anomalies.filter((a) => a.gravite !== 'erreur').length } : null,
         historique: historiqueBrouillons(session.dossier),
       };
@@ -840,8 +1096,10 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       }
       throw new ErreurHttp(404, 'introuvable');
     } catch (e) {
-      if (e instanceof ErreurHttp) return envoyer(res, e.status, { erreur: e.message, ...(e.anomalies ? { anomalies: e.anomalies } : {}) });
-      if (e instanceof ErreurEdition) return envoyer(res, 400, { erreur: e.message, indice: e.indice ?? null });
+      if (e instanceof ErreurHttp) return envoyer(res, e.status, { erreur: e.message, ...(e.anomalies ? { anomalies: e.anomalies } : {}), ...(e.details ?? {}) });
+      if (e instanceof RefusSaisie) return envoyer(res, 409, { erreur: e.message, code: e.code, ...(e.pile ? { pile: e.pile } : {}) });
+      if (e instanceof ErreurEcriture) return envoyer(res, 409, { erreur: e.message, code: e.code ?? null });
+      if (e instanceof ErreurEdition) return envoyer(res, 400, { erreur: e.message, indice: e.indice ?? null, ...(e.code ? { code: e.code } : {}), ...(e.champ ? { champ: e.champ } : {}) });
       if (e?.name === 'ProjetInvalide') return envoyer(res, 409, { erreur: e.message, anomalies: e.anomalies });
       return envoyer(res, 500, { erreur: e.message });
     }

@@ -53,7 +53,7 @@ export const consigneSysteme = (mode = 'proposer') => (mode === 'discuter' ? CON
  * et questions), pour qu'il puisse répondre aux questions de l'IA par une nouvelle demande, et suivie de
  * l'élément du modèle qu'elle vise s'il y en a un.
  */
-export function messageAnalyste({ demande, suite = null, brouillon = null, element = null, mode = 'proposer' }) {
+export function messageAnalyste({ demande, suite = null, brouillon = null, element = null, mode = 'proposer', saisies = null }) {
   const parties = [];
   if (suite) {
     // La conversation précédente a pu être dans l'autre mode (passer de Discuter à Proposer est permis).
@@ -65,6 +65,9 @@ export function messageAnalyste({ demande, suite = null, brouillon = null, eleme
   }
   if (brouillon && mode !== 'discuter') parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : vos propositions se préparent sur lui.\n`);
   if (brouillon && mode === 'discuter') parties.push(`Un brouillon est ouvert (« ${brouillon.nom} ») : le projet que vous lisez est ce brouillon.\n`);
+  // Journal des saisies directes de l'analyste depuis la conversation précédente (conception-edition-directe.md,
+  // décision 9 et section 13) : joint par le studio, pour tous les moteurs, sans outil à appeler.
+  if (typeof saisies === 'string' && saisies) parties.push(`${saisies}\n`);
   if (mode === 'discuter') parties.push('Mode Discuter : répondez sans rien proposer ni modifier.');
   else if (suite?.mode === 'discuter') parties.push('Mode Proposer : l\'analyste vous demande maintenant de préparer les propositions.');
   parties.push(`${mode === 'discuter' ? 'Question' : 'Demande'} de l'analyste : ${demande}`);

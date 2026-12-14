@@ -16,8 +16,11 @@ import { rendusEcrans } from './vues-ecrans.js';
 import { matriceDesRolesApplicatifs, vuesDroits } from './vues-droits.js';
 import { adresseDe } from './adresses.js';
 import { ElementInconnu } from './modele.js';
+import { capaciteActive } from '../capacites.js';
 
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle'];
+// `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
+// sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication']);
@@ -172,7 +175,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
 
   if (sorte === 'droitsApplication') {
     // Matrice transverse des rôles applicatifs (décision 8, forme 8a) : sans élément choisi, la vue « Droits ».
-    return { ...entete('Qui fait quoi : rôles applicatifs', { nom: 'application' }), ...matriceDesRolesApplicatifs(espace) };
+    return { ...entete('Qui fait quoi : rôles applicatifs', { nom: 'application' }), ...matriceDesRolesApplicatifs(espace), rolesDisponibles: rolesDisponibles(espace, []) };
   }
   if (sorte !== 'roleApplicatif' && !local) {
     // Élément d'un module du catalogue : seule une entité a une fiche, lue dans le catalogue, en lecture.
@@ -205,6 +208,10 @@ function calculerFiche(espace, element, { index, modele = null }) {
         dependances: (d.dependsOn ?? []).map((x) => ({ module: x.module, version: x.version ?? null })),
         exports: d.exports ?? {},
         fonctionnalites: (d.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
+        // Listes de valeurs du module (fiche « enumeration », chantier 13), et contraintes de version des modules du
+        // catalogue que le projet déclare (app.json) : la surface du module les modifie (modifierVersionCatalogue).
+        enumerations: listesDuModule(espace, module),
+        versionsCatalogue: (lire('app.json')?.modules?.catalog ?? []).filter((c) => typeof c?.name === 'string').map((c) => ({ module: c.name, version: c.version ?? null, dependance: (d.dependsOn ?? []).some((x) => x?.module === c.name) })),
         // Résumé du module dans la vue « Automatismes » (sans élément choisi) : la phrase de chaque traitement
         // planifié ou service externe, et les réactions aux événements des cycles de vie du module.
         ...automatismesDuModule(espace, module),
@@ -220,6 +227,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ecrans: ecrans.map((e) => ({ nom: e, label: lire(`modules/${module}/features/${nom}/screens/${e}.json`)?.title ?? e })),
         // Ses règles nommées (rules.json), chacune avec son usage : la vue « Fonctionnalités et règles » les liste.
         regles: Object.entries(lire(`modules/${module}/features/${nom}/rules.json`)?.rules ?? {}).map(([r, d]) => ({ nom: r, label: d?.label ?? r, usage: d?.usage ?? null })),
+        // Saisie (chantier 13, étape 7, section 6) : son cycle de vie, ou, s'il n'en a pas, les attributs de type liste
+        // des objets du module qui peuvent en porter l'état (création du cycle depuis la fonctionnalité).
+        ...cycleDeLaFonctionnalite(espace, module, nom),
         utilisePar: utilisePar(),
       };
     }
@@ -239,6 +249,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
         cycles,
         acces: accesALEntite(espace, module, nom),
         ...cloisonnementDe(espace, module, nom),
+        // Surfaces de saisie (chantier 13, étape 6, section 6) : la définition telle qu'elle est écrite, d'où les
+        // formulaires tirent leurs valeurs (jamais montrée telle quelle), et les listes de valeurs du module.
+        definition: contenu,
+        // Les valeurs des seules listes que prennent ses attributs (choix de la valeur par défaut).
+        listes: listesDuModule(espace, module).map(({ nom: n, label: l }) => ({
+          nom: n, label: l,
+          ...(Object.values(contenu?.attributes ?? {}).some((a) => a?.type === 'enum' && a.enum === n) ? { valeurs: valeursDeLaListe(espace.fichiers.get(`modules/${module}/domain.json`)?.enums?.[n]) } : {}),
+        })),
         utilisePar: sansRelationsEntrantes(utilisePar({ membres: true }), entrantes),
       };
     }
@@ -253,7 +271,10 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // (chaque ligne nomme les transitions citées, par leur libellé).
         const libelleTransition = new Map(reste.transitions.map((t) => [t.id, t.label ?? t.id]));
         const lignes = utilisePar({ transitions: true }).map((l) => (l.transitions ? { ...l, transitions: l.transitions.map((id) => ({ nom: id, label: libelleTransition.get(id) ?? id })) } : l));
-        return { ...entete(label), ...reste, transitions: reste.transitions.map(sansMarques), utilisePar: lignes };
+        // Surfaces de saisie (chantier 13, étape 7, section 6) : la définition telle qu'elle est écrite (jamais montrée
+        // telle quelle), les champs de l'objet (champs exigés), les rôles et les règles nommées du module (conditions,
+        // approbateurs) ; les choix des formulaires s'en tirent.
+        return { ...entete(label), ...reste, transitions: reste.transitions.map(sansMarques), ...choixDuCycle(espace, module, contenu), utilisePar: lignes };
       }
       const t = w.transitions.find((x) => x.id === nom);
       return { ...entete(t.label, { cycleLabel: w.label }), ...sansMarques(t), utilisePar: utilisePar() };
@@ -285,6 +306,10 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...(contenu.scope !== undefined ? { portee: texteCourtPortee(contenu.scope, lc) } : {}),
         ...(contenu.for !== undefined ? { reserve: texteCourtCondition(contenu.for, libellesDesStructures(espace)), reserveStructure: String(contenu.for?.structure) } : {}),
         ...(contenu.settings && Object.keys(contenu.settings).length ? { parametres: Object.keys(contenu.settings).map((p) => ({ nom: p, label: L.parametre(module, p) })) } : {}),
+        // Surfaces de saisie (chantier 13, étape 7) : la définition du rôle, et les choix de ses formulaires
+        // (fonctionnalités, paramètres, objets et leurs champs, règles de filtre du module, organisation).
+        definition: contenu,
+        ...choixDesDroits(espace, module),
         utilisePar: utilisePar(),
       };
     }
@@ -314,13 +339,29 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Sa colonne de la matrice transverse : les fonctionnalités auxquelles il donne accès, par module, avec les
         // rôles de module qui les donnent.
         fonctionnalites: colonneDuRoleApplicatif(espace, nom),
+        // Surfaces de saisie (chantier 13, étape 7) : la définition, et les rôles de module qu'il peut réunir.
+        definition: contenu,
+        rolesDisponibles: rolesDisponibles(espace, contenu.includes),
         utilisePar: [],
       };
     }
     case 'droits': {
       const [d] = vuesDroits(espace, espace, { tout: true, filtre: (m) => m === module });
       if (!d) introuvable(`le module « ${module} » n'a pas de rôles`);
-      return { ...entete(d.label, { nom: module }), fonctionnalites: d.fonctionnalites, entites: d.entites };
+      // Surfaces de saisie (chantier 13, étape 7) : chaque ligne porte la portée écrite et les paramètres du rôle.
+      const defs = contenu?.roles ?? {};
+      const lignes = d.fonctionnalites.lignes.map((l) => ({ ...l, ...(defs[l.role]?.scope !== undefined ? { scope: defs[l.role].scope } : {}), ...(Object.keys(defs[l.role]?.settings ?? {}).length ? { reglages: Object.keys(defs[l.role].settings) } : {}) }));
+      // Les droits écrits de chaque rôle sur chaque objet (définition des rôles) : la surface d'un accès en part.
+      // Surfaces de saisie (chantier 13, étape 7) : la matrice ne porte que ce que ses cases montrent (portée et
+      // paramètres de chaque ligne, paramètres du module, organisation si elle est activée) ; l'accès d'un rôle à un
+      // objet se saisit sur la fiche du rôle, que la page lit quand la surface s'ouvre (taille de la fiche, cible
+      // de 22 Ko de la section 4 du chantier 14).
+      const org = organisationPourSaisie(espace);
+      return {
+        ...entete(d.label, { nom: module }), fonctionnalites: { ...d.fonctionnalites, lignes }, entites: d.entites, saisissable: Boolean(contenu),
+        parametresModule: parametresDuModule(lecteurEspace(espace), module),
+        organisation: org?.active ? org : null,
+      };
     }
     case 'automatisme': {
       const fichier = `modules/${module}/features/${fonctionnalite}/${nom}.json`;
@@ -337,6 +378,11 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(unit ? { unite: unit } : {}), ...(valeurs ? { valeurs } : {}),
         modifiablePar: roles,
         lectures: lecturesDuParametre(espace, module, nom).length,
+        // Surfaces de saisie (chantier 13, étape 7) : la définition, les rôles du module (droit de le modifier) et,
+        // pour une liste, ses valeurs (valeur par défaut).
+        definition: contenu,
+        rolesModule: Object.entries(lire(`modules/${module}/roles.json`)?.roles ?? {}).map(([r, d]) => ({ nom: r, label: d?.label ?? r })),
+        ...(typeof valeurs === 'string' ? { valeursListe: valeursDeLaListe(lire(`modules/${module}/domain.json`)?.enums?.[valeurs]) } : {}),
         utilisePar: utilisePar(),
       };
     }
@@ -355,6 +401,18 @@ function calculerFiche(espace, element, { index, modele = null }) {
         utilisePar: utilisePar(),
       };
     }
+    case 'enumeration': {
+      const longue = contenu && typeof contenu === 'object' && !Array.isArray(contenu);
+      const valeurs = valeursDeLaListe(contenu);
+      return {
+        ...entete(longue && typeof contenu.label === 'string' ? contenu.label : nom),
+        description: longue ? contenu.description ?? null : null,
+        // Forme courte (liste de codes) : modifier un libellé la réécrit en forme longue (écart de l'étape 4).
+        forme: longue ? 'longue' : 'courte',
+        valeurs,
+        utilisePar: utilisationsDeLaListe(espace, module, nom),
+      };
+    }
     default:
       return introuvable(`sorte d'élément inconnue : ${sorte}`);
   }
@@ -368,6 +426,53 @@ function automatismesDuModule(espace, module) {
     ...(elements.length ? { automatismes: elements.map(({ fonctionnalite, nom, label, typeLabel, phrase }) => ({ fonctionnalite, nom, label, typeLabel, phrase })) } : {}),
     ...(r.length ? { reactions: r.map(({ fonctionnalite, id, label, phrase }) => ({ fonctionnalite, id, label, phrase })) } : {}),
   };
+}
+
+/** Listes de valeurs (énumérations) d'un module local : [{ nom, label, valeurs (nombre) }]. */
+/** Valeurs d'une liste de valeurs, forme courte (codes) ou longue : [{ code, label }]. */
+function valeursDeLaListe(d) {
+  return Array.isArray(d) ? d.map((c) => ({ code: String(c), label: String(c) })) : (d?.values ?? []).map((v) => ({ code: v?.code, label: v?.label ?? v?.code }));
+}
+
+function listesDuModule(espace, module) {
+  return Object.entries(espace.fichiers.get(`modules/${module}/domain.json`)?.enums ?? {}).map(([n, d]) => ({
+    nom: n,
+    label: d && !Array.isArray(d) && typeof d.label === 'string' ? d.label : n,
+    valeurs: Array.isArray(d) ? d.length : (d?.values ?? []).length,
+  }));
+}
+
+/**
+ * « Utilisé par » d'une liste de valeurs : les objets dont un attribut la prend pour type, les paramètres qui la
+ * prennent pour valeurs, et les cycles de vie dont l'attribut d'état est l'un de ces attributs (l'index « où est
+ * utilisé » ne suit pas les listes : leur nom ne se renomme pas). Même forme que les autres lignes, avec la cause
+ * `liste` (attribut) ou `liste-parametre`, et les attributs qui la portent.
+ */
+function utilisationsDeLaListe(espace, module, nom) {
+  const L = libelles(lecteurEspace(espace));
+  const lignes = [];
+  for (const m of espace.fichiers.get('app.json')?.modules?.local ?? []) {
+    const vise = m === module ? nom : `${module}:${nom}`;
+    const attributsParEntite = new Map();
+    for (const [e, def] of Object.entries(espace.fichiers.get(`modules/${m}/domain.json`)?.entities ?? {})) {
+      const attributs = Object.entries(def?.attributes ?? {}).filter(([, a]) => a?.enum === vise).map(([a, d]) => ({ nom: a, label: d?.label ?? libelleParDefaut(a) }));
+      if (attributs.length) {
+        attributsParEntite.set(e, attributs.map((a) => a.nom));
+        lignes.push({ sorte: 'entite', module: m, nom: e, label: L.entite(m, e), causes: ['liste'], attributs });
+      }
+    }
+    for (const [f, d] of espace.fichiers) {
+      if (!f.startsWith(`modules/${m}/features/`) || d?.type !== 'workflow') continue;
+      const ent = resoudre(String(d.entity ?? ''), m);
+      if (ent.module !== m || !(attributsParEntite.get(ent.nom) ?? []).includes(d.stateField)) continue;
+      const [, , , fct, x] = f.split('/');
+      lignes.push({ sorte: 'cycle', module: m, fonctionnalite: fct, nom: x.slice(0, -5), label: d.label ?? fct, causes: ['etats'] });
+    }
+    for (const [p, d] of Object.entries(espace.fichiers.get(`modules/${m}/settings.json`)?.settings ?? {})) {
+      if (d?.enum === vise) lignes.push({ sorte: 'parametre', module: m, nom: p, label: d?.label ?? p, causes: ['liste-parametre'] });
+    }
+  }
+  return lignes;
 }
 
 /** Une ligne d'une vue de l'état seul : sans les marques de changement, toujours vides. */
@@ -445,4 +550,99 @@ function cloisonnementDe(espace, module, nom) {
       roles,
     },
   };
+}
+
+// ---- Choix des surfaces de saisie (chantier 13, étape 7 ; docs/conception-edition-directe.md, section 6) ---------
+
+/** Règles nommées d'un module local : [{ nom, label, usage, entite? }]. */
+function reglesDuModule(espace, module) {
+  const lire = lecteurEspace(espace);
+  return (lire(`modules/${module}/module.json`)?.features ?? []).flatMap((f) => Object.entries(lire(`modules/${module}/features/${f}/rules.json`)?.rules ?? {})
+    .map(([nom, d]) => ({ nom, label: d?.label ?? nom, usage: d?.usage ?? null, ...(typeof d?.entity === 'string' ? { entite: d.entity } : {}) })));
+}
+
+/** Rôles d'un module local : [{ nom, label }]. */
+const rolesDuModule = (espace, module) => Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
+
+/** Champs de la fiche d'un cycle : membres de son objet, rôles et règles du module. */
+function choixDuCycle(espace, module, w) {
+  const ent = typeof w?.entity === 'string' ? resoudre(w.entity, module) : null;
+  const def = ent ? lecteurAvecCatalogue(espace)(`modules/${ent.module}/domain.json`)?.entities?.[ent.nom] : null;
+  return {
+    definition: w,
+    membres: [...Object.entries(def?.attributes ?? {}), ...Object.entries(def?.relations ?? {})].map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom) })),
+    rolesModule: rolesDuModule(espace, module),
+    reglesModule: reglesDuModule(espace, module).filter((r) => r.usage === 'condition' || r.usage === 'approver'),
+  };
+}
+
+/**
+ * Cycle de vie d'une fonctionnalité : { cycle: { nom, label } } s'il existe ; sinon les attributs de type liste des
+ * objets du module, avec leurs états, d'où un cycle se crée : { attributsEtat: [{ entite, entiteLabel, attribut,
+ * label, etats }] }.
+ */
+function cycleDeLaFonctionnalite(espace, module, nom) {
+  const dossier = `modules/${module}/features/${nom}/`;
+  const w = [...espace.fichiers].find(([f, d]) => f.startsWith(dossier) && !f.slice(dossier.length).includes('/') && d?.type === 'workflow');
+  if (w) return { cycle: { nom: w[0].slice(dossier.length, -5), label: w[1].label ?? nom } };
+  const domaine = espace.fichiers.get(`modules/${module}/domain.json`);
+  const attributsEtat = Object.entries(domaine?.entities ?? {}).flatMap(([e, d]) => Object.entries(d?.attributes ?? {})
+    .filter(([, a]) => a?.type === 'enum' && typeof a.enum === 'string' && !a.enum.includes(':') && domaine.enums?.[a.enum])
+    .map(([a, x]) => ({ entite: e, entiteLabel: d?.label?.singular ?? e, attribut: a, label: x.label ?? libelleParDefaut(a), etats: valeursDeLaListe(domaine.enums[x.enum]).map((v) => v.code) })));
+  return { attributsEtat };
+}
+
+/**
+ * Organisation du projet pour les choix d'une portée et d'une condition de rattachement : { active (capacité
+ * organization), niveaux: [{ code, label }], structures: [{ cle, libelle }] }, ou null si aucun module ne déclare
+ * d'organisation.
+ */
+function organisationPourSaisie(espace) {
+  const lc = lecteurAvecCatalogue(espace);
+  const org = organisationDuProjet(lc);
+  if (!org) return null;
+  const app = espace.fichiers.get('app.json') ?? {};
+  // Sans la capacité, portée et condition ne se saisissent pas : la fiche le dit, sans les listes.
+  if (!capaciteActive(app, 'organization')) return { active: false };
+  const active = true;
+  const ent = lc(`modules/${org.module}/domain.json`)?.entities?.[org.bloc.entity];
+  const liste = ent?.attributes?.[org.bloc.level]?.enum;
+  const valeurs = typeof liste === 'string' ? valeursDeLaListe(lc(`modules/${org.module}/domain.json`)?.enums?.[liste]) : [];
+  const structures = [...libellesDesStructures(espace)].map(([cle, libelle]) => ({ cle, libelle }));
+  return { active, niveaux: valeurs.map((v) => ({ code: v.code, label: v.label })), structures };
+}
+
+const parametresDuModule = (lire, module) => Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
+
+/** Choix des surfaces des droits d'un module : fonctionnalités, paramètres, objets et leurs champs, filtres, organisation. */
+function choixDesDroits(espace, module) {
+  const lire = lecteurEspace(espace);
+  const L = libelles(lire);
+  const domaine = lire(`modules/${module}/domain.json`);
+  return {
+    fonctionnalitesModule: (lire(`modules/${module}/module.json`)?.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
+    parametresModule: parametresDuModule(lire, module),
+    entitesModule: Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({
+      nom, label: d?.label?.singular ?? nom,
+      membres: [...Object.entries(d?.attributes ?? {}), ...Object.entries(d?.relations ?? {})].map(([m, x]) => ({ nom: m, label: x?.label ?? libelleParDefaut(m) })),
+    })),
+    reglesFiltre: reglesDuModule(espace, module).filter((r) => r.usage === 'filter'),
+    organisation: organisationPourSaisie(espace),
+  };
+}
+
+/**
+ * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux du catalogue qu'il réunit
+ * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), catalogue? }].
+ */
+function rolesDisponibles(espace, inclus = []) {
+  const lc = lecteurAvecCatalogue(espace);
+  const L = libelles(lc);
+  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}` })));
+  const vus = new Set(locaux.map((r) => r.cle));
+  const autres = (inclus ?? []).filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
+    const r = resoudre(x, null);
+    return { module: r.module, moduleLabel: r.module, nom: r.nom, label: L.role(r.module, r.nom), cle: x, catalogue: true };
+  });
+  return [...locaux, ...autres];
 }

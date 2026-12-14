@@ -352,6 +352,88 @@ function phrasesRoleCloisonne(lire, nom, libelle, a, b, emettre) {
 }
 
 /** Comparateurs par sorte de fichier. */
+// ---------------------------------------------------------------- entité : comportements et contraintes (docs/conception-edition-directe.md, section 8)
+
+const COMPORTEMENTS = {
+  audit: ['journal des modifications', true], softDelete: ['suppression logique', true],
+  optimisticLock: ['verrou optimiste', true], history: ['historique des versions', false],
+};
+
+/** Comportements d'une entité changés, un par un : « suppression logique : oui (par défaut) → non ». */
+function phrasesComportements(avant = {}, apres = {}) {
+  const v = (x, defaut) => (x === undefined ? `${defaut ? 'oui' : 'non'} (par défaut)` : x ? 'oui' : 'non');
+  return [...new Set([...Object.keys(avant ?? {}), ...Object.keys(apres ?? {})])].filter((c) => !egal(avant?.[c], apres?.[c])).map((c) => {
+    const [nom, defaut] = COMPORTEMENTS[c] ?? [`comportement ${guillemets(c)}`, false];
+    return `${nom} : ${v(avant?.[c], defaut)} → ${v(apres?.[c], defaut)}`;
+  });
+}
+
+const PROPRIETES_CONTRAINTE = {
+  rule: ['sorte de contrainte', 'f'], field: ['attribut', 'm'], than: ['attribut de comparaison', 'm'], value: ['valeur de comparaison', 'f'],
+  min: ['minimum', 'm'], max: ['maximum', 'm'], when: ['condition', 'f'], fields: ['attributs', 'mp'], expr: ['expression', 'f'],
+  message: ['message', 'm'], description: ['description', 'f'],
+};
+
+/** Contrainte en clair : « « Fin » après « Début » », « « Commentaire » obligatoire si « Statut » est « Rejetée » ». */
+export function decrireContrainte(L, module, entite, c) {
+  const m = (n) => guillemets(L.membre(module, entite, n));
+  const val = (x) => (typeof x === 'boolean' ? (x ? 'oui' : 'non') : valeurSimple(x) ?? 'une valeur calculée');
+  const borne = c.than !== undefined ? m(c.than) : val(c.value);
+  const condition = (w) => {
+    const op = typeNoeud(w);
+    if (op !== '==' && op !== '!=') return null;
+    const [g, d] = Array.isArray(w[op]) ? w[op] : [];
+    if (typeof g?.var !== 'string' || (d !== null && typeof d === 'object')) return null;
+    const lu = typeof d === 'string' ? guillemets(L.valeur(module, entite, g.var, d)) : val(d);
+    return `${m(g.var)} ${op === '==' ? 'est' : 'n\'est pas'} ${lu}`;
+  };
+  switch (c?.rule) {
+    case 'after': return `${m(c.field)} après ${borne}`;
+    case 'before': return `${m(c.field)} avant ${borne}`;
+    case 'greaterThan': return `${m(c.field)} supérieur à ${borne}`;
+    case 'lessThan': return `${m(c.field)} inférieur à ${borne}`;
+    case 'between': return `${m(c.field)} entre ${val(c.min)} et ${val(c.max)}`;
+    case 'requiredIf': {
+      const si = condition(c.when);
+      return `${m(c.field)} obligatoire ${si ? `si ${si}` : 'sous condition'}`;
+    }
+    case 'unique': return `combinaison unique de ${enumerer((c.fields ?? []).map((n) => L.membre(module, entite, n)))}`;
+    case 'expr': return c.description ? guillemets(c.description) : c.message ? `en expression (${guillemets(c.message)})` : 'en expression';
+    default: return guillemets(c?.message ?? String(c?.rule));
+  }
+}
+
+/** Contraintes d'une entité ajoutées, retirées ou modifiées (listes alignées) : une phrase chacune. */
+function phrasesContraintes(L, module, entite, avant = [], apres = []) {
+  const [a, b] = [Array.isArray(avant) ? avant : [], Array.isArray(apres) ? apres : []];
+  if (egal(a, b)) return [];
+  const ops = aligner(a, b).filter((o) => o.op !== 'egal');
+  const phrases = ops.map((o) => {
+    if (o.op === 'ajout') return `contrainte ${decrireContrainte(L, module, entite, b[o.j])} ajoutée`;
+    if (o.op === 'suppression') return `contrainte ${decrireContrainte(L, module, entite, a[o.i])} retirée`;
+    const lisible = (k, v) => (['field', 'than'].includes(k) ? L.membre(module, entite, v) : k === 'fields' && Array.isArray(v) ? v.map((x) => L.membre(module, entite, x)) : v);
+    return `contrainte ${decrireContrainte(L, module, entite, a[o.i])} modifiée (${phrasesProprietes(PROPRIETES_CONTRAINTE, a[o.i], b[o.j], { lisible }).join(', ')})`;
+  });
+  // Mêmes contraintes dans un autre ordre.
+  if (!phrases.length) phrases.push('ordre des contraintes modifié');
+  return phrases;
+}
+
+const SORTES_CITEES = {
+  entities: ["l'entité", (L, m, n) => L.entite(m, n)], enums: ["l'énumération", (L, m, n) => n], rules: ['la règle', (L, m, n) => L.regle(m, n)],
+  roles: ['le rôle', (L, m, n) => L.role(m, n)], screens: ["l'écran", (L, m, n) => n], events: ["l'événement", (L, m, n) => L.evenement(m, n)],
+  features: ['la fonctionnalité', (L, m, n) => L.fonctionnalite(m, n)], subscriptions: ["l'abonnement", (L, m, n) => n],
+  api: ["le point d'entrée", (L, m, n) => n], settings: ['le paramètre applicatif', (L, m, n) => L.parametre(m, n)],
+};
+
+/** Élément cité par une exigence (« module:entities.Nom ») en clair : « l'entité « Réservation » (reservations) ». */
+function elementEnClair(L, ref) {
+  const [, m, sorte, n] = /^([^:]+):([a-z]+)\.(.+)$/.exec(String(ref)) ?? [];
+  const def = SORTES_CITEES[sorte];
+  if (!def) return guillemets(ref);
+  return `${def[0]} ${guillemets(def[1](L, m, n) ?? n)} (${m})`;
+}
+
 const COMPARATEURS = {
   // Besoin et traçabilité : exigences et hypothèses, comparées par identifiant.
   requirements(L, module, fichier, avant, apres, sortie) {
@@ -365,10 +447,20 @@ const COMPARATEURS = {
       modification: (id, a, b) => {
         const quoi = [];
         if (!egal(a.text, b.text)) quoi.push('texte');
-        if (!egal(a.realizedBy, b.realizedBy)) quoi.push('éléments qui la réalisent');
+        if (!egal(a.realizedBy, b.realizedBy)) {
+          // Liens nommés (opérations lierExigence, delierExigence) ; les scénarios restent anonymes plus bas
+          // (un scénario tenu à l'écart ne doit pas se lire dans un résumé montré à l'assistant).
+          const [ra, rb] = [a.realizedBy ?? [], b.realizedBy ?? []];
+          const plus = rb.filter((r) => !ra.includes(r));
+          const moins = ra.filter((r) => !rb.includes(r));
+          const et = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs.at(-1)}`);
+          quoi.push(...[plus.length && `réalisée désormais par ${et(plus.map((r) => elementEnClair(L, r)))}`,
+            moins.length && `plus réalisée par ${et(moins.map((r) => elementEnClair(L, r)))}`].filter(Boolean));
+          if (!plus.length && !moins.length) quoi.push('ordre des éléments qui la réalisent');
+        }
         if (!egal(a.verifiedBy, b.verifiedBy)) quoi.push('scénarios qui la vérifient');
         if (!egal(a.note, b.note)) quoi.push('note');
-        sortie({ bloc, fichier, nature: 'modification', chemin: `/requirements/${indiceDe(apres.requirements, id)}`, resume: `Exigence ${id} modifiée (${enumerer(quoi)}).`, technique: technique(a, b, 'requirements', id) });
+        sortie({ bloc, fichier, nature: 'modification', chemin: `/requirements/${indiceDe(apres.requirements, id)}`, resume: `Exigence ${id} modifiée (${quoi.join(' ; ')}).`, technique: technique(a, b, 'requirements', id) });
       },
     });
     parCle(ex(avant.assumptions), ex(apres.assumptions), {
@@ -419,7 +511,10 @@ const COMPARATEURS = {
           },
         });
         phrasesCloisonnement(lireCat, module, nom, libelle, a, b, emettre);
-        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, sansCloisonnement(a), sansCloisonnement(b), { ignorer: ['attributes', 'relations', 'label'] });
+        const proprietes = phrasesProprietes(PROPRIETES_ENTITE, sansCloisonnement(a), sansCloisonnement(b), { ignorer: ['attributes', 'relations', 'label', 'behaviors', 'constraints'] });
+        // Comportements un par un, et contraintes une par une (opérations modifierEntite, ajouterContrainte…).
+        proprietes.push(...phrasesComportements(sansCloisonnement(a).behaviors, sansCloisonnement(b).behaviors));
+        proprietes.push(...phrasesContraintes(L, module, nom, a.constraints, b.constraints));
         if (!egal(a.label, b.label)) {
           const [sa, sb, pa, pb] = [a.label?.singular, b.label?.singular, a.label?.plural, b.label?.plural];
           if (sa !== sb) proprietes.unshift(phrasePropriete(COMMUNES, 'label', sa, sb));
@@ -436,7 +531,8 @@ const COMPARATEURS = {
       ajout: (nom, d) => emettre({ nature: 'ajout', chemin: pointeur('enums', nom), resume: `Ajout de la liste ${guillemets(libelleListe(nom, d))}.` }),
       suppression: (nom, d) => emettre({ nature: 'suppression', chemin: pointeur('enums', nom), resume: `Suppression de la liste ${guillemets(libelleListe(nom, d))}.` }),
       modification: (nom, a, b) => {
-        const valeurs = (d) => (Array.isArray(d) ? d.map((code) => ({ code })) : d?.values ?? []);
+        // Forme courte : chaque code est son propre libellé (une forme courte réécrite en longue ne change que ce qui change).
+        const valeurs = (d) => (Array.isArray(d) ? d.map((code) => ({ code, label: code })) : d?.values ?? []);
         const [va, vb] = [valeurs(a), valeurs(b)];
         const libelleValeur = (v) => guillemets(v.label ?? v.code);
         const phrases = [];
@@ -1095,6 +1191,27 @@ function phrasesManifeste(avant, apres) {
     }
   }
   for (const nom of ga.keys()) if (!gb.has(nom)) phrases.push(`groupe du menu ${guillemets(nom)} retiré`);
+  // Rôles applicatifs (opérations modifierRoleApplication, supprimerRoleApplication) : un par un.
+  const roleEnClair = (r) => {
+    const [m, n] = String(r).split(':');
+    return n === undefined ? r : `${n} (${m})`;
+  };
+  parCle(objet(avant.roles), objet(apres.roles), {
+    ajout: (nom, r) => phrases.push(`rôle applicatif ${guillemets(r?.label ?? nom)} ajouté${(r?.includes ?? []).length ? ` (inclut ${enumerer((r.includes ?? []).map(roleEnClair))})` : ''}`),
+    suppression: (nom, r) => phrases.push(`rôle applicatif ${guillemets(r?.label ?? nom)} retiré`),
+    modification: (nom, x, y) => {
+      const detail = [];
+      if (!egal(x?.label, y?.label)) detail.push(phrasePropriete(COMMUNES, 'label', x?.label, y?.label));
+      if (!egal(x?.description, y?.description)) detail.push(phrasePropriete(COMMUNES, 'description', x?.description, y?.description));
+      const [ia, ib] = [x?.includes ?? [], y?.includes ?? []];
+      const plus = ib.filter((r) => !ia.includes(r));
+      const moins = ia.filter((r) => !ib.includes(r));
+      if (plus.length) detail.push(`inclut désormais ${enumerer(plus.map(roleEnClair))}`);
+      if (moins.length) detail.push(`n'inclut plus ${enumerer(moins.map(roleEnClair))}`);
+      if (!detail.length) detail.push('ordre des rôles inclus modifié');
+      phrases.push(`rôle applicatif ${guillemets(y?.label ?? nom)} modifié (${detail.join(', ')})`);
+    },
+  });
   if (!egal(avant.auth, apres.auth)) {
     const a = apres.auth;
     if (!a) phrases.push('authentification retirée');
@@ -1104,6 +1221,46 @@ function phrasesManifeste(avant, apres) {
     }
   }
   return phrases;
+}
+
+const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+/**
+ * Versions des modules du catalogue changées (opération modifierVersionCatalogue) : une phrase par module ;
+ * rend aussi les déclarations « après » ramenées aux versions d'avant, pour que « modules modifiés » ne se
+ * dise que s'il reste autre chose.
+ */
+function versionsDuCatalogue(modulesAvant, modulesApres) {
+  const [ca, cb] = [modulesAvant?.catalog, modulesApres?.catalog];
+  if (!Array.isArray(ca) || !Array.isArray(cb)) return { phrases: [], apres: modulesApres };
+  const avantPar = new Map(ca.map((c) => [c?.name, c]));
+  const phrases = [];
+  const catalog = cb.map((c) => {
+    const a = avantPar.get(c?.name);
+    if (!a || a.version === c?.version) return c;
+    phrases.push(`version du module du catalogue ${guillemets(c.name)} : ${a.version === undefined ? 'non précisée' : guillemets(a.version)} → ${c.version === undefined ? 'non précisée' : guillemets(c.version)}`);
+    return { ...c, version: a.version };
+  });
+  return { phrases, apres: phrases.length ? { ...modulesApres, catalog } : modulesApres };
+}
+
+/** Même chose pour les dépendances d'un descripteur de module (dependsOn) : version changée, le reste à part. */
+function versionsDesDependances(avant, apres) {
+  const [da, db] = [avant?.dependsOn, apres?.dependsOn];
+  if (!Array.isArray(da) || !Array.isArray(db)) return { phrases: [], apres };
+  const avantPar = new Map(da.map((d) => [d?.module, d]));
+  const phrases = [];
+  const dependsOn = db.map((d) => {
+    const a = avantPar.get(d?.module);
+    if (!a || a.version === d?.version || !egal({ ...a, version: null }, { ...d, version: null })) return d;
+    phrases.push(`version de la dépendance ${guillemets(d.module)} : ${a.version === undefined ? 'non précisée' : guillemets(a.version)} → ${d.version === undefined ? 'non précisée' : guillemets(d.version)}`);
+    // Même ordre des clés que la déclaration : seule la version est ramenée à celle d'avant.
+    const ramenee = { ...d };
+    if (a.version === undefined) delete ramenee.version;
+    else ramenee.version = a.version;
+    return ramenee;
+  });
+  return { phrases, apres: phrases.length ? { ...apres, dependsOn } : apres };
 }
 
 const NIVEAUX_CAPACITE = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };
@@ -1226,14 +1383,18 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules'] : sorte === 'module' ? ['organization'] : [];
+  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules', 'roles'] : sorte === 'module' ? ['organization'] : [];
   // Manifeste : les capacités activées ou désactivées sont dites à part (avec leurs détails) ; « modules
   // modifiés » ne se dit que s'il reste autre chose que leurs déclarations.
   const capacites = sorte === 'app' && objets(avant) && objets(apres) ? capacitesDuManifeste(avant, apres, ctx.espace?.catalogue ?? null) : null;
+  // Versions des modules du catalogue (manifeste) et des dépendances (descripteur) : dites une à une.
+  const versions = capacites ? versionsDuCatalogue(capacites.modules.avant, capacites.modules.apres) : { phrases: [], apres: null };
+  const dependances = sorte === 'module' && objets(avant) && objets(apres) ? versionsDesDependances(avant, apres) : { phrases: [], apres };
   const phrases = objets(avant) && objets(apres)
     ? [...(sorte === 'app' ? phrasesManifeste(avant, apres) : []), ...(sorte === 'module' ? phrasesOrganisation(L, module, avant, apres) : []), ...(capacites?.phrases ?? []),
-      ...(capacites ? phrasesProprietes(PROPRIETES_DIVERSES, { modules: capacites.modules.avant }, { modules: capacites.modules.apres }) : []),
-      ...phrasesProprietes(PROPRIETES_DIVERSES, avant, apres, { ignorer })]
+      ...versions.phrases, ...dependances.phrases,
+      ...(capacites ? phrasesProprietes(PROPRIETES_DIVERSES, { modules: capacites.modules.avant }, { modules: versions.apres }) : []),
+      ...phrasesProprietes(PROPRIETES_DIVERSES, avant, dependances.apres, { ignorer })]
     : [pluriel(diff.length, 'changement')];
   const details = [...(enPlus.details ?? []), ...(capacites?.details ?? [])];
   sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Modification ${deNom}${deuxPoints(phrases)}.`, technique: diff, ...(details.length ? { details } : {}) });

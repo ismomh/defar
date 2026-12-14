@@ -67,8 +67,10 @@ Le lookup n'est qu'une aide au rendu dans wf : il ne fait pas partie de l'écran
 
 1. le module est celui dont les écrans portent tous les identifiants de l'application (sinon `--module`) ;
 2. pour chaque écran wf, l'écran `screens/<id>.json` du module est retrouvé ; un titre ou un contenu différent (comparaison JSON sans tenir compte de l'ordre des clés) donne une opération `remplacer` de [`src/edition.js`](edition.md) sur `/title` ou `/content` ;
-3. les opérations passent par `proposer` : le projet est validé avant et après ; si elles introduisent une erreur, rien n'est écrit et les anomalies sont affichées ;
-4. sinon les fichiers modifiés sont réécrits (`ecrireEspace` : seuls les écrans changés, indentation de 2 espaces) et les changements sont résumés.
+3. les opérations passent par `proposer` : l'état est validé avant et après ; si elles introduisent une erreur, rien n'est écrit et les anomalies sont affichées (toujours, brouillon ouvert ou non : l'erreur naît de la mise en page, que seul l'éditeur corrige) ;
+4. sinon l'import écrit dans le **brouillon** ([`conception-edition-directe.md`](conception-edition-directe.md), décision 5), ouvert d'office s'il n'y en a pas, jamais directement dans le projet : une session sous le verrou d'écriture du projet (`.defar/ecriture.verrou`, section 11) enregistre une proposition de source « ecrans-wf » (« Éditeur de wireframes ») et l'accepte aussitôt, ce qui fait une étape du brouillon ; seuls les écrans changés sont réécrits (indentation de 2 espaces) et les changements sont résumés. L'analyste relit et publie le brouillon dans le studio.
+
+L'export lit le brouillon ouvert, s'il y en a un : c'est l'état sur lequel l'import écrira (réexporter puis importer ne fait rien).
 
 Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `description`, `$schema` de l'écran. Les changements de menu (`label`, `icon`, `group`, `menu`), de `crumbs`, de `theme` ou de `lookup` sont **ignorés avec un avertissement** : ils se décident dans le modèle (`feature.json`, `domain.json`). Un écran absent de l'application wf n'est pas supprimé (avertissement) ; un écran nouveau est refusé : il se crée d'abord dans defar (fonctionnalité, template, entité), puis se dessine dans wf.
 
@@ -76,7 +78,7 @@ Ce qui ne vient pas de wf n'est jamais touché : `id`, `template`, `entity`, `de
 
 ## Tests
 
-`tests/ecrans-wf.test.js` : contenu exporté identique aux fichiers, lookup, alignement du vocabulaire sur le validateur, aller-retour sans perte, import d'une modification (seul le fichier de l'écran change, projet valide), import refusé (projet rendu invalide, rien d'écrit), écran inconnu et changements de menu. Si un clone de wf est présent (`../wf`, ou `DEFAR_WF`), les applications exportées des deux exemples passent `validateApp` de wf (`scripts/extensions.mjs`) et `generateApp` ne donne aucun avertissement ; le test est ignoré sinon.
+`tests/ecrans-wf.test.js` : contenu exporté identique aux fichiers, lookup, alignement du vocabulaire sur le validateur, aller-retour sans perte, import d'une modification (dans le brouillon ouvert d'office, une étape de l'éditeur de wireframes, seul le fichier de l'écran change, copie valide), import refusé (état rendu invalide, rien d'écrit, brouillon ouvert ou non), écran inconnu et changements de menu. Si un clone de wf est présent (`../wf`, ou `DEFAR_WF`), les applications exportées des deux exemples passent `validateApp` de wf (`scripts/extensions.mjs`) et `generateApp` ne donne aucun avertissement ; le test est ignoré sinon.
 
 ## Limites
 

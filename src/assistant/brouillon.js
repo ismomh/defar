@@ -12,12 +12,14 @@
 //
 // Traces : <projet>/.defar/brouillon/brouillon.json pour le brouillon ouvert, puis
 // <projet>/.defar/brouillons/<id>.json une fois publié ou abandonné (format defar-brouillon/1).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espace.js';
+import { clonerEspace, ecrireEspace, estImplementation, ouvrirEspace, validerEspace } from '../espace.js';
+import { copierSansCaches, existe, lireTexte, transaction, transactionAsync } from '../ecriture.js';
 import { comparer } from '../comparaison.js';
 import { ErreurEdition } from '../edition.js';
 import { empreinteEspace } from './propositions.js';
+import { annulerSaisiesDesEtapes, archiverJournal, cloreEtapeDeSaisies } from './saisies.js';
 
 export const FORMAT_BROUILLON = 'defar-brouillon/1';
 
@@ -27,7 +29,17 @@ const chemins = (dossierProjet) => {
 };
 const dossierEtape = (dossierProjet, numero) => join(chemins(dossierProjet).etapes, String(numero));
 const lireJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
-const ecrireJson = (f, v) => writeFileSync(f, `${JSON.stringify(v, null, 2)}\n`);
+
+/**
+ * Empreinte de la base d'un brouillon : celle des métadonnées du projet hors implementations/ (parties à
+ * implémenter et provenance), qui n'entrent ni dans la base ni dans la publication (conception-edition-directe.md,
+ * section 11) : un passage de l'atelier pendant un brouillon ouvert ne bloque plus sa publication.
+ */
+export function empreinteBase(espace) {
+  return empreinteEspace({ ...espace, fichiers: new Map([...espace.fichiers].filter(([rel]) => !estImplementation(rel))) });
+}
+/** Empreinte comparable à la base d'une fiche : hors implementations/ pour une fiche récente, entière avant. */
+const empreinteCommeLaBase = (fiche, espace) => (fiche.baseHorsImplementations ? empreinteBase(espace) : empreinteEspace(espace));
 
 /** Dossier de la copie de travail (qu'un brouillon soit ouvert ou non). */
 export const dossierBrouillon = (dossierProjet) => chemins(dossierProjet).copie;
@@ -35,7 +47,9 @@ export const dossierBrouillon = (dossierProjet) => chemins(dossierProjet).copie;
 /** Brouillon ouvert (sa fiche), ou null. */
 export function brouillonOuvert(dossierProjet) {
   const { meta, copie } = chemins(dossierProjet);
-  return existsSync(meta) && existsSync(copie) ? lireJson(meta) : null;
+  if (!existe(copie)) return null;
+  const texte = lireTexte(meta);
+  return texte === null ? null : JSON.parse(texte);
 }
 
 /** Brouillons publiés ou abandonnés, le plus récent d'abord. */
@@ -46,45 +60,43 @@ export function historiqueBrouillons(dossierProjet) {
     .sort((a, b) => Number(b.id.slice(1)) - Number(a.id.slice(1)));
 }
 
-/** Copie récursive du projet, sans les dossiers et fichiers cachés (dont .defar/, où va la copie). */
-function copierProjet(source, cible) {
-  mkdirSync(cible, { recursive: true });
-  for (const e of readdirSync(source, { withFileTypes: true })) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue;
-    if (e.isDirectory()) copierProjet(join(source, e.name), join(cible, e.name));
-    else if (e.isFile()) copyFileSync(join(source, e.name), join(cible, e.name));
-  }
-}
-
 function prochainId(dossierProjet) {
   const n = Math.max(0, ...historiqueBrouillons(dossierProjet).map((b) => Number(b.id.slice(1))));
   return `b${n + 1}`;
 }
 
 /**
- * Ouvre un brouillon : copie du projet (métadonnées et parties à implémenter, sans les dossiers cachés).
- * Rend sa fiche. Refusé si un brouillon est déjà ouvert.
+ * Ouvre un brouillon : copie du projet (métadonnées et parties à implémenter, sans les dossiers cachés), sous le
+ * verrou d'écriture. La base (empreinte du projet hors implementations/) est calculée avant la copie : une écriture
+ * hors outillage faite pendant la copie fait refuser la publication au lieu d'être écrasée. Le dossier du brouillon
+ * (copie, état de l'étape 0, fiche) est préparé à côté puis mis en place d'un renommage. Rend sa fiche. Refusé si
+ * un brouillon est déjà ouvert.
  */
-export function ouvrirBrouillon(dossierProjet, { nom, catalogue } = {}) {
-  if (brouillonOuvert(dossierProjet)) throw new ErreurEdition('un brouillon est déjà ouvert : publiez-le ou abandonnez-le d\'abord');
-  const { racine, copie, meta } = chemins(dossierProjet);
-  rmSync(racine, { recursive: true, force: true });
-  mkdirSync(racine, { recursive: true });
-  copierProjet(dossierProjet, copie);
-  copierProjet(copie, dossierEtape(dossierProjet, 0));
-  const fiche = {
-    format: FORMAT_BROUILLON,
-    id: prochainId(dossierProjet),
-    nom: nom || 'Brouillon',
-    statut: 'ouvert',
-    ouvert: new Date().toISOString(),
-    base: empreinteEspace(ouvrirEspace(dossierProjet, { catalogue })),
-    propositions: [],
-    etapes: [],
-  };
-  ecrireJson(meta, fiche);
-  return fiche;
+export function ouvrirBrouillon(dossierProjet, { nom, catalogue, ecrivain } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    if (brouillonOuvert(dossierProjet)) throw new ErreurEdition('un brouillon est déjà ouvert : publiez-le ou abandonnez-le d\'abord');
+    const { racine } = chemins(dossierProjet);
+    const base = empreinteBase(ouvrirEspace(dossierProjet, { catalogue }));
+    const fiche = {
+      format: FORMAT_BROUILLON,
+      id: prochainId(dossierProjet),
+      nom: nom || 'Brouillon',
+      statut: 'ouvert',
+      ouvert: new Date().toISOString(),
+      base,
+      baseHorsImplementations: true,
+      propositions: [],
+      etapes: [],
+    };
+    tx.placerDossier(racine, (dossier) => {
+      copierSansCaches(dossierProjet, join(dossier, 'projet'));
+      copierSansCaches(join(dossier, 'projet'), join(dossier, 'etapes', '0'));
+      ecrireFiche(join(dossier, 'brouillon.json'), fiche);
+    });
+    return fiche;
+  }, { ecrivain });
 }
+const ecrireFiche = (chemin, fiche) => writeFileSync(chemin, `${JSON.stringify(fiche, null, 2)}\n`);
 
 /** Étapes du brouillon qui ne sont pas annulées, dans l'ordre (elles forment une suite : chacune part de la précédente). */
 export const etapesActives = (fiche) => (fiche?.etapes ?? []).filter((e) => e.statut !== 'annulée').sort((a, b) => a.numero - b.numero);
@@ -96,30 +108,34 @@ export const etapeCourante = (fiche) => etapesActives(fiche).at(-1)?.numero ?? 0
  * Enregistre comme une étape la proposition qui vient d'être acceptée (écrite) dans le brouillon ouvert :
  * numéro, étape de départ, proposition, demande, source, lignes retenues, date, résumés des changements
  * par rapport à l'étape de départ, empreinte ; l'état de la copie de travail est gardé tel quel.
- * Rend { fiche, etape }, ou null sans brouillon ouvert.
+ * `apres` : l'espace de la copie après l'acceptation (en mémoire ; sinon relu sur le disque). Dans la transaction
+ * de l'acceptation, l'instantané reprend les fichiers qu'elle prépare. Rend { fiche, etape }, ou null sans
+ * brouillon ouvert.
  */
-export function enregistrerEtape(dossierProjet, { proposition, demande = null, source = null, indices = null, catalogue } = {}) {
-  const fiche = brouillonOuvert(dossierProjet);
-  if (!fiche) return null;
-  const { copie, meta } = chemins(dossierProjet);
-  const etapes = fiche.etapes ?? [];
-  const precedente = etapeCourante(fiche);
-  const numero = Math.max(0, ...etapes.map((e) => e.numero)) + 1;
-  const apres = ouvrirEspace(copie, { catalogue });
-  const depart = dossierEtape(dossierProjet, precedente);
-  const changements = existsSync(depart) ? comparer(ouvrirEspace(depart, { catalogue }), apres).map((c) => c.resume) : null;
-  const instantane = dossierEtape(dossierProjet, numero);
-  rmSync(instantane, { recursive: true, force: true });
-  copierProjet(copie, instantane);
-  const etape = {
-    numero, precedente, proposition, demande, source, ...(indices ? { indices } : {}),
-    date: new Date().toISOString(), changements: changements ?? [], ...(changements ? {} : { changementsInconnus: true }),
-    empreinte: empreinteEspace(apres), statut: 'active',
-  };
-  fiche.etapes = [...etapes, etape];
-  if (!fiche.propositions.includes(proposition)) fiche.propositions.push(proposition);
-  ecrireJson(meta, fiche);
-  return { fiche, etape };
+export function enregistrerEtape(dossierProjet, { proposition, demande = null, source = null, indices = null, catalogue, apres: espaceApres = null, ecrivain } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) return null;
+    const { copie, meta } = chemins(dossierProjet);
+    const etapes = fiche.etapes ?? [];
+    const precedente = etapeCourante(fiche);
+    const numero = Math.max(0, ...etapes.map((e) => e.numero)) + 1;
+    // Une proposition acceptée clôt l'étape « Saisies directes » en cours (saisies.js, décision 2).
+    cloreEtapeDeSaisies(fiche, 'etape');
+    const apres = espaceApres ?? ouvrirEspace(copie, { catalogue });
+    const depart = dossierEtape(dossierProjet, precedente);
+    const changements = existsSync(depart) ? comparer(ouvrirEspace(depart, { catalogue }), apres).map((c) => c.resume) : null;
+    tx.copierDossier(copie, dossierEtape(dossierProjet, numero));
+    const etape = {
+      numero, precedente, proposition, demande, source, ...(indices ? { indices } : {}),
+      date: new Date().toISOString(), changements: changements ?? [], ...(changements ? {} : { changementsInconnus: true }),
+      empreinte: empreinteEspace(apres), statut: 'active',
+    };
+    fiche.etapes = [...etapes, etape];
+    if (!fiche.propositions.includes(proposition)) fiche.propositions.push(proposition);
+    tx.ecrireJson(meta, fiche);
+    return { fiche, etape };
+  }, { ecrivain });
 }
 
 /**
@@ -128,62 +144,59 @@ export function enregistrerEtape(dossierProjet, { proposition, demande = null, s
  * « annulée » (avec la date et l'étape de retour) et leurs propositions sortent de la liste du brouillon.
  * Rend { fiche, etape, annulees, date }. Les propositions annulées sont à remettre en attente par l'appelant.
  */
-export function revenirAEtape(dossierProjet, numero, { catalogue } = {}) {
-  const fiche = brouillonOuvert(dossierProjet);
-  if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
-  if (!Number.isInteger(numero) || numero < 0) throw new ErreurEdition('étape invalide : un numéro d\'étape (entier, 0 pour l\'ouverture du brouillon) est attendu');
-  const actives = etapesActives(fiche);
-  const cible = numero === 0 ? null : actives.find((e) => e.numero === numero);
-  if (numero !== 0 && !cible) {
-    const connue = (fiche.etapes ?? []).find((e) => e.numero === numero);
-    throw new ErreurEdition(connue ? `l'étape ${numero} est annulée : on ne revient qu'à une étape active` : `le brouillon n'a pas d'étape ${numero}`);
-  }
-  if (numero === etapeCourante(fiche)) throw new ErreurEdition(`le brouillon est déjà à l'étape ${numero}`);
-  const instantane = dossierEtape(dossierProjet, numero);
-  if (!existsSync(instantane)) throw new ErreurEdition(`l'état du brouillon après l'étape ${numero} n'a pas été gardé (brouillon ouvert avant l'enregistrement des étapes) : abandonnez-le plutôt`);
-  const { racine, copie, meta } = chemins(dossierProjet);
-  // La nouvelle copie est préparée à côté puis mise en place par deux renommages : un processus qui lit le
-  // brouillon n'y voit jamais un état partiel.
-  const preparee = join(racine, 'projet-retour');
-  const retiree = join(racine, 'projet-retire');
-  rmSync(preparee, { recursive: true, force: true });
-  rmSync(retiree, { recursive: true, force: true });
-  copierProjet(instantane, preparee);
-  const attendue = cible ? cible.empreinte : fiche.base;
-  const obtenue = empreinteEspace(ouvrirEspace(preparee, { catalogue }));
-  if (attendue && obtenue !== attendue) {
-    rmSync(preparee, { recursive: true, force: true });
-    throw new ErreurEdition(`l'état gardé de l'étape ${numero} ne correspond plus à son empreinte : retour refusé`);
-  }
-  // Ce que le retour écarte sans que ce soit une étape (fichier du brouillon modifié à la main depuis l'étape
-  // courante) : il n'a pas de proposition à remettre en attente, ses résumés sont gardés dans la trace du retour.
-  const courante = etapeCourante(fiche);
-  const ecart = ecartHorsEtapes(dossierProjet, fiche, { catalogue });
-  const horsEtapes = !ecart ? [] : ecart.changements?.length ? ecart.changements.map((c) => c.resume) : [HORS_ETAPES_NON_DETAILLEES];
-  renameSync(copie, retiree);
-  renameSync(preparee, copie);
-  rmSync(retiree, { recursive: true, force: true });
-  const date = new Date().toISOString();
-  const annulees = actives.filter((e) => e.numero > numero);
-  const numerosAnnules = new Set(annulees.map((e) => e.numero));
-  for (const e of annulees) rmSync(dossierEtape(dossierProjet, e.numero), { recursive: true, force: true });
-  fiche.etapes = (fiche.etapes ?? []).map((e) => (numerosAnnules.has(e.numero) ? { ...e, statut: 'annulée', annulee: { date, retour: numero } } : e));
-  const gardees = new Set(etapesActives(fiche).map((e) => e.proposition));
-  const retirees = new Set(annulees.map((e) => e.proposition).filter((p) => !gardees.has(p)));
-  fiche.propositions = fiche.propositions.filter((p) => !retirees.has(p));
-  fiche.retours = [...(fiche.retours ?? []), { date, etape: numero, depuis: courante, annulees: annulees.map((e) => e.numero), ...(horsEtapes.length ? { horsEtapes } : {}) }];
-  ecrireJson(meta, fiche);
-  return { fiche, etape: numero, annulees: fiche.etapes.filter((e) => numerosAnnules.has(e.numero)), date };
+export function revenirAEtape(dossierProjet, numero, { catalogue, ecrivain } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+    if (!Number.isInteger(numero) || numero < 0) throw new ErreurEdition('étape invalide : un numéro d\'étape (entier, 0 pour l\'ouverture du brouillon) est attendu');
+    const actives = etapesActives(fiche);
+    const cible = numero === 0 ? null : actives.find((e) => e.numero === numero);
+    if (numero !== 0 && !cible) {
+      const connue = (fiche.etapes ?? []).find((e) => e.numero === numero);
+      throw new ErreurEdition(connue ? `l'étape ${numero} est annulée : on ne revient qu'à une étape active` : `le brouillon n'a pas d'étape ${numero}`);
+    }
+    if (numero === etapeCourante(fiche)) throw new ErreurEdition(`le brouillon est déjà à l'étape ${numero}`);
+    const instantane = dossierEtape(dossierProjet, numero);
+    if (!existsSync(instantane)) throw new ErreurEdition(`l'état du brouillon après l'étape ${numero} n'a pas été gardé (brouillon ouvert avant l'enregistrement des étapes) : abandonnez-le plutôt`);
+    const { copie, meta } = chemins(dossierProjet);
+    // Ce que le retour écarte sans que ce soit une étape (fichier du brouillon modifié à la main depuis l'étape
+    // courante) : il n'a pas de proposition à remettre en attente, ses résumés sont gardés dans la trace du retour.
+    const courante = etapeCourante(fiche);
+    const ecart = ecartHorsEtapes(dossierProjet, fiche, { catalogue });
+    const horsEtapes = !ecart ? [] : ecart.changements?.length ? ecart.changements.map((c) => c.resume) : [HORS_ETAPES_NON_DETAILLEES];
+    // La nouvelle copie est préparée à côté puis mise en place à la validation : un processus qui lit le brouillon
+    // n'y voit jamais un état partiel.
+    const preparee = tx.copierDossier(instantane, copie);
+    const espacePrepare = ouvrirEspace(preparee, { catalogue });
+    const attendue = cible ? cible.empreinte : fiche.base;
+    const obtenue = cible ? empreinteEspace(espacePrepare) : empreinteCommeLaBase(fiche, espacePrepare);
+    if (attendue && obtenue !== attendue) throw new ErreurEdition(`l'état gardé de l'étape ${numero} ne correspond plus à son empreinte : retour refusé`);
+    const date = new Date().toISOString();
+    const annulees = actives.filter((e) => e.numero > numero);
+    const numerosAnnules = new Set(annulees.map((e) => e.numero));
+    for (const e of annulees) tx.supprimer(dossierEtape(dossierProjet, e.numero));
+    // Les saisies directes des étapes annulées sont marquées « annulées » ; une étape de saisies où l'on revient est
+    // close (on ne refait ni n'annule plus ses saisies : saisies.js).
+    annulerSaisiesDesEtapes(tx, dossierProjet, fiche, numerosAnnules, { date, retour: numero });
+    if (cible?.saisies && !cible.close) cible.close = { date, par: 'retour' };
+    fiche.etapes = (fiche.etapes ?? []).map((e) => (numerosAnnules.has(e.numero) ? { ...e, statut: 'annulée', annulee: { date, retour: numero } } : e));
+    const gardees = new Set(etapesActives(fiche).map((e) => e.proposition));
+    const retirees = new Set(annulees.map((e) => e.proposition).filter((p) => !gardees.has(p)));
+    fiche.propositions = fiche.propositions.filter((p) => !retirees.has(p));
+    fiche.retours = [...(fiche.retours ?? []), { date, etape: numero, depuis: courante, annulees: annulees.map((e) => e.numero), ...(horsEtapes.length ? { horsEtapes } : {}) }];
+    tx.ecrireJson(meta, fiche);
+    return { fiche, etape: numero, annulees: fiche.etapes.filter((e) => numerosAnnules.has(e.numero)), date };
+  }, { ecrivain });
 }
 
-function archiver(dossierProjet, fiche) {
+/** Archive la fiche sous .defar/brouillons/ et retire le dossier du brouillon, dans la transaction ouverte. */
+function archiver(tx, dossierProjet, fiche) {
   const { racine, historique } = chemins(dossierProjet);
-  mkdirSync(historique, { recursive: true });
-  ecrireJson(join(historique, `${fiche.id}.json`), fiche);
-  // La copie de travail est retirée (renommée d'abord : un processus qui la lit n'y voit jamais un état partiel).
-  const corbeille = `${racine}-${fiche.id}-retire`;
-  renameSync(racine, corbeille);
-  rmSync(corbeille, { recursive: true, force: true });
+  tx.ecrireJson(join(historique, `${fiche.id}.json`), fiche);
+  // Le journal des saisies directes est archivé avec elle, sans les contenus d'avant et d'après.
+  archiverJournal(tx, dossierProjet, fiche);
+  // Le dossier est renommé avant d'être vidé : un processus qui lit le brouillon n'y voit jamais un état partiel.
+  tx.supprimer(racine);
 }
 
 const HORS_ETAPES_NON_DETAILLEES = 'modifications hors des étapes (non détaillées)';
@@ -201,7 +214,7 @@ export function ecartHorsEtapes(dossierProjet, fiche = brouillonOuvert(dossierPr
   const courante = etapeCourante(fiche);
   const empreinteCourante = courante ? etapesActives(fiche).find((e) => e.numero === courante)?.empreinte : fiche.base;
   const travail = ouvrirEspace(chemins(dossierProjet).copie, { catalogue });
-  if (!empreinteCourante || empreinteEspace(travail) === empreinteCourante) return null;
+  if (!empreinteCourante || (courante ? empreinteEspace(travail) : empreinteCommeLaBase(fiche, travail)) === empreinteCourante) return null;
   const reference = dossierEtape(dossierProjet, courante);
   if (!existsSync(reference)) return { etape: courante, changements: null };
   const avant = ouvrirEspace(reference, { catalogue });
@@ -220,12 +233,16 @@ export function etatsDeLEtape(dossierProjet, etape, { catalogue } = {}) {
  * Note une demande de revue du brouillon ouvert (page exportée, docs/conception-studio-echelle.md, décision 10) :
  * { date, fichier } ajouté à `revues` dans sa fiche. Rend la fiche.
  */
-export function noterRevueBrouillon(dossierProjet, { date, fichier }) {
-  const fiche = brouillonOuvert(dossierProjet);
-  if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
-  fiche.revues = [...(fiche.revues ?? []), { date, fichier }];
-  ecrireJson(chemins(dossierProjet).meta, fiche);
-  return fiche;
+export function noterRevueBrouillon(dossierProjet, { date, fichier, ecrivain }) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+    fiche.revues = [...(fiche.revues ?? []), { date, fichier }];
+    // Une demande de revue clôt l'étape « Saisies directes » en cours (décision 2).
+    cloreEtapeDeSaisies(fiche, 'revue', date);
+    tx.ecrireJson(chemins(dossierProjet).meta, fiche);
+    return fiche;
+  }, { ecrivain });
 }
 
 /** Changements du brouillon par rapport au projet, résumés par la plateforme. */
@@ -235,38 +252,52 @@ export function changementsDuBrouillon(dossierProjet, { catalogue } = {}) {
 }
 
 /**
- * Publie le brouillon : revalidation (les erreurs bloquent la publication, pas les avertissements), contrôle
- * que le projet n'a pas changé depuis l'ouverture du brouillon, écriture des métadonnées dans le projet.
+ * Publie le brouillon, sous le verrou et dans une seule intention : revalidation (les erreurs bloquent la
+ * publication, pas les avertissements), contrôle que le projet n'a pas changé depuis l'ouverture du brouillon
+ * (base, hors implementations/), écriture des métadonnées dans le projet, archivage de la fiche et retrait du
+ * dossier du brouillon. La publication n'écrit ni ne supprime aucun fichier de implementations/. Elle ne supprime
+ * que les fichiers présents dans l'état gardé à l'ouverture (étape 0) et absents de la copie : la base garantit
+ * qu'aucun fichier n'a été créé depuis dans le projet, et un fichier créé hors brouillon fait refuser la
+ * publication, sans jamais être supprimé. `apresEcriture(tx, fiche)` complète la même transaction (registre).
  * Rend { fiche, ecrits, supprimes, avertissements }.
  */
-export async function publierBrouillon(dossierProjet, { catalogue } = {}) {
-  const fiche = brouillonOuvert(dossierProjet);
-  if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
-  const projet = ouvrirEspace(dossierProjet, { catalogue });
-  if (empreinteEspace(projet) !== fiche.base) {
-    throw new ErreurEdition('le projet a changé depuis l\'ouverture du brouillon (modification hors du brouillon) : abandonnez le brouillon et refaites les changements');
-  }
-  const brouillon = ouvrirEspace(dossierBrouillon(dossierProjet), { catalogue });
-  const { anomalies } = await validerEspace(brouillon);
-  const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
-  if (erreurs.length) {
-    const e = new ErreurEdition(`le brouillon a ${erreurs.length} erreur(s) : corrigez-les avant de le publier`);
-    e.anomalies = erreurs;
-    throw e;
-  }
-  const changements = comparer(projet, brouillon).map((c) => c.resume);
-  const { ecrits, supprimes } = ecrireEspace({ ...clonerEspace(brouillon), dossier: projet.dossier });
-  const archivee = { ...fiche, statut: 'publié', ferme: new Date().toISOString(), ecrits, supprimes, changements };
-  archiver(dossierProjet, archivee);
-  return { fiche: archivee, ecrits, supprimes, avertissements: anomalies.length };
+export async function publierBrouillon(dossierProjet, { catalogue, ecrivain, apresEcriture = null } = {}) {
+  return transactionAsync(dossierProjet, async (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+    const projet = ouvrirEspace(dossierProjet, { catalogue });
+    if (empreinteCommeLaBase(fiche, projet) !== fiche.base) {
+      throw new ErreurEdition('le projet a changé depuis l\'ouverture du brouillon (modification hors du brouillon) : abandonnez le brouillon et refaites les changements');
+    }
+    const brouillon = ouvrirEspace(dossierBrouillon(dossierProjet), { catalogue });
+    const { anomalies } = await validerEspace(brouillon);
+    const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
+    if (erreurs.length) {
+      const e = new ErreurEdition(`le brouillon a ${erreurs.length} erreur(s) : corrigez-les avant de le publier`);
+      e.anomalies = erreurs;
+      throw e;
+    }
+    const changements = comparer(projet, brouillon).map((c) => c.resume);
+    const ouverture = dossierEtape(dossierProjet, 0);
+    const avant = existsSync(ouverture) ? ouvrirEspace(ouverture, { catalogue }) : projet;
+    const retires = [...avant.fichiers.keys()].filter((rel) => !brouillon.fichiers.has(rel));
+    const { ecrits, supprimes } = ecrireEspace({ ...clonerEspace(brouillon), dossier: projet.dossier }, { supprimer: retires, exclure: estImplementation });
+    const archivee = { ...fiche, statut: 'publié', ferme: new Date().toISOString(), ecrits, supprimes, changements };
+    archiver(tx, dossierProjet, archivee);
+    apresEcriture?.(tx, archivee);
+    return { fiche: archivee, ecrits, supprimes, avertissements: anomalies.length };
+  }, { ecrivain });
 }
 
-/** Abandonne le brouillon : rien n'est écrit dans le projet. */
-export function abandonnerBrouillon(dossierProjet, { motif, catalogue } = {}) {
-  const fiche = brouillonOuvert(dossierProjet);
-  if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
-  const changements = changementsDuBrouillon(dossierProjet, { catalogue }).map((c) => c.resume);
-  const archivee = { ...fiche, statut: 'abandonné', ferme: new Date().toISOString(), changements, ...(motif ? { motif } : {}) };
-  archiver(dossierProjet, archivee);
-  return archivee;
+/** Abandonne le brouillon : rien n'est écrit dans le projet. `apresEcriture(tx, fiche)` : comme pour publier. */
+export function abandonnerBrouillon(dossierProjet, { motif, catalogue, ecrivain, apresEcriture = null } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = brouillonOuvert(dossierProjet);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert');
+    const changements = changementsDuBrouillon(dossierProjet, { catalogue }).map((c) => c.resume);
+    const archivee = { ...fiche, statut: 'abandonné', ferme: new Date().toISOString(), changements, ...(motif ? { motif } : {}) };
+    archiver(tx, dossierProjet, archivee);
+    apresEcriture?.(tx, archivee);
+    return archivee;
+  }, { ecrivain });
 }

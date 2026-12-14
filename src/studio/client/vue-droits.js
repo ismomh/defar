@@ -5,7 +5,9 @@
 // le rôle de module qui le donne) ; un projet sans rôle applicatif s'ouvre sur la matrice de son premier module.
 // Sinon la fiche d'un rôle, celle d'un rôle applicatif (sa colonne, puis la portée et la condition de chacun de ses
 // rôles de module), ou la matrice d'un module (rôles et fonctionnalités, avec « Portée » et « Paramètres » quand un
-// rôle du module en porte, puis niveaux d'accès aux objets).
+// rôle du module en porte, puis niveaux d'accès aux objets). Surfaces de saisie : surfaces-droits.js (chantier 13,
+// étape 7) : cases de la matrice d'un module, portée, droits sur les paramètres et sur les objets, rôles et rôles
+// applicatifs.
 import { APPLICATION } from '../adresses.js';
 import { cellule, echapper, elementListe, pluriel } from './commun.js';
 import { etat, route } from './etat.js';
@@ -13,6 +15,7 @@ import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, erreurDeFiche, ficheDe, ficheEnChargement, ficheIntrouvable, libelleModule, lienCellule, lienElement, ligneObjet, listeEtFiche,
   listeLiens, modulesIndex,
 } from './modele.js';
+import { surfacesDroits, surfacesRole, surfacesRoleApplicatif, surfacesRolesApplicatifs } from './surfaces-droits.js';
 import { badgeReserve, caseParametres, casePortee, COLONNES_DROITS } from './vues-metier.js';
 
 const applicatifs = () => etat.index?.rolesApplicatifs ?? [];
@@ -26,6 +29,18 @@ export function fichesDroits(r) {
   if (applicatifs().length) return [{ sorte: 'droitsApplication' }];
   const m = modulesIndex().find((x) => x.roles.length);
   return m ? [{ sorte: 'droits', module: m.nom }] : [];
+}
+
+/**
+ * Fiches que lit la vue : celles de fichesDroits, plus, quand la surface de l'accès d'un rôle à un objet est ouverte
+ * sur la matrice d'un module, la fiche de ce rôle (sa définition, les champs des objets, les filtres), relue comme
+ * les autres après chaque écriture.
+ */
+export function fichesDroitsALire(r) {
+  const fiches = fichesDroits(r);
+  const droits = fiches.find((f) => f.sorte === 'droits');
+  const [, role] = etat.panneau?.startsWith('acces:') ? etat.panneau.split(':') : [];
+  return droits && role ? [...fiches, { sorte: 'role', module: droits.module, nom: role }] : fiches;
 }
 
 export function vueDroits() {
@@ -97,6 +112,7 @@ ${m.fonctionnalites.map((f) => `    ${cellule(f.label)} | ${f.cases.map((c) => c
     ? `<p class="studio-petit" data-sans-role-applicatif>${echapper(`Rôles de module qu'aucun rôle applicatif ne réunit : ${d.sansRoleApplicatif.map((x) => `${x.label} (${libelleModule(x.module)})`).join(', ')}.`)}</p>` : '';
   return `<div class="studio-fiche" data-matrice-application>
 ${enteteFiche('Qui fait quoi', echapper(`${pluriel(d.colonnes.length, 'rôle applicatif', 'rôles applicatifs')} en colonnes, fonctionnalités en lignes`))}
+${surfacesRolesApplicatifs(d)}
 <p class="studio-petit">Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités.</p>
 <div class="studio-matrice">${modules}</div>
 ${sans}
@@ -106,21 +122,29 @@ ${sans}
 /** Matrice d'un module : rôles et fonctionnalités (avec « Portée » et « Paramètres » si un rôle en porte), puis niveaux d'accès de chaque rôle à chaque objet. */
 function carteDroits(d) {
   const m = d.fonctionnalites;
-  const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => c.label), ''];
-  const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''} | ${l.cases.map((c) => (c.apres ? 'Oui' : '—')).join(' | ')} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
+  const s = surfacesDroits(d);
+  // Portée : une liste par rôle quand le cloisonnement est activé (sinon, la phrase de la portée écrite).
+  const avecPortee = m.avecPortee || Boolean(s?.casePortee);
+  const colonnes = ['Rôle', ...(avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => c.label), ''];
+  const portee = (l) => (s?.casePortee ? s.casePortee(l) : casePortee(l));
+  const cases = (l) => l.cases.map((c, i) => (s ? s.caseFonctionnalite(l, c, i) : (c.apres ? 'Oui' : '—'))).join(' | ');
+  const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${avecPortee ? `${l.reserve ? badgeReserve(l) : ''} | ${portee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''} | ${cases(l)} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
   const entites = d.entites.map((e) => `<div class="studio-droits-entite" data-modele-droits-entite="${echapper(`${d.module}:${e.entite}`)}">
   <div class="studio-detail-modele-tete"><wf-heading level="3" title="${echapper(`Accès à ${e.label}`)}" subtitle="${echapper(`${d.module}:${e.entite} · par rôle`)}"></wf-heading>${boutonProposer({ sorte: 'droits', module: d.module, nom: e.entite, libelle: `Droits sur ${e.label}` })}</div>
-  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)].join('|'))}">
-${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}`).join('\n')}
+  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t), ...(s ? [''] : [])].join('|'))}">
+${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}${s ? ` | ${l.apres ? s.boutonAcces(e.entite, l) : ''}` : ''}`).join('\n')}
   </wf-table>
+  ${s ? s.surfaceAcces(e.entite) : ''}
 </div>`).join('\n');
   const retour = applicatifs().length ? `<p class="studio-petit">${lienElement({ sorte: 'droitsApplication' }, 'Qui fait quoi : matrice des rôles applicatifs')}</p>` : '';
   return `<wf-card title="${echapper(`Droits : ${d.label}`)}" subtitle="${echapper(`module ${d.module} : rôles de module et ce qu'ils ouvrent`)}" data-modele-droits="${echapper(d.module)}">
   ${retour}
-  <wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi"></wf-heading>
+  ${s ? `<div class="studio-actions-fiche est-droite">${s.menu}</div>${s.tete}` : ''}
+  <wf-heading level="3" title="Rôles et fonctionnalités" subtitle="${s ? 'Cochez une case pour ouvrir une fonctionnalité à un rôle' : 'Qui accède à quoi'}"></wf-heading>
   <wf-table columns="${echapper(colonnes.map(elementListe).join('|'))}" data-matrice-modele>
 ${matrice.join('\n')}
   </wf-table>
+  ${s?.tableParametres ?? ''}
   <wf-heading level="3" title="Niveaux d'accès aux objets" subtitle="Accès, opérations permises, données visibles et attributs masqués, pour chaque rôle"></wf-heading>
   ${entites || '<p class="studio-petit">Aucun objet dans ce module.</p>'}
 </wf-card>`;
@@ -128,26 +152,30 @@ ${matrice.join('\n')}
 
 function ficheRole(f) {
   const element = { sorte: 'role', module: f.module, nom: f.nom, libelle: `Rôle ${f.label}` };
+  const s = surfacesRole(f);
   const fcts = (f.fonctionnalites ?? []).map((x) => `<li>${echapper(x.label)} <span class="studio-petit">${echapper(x.nom)}</span></li>`).join('');
   // « Données visibles » filtrées par une règle nommée : la case mène à la fiche de la règle.
   const caseAcces = (x, k) => (k === 'filtre' && x.filtreRegle ? lienCellule({ sorte: 'regle', ...x.filtreRegle }, x.filtre ?? x.filtreRegle.label) : cellule(x[k] ?? '—'));
-  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${COLONNES_DROITS.map(([k]) => caseAcces(x, k)).join(' | ')}`);
+  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${COLONNES_DROITS.map(([k]) => caseAcces(x, k)).join(' | ')}${s ? ` | ${s.boutonAcces(x.entite)}` : ''}`);
   const params = (f.parametres ?? []).map((x) => ({ element: { sorte: 'parametre', module: f.module, nom: x.nom }, titre: x.label }));
   const rattachement = [
     f.reserve && `<dt>Condition</dt><dd><span class="studio-etiquette est-neutre" data-reserve>${echapper(f.reserve)}</span></dd>`,
     f.portee && `<dt>Portée</dt><dd data-portee>${echapper(f.portee)}</dd>`,
   ].filter(Boolean).join('');
   return `<div class="studio-fiche" data-modele-role="${echapper(`${f.module}:${f.nom}`)}">
-${enteteFiche(`Rôle « ${f.label} »`, `${echapper(`${f.module}:${f.nom}`)} · ${lienElement({ sorte: 'droits', module: f.module }, `droits du module ${libelleModule(f.module)}`)}`, boutonProposer(element))}
+${enteteFiche(`Rôle « ${f.label} »`, `${echapper(`${f.module}:${f.nom}`)} · ${lienElement({ sorte: 'droits', module: f.module }, `droits du module ${libelleModule(f.module)}`)}`, s ? `<div class="studio-actions-fiche">${s.menu}${boutonProposer(element)}</div>` : boutonProposer(element))}
+${s?.tete ?? ''}
 ${f.description ? `<p class="studio-phrase">${echapper(f.description)}</p>` : ''}
 ${rattachement ? `<dl class="studio-definitions">${rattachement}</dl>` : ''}
+${s?.proprietes ?? ''}
 <h3>Fonctionnalités</h3>
-${fcts ? `<ul class="studio-liens" data-fonctionnalites-role>${fcts}</ul>` : '<p class="studio-petit">Aucune fonctionnalité.</p>'}
+${s?.fonctionnalites || (fcts ? `<ul class="studio-liens" data-fonctionnalites-role>${fcts}</ul>` : '<p class="studio-petit">Aucune fonctionnalité.</p>')}
 <h3>Accès aux objets</h3>
-<wf-table columns="${echapper(['Objet', ...COLONNES_DROITS.map(([, t]) => t)].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
+<wf-table columns="${echapper(['Objet', ...COLONNES_DROITS.map(([, t]) => t), ...(s ? [''] : [])].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
 ${objets.join('\n')}
 </wf-table>
-${params.length ? `<h3>Paramètres qu'il modifie</h3>${listeLiens(params)}` : ''}
+${s?.acces ?? ''}
+${s?.parametres ? `<h3>Paramètres</h3>${s.parametres}` : params.length ? `<h3>Paramètres qu'il modifie</h3>${listeLiens(params)}` : ''}
 ${blocUtilisePar(f.utilisePar)}
 </div>`;
 }
@@ -157,6 +185,7 @@ ${blocUtilisePar(f.utilisePar)}
  * (aucune portée résumée pour le rôle applicatif), puis sa colonne de la matrice transverse.
  */
 function ficheRoleApplicatif(f) {
+  const s = surfacesRoleApplicatif(f);
   const roles = (f.roles ?? []).map((x) => `<li data-role-inclus="${echapper(`${x.module}:${x.nom}`)}">${x.catalogue ? echapper(x.label) : lienElement({ sorte: 'role', module: x.module, nom: x.nom }, x.label)} <span class="studio-petit">${echapper([x.catalogue ? `${x.module}, catalogue` : libelleModule(x.module), x.reserve, x.portee && `portée : ${x.portee}`].filter(Boolean).join(' · '))}</span></li>`).join('');
   const phrases = (f.roles ?? []).filter((x) => x.reserve || x.portee).map((x) => x.phrase);
   const colonne = (f.fonctionnalites ?? []).map((m) => `<div class="studio-colonne-role" data-colonne-role="${echapper(m.module)}">
@@ -166,8 +195,10 @@ ${m.fonctionnalites.map((x) => `    ${cellule(x.label)} | ${x.roles.map((r) => (
   </wf-table>
 </div>`).join('\n');
   return `<div class="studio-fiche" data-modele-role-applicatif="${echapper(f.nom)}">
-${enteteFiche(`Rôle applicatif « ${f.label} »`, `${echapper(`rôle applicatif ${f.nom}`)} · ${lienElement({ sorte: 'droitsApplication' }, 'qui fait quoi')}`)}
+${enteteFiche(`Rôle applicatif « ${f.label} »`, `${echapper(`rôle applicatif ${f.nom}`)} · ${lienElement({ sorte: 'droitsApplication' }, 'qui fait quoi')}`, s ? `<div class="studio-actions-fiche">${s.menu}</div>` : '')}
+${s?.tete ?? ''}
 ${f.description ? `<p class="studio-phrase">${echapper(f.description)}</p>` : ''}
+${s?.proprietes ?? ''}
 ${phrases.length ? `<p class="studio-phrase" data-portees-role-applicatif>${echapper(`${phrases.join(' ; ')}.`)}</p>` : ''}
 <h3>Rôles de module qu'il réunit</h3>
 ${roles ? `<ul class="studio-liens" data-roles-inclus>${roles}</ul>` : '<p class="studio-petit">Aucun rôle de module.</p>'}

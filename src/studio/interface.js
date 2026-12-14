@@ -123,7 +123,16 @@ const SIGNALEMENTS = {
   'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes' };
+/** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
+const libelleOrigine = (source) => (source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
+/** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
+const ORIGINE_SAISIES = 'Saisies directes de l\'analyste';
+const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.source));
+/** Titre d'une étape du brouillon : « Étape 3 · proposition p7 », ou « Étape 4 · saisies directes (5 saisies) ». */
+const titreEtape = (e) => (e?.saisies
+  ? `Étape ${e.numero} · saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`
+  : `Étape ${e.numero} · proposition ${e.proposition}`);
 /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
 const SORTES = {
   domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
@@ -233,7 +242,7 @@ function confirmationRetour({ etapes = [], courante, cible }) {
     ? `Revenir à l'étape ${cible} ne retire aucune étape.`
     : n === 1
       ? `Revenir à l'étape ${cible} retire la dernière étape : ${liste}. Elle reste consultable dans l'historique, et sa proposition repasse en attente.`
-      : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes deviennent périmées.`;
+      : `Revenir à l'étape ${cible} retire les ${n} dernières étapes : ${liste}. Elles restent consultables dans l'historique ; la proposition de l'étape ${retirees[0].numero} repasse en attente, les suivantes aussi, sauf celles dont un fichier qu'elles écrivent a changé depuis : elles deviennent périmées.`;
   return { retirees: n, numeros: retirees.map((e) => e.numero), texte };
 }
 
@@ -388,5 +397,5 @@ const majuscule = (t) => (t ? `${String(t)[0].toUpperCase()}${String(t).slice(1)
 
 export {
   phraseMasques, listeBornee, majuscule, phraseVoientAussi, horlogeEnClair,
-  OPERATIONS, SIGNALEMENTS, ORIGINES, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, modulesDuModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences,
+  OPERATIONS, SIGNALEMENTS, ORIGINES, libelleOrigine, ORIGINE_SAISIES, origineEtape, titreEtape, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, modulesDuModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences,
 };

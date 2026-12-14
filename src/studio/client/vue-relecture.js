@@ -18,13 +18,67 @@ const ligneChangement = (c, i) => {
 </div>`;
 };
 
+// ---- Différence finale repliée par module puis par élément (chantier 13, section 4) ------------------------------
+
+/** Au plus autant de changements : la différence se montre dépliée ; au-delà, chaque élément se déplie à la demande. */
+export const DEPLIE_JUSQUA = 12;
+
+/** Groupes de la différence : [{ cle, label, elements: [{ cle, label, element, indices }] }], dans l'ordre d'arrivée. */
+export function groupesDeLaRelecture(changements) {
+  const modules = new Map();
+  changements.forEach((c, i) => {
+    const g = c.groupe ?? { module: null, moduleLabel: 'Autres changements', element: null, elementLabel: 'Autres changements' };
+    const cm = g.module ?? '';
+    if (!modules.has(cm)) modules.set(cm, { cle: cm, label: g.moduleLabel, elements: new Map() });
+    const ce = g.element ? JSON.stringify([g.element.sorte, g.element.fonctionnalite ?? '', g.element.nom ?? '']) : '';
+    const els = modules.get(cm).elements;
+    if (!els.has(ce)) els.set(ce, { cle: `${cm}|${ce}`, label: g.elementLabel, element: g.element, indices: [] });
+    els.get(ce).indices.push(i);
+  });
+  return [...modules.values()].map((m) => ({ ...m, elements: [...m.elements.values()] }));
+}
+
+/** Lignes d'un élément de la différence (dessinées quand il est déplié). */
+export const lignesDeLElement = (changements, indices) => indices.map((i) => ligneChangement(changements[i], i)).join('\n');
+
+/** Différence finale : un <details> par module, un par élément, avec le nombre de ses changements ; lignes à la demande. */
+function differenceRepliee(changements) {
+  const tout = changements.length <= DEPLIE_JUSQUA;
+  const ouverts = etat.relectureOuverts ?? new Set();
+  return groupesDeLaRelecture(changements).map((m) => {
+    const n = m.elements.reduce((k, x) => k + x.indices.length, 0);
+    const elements = m.elements.map((x) => {
+      const ouvert = tout || ouverts.has(x.cle);
+      const hors = x.indices.some((i) => changements[i].horsEtapes);
+      return `<details class="studio-groupe-relecture studio-groupe-element" data-groupe-element="${echapper(x.cle)}"${ouvert ? ' open' : ''}><summary><span>${echapper(x.label)}</span> <span class="studio-petit">${echapper(pluriel(x.indices.length, 'changement'))}</span>${hors ? ' <wf-badge variant="warning">hors des étapes</wf-badge>' : ''}</summary><div data-changements-element="${echapper(x.cle)}">${ouvert ? lignesDeLElement(changements, x.indices) : ''}</div></details>`;
+    }).join('\n');
+    return `<details class="studio-groupe-relecture" data-groupe-module="${echapper(m.cle)}" open><summary><strong>${echapper(m.label)}</strong> <span class="studio-petit">${echapper(`${pluriel(n, 'changement')} · ${pluriel(m.elements.length, 'élément')}`)}</span></summary>${elements}</details>`;
+  }).join('\n');
+}
+
+/**
+ * Un élément de la différence est déplié (événement « toggle ») : ses lignes sont dessinées sur place, et l'élément
+ * reste déplié au prochain dessin.
+ */
+export function deplierElementRelecture(d) {
+  const cle = d.dataset.groupeElement;
+  const ouverts = (etat.relectureOuverts ??= new Set());
+  if (d.open) ouverts.add(cle); else ouverts.delete(cle);
+  const zone = d.querySelector('[data-changements-element]');
+  if (!d.open || !zone || zone.childElementCount || !etat.relecture?.changements) return;
+  const x = groupesDeLaRelecture(etat.relecture.changements).flatMap((m) => m.elements).find((e) => e.cle === cle);
+  if (x) zone.innerHTML = lignesDeLElement(etat.relecture.changements, x.indices);
+}
+
 /** Étapes en lecture : les étapes actives, dans l'ordre ; les étapes annulées par un retour en arrière, comptées. */
 function etapesEnLecture(r) {
   const actives = r.etapes.filter((e) => e.statut !== 'annulée');
   const annulees = r.etapes.length - actives.length;
-  const ligne = (e) => `<li data-etape-lecture="${e.numero}"><strong>${echapper(`Étape ${e.numero}`)}</strong> · proposition <a href="#/propositions/${echapper(e.proposition)}">${echapper(e.proposition)}</a>${e.source ? ` <span class="studio-petit">(${echapper(S.ORIGINES[e.source] ?? e.source)})</span>` : ''}${e.demande ? ` · « ${echapper(e.demande)} »` : ''} · <span class="studio-petit">${echapper(e.changementsInconnus ? 'changements non détaillés' : pluriel(e.changements, 'changement'))}</span></li>`;
+  // Une étape « Saisies directes » (chantier 13) n'a pas de proposition : son origine le dit, avec le nombre de saisies.
+  const quoi = (e) => (e.saisies ? echapper(`saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`) : `proposition <a href="#/propositions/${echapper(e.proposition)}">${echapper(e.proposition)}</a>`);
+  const ligne = (e) => `<li data-etape-lecture="${e.numero}"${e.saisies ? ' data-etape-saisies' : ''}><strong>${echapper(`Étape ${e.numero}`)}</strong> · ${quoi(e)}${e.source || e.saisies ? ` <span class="studio-petit">(${echapper(S.origineEtape(e))})</span>` : ''}${e.demande && !e.saisies ? ` · « ${echapper(e.demande)} »` : ''} · <span class="studio-petit">${echapper(e.changementsInconnus ? 'changements non détaillés' : pluriel(e.changements, 'changement'))}</span></li>`;
   return `<div class="studio-sous-titre">${echapper(`Étapes (${actives.length})`)}</div>
-<p class="studio-petit studio-consigne">Chaque proposition acceptée dans le brouillon en est une étape, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble.${annulees ? ` ${echapper(`${pluriel(annulees, 'étape annulée', 'étapes annulées')} par un retour en arrière n'y ${annulees > 1 ? 'comptent' : 'compte'} pas.`)}` : ''}</p>
+<p class="studio-petit studio-consigne">Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble.${annulees ? ` ${echapper(`${pluriel(annulees, 'étape annulée', 'étapes annulées')} par un retour en arrière n'y ${annulees > 1 ? 'comptent' : 'compte'} pas.`)}` : ''}</p>
 ${actives.length ? `<ol class="studio-etapes-lecture" data-etapes-lecture>${actives.map(ligne).join('')}</ol>` : '<p class="studio-petit">Aucune étape : le brouillon n\'a reçu aucune proposition.</p>'}`;
 }
 
@@ -78,7 +132,7 @@ export function vueRelecture() {
     ${blocHorsEtapes(r.horsEtapes)}
     <div class="studio-sous-titre">${echapper(`Changements par rapport au projet (${r.changements.length})`)}</div>
     <p class="studio-petit studio-consigne">La différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite.</p>
-    ${r.changements.length ? r.changements.map(ligneChangement).join('\n') : '<p class="studio-petit">Aucun changement : le brouillon est identique au projet.</p>'}
+    ${r.changements.length ? `${r.changements.length > DEPLIE_JUSQUA ? '<p class="studio-petit studio-consigne">Rangés par module, puis par élément : dépliez un élément pour lire ses changements.</p>' : ''}<div data-difference-repliee>${differenceRepliee(r.changements)}</div>` : '<p class="studio-petit">Aucun changement : le brouillon est identique au projet.</p>'}
     <p class="studio-petit studio-mention">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA.</p>
   </div>
   <div class="studio-pied" data-actions-relecture>

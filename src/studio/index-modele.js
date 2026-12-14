@@ -155,7 +155,7 @@ export function compteursParModule(elements) {
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
   ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'],
-  ['parametre', 'Paramètres'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['membre', 'Attributs et relations'],
+  ['parametre', 'Paramètres'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */
 export const PAR_SORTE = 6;
@@ -197,7 +197,10 @@ function candidats(espace, elements) {
   const libelleFct = new Map(elements.filter((e) => e.sorte === 'fonctionnalite').map((e) => [`${e.module}|${e.nom}`, e.label]));
   const liste = elements.map(({ sorte, module, fonctionnalite, nom, label }) => ({ sorte, module, fonctionnalite, nom, label, ...(sorte === 'cycle' && libelleFct.has(`${module}|${fonctionnalite}`) ? { fonctionnaliteLabel: libelleFct.get(`${module}|${fonctionnalite}`) } : {}) }));
   for (const e of elements) {
-    if (e.sorte === 'entite') {
+    if (e.sorte === 'module') {
+      // Listes de valeurs du module (fiche « enumeration », chantier 13, étape 6).
+      for (const [nom, d] of Object.entries(lire(`modules/${e.module}/domain.json`)?.enums ?? {})) liste.push({ sorte: 'enumeration', module: e.module, nom, label: d && !Array.isArray(d) && typeof d.label === 'string' ? d.label : nom });
+    } else if (e.sorte === 'entite') {
       const def = lire(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
       for (const cle of ['attributes', 'relations']) {
         for (const [nom, d] of Object.entries(def?.[cle] ?? {})) liste.push({ sorte: 'membre', module: e.module, entite: e.nom, entiteLabel: e.label, nom, label: d?.label ?? nom });

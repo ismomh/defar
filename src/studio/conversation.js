@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verifierMode } from '../assistant/outils-mcp.js';
+import { texteDesSaisies } from '../assistant/saisies.js';
 
 export const FORMAT_CONVERSATION = 'defar-conversation/1';
 const EVENEMENTS_MAX = 400;
@@ -56,6 +57,8 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
     },
     /** Une conversation est-elle en cours (ou en train de démarrer) ? */
     enCours: () => Boolean(courante || demarrage),
+    /** Mode de la conversation en cours ou en train de démarrer (« proposer », « discuter »), sinon null. */
+    modeEnCours: () => courante?.fiche.mode ?? demarrage?.mode ?? null,
     /** Conversation en cours, sinon la dernière tracée, ou null. */
     courante: () => (courante ? courante.fiche : derniere()),
     /** Conversations tracées, la plus récente d'abord, sans leurs événements. */
@@ -76,7 +79,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       if (courante || demarrage) throw new ConversationEnCours();
       if (typeof demande !== 'string' || !demande.trim()) throw new TypeError('la demande est vide');
       const modeVerifie = verifierMode(mode);
-      const reservation = { annule: false };
+      const reservation = { annule: false, mode: modeVerifie };
       demarrage = reservation;
       let dispo;
       // Rien n'attend entre la fin de cette réservation et l'enregistrement de la conversation (courante) :
@@ -84,14 +87,24 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
       try { dispo = await this.disponibilite({ rafraichir: true }); } finally { demarrage = null; }
       if (reservation.annule) throw new Error('conversation arrêtée avant son démarrage');
       if (!dispo.disponible) throw new Error(`moteur « ${moteur.nom} » indisponible : ${dispo.raison}`);
-      const precedente = suite ? derniere() : null;
+      const derniereTracee = derniere();
+      const precedente = suite ? derniereTracee : null;
       const brouillon = session.brouillon();
+      // Journal des saisies directes (décision 9, section 13) : ce qui a changé depuis la conversation précédente (le
+      // rang du journal qu'elle a reçu : saisies faites, refaites, ou annulées après lui avoir été dites ; pour une
+      // conversation d'avant le journal, depuis son début), sinon depuis l'ouverture du brouillon ; joint au message
+      // de l'analyste, le rang transmis noté dans la fiche.
+      const transmis = derniereTracee?.saisies;
+      const repere = transmis?.brouillon ? { brouillon: transmis.brouillon, ...(Number.isInteger(transmis.rang) ? { rang: transmis.rang } : { jusqua: transmis.jusqua }) }
+        : derniereTracee?.brouillon ? { brouillon: derniereTracee.brouillon, depuis: derniereTracee.debut } : null;
+      const saisies = typeof session.saisiesDepuis === 'function' ? session.saisiesDepuis(repere) : null;
       const id = `c${Math.max(0, ...ids().map(numero)) + 1}`;
       const debut = Date.now();
       const fiche = {
         format: FORMAT_CONVERSATION, id, moteur: moteur.nom, mode: modeVerifie, demande: demande.trim(), suite: precedente?.id ?? null,
         statut: 'en cours', debut: new Date(debut).toISOString(), fin: null, duree: null,
         cible: brouillon ? 'brouillon' : 'projet', ...(brouillon ? { brouillon: brouillon.id } : {}), ...(element ? { element } : {}),
+        ...(saisies?.brouillon ? { saisies: { brouillon: saisies.brouillon, rang: saisies.rang, transmises: saisies.lignes.length + saisies.autres } } : {}),
         limites: bornes, evenements: [], reponse: null, questions: [], cout: null, tours: null, propositions: [], erreur: null,
       };
       const controleur = new AbortController();
@@ -126,6 +139,7 @@ export function creerConversations({ session, catalogue, moteur, limites = {}, s
         try {
           const r = await moteur.lancer({
             demande: fiche.demande, suite: precedente ? { ...precedente, mode: precedente.mode ?? 'proposer' } : null, brouillon, element, mode: modeVerifie, conversation: id, dossier: session.dossier, catalogue,
+            saisies: saisies ? texteDesSaisies(saisies) : null,
             signal: controleur.signal, evenement, limites: bornes,
           });
           Object.assign(fiche, { statut: 'terminée', reponse: r.reponse ?? '', cout: r.cout ?? fiche.cout, tours: r.tours ?? null, ...(r.avertissement ? { avertissement: r.avertissement } : {}) });

@@ -105,7 +105,7 @@ describe('API du studio', () => {
     } finally { await studio.fermer(); }
   });
 
-  test('refuser : rien n\'est écrit ; une proposition préparée sur un état passé du projet est périmée', async () => {
+  test('refuser : rien n\'est écrit ; une proposition dont un fichier écrit a changé est périmée, rejouée à l\'acceptation, acceptée au second clic', async () => {
     const { dossier, studio, appeler } = await ouvrir('refuser');
     try {
       const avant = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
@@ -117,25 +117,40 @@ describe('API du studio', () => {
       assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), avant);
       assert.equal((await appeler('GET', `/api/propositions/${p1}`)).corps.statut, 'refusée');
       assert.equal((await appeler('POST', `/api/propositions/${p1}/accepter`, {})).status, 400);
-      // p3 accepté : p2, préparée avant, devient périmée.
+      // p3 accepté : p2, préparée avant et qui écrit le même domain.json, est périmée dans la liste (statut calculé).
       const p3 = (await appeler('POST', '/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) })).corps.id;
       assert.equal((await appeler('POST', `/api/propositions/${p3}/accepter`, {})).status, 200);
       assert.equal((await appeler('GET', '/api/propositions')).corps.find((p) => p.id === p2).statut, 'périmée');
-      const perimee = await appeler('POST', `/api/propositions/${p2}/accepter`, {});
-      assert.equal(perimee.status, 400);
-      assert.match(perimee.corps.erreur, /a changé/);
+      // Son acceptation sans corps (version relue : sa base) n'écrit rien : elle est rejouée sur l'état actuel.
+      const apresP3 = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
+      const rejouee = await appeler('POST', `/api/propositions/${p2}/accepter`, {});
+      assert.equal(rejouee.status, 400);
+      assert.match(rejouee.corps.erreur, /rejouée sur l'état actuel.*Relisez-la/);
+      assert.equal(rejouee.corps.code, 'proposition-rejouee');
+      assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), apresP3, 'rien n\'est écrit');
+      // Mêmes résumés : p2 repasse « en attente », et la seconde acceptation est écrite.
+      assert.equal((await appeler('GET', '/api/propositions')).corps.find((p) => p.id === p2).statut, 'en attente');
+      assert.equal(lireJson(join(dossier, '.defar/propositions/p2.json')).statut, 'en attente', '« périmée » n\'est jamais écrit au registre');
+      const seconde = await appeler('POST', `/api/propositions/${p2}/accepter`, {});
+      assert.equal(seconde.status, 200, JSON.stringify(seconde.corps));
+      assert.equal(lireJson(join(dossier, 'modules/reservations/domain.json')).entities.Reservation.attributes.commentaire.help, OPERATIONS[4].changements.help);
     } finally { await studio.fermer(); }
   });
 
-  test('deux acceptations simultanées : la seconde trouve la proposition périmée, rien n\'est écrasé', async () => {
+  test('deux acceptations simultanées : la seconde est rejouée sans rien écrire, puis acceptée à l\'appel suivant ; rien n\'est écrasé', async () => {
     const { dossier, studio, appeler } = await ouvrir('simultanees');
     try {
       const p1 = (await appeler('POST', '/api/propositions', { demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS.slice(0, 2) })).corps.id;
       const p2 = (await appeler('POST', '/api/propositions', { demande: 'Une note', perimetre: PERIMETRE, operations: [OPERATIONS[4]] })).corps.id;
       const [r1, r2] = await Promise.all([appeler('POST', `/api/propositions/${p1}/accepter`, {}), appeler('POST', `/api/propositions/${p2}/accepter`, {})]);
       assert.deepEqual([r1.status, r2.status], [200, 400]);
-      assert.match(r2.corps.erreur, /a changé/);
+      assert.match(r2.corps.erreur, /rejouée sur l'état actuel.*Relisez-la/);
       assert.ok(lireJson(join(dossier, 'modules/reservations/domain.json')).entities.MotifRejet, 'les écritures de la première acceptation restent');
+      const r3 = await appeler('POST', `/api/propositions/${p2}/accepter`, {});
+      assert.equal(r3.status, 200, JSON.stringify(r3.corps));
+      const domaine = lireJson(join(dossier, 'modules/reservations/domain.json'));
+      assert.ok(domaine.entities.MotifRejet && domaine.entities.Reservation.relations.motifRejet, 'la première acceptation n\'est pas écrasée');
+      assert.equal(domaine.entities.Reservation.attributes.commentaire.help, OPERATIONS[4].changements.help, 'la seconde, rejouée, est écrite');
       const [d1, d2] = await Promise.all([appeler('POST', `/api/propositions/${p1}/accepter`, {}), appeler('POST', `/api/propositions/${p1}/refuser`, {})]);
       assert.deepEqual([d1.status, d2.status], [400, 400]);
     } finally { await studio.fermer(); }

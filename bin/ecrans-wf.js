@@ -2,6 +2,8 @@
 // Aller-retour des écrans du modèle avec l'éditeur de wf (docs/ecrans-wf.md).
 //   Export : node bin/ecrans-wf.js <projet> [--catalogue <dossier>] [--sortie <dossier>] [--module <nom>]…
 //   Import : node bin/ecrans-wf.js <projet> [--catalogue <dossier>] --importer <app.json> [--module <nom>] [--essai]
+// L'export lit le brouillon ouvert s'il y en a un ; l'import écrit dans le brouillon, ouvert d'office (décision 5 de
+// docs/conception-edition-directe.md), sous le verrou d'écriture du projet.
 import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -50,7 +52,7 @@ try {
     if (r.introduites.length) console.log(formaterAnomalies(r.introduites));
     console.log(o.essai
       ? `Module ${r.module} : ${r.operations.length} opération(s) valides, rien n'est écrit (--essai).`
-      : `Module ${r.module} : ${r.ecrits.length} fichier(s) écrit(s)${r.ecrits.length ? ` (${r.ecrits.join(', ')})` : ''}, projet valide.`);
+      : `Module ${r.module} : ${r.ecrits.length} fichier(s) écrit(s) dans le brouillon ${r.brouillon} (étape ${r.etape}, éditeur de wireframes)${r.ecrits.length ? ` : ${r.ecrits.join(', ')}` : ''}. Relisez et publiez le brouillon dans le studio.`);
     process.exit(0);
   }
 

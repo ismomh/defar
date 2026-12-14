@@ -14,9 +14,11 @@ import { clonerEspace } from '../espace.js';
 import { renommerDansEspace } from '../references.js';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 import { avecLieux } from '../anomalies.js';
-import { lecteurEspace } from '../lieux.js';
+import { lecteurEspace, libelles } from '../lieux.js';
+import { elementDuLieu, segmentsDuPointeur } from '../utilisations.js';
 import { masquerProposition } from '../assistant/scenarios.js';
 import { ecartHorsEtapes, etapeCourante, etapesActives, etatsDeLEtape } from '../assistant/brouillon.js';
+import { lireJournal } from '../assistant/saisies.js';
 import { verificationPartagee } from './verification.js';
 
 const cleAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
@@ -27,13 +29,52 @@ const changement = ({ resume, nature, bloc, fichier, chemin, details, technique 
   ...(details?.length ? { details } : {}), ...(technique?.length ? { technique } : {}),
 });
 
+/**
+ * Groupe d'un changement de la différence finale (relecture repliée par module puis par élément, chantier 13,
+ * section 4) : { module, moduleLabel, element, elementLabel }. L'élément est celui du lieu (elementDuLieu), lu dans
+ * la copie puis, pour un élément retiré, dans le projet ; un membre se range sous son entité, une transition sous son
+ * cycle de vie. Hors des modules (app.json, besoin, jeu d'essai) : module null, « Application ».
+ */
+function groupeDuChangement(c, copie, projet, L) {
+  const segments = segmentsDuPointeur(c.chemin);
+  const e = (copie.fichiers.has(c.fichier) ? elementDuLieu(copie, c.fichier, segments) : null) ?? elementDuLieu(projet, c.fichier, segments) ?? null;
+  const module = e?.module ?? /^modules\/([^/]+)\//.exec(c.fichier ?? '')?.[1] ?? null;
+  const nomDe = (x) => {
+    if (!x) return 'Autres changements';
+    const lu = (l) => (typeof l === 'string' && l ? l : null);
+    switch (x.sorte) {
+      case 'entite': return lu(L.copie.entite(x.module, x.nom)) ?? L.projet.entite(x.module, x.nom);
+      case 'module': return 'Le module lui-même';
+      case 'enumeration': {
+        const liste = (esp) => esp.fichiers.get(`modules/${x.module}/domain.json`)?.enums?.[x.nom]?.label;
+        return lu(liste(copie)) ?? lu(liste(projet)) ?? x.nom;
+      }
+      case 'fonctionnalite': return L.copie.fonctionnalite(x.module, x.nom);
+      case 'role': return L.copie.role(x.module, x.nom);
+      case 'regle': return L.copie.regle(x.module, x.nom);
+      case 'parametre': return L.copie.parametre(x.module, x.nom);
+      case 'roleApplicatif': return copie.fichiers.get('app.json')?.roles?.[x.nom]?.label ?? x.nom;
+      case 'application': return 'Application';
+      case 'jeuEssai': return 'Jeu d\'essai';
+      case 'exigence': case 'hypothese': return x.nom ? `Besoin : ${x.nom}` : 'Besoin';
+      default: {
+        // Cycle, automatisme, écran : leur libellé dans le fichier (titre pour un écran).
+        const doc = copie.fichiers.get(c.fichier) ?? projet.fichiers.get(c.fichier);
+        return (x.sorte === 'ecran' ? doc?.title : doc?.label) ?? x.nom ?? x.sorte;
+      }
+    }
+  };
+  const { membre, transition, ...element } = e ?? {};
+  return { module, moduleLabel: module ? (L.copie.module(module) ?? module) : 'Application', element: e ? element : null, elementLabel: nomDe(e ? element : null) };
+}
+
 /** Changements d'une liste passés par masquerProposition (scénarios tenus à l'écart), entre deux espaces. */
 const masquer = (changements, avant, apres) => masquerProposition({ lignes: [{ changements }] }, avant, apres).lignes[0].changements;
 
 /**
  * Journal des renommages des étapes actives du brouillon, rejoués sur une copie du projet (comme comparer le fait
  * d'une proposition) : [{ operation, modifications }]. Les opérations `renommer` viennent des propositions acceptées
- * (lignes retenues de chaque étape) ; un renommage qui ne s'applique plus au projet est ignoré. Avec lui, la
+ * (lignes retenues de chaque étape) et des saisies actives des étapes « Saisies directes » ; un renommage qui ne s'applique plus au projet est ignoré. Avec lui, la
  * différence finale dit « Renommage de l'entité … » et range sous lui les références mises à jour, au lieu d'une
  * entité supprimée et d'une autre ajoutée.
  */
@@ -41,9 +82,12 @@ export function journalDesRenommages(dossierProjet, fiche, projet) {
   const registre = ouvrirRegistre(dossierProjet);
   const reference = clonerEspace(projet);
   const journal = [];
+  // Étapes « Saisies directes » (chantier 13, étape 5) : leurs opérations sont celles des saisies actives du journal.
+  const saisies = fiche.etapes?.some((e) => e.saisies) ? lireJournal(dossierProjet, fiche).lignes : [];
   for (const e of etapesActives(fiche)) {
-    const operations = registre.lire(e.proposition)?.operations ?? [];
-    const indices = Array.isArray(e.indices) ? e.indices : operations.map((_, i) => i);
+    const operations = e.saisies ? saisies.filter((l) => l.etape === e.numero && l.statut === 'active').map((l) => l.operation)
+      : (e.proposition ? registre.lire(e.proposition)?.operations ?? [] : []);
+    const indices = Array.isArray(e.indices) && !e.saisies ? e.indices : operations.map((_, i) => i);
     for (const i of indices) {
       const brute = operations[i];
       if (brute?.op !== 'renommer') continue;
@@ -101,13 +145,16 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
       numero: e.numero, precedente: e.precedente ?? null, proposition: e.proposition, source: e.source ?? null, demande: e.demande ?? null,
       date: e.date, statut: e.statut, changements: nombre, ...(e.changementsInconnus ? { changementsInconnus: true } : {}),
       ...(e.annulee ? { annulee: e.annulee } : {}),
+      // Étape « Saisies directes » : le nombre de ses saisies, et sa clôture.
+      ...(e.saisies ? { saisies: true, lignes: e.lignes ?? 0, ...(e.close ? { close: e.close } : {}) } : {}),
     };
   });
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;
+  const L = { copie: libelles(lecteurEspace(copie)), projet: libelles(lecteurEspace(projet)) };
   return {
     brouillon: { id: fiche.id, nom: fiche.nom, ouvert: fiche.ouvert, etape: etapeCourante(fiche), propositions: fiche.propositions ?? [], revues: fiche.revues ?? [] },
     etapes,
-    changements: finale.map((c) => ({ ...changement(c), ...(lieuxHors.has(`${c.fichier}|${c.chemin}`) ? { horsEtapes: true } : {}) })),
+    changements: finale.map((c) => ({ ...changement(c), groupe: groupeDuChangement(c, copie, projet, L), ...(lieuxHors.has(`${c.fichier}|${c.chemin}`) ? { horsEtapes: true } : {}) })),
     horsEtapes: ecart ? { etape: ecart.etape, changements: hors ? hors.map(changement) : null } : null,
     controle: {
       valide: verifCopie.valide, erreurs, avertissements: verifCopie.anomalies.length - erreurs,

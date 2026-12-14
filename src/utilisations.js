@@ -81,14 +81,12 @@ export function elementDuLieu(espace, fichier, chemin = []) {
  * fonctionnalite, module, nom, entite? (membre), fonctionnalite? et cycle? (transition) }.
  * Chaque utilisation brute : { source (elementDuLieu), cause (genre de la référence), fichier, chemin, via? }.
  */
-export function indexDesUtilisations(espace) {
+export function indexDesUtilisations(espace, { precedent = null, changes = null } = {}) {
   const { champsDe, cibleDe, entiteDuComposant } = outilsDesReferences(espace);
-  const utilisations = new Map();
-  const ajouter = (cible, u) => {
-    const cle = cleElement(cible);
-    if (!utilisations.has(cle)) utilisations.set(cle, []);
-    utilisations.get(cle).push(u);
-  };
+  // Utilisations de chaque fichier (premier saut) : [clé de l'élément cité, utilisation], dans l'ordre de lecture.
+  const parFichier = new Map();
+  let courantes = null;
+  const ajouter = (cible, u) => { courantes.push([cleElement(cible), u]); };
 
   // Règles nommées des modules locaux : une règle sans préfixe que le module ne déclare pas est une règle de la
   // plateforme (currentUser, roleMembers), qui n'est pas un élément du modèle.
@@ -112,9 +110,22 @@ export function indexDesUtilisations(espace) {
   };
   const noms = nomsDesDonnees(espace);
 
+  // Mise à jour après une écriture (décision 16 du chantier 13) : avec l'index de l'état d'avant (`precedent`) et
+  // les fichiers écrits (`changes`), les utilisations d'un fichier non écrit sont reprises telles quelles, à
+  // condition que ce qu'elles lisent ailleurs que dans leur fichier (le contexte : structure des domaines,
+  // paramètres des règles, règles locales, écrans, cycles, noms des données) n'ait pas changé ; un descripteur de
+  // module ou de l'application écrit (types d'éléments, dépendances) fait tout relire.
+  const cle = cleDuContexte(espace, { reglesLocales, ecransParId, workflowsParModule, noms });
+  const ecrits = changes ? new Set(changes) : null;
+  const reprendre = precedent?.parFichier && precedent.cle === cle && ecrits
+    && ![...ecrits].some((f) => f === 'app.json' || /^modules\/[^/]+\/module\.json$/.test(f));
+
   for (const [fichier, document] of espace.fichiers) {
     const { sorte, module: moduleFichier } = sorteDeFichier(fichier);
     if (!sorte) continue;
+    if (reprendre && !ecrits.has(fichier) && precedent.parFichier.has(fichier)) { parFichier.set(fichier, precedent.parFichier.get(fichier)); continue; }
+    courantes = [];
+    parFichier.set(fichier, courantes);
     const fonctionnaliteFichier = /^modules\/[^/]+\/features\/([^/]+)\//.exec(fichier)?.[1];
     for (const d of descripteursDuFichier(espace, sorte, moduleFichier, document)) {
       for (const c of correspondances(document, d.motif)) {
@@ -287,6 +298,14 @@ export function indexDesUtilisations(espace) {
     }
   }
 
+  const utilisations = new Map();
+  for (const liste of parFichier.values()) {
+    for (const [k, u] of liste) {
+      if (!utilisations.has(k)) utilisations.set(k, []);
+      utilisations.get(k).push(u);
+    }
+  }
+
   // Second saut : un écran qui cite une règle est rapporté aussi à ce que cite l'expression de la règle.
   const parSource = new Map(); // clé de la règle source → [[clé de la cible, utilisation]]
   for (const [cible, liste] of utilisations) {
@@ -316,6 +335,10 @@ export function indexDesUtilisations(espace) {
 
   return {
     utilisations,
+    // Pour la mise à jour suivante : utilisations de chaque fichier et contexte sous lequel elles ont été lues.
+    parFichier,
+    cle,
+    reprises: reprendre ? [...parFichier.keys()].filter((f) => !ecrits.has(f) && precedent.parFichier.get(f) === parFichier.get(f)).length : 0,
     /**
      * Utilisations d'un élément, une ligne par élément qui le cite (dédoublonnée), avec les genres de référence
      * (causes) et la règle par laquelle passe un second saut (via).
@@ -336,6 +359,27 @@ export function indexDesUtilisations(espace) {
       return regrouper(brutes, element);
     },
   };
+}
+
+/**
+ * Contexte que lisent les utilisations d'un fichier hors de ce fichier, sous forme de texte comparable : structure
+ * des domaines (ce qui mène d'une entité à une autre : cible des relations, attributs de type reference), paramètres des règles des modules, règles
+ * locales, écrans par identifiant, cycles de vie (entité et transitions), noms des lignes de données.
+ */
+function cleDuContexte(espace, { reglesLocales, ecransParId, workflowsParModule, noms }) {
+  const domaines = [];
+  const regles = [];
+  for (const [fichier, doc] of espace.fichiers) {
+    const { sorte, module } = sorteDeFichier(fichier);
+    if (sorte === 'domain') {
+      const entites = Object.entries(doc?.entities ?? {}).map(([n, e]) => [n,
+        Object.entries(e?.attributes ?? {}).filter(([, d]) => d?.type === 'reference').map(([a, d]) => [a, d.reference ?? null]),
+        Object.entries(e?.relations ?? {}).map(([r, d]) => [r, d?.target ?? null])]);
+      domaines.push([module, entites]);
+    } else if (sorte === 'rules') regles.push([fichier, Object.entries(doc?.rules ?? {}).map(([n, r]) => [n, r?.params ?? null])]);
+  }
+  const cycles = [...workflowsParModule].map(([m, ws]) => [m, ws.map((w) => [w.fonctionnalite, w.nom, w.doc?.entity ?? null, (w.doc?.transitions ?? []).map((t) => t?.id ?? null)])]);
+  return JSON.stringify([domaines, regles, [...reglesLocales], [...ecransParId], cycles, [...noms]]);
 }
 
 /** Éléments cités par un chemin d'élément (entities.Salle.attributes.nom, rules.x, roles.y, settings.z). */

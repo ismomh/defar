@@ -1,12 +1,14 @@
 // Studio, client : vue « Cycles de vie » du groupe « Modèle », en liste et fiche : les cycles groupés par module
 // dans la colonne d'objet ; dans le détail, la fiche d'un cycle (diagramme, états, transitions), la transition de
-// l'adresse mise en évidence, ou le résumé d'un module.
+// l'adresse mise en évidence avec sa surface de saisie, ou le résumé d'un module. Surfaces : surfaces-cycles.js
+// (chantier 13, étape 7).
 import { cellule, echapper, flux, pluriel } from './commun.js';
 import { route } from './etat.js';
 import {
   LEGENDE_DIAGRAMMES_MODELE, blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, entiteDe, ficheDe, ficheIntrouvable, fonctionnalitesAvec, libelleEntite,
-  lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex, modulesIndex, resumeModule, selonFiche,
+  lienCellule, lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
+import { surfacesCycle } from './surfaces-cycles.js';
 import { moduleCourant } from './vue-objets.js';
 
 // Garde et condition d'étape : en phrase, calculées par le serveur (lireExpression, section 9 de la conception).
@@ -65,12 +67,16 @@ function ficheCycle(w, ficheTransition) {
   const element = { sorte: 'cycle', module: w.module, fonctionnalite: w.fonctionnalite, nom: w.nom, libelle: w.label };
   const hauteur = Math.min(320, 130 + 22 * Math.max(w.transitions.length, 2));
   const qui = (t) => (t.qui.length ? t.qui.join(', ') : (t.approbation ? 'les approbateurs du circuit' : 'tout rôle qui peut modifier l\'objet'));
-  const lignes = w.transitions.map((t) => `    ${t.id === transition ? '*' : ''}${cellule(t.label ?? t.id)} | ${cellule(`${(t.deLibelles ?? [].concat(t.de)).join(', ')} → ${t.versLibelle ?? t.vers}`)} | ${cellule(qui(t))} | ${cellule(t.garde ? texteGarde(t.garde) : '—')} | ${cellule(t.exigences.length ? t.exigences.join(', ') : '—')} | ${cellule(t.approbation ? texteApprobation(t.approbation) : '—')} | ${boutonProposer({ sorte: 'transition', module: w.module, fonctionnalite: w.fonctionnalite, cycle: w.nom, nom: t.id, libelle: `${t.label ?? t.id} (${w.label})` }).replace(/\|/g, '\\|')}`);
+  // Chaque transition mène à son adresse, où se dessine sa surface de saisie.
+  const lignes = w.transitions.map((t) => `    ${t.id === transition ? '*' : ''}${lienCellule({ sorte: 'transition', module: w.module, fonctionnalite: w.fonctionnalite, cycle: w.nom, nom: t.id }, t.label ?? t.id)} | ${cellule(`${(t.deLibelles ?? [].concat(t.de)).join(', ')} → ${t.versLibelle ?? t.vers}`)} | ${cellule(qui(t))} | ${cellule(t.garde ? texteGarde(t.garde) : '—')} | ${cellule(t.exigences.length ? t.exigences.join(', ') : '—')} | ${cellule(t.approbation ? texteApprobation(t.approbation) : '—')} | ${boutonProposer({ sorte: 'transition', module: w.module, fonctionnalite: w.fonctionnalite, cycle: w.nom, nom: t.id, libelle: `${t.label ?? t.id} (${w.label})` }).replace(/\|/g, '\\|')}`);
   const etats = (w.etats ?? []).map((e) => `${e.label}${e.initial ? ' (initial)' : ''}`).join(', ');
   const fct = moduleIndex(w.module)?.fonctionnalites.find((x) => x.nom === w.fonctionnalite)?.label ?? w.fonctionnalite;
   const objet = w.entite ? lienElement({ sorte: 'entite', ...entiteDe(w.entite, w.module) }, libelleEntite(w.module, w.entite)) : '';
+  const s = surfacesCycle(w, transition);
   return `<div class="studio-fiche" data-modele-cycle="${echapper(`${w.module}:${w.fonctionnalite}:${w.nom}`)}">
-${enteteFiche(w.label, `${echapper(fct)}${objet ? ` · objet ${objet}` : ''}`, boutonProposer(element))}
+${enteteFiche(w.label, `${echapper(fct)}${objet ? ` · objet ${objet}` : ''}`, s ? `<div class="studio-actions-fiche">${s.menu}${boutonProposer(element)}</div>` : boutonProposer(element))}
+${s?.tete ?? ''}
+${s?.transition ?? ''}
 ${flux(w.apres, hauteur)}
 <p class="studio-petit">${echapper(`États : ${etats || '—'}`)}</p>
 <h3>Transitions</h3>
@@ -79,6 +85,8 @@ ${lignes.join('\n')}
 </wf-table>
 <p class="studio-petit" data-legende-diagrammes>${LEGENDE_DIAGRAMMES_MODELE} « Qui » : les rôles de la transition ; sans rôle, tout rôle qui a le droit de modifier l'objet ; avec un circuit, ses approbateurs.</p>
 ${ficheTransition ? utiliseParTransition(ficheTransition) : ''}
+${s?.proprietes ?? ''}
+${s ? `<h3>Circuits d'approbation</h3>${s.circuits}` : ''}
 ${blocUtilisePar(w.utilisePar, { titre: 'Cycle de vie utilisé par' })}
 </div>`;
 }

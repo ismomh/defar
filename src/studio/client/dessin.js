@@ -15,7 +15,7 @@ import { fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
 import { vueBesoin } from './vue-besoin.js';
 import { vueBrouillon } from './vue-brouillon.js';
 import { fichesCycles, vueCycles } from './vue-cycles.js';
-import { fichesDroits, vueDroits } from './vue-droits.js';
+import { fichesDroitsALire, vueDroits } from './vue-droits.js';
 import { chargerApercuModele, fichesEcrans, vueEcrans } from './vue-ecrans.js';
 import { fichesObjets, vueObjets } from './vue-objets.js';
 import { fichesParametres, vueParametres } from './vue-parametres.js';
@@ -33,7 +33,7 @@ const VUES = {
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, structures: vueStructures, regles: vueRegles,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
-const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroits, automatismes: fichesAutomatismes, parametres: fichesParametres, structures: () => [], regles: fichesRegles };
+const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, structures: () => [], regles: fichesRegles };
 export const fichesDeLaRoute = (r) => (FICHES[r.vue] ? FICHES[r.vue](r) : []);
 
 // Zones dessinées : texte de chacune et cadre où elles sont (null avant le premier dessin, ou si la page a perdu
@@ -67,13 +67,14 @@ function cleDuFocus(el, conteneur) {
   const attr = (n) => el.getAttribute(n);
   if (el.hasAttribute('data-titre-fiche')) return rang('[data-titre-fiche]');
   if (el.localName === 'a' && attr('href')) return rang(`a[href="${CSS.escape(attr('href'))}"]`);
-  if (attr('data-action')) return rang(`[data-action="${CSS.escape(attr('data-action'))}"]${attr('data-element') ? `[data-element="${CSS.escape(attr('data-element'))}"]` : ''}${attr('data-module') ? `[data-module="${CSS.escape(attr('data-module'))}"]` : ''}`);
+  if (attr('data-action')) return rang(`[data-action="${CSS.escape(attr('data-action'))}"]${['data-element', 'data-module', 'data-panneau', 'data-position', 'data-membre'].map((n) => (attr(n) ? `[${n}="${CSS.escape(attr(n))}"]` : '')).join('')}`);
   if (el.localName === 'summary') {
     const texte = el.textContent.trim();
     return { sel: 'summary', texte, rang: tous('summary').filter((s) => s.textContent.trim() === texte).indexOf(el) };
   }
   // Un champ de wf (wf-input, wf-select) : son hôte porte le data-* qui le nomme.
-  const hote = el.closest('[data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies]');
+  // Un champ d'une surface de saisie (chantier 13) : sa clé (data-cle-champ), ou le champ de recherche d'une liste.
+  const hote = el.closest('[data-cle-champ], [data-chercher-choix], [data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies]');
   if (hote && conteneur.contains(hote)) {
     const a = [...hote.attributes].find((x) => x.name.startsWith('data-'));
     return { sel: `[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`, rang: tous(`[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`).indexOf(el) };
@@ -195,13 +196,40 @@ export function dessiner() {
 }
 
 /**
+ * Index partiel (GET /api/modele/index?modules=…) recousu à l'index gardé : les modules relus remplacent les leurs,
+ * dans l'ordre de l'index complet du serveur ; le reste (rôles applicatifs, entités du catalogue, empreinte) vient
+ * du morceau.
+ */
+function recoudre(index, morceau) {
+  const relus = new Map(morceau.modules.map((m) => [m.nom, m]));
+  const gardes = new Map(index.modules.map((m) => [m.nom, m]));
+  const ordre = morceau.ordre ?? index.modules.map((m) => m.nom);
+  if (ordre.some((n) => !relus.has(n) && !gardes.has(n))) return index; // un module inconnu : l'index sera relu entier
+  const { partiel, ordre: _o, modules: _m, ...reste } = morceau;
+  return { ...index, ...reste, modules: ordre.map((n) => relus.get(n) ?? gardes.get(n)) };
+}
+
+/**
  * Charge l'état de la vue courante et redessine. Avec `siChange` (événement du flux, interrogation de
  * repli), la page n'est redessinée que si ce qu'elle montre a changé, et pas pendant une saisie : elle le
  * sera quand le champ perd le focus (la saisie et la position dans la page sont ainsi gardées).
  */
-export async function charger({ garderMessage = false, siChange = false } = {}) {
+export async function charger({ garderMessage = false, siChange = false, differer = false, touches = null, empreinte = null, projet: projetRendu = null } = {}) {
   const r = route();
-  const [reduit, propositions, conversation] = await Promise.all([appeler('GET', '/api/projet'), appeler('GET', '/api/propositions'), appeler('GET', '/api/conversation')]);
+  // Après une saisie de cette page (décision 16 du chantier 13) : l'index n'est relu que pour les modules touchés, en
+  // même temps que le reste, puis recousu à l'index gardé ; un fichier hors des modules (app.json) le fait relire entier.
+  const partiel = touches && !touches.global && touches.modules?.length && etat.index && !etat.index.partiel
+    ? appeler('GET', `/api/modele/index?modules=${encodeURIComponent(touches.modules.join(','))}`) : null;
+  // Une saisie ne change ni la conversation ni la liste des propositions (leur flux le dirait) : elles ne sont pas relues.
+  const apresSaisie = Boolean(touches) && etat.propositions && etat.conversation !== undefined;
+  const [reduit, propositions, conversation, morceau] = await Promise.all([
+    // L'état réduit du projet rendu par la saisie (même forme que GET /api/projet) : la page n'a pas à le relire.
+    projetRendu && apresSaisie ? projetRendu : appeler('GET', '/api/projet'),
+    apresSaisie ? etat.propositions : appeler('GET', '/api/propositions'),
+    apresSaisie ? { conversation: etat.conversation } : appeler('GET', '/api/conversation'),
+    partiel,
+  ]);
+  if (morceau && morceau.empreinte === reduit.empreinte && (empreinte === null || morceau.empreinte === empreinte)) etat.index = recoudre(etat.index, morceau);
   // Résumé réduit (compteurs et état) : les listes viennent de l'index du modèle, relu seulement quand l'empreinte
   // de l'espace change ; les anomalies de leur route, dans leur vue (docs/conception-studio-echelle.md, section 6).
   const index = etat.index && etat.index.empreinte === reduit.empreinte && etat.index.cible === reduit.cible ? etat.index : await appeler('GET', '/api/modele/index');
@@ -280,7 +308,7 @@ export async function charger({ garderMessage = false, siChange = false } = {}) 
   if (siChange && signature === etat.signature) { majConversation(); return; }
   etat.signature = signature;
   if (!garderMessage) etat.message = null;
-  if (siChange && saisieEnCours()) { etat.aRedessiner = true; return; }
+  if ((siChange || differer) && saisieEnCours()) { etat.aRedessiner = true; return; }
   dessiner();
   chargerApercu();
   chargerApercuModele();

@@ -129,6 +129,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
   let minuterie = null;
   let relecture = false;
   let passager = null; // état lu par une page et pas encore comparé : { empreinte, fichiers }
+  let ecritures = []; // écritures du studio (saisies) pas encore publiées : leurs identifiants marquent les événements
 
   const lire = () => {
     const propositions = lecture.propositions(); // relit le projet (ou le brouillon) sur le disque
@@ -139,7 +140,8 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       // Empreinte de chaque fichier (décision 14 du chantier 14) : l'événement « projet » dit les fichiers changés.
       fichiers: empreintesFichiers(lecture.espace),
       propositions: new Map(propositions.map((p) => [p.id, { statut: p.statut, source: p.source, revue: p.revue ? `${p.revue.demandes}/${p.revue.retours}` : '' }])),
-      brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0 } : null,
+      // `journal` : compteur des écritures du journal des saisies (saisie, annulation, reprise).
+      brouillon: fiche ? { id: fiche.id, etape: etapeCourante(fiche), etapes: fiche.etapes?.length ?? 0, retours: fiche.retours?.length ?? 0, derniere: fiche.etapes?.at(-1)?.numero ?? 0, journal: fiche.journal ?? 0 } : null,
     };
   };
 
@@ -155,6 +157,8 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     const depart = a && b && a.id === b.id ? a : { etapes: 0, retours: 0 };
     if (b && b.retours > depart.retours) sortie.push(['brouillon', { type: 'retour', id: b.id, etape: b.etape }]);
     if (b && b.etapes > depart.etapes) sortie.push(['brouillon', { type: 'etape', id: b.id, etape: b.derniere }]);
+    // Saisie directe, annulée ou refaite (chantier 13, étape 5) : l'étape « Saisies directes » a changé sans étape de plus.
+    else if (b && (b.journal ?? 0) > (depart.journal ?? 0)) sortie.push(['brouillon', { type: 'saisie', id: b.id, etape: b.derniere }]);
     for (const [id, p] of apres.propositions) {
       const q = avant.propositions.get(id);
       if (!q) sortie.push(['propositions', { type: 'nouvelle', id, statut: p.statut, source: p.source }]);
@@ -188,7 +192,11 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       const differences = comparer(etat, nouveau);
       etat = nouveau;
       passager = null;
-      for (const [type, donnees] of differences) publier(type, donnees);
+      // Les événements qui suivent une saisie du studio portent son identifiant d'écriture : la page qui l'a faite a
+      // déjà redessiné depuis la réponse et les ignore (décision 16) ; les autres pages se mettent à jour.
+      const marque = differences.length && ecritures.length ? { ecriture: ecritures.at(-1), ...(ecritures.length > 1 ? { ecritures: [...ecritures] } : {}) } : {};
+      if (differences.length) ecritures = [];
+      for (const [type, donnees] of differences) publier(type, { ...donnees, ...marque });
     },
     declencher(attente = delai) {
       if (!etat || minuterie) return;
@@ -206,6 +214,9 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
         const w = watch(lecture.dossier, { recursive: true }, (_, nom) => {
           // Les fiches de conversation changent à chaque événement de l'IA : elles sont poussées par ailleurs.
           if (nom && /^\.defar[\\/]conversations([\\/]|$)/.test(String(nom))) return;
+          // Verrou et intention de l'écriture commune (battement de cœur chaque seconde) et temporaires d'écriture :
+          // seuls comptent les renommages qui suivent, vus sous le nom de leur destination.
+          if (nom && (/^\.defar[\\/]ecriture\./.test(String(nom)) || String(nom).includes('.defar-tmp-'))) return;
           veille.declencher();
         });
         w.unref?.();
@@ -224,6 +235,7 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
     },
     arreter() {
       passager = null;
+      ecritures = [];
       clearTimeout(minuterie);
       minuterie = null;
       surveillance?.fermer();
@@ -241,6 +253,11 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       if (!etat || etat.empreinte === empreinte || passager?.empreinte === empreinte) return;
       passager = { empreinte, fichiers: empreintesFichiers(espace) };
       veille.declencher();
+    },
+    /** Une écriture du studio (identifiant `id`) vient d'avoir lieu : les prochains événements la portent. */
+    noterEcriture(id) {
+      if (!etat || !id) return;
+      ecritures = [...ecritures, id].slice(-8);
     },
     /** La veille est-elle en marche ? */
     active: () => Boolean(etat),

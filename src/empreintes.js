@@ -12,8 +12,10 @@ export const empreinteDocument = (doc) => createHash('sha256').update(JSON.strin
 export const empreinteCourte = (h) => (typeof h === 'string' ? h.slice(0, 12) : null);
 
 /** Empreinte de chaque fichier de l'espace : Map chemin → SHA-256. */
-export function empreintesFichiers(espace) {
-  return new Map([...[...espace.fichiers].map(([f, doc]) => [f, empreinteDocument(doc)]), ...[...(espace.illisibles ?? [])].map(([f, x]) => [f, `illisible:${empreinteDocument(x.texte)}`])]);
+export function empreintesFichiers(espace, textes = null) {
+  // `textes` : le JSON de chaque fichier, déjà calculé (même valeur que JSON.stringify), pour ne le faire qu'une fois.
+  const empreinte = (f, doc) => (textes?.has(f) ? createHash('sha256').update(textes.get(f) ?? 'undefined').digest('hex') : empreinteDocument(doc));
+  return new Map([...[...espace.fichiers].map(([f, doc]) => [f, empreinte(f, doc)]), ...[...(espace.illisibles ?? [])].map(([f, x]) => [f, `illisible:${empreinteDocument(x.texte)}`])]);
 }
 
 /** Fichiers ajoutés, retirés ou changés entre deux tables d'empreintes, triés. */
@@ -66,6 +68,8 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
     case 'roleApplicatif': return lire('app.json')?.roles?.[nom];
     case 'droitsApplication': return lire('app.json')?.roles ?? null;
     case 'parametre': return lire(`modules/${module}/settings.json`)?.settings?.[nom];
+    // Le besoin (page Besoin, saisies des exigences et des hypothèses, conception-edition-directe.md, section 15).
+    case 'besoin': return lire('requirements.json');
     default: return undefined;
   }
 }

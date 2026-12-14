@@ -1,7 +1,7 @@
 // Outils de l'assistant exposés à un modèle d'IA (docs/assistant.md) : partagés par le serveur MCP
 // (bin/assistant-mcp.js) et par les moteurs du studio qui appellent les outils dans le processus (moteurs
 // « api » et « simulé », src/assistant/moteurs/). Les scénarios tenus à l'écart restent cachés à l'IA.
-import { capacitesAbregees, filtrerResume, lireReference, schemaOperations } from './outils.js';
+import { DESCRIPTION_OPERATIONS, capacitesAbregees, filtrerResume, lireReference, schemaOperations } from './outils.js';
 import { lecteurDElements } from './elements.js';
 import { SORTES_FICHE } from '../studio/fiches.js';
 import { tableDesTypes } from '../operations-types.js';
@@ -52,9 +52,27 @@ export const refusModeDiscuter = (nom) => `outil « ${nom} » refusé : la conve
  * n'est pas proposé. Avec `mode: 'discuter'`, aucun outil qui écrit (OUTILS_QUI_ECRIVENT) n'est servi :
  * la liste rendue porte son mode (propriété `mode`), et executerOutil refuse ces outils.
  */
-export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT } = {}) {
+export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, journal = true } = {}) {
   verifierMode(mode);
   const lireElement = lecteurDElements();
+  // Journal des saisies directes (décision 13 et section 13 de conception-edition-directe.md) : les réponses à proposer
+  // et accepter portent, sous « saisies », les saisies de l'analyste faites depuis l'appel précédent (depuis la
+  // création des outils pour le premier) ; la session retient le rang du journal déjà transmis (saisies faites,
+  // annulées, refaites ou défaites par un retour : saisies.js, saisiesDepuis). Les moteurs du studio le reçoivent dans
+  // le message de l'analyste (journal: false).
+  const avecJournal = journal && typeof session.saisiesDepuis === 'function';
+  let repere = null;
+  if (avecJournal) { const s = session.saisiesDepuis(null); repere = { brouillon: s.brouillon, rang: s.rang }; }
+  const joindreSaisies = (reponse) => {
+    if (!avecJournal) return reponse;
+    const s = session.saisiesDepuis(repere);
+    repere = { brouillon: s.brouillon, rang: s.rang };
+    return s.lignes.length ? { ...reponse, saisies: { lignes: s.lignes, ...(s.autres ? { autres: s.autres } : {}) } } : reponse;
+  };
+  // Décision 13 : la version (empreinte de l'état) sur laquelle les résumés d'une proposition ont été montrés à ce
+  // client, par proposer puis par chaque réponse « ecrit: false » d'accepter. accepter n'écrit que sur elle : une
+  // proposition rejouée ailleurs depuis (le studio rejoue à l'ouverture d'une revue) est d'abord remontrée.
+  const montrees = new Map();
   const outils = [
     {
       name: 'projet_resume',
@@ -152,7 +170,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
           properties: {
             demande: { type: 'string', description: 'La demande de l\'analyste, telle qu\'il l\'a formulée.' },
             perimetre: PERIMETRE,
-            operations: { type: 'array', items: schemaOperations(tableDesTypes(session.espace?.catalogue)), minItems: 1 },
+            operations: { type: 'array', description: DESCRIPTION_OPERATIONS, items: schemaOperations(tableDesTypes(session.espace?.catalogue)), minItems: 1 },
           },
           required: ['demande', 'perimetre', 'operations'],
         };
@@ -162,22 +180,37 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
       executer: async (entree) => {
         await session.types?.();
         verifierPourAssistant(entree, session.actualiser());
-        const proposee = await session.proposer(entree);
+        const { version, ...proposee } = await session.proposer(entree);
+        montrees.set(proposee.id, version);
         // Un renommage met à jour les scénarios tenus à l'écart : ces changements et leurs anomalies sont masqués.
         const avant = session.espace;
         const { espace: apres } = appliquerOperations(avant, entree.operations.map(({ pourquoi, hypothese, ...op }) => op));
         const { lignes, ...p } = masquerProposition(proposee, avant, apres);
-        return { ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) };
+        return joindreSaisies({ ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) });
       },
     },
     {
       name: 'accepter',
-      description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste ; il peut aussi décider dans le studio (npm run studio), où chaque proposition est visible.',
+      description: 'Écrit dans le projet une proposition acceptée par l\'analyste, en entier ou seulement certaines de ses lignes (indices). À n\'appeler que sur décision explicite de l\'analyste ; il peut aussi décider dans le studio (npm run studio), où chaque proposition est visible. N\'écrit que sur l\'état où ses résumés vous ont été rendus (par proposer, ou par la réponse précédente d\'accepter) : si le projet a changé depuis (une saisie de l\'analyste, une autre acceptation, une revue rouverte dans le studio), ou si vous n\'avez pas reçu cette proposition, rien n\'est écrit (ecrit: false) et la réponse porte ses résumés sur l\'état actuel, avec ce qui a changé (marques) ; montrez-les à l\'analyste, puis rappelez accepter s\'il confirme. Une proposition périmée (statut « périmée ») ne s\'accepte plus : proposez-en une nouvelle. Comme celle de proposer, la réponse porte « saisies » quand l\'analyste a modifié directement le brouillon depuis votre appel précédent : tenez-en compte.',
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, indices: { type: 'array', items: { type: 'integer' } } }, required: ['id'] },
-      executer: async ({ id, indices }) => {
-        const r = await session.accepter(id, indices ?? null);
-        return { ...r, erreurs: masquerAnomalies(r.erreurs, session.espace) };
-      },
+      executer: async ({ id, indices }) => joindreSaisies(await (async () => {
+        // Décision 13 (conception-edition-directe.md) : la version relue est celle que ce client a reçue (proposer, ou
+        // la réponse « ecrit: false » précédente) ; une proposition qu'il n'a jamais reçue est d'abord rejouée sur
+        // l'état actuel et montrée, sans rien écrire. Si l'état a changé depuis, rien n'est écrit et l'assistant reçoit
+        // les nouveaux résumés (marques comprises), qu'un second appel accepte.
+        if (!montrees.has(id)) {
+          await session.rejouer(id);
+          return { ecrit: false, ...propositionRejouee(session, id, `la proposition ${id} n'a pas encore été montrée dans cette session : voici ses résumés sur l'état actuel ; rien n'est écrit. Montrez-les à l'analyste, puis rappelez accepter s'il confirme`, montrees) };
+        }
+        try {
+          const r = await session.accepter(id, indices ?? null, { version: montrees.get(id) });
+          montrees.delete(id);
+          return { ...r, erreurs: masquerAnomalies(r.erreurs, session.espace) };
+        } catch (e) {
+          if (!(e instanceof ErreurEdition) || !['proposition-rejouee', 'proposition-perimee'].includes(e.code)) throw e;
+          return { ecrit: false, ...propositionRejouee(session, id, e.message, montrees) };
+        }
+      })()),
     },
     {
       name: 'refuser',
@@ -202,6 +235,29 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT }
 }
 
 /** Exécute un outil ; rend { texte, erreur } (texte JSON compact du résultat, ou message d'erreur). */
+/**
+ * Réponse d'accepter quand rien n'est écrit parce que l'état a changé (décision 13) : statut calculé, message, et les
+ * lignes rejouées (résumés et signalements, opérations en abrégé) avec les anomalies introduites, scénarios tenus à
+ * l'écart masqués. Pour une proposition périmée, la raison et les numéros des lignes en cause, sans leurs résumés.
+ */
+function propositionRejouee(session, id, message, montrees) {
+  const p = session.proposition(id);
+  // La version rendue est celle que le prochain appel d'accepter attendra (décision 13).
+  if (p.statut === 'en attente') montrees.set(id, p.version);
+  else montrees.delete(id);
+  if (p.statut !== 'en attente') {
+    return { id, statut: p.statut, message, peremption: p.peremption?.texte ?? null, lignesEnCause: (p.peremption?.lignes ?? []).map((l) => l.indice).concat(Number.isInteger(p.peremption?.echec?.indice) ? [p.peremption.echec.indice] : []) };
+  }
+  const avant = session.espace;
+  const { espace: apres } = appliquerOperations(avant, p.operations.map(({ pourquoi, hypothese, ...op }) => op));
+  const { lignes, introduites, corrigees, valide } = masquerProposition(p, avant, apres);
+  return {
+    id, statut: p.statut, message, valide, introduites, corrigees,
+    lignes: lignes.map(({ operation, pourquoi, ...l }) => ({ ...l, op: operation.op })),
+    ...(p.rejeu?.marques ? { marques: p.rejeu.marques } : {}),
+  };
+}
+
 export async function executerOutil(outils, nom, entree = {}) {
   const outil = outils.find((o) => o.name === nom);
   if (!outil && outils.mode === 'discuter' && OUTILS_QUI_ECRIVENT.includes(nom)) return { texte: refusModeDiscuter(nom), erreur: true, refuse: true };

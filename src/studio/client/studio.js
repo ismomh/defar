@@ -14,10 +14,12 @@ import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
 import { fermerRecherche } from './recherche.js';
+import { filtrerChoix, lireChamp, saisirChamp } from './saisie.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
 import { chargerApercuModele } from './vue-ecrans.js';
+import { deplierElementRelecture } from './vue-relecture.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
 
 document.addEventListener('click', (ev) => {
@@ -56,6 +58,8 @@ document.addEventListener('wf-change', (ev) => {
 // Revue : un écran touché indirectement se rend quand on le déplie (« toggle » ne remonte pas : capture).
 document.addEventListener('toggle', (ev) => {
   if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-ecran-indirect], [data-groupe-indirect]')) noterDepli(ev.target);
+  // Relecture d'un brouillon : un élément de la différence se dessine quand on le déplie.
+  if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-groupe-element]')) deplierElementRelecture(ev.target);
 }, true);
 // Menu latéral : sur un écran étroit, l'état déplié est gardé pour la session (pas dans la mémoire du grand écran).
 document.addEventListener('wf-toggle', (ev) => {
@@ -73,8 +77,18 @@ document.addEventListener('keydown', (ev) => {
   // Entrée dans « Chercher une personne » : la première personne qui correspond devient le persona montré.
   const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
   if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }
+  // Échap dans une confirmation : elle est annulée, rien n'est écrit ; dans un menu d'actions : il se referme.
+  if (ev.key === 'Escape' && !ev.defaultPrevented && ev.target.closest?.('[data-confirmation]')) { ev.preventDefault(); agir('confirmation-annuler', ev.target); return; }
+  const menuOuvert = ev.key === 'Escape' && !ev.defaultPrevented ? ev.target.closest?.('details[data-menu-actions][open]') : null;
+  if (menuOuvert) { ev.preventDefault(); menuOuvert.removeAttribute('open'); menuOuvert.querySelector('summary')?.focus(); return; }
   const m = ev.key === 'Escape' && !ev.defaultPrevented ? menuEtroitOuvert() : null;
-  if (m) { ev.preventDefault(); fermerMenuEtroit(m); }
+  if (m) { ev.preventDefault(); fermerMenuEtroit(m); return; }
+  // Ctrl ou Cmd+Z (et Maj pour refaire) : la dernière saisie de l'étape « Saisies directes » en cours, hors d'un champ
+  // seulement (section 10 du chantier 13) ; le bouton de la page, s'il est offert, fait le geste.
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 'z' || ev.key === 'Z') && !ev.defaultPrevented && !saisieEnCours()) {
+    const bouton = racine.querySelector(`wf-button[data-action="${ev.shiftKey ? 'refaire-saisie' : 'annuler-saisie'}"]:not([disabled])`);
+    if (bouton) { ev.preventDefault(); agir(bouton.dataset.action, bouton); }
+  }
 });
 document.addEventListener('click', (ev) => {
   const m = menuEtroitOuvert();
@@ -85,6 +99,17 @@ document.addEventListener('click', (ev) => {
 }, true);
 etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
 document.addEventListener('change', (ev) => {
+  // Surfaces de saisie (chantier 13) : un champ simple s'enregistre à sa sortie ; la sorte d'une contrainte à ajouter
+  // montre ses champs.
+  const sorteContrainte = ev.target.closest('[data-formulaire-contrainte] [data-nom="regle"]');
+  if (sorteContrainte) {
+    etat.regleContrainte = lireChamp(sorteContrainte).valeur ?? 'after';
+    dessiner();
+    document.querySelector('[data-formulaire-contrainte] [data-nom="regle"] select')?.focus();
+    return;
+  }
+  const champSaisi = ev.target.closest('[data-saisie][data-cle-champ]');
+  if (champSaisi) { saisirChamp(champSaisi); return; }
   const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
   if (filtreAnomalies) {
     const r = route();
@@ -150,6 +175,8 @@ document.addEventListener('input', (ev) => {
   if (cherchePersona) filtrerPersonas(cherchePersona, ev.target.value);
   const filtre = ev.target.closest('wf-input[data-filtre-colonne]');
   if (filtre) filtrerColonne(filtre.dataset.filtreColonne, ev.target.value);
+  const chercheChoix = ev.target.closest('wf-input[data-chercher-choix]');
+  if (chercheChoix) filtrerChoix(chercheChoix, ev.target.value);
 });
 window.addEventListener('hashchange', () => {
   const garderMessage = etat.garderMessage;
@@ -158,6 +185,11 @@ window.addEventListener('hashchange', () => {
   etat.rejet = null;
   etat.saisieRetour = false;
   etat.menuEtroitDeplie = false;
+  // Surfaces de saisie : panneau ouvert, confirmation et ligne d'état valent pour la fiche qu'on quitte.
+  etat.panneau = null;
+  etat.confirmation = null;
+  etat.regleContrainte = null;
+  etat.statutSaisie = null;
   fermerRecherche({ vider: true });
   charger({ garderMessage }).catch(afficherErreur);
 });

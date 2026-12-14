@@ -36,6 +36,7 @@ const adresseResultat = (x) => x.adresse ?? adresseDe(x);
 /** Ce qui situe un résultat : son entité, son cycle, son module. */
 function situer(x) {
   const ou = x.module ? libelleModule(x.module) : 'application';
+  if (x.sorte === 'enumeration') return `liste de valeurs · ${ou}`;
   if (x.sorte === 'membre') return `champ de ${x.entiteLabel ?? x.entite} · ${ou}`;
   if (x.sorte === 'transition') return `transition de ${x.cycleLabel ?? x.cycle} · ${ou}`;
   if (x.sorte === 'regle') return `règle de « ${x.fonctionnaliteLabel ?? x.fonctionnalite} » · ${ou}`;

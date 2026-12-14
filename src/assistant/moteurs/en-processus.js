@@ -15,8 +15,8 @@ import { abregerEntree, abregerResultat } from './consigne.js';
  * conversation, et non à tout ce qui s'écrit dans le registre pendant qu'elle dure.
  */
 export function boiteAOutils({ dossier, catalogue, evenement = () => {}, mode = 'proposer', conversation = null }) {
-  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant', conversation });
-  const outils = creerOutils(session, { decision: false, mode });
+  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'assistant', conversation, ecrivain: 'assistant du studio' });
+  const outils = creerOutils(session, { decision: false, mode, journal: false });
   return {
     outils,
     mode: outils.mode,

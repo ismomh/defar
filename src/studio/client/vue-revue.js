@@ -1,7 +1,7 @@
 // Studio, client : revue d'une proposition, en trois colonnes : lignes du périmètre (cochées d'office), lignes à
 // trancher (ni gardées ni écartées d'office), puis « Ce que verra l'utilisateur » et « Modèle », recalculés pour les
 // lignes retenues ; revue demandée et retours du relecteur.
-import { ORIGINES, SIGNALEMENTS, perimetreTexte, sorteLigne, titreLigne } from '../interface.js';
+import { libelleOrigine, SIGNALEMENTS, perimetreTexte, sorteLigne, titreLigne } from '../interface.js';
 import * as S from '../interface.js';
 import { JETON, appeler } from './api.js';
 import { badgeStatut, date, echapper, elementFil, fenetreInerte, messages, page, pluriel, technique } from './commun.js';
@@ -41,10 +41,29 @@ function mentionLien(l) {
   return textes.length ? `<p class="studio-petit" data-lien="${l.indice}">${textes.map(echapper).join(' ')}</p>` : '';
 }
 
+/**
+ * Marques d'une ligne depuis la relecture de l'analyste (conception-edition-directe.md, section 12) : résumés changés
+ * par un recalcul (avant → après), signalements changés par un rejeu aux mêmes résumés.
+ */
+function marquesLigne(l) {
+  const p = etat.proposition;
+  const parties = [];
+  if (l.changee) {
+    // Mêmes résumés, effet changé (relecture de l'étape 3) : l'endroit ou le contenu modifié n'est plus le même.
+    const texteAvant = l.changee.effet ? 'Même résumé, mais l\'endroit ou le contenu qu\'elle modifie a changé : relisez-la dans l\'aperçu.' : `Avant : ${l.changee.avant.join(' ; ') || 'aucun changement'}`;
+    parties.push(`<p class="studio-petit studio-marque" data-changee="${l.indice}"${l.changee.effet ? ' data-effet' : ''}><span class="studio-etiquette">Changée depuis votre relecture</span> ${echapper(texteAvant)}</p>`);
+  }
+  if (p?.statut === 'en attente' && p.rejeu?.marques?.signalements?.includes(l.indice)) {
+    parties.push(`<p class="studio-petit studio-marque" data-signalement-change="${l.indice}"><span class="studio-etiquette">Signalement changé depuis votre relecture</span></p>`);
+  }
+  return parties.join('');
+}
+
 /** Ligne du périmètre de la demande : une case, cochée d'office. */
 function ligneCase(l) {
   return `<div class="studio-ligne" data-ligne="${l.indice}">
   <div class="studio-ligne-tete"><wf-checkbox data-indice="${l.indice}" label="${echapper(titreLigne(l))}"${etat.selection.has(l.indice) ? ' checked' : ''}></wf-checkbox><span class="studio-sorte">${echapper(sorteLigne(l))}</span></div>
+  ${marquesLigne(l)}
   ${mentionLien(l)}
   <div class="studio-ligne-detail">${detailLigne(l)}</div>
 </div>`;
@@ -63,19 +82,32 @@ function lignePoint(l) {
   const aides = l.signalements.map((s) => SIGNALEMENTS[s]?.aide).filter(Boolean);
   return `<div class="studio-point" data-ligne="${l.indice}" data-point="${l.indice}">
   <div class="studio-point-texte">${etiquettes}<strong>${echapper(titreLigne(l))}</strong><span>${echapper([l.pourquoi && `Pourquoi : ${l.pourquoi}`, ...aides].filter(Boolean).join(' · '))}</span></div>
+  ${marquesLigne(l)}
   ${mentionLien(l)}
   ${detailLigne(l, { pourquoi: false })}
   ${decision(l)}
 </div>`;
 }
 
-/** Ligne d'une proposition décidée : ce qui a été écrit ou non. */
+/** Ligne en cause d'une proposition périmée : elle ne s'applique plus, ou son rejeu donne d'autres résumés. */
+function enCause(l) {
+  const r = etat.proposition?.statut === 'périmée' ? etat.proposition.peremption : null;
+  if (!r) return '';
+  if (r.echec?.indice === l.indice) return `<p class="studio-petit studio-marque" data-en-cause="${l.indice}"><span class="studio-etiquette est-erreur">Ne s'applique plus</span> ${echapper(r.echec.message)}</p>`;
+  const c = (r.lignes ?? []).find((x) => x.indice === l.indice);
+  if (!c) return '';
+  const apres = c.effet ? 'le même résumé, mais pas au même endroit ni sur le même contenu' : (c.apres.join(' ; ') || 'aucun changement');
+  return `<p class="studio-petit studio-marque" data-en-cause="${l.indice}"><span class="studio-etiquette">Donnerait maintenant</span> ${echapper(apres)}</p>`;
+}
+
+/** Ligne d'une proposition décidée ou périmée, en lecture : ce qui a été écrit ou non, ou ce qui est en cause. */
 function ligneDecidee(l, retenues) {
   const etiquettes = l.signalements.map((s) => `<span class="studio-etiquette ${SIGNALEMENTS[s]?.classe ?? ''}">${echapper(SIGNALEMENTS[s]?.texte ?? s)}</span>`).join(' ');
   const badge = retenues ? `<wf-badge variant="${retenues.has(l.indice) ? 'success' : 'neutral'}">${retenues.has(l.indice) ? 'Écrite dans le projet' : 'Non retenue'}</wf-badge>` : '';
   return `<div class="studio-ligne est-decidee" data-ligne="${l.indice}">
   ${etiquettes ? `<div>${etiquettes}</div>` : ''}
   <div class="studio-ligne-tete"><span class="studio-ligne-titre">${echapper(titreLigne(l))}</span>${badge}</div>
+  ${enCause(l)}${marquesLigne(l)}
   <div class="studio-ligne-detail">${detailLigne(l)}</div>
 </div>`;
 }
@@ -113,7 +145,23 @@ function decisionsTexte(p) {
     decision = `<wf-alert variant="success" title="Acceptée le ${echapper(date(d.date))}${d.cible === 'brouillon' ? ` dans le brouillon ${echapper(d.brouillon ?? '')}${d.etape ? ` (étape ${echapper(d.etape)})` : ''}` : ''}">${pluriel(d.acceptees ?? 0, 'ligne acceptée', 'lignes acceptées')}, ${pluriel(d.rejetees ?? 0, 'ligne rejetée', 'lignes rejetées')}${d.ecrits?.length ? ` · fichiers écrits : ${echapper(d.ecrits.join(', '))}` : ''}${d.supprimes?.length ? ` · fichiers supprimés : ${echapper(d.supprimes.join(', '))}` : ''}${d.valide === false ? ' · le projet a des erreurs après acceptation' : ''}.
   <div class="studio-actions"><wf-button icon="play" data-action="essayer">Essayer l'application</wf-button><wf-button ghost icon="image" data-action="maquettes">Voir les maquettes</wf-button></div></wf-alert>`;
   } else if (p.statut === 'refusée') decision = `<wf-alert variant="info" title="Refusée le ${echapper(date(p.decision?.date))}">Rien n'a été écrit dans le projet.</wf-alert>`;
-  else if (p.statut === 'périmée') decision = '<wf-alert variant="warning" title="Proposition périmée">Le projet a changé depuis cette proposition : elle ne peut plus être acceptée. Demandez-en une nouvelle à l\'assistant.</wf-alert>';
+  else if (p.statut === 'périmée') {
+    // Péremption calculée (section 12) : la raison, puis le recalcul sans assistant sous le même numéro ; une ligne qui
+    // ne s'applique plus se refait par l'assistant.
+    const raison = p.peremption?.texte ? `${p.peremption.texte[0].toUpperCase()}${p.peremption.texte.slice(1)}.` : 'Le projet a changé depuis cette proposition.';
+    decision = `<wf-alert variant="warning" title="Proposition périmée" data-peremption>${echapper(raison)} Elle ne peut pas être acceptée telle quelle : recalculez-la sur l'état actuel, sans assistant et sous le même numéro ; les lignes qui changent seront marquées.
+  <div class="studio-actions"><wf-button icon="flow" data-action="recalculer">Recalculer sur l'état actuel</wf-button>${p.peremption?.echec ? '<wf-button ghost icon="message" data-action="refaire-assistant">Demander à l\'assistant de la refaire</wf-button>' : ''}</div></wf-alert>`;
+  }
+  // Rejeu aux mêmes résumés, recalcul (section 12) : mentions, et ce qui a changé depuis la relecture.
+  if (p.statut === 'en attente' && p.recalculs?.length) {
+    const r = p.recalculs.at(-1);
+    decision += `\n<p class="studio-petit" data-recalcul>${echapper(`Recalculée sur l'état actuel le ${date(r.date)} : ${r.lignes.length ? `${pluriel(r.lignes.length, 'ligne changée', 'lignes changées')}, marquée${r.lignes.length > 1 ? 's' : ''} ci-dessous` : 'aucune ligne ne change'}.`)}</p>`;
+  }
+  if (p.statut === 'en attente' && p.rejeu) {
+    const m = p.rejeu.marques;
+    const nouvelles = (m?.introduites ?? []).map((i) => p.introduites[i]).filter(Boolean);
+    decision += `\n<p class="studio-petit" data-rejeu>${echapper(`Mise à jour sur l'état actuel le ${date(p.rejeu.date)}, lignes inchangées.`)}</p>${nouvelles.length ? `<div class="studio-controle est-erreur" data-anomalies-nouvelles><wf-icon name="warning"></wf-icon>${echapper(`Depuis votre relecture, ${pluriel(nouvelles.length, 'anomalie nouvelle', 'anomalies nouvelles')} : ${nouvelles.map((a) => `${lieuAnomalie(a)} : ${a.message}`).join(' ; ')}`)}</div>` : ''}`;
+  }
   // Acceptations annulées par un retour en arrière dans un brouillon : la trace reste visible.
   if (p.annulations?.length) {
     decision += `\n<wf-alert variant="info" title="${echapper(p.annulations.length > 1 ? `Acceptée puis annulée ${p.annulations.length} fois` : 'Acceptée puis annulée')}">${p.annulations.map((a) => `Acceptée le ${echapper(date(a.decision?.date))} (étape ${echapper(a.etape)} du brouillon ${echapper(a.brouillon)}), annulée le ${echapper(date(a.date))} par un retour à l'étape ${echapper(a.retour)}.`).join('<br>')}${p.statut === 'en attente' ? ' Elle s\'applique à l\'état rétabli : vous pouvez l\'accepter de nouveau ou la refuser.' : ''}</wf-alert>`;
@@ -130,10 +178,13 @@ function blocRevue(p) {
   if (!rv?.demandes?.length) return '';
   const derniere = rv.demandes.at(-1);
   const retours = rv.retours ?? [];
+  // Demande et retours restent après un recalcul, notés « sur une version antérieure » (section 12).
+  const recalcul = p.recalculs?.at(-1)?.date ?? null;
+  const anterieure = (d) => recalcul && d && d < recalcul;
   return `<div class="studio-revue-demandee" data-revue-demandee tabindex="-1" role="region" aria-label="${echapper(`Revue demandée le ${date(derniere.date)}`)}">
-      <div class="studio-revue-demandee-tete"><wf-icon name="eye"></wf-icon><strong>${echapper(`Revue demandée le ${date(derniere.date)}`)}</strong>${rv.demandes.length > 1 ? `<span class="studio-petit">${echapper(`(${pluriel(rv.demandes.length, 'demande')})`)}</span>` : ''}<wf-button ghost icon="download" data-action="revue-telecharger" data-fichier="${echapper(derniere.fichier)}">Télécharger la page de revue</wf-button></div>
+      <div class="studio-revue-demandee-tete"><wf-icon name="eye"></wf-icon><strong>${echapper(`Revue demandée le ${date(derniere.date)}${anterieure(derniere.date) ? ', sur une version antérieure' : ''}`)}</strong>${rv.demandes.length > 1 ? `<span class="studio-petit">${echapper(`(${pluriel(rv.demandes.length, 'demande')})`)}</span>` : ''}<wf-button ghost icon="download" data-action="revue-telecharger" data-fichier="${echapper(derniere.fichier)}">Télécharger la page de revue</wf-button></div>
       <p class="studio-petit">${echapper(`Page autonome en lecture seule, à transmettre au relecteur : .defar/revues/${derniere.fichier}. La proposition reste à accepter ou à refuser ici.`)}</p>
-      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour tabindex="-1"><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
+      ${retours.length ? `<div class="studio-retours" data-retours>${retours.map((x) => `<blockquote class="studio-retour" data-retour tabindex="-1"><p>${echapper(x.texte)}</p><footer class="studio-petit">${echapper(`${x.auteur} · ${date(x.date)}${anterieure(x.date) ? ' · sur une version antérieure' : ''}`)}</footer></blockquote>`).join('')}</div>` : '<p class="studio-petit" data-sans-retour>Aucun retour du relecteur enregistré.</p>'}
       ${etat.saisieRetour ? `<div class="studio-retour-saisie" data-retour-saisie>
         <wf-input data-motif="retour-auteur" label="Relecteur" value="${echapper(etat.motifs['retour-auteur'] ?? '')}" placeholder="Nom du relecteur"></wf-input>
         <wf-input data-motif="retour-texte" label="Retour du relecteur" rows="3" value="${echapper(etat.motifs['retour-texte'] ?? '')}" placeholder="Ce qu'il dit de la proposition, tel qu'il l'a écrit"></wf-input>
@@ -158,6 +209,8 @@ export async function telechargerRevue(fichier) {
 export function vueRevue() {
   const p = etat.proposition;
   if (!p) return page('<wf-empty title="Proposition introuvable" icon="warning"></wf-empty>');
+  // La revue dessinée est celle que l'acceptation désigne (version relue) : jamais une version reçue et pas encore vue.
+  etat.versionMontree = { id: p.id, version: p.version ?? null, statut: p.statut };
   const modifiable = p.statut === 'en attente';
   const r = S.etatRevue(p, etat.selection, etat.decisions);
   const controle = p.introduites.length
@@ -175,7 +228,7 @@ ${points.map(lignePoint).join('\n')}` : ''}`
     : `<div class="studio-sous-titre">Lignes de la proposition</div>${p.lignes.map((l) => ligneDecidee(l, p.statut === 'acceptée' && p.decision?.indices ? new Set(p.decision.indices) : null)).join('\n')}`;
   const colonneLignes = `<section class="studio-revue-lignes" aria-label="${echapper(`Proposition ${p.id}`)}">
   <div class="studio-revue-entete">
-    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(ORIGINES[p.source] ?? p.source ?? 'origine inconnue')} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
+    <div class="studio-petit">Proposition ${echapper(p.id)} · ${echapper(libelleOrigine(p.source))} · ${echapper(date(p.date))}${modifiable ? '' : ` · ${badgeStatut(p.statut)}`}${p.revue?.demandes?.length && modifiable ? ' · <wf-badge variant="info">en revue</wf-badge>' : ''}</div>
     <h1>${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
     ${blocRevue(p)}
     ${modifiable ? controle : ''}
@@ -372,7 +425,9 @@ export async function chargerApercu() {
   let adresse;
   if (r.vue === 'relecture') {
     // Relecture d'un brouillon entier : la différence finale entre le projet et la copie de travail.
-    if (!etat.relecture?.brouillon) return;
+    // La relecture gardée peut dater d'avant une publication (chargement d'une autre page achevé après le retour à
+    // la relecture) : sans brouillon ouvert dans le résumé du projet, pas d'aperçu à demander (sinon un 409).
+    if (!etat.relecture?.brouillon || !etat.projet?.brouillon) return;
     cle = JSON.stringify(['brouillon', etat.persona, etat.signatureProjet]);
     adresse = `/api/brouillon/apercu${persona ? `?${persona}` : ''}`;
   } else {

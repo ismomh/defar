@@ -298,7 +298,8 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     await page.waitForFunction(() => document.activeElement?.hasAttribute('data-titre-fiche'));
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Réservation');
     assert.equal(await page.locator('[data-colonne="objets"] a.est-actif').getAttribute('aria-current'), 'page');
-    assert.equal(await page.locator('[data-modele-entite="reservations:Reservation"] [data-regles] li').count(), 3);
+    // Depuis l'étape 6 du chantier 13, les contraintes du domaine se lisent et se modifient dans leur surface ; la liste ne garde que les règles.
+    assert.equal(await page.locator('[data-modele-entite="reservations:Reservation"] [data-contraintes] li').count() + await page.locator('[data-modele-entite="reservations:Reservation"] [data-regles] li').count(), 3);
     assert.match(await page.locator('wf-breadcrumb').getAttribute('items'), /Objets gérés@#\/modele\/objets\|Réservation$/);
     // Hiérarchie des titres : h1 de la vue (colonne), h2 de la fiche, h3 pour ses sous-parties, sans saut de niveau.
     const niveaux = async () => page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3, h4, h5, h6)')].filter((h) => h.offsetParent && !h.closest('[inert]')).map((h) => [Number(h.tagName[1]), h.textContent.trim()]));
@@ -323,7 +324,8 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     }
     await page.emulateMedia({ colorScheme: 'light' });
     // Liens entre fiches : la relation mène à l'entité visée, l'adresse d'un membre le met en évidence.
-    await page.locator('[data-relations] a', { hasText: 'Salle' }).first().click();
+    // Le nom de la relation ouvre sa surface (étape 6 du chantier 13) ; la colonne « Vers » mène à l'entité visée.
+    await page.locator('[data-relations] a[href="#/modele/objets/reservations/Salle"]').first().click();
     await page.waitForFunction(() => location.hash === '#/modele/objets/reservations/Salle');
     await page.locator('[data-modele-entite="reservations:Salle"]').waitFor();
     await page.goto(`${studio.adresse}#/modele/objets/reservations/Reservation?membre=debut`);

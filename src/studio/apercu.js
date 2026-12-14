@@ -187,12 +187,18 @@ export function contexteDExecution(espace, catalogue) {
  */
 export async function modeleResolu(espace, catalogue) {
   try {
-    const c = await contexteDExecution(espace, catalogue);
-    return c.valide ? c.modele : null;
+    // Le modèle seul (une fiche de cycle, de transition ou de règle, la réponse d'une saisie) : résolu depuis la
+    // vérification partagée, sans construire le moteur de l'aperçu (environ 25 ms de moins sur guichet-epreuve) ;
+    // gardé par projet vérifié, donc par état. L'aperçu déjà construit pour cet état le donne aussi.
+    const { projet, valide } = await verificationPartagee(espace, catalogue ?? espace.catalogue ?? undefined);
+    if (!valide) return null;
+    if (!MODELES.has(projet)) MODELES.set(projet, resoudreProjet(projet).modele);
+    return MODELES.get(projet);
   } catch {
     return null;
   }
 }
+const MODELES = new WeakMap(); // projet vérifié (verification.js) → modèle résolu
 
 /** Vide l'aperçu partagé (tests). */
 export function viderContextes() { CONTEXTES.clear(); }

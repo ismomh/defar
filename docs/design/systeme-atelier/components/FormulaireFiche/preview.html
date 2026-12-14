@@ -1,0 +1,31 @@
+<!-- @dsCard group="Saisie" height=360 subtitle="Formulaire dans la fiche : ajouter un attribut, contrôles locaux, deux boutons" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--surface-detail);padding:20px 24px;border:1px solid var(--hairline);border-radius:var(--radius-xl)}
+    h3{margin:0 0 12px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+    .f{background:var(--surface-muted);border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:14px 16px}
+    h4{margin:0 0 4px;font-size:13px;font-weight:500}
+    p{margin:0 0 10px;font-size:12px;color:var(--ink-secondary)}
+    .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px 16px}
+    .c{display:flex;flex-direction:column;gap:4px}
+    label{font-size:12px;font-weight:500}
+    input,select{height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--field-border);border-radius:var(--radius-md);background:var(--bg);color:var(--ink);font:inherit}
+    input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .a{display:flex;gap:8px;margin-top:14px}
+    button{height:32px;padding:0 14px;border-radius:var(--radius-md);font:inherit;font-weight:500;cursor:pointer}
+    .p{background:var(--primary);color:var(--on-primary);border:0}
+    .s{background:transparent;color:var(--ink);border:0}
+  </style>
+  <h3>Zone demandée</h3>
+  <div class="f" role="group" aria-labelledby="t1">
+    <h4 id="t1">Ajouter un attribut</h4>
+    <p>Le nom technique ne se voit que dans le détail technique ; le libellé est ce que lit l'utilisateur.</p>
+    <div class="g">
+      <div class="c"><label for="a1">Nom technique</label><input id="a1" value="commentaire"></div>
+      <div class="c"><label for="a2">Libellé</label><input id="a2" value="Commentaire"></div>
+      <div class="c"><label for="a3">Type</label><select id="a3"><option>Texte</option><option>Nombre entier</option><option>Date</option><option>Liste de valeurs</option></select></div>
+      <div class="c" style="flex-direction:row;align-items:center;gap:8px"><input id="a4" type="checkbox" style="height:auto"><label for="a4">Obligatoire</label></div>
+    </div>
+    <div class="a"><button class="p" type="button">Ajouter l'attribut</button><button class="s" type="button">Annuler</button></div>
+  </div>
+</div>

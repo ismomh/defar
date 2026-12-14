@@ -29,6 +29,8 @@ export function adresseDe(e) {
     case 'module': return `#/modele/${VUES_MODULE.has(e.vue) ? e.vue : 'objets'}/${seg(module)}`;
     case 'entite': return `#/modele/objets/${seg(module)}/${seg(nom)}`;
     case 'membre': return `#/modele/objets/${seg(module)}/${seg(e.entite)}?membre=${seg(nom)}`;
+    // Liste de valeurs (énumération, chantier 13) : dans « Objets gérés », sous le segment « listes ».
+    case 'enumeration': return `#/modele/objets/${seg(module)}/listes/${seg(nom)}`;
     case 'cycle': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
     case 'transition': return `#/modele/cycles/${seg(module)}/${seg(fonctionnalite)}/${seg(e.cycle)}/${seg(nom)}`;
     case 'ecran': return fonctionnalite ? `#/modele/ecrans/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
@@ -56,6 +58,7 @@ export function elementDeLAdresse(adresse) {
   if (vue === 'objets') {
     if (p.length === 1) return { sorte: 'module', module: p[0], nom: p[0] };
     if (p.length === 2) return q.get('membre') ? { sorte: 'membre', module: p[0], entite: p[1], nom: q.get('membre') } : { sorte: 'entite', module: p[0], nom: p[1] };
+    if (p.length === 3 && p[1] === 'listes') return { sorte: 'enumeration', module: p[0], nom: p[2] };
   }
   // Module ouvert dans une autre vue que « Objets gérés » : { sorte: 'module', module, nom, vue }.
   if (p.length === 1 && vue !== 'objets' && VUES_MODULE.has(vue)) return { sorte: 'module', module: p[0], nom: p[0], vue };

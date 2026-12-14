@@ -812,7 +812,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 287821ab714a3fab (149 éléments)
+== objets 1a8fdf9a0975aa0c (181 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -957,6 +957,38 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        section [aria-label="Saisies du module « Fournitures »" class="studio-surface" data-surface-module="fournitures"]
+         div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+         div [class="studio-actions"]
+          wf-button [data-action="panneau-ouvrir" data-panneau="creer-entite:fournitures"]
+           button [class="wf-btn wf-btn-ghost"]
+            svg [aria-hidden="true" class="wf-ico"]
+            span « Créer un objet géré »
+         h3 « Listes de valeurs »
+         ul [class="studio-liens" data-listes-module=""]
+          li
+           a [href="#/modele/objets/fournitures/listes/StatutDemande"] « Statut d'une demande de fournitures »
+           span [class="studio-petit"] « 4 valeurs »
+         h3 « Modules du catalogue »
+         div [class="studio-formulaire-champs" data-versions-catalogue=""]
+          wf-input [class="studio-champ" data-cle-champ="version:business-lifecycle" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"fournitures\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"business-lifecycle\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"] « Version de « business-lifecycle » (catalogue) »
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
+          wf-input [class="studio-champ" data-cle-champ="version:planification" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"fournitures\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"planification\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"] « Version de « planification » (catalogue) »
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
+          wf-input [class="studio-champ" data-cle-champ="version:integrations" data-saisie="{\"element\":{\"sorte\":\"module\",\"module\":\"fournitures\"},\"op\":{\"op\":\"modifierVersionCatalogue\",\"dependance\":\"integrations\",\"version\":\"$\"}}" data-type-champ="texte" data-vide="refus"]
+           div [class="wf-field"]
+            label [class="wf-label"] « Version de « integrations » (catalogue) »
+            span [class="wf-input-wrap"]
+             input [class="wf-control"]
+            span [class="wf-msg"] « Vaut pour tout le projet, et pour chaque module qui en dépend. »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -1272,7 +1304,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits fb973b357c6b6d4b (174 éléments)
+== droits cb263192c63f4b7c (180 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1418,6 +1450,12 @@ body [class="studio-app"]
          div
           h2 [data-titre-fiche=""] « Qui fait quoi »
           p [class="studio-petit"] « 2 rôles applicatifs en colonnes, fonctionnalités en lignes »
+        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+        div [class="studio-actions"]
+         wf-button [data-action="panneau-ouvrir" data-panneau="role-applicatif-nouveau"]
+          button [class="wf-btn wf-btn-ghost"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un rôle applicatif »
         p [class="studio-petit"] « Chaque case dit si le rôle applicatif ouvre la fonctionnalité, et par quel rôle de module. Dépliez un module pour lire ses fonctionnalités. »
         div [class="studio-matrice"]
          div [class="studio-matrice-module" data-deplie="" data-matrice-module="fournitures"]
@@ -1612,7 +1650,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 843810f1ea6f95f6 (129 éléments)
+== parametres 36066abd4b878b78 (136 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1737,6 +1775,13 @@ body [class="studio-app"]
          a [href="#/modele/droits/fournitures"] « 2 rôles »
          a [href="#/modele/automatismes/fournitures"] « 3 automatismes »
         p [class="studio-petit"] « Ce module ne déclare aucun paramètre. »
+        section [aria-label="Saisies des paramètres du module" class="studio-surface" data-surface-parametres="fournitures"]
+         div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+         div [class="studio-actions"]
+          wf-button [data-action="panneau-ouvrir" data-panneau="parametre-nouveau:fournitures"]
+           button [class="wf-btn wf-btn-ghost"]
+            svg [aria-hidden="true" class="wf-ico"]
+            span « Ajouter un paramètre »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2596,7 +2641,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/fournitures/commander-fournitures"] « Commander les fournitures »
             span [class="studio-petit"] « par entrée de menu · Fournitures »
  noscript
-== propositions-en-attente c67a7d7af5ceb739 (135 éléments)
+== propositions-en-attente da7695fe77fc773c (135 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2724,7 +2769,7 @@ body [class="studio-app"]
             td
              a [class="wf-row-link" href="#/propositions/p1"] « p1 »
             td « Ajouter une note à « Demande de fournitures » »
-            td « studio »
+            td « Saisie dans le studio »
             td « JJ/MM/AAAA HH:MM »
             td
              wf-badge
@@ -2732,7 +2777,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue c35ed9f7521bcd14 (191 éléments)
+== revue 9e77f0dbe74c7b44 (191 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2884,10 +2929,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après acceptation des lignes retenues »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-38-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-38-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-41-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-41-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-38-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-41-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -2920,11 +2965,11 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à commander et Commande de fournitures. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-38-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-41-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert ce1a823ac031dad8 (174 éléments)
+== brouillon-ouvert 946c388a59d4519a (174 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3034,14 +3079,14 @@ body [class="studio-app"]
         section [aria-labelledby="studio-etapes" class="studio-section studio-etapes" data-etapes=""]
          h2 « Étapes »
           span [class="studio-petit" data-compte-etapes=""] « 1 active »
-         p [class="studio-petit"] « Chaque proposition acceptée dans le brouillon en est une étape. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables. »
+         p [class="studio-petit"] « Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables. »
          wf-timeline
           ol [class="wf-timeline"]
            li [class="is-current"]
             span [class="wf-timeline-dot"]
             div [class="wf-timeline-date"] « JJ/MM/AAAA HH:MM »
             div [class="wf-timeline-title"]
-             span [class=""] « Étape 1 · proposition (studio) »
+             span [class=""] « Étape 1 · proposition (Saisie dans le studio) »
               a [href="#/propositions/p1"] « p1 »
              wf-badge
               span [class="wf-badge wf-badge-info"] « état actuel »
@@ -3099,7 +3144,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon c66090786f1b9eee (190 éléments)
+== relecture-brouillon 365c8b84557ea6ae (200 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3214,7 +3259,7 @@ body [class="studio-app"]
        div [class="studio-revue-corps"]
         div [class="studio-messages" role="status"]
         div [class="studio-sous-titre"] « Étapes (1) »
-        p [class="studio-petit studio-consigne"] « Chaque proposition acceptée dans le brouillon en est une étape, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble. »
+        p [class="studio-petit studio-consigne"] « Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes, donnée ici pour mémoire : la relecture porte sur leur effet d'ensemble. »
         ol [class="studio-etapes-lecture" data-etapes-lecture=""]
          li [data-etape-lecture="1"] « · proposition · « Ajouter une note à « Demande de fournitures » » · »
           strong « Étape 1 »
@@ -3223,16 +3268,26 @@ body [class="studio-app"]
           span [class="studio-petit"] « 1 changement »
         div [class="studio-sous-titre"] « Changements par rapport au projet (1) »
         p [class="studio-petit studio-consigne"] « La différence entre le projet et le brouillon tel qu'il est, quelles que soient les étapes qui l'ont produite. »
-        div [class="studio-ligne est-decidee" data-changement="0"]
-         div [class="studio-ligne-tete"]
-          span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande de fournitures » : texte. »
-          span [class="studio-sorte"] « Objets »
-         div [class="studio-ligne-detail"]
-          details [class="studio-technique"]
-           summary « Détail technique »
-           ul
-            li
-             code
+        div [data-difference-repliee=""]
+         details [class="studio-groupe-relecture" data-groupe-module="fournitures"]
+          summary
+           strong « Fournitures »
+           span [class="studio-petit"] « 1 changement · 1 élément »
+          details [class="studio-groupe-relecture studio-groupe-element" data-groupe-element="fournitures|[\"entite\",\"\",\"DemandeFourniture\"]"]
+           summary
+            span « Demande de fournitures »
+            span [class="studio-petit"] « 1 changement »
+           div [data-changements-element="fournitures|[\"entite\",\"\",\"DemandeFourniture\"]"]
+            div [class="studio-ligne est-decidee" data-changement="0"]
+             div [class="studio-ligne-tete"]
+              span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande de fournitures » : texte. »
+              span [class="studio-sorte"] « Objets »
+             div [class="studio-ligne-detail"]
+              details [class="studio-technique"]
+               summary « Détail technique »
+               ul
+                li
+                 code
         p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA. »
        div [class="studio-pied" data-actions-relecture=""]
         span [class="studio-compte"] « 1 changement à publier »
@@ -3250,10 +3305,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-48-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-48-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-51-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-51-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-48-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-51-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3286,7 +3341,7 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à commander et Commande de fournitures. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-48-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-51-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

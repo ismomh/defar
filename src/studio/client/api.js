@@ -14,9 +14,37 @@ export async function appeler(methode, chemin, corps) {
     const e = new Error(donnees.erreur ?? `erreur ${r.status}`);
     e.indice = donnees.indice;
     e.status = r.status;
+    e.code = donnees.code ?? null;
+    e.donnees = donnees;
     throw e;
   }
   return donnees;
+}
+
+/**
+ * Écritures de cette page en vol : un événement du flux arrivé avant la réponse de son écriture (l'identifiant n'est
+ * pas encore connu) attend la réponse ; `apres` (posé par le flux) le juge alors.
+ */
+export const ecrituresEnVol = { n: 0, apres: null };
+
+/**
+ * Écriture par une route des saisies directes (POST /api/saisies, /api/saisies/annuler, /api/saisies/refaire) :
+ * l'identifiant d'écriture rendu est noté dans `ecritures` (un Set) pour que le flux ignore les événements qui le
+ * portent. Les seize derniers sont gardés.
+ */
+export async function ecrireSaisie(chemin, corps, ecritures) {
+  ecrituresEnVol.n += 1;
+  try {
+    const r = await appeler('POST', chemin, corps);
+    if (r?.ecriture && ecritures) {
+      ecritures.add(r.ecriture);
+      while (ecritures.size > 16) ecritures.delete(ecritures.values().next().value);
+    }
+    return r;
+  } finally {
+    ecrituresEnVol.n -= 1;
+    if (ecrituresEnVol.n === 0) ecrituresEnVol.apres?.();
+  }
 }
 
 /**

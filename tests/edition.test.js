@@ -2,11 +2,11 @@
 // propositions et résumés des changements, sur l'exemple de référence gestion-salles.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ouvrirEspace, clonerEspace, validerEspace, ecrireEspace } from '../src/espace.js';
+import { ouvrirEspace, clonerEspace, validerEspace, ecrireEspace, fichiersRetires } from '../src/espace.js';
 import { appliquerOperations, proposer, ErreurEdition } from '../src/edition.js';
 import { comparer } from '../src/comparaison.js';
 import { correspondances, sorteDeFichier, reecrireElement } from '../src/references.js';
@@ -38,7 +38,7 @@ describe('espace de travail', () => {
     assert.equal(doc(base, DOMAINE).entities.Salle.display, 'nom');
   });
 
-  test('écrit les fichiers modifiés et supprime ceux qui ont disparu', async () => {
+  test('écrit les fichiers modifiés et ne supprime que ceux que l\'écriture nomme (conception-edition-directe.md, section 11)', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'defar-espace-'));
     try {
       cpSync(EXEMPLE, join(tmp, 'projet'), { recursive: true });
@@ -47,11 +47,22 @@ describe('espace de travail', () => {
         { op: 'renommer', genre: 'entite', module: M, ancien: 'Salle', nouveau: 'Local' },
         { op: 'supprimer', fichier: 'modules/reservations/features/gerer-salles/scenarios.json', chemin: '' },
       ]);
-      const { ecrits, supprimes } = ecrireEspace(espace);
+      const retire = 'modules/reservations/features/gerer-salles/scenarios.json';
+      assert.deepEqual(fichiersRetires(e, espace), [retire]);
+      // Un fichier créé sur le disque par un autre écrivain, inconnu de l'espace : jamais supprimé.
+      const autre = 'modules/reservations/features/gerer-salles/autre.json';
+      writeFileSync(join(tmp, 'projet', autre), '{}\n');
+      const { ecrits, supprimes } = ecrireEspace(espace, { supprimer: fichiersRetires(e, espace) });
       assert.ok(ecrits.includes(DOMAINE) && ecrits.includes(ROLES));
       assert.ok(!ecrits.includes('app.json'), 'un fichier inchangé n\'est pas réécrit');
-      assert.deepEqual(supprimes, ['modules/reservations/features/gerer-salles/scenarios.json']);
-      assert.ok(!existsSync(join(tmp, 'projet/modules/reservations/features/gerer-salles/scenarios.json')));
+      assert.deepEqual(supprimes, [retire]);
+      assert.ok(!existsSync(join(tmp, 'projet', retire)));
+      assert.ok(existsSync(join(tmp, 'projet', autre)), 'un fichier que l\'écriture ne nomme pas n\'est pas supprimé');
+      // Sans liste de suppressions, rien n'est supprimé, même absent de l'espace ; aucun temporaire ni verrou ne reste.
+      assert.deepEqual(ecrireEspace(espace), { ecrits: [], supprimes: [] });
+      assert.ok(existsSync(join(tmp, 'projet', autre)));
+      assert.deepEqual(readdirSync(join(tmp, 'projet', '.defar')), []);
+      rmSync(join(tmp, 'projet', autre));
       assert.ok(JSON.parse(readFileSync(join(tmp, 'projet', DOMAINE), 'utf8')).entities.Local);
       const relu = await validerEspace(ouvrirEspace(join(tmp, 'projet'), { catalogue: CATALOGUE }));
       assert.equal(relu.valide, true, formaterAnomalies(relu.anomalies));

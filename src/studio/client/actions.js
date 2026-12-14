@@ -1,17 +1,105 @@
 // Studio, client : actions de la page (boutons data-action) : conversation, brouillon, hypothèses, revue d'une
 // proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
 import * as S from '../interface.js';
-import { appeler } from './api.js';
+import { appeler, ecrireSaisie } from './api.js';
 import { pluriel } from './commun.js';
-import { charger, dessiner } from './dessin.js';
+import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
 import { telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
+import { ficheDe, lireFiches } from './modele.js';
+import { saisieEnCours } from './flux.js';
+import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, validerConfirmation } from './saisie.js';
+import { phraseContrainte } from './surfaces-objets.js';
+
+/**
+ * Gestes des surfaces de saisie (chantier 13, étapes 6 et 7) : panneaux du menu d'actions, formulaires, confirmations
+ * d'une suppression, gestes et saisies portés par un bouton (saisie-geste, saisie-envoyer). Rend true si l'action en
+ * est un.
+ */
+async function agirSurSaisie(action, element) {
+  const r = route();
+  const e = r.element;
+  if (action === 'panneau-ouvrir') {
+    etat.panneau = element.dataset.panneau;
+    etat.confirmation = null;
+    element.closest('details[data-menu-actions]')?.removeAttribute('open');
+    // L'accès d'un rôle à un objet, ouvert sur la matrice d'un module : la fiche du rôle est lue d'abord.
+    if (etat.panneau.startsWith('acces:') && route().vue === 'droits') await lireFiches(fichesDeLaRoute(route()), etat.index?.empreinte);
+    dessiner();
+    document.querySelector(`[data-formulaire="${CSS.escape(etat.panneau)}"] :is(input, select, textarea)`)?.focus();
+    return true;
+  }
+  if (action === 'panneau-fermer') {
+    etat.panneau = null;
+    etat.regleContrainte = null;
+    dessiner();
+    return true;
+  }
+  if (action === 'formulaire-enregistrer') { await enregistrerFormulaire(element); return true; }
+  if (action === 'confirmation-valider') { await validerConfirmation(); return true; }
+  if (action === 'confirmation-annuler') { annulerConfirmation(); return true; }
+  if (action === 'saisie-geste') {
+    // Un geste confirmé d'abord (suppression, retrait) : son opération, telle quelle ou construite dans la file.
+    const g = JSON.parse(element.dataset.geste);
+    element.closest('details[data-menu-actions]')?.removeAttribute('open');
+    etat.panneau = null;
+    await demanderConfirmation({ ...g, operation: operationDuBouton(g) });
+    return true;
+  }
+  if (action === 'saisie-envoyer') {
+    const s = JSON.parse(element.dataset.saisie);
+    const r = await envoyer({ element: s.element, operation: operationDuBouton(s) });
+    if (r && !saisieEnCours()) dessiner();
+    return true;
+  }
+  if (!e?.module) return false;
+  const nomEntite = e.sorte === 'membre' ? e.entite : e.nom;
+  const entite = { sorte: 'entite', module: e.module, nom: nomEntite };
+  if (action === 'supprimer-entite') {
+    const f = ficheDe(entite);
+    await demanderConfirmation({ cle: `entite:${nomEntite}`, element: entite, operation: { op: 'supprimerEntite', module: e.module, entite: nomEntite }, titre: `Supprimer l'objet « ${f?.label ?? nomEntite} » ?`, ouvrir: { sorte: 'module', module: e.module } });
+    return true;
+  }
+  if (action === 'supprimer-membre') {
+    const { membre, genre } = element.dataset;
+    const def = ficheDe(entite)?.definition ?? {};
+    const libelle = (genre === 'attribut' ? def.attributes : def.relations)?.[membre]?.label ?? membre;
+    const operation = genre === 'attribut' ? { op: 'supprimerAttribut', module: e.module, entite: nomEntite, attribut: membre } : { op: 'supprimerRelation', module: e.module, entite: nomEntite, relation: membre };
+    await demanderConfirmation({ cle: `membre:${membre}`, element: entite, operation, cible: { sorte: 'membre', module: e.module, entite: nomEntite, nom: membre }, titre: `Supprimer ${genre === 'attribut' ? 'l\'attribut' : 'la relation'} « ${libelle} » ?`, ouvrir: entite });
+    return true;
+  }
+  if (action === 'retirer-contrainte') {
+    const position = Number(element.dataset.position);
+    const def = ficheDe(entite)?.definition ?? {};
+    const attendue = def.constraints?.[position];
+    if (!attendue) return true;
+    await demanderConfirmation({ cle: `contrainte:${position}`, element: entite, operation: { op: 'retirerContrainte', module: e.module, entite: nomEntite, position, attendue }, titre: `Retirer la contrainte « ${phraseContrainte(attendue, def) ?? attendue.message ?? 'en expression'} » ?`, verbe: 'Retirer', sansUtilise: true });
+    return true;
+  }
+  if (action === 'supprimer-enumeration' && e.sorte === 'enumeration') {
+    const f = ficheDe(e);
+    await demanderConfirmation({ cle: `enumeration:${e.nom}`, element: { sorte: 'enumeration', module: e.module, nom: e.nom }, operation: { op: 'supprimerEnumeration', module: e.module, enumeration: e.nom }, titre: `Supprimer la liste « ${f?.label ?? e.nom} » ?`, ouvrir: { sorte: 'module', module: e.module } });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Message d'une acceptation sans écriture (section 12) : proposition rejouée sur l'état actuel aux mêmes lignes, ou
+ * périmée. Ce qui est marqué n'est dit que s'il y a des marques (lignes, signalements, anomalies) dans la revue.
+ */
+function messageRelecture(code, p) {
+  if (code === 'proposition-perimee') return { variant: 'warning', titre: `Rien n'est écrit : la proposition ${p.id} est périmée`, texte: 'Le projet a changé depuis cette proposition, et ses lignes ne donnent plus les mêmes changements. Recalculez-la sur l\'état actuel pour relire ce qui change.' };
+  const marques = Boolean(p?.rejeu?.marques || p?.lignes?.some((l) => l.changee));
+  return { variant: 'warning', titre: 'Rien n\'est écrit : le projet a changé depuis votre relecture', texte: `La proposition ${p.id} a été rejouée sur l'état actuel, avec les mêmes lignes. ${marques ? 'Relisez ce qui est marqué, puis acceptez de nouveau.' : 'Ses lignes, ses signalements et ses anomalies n\'ont pas changé : relisez-la, puis acceptez de nouveau.'}` };
+}
 
 export async function agir(action, element) {
   if (etat.occupe) return;
   etat.occupe = true;
   try {
+    if (await agirSurSaisie(action, element)) return;
     const p = etat.proposition;
     if (action === 'proposer') {
       // « Proposer un changement » depuis une vue du modèle : l'assistant s'ouvre sur une nouvelle demande
@@ -87,6 +175,28 @@ export async function agir(action, element) {
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'annuler-saisie' || action === 'refaire-saisie') {
+      // Annuler ou refaire la dernière saisie de l'étape « Saisies directes » en cours (section 10).
+      const sens = action === 'annuler-saisie' ? 'annuler' : 'refaire';
+      // La saisie montrée par le bouton (son numéro) : le serveur refuse (pile-changee) si ce n'est plus celle-là.
+      let r;
+      try {
+        r = await ecrireSaisie(`/api/saisies/${sens}`, { numero: Number(element?.dataset?.numero) }, etat.ecritures);
+      } catch (e) {
+        if (e.code !== 'pile-changee') throw e;
+        etat.message = { variant: 'warning', titre: sens === 'annuler' ? 'Rien n\'est annulé' : 'Rien n\'est refait', texte: e.message };
+        await charger({ garderMessage: true });
+        return;
+      }
+      const erreurs = r.introduites.filter((a) => a.gravite === 'erreur').length;
+      etat.message = {
+        variant: erreurs ? 'warning' : 'success',
+        titre: sens === 'annuler' ? 'Saisie annulée' : 'Saisie refaite',
+        texte: `${r.ligne.resumes.join(' ; ')}${erreurs ? ` ${pluriel(erreurs, 'erreur introduite', 'erreurs introduites')} : voyez les anomalies.` : ''}${r.corrigees.length ? ` ${pluriel(r.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')}.` : ''}`,
+      };
+      await charger({ garderMessage: true });
+      return;
+    }
     if (action === 'brouillon-publier') {
       const r = await appeler('POST', '/api/brouillon/publier', {});
       etat.message = { variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`, texte: `${pluriel(r.fiche.changements.length, 'changement')} ; fichiers écrits : ${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` };
@@ -135,9 +245,29 @@ export async function agir(action, element) {
     }
     if (action === 'exemple') { exemple(); dessiner(); return; }
     if (action === 'accepter' || action === 'accepter-brouillon') {
+      // Une version relue par le flux mais pas encore dessinée (redessin reporté sous une saisie) : rien n'est envoyé,
+      // la revue est redessinée et l'analyste accepte par un second clic (section 12).
+      const montree = etat.versionMontree;
+      if (!montree || montree.id !== p.id || montree.version !== (p.version ?? null) || montree.statut !== p.statut) {
+        etat.message = messageRelecture(p.statut === 'périmée' ? 'proposition-perimee' : 'proposition-rejouee', p);
+        dessiner();
+        return;
+      }
       const etatR = S.etatRevue(p, etat.selection, etat.decisions);
       if (!etatR.pret) throw new Error(etatR.raison === 'à trancher' ? 'tranchez d\'abord les points en attente (Garder ou Écarter)' : 'aucune ligne retenue');
-      const r = await appeler('POST', `/api/propositions/${p.id}/accepter`, { indices: etatR.retenues, brouillon: action === 'accepter-brouillon' });
+      let r;
+      try {
+        // Version relue (conception-edition-directe.md, section 12) : celle de la revue dessinée, pas celle que le flux
+        // a pu ranger sans la dessiner (etat.versionMontree) ; rien n'est écrit si l'état a changé depuis.
+        r = await appeler('POST', `/api/propositions/${p.id}/accepter`, { indices: etatR.retenues, brouillon: action === 'accepter-brouillon', version: montree.version });
+      } catch (e) {
+        if (e.code !== 'proposition-rejouee' && e.code !== 'proposition-perimee') throw e;
+        etat.message = null;
+        await charger();
+        etat.message = messageRelecture(e.code, etat.proposition ?? p);
+        dessiner();
+        return;
+      }
       etat.proposition = r.proposition;
       const ou = r.cible === 'brouillon' ? `le brouillon ${r.brouillon}` : 'le projet';
       etat.message = {
@@ -147,6 +277,26 @@ export async function agir(action, element) {
         ...(r.cible === 'brouillon' ? { liens: [{ libelle: 'Voir le brouillon', href: '#/brouillon', interne: true }] } : {}),
       };
       await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'recalculer') {
+      // Recalcul sans assistant, sous le même numéro (section 12) : les lignes qui changent sont marquées, la sélection
+      // repart des lignes du périmètre.
+      const r = await appeler('POST', `/api/propositions/${p.id}/recalculer`, {});
+      etat.proposition = r.proposition;
+      etat.selection = S.selectionInitiale(r.proposition);
+      etat.decisions = {};
+      const n = r.recalcul.lignes.length;
+      etat.message = { variant: n ? 'warning' : 'success', titre: `Proposition ${p.id} recalculée sur l'état actuel`, texte: n ? `${pluriel(n, 'ligne a changé', 'lignes ont changé')} depuis votre relecture : ${n > 1 ? 'elles sont marquées' : 'elle est marquée'}. Relisez-${n > 1 ? 'les' : 'la'} avant d'accepter.` : 'Aucune ligne ne change : vous pouvez l\'accepter.' };
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'refaire-assistant') {
+      // Une ligne ne s'applique plus : la demande et la raison passent à l'assistant, en mode Proposer ; l'analyste
+      // relit le texte et l'envoie.
+      const raison = p.peremption?.texte ?? 'le projet a changé depuis cette proposition';
+      etat.conv = { demande: `Refaire la proposition ${p.id} sur l'état actuel du projet : « ${p.demande ?? ''} ». Elle est périmée : ${raison}.`, suite: false, element: null, mode: 'proposer' };
+      location.hash = '#/assistant';
       return;
     }
     if (action === 'revue-demander') {
@@ -235,7 +385,7 @@ export async function agir(action, element) {
   } catch (e) {
     etat.message = { variant: 'error', titre: 'Action impossible', texte: `${e.message}${e.indice !== undefined && e.indice !== null ? ` (opération ${e.indice + 1})` : ''}` };
     // Une décision refusée (proposition périmée, déjà décidée ailleurs) : on montre l'état réel.
-    if (['revue-demander', 'revue-brouillon-demander', 'revue-retour', 'accepter', 'accepter-brouillon', 'refuser', 'brouillon-revenir-confirmer', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
+    if (['revue-demander', 'revue-brouillon-demander', 'revue-retour', 'accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'brouillon-revenir-confirmer', 'brouillon-publier', 'brouillon-abandonner', 'hypothese-confirmer', 'hypothese-rejeter', 'annuler-saisie', 'refaire-saisie'].includes(action)) await charger({ garderMessage: true }).catch(() => dessiner());
     else dessiner();
   } finally {
     etat.occupe = false;

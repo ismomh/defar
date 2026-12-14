@@ -8,12 +8,18 @@
 //
 // Import : une application wf modifiée dans l'éditeur réécrit le titre et le contenu des écrans changés, par
 // l'opération « remplacer » de src/edition.js, puis le projet est validé avant toute écriture. Sans
-// modification, rien n'est écrit (aucune perte).
+// modification, rien n'est écrit (aucune perte). L'import passe par l'écriture commune
+// (docs/conception-edition-directe.md, décision 5 et section 11) : une session sous le verrou du projet, qui écrit
+// dans le brouillon (ouvert d'office s'il n'y en a pas), comme une proposition de source « ecrans-wf » (éditeur de
+// wireframes) acceptée aussitôt, et donc une étape du brouillon ; une erreur introduite est toujours refusée.
+// L'export lit le brouillon ouvert, s'il y en a un : c'est l'état sur lequel l'import écrira.
 import { readFileSync } from 'node:fs';
 import { chargerProjet } from './projet.js';
 import { verifierProjet } from './validateur.js';
 import { resoudreProjet } from './resolution.js';
-import { ouvrirEspace, ecrireEspace } from './espace.js';
+import { ouvrirEspace } from './espace.js';
+import { ouvrirSession } from './assistant/outils.js';
+import { brouillonOuvert, dossierBrouillon } from './assistant/brouillon.js';
 import { proposer } from './edition.js';
 import { elementDeListe } from './maquettes/html.js';
 import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
@@ -234,9 +240,13 @@ function applicationDuModule(espace, modele, module) {
  * @param {{ dossier: string, catalogue?: string, modules?: string[] }} options modules : à exporter (tous les modules locaux par défaut)
  * @returns {Promise<{ fichiers: Array<{ chemin, contenu }>, applications: Array<{ module, application }> }>}
  */
+/** Dossier où travaille l'analyste : la copie du brouillon ouvert, sinon le projet. */
+export const dossierDeTravail = (dossier) => (brouillonOuvert(dossier) ? dossierBrouillon(dossier) : dossier);
+
 export async function exporterEcrans({ dossier, catalogue, modules: voulus = [] } = {}) {
-  const modele = await modeleDe(dossier, catalogue);
-  const espace = ouvrirEspace(dossier, { catalogue });
+  const travail = dossierDeTravail(dossier);
+  const modele = await modeleDe(travail, catalogue);
+  const espace = ouvrirEspace(travail, { catalogue });
   const locaux = modulesLocaux(espace);
   const inconnus = voulus.filter((m) => !locaux.includes(m));
   if (inconnus.length) throw new ErreurEcransWf(`module local inconnu : ${inconnus.join(', ')} (modules locaux : ${locaux.join(', ')})`);
@@ -287,20 +297,41 @@ function idDeFichier(fichier) {
 
 /**
  * Importe une application wf modifiée dans l'éditeur : le titre et le contenu des écrans changés sont
- * réécrits (opération « remplacer » de src/edition.js), le projet est validé, puis les fichiers sont écrits
- * (sauf essai). Le reste de l'écran (id, template, entity, description) ne vient pas de wf et n'est pas
- * touché ; menu, groupe, icône et lookup se décident dans le modèle (avertissement s'ils ont changé).
+ * réécrits (opération « remplacer » de src/edition.js), l'état est validé, puis les fichiers sont écrits (sauf
+ * essai) dans le brouillon, ouvert d'office s'il n'y en a pas, par une section d'écriture sous le verrou du projet :
+ * une proposition de source « ecrans-wf » acceptée aussitôt, qui fait une étape du brouillon. Une erreur introduite
+ * est toujours refusée (rien n'est écrit) : elle naît de la mise en page, que seul l'éditeur corrige. Le reste de
+ * l'écran (id, template, entity, description) ne vient pas de wf et n'est pas touché ; menu, groupe, icône et
+ * lookup se décident dans le modèle (avertissement s'ils ont changé).
  * @param {{ dossier, catalogue?, application: object, module?: string, ecrire?: boolean }} options
- * @returns {Promise<{ module, operations, ecrits: string[], avertissements: string[], changements, anomalies, introduites }>}
+ * @returns {Promise<{ module, operations, ecrits: string[], avertissements: string[], changements, anomalies, introduites, brouillon?, etape?, proposition? }>}
  */
 export async function importerEcrans({ dossier, catalogue, application, module = null, ecrire = true } = {}) {
   if (!application || typeof application !== 'object' || !Array.isArray(application.screens)) {
     throw new ErreurEcransWf('application wf attendue : objet { app, screens }');
   }
-  const espace = ouvrirEspace(dossier, { catalogue });
+  if (!ecrire) return calculerImport(ouvrirEspace(dossierDeTravail(dossier), { catalogue }), { catalogue, application, module });
+  const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'ecrans-wf' });
+  return session.section(async ({ proposer: enregistrer, accepter }) => {
+    const espace = session.actualiser();
+    const r = await calculerImport(espace, { catalogue, application, module });
+    if (!r.operations.length) return r;
+    const entree = {
+      demande: `Écrans du module « ${r.module} » modifiés dans l'éditeur de wireframes`,
+      perimetre: [{ module: r.module }],
+      operations: r.operations.map((op) => ({ ...op, pourquoi: 'mise en page modifiée dans l\'éditeur de wireframes' })),
+    };
+    const p = await enregistrer(entree, { source: 'ecrans-wf' });
+    const a = await accepter(p.id, null, { brouillon: true });
+    return { ...r, ecrits: a.ecrits, proposition: p.id, brouillon: a.brouillon ?? null, etape: a.etape ?? null };
+  });
+}
+
+/** Opérations de l'import sur un état, validées : une erreur introduite fait refuser l'import. Rien n'est écrit. */
+async function calculerImport(espace, { catalogue, application, module }) {
   const nomModule = moduleDeLApplication(espace, application, module);
   const ecrans = ecransDuModule(espace, nomModule);
-  const modele = await modeleDe(dossier, catalogue);
+  const modele = await modeleDe(espace.dossier, catalogue);
   const reference = new Map(applicationDuModule(espace, modele, nomModule).screens.map((s) => [s.file, s]));
   const operations = [];
   const avertissements = [];
@@ -325,6 +356,5 @@ export async function importerEcrans({ dossier, catalogue, application, module =
   const p = await proposer(espace, operations);
   const erreurs = p.introduites.filter((a) => a.gravite === 'erreur');
   if (erreurs.length) throw new ErreurEcransWf(`les écrans importés rendraient le projet invalide : ${erreurs.length} erreur(s), rien n'est écrit`, p.introduites);
-  const ecrits = ecrire ? ecrireEspace(p.espace).ecrits : [];
-  return { module: nomModule, operations, ecrits, avertissements, changements: p.changements, anomalies: p.anomalies, introduites: p.introduites };
+  return { module: nomModule, operations, ecrits: [], avertissements, changements: p.changements, anomalies: p.anomalies, introduites: p.introduites };
 }

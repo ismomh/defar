@@ -22,7 +22,11 @@ function carteEtapes(b) {
       ? ` <wf-badge variant="neutral">annulée le ${texteEtape(date(e.annulee?.date))} (retour à l'étape ${texteEtape(e.annulee?.retour)})</wf-badge>`
       : actuelle ? ' <wf-badge variant="info">état actuel</wf-badge>' : '';
     const depuis = e.precedente !== undefined && e.precedente !== e.numero - 1 ? `, depuis l'étape ${texteEtape(e.precedente)}` : '';
-    const titre = `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(e.source)})` : ''}${depuis}</span>${marque}`;
+    if (e.saisies) {
+      evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | <span class="${annulee ? 'studio-annulee' : ''}">${texteEtape(S.titreEtape(e))}${depuis}</span>${marque} | ${detailSaisies(b, e, annulee)}${!annulee && !actuelle ? bouton(e.numero) : ''}` });
+      continue;
+    }
+    const titre = `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(S.libelleOrigine(e.source))})` : ''}${depuis}</span>${marque}`;
     const resumes = e.changements?.length ? `<div class="studio-resumes-etape">${e.changements.map((c) => `<div>${texteEtape(c)}</div>`).join('')}</div>` : '<span class="studio-petit">Aucun changement des métadonnées.</span>';
     const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
     evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | ${titre} | ${detail}` });
@@ -36,13 +40,33 @@ function carteEtapes(b) {
   const annulees = b.etapes.length - actives;
   return `<section class="studio-section studio-etapes" data-etapes aria-labelledby="studio-etapes">
 <h2 id="studio-etapes">Étapes <span class="studio-petit" data-compte-etapes>${echapper(`${pluriel(actives, 'active')}${annulees ? `, ${annulees} annulée${annulees > 1 ? 's' : ''}` : ''}`)}</span></h2>
-<p class="studio-petit">Chaque proposition acceptée dans le brouillon en est une étape. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables.</p>
+<p class="studio-petit">Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes. Revenir à une étape remet le brouillon exactement dans son état d'alors ; les étapes suivantes sont annulées et restent consultables.</p>
 ${confirmationRetour(b)}
 <wf-timeline>
 ${evenements.map((x) => `  ${x.ligne}`).join('\n')}
 </wf-timeline>
 ${occupe ? '<p class="studio-petit">Une conversation de l\'assistant est en cours : attendez sa fin pour revenir en arrière.</p>' : ''}
 </section>`;
+}
+
+/**
+ * Détail d'une étape « Saisies directes » (chantier 13, section 10) : ses saisies, la plus récente en premier (une
+ * saisie annulée barrée), et, tant que l'étape est en cours, « Annuler la dernière saisie » et « Refaire » avec le
+ * résumé de la saisie visée. Une étape close le dit : annuler et refaire ne valent plus pour ses saisies.
+ */
+function detailSaisies(b, e, annulee) {
+  const lignes = (b.saisies?.lignes ?? []).filter((l) => l.etape === e.numero).sort((x, y) => y.numero - x.numero);
+  const liste = lignes.length
+    ? `<div class="studio-resumes-etape" data-saisies-etape="${e.numero}">${lignes.map((l) => `<div class="${l.statut === 'annulée' ? 'studio-annulee' : ''}">${texteEtape((l.resumes?.length ? l.resumes.join(' ; ') : `Modification de « ${l.libelle} »`))}${l.statut === 'annulée' ? ` <span class="studio-petit">(${texteEtape(l.annulee?.par === 'retour' ? 'annulée par un retour en arrière' : 'annulée')})</span>` : ''}</div>`).join('')}</div>`
+    : '<span class="studio-petit">Aucune saisie.</span>';
+  const enCours = !annulee && b.saisies?.etape === e.numero;
+  const occupe = etat.conversation?.statut === 'en cours' && etat.conversation?.mode !== 'discuter';
+  // Libellé court (le bouton ne passe pas à la ligne : à 390 px, le résumé déborderait) ; la saisie visée suit en texte.
+  const geste = (action, icone, libelle, cible) => (cible ? ` <span data-geste="${action}"><wf-button ghost icon="${icone}" data-action="${action}" data-numero="${cible.numero}"${occupe ? ' disabled' : ''}>${libelle}</wf-button> <span class="studio-petit">${texteEtape(cible.resume)}</span></span>` : '');
+  const gestes = enCours
+    ? `<div class="studio-actions" data-saisies-gestes>${geste('annuler-saisie', 'arrow-left', 'Annuler la dernière saisie', b.saisies.annuler)}${geste('refaire-saisie', 'arrow-right', 'Refaire', b.saisies.refaire)}</div>`
+    : (!annulee && e.close ? `<span class="studio-petit">${texteEtape('Étape close : ses saisies ne s\'annulent plus une à une ; revenez plutôt à une étape.')}</span>` : '');
+  return `<div class="${annulee ? 'studio-annulee' : ''}"><span class="studio-petit">${texteEtape(S.ORIGINE_SAISIES)}</span>${liste}</div>${gestes}`;
 }
 
 /** Confirmation explicite d'un retour en arrière : combien d'étapes seront retirées, lesquelles. */

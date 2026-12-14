@@ -2,7 +2,7 @@
 // unique (EventSource n'envoie pas d'en-tête), ouvre le flux et se met à jour sur événement. Si le flux tombe, elle se
 // reconnecte d'elle-même (attente croissante, un nouveau ticket à chaque fois) et, en attendant, interroge lentement
 // le serveur (repli). Aucun redessin sous une saisie en cours.
-import { appeler } from './api.js';
+import { appeler, ecrituresEnVol } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
 import { etat, racine } from './etat.js';
 import { zoneConversation } from './vue-assistant.js';
@@ -125,8 +125,22 @@ export async function ouvrirFlux() {
   ecouter('battement', () => {});
   ecouter('conversation', surConversation);
   ecouter('propositions', () => actualiser());
-  ecouter('brouillon', () => actualiser());
-  ecouter('projet', () => actualiser());
+  // Une écriture faite par cette page (saisie, annulation, reprise) : la page s'est mise à jour depuis la réponse.
+  const propre = (d) => {
+    const ids = d.ecritures ?? (d.ecriture ? [d.ecriture] : []);
+    return ids.length > 0 && ids.every((id) => etat.ecritures.has(id));
+  };
+  // Un événement arrivé avant la réponse de l'écriture de cette page (son identifiant n'est pas encore connu) attend
+  // cette réponse : il est alors ignoré s'il la porte.
+  const enSuspens = [];
+  ecrituresEnVol.apres = () => { const vus = enSuspens.splice(0); if (vus.some((d) => !propre(d))) actualiser(); };
+  const surEcriture = (d) => {
+    if (propre(d)) return;
+    if (ecrituresEnVol.n > 0 && (d.ecritures?.length || d.ecriture)) { enSuspens.push(d); return; }
+    actualiser();
+  };
+  ecouter('brouillon', surEcriture);
+  ecouter('projet', surEcriture);
   ecouter('fin', () => { source.close(); fluxTombe(); });
   source.onerror = () => {
     // Le ticket ne vaut qu'une fois : la reconnexion automatique d'EventSource échouerait. On la fait nous-mêmes.

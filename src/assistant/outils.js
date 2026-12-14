@@ -7,14 +7,18 @@
 // opération, les changements, et signale ce qui sort du périmètre, ce qui est supposé, ce qui supprime.
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
 import { chargerTableDesTypes, definitionsDeLOperation, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
-import { clonerEspace, ecrireEspace, ouvrirEspace, validerEspace } from '../espace.js';
+import { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
+import { sousVerrou, transaction } from '../ecriture.js';
 import { comparer } from '../comparaison.js';
 import Ajv from 'ajv/dist/2020.js';
-import { empreinteEspace, ouvrirRegistre } from './propositions.js';
+import { effetsDesLignes, empreinteEspace, empreintesEcrites, fichiersPerimes, lignesChangees, marquesDuRejeu, ouvrirRegistre, statutEnregistre } from './propositions.js';
+import { empreinteElement as empreinteDElement, empreintesFichiers } from '../empreintes.js';
+import { randomBytes } from 'node:crypto';
+import { cloreSaisiesEnCours, defaireOuRefaire, enregistrerSaisie, etapeDeSaisiesOuverte, libelleElement, lireJournal, pileDesSaisies, saisiesDepuis } from './saisies.js';
 import { jouerScenariosEspace } from './scenarios.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
-import { lecteurEspace } from '../lieux.js';
+import { decrireLieu, lecteurEspace } from '../lieux.js';
 import { etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { controlerSelection, liensDActivation, refusApplication } from './liens-capacites.js';
@@ -24,10 +28,15 @@ import { fileURLToPath } from 'node:url';
 
 const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
+// pourquoi et hypothese, communs à toutes les opérations : expliqués une seule fois, dans la description de la
+// liste des opérations de l'outil proposer (DESCRIPTION_OPERATIONS), et non dans chacune (chantier 13, étape 4 :
+// la liste fermée aurait porté le contexte d'une demande ciblée au-delà de sa cible).
 const COMMUN = {
-  pourquoi: texte('Ce qui, dans la demande de l\'analyste, justifie cette opération (une phrase).'),
-  hypothese: { type: 'boolean', description: 'Vrai si la demande ne dit pas explicitement de faire cela : l\'opération est une supposition à faire confirmer.' },
+  pourquoi: { type: 'string' },
+  hypothese: { type: 'boolean' },
 };
+export const DESCRIPTION_OPERATIONS = 'Chaque opération porte pourquoi : ce qui, dans la demande de l\'analyste, la justifie (une phrase) ; '
+  + 'et hypothese: true si la demande ne dit pas explicitement de faire cela (une supposition à faire confirmer).';
 
 /** Paramètres propres de chaque opération (docs/edition.md). */
 const PARAMETRES = {
@@ -65,10 +74,10 @@ const PARAMETRES = {
   retirerDroits: { module: texte('Module local'), role: texte('Rôle du module'), entite: texte('Entité') },
   ajouterEcran: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte l\'écran'), ecran: texte('Identifiant de l\'écran (kebab-case, nom du fichier)'), titre: texte('Titre'), gabarit: texte('Gabarit wf (form, list, dashboard…), défaut form'), entite: texte('Entité affichée'), description: texte('Description'), contenu: { type: 'array', description: 'Composants, au format JSON de wf (nœud = objet à une clé), plus field, bind, transition, operation, roles' } },
   modifierEcran: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), changements: objet('title, description, template ou entity ; null retire') },
-  ajouterComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), parent: texte('Pointeur JSON du composant parent dans l\'écran (ex. /content/2/tabs/content/0) ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent (ex. footer), sinon son contenu'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les enfants (défaut : à la fin)' }, composant: { description: 'Le composant, objet à une clé : { "field": { "bind": "motif" } }' } },
-  retirerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant (ex. /content/3)') },
-  deplacerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant à déplacer'), parent: texte('Pointeur JSON du nouveau parent ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent'), position: { type: 'integer', minimum: 0, description: 'Rang dans la liste de destination, le composant une fois retiré (défaut : à la fin)' } },
-  modifierComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant'), changements: objet('Attributs à changer ; null retire l\'attribut'), type: texte('Nouveau type de composant (facultatif)') },
+  ajouterComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), parent: texte('Pointeur JSON du composant parent dans l\'écran (ex. /content/2/tabs/content/0) ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent (ex. footer), sinon son contenu'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les enfants (défaut : à la fin)' }, composant: { description: 'Le composant, objet à une clé : { "field": { "bind": "motif" } }' }, parentAttendu: { description: 'Facultatif : le composant parent tel qu\'il est au pointeur parent (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
+  retirerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant (ex. /content/3)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
+  deplacerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant à déplacer'), parent: texte('Pointeur JSON du nouveau parent ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent'), position: { type: 'integer', minimum: 0, description: 'Rang dans la liste de destination, le composant une fois retiré (défaut : à la fin)' }, attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' }, parentAttendu: { description: 'Facultatif : le nouveau parent tel qu\'il est (ses enfants exceptés)' } },
+  modifierComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant'), changements: objet('Attributs à changer ; null retire l\'attribut'), type: texte('Nouveau type de composant (facultatif)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
   ajouterWorkflow: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entite: texte('Entité du module'), attributEtat: texte('Attribut d\'état (énumération)'), initial: texte('État initial'), label: texte('Libellé'), final: { type: 'array', items: { type: 'string' }, description: 'États finaux' }, modifiables: { type: 'array', items: { type: 'string' }, description: 'États où l\'enregistrement reste modifiable' }, fichier: texte('Nom du fichier (défaut workflow.json)') },
   ajouterEtat: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), code: texte('Code de l\'état (MAJUSCULES), ajouté à l\'énumération de l\'attribut d\'état'), label: texte('Libellé'), final: { type: 'boolean', description: 'État final' }, modifiable: { type: 'boolean', description: 'L\'enregistrement reste modifiable dans cet état' } },
   ajouterTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: objet('Transition, forme du workflow (id, label, from, to, roles, when, requires, approval, onComplete…)'), position: { type: 'integer', minimum: 0 } },
@@ -93,6 +102,37 @@ const PARAMETRES = {
   migrerElements: { module: texte('Module local'), type: texte('Type d\'élément dont migrer les éléments vers la version courante (ex. job)') },
   confirmerHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin (requirements.json, ex. H3)') },
   rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
+  // Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8) : opérations aussi envoyées par
+  // les surfaces de saisie du studio. Un élément désigné par sa position porte le contenu attendu (position-perimee).
+  modifierEntite: { module: texte('Module local'), entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
+  modifierRelation: { module: texte('Module local'), entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, readOnly…) ; null retire') },
+  ajouterContrainte: { module: texte('Module local'), entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
+  modifierContrainte: { module: texte('Module local'), entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
+  retirerContrainte: { module: texte('Module local'), entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)') },
+  modifierEnumeration: { module: texte('Module local'), enumeration: texte('Liste (énumération)'), changements: objet('label ou description de la liste ; null retire') },
+  modifierValeurEnumeration: { module: texte('Module local'), enumeration: texte('Liste (énumération)'), code: texte('Code de la valeur (il ne change pas)'), label: texte('Nouveau libellé') },
+  supprimerEnumeration: { module: texte('Module local'), enumeration: texte('Liste ; refusée tant qu\'un attribut ou un paramètre s\'en sert (enumeration-utilisee)') },
+  modifierCycle: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), changements: objet('label, description, initial (code d\'un état de la liste d\'états)') },
+  modifierEtat: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), code: texte('Code de l\'état (il ne change pas)'), changements: objet('label (libellé de la valeur de la liste d\'états), final (true ou false), modifiable (true ou false : l\'enregistrement reste modifiable dans cet état)') },
+  supprimerTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Identifiant de la transition ; les boutons qui la citent deviennent des anomalies') },
+  modifierCircuit: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Nom du circuit d\'approbation'), changements: objet('label, mode (sequential, parallel), quorum (all, any), onReject (transition), onNoApprover (block, skip), delegation, allowSelfApproval ; null retire') },
+  modifierEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, libelle: texte('Libellé de l\'étape à cette position (s\'il a changé : refus position-perimee)'), changements: objet('label, approver ({ role } ou { rule }), when, timeout, onTimeout, escalateTo ; null retire') },
+  retirerEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position ; la dernière étape ne se retire pas (supprimerCircuit)') },
+  deplacerEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang actuel de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang' } },
+  supprimerCircuit: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation ; refusé tant qu\'une transition le cite (approval)') },
+  modifierRole: { module: texte('Module local'), role: texte('Rôle du module'), changements: objet('label, description ; null retire la description') },
+  supprimerRole: { module: texte('Module local'), role: texte('Rôle du module ; ses références (transitions, écrans, rôles applicatifs, approbateurs) deviennent des anomalies') },
+  modifierRoleApplication: { role: texte('Rôle applicatif'), changements: objet('label, description'), inclure: { type: 'array', items: { type: 'string' }, description: 'Rôles de module à inclure (module:rôle)' }, retirer: { type: 'array', items: { type: 'string' }, description: 'Rôles de module à ne plus inclure (module:rôle)' } },
+  supprimerRoleApplication: { role: texte('Rôle applicatif ; les personas du jeu d\'essai qui le portent deviennent des erreurs (role-applicatif-inconnu)') },
+  modifierFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), changements: objet('label, description ; null retire la description') },
+  supprimerEcran: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran (son fichier est retiré)') },
+  supprimerRegle: { module: texte('Module local'), regle: texte('Nom de la règle ; ses appels deviennent des anomalies') },
+  modifierVersionCatalogue: { dependance: texte('Module du catalogue déclaré par le projet (ex. rh-socle)'), version: texte('Nouvelle contrainte de version (ex. ^1.5), écrite dans app.json et le dependsOn de chaque module local qui la porte') },
+  ajouterExigence: { identifiant: texte('Numéro de l\'exigence (ex. E12), libre parmi les exigences et hypothèses'), texte: texte('La phrase du besoin'), note: texte('Précision de l\'analyste'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les exigences (défaut : à la fin)' } },
+  modifierExigence: { identifiant: texte('Numéro de l\'exigence'), changements: objet('text, note ; null retire la note') },
+  lierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément qui la réalise, « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)'), scenario: texte('Ou scénario qui la vérifie, « module:identifiant »') },
+  delierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
+  ajouterHypothese: { identifiant: texte('Numéro de l\'hypothèse (ex. H4), libre parmi les exigences et hypothèses'), texte: texte('L\'hypothèse, en une phrase ; elle naît « à confirmer »'), origine: { type: 'string', enum: ['assistant', 'analyst'], description: 'Qui la prend : l\'assistant écrit toujours assistant' } },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -125,6 +165,17 @@ const OBLIGATOIRES = {
   ajouterEvenement: ['module', 'evenement', 'label'], ajouterAbonnement: ['module', 'fonctionnalite', 'abonnement', 'evenement', 'reaction'],
   ajouterApi: ['module', 'fonctionnalite', 'api'], definirSimulation: ['module', 'service', 'operation', 'reponse'], migrerElements: ['module', 'type'],
   confirmerHypothese: ['identifiant'], rejeterHypothese: ['identifiant'],
+  modifierEntite: ['module', 'entite', 'changements'], modifierRelation: ['module', 'entite', 'relation', 'changements'],
+  ajouterContrainte: ['module', 'entite', 'contrainte'], modifierContrainte: ['module', 'entite', 'position', 'attendue', 'changements'], retirerContrainte: ['module', 'entite', 'position', 'attendue'],
+  modifierEnumeration: ['module', 'enumeration', 'changements'], modifierValeurEnumeration: ['module', 'enumeration', 'code', 'label'], supprimerEnumeration: ['module', 'enumeration'],
+  modifierCycle: ['module', 'fonctionnalite', 'changements'], modifierEtat: ['module', 'fonctionnalite', 'code', 'changements'], supprimerTransition: ['module', 'fonctionnalite', 'transition'],
+  modifierCircuit: ['module', 'fonctionnalite', 'circuit', 'changements'], modifierEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle', 'changements'],
+  retirerEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle'], deplacerEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle', 'nouvellePosition'],
+  supprimerCircuit: ['module', 'fonctionnalite', 'circuit'],
+  modifierRole: ['module', 'role', 'changements'], supprimerRole: ['module', 'role'], modifierRoleApplication: ['role'], supprimerRoleApplication: ['role'],
+  modifierFonctionnalite: ['module', 'fonctionnalite', 'changements'], supprimerEcran: ['module', 'ecran'], supprimerRegle: ['module', 'regle'],
+  modifierVersionCatalogue: ['dependance', 'version'],
+  ajouterExigence: ['identifiant', 'texte'], modifierExigence: ['identifiant', 'changements'], lierExigence: ['identifiant'], delierExigence: ['identifiant'], ajouterHypothese: ['identifiant', 'texte'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
@@ -180,11 +231,11 @@ export function schemaOperations(table = null) {
 }
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json']);
-const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese']);
+const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
-const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification']);
-const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant']);
+const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
+const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
 
 /** Fonctionnalité d'un module dont un fichier vérifie un prédicat (écran, règle, scénario), d'après l'espace. */
 function fonctionnaliteOu(espace, module, predicat) {
@@ -211,7 +262,7 @@ export function cibleDe(op, espace = null) {
   if (op.op === 'activerCapacite' || op.op === 'desactiverCapacite') return { module: null, fichier: 'app.json' };
   if (OPERATIONS_BESOIN.has(op.op)) return { module: null, fichier: 'requirements.json' };
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
-  if (op.op === 'modifierRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
+  if (op.op === 'modifierRegle' || op.op === 'supprimerRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
   if (op.op === 'ajouterEtape') return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
   if (op.op === 'ajouterNotification') return { module: op.module, fichier: 'notifications.json' };
   if (op.op === 'ajouterEnregistrement' && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
@@ -284,9 +335,13 @@ export function dansPerimetre(op, perimetre, espace = null) {
   });
 }
 
-const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite']);
-/** Retraits écrits avec null par une opération qui sait aussi écrire : portée ou condition de rattachement retirée. */
-const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null);
+const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite',
+  // Liste fermée de l'édition directe (section 8) : les retraits.
+  'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence']);
+/** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
+const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
+  // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
+  || (op.op === 'modifierRoleApplication' && Array.isArray(op.retirer) && op.retirer.length > 0);
 
 /**
  * Prépare une proposition : opérations appliquées une à une sur une copie, changements calculés pour
@@ -332,6 +387,12 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     lignes,
     liens,
     empreinteApres,
+    // Empreinte, dans l'état de départ, de chaque fichier écrit (péremption par fichiers, conception-edition-directe.md,
+    // section 12) : enregistrée au registre, jamais rendue à l'assistant ni à la page.
+    empreintesEcrites: empreintesEcrites(espace, bilan.espace),
+    // Effet de chaque ligne (empreinte de ses différences structurelles) : un rejeu aux mêmes résumés mais à l'effet
+    // changé n'est pas identique. Enregistré au registre, jamais rendu.
+    effets: effetsDesLignes(etapes),
     valide: bilan.valide,
     // Lieu lisible de chaque anomalie : dans le projet après la proposition (introduites) ou avant (corrigées).
     introduites: avecLieux(bilan.introduites, lecteurEspace(bilan.espace)),
@@ -481,15 +542,24 @@ export function lireReference(fichier) {
 }
 
 /** Un validateur par opération : un message précis plutôt que les erreurs d'un oneOf. */
-let validateurs = null;
+// Compilés à la demande, une opération à la fois, par une seule instance d'Ajv (chantier 13, étape 5) : compiler les
+// schémas des quatre-vingt-dix opérations du noyau d'un coup coûtait plusieurs centaines de millisecondes à la
+// première saisie (ou à la première proposition) d'un processus.
+let ajvDesOperations = null;
+let schemasDuNoyau = null;
+const validateurs = new Map();
 const validateursDeType = new WeakMap();
+const compiler = (schema) => (ajvDesOperations ??= new Ajv({ strict: false, allErrors: true })).compile(schema);
 function validateurDe(op, table = null) {
-  validateurs ??= Object.fromEntries(SCHEMA_OPERATION.oneOf.map((s) => [s.properties.op.const, new Ajv({ strict: false, allErrors: true }).compile(s)]));
-  if (Object.hasOwn(validateurs, op ?? '')) return validateurs[op];
+  schemasDuNoyau ??= new Map(SCHEMA_OPERATION.oneOf.map((s) => [s.properties.op.const, s]));
+  if (typeof op === 'string' && schemasDuNoyau.has(op)) {
+    if (!validateurs.has(op)) validateurs.set(op, compiler(schemasDuNoyau.get(op)));
+    return validateurs.get(op);
+  }
   const defs = table ? definitionsDeLOperation(table, op) : [];
   if (!defs.length) return undefined;
   const parDef = defs.map((def) => {
-    if (!validateursDeType.has(def)) validateursDeType.set(def, new Ajv({ strict: false, allErrors: true }).compile(schemaOperationDeType(def)));
+    if (!validateursDeType.has(def)) validateursDeType.set(def, compiler(schemaOperationDeType(def)));
     return validateursDeType.get(def);
   });
   // Le schéma porte le nom court ; un nom qualifié (« planification:job.planifier ») est contrôlé comme lui.
@@ -501,6 +571,19 @@ function validateurDe(op, table = null) {
   };
   return valider;
 }
+/**
+ * Paramètres d'une opération que son schéma ne connaît pas (pourquoi et hypothese exceptés) : les schémas des
+ * opérations tolèrent une clé de plus pour l'assistant ; une saisie, construite par une surface, n'en porte jamais.
+ */
+export function parametresInconnus(operation, table = null) {
+  schemasDuNoyau ??= new Map(SCHEMA_OPERATION.oneOf.map((x) => [x.properties.op.const, x]));
+  const schemas = schemasDuNoyau.has(operation?.op) ? [schemasDuNoyau.get(operation.op)]
+    : (table ? definitionsDeLOperation(table, operation?.op) : []).map((def) => schemaOperationDeType(def));
+  if (!schemas.length) return [];
+  const connus = new Set(['op', 'pourquoi', 'hypothese', ...schemas.flatMap((x) => Object.keys(x.properties ?? {}))]);
+  return Object.keys(operation).filter((k) => !connus.has(k));
+}
+
 const messageAjv = (e) => {
   const ou = e.instancePath ? `« ${e.instancePath.slice(1).replaceAll('/', '.')} »` : 'l\'opération';
   if (e.keyword === 'required') return `paramètre manquant : « ${e.params.missingProperty} »`;
@@ -539,6 +622,11 @@ function abreger(p) {
     aTrancher: p.lignes.filter((l) => l.signalements.length).length,
     valide: p.valide, introduites: p.introduites.length, corrigees: p.corrigees.length, decision: p.decision ?? null, preparee: p.preparee ?? null,
     annulations: p.annulations?.length ?? 0,
+    // Péremption calculée (section 12) : la raison courte, et « à revoir » pour une proposition d'avant les empreintes
+    // par fichier dont la base diffère de l'état courant ; recalculs faits sous le même identifiant.
+    ...(p.peremption ? { peremption: p.peremption.texte } : {}),
+    ...(p.aRevoir ? { aRevoir: true } : {}),
+    ...(p.recalculs?.length ? { recalculs: p.recalculs.length } : {}),
     // Demande de revue (studio, « Demander une revue ») : un attribut, pas un statut ; la proposition reste
     // acceptable ou refusable.
     revue: p.revue?.demandes?.length ? { demandee: p.revue.demandes.at(-1).date, demandes: p.revue.demandes.length, retours: p.revue.retours?.length ?? 0 } : null,
@@ -557,8 +645,104 @@ export function nomCourt(texte, max = 80) {
   return `${mot.replace(/[\s,;:.!?«(\-–—]+$/u, '')}…`;
 }
 
+/**
+ * Raison d'une péremption (section 12), complétée de sa phrase `texte` : fichiers écrits qui ont changé (par leur
+ * lieu), ligne qui ne s'applique plus, lignes dont les résumés changent.
+ */
+const enListe = (v) => (v.length <= 1 ? v.join('') : `${v.slice(0, -1).join(', ')} et ${v.at(-1)}`);
+function avecTexte(raisons) {
+  const parties = [];
+  if (raisons.fichiers?.length) parties.push(`${enListe(raisons.fichiers.map((f) => f.lieu))} ${raisons.fichiers.length > 1 ? 'ont' : 'a'} changé depuis sa préparation`);
+  if (raisons.echec) parties.push(`${Number.isInteger(raisons.echec.indice) ? `la ligne ${raisons.echec.indice + 1}` : 'elle'} ne s'applique plus (${raisons.echec.message})`);
+  if (raisons.lignes?.length) {
+    const n = raisons.lignes.map((l) => l.indice + 1);
+    // Mêmes résumés, effet changé : l'endroit ou le contenu modifié n'est plus celui de la relecture.
+    const effet = raisons.lignes.every((l) => l.effet) ? ' (même résumé, mais l\'endroit ou le contenu qu\'elle modifie a changé)' : '';
+    parties.push(n.length > 1 ? `les lignes ${enListe(n)} ne donnent plus les mêmes changements${effet.replace('elle modifie', 'elles modifient').replace('même résumé', 'mêmes résumés')}` : `la ligne ${n[0]} ne donne plus le même changement${effet}`);
+  }
+  return { ...raisons, texte: parties.join(' ; ') };
+}
+
 /** Nombre maximal de retours de relecteurs gardés pour une proposition (la page de revue les reprend tous). */
 export const RETOURS_MAX = 50;
+
+/** Pourquoi donné à l'opération d'une saisie, contrôlée par le même schéma que celles de l'assistant. */
+const POURQUOI_SAISIE = 'saisie directe de l\'analyste';
+/** Opérations génériques : jamais envoyées par une surface de saisie (décision 14). */
+export const OPERATIONS_GENERIQUES = new Set(['ajouter', 'remplacer', 'supprimer', 'migrerElements']);
+const cleDAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
+
+/**
+ * Opération d'une saisie, contrôlée : un objet { op, … } typé, sans pourquoi ni hypothèse (une saisie de l'analyste
+ * n'est jamais « ajoutée par hypothèse ») ; jamais une opération générique (code operation-generique) ni une
+ * décision sur une hypothèse, qui garde sa règle (code decision-hypothese).
+ */
+export function operationDeSaisie(operation) {
+  if (!operation || typeof operation !== 'object' || Array.isArray(operation) || typeof operation.op !== 'string') throw new ErreurEdition('saisie illisible : une opération { op, … } est attendue', { code: 'saisie-illisible' });
+  if (OPERATIONS_GENERIQUES.has(operation.op)) throw new ErreurEdition(`une saisie n'envoie que des opérations typées, jamais « ${operation.op} »`, { code: 'operation-generique' });
+  if (operation.op === 'confirmerHypothese' || operation.op === 'rejeterHypothese') throw new ErreurEdition('une décision sur une hypothèse se prend dans la page Besoin (elle garde sa règle) : ce n\'est pas une saisie', { code: 'decision-hypothese' });
+  const { pourquoi: _p, hypothese: _h, ...op } = operation;
+  return op;
+}
+
+/**
+ * Élément dont la fiche garde une saisie : celui de la saisie, sauf pour un membre, dont la fiche est celle de son
+ * entité (section 6) ; l'empreinte gardée et rendue est donc celle de l'entité.
+ */
+export function elementDeLaFiche(element) {
+  return element?.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
+}
+
+const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
+/**
+ * L'opération d'une saisie porte-t-elle sur l'élément gardé (section 5 : la garde If-Match ne vaut que pour lui) ?
+ * Même module ; puis, selon la sorte : même entité (entité, membre ; une énumération ou une règle créée depuis un champ
+ * s'y admettent), même énumération, même fonctionnalité (fonctionnalité, cycle, transition, automatisme, écran), même
+ * écran, même rôle, même paramètre, même règle ; le besoin n'admet que les exigences et hypothèses, les rôles
+ * applicatifs que les opérations du manifeste sur eux. La fiche d'un module admet tout ce qui est dans le module, et
+ * la version d'un module du catalogue (section 6).
+ */
+export function operationDansElement(op, element, espace = null) {
+  if (!element || !op) return false;
+  const s = element.sorte;
+  if (s === 'besoin') return OPERATIONS_BESOIN.has(op.op);
+  if (s === 'droitsApplication') return OPERATIONS_ROLES_APPLICATIFS.has(op.op);
+  if (s === 'roleApplicatif') return OPERATIONS_ROLES_APPLICATIFS.has(op.op) && (op.op === 'ajouterRoleApplication' || op.role === element.nom);
+  if (s === 'module' && op.op === 'modifierVersionCatalogue') return true;
+  const c = cibleDe(op, espace);
+  if (!c || c.module !== element.module) return false;
+  // Une règle se crée aussi depuis un champ de condition (section 6), sur toute fiche du module.
+  const regleCreee = op.op === 'ajouterRegle';
+  switch (s) {
+    case 'module': case 'droits': return true;
+    case 'entite': case 'membre': {
+      const entite = s === 'entite' ? element.nom : element.entite;
+      return c.entite === entite || (c.entite === undefined && (c.enumeration !== undefined || regleCreee));
+    }
+    case 'enumeration': return c.enumeration === element.nom;
+    case 'fonctionnalite': return c.fonctionnalite === element.nom || regleCreee;
+    case 'cycle': case 'automatisme': return c.fonctionnalite === element.fonctionnalite || regleCreee;
+    case 'transition': return (c.fonctionnalite === element.fonctionnalite && (typeof op.transition !== 'string' || op.transition === element.nom)) || regleCreee;
+    case 'ecran': return c.fonctionnalite === element.fonctionnalite && (!OPERATIONS_ECRAN.has(op.op) || op.ecran === element.nom);
+    case 'role': return c.role === element.nom;
+    case 'parametre': return (op.op === 'renommer' ? op.ancien : op.parametre) === element.nom;
+    case 'regle': return c.regle === element.nom;
+    default: return false;
+  }
+}
+
+/** Saisie refusée : l'élément n'a plus l'empreinte de la fiche ouverte (409, la fiche à jour est renvoyée). */
+export class SaisieDepassee extends Error {
+  constructor(espace, element, empreinte) {
+    super(empreinte === null
+      ? 'cet élément n\'existe plus : votre saisie n\'est pas faite'
+      : 'cet élément a changé depuis l\'ouverture de la fiche : votre saisie n\'est pas faite ; la fiche à jour est affichée, refaites-la si elle vaut encore');
+    this.name = 'SaisieDepassee';
+    this.code = empreinte === null ? 'element-introuvable' : 'element-change';
+    this.espace = espace;
+    this.element = element;
+  }
+}
 
 /**
  * Session de travail sur un projet : l'espace en mémoire, les propositions en attente, et l'écriture
@@ -566,16 +750,28 @@ export const RETOURS_MAX = 50;
  *
  * Avec `enregistrer`, chaque proposition est enregistrée dans <projet>/.defar/propositions/ (registre
  * partagé entre le serveur MCP de l'assistant et le studio), et la session relit le projet sur le disque
- * avant chaque lecture ou décision : un autre processus a pu l'écrire. Une proposition préparée sur un
- * état du projet qui a changé depuis est périmée et ne peut plus être acceptée.
+ * avant chaque lecture ou décision : un autre processus a pu l'écrire. Une proposition n'est acceptée que sur
+ * l'état où sa revue a été calculée (sa version) ; sinon elle est rejouée, et « périmée » si un fichier qu'elle
+ * écrit a changé ou si son rejeu change ses lignes (statut calculé, jamais écrit ; conception-edition-directe.md,
+ * section 12).
  *
  * Brouillon (session avec registre) : tant qu'un brouillon est ouvert (<projet>/.defar/brouillon/, voir
  * brouillon.js), l'espace courant est sa copie de travail : les propositions s'y préparent et s'y écrivent.
  * Accepter « dans un brouillon » en ouvre un s'il n'y en a pas ; publier écrit le brouillon dans le projet.
+ *
+ * Écriture commune (docs/conception-edition-directe.md, section 11) : chaque décision passe dans la file de la
+ * session, puis sous le verrou d'écriture du projet (src/ecriture.js), partagé avec les autres processus (studio,
+ * serveur MCP lancé à part, import de wf, atelier) ; on y relit l'état sur le disque, on contrôle l'état attendu,
+ * puis les fichiers, l'étape du brouillon et le registre s'écrivent dans une seule intention. `ecrivain` est le nom
+ * donné à qui attend le verrou (par défaut, d'après la source).
  */
-export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant', conversation = null, tolerant = false } = {}) {
+const ECRIVAINS = { assistant: 'assistant lancé à part', studio: 'studio', 'ecrans-wf': 'import de wf' };
+export function ouvrirSession(dossier, { catalogue, enregistrer = false, source = 'assistant', conversation = null, tolerant = false, ecrivain = ECRIVAINS[source] ?? source } = {}) {
   const racine = resolve(dossier);
-  const registre = enregistrer ? ouvrirRegistre(racine) : null;
+  const registre = enregistrer ? ouvrirRegistre(racine, { ecrivain }) : null;
+  const verrou = { ecrivain };
+  /** Section d'écriture : dans la file de la session, puis sous le verrou du projet (session avec registre). */
+  const enSection = (f) => enFile(() => (registre ? sousVerrou(racine, verrou, () => f()) : f()));
   const courant = () => (registre && brouillonOuvert(racine) ? dossierBrouillon(racine) : racine);
   let espace = ouvrirEspace(courant(), { catalogue, tolerant });
   const enMemoire = new Map();
@@ -585,8 +781,89 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     return espace;
   };
   const cible = () => (registre && brouillonOuvert(racine) ? 'brouillon' : 'projet');
-  const trouver = (id) => (registre ? registre.lire(id) : enMemoire.get(id)) ?? null;
-  const statutCourant = (p, empreinte) => (p.statut === 'en attente' && p.empreinte !== empreinte ? 'périmée' : p.statut);
+  // Une proposition lue au registre a son statut dans le format d'aujourd'hui (« périmée » écrit avant l'étape 3 : en attente).
+  const trouver = (id) => {
+    const p = (registre ? registre.lire(id) : enMemoire.get(id)) ?? null;
+    return p && { ...p, statut: statutEnregistre(p) };
+  };
+
+  // ---- Péremption (docs/conception-edition-directe.md, décision 8 et section 12) : toujours calculée, jamais écrite.
+  // Empreintes d'un espace (globale et par fichier), calculées une fois par espace lu.
+  const caches = new WeakMap();
+  const cacheDe = (e) => {
+    let c = caches.get(e);
+    if (!c) caches.set(e, (c = {}));
+    return c;
+  };
+  // Le JSON de chaque fichier n'est calculé qu'une fois par espace, pour l'empreinte globale et celles des fichiers.
+  const textesDe = (e) => (cacheDe(e).textes ??= new Map([...e.fichiers].map(([f, d]) => [f, JSON.stringify(d)])));
+  const empreinteDe = (e) => (cacheDe(e).empreinte ??= empreinteEspace(e, textesDe(e)));
+  const fichiersDe = (e) => (cacheDe(e).fichiers ??= empreintesFichiers(e, textesDe(e)));
+  // Dernier rejeu qui a échoué ou changé des lignes : noté au registre avec la proposition (`rejeuEchoue` : base,
+  // état rejoué, raisons ; jamais dans le statut), pour que toutes les sessions et tous les processus (veille du flux,
+  // moteurs, serveur MCP lancé à part) calculent le même statut. Un rejeu identique ou un recalcul l'efface.
+  const echecConnu = (p, sur) => (p.rejeuEchoue && p.rejeuEchoue.base === p.empreinte && p.rejeuEchoue.sur === sur ? p.rejeuEchoue : null);
+  const lieuxDe = (fichiers, e) => fichiers.map((f) => ({ fichier: f, lieu: decrireLieu(f, '', lecteurEspace(e)) }));
+  /**
+   * Statut d'une proposition sur l'espace `e` : { statut, aRevoir?, peremption? }. Une proposition en attente est
+   * périmée si un fichier qu'elle écrit n'a plus l'empreinte de sa préparation, ou si son dernier rejeu sur cet état a
+   * échoué ou donné d'autres résumés. Une proposition sans empreintes par fichier (préparée avant l'étape 3) est « à
+   * revoir » tant que sa base diffère de l'état courant : le rejeu à l'ouverture de sa revue la tranche.
+   */
+  function etatDe(p, e = espace) {
+    const statut = statutEnregistre(p);
+    if (statut !== 'en attente' || p.empreinte === empreinteDe(e)) return { statut };
+    const r = echecConnu(p, empreinteDe(e));
+    if (r) return { statut: 'périmée', peremption: r.raisons };
+    if (!p.empreintesEcrites) return { statut, aRevoir: true };
+    const changes = fichiersPerimes(p.empreintesEcrites, fichiersDe(e));
+    return changes.length ? { statut: 'périmée', peremption: avecTexte({ fichiers: lieuxDe(changes, e) }) } : { statut };
+  }
+  // Ce que la revue relue garde d'une préparation : lignes, liens, état d'après, fichiers écrits, validité, anomalies.
+  const calcule = (q) => ({ lignes: q.lignes, liens: q.liens, empreinteApres: q.empreinteApres, empreintesEcrites: q.empreintesEcrites, effets: q.effets, valide: q.valide, introduites: q.introduites, corrigees: q.corrigees });
+  const changeesEntre = (p, q) => lignesChangees(p.lignes, q.lignes, { effetsAvant: p.effets, effetsApres: q.effets });
+
+  /**
+   * Rejoue une proposition en attente sur l'état courant (section 12), dans une section d'écriture : ses opérations
+   * sont préparées de nouveau (preparerProposition) et leurs résumés comparés ligne à ligne. Identiques : sa base, ses
+   * empreintes par fichier et sa revue (signalements, anomalies) sont mises à jour au registre, avec la mention
+   * `rejeu` (date, et ce qui a changé sans changer les résumés) ; sinon elle est périmée sur cet état, avec les lignes
+   * en cause, noté au registre hors du statut (`rejeuEchoue`). Rend { identique, deja?, marques?, raisons?, preparation? }.
+   */
+  async function rejouerDedans(id) {
+    const p = trouver(id);
+    if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+    if (p.statut !== 'en attente') return { identique: false, decidee: true };
+    await chargerTableDesTypes(catalogue);
+    actualiser();
+    const sur = empreinteDe(espace);
+    if (p.empreinte === sur) return { identique: true, deja: true };
+    const connu = echecConnu(p, sur);
+    if (connu) return { identique: false, raisons: connu.raisons };
+    const noterEchec = (raisons) => marquer(id, { rejeuEchoue: { base: p.empreinte, sur, date: new Date().toISOString(), raisons } });
+    const fichiers = p.empreintesEcrites ? fichiersPerimes(p.empreintesEcrites, fichiersDe(espace)) : [];
+    const raisonsAvec = (r) => avecTexte(fichiers.length ? { fichiers: lieuxDe(fichiers, espace), ...r } : r);
+    let q;
+    try {
+      q = await preparerProposition(espace, { demande: p.demande, perimetre: p.perimetre ?? [], operations: p.operations });
+    } catch (e) {
+      if (!(e instanceof ErreurEdition)) throw e;
+      const raisons = raisonsAvec({ echec: { indice: e.indice ?? null, message: e.message } });
+      noterEchec(raisons);
+      return { identique: false, raisons };
+    }
+    const changees = changeesEntre(p, q);
+    if (changees.length) {
+      const raisons = raisonsAvec({ lignes: changees });
+      noterEchec(raisons);
+      return { identique: false, raisons, preparation: q };
+    }
+    const marques = marquesDuRejeu(p, q);
+    // Les lignes marquées par un recalcul (« changée depuis votre relecture ») le restent.
+    const lignes = q.lignes.map((l, i) => (p.lignes?.[i]?.changee ? { ...l, changee: p.lignes[i].changee } : l));
+    marquer(id, { ...calcule({ ...q, lignes }), empreinte: sur, rejeu: { date: new Date().toISOString(), ...(marques ? { marques } : {}) }, rejeuEchoue: undefined });
+    return { identique: true, marques, preparation: q };
+  }
   // Les décisions d'une même session passent une à une : deux acceptations simultanées (deux clics dans le
   // studio) partiraient sinon du même état, et la seconde écraserait les écritures de la première.
   let file = Promise.resolve();
@@ -606,6 +883,221 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
   };
   // Opérations des types du catalogue : chargées dès l'ouverture (import du code), attendues avant tout usage.
   const types = chargerTableDesTypes(catalogue);
+
+  /**
+   * Prépare et enregistre une proposition. La préparation se fait hors du verrou (elle ne fait que lire) ; seul
+   * l'enregistrement au registre le prend. `preparee` : une préparation déjà faite sur l'espace courant.
+   */
+  async function proposerDedans(entree, { source: origine = source, preparee = null } = {}) {
+    verifierEntree(entree, await chargerTableDesTypes(catalogue));
+    if (!preparee) actualiser();
+    const p = preparee ?? await preparerProposition(espace, entree);
+    const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
+    const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
+    let id;
+    // Enregistrement sous le verrou, attendu sans bloquer (le studio sert d'autres requêtes pendant ce temps).
+    if (registre) id = await sousVerrou(racine, verrou, () => registre.creer(contenu));
+    else {
+      compteur += 1;
+      id = `p${compteur}`;
+      enMemoire.set(id, { id, ...contenu });
+    }
+    const { empreinteApres, empreintesEcrites: _ecrites, effets: _effets, ...rendu } = p;
+    // `version` : l'état sur lequel ces résumés ont été calculés, que le serveur MCP lancé à part retient pour n'accepter
+    // que sur lui (décision 13).
+    return { id, ...rendu, version: contenu.empreinte };
+  }
+
+  /**
+   * Acceptation, dans une section d'écriture (verrou détenu) : l'état est relu sur le disque et contrôlé (empreinte de
+   * la proposition), puis les fichiers, l'étape du brouillon et la décision au registre s'écrivent dans une seule
+   * intention. Seuls les fichiers que les opérations retirent sont supprimés.
+   */
+  async function accepterDedans(id, indices = null, { brouillon: versBrouillon = false, version = null } = {}) {
+    await chargerTableDesTypes(catalogue);
+    const p = trouver(id);
+    if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+    if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
+    // Version relue (section 12) : l'empreinte de l'état sur lequel la revue montrée a été calculée. Une proposition
+    // rejouée ou recalculée depuis (dans une autre page, par un autre processus) se relit avant d'être acceptée.
+    if (version !== null && version !== undefined && version !== p.empreinte) {
+      throw new ErreurEdition(`la proposition ${id} a été rejouée ou recalculée depuis votre relecture : relisez-la, puis acceptez de nouveau (rien n'est écrit)`, { code: 'proposition-rejouee' });
+    }
+    if (indices !== null && (!Array.isArray(indices) || indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.operations.length))) {
+      throw new ErreurEdition(`indices invalides : des numéros de ligne entre 0 et ${p.operations.length - 1} sont attendus`);
+    }
+    if (indices !== null && indices.length === 0) throw new ErreurEdition('aucune ligne choisie : refusez plutôt la proposition');
+    if (versBrouillon && registre && !brouillonOuvert(racine)) {
+      // Le brouillon est une copie du projet : la proposition, préparée sur le projet, y reste applicable.
+      ouvrirBrouillon(racine, { nom: p.demande ? nomCourt(p.demande) : `Proposition ${id}`, catalogue, ecrivain });
+    }
+    actualiser();
+    // L'acceptation n'écrit que sur l'état de la revue relue. Sinon rien n'est écrit : la proposition est rejouée ;
+    // mêmes résumés, elle est mise à jour et attend un second clic ; sinon elle est périmée (statut calculé, jamais
+    // écrit), avec les lignes en cause, à recalculer.
+    if (p.empreinte !== empreinteDe(espace)) {
+      const ou = cible() === 'brouillon' ? 'le brouillon' : 'le projet';
+      const r = await rejouerDedans(id);
+      if (r.identique) {
+        throw new ErreurEdition(`${ou} a changé depuis votre relecture : la proposition ${id} a été rejouée sur l'état actuel, avec les mêmes lignes ; rien n'est écrit. Relisez-la, puis acceptez de nouveau`, { code: 'proposition-rejouee' });
+      }
+      throw new ErreurEdition(`${ou} a changé depuis cette proposition, qui est périmée : ${r.raisons.texte} ; rien n'est écrit. Recalculez-la sur l'état actuel, ou demandez-en une nouvelle`, { code: 'proposition-perimee' });
+    }
+    const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
+    const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
+    let nouveau;
+    try {
+      ({ espace: nouveau } = appliquerOperations(espace, gardees));
+    } catch (e) {
+      // Une ligne retenue échoue faute de la ligne qui active sa capacité : le refus la nomme.
+      throw refusApplication(p, choisis, e, espace.catalogue) ?? e;
+    }
+    // Ce qui est écrit est ce qui a été relu : même état que celui de la proposition (toutes ses lignes), ou,
+    // pour une partie des lignes ou une proposition d'avant ce contrôle, le même état à deux applications.
+    const attendu = choisis.length === p.operations.length && p.empreinteApres ? p.empreinteApres : empreinteEspace(appliquerOperations(espace, gardees).espace);
+    if (empreinteEspace(nouveau) !== attendu) {
+      throw new ErreurEdition(`la proposition ${id} ne donne plus l'état qui a été relu (une opération ou une migration d'un type n'est pas pure) : rien n'est écrit`, { code: 'operation-non-deterministe' });
+    }
+    const { valide, anomalies } = await validerEspace(nouveau);
+    // Acceptation partielle : pas d'anomalie de capacité (noyau ou catalogue) que la proposition entière
+    // n'a pas (section 9) ; le refus nomme la ligne d'activation écartée, rien n'est écrit.
+    await controlerSelection(espace, p, choisis, anomalies, nouveau);
+    const avant = espace;
+    const ou = cible();
+    const ecrire = () => {
+      const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
+      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, ecrivain }) : null;
+      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
+      return resultat;
+    };
+    // Fichiers, étape du brouillon et décision : une seule intention (sans registre, une écriture sous verrou).
+    const resultat = transaction(racine, ecrire, verrou);
+    espace = nouveau;
+    if (!registre) enMemoire.clear();
+    return resultat;
+  }
+  function noterDemandeDeRevue(id, { date = new Date().toISOString(), fichier }) {
+    const p = trouver(id);
+    if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+    const { statut } = etatDe(p, actualiser());
+    if (statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est ${statut} : seule une proposition en attente se met en revue`);
+    const revue = { demandes: [...(p.revue?.demandes ?? []), { date, fichier }], retours: p.revue?.retours ?? [] };
+    // Une demande de revue clôt l'étape « Saisies directes » en cours (décision 2), dans la même intention.
+    if (registre) transaction(racine, (tx) => { cloreSaisiesEnCours(tx, racine, 'revue', date); marquer(id, { revue }); }, verrou);
+    else marquer(id, { revue });
+    return revue;
+  }
+
+  // ---- Saisies directes de l'analyste (docs/conception-edition-directe.md, décisions 1, 2, 7 et 16 ; sections 5 et
+  // 10) : une opération typée, gardée par l'empreinte de l'élément de la fiche, écrite dans le brouillon (ouvert
+  // d'office), dans l'étape « Saisies directes » et son journal (saisies.js).
+
+  /**
+   * Saisie directe, dans une section d'écriture : l'état est relu, l'élément doit avoir l'empreinte de la fiche
+   * ouverte (sinon SaisieDepassee, rien n'est écrit), l'opération est contrôlée (même schéma que pour l'assistant) et
+   * appliquée ; l'état d'après est validé une fois (`verifier`, l'état d'avant étant celui déjà vérifié). Sans
+   * brouillon, il en est ouvert un, nommé d'après l'élément. Avec `aBlanc`, rien n'est écrit (confirmation d'une
+   * suppression). Rend { ecrit, avant, apres, resumes, valide, anomalies, introduites, corrigees, brouillon, etape,
+   * ligne, ecriture, pile }.
+   */
+  async function saisirDedans({ operation, element, empreinteElement: attendue = null, aBlanc = false, cible = null }, { garde = null, verifier = validerEspace } = {}) {
+    const table = await chargerTableDesTypes(catalogue);
+    if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
+    garde?.();
+    const op = operationDeSaisie(operation);
+    verifierEntree({ operations: [{ ...op, pourquoi: POURQUOI_SAISIE }] }, table);
+    const inconnus = parametresInconnus(op, table);
+    if (inconnus.length) throw new ErreurEdition('cette saisie porte une précision que l\'opération ne connaît pas : elle n\'est pas faite', { code: 'parametres-invalides', champ: inconnus[0] });
+    let fiche = brouillonOuvert(racine);
+    actualiser();
+    const avant = espace;
+    // Garde de la fiche ouverte (celle de l'entité pour un membre), puis l'opération doit porter sur l'élément gardé.
+    const courante = empreinteDElement(avant, elementDeLaFiche(element));
+    if (courante !== attendue) throw new SaisieDepassee(avant, element, courante);
+    if (!operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {
+      throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
+    }
+    const { espace: modifie, journal } = appliquerOperations(avant, [op]);
+    const resumes = comparer(avant, modifie, { journal }).map((c) => c.resume);
+    const libelle = libelleElement(avant, element);
+    if (!resumes.length && !fichiersRetires(avant, modifie).length && empreinteDe(avant) === empreinteEspace(modifie)) {
+      return { ecrit: false, sansEffet: true, avant, apres: avant, resumes: [], libelle };
+    }
+    // Décision 1 : la première saisie ouvre un brouillon (base calculée avant la copie), nommé d'après l'élément.
+    let ouvert = false;
+    if (!aBlanc && !fiche) {
+      fiche = ouvrirBrouillon(racine, { nom: nomCourt(`Modifications de « ${libelle} »`), catalogue, ecrivain });
+      ouvert = true;
+    }
+    const dossierApres = aBlanc ? avant.dossier : dossierBrouillon(racine);
+    const avantDansLaCopie = avant.dossier === dossierApres ? avant : { ...avant, dossier: dossierApres };
+    const apres = { ...modifie, dossier: dossierApres };
+    const [va, vp] = await Promise.all([verifier(avant), verifier(apres)]);
+    const clesAvant = new Set(va.anomalies.map(cleDAnomalie));
+    const clesApres = new Set(vp.anomalies.map(cleDAnomalie));
+    const bilan = {
+      avant, apres, resumes, libelle, valide: vp.valide, anomalies: vp.anomalies,
+      introduites: vp.anomalies.filter((a) => !clesAvant.has(cleDAnomalie(a))),
+      corrigees: va.anomalies.filter((a) => !clesApres.has(cleDAnomalie(a))),
+    };
+    if (aBlanc) return { ecrit: false, aBlanc: true, ...bilan };
+    const ecriture = `e${randomBytes(6).toString('hex')}`;
+    const empreinteAvant = empreinteDe(avant);
+    const r = transaction(racine, (tx) => enregistrerSaisie(tx, racine, {
+      fiche, avant: avantDansLaCopie, apres, empreinteAvant, empreinteApres: empreinteEspace(apres),
+      operation: op, element, libelle, resumes, catalogue, ecriture,
+    }), verrou);
+    espace = apres;
+    return {
+      ecrit: true, ...bilan, ecriture, empreinte: r.etape.empreinte, empreinteAvant,
+      brouillon: { id: r.fiche.id, nom: r.fiche.nom, nouveau: ouvert },
+      etape: { numero: r.etape.numero, lignes: r.etape.lignes },
+      ligne: { numero: r.ligne.numero, resumes: r.ligne.resumes },
+      // Fichiers touchés (chemins relatifs) : la page qui saisit ne relit l'index que pour leurs modules (décision 16).
+      fichiers: r.ligne.fichiers.map((f) => f.fichier),
+      pile: pileDesSaisies(lireJournal(racine, r.fiche), r.etape),
+    };
+  }
+
+  /** Annule ou refait (sens) une saisie de l'étape en cours, dans une section d'écriture (section 10). */
+  async function defaireDedans(sens, { garde = null, verifier = validerEspace, numero = null } = {}) {
+    if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
+    garde?.();
+    const fiche = brouillonOuvert(racine);
+    if (!fiche) throw new ErreurEdition('aucun brouillon ouvert : aucune saisie à annuler ou à refaire', { code: 'saisie-absente' });
+    actualiser();
+    const avant = espace;
+    const ecriture = `e${randomBytes(6).toString('hex')}`;
+    const empreinteAvant = empreinteDe(avant);
+    const r = transaction(racine, (tx) => defaireOuRefaire(tx, racine, { sens, numero, fiche, copie: avant, empreinteCopie: empreinteAvant, empreinteDe: (e) => empreinteEspace(e), catalogue }), verrou);
+    const [va, vp] = await Promise.all([verifier(avant), verifier(r.apres)]);
+    const clesAvant = new Set(va.anomalies.map(cleDAnomalie));
+    const clesApres = new Set(vp.anomalies.map(cleDAnomalie));
+    espace = r.apres;
+    return {
+      ecrit: true, sens, ecriture, empreinte: r.etape.empreinte, empreinteAvant, avant, apres: r.apres, valide: vp.valide, anomalies: vp.anomalies,
+      introduites: vp.anomalies.filter((a) => !clesAvant.has(cleDAnomalie(a))),
+      corrigees: va.anomalies.filter((a) => !clesApres.has(cleDAnomalie(a))),
+      brouillon: { id: r.fiche.id, nom: r.fiche.nom, nouveau: false },
+      etape: { numero: r.etape.numero, lignes: r.etape.lignes },
+      ligne: { numero: r.ligne.numero, resumes: r.ligne.resumes, element: r.ligne.element, statut: r.ligne.statut },
+      fichiers: (r.ligne.fichiers ?? []).map((f) => f.fichier),
+      pile: pileDesSaisies(lireJournal(racine, r.fiche), r.etape),
+    };
+  }
+
+  /** Journal des saisies du brouillon ouvert, avec l'étape en cours et ce qu'annuler et refaire visent. */
+  function journalDesSaisies({ empreinte = null } = {}) {
+    const fiche = registre ? brouillonOuvert(racine) : null;
+    if (!fiche) return { brouillon: null, lignes: [], etape: null, annuler: null, refaire: null };
+    const journal = lireJournal(racine, fiche);
+    // `empreinte` : celle de la copie que l'appelant vient de lire (sinon la copie est relue).
+    const etape = etapeDeSaisiesOuverte(fiche, empreinte ?? empreinteDe(actualiser()));
+    return { brouillon: fiche.id, lignes: journal.lignes.map(({ fichiers: _f, operation: _o, ecriture: _e, ...l }) => l), etape: etape ? etape.numero : null, ...pileDesSaisies(journal, etape) };
+  }
+  const interne = { proposer: proposerDedans, accepter: accepterDedans };
+
   return {
     get espace() { return espace; },
     /** Table des types du catalogue (opérations typées, migrations, résumés), une fois chargée. */
@@ -620,16 +1112,25 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     brouillon: () => (registre ? brouillonOuvert(racine) : null),
     /** Complète une proposition enregistrée (vues calculées à la décision…). */
     noter: (id, changements) => marquer(id, changements),
-    ouvrirBrouillon: (nom) => enFile(() => {
+    /**
+     * Section d'écriture : f(interne) passe dans la file des décisions, sous le verrou du projet ; `interne` donne
+     * proposer et accepter sans repasser par la file (décision sur une hypothèse, import de wf : proposer puis
+     * accepter dans une seule section).
+     */
+    section: (f) => enSection(() => f(interne)),
+    ouvrirBrouillon: (nom) => enSection(() => {
       if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
-      const fiche = ouvrirBrouillon(racine, { nom, catalogue });
+      const fiche = ouvrirBrouillon(racine, { nom, catalogue, ecrivain });
       actualiser();
       return fiche;
     }),
     /** Publie le brouillon dans le projet (revalidé ; refusé s'il a des erreurs ou si le projet a changé). */
-    publierBrouillon: () => enFile(async () => {
-      const r = await publierBrouillon(racine, { catalogue });
-      for (const id of r.fiche.propositions) completerDecision(id, { publication: { brouillon: r.fiche.id, statut: 'publié', date: r.fiche.ferme } });
+    publierBrouillon: () => enSection(async () => {
+      // Les décisions des propositions du brouillon sont complétées dans la même intention que la publication.
+      const r = await publierBrouillon(racine, {
+        catalogue, ecrivain,
+        apresEcriture: (_, fiche) => { for (const id of fiche.propositions) completerDecision(id, { publication: { brouillon: fiche.id, statut: 'publié', date: fiche.ferme } }); },
+      });
       actualiser();
       return r;
     }),
@@ -641,30 +1142,35 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * `garde()` est appelée à son tour dans la file des décisions, juste avant le retour : elle peut le
      * refuser (exception) au vu de l'état à ce moment-là (le studio : une conversation a démarré entre-temps).
      */
-    revenirBrouillon: (numero, { garde = null } = {}) => enFile(async () => {
+    revenirBrouillon: (numero, { garde = null } = {}) => enSection(async () => {
       if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
       garde?.();
-      const r = revenirAEtape(racine, numero, { catalogue });
-      for (const e of r.annulees) {
-        const p = trouver(e.proposition);
-        if (!p || p.statut !== 'acceptée') continue;
-        const annulation = { date: r.date, brouillon: r.fiche.id, etape: e.numero, retour: r.etape, decision: p.decision ?? null };
-        marquer(e.proposition, { statut: 'en attente', decision: undefined, vues: undefined, annulations: [...(p.annulations ?? []), annulation] });
-      }
+      // Copie de travail, fiche du brouillon et propositions remises en attente : une seule intention.
+      const r = transaction(racine, () => {
+        const retour = revenirAEtape(racine, numero, { catalogue, ecrivain });
+        for (const e of retour.annulees) {
+          const p = trouver(e.proposition);
+          if (!p || p.statut !== 'acceptée') continue;
+          const annulation = { date: retour.date, brouillon: retour.fiche.id, etape: e.numero, retour: retour.etape, decision: p.decision ?? null };
+          marquer(e.proposition, { statut: 'en attente', decision: undefined, vues: undefined, annulations: [...(p.annulations ?? []), annulation] });
+        }
+        return retour;
+      }, verrou);
       actualiser();
-      const empreinte = empreinteEspace(espace);
       const { valide, anomalies } = await validerEspace(espace);
       return {
         fiche: r.fiche,
         etape: r.etape,
-        annulees: r.annulees.map((e) => ({ numero: e.numero, proposition: e.proposition, statut: trouver(e.proposition) ? statutCourant(trouver(e.proposition), empreinte) : null })),
+        annulees: r.annulees.map((e) => ({ numero: e.numero, proposition: e.proposition, statut: trouver(e.proposition) ? etatDe(trouver(e.proposition), espace).statut : null })),
         validation: { valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur').length, avertissements: anomalies.filter((a) => a.gravite !== 'erreur').length },
       };
     }),
     /** Abandonne le brouillon : rien n'est écrit dans le projet. */
-    abandonnerBrouillon: (motif) => enFile(() => {
-      const fiche = abandonnerBrouillon(racine, { motif, catalogue });
-      for (const id of fiche.propositions) completerDecision(id, { publication: { brouillon: fiche.id, statut: 'abandonné', date: fiche.ferme } });
+    abandonnerBrouillon: (motif) => enSection(() => {
+      const fiche = abandonnerBrouillon(racine, {
+        motif, catalogue, ecrivain,
+        apresEcriture: (_, archivee) => { for (const id of archivee.propositions) completerDecision(id, { publication: { brouillon: archivee.id, statut: 'abandonné', date: archivee.ferme } }); },
+      });
       actualiser();
       return fiche;
     }),
@@ -700,110 +1206,86 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       if (proposition) {
         const p = trouver(proposition);
         if (!p) throw new ErreurEdition(`proposition inconnue : ${proposition}`);
-        const statut = statutCourant(p, empreinteEspace(espace));
+        const { statut } = etatDe(p, espace);
         if (statut !== 'en attente') throw new ErreurEdition(`la proposition ${proposition} est ${statut} : seule une proposition en attente se joue avant acceptation`);
         ({ espace: cible } = appliquerOperations(espace, p.operations.map(({ pourquoi, hypothese, ...op }) => op)));
       }
       return { ...(proposition ? { proposition } : {}), ...(await jouerScenariosEspace(cible, { fonctionnalite, scenario })) };
     },
-    async proposer(entree, { source: origine = source } = {}) {
-      verifierEntree(entree, await chargerTableDesTypes(catalogue));
-      actualiser();
-      const p = await preparerProposition(espace, entree);
-      const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
-      const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
-      let id;
-      if (registre) id = registre.creer(contenu);
-      else {
-        compteur += 1;
-        id = `p${compteur}`;
-        enMemoire.set(id, { id, ...contenu });
-      }
-      const { empreinteApres, ...rendu } = p;
-      return { id, ...rendu };
-    },
-    /** Propositions (abrégées), la plus récente d'abord ; une proposition en attente sur un état passé est « périmée ». */
+    proposer: (entree, options) => proposerDedans(entree, options),
+    /**
+     * Propositions (abrégées), la plus récente d'abord, avec leur statut calculé : une proposition en attente dont un
+     * fichier écrit a changé, ou dont le dernier rejeu a échoué ou changé des lignes, est « périmée ».
+     */
     propositions() {
-      const empreinte = empreinteEspace(actualiser());
+      const e = actualiser();
       const toutes = registre ? registre.lister() : [...enMemoire.values()].reverse();
-      return toutes.map((p) => abreger({ ...p, statut: statutCourant(p, empreinte) }));
+      return toutes.map((p) => abreger({ ...p, ...etatDe(p, e) }));
     },
-    /** Proposition complète. */
+    /**
+     * Proposition complète, avec son statut calculé (et la raison d'une péremption) et sa version : l'empreinte de
+     * l'état sur lequel sa revue a été calculée, que la page renvoie avec l'acceptation (section 12).
+     */
     proposition(id) {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      const { empreinte, empreinteApres, ...reste } = p;
-      return { ...reste, statut: statutCourant(p, empreinteEspace(actualiser())) };
+      const { empreinte, empreinteApres, empreintesEcrites: _ecrites, effets: _effets, rejeuEchoue: _echec, ...reste } = p;
+      return { ...reste, ...etatDe(p, actualiser()), version: empreinte ?? null };
     },
+    /**
+     * Rejoue une proposition en attente sur l'état courant (ouverture de sa revue dans le studio) : voir rejouerDedans.
+     * Sans effet si sa base est l'état courant.
+     */
+    rejouer: (id) => {
+      // Rien à rejouer (décidée, ou base qui est l'état courant) : ni file ni verrou.
+      const p = trouver(id);
+      if (!p || p.statut !== 'en attente' || p.empreinte === empreinteDe(actualiser())) return Promise.resolve({ identique: p?.statut === 'en attente', deja: true });
+      return enSection(() => rejouerDedans(id));
+    },
+    /**
+     * Recalcule une proposition en attente sur l'état courant, sous le même identifiant et sans IA (section 12) : ses
+     * opérations sont préparées de nouveau, ses lignes et sa revue remplacées ; les lignes dont les résumés changent
+     * sont marquées `changee` (résumés d'avant) et le recalcul est gardé dans `recalculs`. Une ligne qui ne s'applique
+     * plus est nommée (code ligne-inapplicable) et rien n'est écrit.
+     */
+    recalculer: (id) => enSection(async () => {
+      await chargerTableDesTypes(catalogue);
+      const p = trouver(id);
+      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
+      if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut} : seule une proposition en attente se recalcule`);
+      actualiser();
+      const sur = empreinteDe(espace);
+      let q;
+      try {
+        q = await preparerProposition(espace, { demande: p.demande, perimetre: p.perimetre ?? [], operations: p.operations });
+      } catch (e) {
+        if (!(e instanceof ErreurEdition)) throw e;
+        throw new ErreurEdition(`la ligne ${(e.indice ?? 0) + 1} ne s'applique plus à l'état actuel : ${e.message}`, { operation: e.operation, indice: e.indice, code: 'ligne-inapplicable' });
+      }
+      const changees = new Map(changeesEntre(p, q).map((c) => [c.indice, c]));
+      const lignes = q.lignes.map((l) => (changees.has(l.indice) ? { ...l, changee: { avant: changees.get(l.indice).avant, ...(changees.get(l.indice).effet ? { effet: true } : {}) } } : l));
+      const recalcul = { date: new Date().toISOString(), lignes: [...changees.keys()] };
+      marquer(id, { ...calcule({ ...q, lignes }), empreinte: sur, recalculs: [...(p.recalculs ?? []), recalcul], rejeu: undefined, rejeuEchoue: undefined });
+      return recalcul;
+    }),
     /**
      * Accepte une proposition, ou certaines de ses lignes (indices), et l'écrit sur le disque : dans le
      * brouillon ouvert, sinon dans le projet ; avec `brouillon: true`, un brouillon est ouvert au besoin.
      */
-    accepter: (id, indices = null, { brouillon: versBrouillon = false } = {}) => enFile(async () => {
-      await chargerTableDesTypes(catalogue);
-      const p = trouver(id);
-      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
-      if (indices !== null && (!Array.isArray(indices) || indices.some((i) => !Number.isInteger(i) || i < 0 || i >= p.operations.length))) {
-        throw new ErreurEdition(`indices invalides : des numéros de ligne entre 0 et ${p.operations.length - 1} sont attendus`);
-      }
-      if (indices !== null && indices.length === 0) throw new ErreurEdition('aucune ligne choisie : refusez plutôt la proposition');
-      if (versBrouillon && registre && !brouillonOuvert(racine)) {
-        // Le brouillon est une copie du projet : la proposition, préparée sur le projet, y reste applicable.
-        ouvrirBrouillon(racine, { nom: p.demande ? nomCourt(p.demande) : `Proposition ${id}`, catalogue });
-      }
-      actualiser();
-      if (p.empreinte !== empreinteEspace(espace)) {
-        marquer(id, { statut: 'périmée' });
-        throw new ErreurEdition(`${cible() === 'brouillon' ? 'le brouillon' : 'le projet'} a changé depuis cette proposition : demandez-en une nouvelle`);
-      }
-      const choisis = p.operations.map((_, i) => i).filter((i) => indices === null || indices.includes(i));
-      const gardees = choisis.map((i) => p.operations[i]).map(({ pourquoi, hypothese, ...op }) => op);
-      let nouveau;
-      try {
-        ({ espace: nouveau } = appliquerOperations(espace, gardees));
-      } catch (e) {
-        // Une ligne retenue échoue faute de la ligne qui active sa capacité : le refus la nomme.
-        throw refusApplication(p, choisis, e, espace.catalogue) ?? e;
-      }
-      // Ce qui est écrit est ce qui a été relu : même état que celui de la proposition (toutes ses lignes), ou,
-      // pour une partie des lignes ou une proposition d'avant ce contrôle, le même état à deux applications.
-      const attendu = choisis.length === p.operations.length && p.empreinteApres ? p.empreinteApres : empreinteEspace(appliquerOperations(espace, gardees).espace);
-      if (empreinteEspace(nouveau) !== attendu) {
-        throw new ErreurEdition(`la proposition ${id} ne donne plus l'état qui a été relu (une opération ou une migration d'un type n'est pas pure) : rien n'est écrit`, { code: 'operation-non-deterministe' });
-      }
-      const { valide, anomalies } = await validerEspace(nouveau);
-      // Acceptation partielle : pas d'anomalie de capacité (noyau ou catalogue) que la proposition entière
-      // n'a pas (section 9) ; le refus nomme la ligne d'activation écartée, rien n'est écrit.
-      await controlerSelection(espace, p, choisis, anomalies, nouveau);
-      espace = nouveau;
-      const ecrits = ecrireEspace(clonerEspace(espace));
-      const ou = cible();
-      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue }) : null;
-      const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
-      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
-      else enMemoire.clear();
-      return resultat;
-    }),
+    accepter: (id, indices = null, options = {}) => enSection(() => accepterDedans(id, indices, options)),
     /**
      * Note une demande de revue d'une proposition en attente (page de revue exportée par le studio) : elle
      * est dite « en revue » (attribut `revue`, pas un statut : elle reste acceptable ou refusable).
      */
-    demanderRevue: (id, { date = new Date().toISOString(), fichier }) => enFile(() => {
-      const p = trouver(id);
-      if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
-      const statut = statutCourant(p, empreinteEspace(actualiser()));
-      if (statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est ${statut} : seule une proposition en attente se met en revue`);
-      const revue = { demandes: [...(p.revue?.demandes ?? []), { date, fichier }], retours: p.revue?.retours ?? [] };
-      marquer(id, { revue });
-      return revue;
-    }),
+    demanderRevue: (id, demande) => enSection(() => noterDemandeDeRevue(id, demande)),
+    /** Comme demanderRevue, sans passer par la file : dans une section d'écriture déjà ouverte (page de revue). */
+    noterDemandeDeRevue: (id, demande) => noterDemandeDeRevue(id, demande),
     /**
      * Enregistre le retour d'un relecteur (texte libre, auteur) sur une proposition dont la revue a été demandée,
      * au plus RETOURS_MAX par proposition. Un retour arrivé après la décision s'enregistre encore : c'est une
      * trace, il ne change rien à la proposition.
      */
-    noterRetour: (id, { auteur, texte, date = new Date().toISOString() }) => enFile(() => {
+    noterRetour: (id, { auteur, texte, date = new Date().toISOString() }) => enSection(() => {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (!p.revue?.demandes?.length) throw new ErreurEdition(`la revue de la proposition ${id} n'a pas été demandée`);
@@ -812,8 +1294,29 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       marquer(id, { revue });
       return revue;
     }),
+    /**
+     * Saisie directe de l'analyste (studio, POST /api/saisies) : voir saisirDedans. `garde()` est appelée dans la file
+     * des décisions (conversation en mode Proposer) ; `verifier(espace)` valide un état (le studio : la vérification
+     * partagée, gardée par empreinte).
+     */
+    saisir: (demande, options = {}) => enSection(() => saisirDedans(demande, options)),
+    /** Annule la dernière saisie de l'étape « Saisies directes » en cours (section 10). */
+    annulerSaisie: (options = {}) => enSection(() => defaireDedans('annuler', options)),
+    /** Refait la dernière saisie annulée de l'étape en cours. */
+    refaireSaisie: (options = {}) => enSection(() => defaireDedans('refaire', options)),
+    /** Journal des saisies du brouillon ouvert : lignes (sans contenus), étape en cours, annuler et refaire. */
+    journalDesSaisies,
+    /**
+     * Ce qui a changé dans le journal des saisies après un repère ({ brouillon, rang }, ou { brouillon, depuis: date } ;
+     * null : depuis l'ouverture du brouillon), pour l'assistant (section 13) : { brouillon, rang, lignes, autres }.
+     */
+    saisiesDepuis: (repere = null) => {
+      const fiche = registre ? brouillonOuvert(racine) : null;
+      if (!fiche) return { brouillon: null, rang: 0, lignes: [], autres: 0 };
+      return saisiesDepuis(lireJournal(racine, fiche), repere);
+    },
     /** Refuse une proposition en attente : rien n'est écrit dans le projet. */
-    refuser: (id) => enFile(() => {
+    refuser: (id) => enSection(() => {
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);

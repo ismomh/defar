@@ -186,16 +186,21 @@ describe('flux poussé : événements', () => {
       assert.deepEqual((await f.attendre(est('brouillon', 'retour'))).donnees, { type: 'retour', id: 'b1', etape: 1 });
       assert.deepEqual((await f.attendre(est('propositions', 'reprise', p2))).donnees, { type: 'reprise', id: p2, statut: 'en attente' });
 
-      // Abandon : la proposition remise en attente, préparée sur le brouillon, est périmée sur le projet.
+      // Abandon : la proposition remise en attente, préparée sur le brouillon, n'écrit que roles.json, que le brouillon
+      // n'avait pas changé : sur le projet, elle reste en attente (péremption par fichiers, conception-edition-directe.md,
+      // section 12).
       await appeler('POST', '/api/brouillon/abandonner', { motif: 'essai' });
       assert.deepEqual((await f.attendre(est('brouillon', 'abandonne'))).donnees, { type: 'abandonne', id: 'b1', etape: 1 });
-      await f.attendre(est('propositions', 'perimee', p2));
       await f.attendre((e) => est('projet', 'modifie')(e) && e.donnees.cible === 'projet');
+      assert.equal((await appeler('GET', '/api/propositions')).corps.find((p) => p.id === p2).statut, 'en attente');
+      assert.ok(!f.evenements.some((e) => est('propositions', 'perimee', p2)(e)), 'aucun « perimee » tant que son fichier n\'a pas changé');
 
-      // Publication d'un second brouillon.
+      // Publication d'un second brouillon. p3 y écrit roles.json : l'événement « perimee » de p2 est émis quand son
+      // statut calculé change.
       const p3 = (await appeler('POST', '/api/propositions', { demande: 'Accès', perimetre: PERIMETRE, operations: [OPERATIONS[5]] })).corps.id;
       await appeler('POST', `/api/propositions/${p3}/accepter`, { brouillon: true });
       await f.attendre(est('brouillon', 'ouvert', 'b2'));
+      assert.deepEqual((await f.attendre(est('propositions', 'perimee', p2))).donnees, { type: 'perimee', id: p2, statut: 'périmée' });
       assert.equal((await appeler('POST', '/api/brouillon/publier', {})).status, 200);
       assert.deepEqual((await f.attendre(est('brouillon', 'publie'))).donnees, { type: 'publie', id: 'b2', etape: 1 });
 

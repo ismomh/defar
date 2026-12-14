@@ -206,7 +206,7 @@ describe('brouillon : confirmation d\'un retour en arrière', () => {
     const c = S.confirmationRetour({ etapes, courante: 4, cible: 1 });
     assert.equal(c.retirees, 2, 'l\'étape déjà annulée ne compte pas');
     assert.deepEqual(json(c.numeros), [2, 4]);
-    assert.equal(c.texte, 'Revenir à l\'étape 1 retire les 2 dernières étapes : étape 2 (proposition p2), étape 4 (proposition p4). Elles restent consultables dans l\'historique ; la proposition de l\'étape 2 repasse en attente, les suivantes deviennent périmées.');
+    assert.equal(c.texte, 'Revenir à l\'étape 1 retire les 2 dernières étapes : étape 2 (proposition p2), étape 4 (proposition p4). Elles restent consultables dans l\'historique ; la proposition de l\'étape 2 repasse en attente, les suivantes aussi, sauf celles dont un fichier qu\'elles écrivent a changé depuis : elles deviennent périmées.');
   });
 
   test('une étape : au singulier ; retour à l\'étape courante : rien de retiré', () => {
@@ -344,6 +344,20 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     ['added', 'bg'], ['added', 'added-soft'], ['changed', 'bg'], ['changed', 'surface-muted'], ['changed', 'changed-soft'], ['changed-ink', 'changed-soft'],
     ['assumption', 'bg'], ['assumption', 'surface-muted'], ['removed', 'bg'], ['removed', 'surface-detail'],
   ];
+  // Contour d'un champ de saisie (chantier 13, décision 3 ; WCAG 1.4.11) : 3:1 au moins sur le fond et chaque surface où
+  // un formulaire de fiche se pose, dans les deux thèmes ; le contour des boutons (control-border) n'y suffit pas.
+  for (const [nom, jetons] of Object.entries(themes)) {
+    test(`${nom} : contour des champs (field-border) à 3:1 au moins sur bg et les surfaces`, () => {
+      for (const fond of ['bg', 'surface-detail', 'surface-muted', 'surface-sidebar', 'surface-control']) {
+        const c = contraste(jetons['field-border'], jetons[fond]);
+        assert.ok(c >= 3, `field-border ${jetons['field-border']} sur ${fond} ${jetons[fond]} : ${c.toFixed(2)}:1`);
+      }
+      assert.ok(contraste(jetons['control-border'], jetons.bg) < 3, 'control-border reste sous 3:1 : il ne sert pas aux champs');
+    });
+  }
+  test('les champs du studio prennent le contour field-border, pas control-border', () => {
+    assert.match(css, /\.studio-app \.wf-control \{ border-color: var\(--atelier-field-border\);/);
+  });
   // Associations interdites (sous 4,5:1 dans au moins un thème) : la feuille du studio ne les emploie pas.
   const INTERDITES = [['ink-secondary', 'surface-active']];
   test('associations interdites : sous 4,5:1, et la ligne active (surface-active) passe son texte secondaire en ink-tertiary', () => {

@@ -2,7 +2,8 @@
 // comparés et validés sans toucher au disque, puis écrits d'un bloc. C'est le support des
 // opérations d'édition (edition.js) et de la comparaison (comparaison.js).
 import * as disque from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+import { transaction } from './ecriture.js';
 import { chargerProjet } from './projet.js';
 import { verifierProjet } from './validateur.js';
 
@@ -116,29 +117,39 @@ export async function validerEspace(espace) {
   return verifierProjet(projet);
 }
 
+/** Vrai si un chemin relatif est sous un dossier implementations/ (parties à implémenter et leur provenance). */
+export const estImplementation = (rel) => /(^|\/)implementations\//.test(rel);
+
 /**
- * Écrit sur le disque les fichiers ajoutés ou modifiés, et supprime ceux qui ont disparu de l'espace.
+ * Écrit sur le disque les fichiers ajoutés ou modifiés de l'espace, et supprime ceux de `supprimer` (chemins
+ * relatifs) : un fichier absent de l'espace mais que l'écriture ne nomme pas n'est jamais supprimé (un autre
+ * écrivain a pu le créer). L'écriture passe par la transaction commune du projet (src/ecriture.js : verrou,
+ * temporaires, intention, renommages) ; dans une transaction ouverte, elle s'y ajoute. `exclure(rel)` écarte des
+ * fichiers de l'écriture et des suppressions (publication : implementations/).
  * Les fichiers réécrits prennent la mise en forme standard (indentation de 2 espaces).
  * Renvoie la liste des fichiers écrits et supprimés.
  */
-export function ecrireEspace(espace) {
-  const ecrits = [];
-  const supprimes = [];
-  const surDisque = ouvrirEspace(espace.dossier).fichiers;
-  const horsProjet = [...espace.fichiers.keys()].filter((rel) => !cheminDeProjetValide(rel));
+export function ecrireEspace(espace, { supprimer = [], exclure = () => false, ecrivain } = {}) {
+  const horsProjet = [...espace.fichiers.keys(), ...supprimer].filter((rel) => !cheminDeProjetValide(rel));
   if (horsProjet.length) throw new Error(`écriture refusée hors du projet : ${horsProjet.join(', ')}`);
-  for (const [rel, document] of espace.fichiers) {
-    if (surDisque.has(rel) && JSON.stringify(surDisque.get(rel)) === JSON.stringify(document)) continue;
-    const chemin = join(espace.dossier, rel);
-    disque.mkdirSync(dirname(chemin), { recursive: true });
-    disque.writeFileSync(chemin, `${JSON.stringify(document, null, 2)}\n`);
-    ecrits.push(rel);
-  }
-  for (const rel of surDisque.keys()) {
-    if (!espace.fichiers.has(rel)) {
-      disque.rmSync(join(espace.dossier, rel));
+  return transaction(espace.dossier, (tx) => {
+    const ecrits = [];
+    const supprimes = [];
+    const surDisque = ouvrirEspace(espace.dossier).fichiers;
+    for (const [rel, document] of espace.fichiers) {
+      if (exclure(rel)) continue;
+      if (surDisque.has(rel) && JSON.stringify(surDisque.get(rel)) === JSON.stringify(document)) continue;
+      tx.ecrireJson(join(espace.dossier, rel), document);
+      ecrits.push(rel);
+    }
+    for (const rel of [...new Set(supprimer)]) {
+      if (exclure(rel) || espace.fichiers.has(rel) || !surDisque.has(rel)) continue;
+      tx.supprimer(join(espace.dossier, rel));
       supprimes.push(rel);
     }
-  }
-  return { ecrits, supprimes };
+    return { ecrits, supprimes };
+  }, { ecrivain });
 }
+
+/** Fichiers présents dans `avant` et absents de `apres` : ceux que des opérations ont retirés. */
+export const fichiersRetires = (avant, apres) => [...avant.fichiers.keys()].filter((rel) => !apres.fichiers.has(rel));

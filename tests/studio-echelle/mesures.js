@@ -6,6 +6,7 @@ import {
   atteindre, debordements, ecransDeLIndex, mesurerApercus, mesurerApi, mesurerApresEcriture, mesurerAssistant, mesurerRedessin,
   mesurerRevueBrouillon, mesurerRevueExportee, mesurerRevueStudio, mesurerScenarios, mesurerTas, mesurerVues, ouvrirStudio, preparerPage,
 } from './banc.js';
+import { mesurerEditionDansNavigateur, mesurerEditionSansNavigateur } from './edition.js';
 
 /** Mesures sans navigateur : API du studio et parcours de l'assistant. */
 export async function mesurerSansNavigateur({ projet, dossier, catalogue, demarrerStudio, assistant = true, journal = () => {} }) {
@@ -126,9 +127,16 @@ export async function mesurerDansNavigateur({ projet, dossier, catalogue, wf, de
   return v;
 }
 
-/** Toutes les mesures (sans navigateur, puis dans Chromium si `chromium` est donné). */
+/**
+ * Toutes les mesures (sans navigateur, puis dans Chromium si `chromium` est donné), celles du chantier 13 comprises
+ * (tests/studio-echelle/edition.js, sur une copie neuve du projet : `copier()` la fait ; sans elle, sur `dossier`).
+ */
 export async function mesurerEpreuve(options) {
   const v = await mesurerSansNavigateur(options);
   if (options.chromium) Object.assign(v, await mesurerDansNavigateur(options));
+  if (options.edition !== false) {
+    Object.assign(v, await mesurerEditionSansNavigateur({ ...options, dossier: options.copier?.('edition') ?? options.dossier }));
+    if (options.chromium) Object.assign(v, await mesurerEditionDansNavigateur({ ...options, dossier: options.copier?.('edition-navigateur') ?? options.dossier }));
+  }
   return v;
 }

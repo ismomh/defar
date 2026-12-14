@@ -276,7 +276,7 @@ ${CSS_WF_STATIQUE}
 </header>
 <main class="r-page">
 <section class="r-entete" aria-labelledby="r-demande">
-  <p class="r-petit">${echapper(`Proposition ${p.id} · ${S.ORIGINES[p.source] ?? p.source ?? 'origine inconnue'} · ${dateLisible(p.date)}`)} · ${pastille(STATUTS[p.statut] ?? 'neutral', p.statut)} ${pastille('info', 'en revue')}</p>
+  <p class="r-petit">${echapper(`Proposition ${p.id} · ${S.libelleOrigine(p.source)} · ${dateLisible(p.date)}`)} · ${pastille(STATUTS[p.statut] ?? 'neutral', p.statut)} ${pastille('info', 'en revue')}</p>
   <h1 id="r-demande">${echapper(p.demande ?? `Proposition ${p.id}`)}</h1>
   ${controle}
   ${corrigees}
@@ -345,7 +345,7 @@ export function pageDeRevueBrouillon({ app = {}, relecture: r, vues, apercu = nu
     : `<div class="w-alerte est-success">${c.valide ? 'Le modèle reste valide.' : 'Aucune anomalie introduite (le projet en avait déjà).'}</div>`;
   const corrigees = c.corrigees.length ? `<p class="r-petit">${echapper(`${pluriel(c.corrigees.length, 'anomalie corrigée', 'anomalies corrigées')} par le brouillon.`)}</p>` : '';
   const etapes = actives.length
-    ? `<div class="w-table"><table><thead><tr><th scope="col">Étape</th><th scope="col">Origine</th><th scope="col">Demande</th><th scope="col">Changements</th></tr></thead><tbody>${actives.map((e) => `<tr><td>${echapper(`Étape ${e.numero} · proposition ${e.proposition}`)}</td><td>${echapper(S.ORIGINES[e.source] ?? e.source ?? '—')}</td><td>${echapper(e.demande ?? '—')}</td><td>${echapper(e.changementsInconnus ? 'non détaillés' : String(e.changements))}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="w-table"><table><thead><tr><th scope="col">Étape</th><th scope="col">Origine</th><th scope="col">Demande</th><th scope="col">Changements</th></tr></thead><tbody>${actives.map((e) => `<tr><td>${echapper(S.titreEtape(e))}</td><td>${echapper(e.source || e.saisies ? S.origineEtape(e) : '—')}</td><td>${echapper(e.saisies ? '—' : e.demande ?? '—')}</td><td>${echapper(e.changementsInconnus ? 'non détaillés' : String(e.changements))}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="r-petit">Aucune étape : le brouillon n\'a reçu aucune proposition.</p>';
   const h = r.horsEtapes;
   const hors = h ? `<div class="w-alerte est-warning"><strong>${echapper(h.changements ? `${pluriel(h.changements.length, 'changement fait', 'changements faits')} à la main dans le brouillon, hors des étapes${h.etape ? ` (depuis l'étape ${h.etape})` : ' (depuis son ouverture)'}.` : 'Le brouillon a été modifié à la main, hors des étapes (non détaillé).')}</strong> Ils ne viennent d'aucune proposition ; ils sont dans la différence ci-dessous, marqués « hors des étapes ».</div>${h.changements?.length ? `<ul class="r-resumes">${h.changements.map((x) => `<li>${echapper(x.resume)}</li>`).join('')}</ul>` : ''}` : '';
@@ -388,7 +388,7 @@ ${CSS_WF_STATIQUE}
 </section>
 <section aria-labelledby="r-etapes">
   <h2 id="r-etapes">${echapper(`Étapes (${actives.length})`)}</h2>
-  <p class="r-petit">Chaque proposition acceptée dans le brouillon en est une étape. Elles sont données pour mémoire : la revue porte sur leur effet d'ensemble.</p>
+  <p class="r-petit">Chaque proposition acceptée dans le brouillon en est une étape, comme chaque suite de saisies directes de l'analyste. Elles sont données pour mémoire : la revue porte sur leur effet d'ensemble.</p>
   ${etapes}
   ${hors}
 </section>

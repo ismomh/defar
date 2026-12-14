@@ -10,6 +10,10 @@ export const etat = {
   projet: null,
   propositions: [],
   proposition: null, // proposition affichée (complète)
+  // Version relue (conception-edition-directe.md, section 12) : celle de la revue réellement dessinée, { id, version }.
+  // La proposition relue par le flux peut être rangée dans `proposition` avant d'être dessinée (redessin reporté sous
+  // une saisie, vues en cours de lecture) : seule cette version est envoyée avec l'acceptation.
+  versionMontree: null,
   selection: new Set(), // lignes du périmètre cochées
   decisions: {}, // ligne à trancher → 'garder' | 'ecarter' (aucune décision d'office)
   message: null, // { variant, titre, texte, liens: [{ libelle, href }] }
@@ -51,6 +55,9 @@ export const etat = {
   tracesDepliees: new Set(), // exigences dont le détail de traçabilité est ouvert (page Besoin)
   listesDepliees: new Set(), // listes tronquées montrées en entier (page Besoin : « exigences »)
   menuEtroitDeplie: false, // menu déplié sur un écran étroit (non mémorisé)
+  // Écritures faites par cette page (identifiants rendus par les routes des saisies directes) : les événements du flux
+  // qui les portent sont ignorés, la page s'étant déjà mise à jour depuis la réponse (décision 16 du chantier 13).
+  ecritures: new Set(),
 };
 
 /**

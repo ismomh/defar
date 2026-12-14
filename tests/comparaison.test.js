@@ -306,15 +306,21 @@ describe('comparaison : capacités activées ou désactivées, quelle que soit l
     assert.ok(tous.some((c) => c.resume === 'Modification du descripteur du module « Réservations » : dépendances modifiées.'), JSON.stringify(tous.map((c) => c.resume)));
   });
 
-  test('capacité activée et autre changement des modules : « modules modifiés » s\'y ajoute ; seule la version : pas de capacité', () => {
+  test('capacité activée et autre changement des modules : la version se dit à part, « modules modifiés » pour le reste ; seule la version : pas de capacité', () => {
+    // Réécrit à l'étape 4 du chantier 13 : une version changée se dit par module (opération modifierVersionCatalogue).
     const c = manifeste(changementsDe(salles(), [
       { op: 'activerCapacite', capacite: 'planification', version: '^1.1' },
       { op: 'remplacer', fichier: 'app.json', chemin: '/modules/catalog/0/version', valeur: '^1.5' },
     ]));
-    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Traitements planifiés » activée ; modules modifiés.');
+    assert.equal(c.resume, 'Modification du manifeste du projet : capacité « Traitements planifiés » activée ; version du module du catalogue « rh-socle » : « ^1.4 » → « ^1.5 ».');
     const v = manifeste(changementsDe(salles(), [{ op: 'remplacer', fichier: 'app.json', chemin: '/modules/catalog/1/version', valeur: '^2.2' }]));
-    assert.equal(v.resume, 'Modification du manifeste du projet : modules modifiés.');
+    assert.equal(v.resume, 'Modification du manifeste du projet : version du module du catalogue « business-lifecycle » : « ^2.0 » → « ^2.2 ».');
     assert.equal(v.details, undefined);
+    const autre = manifeste(changementsDe(salles(), [
+      { op: 'remplacer', fichier: 'app.json', chemin: '/modules/catalog/1/version', valeur: '^2.2' },
+      { op: 'ajouter', fichier: 'app.json', chemin: '/modules/local/-', valeur: 'autre' },
+    ]));
+    assert.equal(autre.resume, 'Modification du manifeste du projet : version du module du catalogue « business-lifecycle » : « ^2.0 » → « ^2.2 » ; modules modifiés.');
   });
 
   test('lieu : une activation nomme sa capacité', () => {

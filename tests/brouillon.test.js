@@ -95,7 +95,9 @@ describe('étapes d\'un brouillon (bibliothèque)', () => {
     const r = await session.revenirBrouillon(1);
     assert.equal(r.etape, 1);
     memeArbre(arbre(dossierBrouillon(dossier)), etat1, 'après retour à l\'étape 1');
-    assert.deepEqual(r.annulees, [{ numero: 2, proposition: p2.id, statut: 'en attente' }, { numero: 3, proposition: p3.id, statut: 'périmée' }]);
+    // Péremption par fichiers (conception-edition-directe.md, section 12) : p2, préparée sur l'état 1, et p3, préparée
+    // sur l'état 2 mais qui n'écrit que roles.json, inchangé entre les états 1 et 2, sont toutes deux en attente.
+    assert.deepEqual(r.annulees, [{ numero: 2, proposition: p2.id, statut: 'en attente' }, { numero: 3, proposition: p3.id, statut: 'en attente' }]);
     assert.deepEqual(r.validation, { valide: true, erreurs: 0, avertissements: r.validation.avertissements });
     fiche = brouillonOuvert(dossier);
     assert.deepEqual(fiche.etapes.map((e) => e.statut), ['active', 'annulée', 'annulée']);
@@ -113,8 +115,8 @@ describe('étapes d\'un brouillon (bibliothèque)', () => {
     assert.deepEqual({ ...enregistree.annulations[0], date: null, decision: null }, { date: null, brouillon: 'b1', etape: 2, retour: 1, decision: null });
     assert.equal(enregistree.annulations[0].decision.etape, 2);
     assert.equal(session.proposition(p2.id).statut, 'en attente', 'préparée sur l\'état 1 : de nouveau acceptable');
-    assert.equal(session.proposition(p3.id).statut, 'périmée');
-    assert.equal(session.proposition(p4.id).statut, 'périmée', 'préparée sur un état annulé');
+    assert.equal(session.proposition(p3.id).statut, 'en attente', 'roles.json, qu\'elle écrit, a l\'empreinte de sa préparation');
+    assert.equal(session.proposition(p4.id).statut, 'en attente', 'préparée sur un état annulé, mais workflow.json, qu\'elle écrit, n\'a pas changé');
     assert.equal(session.proposition(p1.id).statut, 'acceptée');
     assert.equal(session.propositions().find((x) => x.id === p2.id).annulations, 1);
 
@@ -133,7 +135,9 @@ describe('étapes d\'un brouillon (bibliothèque)', () => {
     memeArbre(arbre(dossierBrouillon(dossier)), etat0, 'après retour à l\'étape 0');
     assert.deepEqual(brouillonOuvert(dossier).propositions, []);
     assert.equal(session.proposition(p1.id).statut, 'en attente');
-    assert.equal(session.proposition(p2.id).statut, 'périmée', 'préparée sur l\'état 1, qui n\'est plus');
+    assert.equal(session.proposition(p2.id).statut, 'périmée', 'préparée sur l\'état 1, qui n\'est plus : domain.json, qu\'elle écrit, a changé');
+    assert.match(session.proposition(p2.id).peremption.texte, /Domaine du module .* a changé depuis sa préparation/);
+    assert.equal(session.proposition(p3.id).statut, 'en attente', 'roles.json n\'a pas changé depuis sa préparation');
 
     // Retours refusés.
     await assert.rejects(session.revenirBrouillon(0), /déjà à l'étape 0/);

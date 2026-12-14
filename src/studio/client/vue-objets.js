@@ -2,12 +2,14 @@
 // décision 2) : les entités groupées par module dans la colonne d'objet ; dans le détail, la fiche d'une entité
 // (attributs, relations, ce qui la valide, relations entrantes, cycles de vie, accès, « Utilisé par »), ou le
 // résumé d'un module.
+import { adresseDe } from '../adresses.js';
 import { cellule, echapper, pluriel, technique } from './commun.js';
 import { etat, route } from './etat.js';
 import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienCellule, lienElement,
   ligneObjet, listeEtFiche, listeLiens, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
+import { ficheEnumeration, surfacesEntite, surfacesModule } from './surfaces-objets.js';
 
 /** Module dont la vue montre le résumé, ou dont le groupe est ouvert : celui de l'élément, sinon le premier qui a `avec`. */
 export function moduleCourant(r, avec = () => true) {
@@ -31,6 +33,9 @@ const estModuleDuCatalogue = (module) => !modulesIndex().some((m) => m.nom === m
 export function fichesObjets(r) {
   const e = r.element;
   if (e?.sorte === 'entite' || e?.sorte === 'membre') return [{ sorte: 'entite', module: e.module, nom: e.sorte === 'membre' ? e.entite : e.nom }];
+  // Liste de valeurs (fiche `enumeration`, chantier 13) : ouverte depuis l'attribut qui l'utilise, le résumé du module
+  // ou la recherche.
+  if (e?.sorte === 'enumeration') return [{ sorte: 'enumeration', module: e.module, nom: e.nom }];
   if (e?.sorte === 'module' && estModuleDuCatalogue(e.module)) return []; // résumé tiré de l'index, sans fiche
   const m = moduleCourant(r, (x) => x.entites.length);
   return m ? [{ sorte: 'module', module: m }] : [];
@@ -77,21 +82,33 @@ function detailObjets(r) {
   const [f] = fichesObjets(r);
   if (!f) return '<wf-empty title="Aucun module" icon="box">Le modèle ne décrit encore aucun module.</wf-empty>';
   if (f.sorte === 'entite') return selonFiche(f, (fiche) => ficheEntite(fiche, r.element.sorte === 'membre' ? r.element.nom : null));
+  if (f.sorte === 'enumeration') return selonFiche(f, ficheEnumeration);
   const m = modulesIndex().find((x) => x.nom === f.module);
   const entites = (m?.entites ?? []).map((x) => ({ element: { sorte: 'entite', module: f.module, nom: x.nom }, titre: x.label, detail: x.label !== x.nom ? x.nom : '', proposer: { sorte: 'entite', module: f.module, nom: x.nom, libelle: x.label } }));
-  return resumeModule(f.module, ficheDe(f), entites.length ? `<h3>Objets gérés du module</h3>${listeLiens(entites, 'data-objets-module')}` : '<p class="studio-petit">Ce module ne décrit aucun objet.</p>');
+  const fiche = ficheDe(f);
+  return resumeModule(f.module, fiche, `${entites.length ? `<h3>Objets gérés du module</h3>${listeLiens(entites, 'data-objets-module')}` : '<p class="studio-petit">Ce module ne décrit aucun objet.</p>'}${surfacesModule(f.module, fiche)}`);
 }
 
 /** Fiche d'une entité ; `membre` : attribut ou relation à mettre en évidence (adresse ?membre=). */
 export function ficheEntite(f, membre) {
   const element = { sorte: 'entite', module: f.module, nom: f.nom, libelle: f.label };
-  const nomMembre = (a) => `${cellule(a.label ?? a.nom)}${a.label && a.label !== a.nom ? ` <span class="studio-petit">${cellule(a.nom)}</span>` : ''}`;
+  // Surfaces de saisie d'une entité locale (chantier 13, section 6) ; une entité du catalogue reste en lecture.
+  const s = surfacesEntite(f, membre);
+  const lienMembre = (a) => (s ? `<a href="${echapper(adresseDe({ sorte: 'membre', module: f.module, entite: f.nom, nom: a.nom }))}">${cellule(a.label ?? a.nom)}</a>` : cellule(a.label ?? a.nom));
+  const nomMembre = (a) => `${lienMembre(a)}${a.label && a.label !== a.nom ? ` <span class="studio-petit">${cellule(a.nom)}</span>` : ''}`;
   const marque = (a) => (membre && a.nom === membre ? '*' : '');
-  const valeurs = (a) => (a.liste ? cellule(a.liste.sorte === 'reference' ? `les éléments de la liste de référence « ${a.liste.libelle} »` : a.liste.valeurs.join(', ')) : '—');
+  const listeDe = (a) => { const n = f.definition?.attributes?.[a.nom]?.enum; return typeof n === 'string' && !n.includes(':') ? n : null; };
+  const valeurs = (a) => {
+    if (!a.liste) return '—';
+    const texte = a.liste.sorte === 'reference' ? `les éléments de la liste de référence « ${a.liste.libelle} »` : a.liste.valeurs.join(', ');
+    const n = s && a.liste.sorte !== 'reference' ? listeDe(a) : null;
+    return n ? lienCellule({ sorte: 'enumeration', module: f.module, nom: n }, texte) : cellule(texte);
+  };
   const attributs = (f.attributs ?? []).map((a) => `    ${marque(a)}${nomMembre(a)} | ${cellule(a.type ?? '—')} | ${a.obligatoire ? 'oui' : '—'} | ${valeurs(a)}`);
   const versRelation = (x) => (x.cible ? lienCellule({ sorte: 'entite', module: x.cible.module, nom: x.cible.entite }, x.type ?? x.vers) : cellule(x.type ?? x.vers ?? '—'));
   const relations = (f.relations ?? []).map((x) => `    ${marque(x)}${nomMembre(x)} | ${versRelation(x)} | ${x.obligatoire ? 'oui' : '—'}`);
-  const regles = f.regles ?? [];
+  // Avec les surfaces, les contraintes ont leur propre liste (phrase, message, retirer) : ici les seules règles.
+  const regles = (f.regles ?? []).filter((x) => !s || x.sorte !== 'contrainte');
   // En clair : module, liste de référence, attribut d'affichage par son libellé ; les noms techniques dans le détail replié.
   const sousTitre = [f.catalogue ? `module du catalogue « ${libelleModule(f.module)} », en lecture` : `module « ${libelleModule(f.module)} »`, f.referenceList && 'liste de référence', typeof f.affichage === 'string' && `chaque fiche se nomme par « ${f.affichageLabel ?? f.affichage} »`].filter(Boolean).join(' · ');
   const noms = technique([`${f.module}:${f.nom}`, typeof f.affichage === 'string' ? `display : ${f.affichage}` : null].filter(Boolean), 'Noms techniques');
@@ -99,8 +116,9 @@ export function ficheEntite(f, membre) {
   const cycles = (f.cycles ?? []).map((c) => ({ element: { sorte: 'cycle', module: f.module, fonctionnalite: c.fonctionnalite, nom: c.nom }, titre: c.label }));
   const acces = (f.acces ?? []).map((a) => ({ element: { sorte: 'role', module: f.module, nom: a.role }, titre: a.label, detail: a.acces }));
   return `<div class="studio-fiche" data-modele-entite="${echapper(`${f.module}:${f.nom}`)}">
-${enteteFiche(f.label, echapper(sousTitre), f.catalogue ? '' : boutonProposer(element))}
+${enteteFiche(f.label, echapper(sousTitre), f.catalogue ? '' : `<div class="studio-actions-fiche">${s?.menu ?? ''}${boutonProposer(element)}</div>`)}
 ${noms}
+${s ? `${s.tete}${s.membre}${s.proprietes}` : ''}
 <h3>Attributs</h3>
 <wf-table columns="Attribut|Type|Obligatoire|Valeurs possibles" empty="Aucun attribut" data-attributs>
 ${attributs.join('\n')}
@@ -111,7 +129,8 @@ ${relations.join('\n')}
 </wf-table>` : ''}
 ${f.catalogue ? '' : `<h3>Ce qui la valide</h3>
 <p class="studio-petit">Contraintes du domaine et règles de validation, appliquées d'office à chaque création ou modification.</p>
-${regles.length ? `<ul class="studio-regles" data-regles>${regles.map((x) => `<li><span class="studio-etiquette est-neutre">${x.sorte === 'contrainte' ? 'Contrainte' : 'Règle'}</span> ${echapper(x.texte)}${x.sorte === 'regle' ? ` <span class="studio-petit">${echapper([x.niveau, x.message && `message : ${x.message}`].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>` : '<p class="studio-petit">Aucune contrainte ni règle de validation.</p>'}`}
+${s ? `<h4>Contraintes</h4>${s.contraintes}${regles.length ? '<h4>Règles de validation</h4>' : ''}` : ''}
+${regles.length ? `<ul class="studio-regles" data-regles>${regles.map((x) => `<li><span class="studio-etiquette est-neutre">${x.sorte === 'contrainte' ? 'Contrainte' : 'Règle'}</span> ${echapper(x.texte)}${x.sorte === 'regle' ? ` <span class="studio-petit">${echapper([x.niveau, x.message && `message : ${x.message}`].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>` : s ? '' : '<p class="studio-petit">Aucune contrainte ni règle de validation.</p>'}`}
 ${entrantes ? `<h3>Objets qui la citent</h3><ul class="studio-liens" data-relations-entrantes>${entrantes}</ul>` : ''}
 ${cycles.length ? `<h3>Cycle de vie</h3>${listeLiens(cycles)}` : ''}
 ${acces.length ? `<h3>Accès des rôles</h3>${listeLiens(acces, 'data-acces')}` : ''}

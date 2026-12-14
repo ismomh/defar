@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { demarrerStudio } from '../src/studio/serveur.js';
 import { creerVeille } from '../src/studio/flux.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
+import { appliquerOperations } from '../src/edition.js';
+import { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace } from '../src/espace.js';
 import { CSS_WF_STATIQUE, COMPOSANTS_RENDUS, entreeDeListe, rendreStatique, texteDeHtml } from '../src/studio/wf-statique.js';
 import { jetonsAtelier, nomFichierRevue, pageDeRevue, POLITIQUE } from '../src/studio/revue.js';
 import { DEMANDE, OPERATIONS, PERIMETRE } from './studio-exemple.js';
@@ -477,6 +479,139 @@ test('navigateur : demander une revue, télécharger la page, enregistrer un ret
       assert.ok(await lecteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `défilement horizontal à ${largeur} px`);
       await lecteur.close();
     }
+  } finally {
+    await nav.close();
+    await studio.fermer();
+  }
+});
+
+// Péremption et recalcul (docs/conception-edition-directe.md, décisions 8 et 13, étape 3) : une proposition dont la
+// ligne ne donne plus le même changement est « périmée » et se recalcule sous le même numéro (ligne marquée) ; une
+// proposition rejouée à l'identique entre la relecture et le clic n'est pas écrite au premier clic.
+test('navigateur : proposition périmée recalculée sur l\'état actuel ; acceptation refusée puis reprise après un rejeu', { skip: raison }, async (t) => {
+  const dossier = copie();
+  const libelle = (attribut, label) => ({ op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut, changements: { label }, pourquoi: 'libellé' });
+  const saisir = (operations) => {
+    const avant = ouvrirEspace(dossier, { catalogue: CATALOGUE });
+    const { espace: apres } = appliquerOperations(avant, operations);
+    ecrireEspace(clonerEspace(apres), { supprimer: fichiersRetires(avant, apres), ecrivain: 'studio' });
+  };
+  const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p1 = await session.proposer({ demande: 'Libellés de la salle', perimetre: [{ module: 'reservations' }], operations: [libelle('localisation', 'Emplacement'), libelle('nom', 'Nom de la salle')] }, { source: 'studio' });
+  const p2 = await session.proposer({ demande: 'Libellé de la capacité', perimetre: [{ module: 'reservations' }], operations: [libelle('capacite', 'Nombre de places')] }, { source: 'studio' });
+  saisir([libelle('nom', 'Désignation')]);
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
+  let nav;
+  try { nav = await playwright.chromium.launch(); } catch (e) { await studio.fermer(); if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
+  try {
+    const page = await nav.newPage({ viewport: { width: 1360, height: 900 } });
+    const problemes = [];
+    page.on('pageerror', (e) => problemes.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/400 \(Bad Request\)/.test(m.text())) problemes.push(m.text()); });
+
+    // Liste des propositions : l'origine est dite à l'analyste, jamais par l'identifiant de la source.
+    await page.goto(`${studio.adresse}#/propositions`);
+    await page.locator('wf-table').first().waitFor();
+    const cellules = await page.locator('wf-table td').allTextContents();
+    assert.ok(cellules.some((c) => c.trim() === 'Saisie dans le studio'), JSON.stringify(cellules));
+    assert.ok(!cellules.some((c) => ['studio', 'assistant', 'ecrans-wf', 'analyste'].includes(c.trim())), 'aucune source brute');
+
+    // Périmée : la ligne 2 donnerait maintenant autre chose ; Accepter n'est pas offert, Recalculer l'est.
+    await page.goto(`${studio.adresse}#/propositions/${p1.id}`);
+    await page.locator('[data-peremption]').waitFor();
+    assert.match(await page.locator('[data-en-cause="1"]').textContent(), /Donnerait maintenant.*Désignation/s);
+    assert.equal(await page.locator('wf-button[data-action="accepter"]').count(), 0, 'pas d\'acceptation d\'une proposition périmée');
+    await page.locator('wf-button[data-action="recalculer"] button').click();
+    await page.locator('[data-changee="1"]').waitFor();
+    assert.match(await page.locator('[data-changee="1"]').textContent(), /Changée depuis votre relecture.*Avant.*Nom de la salle/s);
+    assert.equal(await page.locator('[data-changee]').count(), 1, 'seule la ligne qui change est marquée');
+    assert.match(await page.locator('[data-recalcul]').textContent(), /Recalculée sur l'état actuel le .*1 ligne changée/);
+    assert.equal(await page.locator('[data-peremption]').count(), 0);
+    const recalculee = JSON.parse(readFileSync(join(dossier, `.defar/propositions/${p1.id}.json`), 'utf8'));
+    assert.equal(recalculee.statut, 'en attente');
+    assert.equal(recalculee.recalculs.length, 1);
+
+    // p2 : son fichier a changé, mais le rejeu à l'ouverture donne les mêmes lignes : en attente, « mise à jour ».
+    await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
+    await page.locator('[data-rejeu]').waitFor();
+    // Une saisie arrive pendant que l'analyste tape dans la recherche du haut : le flux relit la proposition (rejouée,
+    // mêmes lignes, base mise à jour), mais la page ne la redessine pas sous la saisie. Le premier clic ne doit pas
+    // accepter cette version jamais dessinée.
+    const relues = (id) => {
+      let n = 0;
+      page.on('response', (r) => { if (r.url().endsWith(`/api/propositions/${id}`) && r.request().method() === 'GET') n += 1; });
+      return () => n;
+    };
+    const lecturesP2 = relues(p2.id);
+    const saisirPendantLaRecherche = async (operations, lectures) => {
+      const recherche = page.locator('wf-input[data-recherche] input');
+      await recherche.click();
+      await recherche.type('sal', { delay: 20 });
+      const avant = lectures();
+      saisir(operations);
+      await page.waitForFunction(() => document.activeElement?.closest('wf-input[data-recherche]'));
+      for (let i = 0; i < 100 && lectures() === avant; i += 1) await page.waitForTimeout(50);
+      assert.ok(lectures() > avant, 'la page a relu la proposition après la saisie');
+      await page.waitForTimeout(800);
+    };
+    const rejeuAvant = await page.locator('[data-rejeu]').textContent();
+    await saisirPendantLaRecherche([libelle('localisation', 'Lieu')], lecturesP2);
+    assert.notEqual(JSON.parse(readFileSync(join(dossier, `.defar/propositions/${p2.id}.json`), 'utf8')).rejeu.date, null);
+    assert.equal(await page.locator('[data-rejeu]').textContent(), rejeuAvant, 'la revue n\'est pas redessinée sous la saisie');
+    const domaine = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
+    await page.locator('wf-button[data-action="accepter"] button').click();
+    await page.getByText('Rien n\'est écrit : le projet a changé depuis votre relecture').waitFor();
+    assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), domaine, 'rien n\'est écrit au premier clic');
+    assert.match(await page.locator('wf-alert[variant="warning"]').first().textContent(), /n'ont pas changé : relisez-la/, 'rien n\'est marqué : le message ne le prétend pas');
+    await page.locator('[data-rejeu]').waitFor();
+    await page.locator('wf-button[data-action="accepter"] button').click();
+    await page.waitForFunction(() => !document.querySelector('wf-button[data-action="accepter"]'));
+    const ecrit = JSON.parse(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8')).entities.Salle.attributes;
+    assert.equal(ecrit.capacite.label, 'Nombre de places', 'écrit au second clic');
+    assert.equal(ecrit.localisation.label, 'Lieu', 'la saisie reste');
+
+    // p3 : retirer la photo des salles (l'attribut et son champ), valide. Sous la recherche du haut, un autre écrivain
+    // ajoute « photo » à la recherche de la liste des salles, un fichier que p3 n'écrit pas : le rejeu garde les mêmes
+    // lignes, avec une anomalie nouvelle, jamais dessinée. Le premier clic n'écrit rien, la revue redessinée la marque,
+    // le second clic écrit (avec son erreur, vue).
+    const DETAIL = 'modules/reservations/features/gerer-salles/screens/salle-detail.json';
+    const LISTE = 'modules/reservations/features/gerer-salles/screens/salle-list.json';
+    const cheminDe = (n, chemin = '') => {
+      if (Array.isArray(n)) { for (const [k, x] of n.entries()) { const r = cheminDe(x, `${chemin}/${k}`); if (r) return r; } return null; }
+      if (n && typeof n === 'object') {
+        for (const [k, v] of Object.entries(n)) {
+          if (v && typeof v === 'object' && v.bind === 'photo') return chemin;
+          const r = cheminDe(v, `${chemin}/${k}`);
+          if (r) return r;
+        }
+      }
+      return null;
+    };
+    const champPhoto = cheminDe(JSON.parse(readFileSync(join(dossier, DETAIL), 'utf8')));
+    const p3 = await session.proposer({ demande: 'Retirer la photo des salles', perimetre: [{ module: 'reservations' }], operations: [
+      { op: 'supprimer', fichier: DETAIL, chemin: champPhoto, pourquoi: 'retirer le champ' },
+      { op: 'supprimer', fichier: 'modules/reservations/domain.json', chemin: '/entities/Salle/attributes/photo', pourquoi: 'retirer l\'attribut' },
+    ] }, { source: 'studio' });
+    assert.equal(p3.valide, true);
+    await page.goto(`${studio.adresse}#/propositions/${p3.id}`);
+    await page.locator('wf-button[data-action="accepter"]').waitFor();
+    // Lignes de suppression à trancher : gardées toutes les deux.
+    await page.evaluate(() => { for (const e of document.querySelectorAll('wf-segmented[data-decision]')) e.dispatchEvent(new CustomEvent('wf-change', { bubbles: true, detail: { index: 0 } })); });
+    await page.waitForFunction(() => document.querySelector('wf-button[data-action="accepter"] button') && !document.querySelector('wf-button[data-action="accepter"] button').disabled);
+    assert.equal(await page.locator('[data-anomalies-nouvelles]').count(), 0);
+    const lecturesP3 = relues(p3.id);
+    await saisirPendantLaRecherche([{ op: 'ajouter', fichier: LISTE, chemin: '/content/1/table/search/-', valeur: 'photo' }], lecturesP3);
+    assert.equal(await page.locator('[data-anomalies-nouvelles]').count(), 0, 'l\'anomalie nouvelle n\'est pas encore dessinée');
+    const domaineAvantP3 = readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8');
+    await page.locator('wf-button[data-action="accepter"] button').click();
+    await page.locator('[data-anomalies-nouvelles]').waitFor();
+    assert.equal(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8'), domaineAvantP3, 'rien n\'est écrit au premier clic');
+    assert.match(await page.locator('[data-anomalies-nouvelles]').textContent(), /photo/);
+    assert.match(await page.locator('wf-alert[variant="warning"]').first().textContent(), /Relisez ce qui est marqué/);
+    await page.locator('wf-button[data-action="accepter"] button').click();
+    await page.waitForFunction(() => !document.querySelector('wf-button[data-action="accepter"]'));
+    assert.equal(JSON.parse(readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8')).entities.Salle.attributes.photo, undefined, 'écrit au second clic');
+    assert.deepEqual(problemes, []);
   } finally {
     await nav.close();
     await studio.fermer();

@@ -247,7 +247,11 @@ export function masquerProposition(p, avant, apres) {
  *   (ajouterScenario, ajouterEtape) servent à cela ;
  * - une étape ajoutée à un scénario tenu à l'écart : refusée comme pour un scénario inconnu ;
  * - un scénario tenu à l'écart écrit par l'IA : c'est l'analyste qui les tient ;
- * - la confirmation ou le rejet d'une hypothèse du besoin : c'est une décision de l'analyste.
+ * - la confirmation ou le rejet d'une hypothèse du besoin : c'est une décision de l'analyste ;
+ * - un lien d'exigence vers un scénario tenu à l'écart (lierExigence, delierExigence) : refusé comme pour un
+ *   scénario inconnu, puisque l'IA ne le voit pas ;
+ * - une hypothèse ajoutée au nom de l'analyste (ajouterHypothese, origine autre que « assistant ») : l'assistant
+ *   prend ses hypothèses à son nom, et elles naissent « à confirmer » (docs/conception-edition-directe.md, section 15).
  */
 export function verifierPourAssistant(entree, espace = null) {
   const tenus = new Set();
@@ -265,6 +269,15 @@ export function verifierPourAssistant(entree, espace = null) {
     }
     if (['confirmerHypothese', 'rejeterHypothese'].includes(operation?.op)) {
       throw new ErreurEdition('seul l\'analyste confirme ou rejette une hypothèse (page « Besoin » du studio) : l\'assistant peut seulement la lui signaler', { operation, indice });
+    }
+    if (['lierExigence', 'delierExigence'].includes(operation?.op) && typeof operation.scenario === 'string') {
+      const [module, id] = operation.scenario.split(':');
+      if (tenus.has(`${module}|${id}`)) {
+        throw new ErreurEdition(`le scénario « ${id} » n'existe pas dans le module « ${module} »`, { operation, indice, code: 'reference-inconnue' });
+      }
+    }
+    if (operation?.op === 'ajouterHypothese' && (operation.origine ?? 'analyst') !== 'assistant') {
+      throw new ErreurEdition('l\'assistant prend ses hypothèses à son nom : ajouterHypothese avec origine « assistant » ; elles naissent « à confirmer », et seul l\'analyste les confirme ou les rejette', { operation, indice, code: 'parametres-invalides' });
     }
     if (operation?.op === 'ajouterScenario' && operation.scenario?.holdout) {
       throw new ErreurEdition('l\'assistant n\'écrit pas de scénario tenu à l\'écart (holdout) : c\'est l\'analyste qui les tient', { operation, indice });

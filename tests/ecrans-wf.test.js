@@ -10,6 +10,8 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exporterEcrans, importerEcrans, entreeDeLookup, egauxJson, ErreurEcransWf, VOCABULAIRE, FICHIER_VOCABULAIRE } from '../src/ecrans-wf.js';
 import { ATTRIBUTS_PLATEFORME, ATTRIBUTS_FIELD, validerProjet } from '../src/validateur.js';
+import { brouillonOuvert, dossierBrouillon } from '../src/assistant/brouillon.js';
+import { ouvrirSession } from '../src/assistant/outils.js';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SALLES = join(RACINE, 'examples', 'gestion-salles');
@@ -127,7 +129,7 @@ for (const [nom, source] of [['gestion-salles', SALLES], ['suivi-achats', ACHATS
   }));
 }
 
-test('import d\'un écran modifié dans l\'éditeur : seul son fichier est réécrit, projet valide', () => surCopie(SALLES, async (dossier) => {
+test('import d\'un écran modifié dans l\'éditeur : écrit dans le brouillon ouvert d\'office, une étape de l\'éditeur de wireframes', () => surCopie(SALLES, async (dossier) => {
   const avant = instantane(dossier);
   const app = structuredClone(appDe(await exporterEcrans({ dossier, catalogue: CATALOGUE }), 'reservations'));
   const ecran = ecranDe(app, 'salle-detail');
@@ -138,16 +140,30 @@ test('import d\'un écran modifié dans l\'éditeur : seul son fichier est réé
   assert.deepEqual(r.operations.map((o) => [o.op, o.chemin]), [['remplacer', '/title'], ['remplacer', '/content']]);
   const fichier = 'modules/reservations/features/gerer-salles/screens/salle-detail.json';
   assert.deepEqual(r.ecrits, [fichier]);
+  // Le projet n'est pas touché : l'import écrit dans le brouillon, ouvert d'office (décision 5).
   const apres = instantane(dossier);
-  for (const [chemin, texte] of avant) if (chemin !== fichier) assert.equal(apres.get(chemin), texte, chemin);
-  const doc = JSON.parse(apres.get(fichier));
+  for (const [chemin, texte] of avant) assert.equal(apres.get(chemin), texte, chemin);
+  const fiche = brouillonOuvert(dossier);
+  assert.ok(fiche, 'un brouillon est ouvert');
+  assert.equal(r.brouillon, fiche.id);
+  assert.deepEqual(fiche.etapes.map((e) => [e.numero, e.source, e.proposition]), [[1, 'ecrans-wf', r.proposition]]);
+  assert.equal(r.etape, 1);
+  const copie = dossierBrouillon(dossier);
+  const doc = JSON.parse(readFileSync(join(copie, fichier), 'utf8'));
   assert.equal(doc.title, 'Fiche salle');
   assert.deepEqual(doc.content, ecran.content);
   assert.equal(doc.template, JSON.parse(avant.get(fichier)).template);
-  assert.equal((await validerProjet(dossier, { catalogue: CATALOGUE })).valide, true);
-  // Réexport puis import : plus rien à faire.
+  assert.equal((await validerProjet(copie, { catalogue: CATALOGUE })).valide, true);
+  // L'export lit le brouillon ouvert : réexport puis import, plus rien à faire.
   const encore = await importerEcrans({ dossier, catalogue: CATALOGUE, application: appDe(await exporterEcrans({ dossier, catalogue: CATALOGUE }), 'reservations') });
   assert.deepEqual(encore.operations, []);
+  // Un second import va dans le même brouillon, comme une étape de plus.
+  ecranDe(app, 'salle-detail').title = 'Fiche de la salle';
+  const suite = await importerEcrans({ dossier, catalogue: CATALOGUE, application: app });
+  assert.equal(suite.brouillon, fiche.id);
+  assert.equal(suite.etape, 2);
+  assert.equal(JSON.parse(readFileSync(join(copie, fichier), 'utf8')).title, 'Fiche de la salle');
+  assert.ok(!readdirSync(join(dossier, '.defar')).some((f) => f.startsWith('ecriture.')), 'ni verrou ni intention ne restent');
 }));
 
 test('import refusé si les écrans rendent le projet invalide : rien n\'est écrit', () => surCopie(SALLES, async (dossier) => {
@@ -161,6 +177,13 @@ test('import refusé si les écrans rendent le projet invalide : rien n\'est éc
     return true;
   });
   assert.deepEqual(instantane(dossier), avant);
+  assert.equal(brouillonOuvert(dossier), null, 'aucun brouillon ouvert pour un import refusé');
+  // Brouillon ouvert : l'erreur introduite est toujours refusée, et le brouillon n'a pas d'étape de plus.
+  await ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' }).ouvrirBrouillon('Essai');
+  const copie = instantane(dossierBrouillon(dossier));
+  await assert.rejects(importerEcrans({ dossier, catalogue: CATALOGUE, application: app }), /invalide/);
+  assert.deepEqual(instantane(dossierBrouillon(dossier)), copie);
+  assert.deepEqual(brouillonOuvert(dossier).etapes, []);
 }));
 
 test('import : écran inconnu refusé, menu et lookup modifiés ignorés avec un avertissement, écran absent non supprimé', () => surCopie(SALLES, async (dossier) => {

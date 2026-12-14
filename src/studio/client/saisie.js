@@ -1,0 +1,528 @@
+// Studio, client : saisie directe de l'analyste (docs/conception-edition-directe.md, décisions 3, 6, 9 et 16, sections
+// 5, 6 et 9). Composants du système de design « Atelier » composés de wf 0.11.1 (docs/design/systeme-atelier/,
+// Champ, Formulaire de fiche, Menu d'actions, Confirmation) et leur envoi : chaque champ simple s'enregistre à sa
+// sortie (événement « change »), une saisie composée par le bouton de son formulaire ; l'opération typée est construite
+// ici à partir des champs, jamais montrée. Une saisie part avec l'empreinte de la fiche qu'elle garde (If-Match) ; la
+// page se redessine depuis la réponse et ne relit l'index que pour le module touché (décision 16), sans redessiner
+// sous un champ qui a le focus (garde saisieEnCours). Les saisies d'une page partent l'une après l'autre.
+import { adresseDe } from '../adresses.js';
+import { ecrireSaisie } from './api.js';
+import { echapper, elementFil, pluriel } from './commun.js';
+import { charger, dessiner } from './dessin.js';
+import { etat, racine } from './etat.js';
+import { saisieEnCours } from './flux.js';
+import { cleFiche, ficheDe } from './modele.js';
+import { contrainteDesValeurs } from './surfaces-objets.js';
+
+// ---- Garde pendant une conversation (décision 9) ---------------------------------------------------------------
+
+/** Les surfaces passent en lecture tant qu'une conversation de l'assistant en mode Proposer est en cours. */
+export const enLecture = () => etat.conversation?.statut === 'en cours' && etat.conversation?.mode !== 'discuter';
+export const TEXTE_GARDE = 'L\'assistant prépare des changements : vos saisies reprendront à la fin';
+/** Bandeau de la garde, avec « Arrêter » (la conversation en cours), ou rien. */
+export function bandeauGarde() {
+  if (!enLecture()) return '';
+  return `<wf-alert variant="info" title="${echapper(TEXTE_GARDE)}" data-garde-saisie>Les champs de cette fiche sont en lecture.<div class="studio-actions"><wf-button icon="x" data-action="conv-arreter">Arrêter</wf-button></div></wf-alert>`;
+}
+
+// ---- Composant « Champ » -----------------------------------------------------------------------------------------
+
+const attr = (v) => echapper(JSON.stringify(v));
+/** Au-delà de vingt choix, une liste déroulante reçoit un champ de recherche qui la filtre (section 6). */
+export const SEUIL_RECHERCHE = 20;
+
+/**
+ * Champ d'une fiche (composant « Champ ») : un wf-input, wf-select ou wf-checkbox avec son libellé métier.
+ * - type : texte, zone (plusieurs lignes), nombre, case, choix ;
+ * - cle : clé stable du champ dans la page (focus rendu après un redessin, message d'erreur) ;
+ * - saisie : { element, op } : enregistré à sa sortie ; `op` porte "$" à la place de la valeur saisie ;
+ *   nom : champ d'un formulaire (enregistré par le bouton du formulaire), sans saisie propre ;
+ * - options : [{ valeur, libelle }] pour un choix ; placeholder : option vide (valeur null) ;
+ * - requis, motif (expression régulière) et messageMotif : contrôles locaux, rien n'est envoyé s'ils échouent ;
+ * - defaut : pour une case, la valeur par défaut (la case remise au défaut envoie null : retour au défaut) ;
+ * - vide : « null » (un champ vidé retire la propriété) ou « refus » (un champ vidé est refusé).
+ */
+export function champ({ cle, type = 'texte', label, valeur, aide, requis = false, motif, messageMotif, options = [], placeholder, saisie, nom, defaut, vide = 'null', lecture = enLecture(), erreur, cache = false }) {
+  const donnees = [
+    `data-cle-champ="${echapper(cle)}"`,
+    `data-type-champ="${type}"`,
+    saisie ? `data-saisie="${attr(saisie)}"` : '',
+    nom ? `data-nom="${echapper(nom)}"` : '',
+    requis ? 'data-requis' : '',
+    motif ? `data-motif="${echapper(motif)}"` : '',
+    messageMotif ? `data-message-motif="${echapper(messageMotif)}"` : '',
+    defaut !== undefined ? `data-defaut="${attr(defaut)}"` : '',
+    `data-vide="${vide}"`,
+  ].filter(Boolean).join(' ');
+  const erreurAttr = erreur ? ` error="${echapper(erreur)}"` : '';
+  const aideAttr = aide ? ` hint="${echapper(aide)}"` : '';
+  if (type === 'case') {
+    // `cache` : case d'une cellule de matrice, nommée pour le lecteur d'écran seulement (« Rôle : fonctionnalité »).
+    if (cache) return `<wf-checkbox class="studio-champ studio-case-matrice" ${donnees}${valeur ? ' checked' : ''}${lecture ? ' disabled' : ''}><span class="wf-sr">${echapper(label)}</span></wf-checkbox>`;
+    return `<wf-checkbox class="studio-champ" ${donnees} label="${echapper(label)}"${valeur ? ' checked' : ''}${lecture ? ' disabled' : ''}${aide ? ` hint="${echapper(aide)}"` : ''}></wf-checkbox>`;
+  }
+  if (type === 'choix') {
+    const liste = options.map((o) => `${o.valeur === valeur ? '*' : ''}${elementFil(o.libelle)}`).join('|');
+    const recherche = options.length > SEUIL_RECHERCHE && !lecture
+      ? `<wf-input type="search" class="studio-chercher-choix" data-chercher-choix="${echapper(cle)}" label="${echapper(`Chercher dans « ${label} »`)}" placeholder="Filtrer les ${options.length} choix"></wf-input>`
+      : '';
+    // `cache` : liste d'une cellule de table, son libellé gardé pour le lecteur d'écran seulement.
+    return `${recherche}<wf-select class="studio-champ${cache ? ' studio-champ-cache' : ''}" ${donnees} data-valeurs="${attr([...(placeholder ? [null] : []), ...options.map((o) => o.valeur)])}" label="${echapper(label)}" options="${echapper(liste)}"${placeholder ? ` placeholder="${echapper(placeholder)}"` : ''}${requis ? ' required' : ''}${lecture ? ' readonly' : ''}${aideAttr}${erreurAttr}></wf-select>`;
+  }
+  const valeurTexte = valeur === null || valeur === undefined ? '' : String(valeur);
+  const typeInput = type === 'nombre' ? ' type="number"' : '';
+  const lignes = type === 'zone' ? ' rows="3"' : '';
+  return `<wf-input class="studio-champ" ${donnees} label="${echapper(label)}" value="${echapper(valeurTexte)}"${typeInput}${lignes}${requis ? ' required' : ''}${lecture ? ' readonly' : ''}${aideAttr}${erreurAttr}></wf-input>`;
+}
+
+/** Valeur lue d'un champ (hôte wf-*) : { valeur } ou { erreur } (contrôle local). */
+export function lireChamp(hote) {
+  const type = hote.dataset.typeChamp;
+  if (type === 'case') {
+    const coche = Boolean(hote.querySelector('input')?.checked);
+    const defaut = hote.dataset.defaut !== undefined ? JSON.parse(hote.dataset.defaut) : undefined;
+    return { valeur: defaut !== undefined && coche === defaut ? null : coche };
+  }
+  if (type === 'choix') {
+    const select = hote.querySelector('select');
+    const valeurs = JSON.parse(hote.dataset.valeurs ?? '[]');
+    const v = select ? valeurs[select.selectedIndex] ?? null : null;
+    if (v === null && hote.hasAttribute('data-requis')) return { erreur: 'Choisissez une valeur.' };
+    return { valeur: v };
+  }
+  const brut = (hote.querySelector('input, textarea')?.value ?? '').trim();
+  if (!brut) {
+    if (hote.hasAttribute('data-requis') || hote.dataset.vide === 'refus') return { erreur: 'Ce champ est obligatoire.' };
+    return { valeur: null };
+  }
+  if (type === 'nombre') {
+    const n = Number(brut.replace(',', '.'));
+    if (!Number.isFinite(n)) return { erreur: 'Saisissez un nombre.' };
+    return { valeur: n };
+  }
+  if (hote.dataset.motif && !new RegExp(hote.dataset.motif).test(brut)) return { erreur: hote.dataset.messageMotif ?? 'Forme incorrecte.' };
+  return { valeur: brut };
+}
+
+/**
+ * Message sous un champ (contrôle local, refus du serveur) : wf redessine le champ avec son attribut `error` ; la
+ * valeur saisie est gardée (attribut `value`), et le message est relié au champ (aria-invalid, aria-describedby).
+ */
+export function marquerChamp(hote, message) {
+  if (!hote?.isConnected) return;
+  const type = hote.dataset.typeChamp;
+  if (type === 'texte' || type === 'zone' || type === 'nombre') {
+    const valeur = hote.querySelector('input, textarea')?.value;
+    if (valeur !== undefined) hote.setAttribute('value', valeur);
+  }
+  if (message) hote.setAttribute('error', message); else hote.removeAttribute('error');
+  const controle = hote.querySelector('input, textarea, select');
+  const msg = hote.querySelector('.wf-msg-error');
+  if (controle && msg && message) {
+    msg.id ||= `erreur-${Math.random().toString(36).slice(2, 10)}`;
+    controle.setAttribute('aria-invalid', 'true');
+    controle.setAttribute('aria-describedby', msg.id);
+  } else controle?.removeAttribute('aria-invalid');
+}
+
+/** Filtre les choix d'une liste déroulante longue d'après le champ de recherche posé au-dessus (sur place). */
+export function filtrerChoix(recherche, texte) {
+  const cle = recherche.dataset.chercherChoix;
+  const hote = racine.querySelector(`[data-cle-champ="${CSS.escape(cle)}"]`);
+  const select = hote?.querySelector('select');
+  if (!select) return;
+  const f = String(texte ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  for (const o of select.options) {
+    if (!o.value && o.index === 0 && hote.hasAttribute('placeholder')) continue;
+    o.hidden = Boolean(f) && !o.textContent.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(f) && !o.selected;
+  }
+}
+
+// ---- Composants « Formulaire de fiche », « Menu d'actions », « Confirmation » ------------------------------------
+
+/**
+ * Formulaire de fiche : une saisie composée (ajouter un attribut, créer un objet…), enregistrée par son bouton. Ses
+ * champs portent `nom` ; le bouton porte l'opération, où « $nom » est remplacé par la valeur du champ de ce nom.
+ * `id` : clé du formulaire (panneau ouvert par le menu d'actions, etat.panneau).
+ */
+export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite }) {
+  return `<div class="studio-formulaire" role="group" aria-labelledby="titre-${echapper(id)}" data-formulaire="${echapper(id)}">
+  <h4 id="titre-${echapper(id)}">${echapper(titre)}</h4>
+  ${aide ? `<p class="studio-petit">${echapper(aide)}</p>` : ''}
+  <div class="studio-formulaire-champs">${champs.join('\n')}</div>
+  <p class="studio-petit studio-formulaire-statut" role="status" data-statut-formulaire></p>
+  <div class="studio-actions">
+    <wf-button primary icon="check" data-action="formulaire-enregistrer" data-formulaire-cible="${echapper(id)}" data-saisie="${attr({ element, op, ...(suite ? { suite } : {}) })}"${enLecture() ? ' disabled' : ''}>${echapper(bouton)}</wf-button>
+    <wf-button ghost icon="x" data-action="panneau-fermer">Annuler</wf-button>
+  </div>
+</div>`;
+}
+
+/**
+ * Menu d'actions d'une fiche ou d'une ligne : un bouton qui déplie la liste des gestes (<details> : clavier et lecteur
+ * d'écran sans script). Le bouton porte le nom accessible « Actions sur « … » » ; chaque geste est un bouton du studio
+ * (data-action). wf-dropdown n'est pas employé : ses entrées sont des liens sans adresse, hors de l'ordre du clavier.
+ * actions : [{ action, libelle, icone, danger?, donnees? (attributs data-*) }].
+ */
+export function menuActions({ cle, sujet, actions }) {
+  if (!actions.length) return '';
+  const items = actions.map((a) => `<li><button type="button" class="studio-menu-geste${a.danger ? ' est-danger' : ''}" data-action="${echapper(a.action)}" data-menu="${echapper(cle)}"${Object.entries(a.donnees ?? {}).map(([k, v]) => ` data-${k}="${echapper(v)}"`).join('')}${enLecture() ? ' disabled' : ''}><wf-icon name="${a.icone}"></wf-icon><span>${echapper(a.libelle)}</span></button></li>`).join('');
+  return `<details class="studio-menu-actions" data-menu-actions="${echapper(cle)}"><summary class="studio-menu-bouton" aria-label="${echapper(`Actions sur « ${sujet} »`)}"><wf-icon name="more"></wf-icon><span>Actions</span></summary><ul class="studio-menu-liste" aria-label="${echapper(`Actions sur « ${sujet} »`)}">${items}</ul></details>`;
+}
+
+/**
+ * Confirmation d'une suppression ou d'un renommage (décision 6), dessinée dans la fiche à la place du geste : ce qui
+ * cite l'élément, chiffré (« Utilisé par 4 écrans et 2 règles »), les anomalies que la saisie laisserait et celles
+ * qu'aucune surface ne saura corriger. Rien n'est écrit avant « Supprimer » (ou « Renommer »).
+ */
+export function confirmation(cle) {
+  const c = etat.confirmation;
+  if (!c || c.cle !== cle) return '';
+  const b = c.bilan ?? {};
+  const erreurs = (b.introduites ?? []).filter((a) => a.gravite === 'erreur').length;
+  const lignes = [
+    b.utilisePar && !c.sansUtilise ? `<li data-confirmation-utilise>${echapper(b.utilisePar.texte)}</li>` : '',
+    erreurs ? `<li>${echapper(`${pluriel(erreurs, 'référence restera', 'références resteront')} à corriger : ${erreurs > 1 ? 'elles deviendront des anomalies' : 'elle deviendra une anomalie'} du brouillon`)}</li>` : '',
+    b.horsSurfaces ? `<li data-confirmation-hors>${echapper(`${b.horsSurfaces.texte}.`)}</li>` : '',
+    ...(b.resumes ?? []).slice(0, 4).map((r) => `<li class="studio-petit">${echapper(r)}</li>`),
+  ].filter(Boolean).join('');
+  const refus = c.refus ? `<wf-alert variant="warning" title="Impossible">${echapper(c.refus)}</wf-alert>` : '';
+  return `<div class="studio-confirmation" role="alertdialog" aria-modal="false" aria-labelledby="confirmation-titre" aria-describedby="confirmation-texte" data-confirmation="${echapper(cle)}">
+  <h4 id="confirmation-titre">${echapper(c.titre)}</h4>
+  ${refus}
+  ${lignes ? `<ul id="confirmation-texte" class="studio-confirmation-texte">${lignes}</ul>` : `<p id="confirmation-texte" class="studio-petit">${c.refus ? '' : 'Rien d\'autre ne change.'}</p>`}
+  <div class="studio-actions">
+    ${c.refus ? '' : `<wf-button danger icon="${c.icone ?? 'trash'}" data-action="confirmation-valider">${echapper(c.verbe ?? 'Supprimer')}</wf-button>`}
+    <wf-button ghost icon="x" data-action="confirmation-annuler">Annuler</wf-button>
+  </div>
+</div>`;
+}
+
+/** Ligne d'état d'une fiche (aria-live) : ce que la dernière saisie a écrit, ses anomalies, ou son refus. */
+export function statutSaisie(cle) {
+  const s = etat.statutSaisie?.cle === cle ? etat.statutSaisie : null;
+  const liens = (s?.liens ?? []).map((l) => `<a href="${echapper(l.href)}">${echapper(l.texte)}</a>`).join(' · ');
+  return `<div class="studio-statut-saisie${s ? ` est-${s.variant}` : ''}" role="status" aria-live="polite" data-statut-saisie>${s ? `${echapper(s.texte)}${liens ? ` <span class="studio-petit">${liens}</span>` : ''}` : ''}</div>`;
+}
+
+// ---- Envoi ------------------------------------------------------------------------------------------------------
+
+/**
+ * Constructeurs d'opérations (chantier 13, étape 7) : une saisie dont l'opération dépend de l'état de la fiche au
+ * moment où elle part (liste complète des rôles d'une transition, libellé attendu d'une étape d'approbation) porte
+ * `construire` (nom d'un constructeur) et `args` ; l'opération est construite dans la file, sur la fiche que la page
+ * tient alors (celle que la saisie précédente a rendue), et non sur la fiche du dernier dessin, qui peut avoir pris du
+ * retard sous un champ qui garde le focus. Un constructeur rend l'opération, ou { erreur } (contrôle local).
+ * Signature : (fiche, args, valeur) → opération | { erreur }.
+ */
+export const constructeurs = {};
+
+/** Remplace "$" (valeur d'un champ) ou "$nom" (champ d'un formulaire) dans l'opération, en profondeur. */
+export function remplir(modele, valeurs) {
+  if (typeof modele === 'string' && modele.startsWith('$')) {
+    const cle = modele.slice(1) || '';
+    return Object.hasOwn(valeurs, cle) ? valeurs[cle] : modele;
+  }
+  if (Array.isArray(modele)) return modele.map((x) => remplir(x, valeurs));
+  if (modele && typeof modele === 'object') {
+    const sortie = {};
+    for (const [k, v] of Object.entries(modele)) {
+      // « ...$nom » : la valeur (un objet) est étalée à cette place (type d'un attribut : { type, enum }).
+      if (k.startsWith('...$')) { Object.assign(sortie, valeurs[k.slice(4)] ?? {}); continue; }
+      // « $nom » en clé : la clé est la valeur du champ (premier attribut d'une entité créée).
+      const cle = k.startsWith('$') && typeof valeurs[k.slice(1)] === 'string' ? valeurs[k.slice(1)] : k;
+      const r = remplir(v, valeurs);
+      if (r !== undefined) sortie[cle] = r;
+    }
+    return sortie;
+  }
+  return modele;
+}
+
+
+/** Élément dont la fiche garde la saisie (celle de son entité pour un membre). */
+const elementDeLaFiche = (e) => {
+  if (e.sorte === 'membre') return { sorte: 'entite', module: e.module, nom: e.entite };
+  // La fiche d'un module se garde sans nom (fichesObjets) : la même clé pour la saisie.
+  if (e.sorte === 'module') return { sorte: 'module', module: e.module };
+  return e;
+};
+
+let file = Promise.resolve();
+/** Les saisies d'une page partent l'une après l'autre : chacune avec l'empreinte rendue par la précédente. */
+function enFile(f) {
+  const suite = file.then(f, f);
+  file = suite.catch(() => {});
+  return suite;
+}
+
+/** Statut de la fiche après une saisie écrite : résumé, anomalies introduites ou corrigées, liens vers elles. */
+function statutDe(r, cle, element) {
+  const ici = (a) => a.element && a.element.module === element.module && (a.element.nom === element.nom || a.element.entite === element.nom);
+  const erreurs = (r.introduites ?? []).filter((a) => a.gravite === 'erreur');
+  const ailleurs = (r.introduites ?? []).filter((a) => !ici(a));
+  const locales = (r.introduites ?? []).filter(ici);
+  const resume = ((r.resumes ?? []).join(' ; ') || r.libelle).replace(/\.$/, '');
+  const textes = [`Enregistré dans le brouillon : ${resume}.`];
+  if (r.brouillon?.nouveau) textes.push(`Brouillon « ${r.brouillon.nom} » ouvert.`);
+  if (locales.length) textes.push(`${pluriel(locales.length, 'point d\'attention', 'points d\'attention')} ici : ${locales.map((a) => a.message).join(' ; ')}.`);
+  if (ailleurs.length) textes.push(`${pluriel(ailleurs.length, 'point d\'attention', 'points d\'attention')} ailleurs.`);
+  if ((r.corrigees ?? []).length) textes.push(`${r.corrigees.length > 1 ? `${r.corrigees.length} anomalies sont corrigées` : `L'anomalie « ${r.corrigees[0].message} » est corrigée`}.`);
+  const liens = ailleurs.slice(0, 3).map((a) => ({ href: (a.element && adresseDe(a.element)) || '#/anomalies', texte: a.lieu ?? a.message }));
+  if (ailleurs.length > 3) liens.push({ href: '#/anomalies', texte: `et ${ailleurs.length - 3} autres` });
+  // Annuler et refaire vivent sur la page Brouillon (section 10) : la ligne d'état y mène.
+  liens.push({ href: '#/brouillon', texte: 'Annuler depuis le brouillon' });
+  return { cle, variant: erreurs.length ? 'avertissement' : 'succes', texte: textes.join(' '), liens };
+}
+
+/**
+ * Envoie une saisie (POST /api/saisies) pour l'élément d'une fiche, puis redessine depuis la réponse. `hote` : le
+ * champ ou le formulaire d'où elle part (le refus s'y affiche). `aBlanc` : confirmation d'une suppression. Rend la
+ * réponse, ou null si la saisie est refusée.
+ */
+export function envoyer({ element, operation: operationDonnee, hote = null, aBlanc = false, cible, apres }) {
+  return enFile(async () => {
+    const elementFiche = elementDeLaFiche(element);
+    const cle = cleFiche(elementFiche);
+    // Une opération construite dans la file (constructeurs) : sur la fiche que la page tient maintenant.
+    const operation = typeof operationDonnee === 'function' ? operationDonnee(ficheDe(elementFiche)) : operationDonnee;
+    if (operation?.erreur) {
+      if (aBlanc) throw new Error(operation.erreur);
+      // Une case refusée sur place (contrôle local) reprend l'état qu'elle avait.
+      if (hote?.dataset?.typeChamp === 'case') { const c = hote.querySelector('input'); if (c) c.checked = !c.checked; }
+      if (hote?.dataset?.cleChamp) marquerChamp(hote, operation.erreur);
+      etat.statutSaisie = { cle, variant: 'erreur', texte: `Non enregistré : ${operation.erreur}` };
+      majStatut(cle);
+      return null;
+    }
+    // L'empreinte de la fiche telle que la page la garde : rendue par la saisie précédente, ou relue par le flux.
+    const empreinteElement = ficheDe(elementFiche)?.empreinteElement ?? null;
+    let r;
+    try {
+      r = await ecrireSaisie('/api/saisies', { element: elementFiche, empreinteElement, operation, ...(aBlanc ? { aBlanc: true, ...(cible ? { cible } : {}) } : {}) }, etat.ecritures);
+    } catch (e) {
+      if (e.status === 409 && e.code === 'element-change' && e.donnees?.fiche) {
+        // La fiche a changé ailleurs : elle est rafraîchie, la saisie n'est pas faite (section 5).
+        etat.fiches.set(cle, { empreinte: etat.index?.empreinte, fiche: e.donnees.fiche });
+      }
+      const texte = e.message.charAt(0).toUpperCase() + e.message.slice(1);
+      if (aBlanc) throw e;
+      if (hote?.dataset?.cleChamp) marquerChamp(hote, texte);
+      else if (hote) {
+        const nom = e.donnees?.champ ? String(e.donnees.champ).split('.').at(-1) : null;
+        const vise = nom ? hote.querySelector(`[data-nom="${CSS.escape(nom)}"]`) : null;
+        if (vise) marquerChamp(vise, texte);
+        const statut = hote.querySelector('[data-statut-formulaire]');
+        if (statut) statut.textContent = texte;
+      }
+      etat.statutSaisie = { cle, variant: 'erreur', texte: `Non enregistré : ${texte}` };
+      majStatut(cle);
+      // Fiche changée ailleurs, conversation commencée : la page montre l'état réel (sans redessiner sous un champ).
+      if (e.status === 409) await charger({ garderMessage: true, differer: true });
+      return null;
+    }
+    if (aBlanc) return r;
+    if (r.sansEffet) {
+      etat.statutSaisie = { cle, variant: 'info', texte: 'Rien ne change : la saisie n\'a pas été enregistrée.' };
+      majStatut(cle);
+      return r;
+    }
+    // Redessin depuis la réponse (décision 16) : la fiche à jour et son empreinte, puis l'état du projet et l'index
+    // du seul module touché ; les événements du flux qui portent cette écriture sont ignorés (etat.ecritures).
+    if (r.fiche) etat.fiches.set(cle, { empreinte: r.empreinte, fiche: r.fiche });
+    if (hote?.dataset?.cleChamp) marquerChamp(hote, null);
+    etat.statutSaisie = statutDe(r, cle, elementFiche);
+    majStatut(cle);
+    await apres?.(r);
+    await charger({ garderMessage: true, differer: true, touches: r.touches, empreinte: r.empreinte, projet: r.projet });
+    return r;
+  });
+}
+
+/** Met à jour la ligne d'état de la fiche sur place (la page peut ne pas être redessinée tout de suite). */
+function majStatut(cle) {
+  const zone = racine.querySelector('[data-statut-saisie]');
+  if (!zone) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = statutSaisie(cle);
+  zone.replaceWith(tmp.firstElementChild);
+}
+
+/** Saisie d'un champ simple, à sa sortie (événement « change » d'un hôte [data-saisie]). */
+export function saisirChamp(hote) {
+  if (enLecture()) return;
+  // Un champ de texte quitté sans changement depuis son dernier envoi (ou son dessin) ne repart pas.
+  const texte = hote.querySelector('input, textarea');
+  if (hote.dataset.typeChamp !== 'case' && hote.dataset.typeChamp !== 'choix' && texte && texte.value === (hote.getAttribute('value') ?? '')) return;
+  const lu = lireChamp(hote);
+  if (lu.erreur) { marquerChamp(hote, lu.erreur); return; }
+  const { element, op, siCoche, siDecoche, construire, args } = JSON.parse(hote.dataset.saisie);
+  marquerChamp(hote, null);
+  // Une case qui accorde ou retire (deux opérations) ; une opération construite dans la file ; sinon le modèle « $ ».
+  let operation;
+  if (siCoche || siDecoche) operation = lu.valeur ? siCoche : siDecoche;
+  else if (construire) {
+    const f = constructeurs[construire];
+    operation = (fiche) => (f ? f(fiche, args, lu.valeur) : { erreur: `saisie inconnue : ${construire}` });
+  } else operation = remplir(op, { '': lu.valeur });
+  envoyer({ element, operation, hote }).catch(() => {});
+}
+
+/** Valeurs des champs d'un formulaire (par leur `nom`), ou null si un contrôle local échoue (message sous le champ). */
+export function lireFormulaire(conteneur) {
+  const valeurs = {};
+  let ok = true;
+  for (const hote of conteneur.querySelectorAll('[data-nom]')) {
+    const lu = lireChamp(hote);
+    if (lu.erreur) { marquerChamp(hote, lu.erreur); ok = false; continue; }
+    marquerChamp(hote, null);
+    valeurs[hote.dataset.nom] = lu.valeur;
+  }
+  return ok ? valeurs : null;
+}
+
+/**
+ * Enregistre un formulaire (bouton data-action="formulaire-enregistrer") : son opération, remplie par ses champs ; une
+ * `suite` (une seconde opération, ex. l'attribut qui prend la liste qu'on vient de créer) part après la première.
+ */
+export async function enregistrerFormulaire(bouton) {
+  const conteneur = bouton.closest('[data-formulaire]');
+  if (!conteneur || enLecture()) return;
+  const valeurs = lireFormulaire(conteneur);
+  if (!valeurs) {
+    const statut = conteneur.querySelector('[data-statut-formulaire]');
+    if (statut) statut.textContent = 'Corrigez les champs signalés : rien n\'est enregistré.';
+    conteneur.querySelector('[aria-invalid="true"]')?.focus();
+    return;
+  }
+  const { element, op, suite, suiteSi } = JSON.parse(bouton.dataset.saisie);
+  // Un champ laissé vide n'écrit rien (la propriété est omise) ; les valeurs dérivées s'ajoutent.
+  const lues = Object.fromEntries(Object.entries(valeurs).map(([k, v]) => [k, v === null ? undefined : v]));
+  const avec = { ...lues, ...deriver(lues, element) };
+  // « Ajouter une contrainte » : la contrainte est construite par sa sorte et sa phrase guidée (surfaces-objets.js).
+  if (lues.regle && element.sorte === 'entite') avec.contrainte = contrainteDesValeurs(lues, ficheDe(element)?.definition ?? {});
+  if (suite?.geste) {
+    // Un renommage se confirme d'abord (décision 6) : la saisie est jouée à blanc, la fiche montre ce qu'elle touche.
+    const operation = remplir(op, avec);
+    etat.panneau = null;
+    await demanderConfirmation({ ...suite.geste, element, operation, ouvrir: elementCree(op, avec, element) });
+    return;
+  }
+  const r = await envoyer({ element, operation: remplir(op, avec), hote: conteneur });
+  // `suiteSi` : la seconde opération ne part que si ce champ a été rempli (ex. la transition qui demande le circuit créé).
+  if (r && !r.sansEffet && suite && (!suiteSi || avec[suiteSi] !== undefined)) await envoyer({ element, operation: remplir(suite, avec), hote: conteneur });
+  if (r && !r.sansEffet) {
+    etat.panneau = null;
+    if (r.fiche === null && element.sorte !== 'module') return;
+    // Une création ouvre ce qu'elle crée quand il a une adresse (membre, liste) ; sinon la fiche se redessine.
+    const cree = elementCree(op, avec, element);
+    if (cree && adresseDe(cree) && adresseDe(cree) !== location.hash) { etat.focusFiche = true; location.hash = adresseDe(cree); return; }
+    if (!saisieEnCours()) dessiner();
+  }
+}
+
+/**
+ * Valeurs dérivées d'un formulaire : codes d'une liste tirés des libellés saisis (une valeur par ligne), le premier à
+ * part (`premierCode`) ; sur la fiche d'une liste, les codes déjà pris sont évités.
+ */
+function deriver(valeurs, element) {
+  // Valeur par défaut d'un paramètre créé : convertie selon son type (nombre, oui ou non, date, code d'une liste).
+  if (valeurs.typeParametre && valeurs.defautTexte !== undefined) {
+    const t = valeurs.typeParametre.type;
+    const brut = String(valeurs.defautTexte).trim();
+    const n = Number(brut.replace(',', '.'));
+    return { defautValeur: ['integer', 'decimal', 'amount'].includes(t) ? (Number.isFinite(n) ? n : brut) : t === 'boolean' ? /^(oui|vrai|true)$/i.test(brut) : brut };
+  }
+  if (typeof valeurs.valeursTexte !== 'string') return {};
+  // Codes déjà pris : les valeurs d'une liste ; les états d'un cycle de vie (ajouter un état).
+  const vus = new Set(element?.sorte === 'enumeration' ? (ficheDe(element)?.valeurs ?? []).map((v) => v.code) : element?.sorte === 'cycle' ? (ficheDe(element)?.etats ?? []).map((v) => v.code) : []);
+  const liste = valeurs.valeursTexte.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((label) => {
+    let code = label.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'VALEUR';
+    if (!/^[A-Z]/.test(code)) code = `V_${code}`;
+    let c = code;
+    for (let i = 2; vus.has(c); i += 1) c = `${code}_${i}`;
+    vus.add(c);
+    return { code: c, label };
+  });
+  return { valeurs: liste, premierCode: liste[0]?.code };
+}
+
+/**
+ * Élément créé par une opération de formulaire, à ouvrir après la saisie (attribut, relation, liste, entité ; cycle
+ * de vie, transition, rôle, rôle applicatif, paramètre). `element` : celui de la fiche d'où part le formulaire.
+ */
+function elementCree(op, v, element = null) {
+  const o = remplir(op, v);
+  if (o.op === 'ajouterWorkflow') return { sorte: 'cycle', module: o.module, fonctionnalite: o.fonctionnalite, nom: (o.fichier ?? 'workflow.json').slice(0, -5) };
+  if (o.op === 'ajouterTransition' && element?.sorte === 'cycle') return { sorte: 'transition', module: o.module, fonctionnalite: o.fonctionnalite, cycle: element.nom, nom: o.transition?.id };
+  if (o.op === 'ajouterRole') return { sorte: 'role', module: o.module, nom: o.role };
+  if (o.op === 'renommer' && o.genre === 'role') return { sorte: 'role', module: o.module, nom: o.nouveau };
+  if (o.op === 'ajouterRoleApplication') return { sorte: 'roleApplicatif', nom: o.role };
+  if (o.op === 'ajouterParametre') return { sorte: 'parametre', module: o.module, nom: o.parametre };
+  if (o.op === 'ajouterAttribut' || o.op === 'ajouterRelation') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.attribut ?? o.relation };
+  if (o.op === 'ajouterEntite') return { sorte: 'entite', module: o.module, nom: o.entite };
+  if (o.op === 'renommer' && o.genre === 'membre') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.nouveau };
+  if (o.op === 'renommer' && o.genre === 'entite') return { sorte: 'entite', module: o.module, nom: o.nouveau };
+  return null;
+}
+
+/**
+ * Demande la confirmation d'un geste (suppression, renommage) : la saisie est jouée à blanc (rien n'est écrit), et la
+ * fiche montre ce qu'elle toucherait. `geste` : { cle, element, operation, cible, titre, verbe, icone, ouvrir? }.
+ */
+export async function demanderConfirmation(geste) {
+  let bilan = null;
+  let refus = null;
+  try {
+    bilan = await envoyer({ element: geste.element, operation: geste.operation, aBlanc: true, cible: geste.cible });
+  } catch (e) {
+    refus = e.message.charAt(0).toUpperCase() + e.message.slice(1);
+  }
+  etat.confirmation = { ...geste, bilan, refus };
+  dessiner();
+  racine.querySelector('[data-confirmation] wf-button[data-action="confirmation-valider"] button, [data-confirmation] wf-button[data-action="confirmation-annuler"] button')?.focus();
+}
+
+/** « Supprimer » (ou « Renommer ») d'une confirmation : la saisie est faite pour de bon. */
+export async function validerConfirmation() {
+  const c = etat.confirmation;
+  if (!c) return;
+  etat.confirmation = null;
+  // Après la suppression d'un membre ou d'une entité, la fiche de ce qui reste ; après un renommage, l'élément renommé.
+  // L'adresse change dès la réponse, avant le rechargement : la page ne relit pas la fiche de ce qui n'existe plus.
+  const vers = c.ouvrir ? adresseDe(c.ouvrir) : null;
+  const ailleurs = vers && vers !== location.hash;
+  const r = await envoyer({ element: c.element, operation: c.operation, apres: (x) => { if (ailleurs && x?.fiche !== undefined) { etat.focusFiche = true; location.hash = vers; } } });
+  if (!r || r.sansEffet) { dessiner(); return; }
+  if (ailleurs) return;
+  if (!saisieEnCours()) dessiner();
+}
+
+/** Opération d'un bouton : `op` telle quelle, ou construite dans la file (`construire` et `args`). */
+export function operationDuBouton({ op, construire, args }) {
+  if (!construire) return op;
+  return (fiche) => constructeurs[construire]?.(fiche, args) ?? { erreur: `saisie inconnue : ${construire}` };
+}
+
+/**
+ * Bouton d'un geste (data-action="saisie-geste") : une suppression, un retrait, confirmés d'abord (décision 6).
+ * geste : { cle, element, op | construire et args, cible?, titre, verbe?, icone?, ouvrir?, sansUtilise? }.
+ */
+const suffixeSr = (sujet) => (sujet ? `<span class="wf-sr"> ${echapper(sujet)}</span>` : '');
+export function boutonGeste({ libelle, icone = 'trash', danger = true, sujet, ...geste }) {
+  return `<wf-button ghost${danger ? ' danger' : ''} icon="${icone}" data-action="saisie-geste" data-geste="${attr(geste)}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${suffixeSr(sujet)}</wf-button>`;
+}
+/**
+ * Bouton d'une saisie directe sans confirmation (data-action="saisie-envoyer"), ex. monter une étape ; `sujet` complète
+ * son nom pour le lecteur d'écran (« Monter l'étape « Chef de service » »).
+ */
+export function boutonSaisie({ libelle, icone, element, op, construire, args, sujet }) {
+  return `<wf-button ghost${icone ? ` icon="${icone}"` : ''} data-action="saisie-envoyer" data-saisie="${attr({ element, op, construire, args })}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${suffixeSr(sujet)}</wf-button>`;
+}
+
+export function annulerConfirmation() {
+  const c = etat.confirmation;
+  etat.confirmation = null;
+  dessiner();
+  if (c?.retour) racine.querySelector(c.retour)?.focus();
+}

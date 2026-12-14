@@ -7,7 +7,7 @@ import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from '.
 import { comparer } from './comparaison.js';
 import { decrireLieu, estNoeud, lecteurEspace, proprietesNoeud } from './lieux.js';
 import { pointeur } from './anomalies.js';
-import { ajvPartage } from './schemas.js';
+import { ajvPartage, valider as validerSchema } from './schemas.js';
 import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operationDeType, tableDesTypes } from './operations-types.js';
 import { CAPACITES_DU_NOYAU, NOTIONS_DU_COEUR, capaciteActive, contrainteProposee } from './capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
@@ -20,12 +20,14 @@ import { respecte } from './versions.js';
  * simulations, opérations des types, migrations : docs/edition.md).
  */
 export class ErreurEdition extends Error {
-  constructor(message, { operation, indice, code } = {}) {
+  constructor(message, { operation, indice, code, champ } = {}) {
     super(message);
     this.name = 'ErreurEdition';
     this.operation = operation;
     this.indice = indice;
     if (code) this.code = code;
+    // Précision en cause (une surface de saisie dit le message sous ce champ), quand l'opération la connaît.
+    if (champ) this.champ = champ;
   }
 }
 
@@ -45,7 +47,7 @@ function domaine(espace, module) {
 
 function entite(espace, module, nom) {
   const e = domaine(espace, module).entities[nom];
-  if (!e) echec(`l'entité « ${nom} » n'existe pas dans le module « ${module} »`);
+  if (!e) echec(`l'entité « ${nom} » n'existe pas dans le module « ${module} »`, 'entite-inconnue');
   return e;
 }
 
@@ -62,7 +64,7 @@ function fusionner(objet, changements) {
 function roles(espace, module) {
   const chemin = fichierModule(espace, module, 'roles.json');
   const doc = espace.fichiers.get(chemin);
-  if (!doc) echec(`le module « ${module} » n'a pas de roles.json`);
+  if (!doc) echec(`le module « ${module} » n'a pas de roles.json`, 'role-inconnu');
   return doc;
 }
 
@@ -91,6 +93,7 @@ const SCHEMAS = {
   settings: 'https://fabrique.local/schemas/settings/v1.json',
   subscriptions: 'https://fabrique.local/schemas/subscriptions/v1.json',
   workflow: 'https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json',
+  requirements: 'https://fabrique.local/schemas/requirements/v1.json',
 };
 
 /** Vérifie qu'une fonctionnalité existe dans un module local ; rend le chemin de son dossier. */
@@ -114,7 +117,7 @@ function fichiersDesFonctionnalites(espace, module, motif) {
 /** Écran d'un module, cherché par son identifiant dans toutes ses fonctionnalités. */
 function ecranDe(espace, module, ecran) {
   const trouves = fichiersDesFonctionnalites(espace, module, new RegExp(`^screens/${ecran.replace(/[^a-z0-9-]/g, '')}\\.json$`));
-  if (!trouves.length) echec(`l'écran « ${ecran} » n'existe pas dans le module « ${module} »`);
+  if (!trouves.length) echec(`l'écran « ${ecran} » n'existe pas dans le module « ${module} »`, 'ecran-inconnu');
   return trouves[0][2];
 }
 
@@ -124,7 +127,7 @@ function composantDe(doc, pointeurComposant, ecran) {
   if (!s.length) echec('le chemin d\'un composant ne peut pas être vide (c\'est l\'écran lui-même)');
   const liste = lirePointeur(doc, s.slice(0, -1));
   const i = Number(s.at(-1));
-  if (!Array.isArray(liste) || !Number.isInteger(i) || !estNoeud(liste[i])) echec(`aucun composant en « ${pointeurComposant} » dans l'écran « ${ecran} »`);
+  if (!Array.isArray(liste) || !Number.isInteger(i) || !estNoeud(liste[i])) echec(`aucun composant en « ${pointeurComposant} » dans l'écran « ${ecran} »`, 'composant-inconnu');
   return [liste, i];
 }
 
@@ -165,13 +168,13 @@ function verifierNoeud(composant) {
 function workflowDe(espace, module, fonctionnalite) {
   const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
   const trouves = [...espace.fichiers].filter(([f, doc]) => f.startsWith(`${dossier}/`) && !f.slice(dossier.length + 1).includes('/') && doc?.type === 'workflow');
-  if (!trouves.length) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de workflow (ajouterWorkflow)`);
+  if (!trouves.length) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de workflow (ajouterWorkflow)`, 'cycle-inconnu');
   return trouves[0];
 }
 
 function transitionDe(w, id, fonctionnalite) {
   const t = (w.transitions ?? []).find((x) => x.id === id);
-  if (!t) echec(`le workflow de « ${fonctionnalite} » n'a pas de transition « ${id} » (${(w.transitions ?? []).map((x) => x.id).join(', ') || 'aucune'})`);
+  if (!t) echec(`le workflow de « ${fonctionnalite} » n'a pas de transition « ${id} » (${(w.transitions ?? []).map((x) => x.id).join(', ') || 'aucune'})`, 'transition-inconnue');
   return t;
 }
 
@@ -190,7 +193,7 @@ const codesEnum = (def) => (Array.isArray(def) ? def : def.values.map((v) => v.c
 /** Règle d'un module, cherchée dans les rules.json de ses fonctionnalités : [chemin, document]. */
 function regleDe(espace, module, regle) {
   const trouve = fichiersDesFonctionnalites(espace, module, /^rules\.json$/).find(([, , doc]) => Object.hasOwn(doc.rules ?? {}, regle));
-  if (!trouve) echec(`la règle « ${regle} » n'existe pas dans le module « ${module} »`);
+  if (!trouve) echec(`la règle « ${regle} » n'existe pas dans le module « ${module} »`, 'regle-inconnue');
   return trouve;
 }
 
@@ -213,7 +216,7 @@ function hypotheseDe(espace, id) {
   if (!besoin) echec('le projet ne décrit pas son besoin (requirements.json absent)');
   const liste = besoin.assumptions ?? [];
   const h = liste.find((x) => x.id === id);
-  if (!h) echec(`l'hypothèse « ${id} » n'existe pas (${liste.map((x) => x.id).join(', ') || 'aucune'})`);
+  if (!h) echec(`l'hypothèse « ${id} » n'existe pas (${liste.map((x) => x.id).join(', ') || 'aucune'})`, 'hypothese-inconnue');
   return [liste, h];
 }
 
@@ -431,6 +434,239 @@ function verifierPortee(portee) {
     && typeof portee.level === 'string' && /^[A-Z][A-Z0-9_]*$/.test(portee.level)) return;
   echec('la portée vaut « structure » (sa structure de rattachement), « descendants » (elle et ce qui en dépend), « all » (toutes) '
     + 'ou { "level": "<CODE>" } (le code d\'un niveau de l\'organisation, ex. SITE) ; null la retire', 'parametres-invalides');
+}
+
+// ---------------------------------------------------------------- liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8)
+
+const memeValeur = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Contrôle les changements d'une opération « modifier… » à liste fermée : un objet, dont chaque clé est permise ;
+ * une clé réservée est refusée (propriete-reservee) avec le geste qui convient (reservees[cle]), une clé
+ * inconnue aussi, en nommant les clés permises.
+ */
+function verifierChangements(changements, permises, quoi, reservees = {}) {
+  verifierObjet(changements, 'changements', 'parametres-invalides');
+  if (!Object.keys(changements).length) echec('changements est vide : précisez au moins une propriété à modifier', 'parametres-invalides');
+  for (const cle of Object.keys(changements)) {
+    if (permises.includes(cle)) continue;
+    const geste = reservees[cle];
+    echec(geste
+      ? `« ${cle} » ne se modifie pas par cette opération : ${geste}`
+      : `« ${cle} » n'est pas une propriété ${quoi} que l'on modifie ainsi (seules ${permises.join(', ')})`, 'propriete-reservee');
+  }
+}
+
+/** Position d'un élément désigné par son rang : un entier positif ou nul (sinon parametres-invalides). */
+function verifierPosition(position, quoi) {
+  if (!Number.isInteger(position) || position < 0) echec(`la position ${quoi} est un entier à partir de 0`, 'parametres-invalides');
+}
+
+/**
+ * Désignation gardée (décision 14) : un élément désigné par sa position porte aussi le contenu attendu à cette
+ * position ; si l'élément n'y est plus, ou s'il a changé, l'opération est refusée (position-perimee) au lieu de
+ * viser à côté.
+ */
+function exigerAttendu(present, attendu, quoi, comparer = memeValeur) {
+  if (present === undefined || !comparer(present, attendu)) {
+    echec(`${quoi} a changé depuis que vous l'avez lu${present === undefined ? ' (il n\'y a plus rien à cette position)' : ''} : relisez-le, puis recommencez`, 'position-perimee');
+  }
+}
+
+/**
+ * Composant attendu : même type et mêmes propriétés propres, ses enfants exceptés (un composant ajouté ou retiré
+ * dans une carte ne périme pas la carte : il se garde lui-même). Un texte se compare tel quel.
+ */
+function formeDuComposant(n) {
+  if (!estNoeud(n)) return n;
+  const [type] = Object.keys(n);
+  const { slots, ...p } = n[type];
+  if (Array.isArray(p.content)) delete p.content;
+  return { [type]: p };
+}
+const memeComposant = (present, attendu) => memeValeur(formeDuComposant(present), formeDuComposant(attendu));
+
+/** Composant attendu, s'il est donné, au pointeur de l'écran (ou au parent : « le conteneur »). */
+function gardeComposant(doc, pointeurComposant, attendu, quoi) {
+  if (attendu === undefined) return;
+  let present;
+  try {
+    present = lirePointeur(doc, segmentsSurs(pointeurComposant));
+  } catch {
+    present = undefined;
+  }
+  exigerAttendu(present, attendu, quoi, memeComposant);
+}
+
+/** Contrainte de domaine, contrôlée contre le schéma (domain.schema.json, $defs/constraint). */
+/** Sortes de contraintes prédéfinies, dans les mots de la fiche d'entité (section 6 de conception-edition-directe.md). */
+const SORTES_CONTRAINTE = {
+  after: 'après', before: 'avant', greaterThan: 'supérieur à', lessThan: 'inférieur à', between: 'entre',
+  requiredIf: 'obligatoire sous condition', unique: 'unique', expr: 'expression',
+};
+/** Précisions d'une contrainte, nommées comme les champs du formulaire. */
+const PRECISIONS_CONTRAINTE = {
+  field: 'le champ contrôlé', than: 'le champ de comparaison', value: 'la valeur de comparaison', min: 'la borne basse',
+  max: 'la borne haute', fields: 'les champs dont la combinaison doit être unique', message: 'le message affiché quand elle n\'est pas respectée',
+  when: 'la condition', expr: 'l\'expression', description: 'la description',
+};
+const enListeOu = (v) => (v.length <= 1 ? v.join('') : `${v.slice(0, -1).join(', ')} et ${v.at(-1)}`);
+
+/**
+ * Refus d'une contrainte mal formée, dans les mots de l'opération (section 9) : jamais le vocabulaire du schéma.
+ * Rend { message, champ } (champ : la précision en cause, pour que la surface dise le message sous lui).
+ */
+function refusDeContrainte(contrainte, erreurs) {
+  const sorte = SORTES_CONTRAINTE[contrainte.rule];
+  if (!sorte) return { message: `précisez la sorte de contrainte : ${enListeOu(Object.values(SORTES_CONTRAINTE).map((x) => `« ${x} »`))}`, champ: 'rule' };
+  const quelle = `la contrainte « ${sorte} »`;
+  const manquants = [...new Set(erreurs.filter((e) => e.keyword === 'required' && !e.instancePath).map((e) => e.params.missingProperty))];
+  const comparaison = ['after', 'before', 'greaterThan', 'lessThan'].includes(contrainte.rule);
+  if (comparaison && contrainte.than === undefined && contrainte.value === undefined) {
+    const autres = manquants.filter((m) => m !== 'than' && m !== 'value').map((m) => PRECISIONS_CONTRAINTE[m] ?? m);
+    return { message: `${quelle} n'est pas complète : précisez ${enListeOu([...autres, 'la valeur ou le champ de comparaison'])}`, champ: autres.length ? manquants.find((m) => m !== 'than' && m !== 'value') : 'value' };
+  }
+  if (manquants.length) {
+    return { message: `${quelle} n'est pas complète : précisez ${enListeOu(manquants.map((m) => PRECISIONS_CONTRAINTE[m] ?? 'une précision attendue'))}`, champ: manquants[0] };
+  }
+  if (comparaison && contrainte.than !== undefined && contrainte.value !== undefined) {
+    return { message: `${quelle} se compare à une valeur ou à un champ, pas aux deux : retirez l'un des deux`, champ: 'value' };
+  }
+  const inconnue = erreurs.find((e) => e.keyword === 'unevaluatedProperties' || e.keyword === 'additionalProperties');
+  if (inconnue) return { message: `${quelle} porte une précision qu'elle ne connaît pas : retirez-la`, champ: inconnue.params?.unevaluatedProperty ?? inconnue.params?.additionalProperty ?? null };
+  const e = erreurs.find((x) => x.instancePath) ?? erreurs[0];
+  const cle = e?.instancePath ? e.instancePath.slice(1).split('/')[0] : null;
+  const precision = PRECISIONS_CONTRAINTE[cle];
+  if (cle === 'fields' && e.keyword === 'minItems') return { message: `${quelle} porte sur au moins deux champs`, champ: cle };
+  if (cle === 'fields' && e.keyword === 'uniqueItems') return { message: `${quelle} cite deux fois le même champ`, champ: cle };
+  if (['field', 'than', 'fields'].includes(cle)) return { message: `${quelle} : ${precision} doit désigner un champ de l'entité par son nom`, champ: cle };
+  if (['value', 'min', 'max'].includes(cle)) return { message: `${quelle} : ${precision} doit être un nombre, une date ou un texte`, champ: cle };
+  if (cle === 'when' || cle === 'expr') return { message: `${quelle} : ${precision} n'est pas une condition lisible`, champ: cle };
+  if (cle === 'message' || cle === 'description') return { message: `${quelle} : ${precision} doit être un texte`, champ: cle };
+  return { message: `${quelle} n'est pas valide : revoyez ses précisions`, champ: cle };
+}
+
+function verifierContrainte(contrainte) {
+  verifierObjet(contrainte, 'la contrainte', 'contrainte-invalide');
+  const r = validerSchema(ajvPartage(), 'https://fabrique.local/schemas/domain/v1.json#/$defs/constraint', contrainte);
+  if (!r.valide) {
+    const { message, champ } = refusDeContrainte(contrainte, r.erreurs ?? []);
+    throw new ErreurEdition(message, { code: 'contrainte-invalide', ...(champ ? { champ } : {}) });
+  }
+}
+
+/** Énumération d'un module local, en forme longue (une forme courte est réécrite, chaque valeur prenant son code pour libellé). */
+function enumerationLongue(espace, module, nom) {
+  const d = domaine(espace, module);
+  const def = d.enums?.[nom];
+  if (!def) echec(`la liste « ${nom} » n'existe pas dans le module « ${module} »`, 'enumeration-inconnue');
+  if (Array.isArray(def)) d.enums[nom] = { values: def.map((code) => ({ code, label: code })) };
+  return d.enums[nom];
+}
+
+/** Rôles du module désignés par « module:rôle » : un rôle d'un module local doit exister ; un module du catalogue déclaré suffit. */
+function verifierRoleDeModule(espace, reference) {
+  const m = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-z][A-Za-z0-9-]*)$/.exec(reference ?? '');
+  if (!m) echec(`« ${reference} » doit désigner un rôle de module par « module:rôle » (ex. reservations:gestionnaire)`, 'role-inconnu');
+  const [, module, role] = m;
+  if (espace.fichiers.has(`modules/${module}/module.json`)) {
+    if (!espace.fichiers.get(`modules/${module}/roles.json`)?.roles?.[role]) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    return;
+  }
+  const app = espace.fichiers.get('app.json');
+  if (!(app?.modules?.catalog ?? []).some((c) => c?.name === module)) echec(`« ${module} » n'est ni un module local ni un module du catalogue déclaré par le projet`, 'role-inconnu');
+}
+
+/** Besoin du projet (requirements.json), créé au besoin. */
+function besoin(espace, { creer = false } = {}) {
+  if (!espace.fichiers.has('requirements.json')) {
+    if (!creer) echec('le projet ne décrit pas son besoin (requirements.json absent)', 'exigence-inconnue');
+    espace.fichiers.set('requirements.json', { $schema: SCHEMAS.requirements, requirements: [] });
+  }
+  const doc = espace.fichiers.get('requirements.json');
+  doc.requirements ??= [];
+  return doc;
+}
+
+function exigenceDe(espace, id) {
+  const doc = besoin(espace);
+  const e = doc.requirements.find((x) => x?.id === id);
+  if (!e) echec(`l'exigence « ${id} » n'existe pas (${doc.requirements.map((x) => x?.id).join(', ') || 'aucune'})`, 'exigence-inconnue');
+  return e;
+}
+
+/** Numéro d'exigence ou d'hypothèse : motif du schéma, unique dans le fichier (exigences et hypothèses ensemble). */
+function verifierNumeroLibre(espace, id) {
+  if (typeof id !== 'string' || !/^[A-Z][A-Za-z0-9-]*$/.test(id)) echec(`le numéro « ${id} » commence par une majuscule (ex. E12, H4)`, 'parametres-invalides');
+  const doc = espace.fichiers.get('requirements.json');
+  const pris = [...(doc?.requirements ?? []), ...(doc?.assumptions ?? [])].some((x) => x?.id === id);
+  if (pris) echec(`le numéro « ${id} » est déjà pris par une exigence ou une hypothèse`, 'identifiant-pris');
+}
+
+/**
+ * Élément « module:chemin » cité par une exigence (realizedBy) : forme du schéma, puis existence dans un module
+ * local (entités, attributs, relations, listes, règles, rôles, écrans, événements, fonctionnalités, abonnements,
+ * API, paramètres) ; un module du catalogue déclaré par le projet est admis tel quel (le validateur le vérifie).
+ */
+function verifierElementCite(espace, reference) {
+  if (typeof reference !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*:(entities|enums|rules|roles|screens|events|features|subscriptions|api|settings)\.[^.\s]+(\.[^.\s]+)*$/.test(reference)) {
+    echec(`« ${reference} » doit désigner un élément par « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)`, 'reference-inconnue');
+  }
+  const i = reference.indexOf(':');
+  const module = reference.slice(0, i);
+  const [categorie, nom, ...reste] = reference.slice(i + 1).split('.');
+  if (!espace.fichiers.has(`modules/${module}/module.json`)) {
+    if ((espace.fichiers.get('app.json')?.modules?.catalog ?? []).some((c) => c?.name === module)) return;
+    echec(`le module « ${module} » n'est pas un module du projet`, 'reference-inconnue');
+  }
+  const desc = espace.fichiers.get(`modules/${module}/module.json`);
+  const dansFonctionnalites = (motif, lire) => fichiersDesFonctionnalites(espace, module, motif).some(([, , doc]) => lire(doc));
+  const existe = {
+    entities: () => {
+      const e = espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[nom];
+      if (!e) return false;
+      if (reste.length === 2 && reste[0] === 'attributes') return Object.hasOwn(e.attributes ?? {}, reste[1]);
+      if (reste.length === 2 && reste[0] === 'relations') return Object.hasOwn(e.relations ?? {}, reste[1]);
+      return true;
+    },
+    enums: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/domain.json`)?.enums ?? {}, nom),
+    rules: () => dansFonctionnalites(/^rules\.json$/, (doc) => Object.hasOwn(doc?.rules ?? {}, nom)),
+    roles: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}, nom),
+    screens: () => fichiersDesFonctionnalites(espace, module, /^screens\/[^/]+\.json$/).some(([f]) => f.endsWith(`/screens/${nom}.json`)),
+    events: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/events.json`)?.events ?? {}, nom),
+    features: () => (desc.features ?? []).includes(nom),
+    subscriptions: () => dansFonctionnalites(/^subscriptions\.json$/, (doc) => (doc?.subscriptions ?? []).some((x) => x?.id === nom)),
+    api: () => dansFonctionnalites(/^feature\.json$/, (doc) => (doc?.api ?? []).some((x) => x?.id === nom)),
+    settings: () => Object.hasOwn(espace.fichiers.get(`modules/${module}/settings.json`)?.settings ?? {}, nom),
+  }[categorie];
+  if (!existe()) echec(`« ${reference} » ne désigne aucun élément du module « ${module} »`, 'reference-inconnue');
+}
+
+/** Scénario « module:id » cité par une exigence (verifiedBy) : il doit exister dans un module local. */
+function verifierScenarioCite(espace, reference) {
+  const m = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/.exec(reference ?? '');
+  if (!m) echec(`« ${reference} » doit désigner un scénario par « module:identifiant » (ex. conges:demande-nominale)`, 'reference-inconnue');
+  if (!espace.fichiers.has(`modules/${m[1]}/module.json`)) echec(`le module « ${m[1]} » n'est pas un module local du projet`, 'reference-inconnue');
+  const existe = fichiersDesFonctionnalites(espace, m[1], /^scenarios\.json$/).some(([, , doc]) => (doc?.scenarios ?? []).some((s) => s?.id === m[2]));
+  if (!existe) echec(`le scénario « ${m[2]} » n'existe pas dans le module « ${m[1]} »`, 'reference-inconnue');
+}
+
+/** Lien d'une exigence : exactement un élément (realizedBy) ou un scénario (verifiedBy). */
+function lienDExigence({ element, scenario }) {
+  if ((element === undefined) === (scenario === undefined)) echec('précisez soit un élément (element, ex. conges:entities.DemandeConge), soit un scénario (scenario, ex. conges:demande-nominale)', 'parametres-invalides');
+  return element !== undefined ? { cle: 'realizedBy', valeur: element } : { cle: 'verifiedBy', valeur: scenario };
+}
+
+/** Étape d'un circuit d'approbation désignée par sa position et son libellé attendu. */
+function etapeDe(espace, { module, fonctionnalite, circuit, position, libelle }) {
+  const [, w] = workflowDe(espace, module, fonctionnalite);
+  const c = w.approvals?.[circuit];
+  if (!c) echec(`le circuit d'approbation « ${circuit} » n'existe pas (${Object.keys(w.approvals ?? {}).join(', ') || 'aucun'})`, 'circuit-inconnu');
+  verifierPosition(position, 'de l\'étape');
+  if (typeof libelle !== 'string') echec('précisez le libellé attendu de l\'étape à cette position (libelle)', 'parametres-invalides');
+  const etape = (c.steps ?? [])[position];
+  exigerAttendu(etape?.label, libelle, `l'étape n° ${position + 1} du circuit « ${c.label ?? circuit} » (attendue : « ${libelle} »)`);
+  return { w, c, etape };
 }
 
 const OPERATIONS = {
@@ -839,18 +1075,22 @@ const OPERATIONS = {
     if (changements.title === null || changements.template === null) echec('le titre et le gabarit d\'un écran sont obligatoires');
     fusionner(doc, structuredClone(changements));
   },
-  ajouterComposant(espace, { module, ecran, parent = '', slot, position, composant }) {
+  ajouterComposant(espace, { module, ecran, parent = '', slot, position, composant, parentAttendu }) {
     const doc = ecranDe(espace, module, ecran);
+    if (parent) gardeComposant(doc, parent, parentAttendu, `le conteneur visé (${parent}) de l'écran « ${ecran} »`);
     if (typeof composant !== 'string') verifierNoeud(composant);
     inserer(enfantsDe(doc, parent, slot, ecran), structuredClone(composant), position);
   },
-  retirerComposant(espace, { module, ecran, composant }) {
+  retirerComposant(espace, { module, ecran, composant, attendu }) {
     const doc = ecranDe(espace, module, ecran);
+    gardeComposant(doc, composant, attendu, `le composant visé (${composant}) de l'écran « ${ecran} »`);
     const [liste, i] = composantDe(doc, composant, ecran);
     liste.splice(i, 1);
   },
-  deplacerComposant(espace, { module, ecran, composant, parent = '', slot, position }) {
+  deplacerComposant(espace, { module, ecran, composant, parent = '', slot, position, attendu, parentAttendu }) {
     const doc = ecranDe(espace, module, ecran);
+    gardeComposant(doc, composant, attendu, `le composant visé (${composant}) de l'écran « ${ecran} »`);
+    if (parent) gardeComposant(doc, parent, parentAttendu, `le conteneur visé (${parent}) de l'écran « ${ecran} »`);
     const [liste, i] = composantDe(doc, composant, ecran);
     const noeud = liste[i];
     // On repère la destination avant de retirer le composant : un pointeur ne doit pas désigner le composant lui-même ni l'un de ses descendants.
@@ -859,8 +1099,9 @@ const OPERATIONS = {
     liste.splice(i, 1);
     inserer(destination, noeud, position === undefined || position === null ? undefined : Math.min(position, destination.length));
   },
-  modifierComposant(espace, { module, ecran, composant, changements, type }) {
+  modifierComposant(espace, { module, ecran, composant, changements, type, attendu }) {
     const doc = ecranDe(espace, module, ecran);
+    gardeComposant(doc, composant, attendu, `le composant visé (${composant}) de l'écran « ${ecran} »`);
     const [liste, i] = composantDe(doc, composant, ecran);
     verifierObjet(changements ?? {}, 'changements');
     if (Object.hasOwn(changements ?? {}, 'content') && Array.isArray(changements.content)) echec('les composants enfants s\'ajoutent, se retirent et se déplacent un par un (ajouterComposant, retirerComposant, deplacerComposant)');
@@ -1180,6 +1421,302 @@ const OPERATIONS = {
     Object.defineProperty(services[`${module}:${service}`], operation, { value: structuredClone(reponse), enumerable: true, writable: true, configurable: true });
   },
 
+  // ---- Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8 et décision 14) : 29 opérations
+  // typées que les surfaces de saisie du studio envoient, comme l'assistant. Chacune porte ses refus codés ; un élément
+  // désigné par sa position (contrainte, étape d'approbation) porte aussi le contenu attendu (position-perimee).
+  modifierEntite(espace, { module, entite: nomEntite, changements }) {
+    const e = entite(espace, module, nomEntite);
+    verifierChangements(changements, ['label', 'description', 'display', 'referenceList', 'behaviors'], 'd\'une entité', {
+      key: 'la clé métier change l\'identité des données : demandez-le à l\'assistant',
+      attributes: 'un attribut s\'ajoute, se modifie et se supprime par ses opérations (ajouterAttribut, modifierAttribut, supprimerAttribut)',
+      relations: 'une relation s\'ajoute, se modifie et se supprime par ses opérations (ajouterRelation, modifierRelation, supprimerRelation)',
+      constraints: 'une contrainte s\'ajoute, se modifie et se retire par ses opérations (ajouterContrainte, modifierContrainte, retirerContrainte)',
+    });
+    const { behaviors, label, ...simples } = structuredClone(changements);
+    if (behaviors !== undefined) {
+      verifierObjet(behaviors, 'behaviors', 'parametres-invalides');
+      for (const [cle, valeur] of Object.entries(behaviors)) {
+        if (cle === 'dataScope') echec('le cloisonnement par structure (behaviors.dataScope) se pose par cloisonnerEntite et se retire par decloisonnerEntite', 'propriete-reservee');
+        if (!['audit', 'softDelete', 'optimisticLock', 'history'].includes(cle)) echec(`« behaviors.${cle} » n'est pas un comportement d'entité (audit, softDelete, optimisticLock, history)`, 'propriete-reservee');
+        if (valeur !== null && typeof valeur !== 'boolean') echec(`« behaviors.${cle} » vaut true, false ou null (retour au défaut)`, 'parametres-invalides');
+      }
+      fusionner((e.behaviors ??= {}), behaviors);
+      if (!Object.keys(e.behaviors).length) delete e.behaviors;
+    }
+    if (label !== undefined) {
+      if (label === null) delete e.label;
+      else {
+        verifierObjet(label, 'label', 'parametres-invalides');
+        fusionner((e.label ??= {}), label);
+      }
+    }
+    fusionner(e, simples);
+  },
+  modifierRelation(espace, { module, entite: nomEntite, relation, changements }) {
+    const e = entite(espace, module, nomEntite);
+    if (!e.relations?.[relation]) echec(`« ${nomEntite} » n'a pas de relation « ${relation} »`, 'relation-inconnue');
+    verifierObjet(changements, 'changements', 'parametres-invalides');
+    fusionner(e.relations[relation], structuredClone(changements));
+  },
+  ajouterContrainte(espace, { module, entite: nomEntite, contrainte, position }) {
+    const e = entite(espace, module, nomEntite);
+    verifierContrainte(contrainte);
+    inserer((e.constraints ??= []), structuredClone(contrainte), position);
+  },
+  modifierContrainte(espace, { module, entite: nomEntite, position, attendue, changements }) {
+    const e = entite(espace, module, nomEntite);
+    verifierPosition(position, 'de la contrainte');
+    exigerAttendu((e.constraints ?? [])[position], attendue, `la contrainte n° ${position + 1} de « ${nomEntite} »`);
+    verifierObjet(changements, 'changements', 'parametres-invalides');
+    const c = structuredClone(e.constraints[position]);
+    fusionner(c, structuredClone(changements));
+    verifierContrainte(c);
+    e.constraints[position] = c;
+  },
+  retirerContrainte(espace, { module, entite: nomEntite, position, attendue }) {
+    const e = entite(espace, module, nomEntite);
+    verifierPosition(position, 'de la contrainte');
+    exigerAttendu((e.constraints ?? [])[position], attendue, `la contrainte n° ${position + 1} de « ${nomEntite} »`);
+    e.constraints.splice(position, 1);
+    if (!e.constraints.length) delete e.constraints;
+  },
+  modifierEnumeration(espace, { module, enumeration, changements }) {
+    verifierChangements(changements, ['label', 'description'], 'd\'une liste', {
+      values: 'une valeur s\'ajoute par ajouterValeurEnumeration et son libellé se change par modifierValeurEnumeration ; un code ne se retire ni ne se renomme ici (chantier 8)',
+    });
+    fusionner(enumerationLongue(espace, module, enumeration), structuredClone(changements));
+  },
+  modifierValeurEnumeration(espace, { module, enumeration, code, label }) {
+    if (typeof label !== 'string' || !label.trim()) echec('le libellé d\'une valeur est un texte non vide', 'parametres-invalides');
+    const def = enumerationLongue(espace, module, enumeration);
+    const v = def.values.find((x) => x.code === code);
+    if (!v) echec(`la liste « ${enumeration} » n'a pas de valeur « ${code} » (${def.values.map((x) => x.code).join(', ')})`, 'valeur-inconnue');
+    v.label = label;
+  },
+  supprimerEnumeration(espace, { module, enumeration }) {
+    const d = domaine(espace, module);
+    if (!d.enums?.[enumeration]) echec(`la liste « ${enumeration} » n'existe pas dans le module « ${module} »`, 'enumeration-inconnue');
+    // Tant qu'un attribut (donc un cycle de vie, dont l'attribut d'état est une liste) ou un paramètre s'en sert, elle reste.
+    const usages = [];
+    for (const m of espace.fichiers.get('app.json')?.modules?.local ?? []) {
+      const nom = m === module ? enumeration : `${module}:${enumeration}`;
+      for (const [nomE, e] of Object.entries(espace.fichiers.get(`modules/${m}/domain.json`)?.entities ?? {})) {
+        for (const [nomA, a] of Object.entries(e?.attributes ?? {})) if (a?.enum === nom) usages.push(`l'attribut « ${a.label ?? nomA} » de « ${e.label?.singular ?? nomE} »`);
+      }
+      for (const [nomP, p] of Object.entries(espace.fichiers.get(`modules/${m}/settings.json`)?.settings ?? {})) if (p?.enum === nom) usages.push(`le paramètre « ${p.label ?? nomP} »`);
+    }
+    if (usages.length) echec(`la liste « ${d.enums[enumeration].label ?? enumeration} » sert encore à ${usages.join(', ')} : changez d'abord leur type`, 'enumeration-utilisee');
+    delete d.enums[enumeration];
+    if (!Object.keys(d.enums).length) delete d.enums;
+  },
+  modifierCycle(espace, { module, fonctionnalite, changements }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    verifierChangements(changements, ['label', 'description', 'initial'], 'd\'un cycle de vie', {
+      transitions: 'une transition s\'ajoute, se modifie et se supprime par ses opérations (ajouterTransition, modifierTransition, supprimerTransition)',
+      approvals: 'un circuit d\'approbation se modifie par ses opérations (modifierCircuit, ajouterEtapeApprobation…)',
+      final: 'un état devient final par modifierEtat (final)',
+      editableStates: 'un état devient modifiable par modifierEtat (modifiable)',
+    });
+    if (changements.initial === null) echec('l\'état initial d\'un cycle de vie est obligatoire', 'parametres-invalides');
+    if (changements.initial !== undefined) {
+      const codes = codesEnum(etatsDe(espace, module, w).def);
+      if (!codes.includes(changements.initial)) echec(`« ${changements.initial} » n'est pas un état du cycle de vie (${codes.join(', ')})`, 'etat-inconnu');
+    }
+    fusionner(w, structuredClone(changements));
+  },
+  modifierEtat(espace, { module, fonctionnalite, code, changements }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const { nom } = etatsDe(espace, module, w);
+    if (!codesEnum(domaine(espace, module).enums[nom]).includes(code)) echec(`« ${code} » n'est pas un état du cycle de vie (liste « ${nom} »)`, 'etat-inconnu');
+    verifierChangements(changements, ['label', 'final', 'modifiable'], 'd\'un état', { code: 'le code d\'un état ne se renomme pas ici (chantier 8)' });
+    for (const cle of ['final', 'modifiable']) if (changements[cle] !== undefined && typeof changements[cle] !== 'boolean') echec(`« ${cle} » vaut true ou false`, 'parametres-invalides');
+    if (changements.label !== undefined) {
+      if (typeof changements.label !== 'string' || !changements.label.trim()) echec('le libellé d\'un état est un texte non vide', 'parametres-invalides');
+      enumerationLongue(espace, module, nom).values.find((v) => v.code === code).label = changements.label;
+    }
+    for (const [cle, liste] of [['final', 'final'], ['modifiable', 'editableStates']]) {
+      if (changements[cle] === undefined) continue;
+      const avec = (w[liste] ?? []).includes(code);
+      if (changements[cle] && !avec) (w[liste] ??= []).push(code);
+      if (!changements[cle] && avec) {
+        w[liste] = w[liste].filter((c) => c !== code);
+        if (!w[liste].length) delete w[liste];
+      }
+    }
+  },
+  supprimerTransition(espace, { module, fonctionnalite, transition }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    transitionDe(w, transition, fonctionnalite);
+    w.transitions = w.transitions.filter((t) => t.id !== transition);
+  },
+  modifierCircuit(espace, { module, fonctionnalite, circuit, changements }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const c = w.approvals?.[circuit];
+    if (!c) echec(`le circuit d'approbation « ${circuit} » n'existe pas (${Object.keys(w.approvals ?? {}).join(', ') || 'aucun'})`, 'circuit-inconnu');
+    verifierChangements(changements, ['label', 'mode', 'quorum', 'onReject', 'onNoApprover', 'delegation', 'allowSelfApproval'], 'd\'un circuit d\'approbation', {
+      steps: 'une étape s\'ajoute, se modifie, se retire et se déplace par ses opérations (ajouterEtapeApprobation, modifierEtapeApprobation, retirerEtapeApprobation, deplacerEtapeApprobation)',
+    });
+    fusionner(c, structuredClone(changements));
+  },
+  modifierEtapeApprobation(espace, { module, fonctionnalite, circuit, position, libelle, changements }) {
+    const { etape } = etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
+    verifierChangements(changements, ['label', 'approver', 'when', 'timeout', 'onTimeout', 'escalateTo'], 'd\'une étape d\'approbation');
+    if (changements.label === null || changements.approver === null) echec('le libellé et l\'approbateur d\'une étape sont obligatoires', 'parametres-invalides');
+    fusionner(etape, structuredClone(changements));
+  },
+  retirerEtapeApprobation(espace, { module, fonctionnalite, circuit, position, libelle }) {
+    const { w, c } = etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
+    if (c.steps.length === 1) {
+      const citee = (w.transitions ?? []).filter((t) => t.approval === circuit).map((t) => `« ${t.label ?? t.id} »`);
+      echec(`c'est la dernière étape du circuit « ${c.label ?? circuit} » : ${citee.length
+        ? `retirez le circuit de la transition qui le cite (${citee.join(', ')}), puis supprimez le circuit`
+        : 'supprimez plutôt le circuit'}`, 'derniere-etape');
+    }
+    c.steps.splice(position, 1);
+  },
+  deplacerEtapeApprobation(espace, { module, fonctionnalite, circuit, position, libelle, nouvellePosition }) {
+    const { c } = etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
+    if (!Number.isInteger(nouvellePosition) || nouvellePosition < 0 || nouvellePosition >= c.steps.length) {
+      echec(`nouvelle position ${nouvellePosition} hors du circuit (0 à ${c.steps.length - 1})`, 'position-invalide');
+    }
+    if (nouvellePosition === position) echec('l\'étape est déjà à cette position', 'parametres-invalides');
+    const [etape] = c.steps.splice(position, 1);
+    c.steps.splice(nouvellePosition, 0, etape);
+  },
+  supprimerCircuit(espace, { module, fonctionnalite, circuit }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const c = w.approvals?.[circuit];
+    if (!c) echec(`le circuit d'approbation « ${circuit} » n'existe pas (${Object.keys(w.approvals ?? {}).join(', ') || 'aucun'})`, 'circuit-inconnu');
+    const citee = (w.transitions ?? []).filter((t) => t.approval === circuit).map((t) => `« ${t.label ?? t.id} »`);
+    if (citee.length) echec(`le circuit « ${c.label ?? circuit} » est cité par ${citee.length > 1 ? 'les transitions' : 'la transition'} ${citee.join(', ')} : retirez-l'en d'abord (modifierTransition, approval à null)`, 'circuit-utilise');
+    delete w.approvals[circuit];
+    if (!Object.keys(w.approvals).length) delete w.approvals;
+  },
+  modifierRole(espace, { module, role, changements }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    verifierChangements(changements, ['label', 'description'], 'd\'un rôle', {
+      features: 'l\'accès à une fonctionnalité s\'accorde et se retire par accorderFonctionnalite et retirerFonctionnalite',
+      entities: 'les droits sur une entité se modifient par modifierDroits et retirerDroits',
+      settings: 'le droit sur un paramètre s\'accorde et se retire par accorderParametre et retirerParametre',
+      scope: 'la portée se définit par definirPortee',
+      for: 'la condition de rattachement se pose par conditionnerRole',
+    });
+    if (changements.label === null) echec('le libellé d\'un rôle est obligatoire', 'parametres-invalides');
+    fusionner(r, structuredClone(changements));
+  },
+  supprimerRole(espace, { module, role }) {
+    const doc = roles(espace, module);
+    if (!doc.roles[role]) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    delete doc.roles[role];
+  },
+  modifierRoleApplication(espace, { role, changements, inclure = [], retirer = [] }) {
+    const app = manifeste(espace);
+    const r = app.roles?.[role];
+    if (!r) echec(`le rôle applicatif « ${role} » n'existe pas (${Object.keys(app.roles ?? {}).join(', ') || 'aucun'})`, 'role-applicatif-inconnu');
+    if (!Array.isArray(inclure) || !Array.isArray(retirer)) echec('inclure et retirer sont des listes de rôles de module (module:rôle)', 'parametres-invalides');
+    if (changements === undefined && !inclure.length && !retirer.length) echec('précisez ce qui change : changements (label, description), inclure ou retirer', 'parametres-invalides');
+    if (changements !== undefined) {
+      verifierChangements(changements, ['label', 'description'], 'd\'un rôle applicatif', { includes: 'un rôle de module s\'inclut ou se retire par inclure et retirer' });
+      if (changements.label === null) echec('le libellé d\'un rôle applicatif est obligatoire', 'parametres-invalides');
+      fusionner(r, structuredClone(changements));
+    }
+    for (const x of retirer) {
+      if (!(r.includes ?? []).includes(x)) echec(`le rôle applicatif « ${role} » n'inclut pas « ${x} »`, 'role-non-inclus');
+      r.includes = r.includes.filter((y) => y !== x);
+    }
+    for (const x of inclure) {
+      verifierRoleDeModule(espace, x);
+      if (!(r.includes ??= []).includes(x)) r.includes.push(x);
+    }
+  },
+  supprimerRoleApplication(espace, { role }) {
+    const app = manifeste(espace);
+    if (!app.roles?.[role]) echec(`le rôle applicatif « ${role} » n'existe pas (${Object.keys(app.roles ?? {}).join(', ') || 'aucun'})`, 'role-applicatif-inconnu');
+    delete app.roles[role];
+    if (!Object.keys(app.roles).length) delete app.roles;
+  },
+  modifierFonctionnalite(espace, { module, fonctionnalite, changements }) {
+    const doc = espace.fichiers.get(`${dossierFonctionnalite(espace, module, fonctionnalite)}/feature.json`);
+    if (!doc) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de feature.json`, 'fonctionnalite-inconnue');
+    verifierChangements(changements, ['label', 'description'], 'd\'une fonctionnalité', {
+      name: 'le nom d\'une fonctionnalité ne se change pas encore (renommage hors champ)',
+      menu: 'une entrée de menu s\'ajoute par ajouterEntreeMenu',
+      api: 'une API s\'ajoute par ajouterApi',
+    });
+    if (changements.label === null) echec('le libellé d\'une fonctionnalité est obligatoire', 'parametres-invalides');
+    fusionner(doc, structuredClone(changements));
+  },
+  supprimerEcran(espace, { module, ecran }) {
+    ecranDe(espace, module, ecran);
+    const [[chemin]] = fichiersDesFonctionnalites(espace, module, new RegExp(`^screens/${ecran.replace(/[^a-z0-9-]/g, '')}\\.json$`));
+    espace.fichiers.delete(chemin);
+  },
+  supprimerRegle(espace, { module, regle }) {
+    const [chemin, , doc] = regleDe(espace, module, regle);
+    delete doc.rules[regle];
+    // rules.json demande au moins une règle : vide, le fichier est retiré.
+    if (!Object.keys(doc.rules).length) espace.fichiers.delete(chemin);
+  },
+  modifierVersionCatalogue(espace, { dependance, version }) {
+    const app = manifeste(espace);
+    const declare = (app.modules?.catalog ?? []).find((c) => c?.name === dependance);
+    if (!declare) echec(`« ${dependance} » n'est pas un module du catalogue déclaré par le projet (modules.catalog : ${(app.modules?.catalog ?? []).map((c) => c?.name).join(', ') || 'aucun'})`, 'module-inconnu');
+    if (typeof version !== 'string' || !version.trim()) echec(`la version est obligatoire pour « ${dependance} », module du catalogue`, 'version-obligatoire');
+    const d = lireCatalogueDisponible(espace.catalogue)[dependance];
+    const contrainte = contrainteProposee(d?.version);
+    if (d?.version && !respecte(d.version, version)) echec(`la contrainte « ${version} » n'admet pas la version de « ${dependance} » disponible au catalogue (${d.version})${contrainte ? ` : prenez « ${contrainte} »` : ''}`, 'version-non-satisfaite');
+    if (declare.version === version) echec(`« ${dependance} » est déjà déclaré en « ${version} »`, 'parametres-invalides');
+    declare.version = version;
+    // La contrainte est écrite partout où elle figure : le dependsOn de chaque module local qui la porte.
+    const modules = [];
+    for (const local of app.modules?.local ?? []) {
+      const dep = (espace.fichiers.get(`modules/${local}/module.json`)?.dependsOn ?? []).find((x) => x?.module === dependance);
+      if (dep?.version === undefined) continue;
+      dep.version = version;
+      modules.push(local);
+    }
+    return modules.length ? { modules } : undefined;
+  },
+  ajouterExigence(espace, { identifiant, texte, note, position }) {
+    verifierNumeroLibre(espace, identifiant);
+    if (typeof texte !== 'string' || !texte.trim()) echec('le texte d\'une exigence est une phrase du besoin, non vide', 'parametres-invalides');
+    if (note !== undefined && typeof note !== 'string') echec('la note est un texte', 'parametres-invalides');
+    inserer(besoin(espace, { creer: true }).requirements, { id: identifiant, text: texte, ...(note ? { note } : {}) }, position);
+  },
+  modifierExigence(espace, { identifiant, changements }) {
+    const e = exigenceDe(espace, identifiant);
+    verifierChangements(changements, ['text', 'note'], 'd\'une exigence', {
+      id: 'le numéro d\'une exigence ne change pas',
+      realizedBy: 'un élément se lie et se délie par lierExigence et delierExigence',
+      verifiedBy: 'un scénario se lie et se délie par lierExigence et delierExigence',
+    });
+    if (changements.text === null || (changements.text !== undefined && (typeof changements.text !== 'string' || !changements.text.trim()))) echec('le texte d\'une exigence est une phrase non vide', 'parametres-invalides');
+    fusionner(e, structuredClone(changements));
+  },
+  lierExigence(espace, { identifiant, element, scenario }) {
+    const e = exigenceDe(espace, identifiant);
+    const { cle, valeur } = lienDExigence({ element, scenario });
+    if (cle === 'realizedBy') verifierElementCite(espace, valeur);
+    else verifierScenarioCite(espace, valeur);
+    if ((e[cle] ?? []).includes(valeur)) echec(`l'exigence ${identifiant} est déjà liée à « ${valeur} »`, 'deja-lie');
+    (e[cle] ??= []).push(valeur);
+  },
+  delierExigence(espace, { identifiant, element, scenario }) {
+    const e = exigenceDe(espace, identifiant);
+    const { cle, valeur } = lienDExigence({ element, scenario });
+    if (!(e[cle] ?? []).includes(valeur)) echec(`l'exigence ${identifiant} n'est pas liée à « ${valeur} »`, 'lien-inconnu');
+    e[cle] = e[cle].filter((x) => x !== valeur);
+    if (!e[cle].length) delete e[cle];
+  },
+  ajouterHypothese(espace, { identifiant, texte, origine = 'analyst' }) {
+    verifierNumeroLibre(espace, identifiant);
+    if (typeof texte !== 'string' || !texte.trim()) echec('le texte d\'une hypothèse est une phrase non vide', 'parametres-invalides');
+    if (!['analyst', 'assistant'].includes(origine)) echec('l\'origine d\'une hypothèse vaut analyst (l\'analyste) ou assistant', 'parametres-invalides');
+    // Toujours « à confirmer » : confirmer ou rejeter reste une décision à part (confirmerHypothese, rejeterHypothese).
+    (besoin(espace, { creer: true }).assumptions ??= []).push({ id: identifiant, text: texte, origin: origine, status: 'toConfirm' });
+  },
+
   // ---- Migration des éléments d'un type vers sa version courante (section 15) : tracée, comme un renommage.
   migrerElements(espace, { module, type }) {
     return migrerElementsDuType(espace, tableDesTypes(espace.catalogue), { module, type });
@@ -1241,7 +1778,7 @@ export function appliquerOperations(espace, operations) {
       if (!appliquer) throw new ErreurEdition(`opération inconnue : « ${operation?.op} »`, { code: 'operation-inconnue' });
       journal.push({ operation, ...(appliquer(copie, operation) ?? {}) });
     } catch (e) {
-      throw new ErreurEdition(e.message, { operation, indice, code: e.code });
+      throw new ErreurEdition(e.message, { operation, indice, code: e.code, champ: e.champ });
     }
   });
   return { espace: copie, journal };

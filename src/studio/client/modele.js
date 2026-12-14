@@ -255,6 +255,8 @@ const CAUSES = {
   'parametres-regle': 'paramètre de règle', role: 'rôle', 'role-qualifie': 'rôle', 'cle-role': 'rôle', parametre: 'paramètre', 'cle-parametre': 'paramètre',
   transition: 'bouton de transition', ecran: 'lien vers l\'écran', fonctionnalite: 'fonctionnalité accordée', modele: 'modèle d\'écran', scenario: 'scénario',
   element: 'dépendance', 'element-qualifie': 'dépendance', 'cle-element': 'point d\'extension', 'cle-element-qualifie': 'point d\'extension',
+  // Liste de valeurs (fiche `enumeration`, chantier 13) : type d'un attribut, états d'un cycle de vie, valeurs d'un paramètre.
+  liste: 'type d\'un attribut', etats: 'états du cycle', 'liste-parametre': 'valeurs permises',
 };
 const PLIAGE = 10;
 
@@ -275,6 +277,9 @@ export function blocUtilisePar(lignes = [], { titre = 'Utilisé par' } = {}) {
     const relation = l.sorte === 'exigence' ? 'réalisée par cet élément' : l.sorte === 'scenario' ? 'vérifie cet élément' : '';
     const via = (l.via ?? []).map((v) => `règle « ${v.label ?? v.nom} »`).join(', ');
     const ou = l.module && l.sorte !== 'module' ? libelleModule(l.module) : '';
+    // Une liste de valeurs dit aussi quels attributs la prennent pour type.
+    const champs = (l.attributs ?? []).map((a) => `« ${a.label ?? a.nom} »`).join(', ');
+    if (champs) return `<li>${lienElement(l, l.label ?? l.nom)} <span class="studio-petit">${echapper([`par ${champs}`, ou].filter(Boolean).join(' · '))}</span></li>`;
     return `<li>${lienElement(l, l.label ?? l.nom)} <span class="studio-petit">${echapper([relation, causes && `par ${causes}`, via && `via ${via}`, ou].filter(Boolean).join(' · '))}</span></li>`;
   };
   const groupes = [...parSorte].map(([sorte, ls]) => {

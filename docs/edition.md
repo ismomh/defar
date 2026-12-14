@@ -13,13 +13,16 @@ Premier jalon du studio (voir [`studio.md`](studio.md), « Ordre de réalisation
 ## Espace de travail
 
 ```js
-import { ouvrirEspace, validerEspace, ecrireEspace } from './src/espace.js';
-const espace = ouvrirEspace('examples/gestion-salles', { catalogue: 'examples/catalogue' });
-await validerEspace(espace);   // { valide, anomalies, releve } — même validateur que npm run valider
-ecrireEspace(espace);          // écrit les fichiers modifiés, supprime ceux qui ont disparu
+import { ouvrirEspace, validerEspace, ecrireEspace, fichiersRetires } from './src/espace.js';
+const avant = ouvrirEspace('examples/gestion-salles', { catalogue: 'examples/catalogue' });
+const { espace: apres } = appliquerOperations(avant, operations);  // src/edition.js, ci-dessous
+await validerEspace(apres);   // { valide, anomalies, releve } — même validateur que npm run valider
+ecrireEspace(apres, { supprimer: fichiersRetires(avant, apres) });  // écrit les fichiers modifiés, supprime ceux qu'on nomme
 ```
 
 L'espace contient les fichiers JSON du projet (`fichiers` : chemin relatif → document). Le catalogue reste lu sur le disque. La validation passe par le chargeur habituel, auquel l'espace fournit un système de fichiers en mémoire. Un fichier réécrit prend la mise en forme standard (indentation de 2 espaces) : la mise en forme manuelle d'un fichier modifié est perdue.
+
+`ecrireEspace` passe par l'écriture commune du projet (`src/ecriture.js`, [`conception-edition-directe.md`](conception-edition-directe.md), section 11, depuis l'étape 2 du chantier 13) : verrou entre processus `.defar/ecriture.verrou`, fichiers écrits en temporaires cachés, journal d'intention `.defar/ecriture.intention`, puis renommages ; un écrivain tué en cours de route est terminé par le suivant. Il ne supprime plus ce qu'il ne connaît pas : seuls les fichiers de `supprimer` (ceux que les opérations retirent, `fichiersRetires`) le sont ; un fichier créé entre-temps par un autre écrivain est gardé.
 
 ## Opérations
 
@@ -32,7 +35,8 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterAttribut` | `module`, `entite`, `attribut`, `definition` |
 | `modifierAttribut` | `module`, `entite`, `attribut`, `changements` (une valeur `null` retire la propriété) |
 | `supprimerAttribut` | `module`, `entite`, `attribut` |
-| `ajouterRelation`, `supprimerRelation` | `module`, `entite`, `relation`, `definition` |
+| `ajouterRelation` | `module`, `entite`, `relation`, `definition` |
+| `supprimerRelation` | `module`, `entite`, `relation` |
 | `ajouterEnumeration` | `module`, `enumeration`, `label`, `valeurs` (`[{ code, label }]`) |
 | `ajouterValeurEnumeration` | `module`, `enumeration`, `code`, `label` |
 | `accorderFonctionnalite`, `retirerFonctionnalite` | `module`, `role`, `fonctionnalite` |
@@ -58,10 +62,10 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `retirerDroits` | `module`, `role`, `entite` |
 | `ajouterEcran` | `module`, `fonctionnalite`, `ecran` (identifiant, nom du fichier), `titre`, `gabarit` (`form`), `entite`, `description`, `contenu` (composants wf) |
 | `modifierEcran` | `module`, `ecran`, `changements` (`title`, `description`, `template`, `entity`) |
-| `ajouterComposant` | `module`, `ecran`, `parent` (pointeur JSON du composant parent dans l'écran ; vide = racine), `slot` (emplacement nommé du parent), `position` (défaut : à la fin), `composant` (objet à une clé) |
-| `retirerComposant` | `module`, `ecran`, `composant` (pointeur JSON, ex. `/content/1/card/content/0`) |
-| `deplacerComposant` | `module`, `ecran`, `composant`, `parent`, `slot`, `position` (rang dans la liste de destination, le composant une fois retiré) |
-| `modifierComposant` | `module`, `ecran`, `composant`, `changements` (`null` retire un attribut ; les enfants se modifient un par un), `type` (nouveau type) |
+| `ajouterComposant` | `module`, `ecran`, `parent` (pointeur JSON du composant parent dans l'écran ; vide = racine), `slot` (emplacement nommé du parent), `position` (défaut : à la fin), `composant` (objet à une clé), `parentAttendu` |
+| `retirerComposant` | `module`, `ecran`, `composant` (pointeur JSON, ex. `/content/1/card/content/0`), `attendu` |
+| `deplacerComposant` | `module`, `ecran`, `composant`, `parent`, `slot`, `position` (rang dans la liste de destination, le composant une fois retiré), `attendu`, `parentAttendu` |
+| `modifierComposant` | `module`, `ecran`, `composant`, `changements` (`null` retire un attribut ; les enfants se modifient un par un), `type` (nouveau type), `attendu` |
 | `ajouterWorkflow` | `module`, `fonctionnalite`, `entite`, `attributEtat` (énumération), `initial`, `label`, `final`, `modifiables`, `fichier` (`workflow.json`) |
 | `ajouterEtat` | `module`, `fonctionnalite`, `code`, `label`, `final`, `modifiable` — ajoute la valeur à l'énumération de l'attribut d'état |
 | `ajouterTransition` | `module`, `fonctionnalite`, `transition` (forme du workflow), `position` — états connus exigés |
@@ -84,9 +88,41 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `definirSimulation` | `module`, `service` (élément de type `service`), `operation` (operationId), `reponse` (`{ status, body? }`, `{ timeout: true }` ou une liste) — simulation par défaut du jeu d'essai (`trial.json`, `services`) |
 | `migrerElements` | `module`, `type` — migre les éléments périmés d'un type vers sa version courante (voir « Opérations des types et migrations ») |
 | `<type>.<opération>` | `module`, `element`, `fonctionnalite` (opération qui crée) et les paramètres de l'opération — opérations apportées par les types du catalogue (`job.planifier`, `job.modifierPlanification`, `service.declarerService`, `service.importerContrat`, `service.choisirOperations`) |
+| `modifierEntite` | `module`, `entite`, `changements` : seules `label` (fusionné : `{ singular, plural }`), `description`, `display`, `referenceList` et `behaviors` (`audit`, `softDelete`, `optimisticLock`, `history` ; `null` rend le défaut) ; `null` retire. Toute autre propriété est refusée (`propriete-reservee`) avec le geste qui convient : `behaviors.dataScope` par `cloisonnerEntite`, `key` par l'assistant, attributs, relations et contraintes par leurs opérations |
+| `modifierRelation` | `module`, `entite`, `relation`, `changements` (fusion, `null` retire) |
+| `ajouterContrainte` | `module`, `entite`, `contrainte` (forme de `constraints`, contrôlée par le schéma du domaine), `position` |
+| `modifierContrainte` | `module`, `entite`, `position`, `attendue` (la contrainte lue à cette position), `changements` — la contrainte fusionnée est recontrôlée |
+| `retirerContrainte` | `module`, `entite`, `position`, `attendue` — `constraints` vide disparaît |
+| `modifierEnumeration` | `module`, `enumeration`, `changements` (`label`, `description`) — une liste en forme courte est réécrite en forme longue, chaque valeur prenant son code pour libellé |
+| `modifierValeurEnumeration` | `module`, `enumeration`, `code`, `label` — le code ne change pas (chantier 8) |
+| `supprimerEnumeration` | `module`, `enumeration` — refusée tant qu'un attribut (donc un cycle de vie) ou un paramètre s'en sert |
+| `modifierCycle` | `module`, `fonctionnalite`, `changements` (`label`, `description`, `initial`, état connu) |
+| `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates`) |
+| `supprimerTransition` | `module`, `fonctionnalite`, `transition` — les boutons et scénarios qui la citent deviennent des anomalies introduites |
+| `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation`, `allowSelfApproval`) |
+| `modifierEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (libellé attendu de l'étape à cette position), `changements` (`label`, `approver`, `when`, `timeout`, `onTimeout`, `escalateTo`) |
+| `retirerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` — refusée pour la dernière étape |
+| `deplacerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle`, `nouvellePosition` |
+| `supprimerCircuit` | `module`, `fonctionnalite`, `circuit` — refusée tant qu'une transition le cite (`approval`) ; `approvals` vide disparaît |
+| `modifierRole` | `module`, `role`, `changements` (`label`, `description`) — accès, droits, paramètres, portée et condition ont leurs opérations |
+| `supprimerRole` | `module`, `role` — les références deviennent des anomalies introduites |
+| `modifierRoleApplication` | `role`, `changements` (`label`, `description`), `inclure` et `retirer` (`module:rôle`) |
+| `supprimerRoleApplication` | `role` — les personas qui le portent deviennent des erreurs `role-applicatif-inconnu` |
+| `modifierFonctionnalite` | `module`, `fonctionnalite`, `changements` (`label`, `description`) |
+| `supprimerEcran` | `module`, `ecran` — retire le fichier ; liens, entrées de menu et boutons qui le citent deviennent des anomalies introduites |
+| `supprimerRegle` | `module`, `regle` — un `rules.json` vide est retiré |
+| `modifierVersionCatalogue` | `dependance` (module du catalogue déclaré), `version` — écrite dans `modules.catalog` d'`app.json` et dans le `dependsOn` de chaque module local qui porte une version pour ce module (le journal garde `modules`) |
+| `ajouterExigence` | `identifiant` (`E12`), `texte`, `note`, `position` — crée `requirements.json` au besoin |
+| `modifierExigence` | `identifiant`, `changements` (`text`, `note`) |
+| `lierExigence`, `delierExigence` | `identifiant`, `element` (`module:sorte.nom`, `realizedBy`) ou `scenario` (`module:id`, `verifiedBy`) |
+| `ajouterHypothese` | `identifiant` (`H4`), `texte`, `origine` (`analyst` par défaut, `assistant`) — toujours « à confirmer » |
 | `confirmerHypothese` | `identifiant` (`H1`) — passe l'hypothèse de `requirements.json` à `confirmed` ; refusée si elle l'est déjà |
 | `rejeterHypothese` | `identifiant`, `motif` (facultatif) — passe l'hypothèse au statut `rejected` et garde le motif dans `rejectionReason` (l'hypothèse reste dans le besoin, pour mémoire) ; refusée pour une hypothèse confirmée ou déjà rejetée. `confirmerHypothese` accepte une hypothèse rejetée (l'analyste revient sur sa décision). Ces deux opérations sont réservées à l'analyste (page « Besoin » du studio) : l'assistant ne peut pas les proposer |
 | `ajouter`, `remplacer`, `supprimer` | `fichier`, `chemin` (pointeur JSON ; `-` = fin d'une liste), `valeur` — pour les rares cas sans opération typée. L'assistant ne peut pas s'en servir sur un fichier de scénarios (il ne voit pas les scénarios tenus à l'écart). `ajouter` et `remplacer` n'écrivent pas `elementTypes` d'un `module.json` (chemin sous `/elementTypes`, ou fichier entier dont les types changent) : ils désignent du code exécuté par l'outillage, réservé aux modules du catalogue. Les trois n'écrivent pas `activations` d'`app.json` et n'ajoutent pas à `modules.catalog` un module porteur d'un bloc `activation` (voir « Capacités ») |
+
+Les 29 opérations de `modifierEntite` à `ajouterHypothese` forment la liste fermée de l'édition directe ([`conception-edition-directe.md`](conception-edition-directe.md), section 8, depuis l'étape 4 du chantier 13) : une par saisie du studio, et offertes aussi à l'assistant. Une opération `modifier…` à liste fermée refuse toute autre propriété (`propriete-reservee`, avec le geste qui convient) et un `changements` vide (`parametres-invalides`).
+
+**Désignation gardée** (décision 14) : un élément désigné par sa position porte aussi ce qu'on s'attend à y trouver, la contrainte (`attendue`), le libellé de l'étape (`libelle`) ou le composant (`attendu`, `parentAttendu` pour le conteneur). Si l'élément n'y est plus ou a changé depuis la lecture, l'opération est refusée (`position-perimee`) au lieu de viser à côté. Un composant se compare par son type et ses propriétés propres, ses enfants exceptés : un champ ajouté dans une carte ne périme pas la carte. Le composant attendu est facultatif pour l'assistant ; une surface du studio l'envoie toujours.
 
 Une opération générique ne vise qu'un fichier `.json` du projet : chemin relatif, sans `..` ni dossier caché (`cheminDeProjetValide`, `src/espace.js`, vérifié aussi par `ecrireEspace`). L'espace ignore les dossiers cachés (`.defar/`, `.git`).
 
@@ -114,6 +150,19 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `supprimerParametre` | `parametre-inconnu`, `parametre-encore-lu` (le message nomme chaque lieu de lecture) |
 | `cloisonnerEntite` | `parametres-invalides` (chemin mal formé), `entite-inconnue`, `cloisonnement-chemin-invalide` (premier segment qui n'est pas une relation de l'entité, ou relation vers plusieurs), `capacite-non-activee` |
 | `definirPortee`, `conditionnerRole` | `parametres-invalides` (portée hors des quatre formes, code de niveau qui n'est pas en majuscules, clé de structure vide, `includeDescendants` non booléen), `capacite-non-activee` |
+| `modifierEntite` | `entite-inconnue`, `propriete-reservee`, `parametres-invalides` |
+| `modifierRelation` | `relation-inconnue` |
+| `ajouterContrainte`, `modifierContrainte`, `retirerContrainte` | `contrainte-invalide`, `position-perimee`, `parametres-invalides` (position qui n'est pas un entier positif) |
+| `modifierEnumeration`, `modifierValeurEnumeration`, `supprimerEnumeration` | `enumeration-inconnue`, `valeur-inconnue`, `enumeration-utilisee` (le message nomme chaque attribut et paramètre), `propriete-reservee` |
+| `modifierCycle`, `modifierEtat`, `supprimerTransition` | `cycle-inconnu`, `etat-inconnu`, `transition-inconnue`, `propriete-reservee`, `parametres-invalides` |
+| `modifierCircuit`, `supprimerCircuit` | `circuit-inconnu`, `circuit-utilise`, `propriete-reservee` |
+| `modifierEtapeApprobation`, `retirerEtapeApprobation`, `deplacerEtapeApprobation` | `circuit-inconnu`, `position-perimee`, `derniere-etape` (« retirez le circuit de la transition qui le cite (…), puis supprimez le circuit »), `position-invalide` |
+| `modifierRole`, `supprimerRole` | `role-inconnu`, `propriete-reservee` |
+| `modifierRoleApplication`, `supprimerRoleApplication` | `role-applicatif-inconnu`, `role-inconnu` (rôle de module à inclure), `role-non-inclus` |
+| `modifierFonctionnalite`, `supprimerEcran`, `supprimerRegle` | `fonctionnalite-inconnue`, `ecran-inconnu`, `regle-inconnue`, `propriete-reservee` |
+| `modifierVersionCatalogue` | `module-inconnu` (absent de `modules.catalog`), `version-obligatoire`, `version-non-satisfaite`, `parametres-invalides` (version inchangée) |
+| `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` | `identifiant-pris`, `exigence-inconnue`, `reference-inconnue`, `deja-lie`, `lien-inconnu`, `parametres-invalides` |
+| `ajouterComposant`, `retirerComposant`, `deplacerComposant`, `modifierComposant` | `ecran-inconnu`, `position-perimee` (composant ou conteneur attendu) |
 | `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
 
 ## Capacités
@@ -258,11 +307,12 @@ Corrigé le 5 décembre 2026 : les `uses` d'une dépendance (`dependsOn`) cherch
 - **Éléments qui citent** (`elementDuLieu(espace, fichier, chemin)`, aussi utilisé pour mener d'une anomalie à son élément) : entité, rôle, rôle applicatif, paramètre, écran, règle, cycle de vie, automatisme, abonnement, scénario, jeu d'essai, besoin, dépendances de `module.json`. Le menu de `app.json` n'est pas indexé.
 - **Second saut** : un écran qui cite une règle (`when` d'un composant, `filter` d'un tableau) est rapporté aussi aux membres, rôles, paramètres et entité que cite l'expression de la règle, avec la règle passée (`via`).
 - **Tenus à l'écart** : un scénario `holdout` n'est jamais lu, pour qu'il ne fuie ni vers le studio ni vers l'IA.
+- **Mise à jour après une écriture** (chantier 13, décision 16) : `indexDesUtilisations(espace, { precedent, changes })` reprend telles quelles les utilisations des fichiers que l'écriture n'a pas touchés, si le contexte qu'elles lisent hors de leur fichier n'a pas changé (ce qui mène d'une entité à une autre : cibles des relations et attributs de type `reference` ; paramètres des règles ; règles locales ; écrans par identifiant ; cycles de vie, leur entité et leurs transitions ; noms des lignes de données) et qu'aucun descripteur de module ni `app.json` n'est écrit ; sinon tout est relu. Le studio s'en sert après chaque saisie (l'index de l'état d'avant et les fichiers écrits) : de 80 à 110 ms (calcul entier) à une dizaine de millisecondes pour un libellé sur `guichet-epreuve`. Le résultat est celui d'un calcul entier (`tests/utilisations-mise-a-jour.test.js`).
 - **Usages** : « Utilisé par » de la fiche d'un élément dans le studio et dans l'outil `element_lire` de l'assistant ; écrans touchés indirectement d'une proposition ou d'un brouillon, groupés par cause (`ecransTouchesParCause`, `src/studio/touches.js`) ; le chantier 13 s'en servira pour confirmer une suppression ou un renommage.
 
 Sur `guichet-epreuve`, `rh-socle:Agent` est cité par 33 écrans, 210 boutons de transition et 157 liens vers un écran sont rattachés, plus les 36 entrées de menu des fonctionnalités. Tests : `tests/studio-fiches.test.js` (un cas par genre, les trois genres de l'index, le second saut, les boutons rattachés des six projets, les scénarios tenus à l'écart jamais lus).
 
-**Empreintes** (`src/empreintes.js`) : `empreintesFichiers(espace)` et `fichiersChanges(avant, apres)` par fichier, `empreinteElement(espace, element)` sur le seul contenu d'un élément (inchangée quand un autre fichier change), `empreinteDossier` et `empreinteImplementations` pour le catalogue et les parties à implémenter. Le studio les sert ; la péremption d'une proposition reste globale (`empreinteEspace`) jusqu'au chantier 13.
+**Empreintes** (`src/empreintes.js`) : `empreintesFichiers(espace)` et `fichiersChanges(avant, apres)` par fichier, `empreinteElement(espace, element)` sur le seul contenu d'un élément (inchangée quand un autre fichier change), `empreinteDossier` et `empreinteImplementations` pour le catalogue et les parties à implémenter. Le studio les sert ; la péremption d'une proposition se juge par les fichiers qu'elle écrit, depuis l'étape 3 du chantier 13 ([`conception-edition-directe.md`](conception-edition-directe.md), section 12) : empreintes enregistrées à la préparation, comparées à l'état présent ; `empreinteEspace` ne sert plus qu'à vérifier qu'une proposition rejouée donne le même résultat.
 
 ## Comparaison et résumés
 
@@ -297,7 +347,7 @@ Primitives d'exécution (`src/phrases-primitives.js`) :
 - une simulation du jeu d'essai : « En essai, le service « conges:sirh » répond à « declarerAbsence » : statut 201. » ; un événement sans entité : « …, sans entité. » ;
 - une migration tracée : un seul changement (ci-dessus), `technique` « fichier : $schema v1 → v2 ».
 
-Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles (accès, droits : « lecture et écriture (création et modification, sans suppression), sauf Capacité : lecture »), jeux de données (« Ajout des données d'essai « soldes » sur « Solde de congé », 5 lignes. », une ligne ajoutée, retirée ou modifiée, données d'essai et de référence distinguées), jeu d'essai (horloge, personas, données propres par entité), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Deux écrans de même titre dans un module sont distingués par leur identifiant (« « Salles » (salle-archives) »). Un fichier créé vide (domaine et rôles d'un nouveau module) est une création (« fichier créé, encore vide »). Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. »).
+Comparaison dédiée : domaine (entités, attributs, relations, listes ; comportements un par un, « suppression logique : oui → non », « historique des versions : non (par défaut) → oui » ; contraintes une par une, « contrainte « Fin » après « Début » ajoutée », « contrainte « Commentaire » obligatoire si « Statut » est « Rejetée » retirée » ; une liste en forme courte prend ses codes pour libellés), rôles (accès, droits : « lecture et écriture (création et modification, sans suppression), sauf Capacité : lecture »), jeux de données (« Ajout des données d'essai « soldes » sur « Solde de congé », 5 lignes. », une ligne ajoutée, retirée ou modifiée, données d'essai et de référence distinguées), jeu d'essai (horloge, personas, données propres par entité), règles, événements, abonnements, notifications, scénarios, fonctionnalités (menus, API), écrans (un changement par composant ajouté, retiré ou modifié, situé par le composant englobant qui porte un titre ; les listes sont alignées, de sorte qu'une insertion au milieu ne se lit pas comme une cascade de modifications ; un composant n'est apparié à sa nouvelle version que par son identité (attribut relié, transition, opération, libellé), jamais un champ avec un champ relié à un autre attribut ; un composant retiré ici et ajouté tel quel ailleurs est « déplacé » ; un composant retiré ou ajouté nomme son contenu ; un composant modifié est nommé par son ancien libellé), workflows (un changement par fait : champ exigé, rôle, état de départ ou d'arrivée, condition, circuit, actions de fin, ordre des transitions, étapes des circuits, renommage d'une étape). Une liste de valeurs simples (colonnes, rôles, états) se résume par ce qui entre et ce qui sort ; deux valeurs différentes au libellé identique ne s'affichent pas « X → X ». Deux écrans de même titre dans un module sont distingués par leur identifiant (« « Salles » (salle-archives) »). Un fichier créé vide (domaine et rôles d'un nouveau module) est une création (« fichier créé, encore vide »). Un fichier modifié dont aucun comparateur ne sait rien dire donne quand même un changement (« modification de forme (ordre ou écriture), voir le détail technique »). Les autres fichiers (manifeste, descripteur de module, éléments d'autres types, jeux de données) sont résumés propriété par propriété (« Modification du manifeste du projet : description « … » ajoutée. ») ; le manifeste dit à part ses rôles applicatifs (« rôle applicatif « Direction » modifié (libellé : « Directeur » → « Direction », inclut désormais « lecteur (rh-socle) ») ») et la version d'un module du catalogue (« version du module du catalogue « rh-socle » : « ^1.4 » → « ^1.5 » »), et un descripteur de module la version d'une dépendance (« version de la dépendance « rh-socle » : … »), « modules modifiés » et « dépendances modifiées » ne se disant que s'il reste autre chose. Le besoin nomme les éléments liés à une exigence ou déliés (« Exigence E1 modifiée (réalisée désormais par l'entité « Demande de congé » (conges)). ») ; les scénarios restent anonymes (« scénarios qui la vérifient »), un scénario tenu à l'écart ne devant pas se lire dans un résumé.
 
 ## Lieux lisibles
 
@@ -305,13 +355,29 @@ Comparaison dédiée : domaine (entités, attributs, relations, listes), rôles 
 
 Usages : `avecLieux` (`src/anomalies.js`) ajoute un champ `lieu` aux anomalies introduites et corrigées d'une proposition et à celles du tableau de bord du studio ; `formaterAnomalies(anomalies, { lire })` (console, `npm run valider`) affiche le lieu et le message, puis le fichier, le pointeur et le code.
 
+## Saisies directes
+
+Une saisie de l'analyste dans le studio (chantier 13, étape 5, [`conception-edition-directe.md`](conception-edition-directe.md), section 5) est une seule opération typée de cette bibliothèque, appliquée par `appliquerOperations` et validée comme une proposition, mais écrite sans proposition : `session.saisir` de `src/assistant/outils.js`, servie par `POST /api/saisies` (`docs/studio.md`). Les opérations génériques (`ajouter`, `remplacer`, `supprimer` par pointeur) et les décisions sur une hypothèse n'y sont pas admises (`operation-generique`, `decision-hypothese`). La saisie est gardée par l'empreinte de l'élément de sa fiche (`empreinteElement`, `src/empreintes.js`) : si l'élément a changé depuis, rien n'est écrit (`element-change`, `element-introuvable`). Pour un membre, la fiche et donc l'empreinte gardée et rendue sont celles de son entité (`elementDeLaFiche`). L'opération doit porter sur l'élément gardé (`operationDansElement`, tiré de `cibleDe`) : même module, puis même entité (une liste ou une règle créée depuis un champ s'y admettent), même énumération, même fonctionnalité (cycle, transition, automatisme, écran), même écran, rôle, paramètre ou règle ; le besoin n'admet que les exigences et hypothèses, un rôle applicatif que les opérations du manifeste sur lui, la fiche d'un module tout son module et la version d'un module du catalogue ; sinon refus `operation-hors-element` (une confirmation à blanc admet aussi l'élément visé `cible`). Une saisie ne porte aucune précision que le schéma de son opération ne connaît pas (`parametres-invalides`, avec `champ`). Un refus d'opération est dit dans ses mots, jamais dans ceux du schéma : une contrainte mal formée (`contrainte-invalide`) dit ce qu'il faut préciser (« la contrainte « après » n'est pas complète : précisez la valeur ou le champ de comparaison ») et nomme la précision en cause (`champ` de l'`ErreurEdition`, rendu par la route).
+
+Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément (« Modifications de « Salle » »), dans une étape « Saisies directes » de source `analyste` : la première saisie la crée, chaque saisie suivante la complète (ses `changements` sont alors ceux de l'étape entière), et toute autre écriture la clôt (acceptation d'une proposition, import de wf, demande de revue, retour à une étape, écriture d'un autre processus constatée par l'empreinte de la copie). Le journal des saisies (`src/assistant/saisies.js`) tient une ligne par saisie dans `.defar/brouillon/saisies.json` (`defar-saisies/1` : numéro, date, étape, élément, opération, résumés, empreintes d'avant et d'après de chaque fichier touché, statut, rangs du dernier changement et de la dernière activation, tirés du compteur `rang` du journal, qui servent au journal transmis à l'assistant : [`assistant.md`](assistant.md), « Saisies directes de l'analyste »), et les contenus d'avant et d'après dans `.defar/brouillon/saisies/<n>.json` ; il est archivé avec le brouillon (`.defar/brouillons/<id>.saisies.json`). Annuler et refaire (`defaireOuRefaire`) réécrivent ces contenus dans l'étape en cours, saisie par saisie, si c'est encore la saisie que montre le bouton (son `numero` ; refus `pile-changee` avec la pile à jour sinon) et si chaque fichier a encore l'empreinte attendue (refus `saisie-depassee` sinon, `saisie-absente` quand il n'y a rien à annuler ou à refaire) ; une nouvelle saisie vide la pile de refaire, et un retour à une étape marque « annulées » les saisies des étapes qu'il retire.
+
 ## Limites et suites
 
 - Renommage limité aux entités, membres, rôles, règles et paramètres applicatifs ; à venir : transitions, écrans, fonctionnalités, événements, énumérations, modèles de notification, personas, rôles applicatifs. L'index « où est utilisé » lit déjà les transitions, les écrans et les fonctionnalités, sans les renommer.
 - Les fichiers des parties à implémenter (`<module>/implementations/<cible>/rules.capaciteMax.js`…) ne sont pas dans l'espace (seuls les fichiers JSON le sont) : un renommage met à jour leur clé dans `provenance.json`, mais ni le nom du fichier ni son contenu. Il faut les renommer à part.
-- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`), paramètres applicatifs et cloisonnement (entité, portée et condition d'un rôle) ; restent génériques : contraintes d'entité, changement de la version d'une dépendance, suppression d'un écran, d'une règle, d'un scénario, d'un abonnement ou d'un élément typé. Les types sans `resumer` sont résumés propriété par propriété.
+- Opérations typées pour les écrans, workflows, règles, scénarios, données, personas, droits, notifications, menus, authentification, événements, abonnements, API d'une fonctionnalité, simulations et éléments des types qui apportent leurs opérations (`job`, `service`), paramètres applicatifs et cloisonnement (entité, portée et condition d'un rôle), et la liste fermée de l'édition directe (entités, relations, contraintes, listes, cycles, circuits, rôles, rôles applicatifs, fonctionnalités, suppression d'un écran ou d'une règle, version d'un module du catalogue, exigences et hypothèses). Restent génériques, ou passent par l'assistant ([`conception-edition-directe.md`](conception-edition-directe.md), section 8) :
+  - domaine : retirer une valeur d'énumération ou un état de cycle de vie (les codes vont au chantier 8) ; changer la clé métier `key` ; réordonner les valeurs d'une énumération ;
+  - cycles et circuits : supprimer un cycle de vie ; réordonner les transitions ;
+  - fonctionnalités et menus : supprimer une fonctionnalité ; modifier, supprimer ou réordonner une entrée ou un groupe de menu ;
+  - modules et projet : supprimer un module ; retirer une dépendance ou un export ; modifier le libellé d'un module ou de l'application ;
+  - besoin : supprimer une exigence ; modifier l'énoncé `statement` ; modifier ou supprimer une hypothèse ; lier une hypothèse ;
+  - éléments typés : supprimer un `job` ou un `service` ;
+  - événements et intégration : modifier ou supprimer un événement, un abonnement, une notification, une API ou une simulation ;
+  - jeu d'essai et scénarios : supprimer un persona ; modifier ou supprimer un scénario ou une ligne de données.
+
+  Les types sans `resumer` sont résumés propriété par propriété.
 - La clé de structure d'un `for` est une donnée et ne suit aucun renommage ; les codes de niveau d'une portée sont des codes d'énumération du catalogue, que l'outillage ne renomme pas (chantier 8).
 - Pas de renommage des événements, des services ni des éléments typés (nom de fichier) : il touche l'état persistant d'un minuteur et les variables d'un service (section 14.2 de [`conception-primitives.md`](conception-primitives.md)).
-- Les résumés ne disent pas encore si un changement sort du périmètre d'une demande ni s'il a été ajouté par hypothèse : il faudra comparer les changements au périmètre annoncé par l'assistant.
+- Les résumés eux-mêmes ne disent pas si un changement sort du périmètre d'une demande, s'il a été ajouté par hypothèse ou s'il supprime : c'est la proposition de l'assistant qui le signale, ligne à ligne (`preparerProposition`, signalements « hors périmètre », « ajouté par hypothèse » et « suppression », [`assistant.md`](assistant.md)).
 - La validation des éléments d'un type fourni par un module local reste lue sur le disque pour son validateur JavaScript.
 - La mise en forme manuelle des fichiers réécrits est perdue.

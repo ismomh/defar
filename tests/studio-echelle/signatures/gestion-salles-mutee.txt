@@ -386,7 +386,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente ce93ee10cffb77df (130 éléments)
+== propositions-en-attente b15ff2e812870410 (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -509,7 +509,7 @@ body [class="studio-app"]
             td
              a [class="wf-row-link" href="#/propositions/p1"] « p1 »
             td « Ajouter une note à « Type de salle » »
-            td « studio »
+            td « Saisie dans le studio »
             td « JJ/MM/AAAA HH:MM »
             td
              wf-badge
