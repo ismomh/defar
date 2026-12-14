@@ -426,16 +426,30 @@ test('navigateur : droits sur guichet-epreuve (matrice, rôle, accès à un obje
       await page.locator('[data-cle-champ="parametre-nouveau:acces:nom"] input').fill('plafondBadges');
       await page.locator('[data-cle-champ="parametre-nouveau:acces:label"] input').fill('Plafond de badges');
       await page.locator('[data-cle-champ="parametre-nouveau:acces:defaut"] input').fill('10');
+      // Un nombre entier demande ses bornes dès la création (relecture de l'étape 9, remarque 4) : sans elles, rien ne
+      // part ; un type sans bornes (oui ou non) les retire, et les champs remplis sont gardés.
+      await page.locator('[data-formulaire="parametre-nouveau:acces"] wf-button[data-action="formulaire-enregistrer"]').click();
+      await page.locator('[data-cle-champ="parametre-nouveau:acces:min"][error]').waitFor();
+      await page.locator('[data-cle-champ="parametre-nouveau:acces:type"] select').selectOption({ label: 'Oui ou non' });
+      await page.waitForFunction(() => !document.querySelector('[data-cle-champ="parametre-nouveau:acces:min"]'));
+      assert.equal(await page.locator('[data-cle-champ="parametre-nouveau:acces:label"] input').inputValue(), 'Plafond de badges');
+      await page.locator('[data-cle-champ="parametre-nouveau:acces:type"] select').selectOption({ label: 'Nombre entier' });
+      await page.locator('[data-cle-champ="parametre-nouveau:acces:min"] input').fill('1');
+      await page.locator('[data-cle-champ="parametre-nouveau:acces:max"] input').fill('50');
       await page.locator('[data-formulaire="parametre-nouveau:acces"] wf-button[data-action="formulaire-enregistrer"]').click();
       await page.waitForFunction(() => location.hash.endsWith('/parametres/acces/plafondBadges'));
       await page.locator('[data-proprietes-parametre]').waitFor();
       await calme(page);
       const parametres = () => lireJson(join(dossierBrouillon(dossier), 'modules/acces/settings.json')).settings;
-      assert.deepEqual(parametres().plafondBadges, { label: 'Plafond de badges', type: 'integer', default: 10 });
+      assert.deepEqual(parametres().plafondBadges, { label: 'Plafond de badges', type: 'integer', min: 1, max: 50, default: 10 });
+      // La ligne d'état suit la page vers la fiche créée, sans erreur ; le type est dit en français.
+      assert.match(await page.locator('[data-statut-saisie]').first().textContent(), /^Enregistré dans le brouillon : /);
+      assert.equal(await page.locator('[data-statut-saisie].est-avertissement').count(), 0);
+      assert.match(await page.locator('[data-modele-parametre] .studio-definitions').textContent(), /TypeNombre entier/);
       const max = page.locator('[data-cle-champ="parametre:acces:plafondBadges:max"] input');
-      await max.fill('50');
+      await max.fill('60');
       assert.equal(await saisie(page, () => max.press('Tab')), 200);
-      assert.equal(parametres().plafondBadges.max, 50);
+      assert.equal(parametres().plafondBadges.max, 60);
       assert.equal(await saisie(page, () => page.locator('[data-cle-champ="parametre:acces:plafondBadges:role:valideur"] input').check()), 200);
       assert.equal(roles().valideur.settings.plafondBadges, 'write');
       await page.locator('[data-modele-parametre] [data-menu-actions] summary').click();

@@ -1,4 +1,4 @@
-== accueil 036d578abfef05aa (247 éléments)
+== accueil a1d3676cd9af87f9 (252 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -67,6 +67,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -246,7 +251,7 @@ body [class="studio-app"]
              td « 2 usages »
        p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
  noscript
-== besoin f5f39ec057c42e57 (617 éléments)
+== besoin e9a851398aed1e95 (622 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -317,6 +322,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -864,7 +874,7 @@ body [class="studio-app"]
                    span
           p [class="studio-petit"]
  noscript
-== anomalies c0beef74aff5ff59 (128 éléments)
+== anomalies 329b59a132105090 (133 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -936,6 +946,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -993,7 +1008,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets b7670b142af4a592 (177 éléments)
+== objets c2358de8daee8d37 (183 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1065,6 +1080,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -1119,8 +1139,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Fournitures » »
           p [class="studio-petit"] « fournitures · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur. »
-        p [data-comptes-module=""] « · 2 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/fournitures"] « 1 objet géré »
+         a [href="#/modele/regles/fournitures"] « 2 fonctionnalités »
          a [href="#/modele/cycles/fournitures"] « 1 cycle de vie »
          a [href="#/modele/ecrans/fournitures"] « 4 écrans »
          a [href="#/modele/droits/fournitures"] « 2 rôles »
@@ -1171,7 +1192,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 5d8411d520d631f2 (145 éléments)
+== cycles eb4fdb729e35a16e (157 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1243,6 +1264,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -1297,8 +1323,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Fournitures » »
           p [class="studio-petit"] « fournitures · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur. »
-        p [data-comptes-module=""] « · 2 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/fournitures"] « 1 objet géré »
+         a [href="#/modele/regles/fournitures"] « 2 fonctionnalités »
          a [href="#/modele/cycles/fournitures"] « 1 cycle de vie »
          a [href="#/modele/ecrans/fournitures"] « 4 écrans »
          a [href="#/modele/droits/fournitures"] « 2 rôles »
@@ -1312,12 +1339,18 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        div [class="studio-actions" data-creer-cycle=""]
+         wf-button [href="#/modele/regles/fournitures"]
+          a [class="wf-btn" href="#/modele/regles/fournitures"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un cycle de vie »
+         span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 8c56b254dd199bcb (155 éléments)
+== ecrans 72f907bdb530b56d (161 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1389,6 +1422,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -1450,8 +1488,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Fournitures » »
           p [class="studio-petit"] « fournitures · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur. »
-        p [data-comptes-module=""] « · 2 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/fournitures"] « 1 objet géré »
+         a [href="#/modele/regles/fournitures"] « 2 fonctionnalités »
          a [href="#/modele/cycles/fournitures"] « 1 cycle de vie »
          a [href="#/modele/ecrans/fournitures"] « 4 écrans »
          a [href="#/modele/droits/fournitures"] « 2 rôles »
@@ -1473,7 +1512,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 084ef0d9e2f0ec34 (186 éléments)
+== droits 93207308a55f06d8 (191 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1544,6 +1583,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1660,7 +1704,7 @@ body [class="studio-app"]
            p [class="studio-petit"] « : rôles de module, portée, paramètres et accès aux objets. »
             a [href="#/modele/droits/fournitures"] « Matrice du module Fournitures »
  noscript
-== automatismes bc95c20bbd53ff5c (160 éléments)
+== automatismes 2a8c09aa65126a39 (166 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1732,6 +1776,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-current="page" aria-label="Automatismes (3)" class="wf-sidebar-link is-active" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -1792,8 +1841,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Fournitures » »
           p [class="studio-petit"] « fournitures · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur. »
-        p [data-comptes-module=""] « · 2 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/fournitures"] « 1 objet géré »
+         a [href="#/modele/regles/fournitures"] « 2 fonctionnalités »
          a [href="#/modele/cycles/fournitures"] « 1 cycle de vie »
          a [href="#/modele/ecrans/fournitures"] « 4 écrans »
          a [href="#/modele/droits/fournitures"] « 2 rôles »
@@ -1821,7 +1871,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 28508da48b878f28 (132 éléments)
+== parametres 4788149d14539a8a (138 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1893,6 +1943,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-current="page" aria-label="Paramètres (0)" class="wf-sidebar-link is-active" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -1927,7 +1982,7 @@ body [class="studio-app"]
           span [class="wf-empty-icon"]
            svg [aria-hidden="true" class="wf-ico"]
           strong [class="wf-empty-title"] « Aucun paramètre »
-          div [class="wf-empty-text"] « Le modèle ne déclare aucun paramètre applicatif. »
+          div [class="wf-empty-text"] « Le modèle ne déclare aucun paramètre applicatif : « Ajouter un paramètre », sur la fiche du module, crée le premier. »
       section [aria-label="Fiche du paramètre" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
        div [data-resume-module="fournitures"]
         div [class="studio-detail-modele-tete"]
@@ -1935,8 +1990,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Fournitures » »
           p [class="studio-petit"] « fournitures · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de fournitures des agents, commande au fournisseur, classement nocturne des brouillons périmés et rappel hebdomadaire de l'acheteur. »
-        p [data-comptes-module=""] « · 2 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/fournitures"] « 1 objet géré »
+         a [href="#/modele/regles/fournitures"] « 2 fonctionnalités »
          a [href="#/modele/cycles/fournitures"] « 1 cycle de vie »
          a [href="#/modele/ecrans/fournitures"] « 4 écrans »
          a [href="#/modele/droits/fournitures"] « 2 rôles »
@@ -1954,7 +2010,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures ae1b9660abb38902 (113 éléments)
+== structures bb430a26b20590d1 (118 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2026,6 +2082,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -2068,7 +2129,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant ee05247b16e06a61 (128 éléments)
+== assistant 1983f684282d2b52 (133 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2140,6 +2201,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -2197,7 +2263,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 85637e80a55863f3 (111 éléments)
+== propositions fec34d5fb4d9da10 (116 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2269,6 +2335,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -2309,7 +2380,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 5e7f894bb9790b9f (111 éléments)
+== brouillon 0d8f8d29c80a8df5 (116 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2381,6 +2452,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -2414,14 +2490,14 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucun brouillon ouvert »
-        div [class="wf-empty-text"] « Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
         div [class="wf-empty-actions"]
          wf-button [data-action="brouillon-ouvrir"]
           button [class="wf-btn"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 2b264eca94dd980b (167 éléments)
+== nouvelle a96161f4eb988c4a (172 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2494,6 +2570,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2589,7 +2670,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi ece989fbf1ed2f65 (332 éléments)
+== ecran-choisi 2e05be22be4a570b (337 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2662,6 +2743,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2922,7 +3008,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/fournitures/commander-fournitures"] « Commander les fournitures »
             span [class="studio-petit"] « par entrée de menu · Fournitures »
  noscript
-== propositions-en-attente 1ceb7ba1090ce76d (126 éléments)
+== propositions-en-attente 77de0e85f0fb713c (131 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2994,6 +3080,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
@@ -3049,7 +3140,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue be4e872a274044fd (187 éléments)
+== revue 10f92d9a93462279 (192 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3125,6 +3216,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3237,7 +3333,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert e78742a9b77bd6b1 (170 éléments)
+== brouillon-ouvert 0c62a372b97e2c54 (175 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3308,6 +3404,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3408,7 +3509,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 024747afd7cc8239 (196 éléments)
+== relecture-brouillon d7fcf3b974472ee1 (201 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3484,6 +3585,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Automatismes (3)" class="wf-sidebar-link" href="#/modele/automatismes"]
           svg [aria-hidden="true" class="wf-ico"]

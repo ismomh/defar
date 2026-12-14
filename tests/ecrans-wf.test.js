@@ -8,7 +8,8 @@ import { cp, mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { exporterEcrans, importerEcrans, entreeDeLookup, egauxJson, ErreurEcransWf, VOCABULAIRE, FICHIER_VOCABULAIRE } from '../src/ecrans-wf.js';
+import { exporterEcrans, importerEcrans, noterExport, lireTraceExport, entreeDeLookup, egauxJson, ErreurEcransWf, VOCABULAIRE, FICHIER_VOCABULAIRE } from '../src/ecrans-wf.js';
+import { empreinteElement } from '../src/empreintes.js';
 import { ATTRIBUTS_PLATEFORME, ATTRIBUTS_FIELD, validerProjet } from '../src/validateur.js';
 import { brouillonOuvert, dossierBrouillon } from '../src/assistant/brouillon.js';
 import { ouvrirSession } from '../src/assistant/outils.js';
@@ -238,3 +239,51 @@ test('avec wf : applications exportées valides (validateApp) et générées san
     await rm(sortie, { recursive: true, force: true });
   }
 });
+
+test('import après une retouche de l\'écran dans le studio depuis l\'export : refusé s\'il défairait la retouche ; un écran que wf n\'a pas touché est gardé (relecture de l\'étape 9)', () => surCopie(SALLES, async (dossier) => {
+  const PTR = '/content/1/columns/content/0/card/content/2';
+  const FICHIER = 'modules/reservations/features/gerer-salles/screens/salle-detail.json';
+  const lire = () => JSON.parse(readFileSync(join(dossierBrouillon(dossier), FICHIER), 'utf8'));
+  // 1. Export, noté dans .defar/ecrans-wf/ (comme le fait bin/ecrans-wf.js).
+  const exporte = await exporterEcrans({ dossier, catalogue: CATALOGUE });
+  noterExport(dossier, exporte.traces);
+  assert.ok(lireTraceExport(dossier, 'reservations').ecrans['salle-detail']);
+  const app = structuredClone(appDe(exporte, 'reservations'));
+  // 2. Saisie dans le studio sur un champ de l'écran (libellé).
+  const S = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const el = { sorte: 'ecran', module: 'reservations', fonctionnalite: 'gerer-salles', nom: 'salle-detail' };
+  const r = await S.saisir({ element: el, empreinteElement: empreinteElement(S.actualiser(), el), operation: { op: 'modifierComposant', module: 'reservations', ecran: 'salle-detail', composant: PTR, changements: { label: 'Nombre de places' } } });
+  assert.equal(r.ecrit, true);
+  // 3. Retouche dans wf du même écran, puis import du fichier exporté avant la saisie : refusé, rien n'est défait.
+  const s = ecranDe(app, 'salle-detail');
+  s.content[1].columns.content[1].card.title = 'Où se trouve la salle';
+  const etapes = brouillonOuvert(dossier).etapes.length;
+  await assert.rejects(importerEcrans({ dossier, catalogue: CATALOGUE, application: app, module: 'reservations' }), (e) => {
+    assert.ok(e instanceof ErreurEcransWf);
+    assert.match(e.message, /depuis l'export/);
+    assert.match(e.message, /réexportez/);
+    return true;
+  });
+  await assert.rejects(importerEcrans({ dossier, catalogue: CATALOGUE, application: app, module: 'reservations', ecrire: false }), /depuis l'export/);
+  assert.equal(lire().content[1].columns.content[0].card.content[2].field.label, 'Nombre de places');
+  assert.equal(brouillonOuvert(dossier).etapes.length, etapes);
+  // 4. wf n'a touché qu'un autre écran : l'écran retouché dans le studio est gardé tel quel.
+  const autre = structuredClone(appDe(exporte, 'reservations'));
+  ecranDe(autre, 'salle-list').title = 'Toutes les salles';
+  const ok = await importerEcrans({ dossier, catalogue: CATALOGUE, application: autre, module: 'reservations' });
+  assert.deepEqual(ok.importes, ['salle-list']);
+  assert.equal(lire().content[1].columns.content[0].card.content[2].field.label, 'Nombre de places');
+  // 5. Après réexport, la retouche dans wf s'importe, et un second import du même fichier poursuivi aussi.
+  const reexporte = await exporterEcrans({ dossier, catalogue: CATALOGUE });
+  noterExport(dossier, reexporte.traces);
+  const app2 = structuredClone(appDe(reexporte, 'reservations'));
+  ecranDe(app2, 'salle-detail').content[1].columns.content[1].card.title = 'Où se trouve la salle';
+  const imp = await importerEcrans({ dossier, catalogue: CATALOGUE, application: app2, module: 'reservations' });
+  assert.deepEqual(imp.importes, ['salle-detail']);
+  assert.equal(lire().content[1].columns.content[0].card.content[2].field.label, 'Nombre de places', 'la saisie est gardée');
+  assert.equal(lire().content[1].columns.content[1].card.title, 'Où se trouve la salle');
+  ecranDe(app2, 'salle-detail').title = 'Fiche de la salle';
+  const suite = await importerEcrans({ dossier, catalogue: CATALOGUE, application: app2, module: 'reservations' });
+  assert.deepEqual(suite.importes, ['salle-detail']);
+  assert.equal(lire().title, 'Fiche de la salle');
+}));

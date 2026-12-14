@@ -971,13 +971,21 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   }
   for (const e of evenements) {
     if (e.op === 'direct') { sortie(e.changement); continue; }
-    const [, genre] = nomComposant(typeNoeud(e.noeud));
-    const quoi = premiereMajuscule(decrireComposant(L, module, e.ecran, e.noeud, e.ancetres));
+    let [, genre] = nomComposant(typeNoeud(e.noeud));
+    let quoi = premiereMajuscule(decrireComposant(L, module, e.ecran, e.noeud, e.ancetres));
     if (deplaces.has(e)) {
       if (e.op === 'ajout') continue;
       const a = deplaces.get(e);
       const dansA = contexteComposant(L, module, avant, e.ancetres, 'dans');
       const dansB = contexteComposant(L, module, apres, a.ancetres, 'dans');
+      // Dans une même liste, l'opération dit quel composant a bougé (deux voisins échangés : l'alignement peut
+      // désigner l'autre).
+      const voulus = ctx.deplacements?.get(fichier) ?? [];
+      const voulu = dansA === dansB && voulus.length && !voulus.some((n) => egal(n, e.noeud)) ? voulus[0] : null;
+      if (voulu) {
+        [, genre] = nomComposant(typeNoeud(voulu));
+        quoi = premiereMajuscule(decrireComposant(L, module, e.ecran, voulu, e.ancetres));
+      }
       const deA = contexteComposant(L, module, avant, e.ancetres, 'de');
       const ou = dansA === dansB
         ? `au sein ${deA ? `${deA} ` : ''}de l'écran ${titre}`
@@ -1028,7 +1036,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
     },
     suppression: (id, t) => {
       const i = indiceDe(avant.transitions, id);
-      emettre({ nature: 'suppression', chemin: pointeur('transitions', i), resume: `Suppression de la transition ${guillemets(t.label ?? id)} du workflow ${libelleWf}.`, technique: [`${pointeur('transitions', i)} retiré`] });
+      emettre({ nature: 'suppression', chemin: pointeur('transitions', i), resume: `Suppression de la transition ${guillemets(t.label ?? id)} du cycle de vie ${libelleWf}.`, technique: [`${pointeur('transitions', i)} retiré`] });
     },
     modification: (id, a, b) => {
       const i = indiceDe(apres.transitions, id);
@@ -1077,7 +1085,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
   const [ia, ib] = [ids(avant.transitions), ids(apres.transitions)];
   if (!egal(ia, ib) && ia.length === ib.length && ia.every((x) => ib.includes(x))) {
     const libelleT = (id) => (apres.transitions ?? []).find((t) => t.id === id)?.label ?? id;
-    emettre({ nature: 'modification', chemin: '/transitions', resume: `Workflow ${libelleWf} : ordre des transitions modifié (${enumerer(ib.map(libelleT))}).` });
+    emettre({ nature: 'modification', chemin: '/transitions', resume: `Cycle de vie ${libelleWf} : ordre des transitions modifié (${enumerer(ib.map(libelleT))}).` });
   }
 
   // Circuits d'approbation, par nom ; leurs étapes, par libellé.
@@ -1142,7 +1150,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
   };
   const proprietes = phrasesProprietes(PROPRIETES_WORKFLOW, avant, apres, { ignorer: ['transitions', 'approvals', 'type'], lisible });
   if (proprietes.length) {
-    emettre({ nature: 'modification', chemin: '', resume: `Workflow ${libelleWf} : ${proprietes.join(' ; ')}.`,
+    emettre({ nature: 'modification', chemin: '', resume: `Cycle de vie ${libelleWf} : ${proprietes.join(' ; ')}.`,
       technique: technique({ ...avant, transitions: undefined, approvals: undefined }, { ...apres, transitions: undefined, approvals: undefined }) });
   }
 }
@@ -1351,13 +1359,13 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   const deNom = {
     screen: () => `de l'écran ${doc.title ? titreEcran(doc, fichier, ctx) : nomFichier}`,
     element: () => {
-      if (doc.type === 'workflow') return `du workflow ${guillemets(doc.label ?? nomFichier)}`;
+      if (doc.type === 'workflow') return `du cycle de vie ${guillemets(doc.label ?? nomFichier)}`;
       const type = ctx.table ? typeVuDuModule(ctx.table, ctx.espace, module, doc.type) : null;
       return `de l'élément ${guillemets(doc.label ?? nomFichier)} (${type ? type.label.charAt(0).toLowerCase() + type.label.slice(1) : `type ${doc.type}`})`;
     },
     app: () => 'du manifeste du projet',
     trial: () => "du jeu d'essai",
-    module: () => `du descripteur du module ${guillemets(doc.label ?? module)}`,
+    module: () => `de la fiche du module ${guillemets(doc.label ?? module)}`,
     data: () => `des données de référence ${guillemets(fichier.split('/').at(-1).replace(/\.json$/, ''))}`,
     notifications: () => `des notifications du module ${guillemets(L.module(module))}`,
     scenarios: () => `des scénarios ${nomFichier}`,
@@ -1447,6 +1455,17 @@ function libellesAvecRepli(apres, avant) {
  * Compare deux espaces. Les renommages du journal (opérations « renommer ») sont présentés comme un
  * seul changement chacun : on les rejoue sur l'espace d'origine avant de comparer le reste.
  */
+/** Valeur au pointeur JSON `p` d'un document (undefined si absente). */
+function noeudAuPointeur(doc, p) {
+  let v = doc;
+  for (const brut of p.split('/').slice(1)) {
+    const cle = brut.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (v === null || typeof v !== 'object' || !Object.hasOwn(v, cle)) return undefined;
+    v = v[cle];
+  }
+  return v;
+}
+
 export function comparer(avant, apres, { journal = [], phrasesSur = null } = {}) {
   const changements = [];
   // Le détail technique ne manque jamais : à défaut de différences calculées, le pointeur de l'élément.
@@ -1501,7 +1520,16 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
   }
   // Phrases des abonnements et des éléments typés (section 9.4) : sur `phrasesSur` quand il est donné (l'état final
   // d'une proposition dont on compare une seule ligne : ses lignes suivantes peuvent ajouter un abonné).
-  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, espacePhrases: phrasesSur ?? apres, table, annexes };
+  // Composants déplacés par une opération deplacerComposant du journal, désignés avant le déplacement : un échange de
+  // deux voisins se lit sinon comme le déplacement de l'autre (relecture de l'étape 9).
+  const deplacements = new Map();
+  for (const { operation: o } of journal) {
+    if (o.op !== 'deplacerComposant' || typeof o.composant !== 'string') continue;
+    const fichier = [...reference.fichiers.keys()].find((f) => f.startsWith(`modules/${o.module}/features/`) && f.endsWith(`/screens/${o.ecran}.json`));
+    const noeud = fichier ? noeudAuPointeur(reference.fichiers.get(fichier), o.composant) : undefined;
+    if (noeud !== undefined) deplacements.set(fichier, [...(deplacements.get(fichier) ?? []), noeud]);
+  }
+  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, espacePhrases: phrasesSur ?? apres, table, annexes, deplacements };
   const fichiers = [...new Set([...reference.fichiers.keys(), ...apres.fichiers.keys()])].sort();
   for (const fichier of fichiers) {
     const a = reference.fichiers.get(fichier);

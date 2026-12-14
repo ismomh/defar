@@ -26,9 +26,12 @@ function carteEtapes(b) {
       evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | <span class="${annulee ? 'studio-annulee' : ''}">${texteEtape(S.titreEtape(e))}${depuis}</span>${marque} | ${detailSaisies(b, e, annulee)}${!annulee && !actuelle ? bouton(e.numero) : ''}` });
       continue;
     }
-    const titre = `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(S.libelleOrigine(e.source))})` : ''}${depuis}</span>${marque}`;
+    // Étape « Modifications hors des étapes » (copie retouchée à la main) : sans proposition, signalée comme telle.
+    const titre = e.horsOutillage
+      ? `<span class="${annulee ? 'studio-annulee' : ''}" data-etape-hors>${texteEtape(S.titreEtape(e))} (${texteEtape(S.libelleOrigine(e.source))})${depuis}</span>${marque}`
+      : `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(S.libelleOrigine(e.source))})` : ''}${depuis}</span>${marque}`;
     const resumes = e.changements?.length ? `<div class="studio-resumes-etape">${e.changements.map((c) => `<div>${texteEtape(c)}</div>`).join('')}</div>` : '<span class="studio-petit">Aucun changement des métadonnées.</span>';
-    const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
+    const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.horsOutillage ? texteEtape('Ces changements ne viennent ni d\'une proposition ni d\'une saisie : relisez-les avant de publier.') : e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
     evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | ${titre} | ${detail}` });
   }
   for (const r of f.retours ?? []) {
@@ -62,7 +65,7 @@ function detailSaisies(b, e, annulee) {
   const enCours = !annulee && b.saisies?.etape === e.numero;
   const occupe = etat.conversation?.statut === 'en cours' && etat.conversation?.mode !== 'discuter';
   // Libellé court (le bouton ne passe pas à la ligne : à 390 px, le résumé déborderait) ; la saisie visée suit en texte.
-  const geste = (action, icone, libelle, cible) => (cible ? ` <span data-geste="${action}"><wf-button ghost icon="${icone}" data-action="${action}" data-numero="${cible.numero}"${occupe ? ' disabled' : ''}>${libelle}</wf-button> <span class="studio-petit">${texteEtape(cible.resume)}</span></span>` : '');
+  const geste = (action, icone, libelle, cible) => (cible ? ` <span data-geste="${action}"><wf-button ghost icon="${icone}" data-action="${action}" data-numero="${cible.numero}" data-brouillon="${echapper(b.ouvert?.id ?? '')}"${occupe ? ' disabled' : ''}>${libelle}</wf-button> <span class="studio-petit">${texteEtape(cible.resume)}</span></span>` : '');
   const gestes = enCours
     ? `<div class="studio-actions" data-saisies-gestes>${geste('annuler-saisie', 'arrow-left', 'Annuler la dernière saisie', b.saisies.annuler)}${geste('refaire-saisie', 'arrow-right', 'Refaire', b.saisies.refaire)}</div>`
     : (!annulee && e.close ? `<span class="studio-petit">${texteEtape('Étape close : ses saisies ne s\'annulent plus une à une ; revenez plutôt à une étape.')}</span>` : '');
@@ -76,7 +79,7 @@ function confirmationRetour(b) {
   return `<div class="studio-confirmation" role="alertdialog" aria-labelledby="studio-confirmation-texte" data-confirmation-retour>
   <span id="studio-confirmation-texte">${echapper(c.texte)}</span>
   <wf-button data-action="brouillon-revenir-annuler">Annuler</wf-button>
-  <wf-button class="studio-confirmer" icon="arrow-left" data-action="brouillon-revenir-confirmer" data-etape="${etat.retourDemande}">${echapper(c.retirees ? `Revenir et retirer ${pluriel(c.retirees, 'étape')}` : `Revenir à l'étape ${etat.retourDemande}`)}</wf-button>
+  <wf-button class="studio-confirmer" icon="arrow-left" data-action="brouillon-revenir-confirmer" data-etape="${etat.retourDemande}" data-brouillon="${echapper(b.ouvert?.id ?? '')}" data-derniere="${Math.max(0, ...b.etapes.map((e) => e.numero))}" data-journal="${b.ouvert?.journal ?? 0}">${echapper(c.retirees ? `Revenir et retirer ${pluriel(c.retirees, 'étape')}` : `Revenir à l'étape ${etat.retourDemande}`)}</wf-button>
 </div>`;
 }
 
@@ -97,7 +100,7 @@ ${b.historique.map((h) => `  ${cellule(h.id)} | ${cellule(h.nom)} | <wf-badge va
     : '';
   if (!b.ouvert) {
     return page(`${entete('Brouillon', 'Une copie de travail du projet, pour essayer des changements avant de les publier')}
-<wf-empty title="Aucun brouillon ouvert" icon="git-branch">Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
+<wf-empty title="Aucun brouillon ouvert" icon="git-branch">Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner.<wf-button slot="actions" icon="plus" data-action="brouillon-ouvrir">Ouvrir un brouillon vide</wf-button></wf-empty>
 ${historique}`);
   }
   const f = b.ouvert;

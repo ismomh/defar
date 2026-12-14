@@ -11,7 +11,7 @@ import { echapper, pluriel } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche, lienElement } from './modele.js';
 import {
-  bandeauGarde, boutonGeste, boutonSaisie, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, remplir, statutSaisie,
+  bandeauGarde, boutonGeste, boutonSaisie, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, optionsDeRegles, remplir, statutSaisie,
 } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 
@@ -40,10 +40,10 @@ function avecActuelle(options, actuelle, libelleActuelle) {
   return { options: [o, ...options], valeur: o.valeur };
 }
 const optionsDe = (paires) => paires.map(([valeur, libelle]) => ({ valeur, libelle }));
-const reglesDeCondition = (w) => (w.reglesModule ?? []).filter((r) => r.usage === 'condition').map((r) => ({ valeur: { rule: r.nom }, libelle: `Règle : ${r.label}` }));
+const reglesDeCondition = (w) => optionsDeRegles((w.reglesModule ?? []).filter((r) => r.usage === 'condition'));
 const approbateurs = (w) => [
   ...(w.rolesModule ?? []).map((r) => ({ valeur: { role: r.nom }, libelle: `Rôle : ${r.label}` })),
-  ...(w.reglesModule ?? []).filter((r) => r.usage === 'approver').map((r) => ({ valeur: { rule: r.nom }, libelle: `Règle : ${r.label}` })),
+  ...optionsDeRegles((w.reglesModule ?? []).filter((r) => r.usage === 'approver')),
 ];
 
 // ---- Constructeurs (opérations construites sur la fiche que la page tient quand la saisie part) ------------------
@@ -161,7 +161,7 @@ function proprietesCycle(w) {
     const ke = `${k}:etat:${e.code}`;
     const ope = (changements) => ({ element, op: { op: 'modifierEtat', ...base, code: e.code, changements } });
     return `<li class="studio-etat-cycle" data-etat-cycle="${echapper(e.code)}">
-  ${champ({ cle: `${ke}:label`, label: `Libellé de l'état ${e.code}`, valeur: e.label, vide: 'refus', saisie: ope({ label: '$' }) })}
+  ${champ({ cle: `${ke}:label`, label: `Libellé de l'état « ${e.label ?? e.code} »`, valeur: e.label, vide: 'refus', saisie: ope({ label: '$' }) })}
   <div class="studio-cases-ligne">
   ${champ({ cle: `${ke}:final`, type: 'case', label: 'Final', valeur: (def.final ?? []).includes(e.code), saisie: ope({ final: '$' }) })}
   ${champ({ cle: `${ke}:modifiable`, type: 'case', label: 'Fiche modifiable', valeur: (def.editableStates ?? []).includes(e.code), saisie: ope({ modifiable: '$' }) })}

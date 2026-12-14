@@ -139,3 +139,13 @@ describe('schémas', () => {
     }
   });
 });
+
+test('paramètre numérique sans bornes : un seul message métier, et un minimum seul n\'est pas dit « propriété non prévue » (relecture de l\'étape 9 du chantier 13)', () => {
+  const ajv = creerAjv();
+  const messages = (def) => valider(ajv, 'settings', { settings: { seuil: { label: 'Seuil', ...def } } }).erreurs.map((e) => [e.instancePath, e.message]);
+  const attendu = [['/settings/seuil', 'un nombre entier a une valeur minimale (min) et une valeur maximale (max) : indiquez les deux']];
+  assert.deepEqual(messages({ type: 'integer', default: 3 }), attendu);
+  assert.deepEqual(messages({ type: 'integer', default: 3, min: 1 }), attendu);
+  assert.deepEqual(messages({ type: 'integer', default: 3, min: 1, max: 9 }), []);
+  assert.match(messages({ type: 'amount', default: 3 })[0][1], /indiquez les deux/);
+});

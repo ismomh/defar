@@ -597,7 +597,10 @@ function choixDuCycle(espace, module, w) {
     definition: w,
     membres: [...Object.entries(def?.attributes ?? {}), ...Object.entries(def?.relations ?? {})].map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom) })),
     rolesModule: rolesDuModule(espace, module),
-    reglesModule: reglesDuModule(espace, module).filter((r) => r.usage === 'condition' || r.usage === 'approver'),
+    // Les seules règles qui portent sur l'objet du cycle, ou sur aucun objet (relecture de l'étape 9 du chantier 13,
+    // remarque 3) : une règle d'un autre objet ne désignerait jamais l'approbateur (entite-regle-incompatible).
+    reglesModule: reglesDuModule(espace, module).filter((r) => (r.usage === 'condition' || r.usage === 'approver')
+      && (!r.entite || !ent || (resoudre(r.entite, module).module === ent.module && resoudre(r.entite, module).nom === ent.nom))),
   };
 }
 

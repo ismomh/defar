@@ -8,7 +8,7 @@
 import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche, ficheDe } from './modele.js';
-import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, statutSaisie } from './saisie.js';
+import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 const MOTIF_ROLE = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
@@ -17,7 +17,7 @@ const MOTIF_PARAMETRE = '^[a-z][A-Za-z0-9]*$';
 const MESSAGE_PARAMETRE = 'Un nom technique de paramètre commence par une minuscule, sans espace ni accent (ex. seuilValidation).';
 const ACCES = [['read', 'Consultation'], ['write', 'Consultation et modification'], ['none', 'Aucun accès']];
 const ACCES_CHAMP = [['read', 'Consultation seule'], ['write', 'Modifiable'], ['none', 'Masqué']];
-const TYPES_PARAMETRE = [['integer', 'Nombre entier'], ['decimal', 'Nombre décimal'], ['amount', 'Montant'], ['boolean', 'Oui ou non'], ['date', 'Date']];
+export const TYPES_PARAMETRE = [['integer', 'Nombre entier'], ['decimal', 'Nombre décimal'], ['amount', 'Montant'], ['boolean', 'Oui ou non'], ['date', 'Date']];
 
 const ouvert = (id) => etat.panneau === id;
 const boutonPanneau = (id, libelle, icone = 'plus', sujet = '') => `<wf-button ghost icon="${icone}" data-action="panneau-ouvrir" data-panneau="${echapper(id)}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${sujet ? `<span class="wf-sr"> ${echapper(sujet)}</span>` : ''}</wf-button>`;
@@ -72,7 +72,7 @@ function surfaceAcces({ id, element, module, role, roleLabel, definition, entite
   const d = typeof definition === 'string' ? { access: definition } : definition ?? {};
   const k = `acces:${module}:${role}:${entite.nom}`;
   const op = (o) => ({ element, op: { op: 'modifierDroits', module, role, entite: entite.nom, ...o } });
-  const filtres = (reglesFiltre ?? []).filter((r) => !r.entite || r.entite === entite.nom || r.entite.endsWith(`:${entite.nom}`)).map((r) => ({ valeur: { rule: r.nom }, libelle: `Règle : ${r.label}` }));
+  const filtres = optionsDeRegles((reglesFiltre ?? []).filter((r) => !r.entite || r.entite === entite.nom || r.entite.endsWith(`:${entite.nom}`)));
   let filtre = d.filter ?? null;
   const trouve = filtre ? filtres.find((o) => egal(o.valeur, filtre)) : null;
   if (filtre && !trouve) filtres.unshift({ valeur: filtre, libelle: filtre.description ?? 'Filtre écrit par l\'assistant' });
@@ -375,16 +375,24 @@ export function surfaceModuleParametres(module, fiche) {
   const cle = cleFiche(element);
   const id = `parametre-nouveau:${module}`;
   const listes = (fiche.enumerations ?? []).map((l) => ({ valeur: { type: 'enum', enum: l.nom }, libelle: `Liste : ${l.label}` }));
+  const v = (nom, defaut) => valeurDuPanneau(id, nom, defaut);
+  const type = v('typeParametre', { type: 'integer' });
+  const numerique = ['integer', 'decimal', 'amount'].includes(type?.type);
   const creer = ouvert(id) ? formulaire({
     id, titre: 'Ajouter un paramètre', element, bouton: 'Ajouter le paramètre',
     aide: 'Une valeur unique pour toute l\'application, qu\'un rôle change en service. Bornes, unité et rôles se règlent ensuite sur sa fiche.',
     champs: [
-      champ({ cle: `${id}:nom`, nom: 'nom', label: 'Nom technique', requis: true, motif: MOTIF_PARAMETRE, messageMotif: MESSAGE_PARAMETRE, aide: 'Ex. seuilValidation' }),
-      champ({ cle: `${id}:label`, nom: 'label', label: 'Libellé', requis: true }),
-      champ({ cle: `${id}:type`, nom: 'typeParametre', type: 'choix', label: 'Type', requis: true, valeur: { type: 'integer' }, options: [...TYPES_PARAMETRE.map(([type, libelle]) => ({ valeur: { type }, libelle })), ...listes] }),
-      champ({ cle: `${id}:defaut`, nom: 'defautTexte', label: 'Valeur par défaut', requis: true, aide: 'Un nombre, oui ou non, une date (AAAA-MM-JJ) ou le code d\'une valeur de la liste.' }),
+      champ({ cle: `${id}:nom`, nom: 'nom', label: 'Nom technique', requis: true, valeur: v('nom', ''), motif: MOTIF_PARAMETRE, messageMotif: MESSAGE_PARAMETRE, aide: 'Ex. seuilValidation' }),
+      champ({ cle: `${id}:label`, nom: 'label', label: 'Libellé', requis: true, valeur: v('label', '') }),
+      champ({ cle: `${id}:type`, nom: 'typeParametre', type: 'choix', label: 'Type', requis: true, valeur: type, options: [...TYPES_PARAMETRE.map(([t, libelle]) => ({ valeur: { type: t }, libelle })), ...listes], recharger: true }),
+      champ({ cle: `${id}:defaut`, nom: 'defautTexte', label: 'Valeur par défaut', requis: true, valeur: v('defautTexte', ''), aide: 'Un nombre, oui ou non, une date (AAAA-MM-JJ) ou le code d\'une valeur de la liste.' }),
+      // Un nombre ou un montant a ses bornes dès sa création (relecture de l'étape 9 du chantier 13, remarque 4).
+      ...(numerique ? [
+        champ({ cle: `${id}:min`, nom: 'min', type: 'nombre', label: 'Minimum', requis: true, valeur: v('min', '') }),
+        champ({ cle: `${id}:max`, nom: 'max', type: 'nombre', label: 'Maximum', requis: true, valeur: v('max', '') }),
+      ] : []),
     ],
-    op: { op: 'ajouterParametre', module, parametre: '$nom', definition: { label: '$label', '...$typeParametre': true, default: '$defautValeur' } },
+    op: { op: 'ajouterParametre', module, parametre: '$nom', definition: { label: '$label', '...$typeParametre': true, '...$bornes': true, default: '$defautValeur' } },
   }) : `<div class="studio-actions">${boutonPanneau(id, 'Ajouter un paramètre')}</div>`;
   return `<section class="studio-surface" data-surface-parametres="${echapper(module)}" aria-label="Saisies des paramètres du module">${bandeauGarde()}${statutSaisie(cle)}${creer}</section>`;
 }

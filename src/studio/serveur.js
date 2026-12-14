@@ -18,7 +18,7 @@ import { elementDeLaFiche, ouvrirSession, SaisieDepassee } from '../assistant/ou
 import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
-import { empreinteDossier, empreinteElement } from '../empreintes.js';
+import { empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { masquerProposition } from '../assistant/scenarios.js';
 import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
@@ -788,7 +788,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   async function bilanDeSaisie(r, element) {
     const a = await analyseDe(r.apres, r.empreinte);
     utilisationsDe(r.apres, r.empreinte, { avant: r.empreinteAvant, fichiers: r.fichiers });
-    veille.noterEcriture(r.ecriture);
+    // Fichiers que la saisie a écrits, avec leur empreinte d'après : la veille ne marque que ce qu'ils expliquent.
+    veille.noterEcriture(r.ecriture, Object.fromEntries((r.fichiers ?? []).map((f) => [f, r.apres?.fichiers?.has(f) ? empreinteDocument(r.apres.fichiers.get(f)) : null])));
     return {
       ecrit: true,
       ecriture: r.ecriture,
@@ -812,7 +813,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
-   * POST /api/saisies { operation, element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5).
+   * POST /api/saisies { operation, suite?, element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5) ;
+   * `suite`, seconde opération du même geste, écrite dans la même ligne du journal.
    * L'élément est celui de la fiche ouverte, gardé par son empreinte (sinon 409 avec la fiche à jour). Avec `aBlanc`
    * (confirmation d'une suppression, décision 6), rien n'est écrit : la réponse chiffre « Utilisé par » de `cible`
    * (l'élément supprimé ; par défaut celui de la fiche) et nomme les anomalies hors des surfaces.
@@ -826,7 +828,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (!aBlanc) gardeSaisie();
     let r;
     try {
-      r = await session.saisir({ operation: corps.operation, element, empreinteElement: attendue, aBlanc, cible: aBlanc ? cible : null }, { garde: aBlanc ? null : gardeSaisie, verifier: verificationPartagee });
+      r = await session.saisir({ operation: corps.operation, suite: corps.suite ?? null, element, empreinteElement: attendue, aBlanc, cible: aBlanc ? cible : null }, { garde: aBlanc ? null : gardeSaisie, verifier: verificationPartagee });
     } catch (e) {
       if (!(e instanceof SaisieDepassee)) throw e;
       const fiche = await ficheDe(e.espace, element, empreinteEspace(e.espace));
@@ -854,13 +856,17 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
-   * POST /api/saisies/annuler et /refaire { numero } : la dernière saisie de l'étape en cours (section 10), si c'est
-   * encore celle que montre le bouton (`numero`) ; sinon 409 pile-changee avec la pile à jour, rien n'est écrit.
+   * POST /api/saisies/annuler et /refaire { brouillon, numero } : la dernière saisie de l'étape en cours (section 10),
+   * si c'est encore celle que montre le bouton (`numero`) dans le brouillon que montre la page (`brouillon`, son
+   * identifiant : les numéros recommencent à 1 dans chaque brouillon) ; sinon 409 pile-changee avec la pile à jour,
+   * rien n'est écrit.
    */
   async function defaire(sens, corps) {
-    if (!Number.isInteger(corps?.numero)) throw new ErreurHttp(400, `${sens === 'annuler' ? 'annuler' : 'refaire'} : le numéro de la saisie que montre le bouton est attendu (numero)`, { code: 'numero-attendu' });
+    const geste = sens === 'annuler' ? 'annuler' : 'refaire';
     gardeSaisie();
-    const options = { garde: gardeSaisie, verifier: verificationPartagee, numero: corps.numero };
+    if (!Number.isInteger(corps?.numero)) throw new ErreurHttp(400, `${geste} : le numéro de la saisie que montre le bouton est attendu (numero)`, { code: 'numero-attendu' });
+    if (typeof corps?.brouillon !== 'string' || !corps.brouillon) throw new ErreurHttp(400, `${geste} : l'identifiant du brouillon que montre la page est attendu (brouillon)`, { code: 'brouillon-attendu' });
+    const options = { garde: gardeSaisie, verifier: verificationPartagee, numero: corps.numero, brouillon: corps.brouillon };
     const r = sens === 'annuler' ? await session.annulerSaisie(options) : await session.refaireSaisie(options);
     return { sens, ...(await bilanDeSaisie(r, r.ligne.element ?? null)) };
   }
@@ -990,7 +996,17 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         if (conversations.enCours()) throw new ErreurHttp(409, 'une conversation de l\'assistant est en cours sur le brouillon : attendez sa fin ou arrêtez-la avant de revenir en arrière');
       };
       garde();
-      return session.revenirBrouillon(corps.etape, { garde });
+      // Ce que montrait la page (relecture de l'étape 9) : le brouillon, sa dernière étape et le compteur de son
+      // journal des saisies ; une étape ajoutée ou une saisie faite depuis (autre onglet, serveur MCP lancé à part)
+      // fait refuser le retour (409 etapes-changees, avec les étapes à jour) au lieu d'annuler ce qui n'a pas été vu.
+      const vu = corps.brouillon !== undefined || corps.derniere !== undefined || corps.journal !== undefined
+        ? { brouillon: corps.brouillon ?? null, derniere: corps.derniere ?? null, journal: corps.journal ?? null } : null;
+      try {
+        return await session.revenirBrouillon(corps.etape, { garde, vu });
+      } catch (e) {
+        if (e instanceof ErreurEdition && e.code === 'etapes-changees') throw new ErreurHttp(409, e.message, { code: e.code, etapes: e.etapes ?? [] });
+        throw e;
+      }
     }
     m = /^\/api\/brouillon\/(ouvrir|publier|abandonner)$/.exec(chemin);
     if (methode === 'POST' && m) {

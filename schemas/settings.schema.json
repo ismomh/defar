@@ -51,7 +51,8 @@
               "min": { "type": "integer" },
               "max": { "type": "integer" }
             },
-            "required": ["min", "max"]
+            "required": ["min", "max"],
+            "message": "un nombre entier a une valeur minimale (min) et une valeur maximale (max) : indiquez les deux"
           }
         },
         {
@@ -62,7 +63,8 @@
               "min": { "type": "number" },
               "max": { "type": "number" }
             },
-            "required": ["min", "max"]
+            "required": ["min", "max"],
+            "message": "un nombre ou un montant a une valeur minimale (min) et une valeur maximale (max) : indiquez les deux"
           }
         },
         {

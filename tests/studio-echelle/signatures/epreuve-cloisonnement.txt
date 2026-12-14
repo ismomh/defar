@@ -746,7 +746,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 78025a337ed1c270 (228 éléments)
+== objets 7d592714624bc4aa (229 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -899,8 +899,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
           p [class="studio-petit"] « acces · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/regles/acces"] « 5 fonctionnalités »
          a [href="#/modele/cycles/acces"] « 3 cycles de vie »
          a [href="#/modele/ecrans/acces"] « 8 écrans »
          a [href="#/modele/droits/acces"] « 9 rôles »
@@ -975,7 +976,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 3e5318c66a81891d (169 éléments)
+== cycles 206ed5cdfa6d5676 (176 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1111,8 +1112,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
           p [class="studio-petit"] « acces · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/regles/acces"] « 5 fonctionnalités »
          a [href="#/modele/cycles/acces"] « 3 cycles de vie »
          a [href="#/modele/ecrans/acces"] « 8 écrans »
          a [href="#/modele/droits/acces"] « 9 rôles »
@@ -1140,12 +1142,18 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        div [class="studio-actions" data-creer-cycle=""]
+         wf-button [href="#/modele/regles/acces"]
+          a [class="wf-btn" href="#/modele/regles/acces"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un cycle de vie »
+         span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.5, business-lifecycle (catalogue) ^2.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 420492d9b0efd6a5 (179 éléments)
+== ecrans 7dab3da181a7741c (180 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1292,8 +1300,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
           p [class="studio-petit"] « acces · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/regles/acces"] « 5 fonctionnalités »
          a [href="#/modele/cycles/acces"] « 3 cycles de vie »
          a [href="#/modele/ecrans/acces"] « 8 écrans »
          a [href="#/modele/droits/acces"] « 9 rôles »
@@ -1606,7 +1615,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 3a6deb3c8ccc91fe (130 éléments)
+== automatismes f732bed8e213870c (131 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1724,8 +1733,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
           p [class="studio-petit"] « acces · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/regles/acces"] « 5 fonctionnalités »
          a [href="#/modele/cycles/acces"] « 3 cycles de vie »
          a [href="#/modele/ecrans/acces"] « 8 écrans »
          a [href="#/modele/droits/acces"] « 9 rôles »
@@ -1737,7 +1747,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 5ccaa41d34eb7521 (151 éléments)
+== parametres f3ddcfa68a11ef79 (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1867,8 +1877,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Accès aux locaux » »
           p [class="studio-petit"] « acces · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'accès aux locaux du site Nord : saisie par les agents du site, validation par le chef sécurité du site, clôture par le responsable du site. Demandes de matériel offertes sur chaque site, cloisonnées par la structure du demandeur et accordées par le gestionnaire des moyens du site. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · · »
+        p [data-comptes-module=""] « · · · · · »
          a [href="#/modele/objets/acces"] « 4 objets gérés »
+         a [href="#/modele/regles/acces"] « 5 fonctionnalités »
          a [href="#/modele/cycles/acces"] « 3 cycles de vie »
          a [href="#/modele/ecrans/acces"] « 8 écrans »
          a [href="#/modele/droits/acces"] « 9 rôles »
@@ -2338,7 +2349,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 2be281ab999fe1d4 (115 éléments)
+== brouillon 46ad0c84587f1bc6 (115 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2447,7 +2458,7 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucun brouillon ouvert »
-        div [class="wf-empty-text"] « Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
         div [class="wf-empty-actions"]
          wf-button [data-action="brouillon-ouvrir"]
           button [class="wf-btn"]

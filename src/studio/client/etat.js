@@ -65,6 +65,8 @@ export const etat = {
   panneau: null,
   confirmation: null,
   statutSaisie: null,
+  // Ligne d'état qu'une saisie porte vers la page qu'elle ouvre : { adresse, statut } (saisie.js, porterStatut).
+  statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
 };

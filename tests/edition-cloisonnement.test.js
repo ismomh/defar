@@ -263,7 +263,7 @@ describe('comparaison (section 9 « Comparaison et studio »)', () => {
     const avant = clonerEspace(e);
     doc(e, 'modules/reservations/module.json').organization = { entity: 'Salle', parent: 'batiment', members: { entity: 'Salle', structure: 'batiment' } };
     const [c] = comparer(avant, e);
-    assert.match(c.resume, /^Modification du descripteur du module « [^»]+ » : organisation déclarée : structures « Salle » reliées par « batiment »/);
+    assert.match(c.resume, /^Modification de la fiche du module « [^»]+ » : organisation déclarée : structures « Salle » reliées par « batiment »/);
     const [d] = comparer(e, avant);
     assert.match(d.resume, /organisation retirée : le module ne déclare plus l'arbre des structures\.$/);
   });

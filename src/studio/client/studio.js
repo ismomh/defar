@@ -61,7 +61,18 @@ document.addEventListener('toggle', (ev) => {
   if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-ecran-indirect], [data-groupe-indirect]')) noterDepli(ev.target);
   // Relecture d'un brouillon : un élément de la différence se dessine quand on le déplie.
   if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-groupe-element]')) deplierElementRelecture(ev.target);
+  if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-menu-actions][open]')) placerMenu(ev.target);
 }, true);
+// Menu d'actions : la liste s'ouvre vers la droite du bouton, ou vers sa gauche si elle sortirait de la colonne ou de
+// la fenêtre de ce côté (relecture de l'étape 9 du chantier 13, remarque 1).
+function placerMenu(menu) {
+  menu.classList.remove('est-a-droite');
+  const liste = menu.querySelector('.studio-menu-liste');
+  if (!liste) return;
+  const colonne = menu.closest('main, .wf-layout-main') ?? document.documentElement;
+  const limite = Math.min(colonne.getBoundingClientRect().right, document.documentElement.clientWidth - 16);
+  if (liste.getBoundingClientRect().right > limite) menu.classList.add('est-a-droite');
+}
 // Menu latéral : sur un écran étroit, l'état déplié est gardé pour la session (pas dans la mémoire du grand écran).
 document.addEventListener('wf-toggle', (ev) => {
   if (estEtroit()) etat.menuEtroitDeplie = !ev.detail.collapsed;
@@ -196,7 +207,11 @@ window.addEventListener('hashchange', () => {
   etat.panneau = null;
   etat.confirmation = null;
   etat.regleContrainte = null;
-  etat.statutSaisie = null;
+  // … sauf la ligne d'état qu'une saisie porte vers la page qu'elle ouvre (suppression, création).
+  const suivant = etat.statutSuivant;
+  etat.statutSuivant = null;
+  const memeAdresse = (a, b) => { try { return decodeURIComponent(a) === decodeURIComponent(b); } catch { return a === b; } };
+  etat.statutSaisie = suivant && memeAdresse(suivant.adresse, location.hash) ? { ...suivant.statut, cle: null, porte: true } : null;
   etat.valeursPanneau = null;
   etat.panneauRegle = null;
   fermerRecherche({ vider: true });

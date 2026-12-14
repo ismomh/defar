@@ -2,7 +2,7 @@
 // et API du studio (GET /api/brouillon avec ses étapes, POST /api/brouillon/revenir).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -234,4 +234,49 @@ describe('étapes d\'un brouillon (API du studio)', () => {
       await studio.fermer();
     }
   });
+});
+
+test('publier : un renommage accepté dans le brouillon met à jour la provenance du projet ; une clé changée aussi par l\'atelier fait refuser la publication (relecture de l\'étape 9)', async () => {
+  const PROV = 'modules/reservations/implementations/dotnet-react/provenance.json';
+  const renommage = { demande: 'renommer la règle', perimetre: [{ module: 'reservations' }], operations: [{ op: 'renommer', module: 'reservations', genre: 'regle', ancien: 'pasDeChevauchement', nouveau: 'sansChevauchement', pourquoi: 'nom' }] };
+  // Cas simple : le projet n'a pas changé depuis l'ouverture ; la provenance publiée porte le nouveau nom.
+  const d = copie('provenance-renommee');
+  const S = ouvrirSession(d, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p = await S.proposer(renommage);
+  await S.accepter(p.id, null, { brouillon: true, version: p.version });
+  assert.ok('reservations:rules.sansChevauchement' in lireJson(join(dossierBrouillon(d), PROV)));
+  const pub = await S.publierBrouillon();
+  const prov = lireJson(join(d, PROV));
+  assert.ok('reservations:rules.sansChevauchement' in prov, 'la provenance du projet suit le renommage');
+  assert.ok(!('reservations:rules.pasDeChevauchement' in prov));
+  assert.ok(pub.ecrits.includes(PROV));
+  assert.ok(pub.fiche.changements.some((c) => c.includes('sansChevauchement') && c.includes('provenance.json')), pub.fiche.changements.join('\n'));
+
+  // L'atelier écrit une autre clé de la provenance pendant le brouillon : elle est gardée, le renommage est reporté.
+  const d2 = copie('provenance-fusionnee');
+  const S2 = ouvrirSession(d2, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p2 = await S2.proposer(renommage);
+  await S2.accepter(p2.id, null, { brouillon: true, version: p2.version });
+  const atelier = lireJson(join(d2, PROV));
+  const autre = Object.keys(atelier).find((k) => k !== 'reservations:rules.pasDeChevauchement');
+  atelier[autre] = { ...atelier[autre], note: 'reprise par l\'atelier' };
+  writeFileSync(join(d2, PROV), `${JSON.stringify(atelier, null, 2)}\n`);
+  await S2.publierBrouillon();
+  const fusion = lireJson(join(d2, PROV));
+  assert.equal(fusion[autre].note, 'reprise par l\'atelier');
+  assert.ok('reservations:rules.sansChevauchement' in fusion);
+  assert.ok(!('reservations:rules.pasDeChevauchement' in fusion));
+
+  // L'atelier change la clé même que le renommage retire : publication refusée, le fichier nommé, rien n'est écrit.
+  const d3 = copie('provenance-conflit');
+  const S3 = ouvrirSession(d3, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p3 = await S3.proposer(renommage);
+  await S3.accepter(p3.id, null, { brouillon: true, version: p3.version });
+  const conflit = lireJson(join(d3, PROV));
+  conflit['reservations:rules.pasDeChevauchement'] = { ...conflit['reservations:rules.pasDeChevauchement'], note: 'atelier' };
+  writeFileSync(join(d3, PROV), `${JSON.stringify(conflit, null, 2)}\n`);
+  const avant = arbre(d3);
+  await assert.rejects(S3.publierBrouillon(), (e) => e.code === 'implementation-changee' && e.message.includes(PROV));
+  memeArbre(arbre(d3), avant, 'publication refusée');
+  assert.ok(brouillonOuvert(d3), 'le brouillon reste ouvert');
 });

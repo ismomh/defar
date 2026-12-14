@@ -288,3 +288,47 @@ describe('flux poussé : arrêt', () => {
     } finally { await studio.fermer(); }
   });
 });
+
+test('veille : un événement qui regroupe une saisie notée et l\'écriture d\'un autre processus n\'est pas marqué de la saisie (relecture de l\'étape 9)', async () => {
+  const { creerVeille } = await import('../src/studio/flux.js');
+  const { appliquerOperations } = await import('../src/edition.js');
+  const { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace } = await import('../src/espace.js');
+  const { empreinteDocument } = await import('../src/empreintes.js');
+  const dossier = copie('veille-marque');
+  const ecrire = (ops, ecrivain) => {
+    const a = ouvrirEspace(dossier, { catalogue: CATALOGUE });
+    const { espace: b } = appliquerOperations(a, ops);
+    ecrireEspace(clonerEspace(b), { supprimer: fichiersRetires(a, b), ecrivain });
+    return b;
+  };
+  const evenements = [];
+  const veille = creerVeille(dossier, { catalogue: CATALOGUE, publier: (type, d) => evenements.push({ type, ...d }), delai: 10_000 });
+  try {
+    veille.demarrer();
+    veille.verifier();
+    evenements.length = 0;
+    const DOM = 'modules/reservations/domain.json';
+    const b = ecrire([{ op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'capacite', changements: { label: 'Places' } }], 'studio');
+    veille.noterEcriture('e1', { [DOM]: empreinteDocument(b.fichiers.get(DOM)) });
+    // Dans la même fenêtre, un autre processus écrit roles.json.
+    ecrire([{ op: 'modifierRole', module: 'reservations', role: 'gestionnaire', changements: { description: 'écrit ailleurs' } }], 'assistant lancé à part');
+    veille.verifier();
+    const projet = evenements.filter((e) => e.type === 'modifie' && e.fichiers);
+    assert.equal(projet.length, 1, JSON.stringify(evenements));
+    assert.deepEqual(projet[0].fichiers, [DOM, 'modules/reservations/roles.json']);
+    assert.equal(projet[0].ecriture, undefined, 'l\'événement n\'est pas ignorable par la page qui a saisi');
+    // Seule la saisie notée : l'événement est marqué.
+    evenements.length = 0;
+    const c = ecrire([{ op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'capacite', changements: { label: 'Places assises' } }], 'studio');
+    veille.noterEcriture('e2', { [DOM]: empreinteDocument(c.fichiers.get(DOM)) });
+    veille.verifier();
+    assert.equal(evenements.find((e) => e.fichiers)?.ecriture, 'e2');
+    // Le même fichier réécrit par un autre après la saisie (empreinte différente) : pas de marque.
+    evenements.length = 0;
+    const d = ecrire([{ op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'capacite', changements: { label: 'Places (studio)' } }], 'studio');
+    veille.noterEcriture('e3', { [DOM]: empreinteDocument(d.fichiers.get(DOM)) });
+    ecrire([{ op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'capacite', changements: { label: 'Places (ailleurs)' } }], 'assistant lancé à part');
+    veille.verifier();
+    assert.equal(evenements.find((e) => e.fichiers)?.ecriture, undefined);
+  } finally { veille.arreter(); }
+});

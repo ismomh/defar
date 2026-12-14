@@ -85,7 +85,7 @@ export function journalDesRenommages(dossierProjet, fiche, projet) {
   // Étapes « Saisies directes » (chantier 13, étape 5) : leurs opérations sont celles des saisies actives du journal.
   const saisies = fiche.etapes?.some((e) => e.saisies) ? lireJournal(dossierProjet, fiche).lignes : [];
   for (const e of etapesActives(fiche)) {
-    const operations = e.saisies ? saisies.filter((l) => l.etape === e.numero && l.statut === 'active').map((l) => l.operation)
+    const operations = e.saisies ? saisies.filter((l) => l.etape === e.numero && l.statut === 'active').flatMap((l) => [l.operation, ...(l.suite ?? [])])
       : (e.proposition ? registre.lire(e.proposition)?.operations ?? [] : []);
     const indices = Array.isArray(e.indices) && !e.saisies ? e.indices : operations.map((_, i) => i);
     for (const i of indices) {
@@ -125,8 +125,14 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
   const clesCopie = new Set(verifCopie.anomalies.map(cleAnomalie));
   let introduites = avecLieux(verifCopie.anomalies.filter((a) => !clesProjet.has(cleAnomalie(a))), lecteurEspace(copie));
   let corrigees = avecLieux(verifProjet.anomalies.filter((a) => !clesCopie.has(cleAnomalie(a))), lecteurEspace(projet));
-  // Lieux changés hors des étapes : un changement de la différence finale qui porte sur l'un d'eux est signalé.
+  // Lieux changés hors des étapes : un changement de la différence finale qui porte sur l'un d'eux est signalé, qu'il
+  // soit encore hors des étapes ou rangé dans une étape « Modifications hors des étapes » (relecture de l'étape 9).
   const lieuxHors = new Set((hors ?? []).map((c) => `${c.fichier}|${c.chemin}`));
+  for (const e of etapesActives(fiche)) {
+    if (!e.horsOutillage) continue;
+    const etats = etatsDeLEtape(dossierProjet, e, { catalogue });
+    if (etats) for (const c of comparer(etats.avant, etats.apres)) lieuxHors.add(`${c.fichier}|${c.chemin}`);
+  }
   if (pourExport) {
     finale = masquer(finale, projet, copie);
     if (hors) hors = masquer(hors, ecart.avant, copie);
@@ -147,6 +153,7 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
       ...(e.annulee ? { annulee: e.annulee } : {}),
       // Étape « Saisies directes » : le nombre de ses saisies, et sa clôture.
       ...(e.saisies ? { saisies: true, lignes: e.lignes ?? 0, ...(e.close ? { close: e.close } : {}) } : {}),
+      ...(e.horsOutillage ? { horsOutillage: true } : {}),
     };
   });
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;

@@ -462,6 +462,9 @@ class Verification {
         }
         if (contrainte.expr !== undefined) this.verifierExpression(entite, nomEntite, contrainte.expr, fichier, [...chemin, 'expr']);
         if (contrainte.when !== undefined) this.verifierExpression(entite, nomEntite, contrainte.when, fichier, [...chemin, 'when']);
+        // Condition d'une contrainte « obligatoire si » sur un attribut de liste : la valeur est un code de la liste
+        // (relecture de l'étape 9 du chantier 13 : un libellé tapé à la place du code ne déclenchait jamais).
+        if (contrainte.rule === 'requiredIf') this.verifierValeurDeListe(m, entite, contrainte.when, fichier, [...chemin, 'when']);
       });
 
       // Cloisonnement (docs/conception-cloisonnement.md, section 9) : chaque segment du chemin est un membre ;
@@ -469,6 +472,23 @@ class Verification {
       const inconnu = entite.behaviors?.dataScope ? this.segmentInconnu(m, entite, nomEntite, entite.behaviors.dataScope) : null;
       if (inconnu) this.erreur('reference-inconnue', fichier, pointeur(...base, 'behaviors', 'dataScope'), `le cloisonnement porte sur « ${entite.behaviors.dataScope} » : ${inconnu}`);
     }
+  }
+
+  /**
+   * Condition simple { "==" | "!=": [{ var: attribut }, valeur] } sur un attribut de liste locale du module : la
+   * valeur doit être un code de cette liste (erreur `valeur-de-liste-inconnue`).
+   */
+  verifierValeurDeListe(m, entite, when, fichier, base) {
+    const [op] = when && typeof when === 'object' && !Array.isArray(when) ? Object.keys(when) : [];
+    const args = op ? when[op] : null;
+    if (!['==', '!='].includes(op) || !Array.isArray(args) || typeof args[0]?.var !== 'string' || typeof args[1] !== 'string') return;
+    const attribut = entite.attributes?.[args[0].var];
+    const liste = attribut?.type === 'enum' && typeof attribut.enum === 'string' && !attribut.enum.includes(':') ? m.domain?.enums?.[attribut.enum] : null;
+    const codes = Array.isArray(liste?.values) ? liste.values.map((v) => (typeof v === 'string' ? v : v?.code)) : null;
+    if (!codes || codes.includes(args[1])) return;
+    const parLibelle = liste.values.find((v) => typeof v === 'object' && v?.label === args[1]);
+    this.erreur('valeur-de-liste-inconnue', fichier, pointeur(...base, op, 1),
+      `« ${args[1]} » n'est pas une valeur de la liste « ${attribut.enum} » (${codes.join(', ')})${parLibelle ? ` : c'est le libellé de « ${parLibelle.code} »` : ''} ; la condition ne serait jamais vraie`);
   }
 
   /**

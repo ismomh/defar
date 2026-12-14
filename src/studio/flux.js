@@ -129,7 +129,9 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
   let minuterie = null;
   let relecture = false;
   let passager = null; // état lu par une page et pas encore comparé : { empreinte, fichiers }
-  let ecritures = []; // écritures du studio (saisies) pas encore publiées : leurs identifiants marquent les événements
+  // Écritures du studio (saisies) pas encore publiées : { id, fichiers: Map(chemin → empreinte d'après, ou null) } ;
+  // leurs identifiants marquent les événements qu'elles expliquent entièrement.
+  let ecritures = [];
 
   const lire = () => {
     const propositions = lecture.propositions(); // relit le projet (ou le brouillon) sur le disque
@@ -193,10 +195,25 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       etat = nouveau;
       passager = null;
       // Les événements qui suivent une saisie du studio portent son identifiant d'écriture : la page qui l'a faite a
-      // déjà redessiné depuis la réponse et les ignore (décision 16) ; les autres pages se mettent à jour.
-      const marque = differences.length && ecritures.length ? { ecriture: ecritures.at(-1), ...(ecritures.length > 1 ? { ecritures: [...ecritures] } : {}) } : {};
+      // déjà redessiné depuis la réponse et les ignore (décision 16) ; les autres pages se mettent à jour. Seul est
+      // marqué un événement que ces écritures expliquent entièrement (relecture de l'étape 9) : pour « projet », chaque
+      // fichier changé a l'empreinte qu'une saisie notée lui a donnée ; pour « brouillon », une saisie (ou l'ouverture
+      // d'office). Un fichier écrit dans la même fenêtre par un autre processus laisse l'événement sans marque : la
+      // page qui a saisi le relit aussi.
+      const notees = ecritures;
+      const ids = notees.map((e) => e.id);
+      const marque = ids.length ? { ecriture: ids.at(-1), ...(ids.length > 1 ? { ecritures: [...ids] } : {}) } : {};
+      const explique = (type, donnees) => {
+        if (!ids.length) return false;
+        if (type === 'brouillon') return donnees.type === 'saisie' || donnees.type === 'ouvert';
+        if (type !== 'projet') return true;
+        return (donnees.fichiers ?? []).every((f) => {
+          const apres = nouveau.fichiers.get(f) ?? null;
+          return notees.some((e) => e.fichiers === null || (e.fichiers.has(f) && e.fichiers.get(f) === apres));
+        });
+      };
       if (differences.length) ecritures = [];
-      for (const [type, donnees] of differences) publier(type, { ...donnees, ...marque });
+      for (const [type, donnees] of differences) publier(type, explique(type, donnees) ? { ...donnees, ...marque } : donnees);
     },
     declencher(attente = delai) {
       if (!etat || minuterie) return;
@@ -254,10 +271,14 @@ export function creerVeille(dossier, { catalogue, publier, delai = 120, interval
       passager = { empreinte, fichiers: empreintesFichiers(espace) };
       veille.declencher();
     },
-    /** Une écriture du studio (identifiant `id`) vient d'avoir lieu : les prochains événements la portent. */
-    noterEcriture(id) {
+    /**
+     * Une écriture du studio (identifiant `id`) vient d'avoir lieu ; `fichiers` : { chemin: empreinte du fichier après
+     * elle, ou null s'il est retiré } (chemins de l'espace lu, projet ou copie du brouillon). Les prochains événements
+     * qu'elle explique entièrement la portent. Sans `fichiers` (appelant d'avant), elle explique tout fichier.
+     */
+    noterEcriture(id, fichiers = null) {
       if (!etat || !id) return;
-      ecritures = [...ecritures, id].slice(-8);
+      ecritures = [...ecritures, { id, fichiers: fichiers ? new Map(Object.entries(fichiers)) : null }].slice(-8);
     },
     /** La veille est-elle en marche ? */
     active: () => Boolean(etat),

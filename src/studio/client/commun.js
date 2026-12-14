@@ -25,7 +25,9 @@ function message() {
   const m = etat.message;
   if (!m) return '';
   const liens = (m.liens ?? []).map((l) => `<wf-button ghost icon="arrow-right" href="${echapper(l.href)}"${l.interne ? '' : ' target="_blank"'}>${echapper(l.libelle)}</wf-button>`).join(' ');
-  return `<wf-alert variant="${m.variant}" title="${echapper(m.titre)}">${echapper(m.texte ?? '')}${liens ? `<div class="studio-actions">${liens}</div>` : ''}</wf-alert>`;
+  // `detail` : une précision technique (fichiers écrits), repliée (relecture de l'étape 9 du chantier 13, remarque 8).
+  const detail = m.detail ? `<details class="studio-technique"><summary>${echapper(m.detail.titre)}</summary><p class="studio-petit">${echapper(m.detail.texte)}</p></details>` : '';
+  return `<wf-alert variant="${m.variant}" title="${echapper(m.titre)}">${echapper(m.texte ?? '')}${detail}${liens ? `<div class="studio-actions">${liens}</div>` : ''}</wf-alert>`;
 }
 export const messages = () => `<div class="studio-messages" role="status">${message()}</div>`;
 export const page = (contenu) => `<div class="studio-page">${messages()}${contenu}</div>`;

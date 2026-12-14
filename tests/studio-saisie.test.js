@@ -43,9 +43,10 @@ const lireJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
  * Annuler ou refaire (sens) depuis la page : avec le numéro de la saisie que montre le bouton (la pile servie par
  * GET /api/saisies), ou le numéro donné.
  */
-async function geste(appeler, sens, numero) {
-  const n = numero ?? (await appeler('GET', '/api/saisies')).corps?.[sens]?.numero ?? 0;
-  return appeler('POST', `/api/saisies/${sens}`, { numero: n });
+async function geste(appeler, sens, numero, brouillon) {
+  const pile = (await appeler('GET', '/api/saisies')).corps;
+  const n = numero ?? pile?.[sens]?.numero ?? 0;
+  return appeler('POST', `/api/saisies/${sens}`, { numero: n, brouillon: brouillon ?? pile?.brouillon ?? '' });
 }
 
 async function avecStudio(dossier, fn, options = {}) {
@@ -219,6 +220,37 @@ test('une saisie dont l\'opération porte sur un autre élément que celui de la
   });
 });
 
+test('un geste en deux opérations (une liste créée pour un attribut, que l\'attribut prend) : une seule ligne du journal, qu\'annuler et refaire défont et refont entière', async () => {
+  const dossier = copie();
+  await avecStudio(dossier, async ({ appeler, empreinteDe }) => {
+    const r = await appeler('POST', '/api/saisies', {
+      element: SALLE, empreinteElement: await empreinteDe(SALLE),
+      operation: { op: 'ajouterEnumeration', module: 'reservations', enumeration: 'NiveauConfort', label: 'Niveau de confort', valeurs: [{ code: 'BASE', label: 'Base' }] },
+      suite: { op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'nom', changements: { type: 'enum', enum: 'NiveauConfort' } },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.corps));
+    const domaine = () => lireJson(join(dossierBrouillon(dossier), DOMAINE));
+    assert.equal(domaine().entities.Salle.attributes.nom.enum, 'NiveauConfort');
+    const lignes = lireJournal(dossier).lignes;
+    assert.equal(lignes.length, 1, 'une seule ligne pour le geste');
+    assert.deepEqual([lignes[0].operation.op, lignes[0].suite.map((o) => o.op)], ['ajouterEnumeration', ['modifierAttribut']]);
+    const a = await geste(appeler, 'annuler');
+    assert.equal(a.status, 200, JSON.stringify(a.corps));
+    assert.equal(domaine().enums?.NiveauConfort, undefined, 'la liste est défaite');
+    assert.equal(domaine().entities.Salle.attributes.nom.type, 'text', 'et l\'attribut avec elle');
+    assert.equal((await geste(appeler, 'refaire')).status, 200);
+    assert.equal(domaine().entities.Salle.attributes.nom.enum, 'NiveauConfort');
+    // Une suite hors de l'élément de la fiche est refusée comme une opération : rien n'est écrit.
+    const hors = await appeler('POST', '/api/saisies', {
+      element: SALLE, empreinteElement: await empreinteDe(SALLE),
+      operation: { op: 'modifierAttribut', module: 'reservations', entite: 'Salle', attribut: 'capacite', changements: { label: 'Places' } },
+      suite: { op: 'modifierAttribut', module: 'reservations', entite: 'Reservation', attribut: 'objet', changements: { label: 'x' } },
+    });
+    assert.equal(hors.corps.code, 'operation-hors-element');
+    assert.equal(lireJournal(dossier).lignes.length, 1);
+  });
+});
+
 test('annuler et refaire saisie par saisie dans l\'étape en cours ; une nouvelle saisie vide la pile de refaire', async () => {
   const dossier = copie();
   await avecStudio(dossier, async ({ appeler, libelle }) => {
@@ -283,6 +315,124 @@ test('annuler et refaire gardés par la saisie que montre le bouton : une saisie
   });
 });
 
+test('annuler, refaire et revenir gardés par le brouillon que montrait la page : un brouillon publié puis un autre ouvert font refuser le geste (relecture de l\'étape 9)', async () => {
+  const dossier = copie();
+  await avecStudio(dossier, async ({ appeler, empreinteDe, libelle }) => {
+    const TYPE = { sorte: 'entite', module: 'reservations', nom: 'TypeSalle' };
+    // Page A : une saisie dans b1 ; sa pile montre la saisie n° 1 de b1.
+    assert.equal((await libelle('capacite', 'Places (A)')).status, 200);
+    const vuParA = (await appeler('GET', '/api/saisies')).corps;
+    assert.equal(vuParA.annuler.numero, 1);
+    const b1 = vuParA.brouillon;
+    // Page B : publie b1, puis une saisie ouvre b2, dont la saisie porte aussi le numéro 1.
+    assert.equal((await appeler('POST', '/api/brouillon/publier', {})).status, 200);
+    const s = await appeler('POST', '/api/saisies', { element: TYPE, empreinteElement: await empreinteDe(TYPE), operation: { op: 'modifierEntite', module: 'reservations', entite: 'TypeSalle', changements: { description: 'Saisie de B' } } });
+    assert.equal(s.status, 200);
+    assert.notEqual(s.corps.brouillon.id, b1);
+    assert.equal(s.corps.ligne.numero, 1);
+    // Page A annule « la saisie n° 1 » qu'elle voyait dans b1 : refusé, rien n'est défait dans b2.
+    const refus = await appeler('POST', '/api/saisies/annuler', { numero: 1, brouillon: b1 });
+    assert.equal(refus.status, 409);
+    assert.equal(refus.corps.code, 'pile-changee');
+    assert.match(refus.corps.erreur, /publié ou abandonné/);
+    assert.equal(lireJson(join(dossierBrouillon(dossier), DOMAINE)).entities.TypeSalle.description, 'Saisie de B');
+    assert.equal((await appeler('POST', '/api/saisies/refaire', { numero: 1, brouillon: b1 })).corps.code, 'pile-changee');
+    // Sans brouillon : 400 ; avec le brouillon montré : accepté.
+    assert.equal((await appeler('POST', '/api/saisies/annuler', { numero: 1 })).corps.code, 'brouillon-attendu');
+    assert.equal((await appeler('POST', '/api/saisies/annuler', { numero: 1, brouillon: s.corps.brouillon.id })).status, 200);
+    // Retour en arrière vu sur b1 (étape 1, dernière étape 1, journal 1) : refusé sur b2.
+    const retour = await appeler('POST', '/api/brouillon/revenir', { etape: 0, brouillon: b1, derniere: 1, journal: 1 });
+    assert.equal(retour.status, 409);
+    assert.equal(retour.corps.code, 'etapes-changees');
+    assert.ok(Array.isArray(retour.corps.etapes));
+    assert.equal(brouillonOuvert(dossier).etapes.filter((e) => e.statut === 'annulée').length, 0);
+  });
+});
+
+test('revenir à une étape refusé quand une étape a été acceptée ou une saisie faite depuis ce que voyait la page (etapes-changees)', async () => {
+  const dossier = copie();
+  await avecStudio(dossier, async ({ appeler, libelle }) => {
+    assert.equal((await libelle('capacite', 'Places')).status, 200);
+    const p = (await appeler('POST', '/api/propositions', { demande: 'description', perimetre: [{ module: 'reservations' }], operations: [{ op: 'modifierEntite', module: 'reservations', entite: 'Salle', changements: { description: 'Une salle' }, pourquoi: 'essai' }] })).corps;
+    assert.equal((await appeler('POST', `/api/propositions/${p.id}/accepter`, { version: p.version })).status, 200);
+    // Ce que montre la page : deux étapes, le compteur du journal.
+    const vu = (await appeler('GET', '/api/brouillon')).corps;
+    const montre = { brouillon: vu.ouvert.id, derniere: Math.max(...vu.etapes.map((e) => e.numero)), journal: vu.ouvert.journal ?? 0 };
+    assert.equal(montre.derniere, 2);
+    // Un second processus accepte une proposition dans le même brouillon (étape 3).
+    const autre = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'assistant' });
+    const q = await autre.proposer({ demande: 'libellé', perimetre: [{ module: 'reservations' }], operations: [{ op: 'modifierEntite', module: 'reservations', entite: 'TypeSalle', changements: { description: 'Par l\'autre' }, pourquoi: 'essai' }] });
+    await autre.accepter(q.id, null, { brouillon: true });
+    assert.equal(brouillonOuvert(dossier).etapes.length, 3);
+    // La page revient à l'étape 1 sur ce qu'elle voyait : refusé, l'étape 3 n'est pas annulée.
+    const refus = await appeler('POST', '/api/brouillon/revenir', { etape: 1, ...montre });
+    assert.equal(refus.status, 409);
+    assert.equal(refus.corps.code, 'etapes-changees');
+    assert.match(refus.corps.erreur, /une étape a été ajoutée/);
+    assert.deepEqual(brouillonOuvert(dossier).etapes.map((e) => e.statut), ['active', 'active', 'active']);
+    // Une saisie faite depuis (autre onglet) : refusé aussi.
+    const vu2 = (await appeler('GET', '/api/brouillon')).corps;
+    const montre2 = { brouillon: vu2.ouvert.id, derniere: 3, journal: vu2.ouvert.journal ?? 0 };
+    assert.equal((await libelle('capacite', 'Places assises')).status, 200);
+    const refus2 = await appeler('POST', '/api/brouillon/revenir', { etape: 1, ...montre2 });
+    assert.equal(refus2.corps.code, 'etapes-changees');
+    assert.match(refus2.corps.erreur, /une saisie a été faite/);
+    // Sur l'état à jour : le retour est fait.
+    const vu3 = (await appeler('GET', '/api/brouillon')).corps;
+    const ok = await appeler('POST', '/api/brouillon/revenir', { etape: 1, brouillon: vu3.ouvert.id, derniere: Math.max(...vu3.etapes.map((e) => e.numero)), journal: vu3.ouvert.journal ?? 0 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.corps));
+  });
+});
+
+test('copie retouchée à la main entre deux saisies, ou avant une acceptation : la retouche devient une étape « Modifications hors des étapes », jamais une saisie de l\'analyste (relecture de l\'étape 9)', async () => {
+  const dossier = copie();
+  await avecStudio(dossier, async ({ appeler, libelle }) => {
+    assert.equal((await libelle('capacite', 'Places')).status, 200);
+    // Écriture hors outillage dans la copie : une autre entité.
+    const f = join(dossierBrouillon(dossier), DOMAINE);
+    const d = lireJson(f);
+    d.entities.TypeSalle.description = 'Écrit à la main hors du studio';
+    writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`);
+    let b = (await appeler('GET', '/api/brouillon')).corps;
+    assert.ok(b.horsEtapes?.changements?.some((c) => c.includes('Écrit à la main')), JSON.stringify(b.horsEtapes));
+    const s2 = await libelle('capacite', 'Places assises');
+    assert.equal(s2.status, 200);
+    b = (await appeler('GET', '/api/brouillon')).corps;
+    const [e1, e2, e3] = b.etapes;
+    assert.deepEqual(b.etapes.map((e) => [e.numero, e.saisies ?? false, e.horsOutillage ?? false, e.statut]), [[1, true, false, 'active'], [2, false, true, 'active'], [3, true, false, 'active']]);
+    assert.ok(e1.close, 'l\'étape de saisies retouchée est close');
+    assert.equal(e2.source, 'hors-outillage');
+    assert.equal(e2.proposition, null);
+    assert.ok(e2.changements.length === 1 && e2.changements[0].includes('Écrit à la main'), JSON.stringify(e2.changements));
+    assert.equal(e3.precedente, 2);
+    assert.ok(e3.changements.length === 1 && e3.changements[0].includes('Places assises'), JSON.stringify(e3.changements));
+    assert.ok(!e3.changements.some((c) => c.includes('Écrit à la main')));
+    assert.equal(b.horsEtapes, null);
+    // La relecture signale toujours le changement fait à la main dans la différence finale.
+    const relecture = (await appeler('GET', '/api/brouillon/relecture')).corps;
+    assert.ok(relecture.changements.some((c) => c.horsEtapes && /Écrit à la main/.test(c.resume)), JSON.stringify(relecture.changements.map((c) => [c.resume, c.horsEtapes])));
+    assert.ok(relecture.etapes.some((e) => e.horsOutillage));
+    // Retouche avant une acceptation dans le brouillon : de même, une étape à part avant celle de la proposition.
+    const d2 = lireJson(f);
+    d2.entities.TypeSalle.description = 'Retouche avant acceptation';
+    writeFileSync(f, `${JSON.stringify(d2, null, 2)}\n`);
+    const p = (await appeler('POST', '/api/propositions', { demande: 'description', perimetre: [{ module: 'reservations' }], operations: [{ op: 'modifierEntite', module: 'reservations', entite: 'Salle', changements: { description: 'Une salle' }, pourquoi: 'essai' }] })).corps;
+    const a = await appeler('POST', `/api/propositions/${p.id}/accepter`, { version: p.version });
+    assert.equal(a.status, 200, JSON.stringify(a.corps));
+    b = (await appeler('GET', '/api/brouillon')).corps;
+    const [e4, e5] = b.etapes.slice(3);
+    assert.equal(e4.horsOutillage, true);
+    assert.ok(e4.changements.length === 1 && e4.changements[0].includes('Retouche avant acceptation'), JSON.stringify(e4.changements));
+    assert.equal(e5.proposition, p.id);
+    assert.equal(e5.precedente, 4);
+    assert.ok(!e5.changements.some((c) => c.includes('Retouche')), JSON.stringify(e5.changements));
+    // Revenir à l'étape 3 écarte la retouche comme une étape, visible dans la frise.
+    const retour = await appeler('POST', '/api/brouillon/revenir', { etape: 3 });
+    assert.equal(retour.status, 200);
+    assert.equal(lireJson(f).entities.TypeSalle.description, 'Écrit à la main hors du studio');
+  });
+});
+
 test('annuler refusé quand un fichier touché a changé depuis la saisie, ou quand l\'étape est close par une écriture venue d\'ailleurs', async () => {
   const dossier = copie();
   await avecStudio(dossier, async ({ appeler, libelle }) => {
@@ -307,10 +457,11 @@ test('annuler refusé quand un fichier touché a changé depuis la saisie, ou qu
     const r = await geste(appeler, 'annuler');
     assert.deepEqual([r.status, r.corps.code], [409, 'saisie-absente']);
     assert.match(r.corps.erreur, /revenez plutôt à une étape/);
-    // La saisie suivante ouvre une nouvelle étape et clôt la précédente (par une écriture).
+    // La saisie suivante clôt l'étape (par une écriture), range la retouche faite à la main dans une étape
+    // « Modifications hors des étapes » (relecture de l'étape 9) et ouvre une nouvelle étape de saisies.
     const s = await libelle('localisation', 'Emplacement');
-    assert.equal(s.corps.etape.numero, 2);
-    assert.deepEqual(brouillonOuvert(dossier).etapes.map((e) => [e.numero, e.saisies, e.close?.par ?? null]), [[1, true, 'ecriture'], [2, true, null]]);
+    assert.equal(s.corps.etape.numero, 3);
+    assert.deepEqual(brouillonOuvert(dossier).etapes.map((e) => [e.numero, e.saisies ?? false, e.horsOutillage ?? false, e.close?.par ?? null]), [[1, true, false, 'ecriture'], [2, false, true, null], [3, true, false, null]]);
   });
 });
 

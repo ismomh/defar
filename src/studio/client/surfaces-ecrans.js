@@ -9,7 +9,7 @@
 import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche } from './modele.js';
-import { bandeauGarde, champ, confirmation, constructeurs, formulaire, menuActions, statutSaisie } from './saisie.js';
+import { bandeauGarde, champ, confirmation, constructeurs, formulaire, menuActions, optionsDeRegles, statutSaisie } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 /** Types de composants de wf, dits à l'analyste (les autres gardent leur nom). */
@@ -123,6 +123,9 @@ ${panneauComposant(e, c, sujet)}
 </li>`;
 }
 
+/** Nom montré du texte d'un composant, selon la clé de wf qui le porte (jamais la clé elle-même). */
+const NOM_DU_LIBELLE = { label: 'Libellé', title: 'Titre', content: 'Texte affiché', text: 'Texte affiché', placeholder: 'Texte d\'aide' };
+
 /** Panneau ouvert d'un composant (un seul à la fois) : libellé, rôles, condition, ajout d'un champ. */
 function panneauComposant(e, c, sujet) {
   const id = etat.panneau;
@@ -137,14 +140,14 @@ function panneauComposant(e, c, sujet) {
   const fermer = '<wf-button ghost icon="x" data-action="panneau-fermer">Fermer</wf-button>';
   let corps = '';
   if (geste === 'libelle') {
-    corps = champ({ cle: `${k}:libelle`, label: `Libellé (${c.cleLibelle === 'content' ? 'texte affiché' : c.cleLibelle})`, valeur: props[c.cleLibelle] ?? '', vide: c.cleLibelle === 'content' ? 'refus' : 'null', saisie: s('libelle'), aide: c.libelleDomaine ? `Vide : le libellé de l'objet (« ${c.libelleDomaine} »).` : undefined });
+    corps = champ({ cle: `${k}:libelle`, label: NOM_DU_LIBELLE[c.cleLibelle] ?? 'Libellé', valeur: props[c.cleLibelle] ?? '', vide: c.cleLibelle === 'content' ? 'refus' : 'null', saisie: s('libelle'), aide: c.libelleDomaine ? `Vide : le libellé de l'objet (« ${c.libelleDomaine} »).` : undefined });
   } else if (geste === 'roles') {
     const roles = [].concat(props.roles ?? []);
     corps = `<fieldset class="studio-groupe-cases est-colonnes"><legend>Rôles qui le voient (aucun : tous ceux qui ouvrent l'écran)</legend>
 ${(e.rolesModule ?? []).map((r) => champ({ cle: `${k}:role:${r.nom}`, type: 'case', label: r.label, valeur: roles.includes(r.nom), saisie: s('role', r.nom) })).join('\n')}
 </fieldset>`;
   } else if (geste === 'when') {
-    const options = (e.reglesCondition ?? []).map((r) => ({ valeur: r.nom, libelle: `Règle : ${r.label}` }));
+    const options = optionsDeRegles(e.reglesCondition ?? [], (r) => r.nom);
     const actuelle = props.when;
     if (typeof actuelle === 'string' && !options.some((o) => o.valeur === actuelle)) options.unshift({ valeur: actuelle, libelle: `Règle : ${actuelle}` });
     const lecture = actuelle !== undefined && typeof actuelle !== 'string';
@@ -154,7 +157,7 @@ ${zoneNouvelleRegle({ id: `regle:composant:${e.nom}:${c.pointeur}`, module: e.mo
   } else if (geste === 'champ') {
     return formulaireChamp(e, c.pointeur, type, `Ajouter un champ dans ${sujet}`);
   } else return '';
-  return `<div class="studio-panneau-composant" role="group" aria-label="${echapper(`${sujet} : réglage`)}" data-panneau-composant="${echapper(geste)}">${corps}<div class="studio-actions">${fermer}</div></div>`;
+  return `<div class="studio-panneau-composant" role="group" aria-label="${echapper(`${sujet} : réglage`)}" data-panneau-composant="${echapper(geste)}" data-panneau="${echapper(id)}">${corps}<div class="studio-actions">${fermer}</div></div>`;
 }
 
 /** Ajouter un champ lié à l'objet de l'écran (ou à travers une relation), à la fin d'un conteneur ou de l'écran. */

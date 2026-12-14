@@ -181,12 +181,12 @@ export async function mesurerSaisies(studio, saisie, { tours = 3 } = {}) {
     // Chaque geste porte le numéro de la saisie que montre le bouton (la pile de la réponse précédente).
     let pile = reponse.corps.pile;
     for (let i = 0; i < tours; i += 1) {
-      const a = await appeler(studio, 'POST', '/api/saisies/annuler', { numero: pile.annuler?.numero ?? 0 });
+      const a = await appeler(studio, 'POST', '/api/saisies/annuler', { numero: pile.annuler?.numero ?? 0, brouillon: reponse.corps.brouillon.id });
       if (a.status !== 200) throw new Error(`annulation refusée (${a.status}) : ${a.corps?.erreur ?? ''}`);
       annulations.push(a.ms);
       pile = a.corps.pile;
     }
-    const refaire = await appeler(studio, 'POST', '/api/saisies/refaire', { numero: pile.refaire?.numero ?? 0 });
+    const refaire = await appeler(studio, 'POST', '/api/saisies/refaire', { numero: pile.refaire?.numero ?? 0, brouillon: reponse.corps.brouillon.id });
     if (refaire.status !== 200) throw new Error(`reprise refusée (${refaire.status}) : ${refaire.corps?.erreur ?? ''}`);
     const b = await appeler(studio, 'GET', '/api/brouillon');
     // Saisie sur une fiche de cycle de vie (modifierCycle) : la fiche rendue dit ses expressions sur le modèle résolu,

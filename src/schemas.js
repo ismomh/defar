@@ -71,7 +71,15 @@ export function valider(ajv, schema, document) {
     // Nom de propriété refusé (propertyNames) : le message cite la clé fautive.
     if (typeof e.propertyName === 'string') e.message = `« ${e.propertyName} » : ${e.message}`;
   }
-  return { valide, erreurs, erreursBrutes };
+  // Un message métier commun à plusieurs erreurs d'un même endroit (deux propriétés requises) n'est dit qu'une fois.
+  const dits = new Set();
+  const uniques = erreurs.filter((e) => {
+    const cle = `${e.instancePath}|${e.message}`;
+    if (dits.has(cle)) return false;
+    dits.add(cle);
+    return true;
+  });
+  return { valide, erreurs: uniques, erreursBrutes };
 }
 
 const RESUMES = new Set(['anyOf', 'oneOf', 'if']);
@@ -110,7 +118,10 @@ export function simplifierErreurs(brutes) {
   const ambigus = toutes.filter((e) => e.keyword === 'oneOf' && Array.isArray(e.params?.passingSchemas));
   const erreurs = toutes.filter((e) => !ambigus.some((o) => e !== o && e.schemaPath.startsWith(`${o.schemaPath}/`)));
   const plusProfonde = (e) => typeof e.propertyName !== 'string' && erreurs.some((f) => f.instancePath.startsWith(`${e.instancePath}/`));
-  const restantes = erreurs.filter((e) => !plusProfonde(e));
+  // Une propriété « non prévue » parce que la branche if/then qui la déclare échoue faute d'une propriété requise
+  // (ex. min sans max d'un paramètre) : seule l'absence est dite (relecture de l'étape 9 du chantier 13).
+  const requisesIci = new Set(erreurs.filter((e) => e.keyword === 'required').map((e) => e.instancePath));
+  const restantes = erreurs.filter((e) => !plusProfonde(e) && !(e.keyword === 'unevaluatedProperties' && requisesIci.has(e.instancePath)));
   const parChemin = Map.groupBy(restantes, (e) => e.instancePath);
   const resultat = [];
   for (const groupe of parChemin.values()) {

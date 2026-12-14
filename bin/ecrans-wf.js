@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { exporterEcrans, importerEcrans, ErreurEcransWf } from '../src/ecrans-wf.js';
+import { exporterEcrans, importerEcrans, noterExport, ErreurEcransWf } from '../src/ecrans-wf.js';
 import { formaterAnomalies } from '../src/anomalies.js';
 
 const USAGE = `Usage :
@@ -56,7 +56,9 @@ try {
     process.exit(0);
   }
 
-  const { fichiers, applications } = await exporterEcrans({ dossier: projet, catalogue: o.catalogue, modules: o.module ?? [] });
+  const { fichiers, applications, traces } = await exporterEcrans({ dossier: projet, catalogue: o.catalogue, modules: o.module ?? [] });
+  // La trace de l'export (.defar/ecrans-wf/) : l'import refusera un écran retouché depuis dans le studio.
+  noterExport(projet, traces);
   const sortie = resolve(o.sortie);
   let ecrits = 0;
   for (const f of fichiers) {

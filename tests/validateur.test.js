@@ -109,6 +109,9 @@ describe('domaine', () => {
     ['variable inconnue dans une condition requiredIf', (p) => {
       dom(p).Reservation.constraints[1].when = { '==': [{ var: 'etat' }, 'REJETEE'] };
     }, 'reference-inconnue', '/entities/Reservation/constraints/1/when/==/0/var'],
+    ['valeur d\'une condition requiredIf qui n\'est pas un code de la liste (un libellé)', (p) => {
+      dom(p).Reservation.constraints[1].when = { '==': [{ var: 'statut' }, 'Rejetée'] };
+    }, 'valeur-de-liste-inconnue', '/entities/Reservation/constraints/1/when/==/1'],
     ['entité d\'un module sans dépendance déclarée', (p) => { dom(p).Reservation.relations.demandeur.target = 'paie:Agent'; },
       'dependance-non-declaree', '/entities/Reservation/relations/demandeur/target'],
     ['entité non exportée par le module cible', (p) => { dom(p).Reservation.relations.demandeur.target = 'rh-socle:Poste'; },
@@ -474,6 +477,10 @@ describe('règles de gestion', () => {
       regles(p).salleActive = { usage: 'condition', entity: 'Salle', expr: { '==': [{ var: 'active' }, true] } };
       wf(p).transitions[0].when = { rule: 'salleActive' };
     }, 'entite-regle-incompatible', WORKFLOW, '/transitions/0/when'],
+    ['approbateur désigné par une règle d\'une autre entité (relecture de l\'étape 9 du chantier 13)', (p) => {
+      regles(p).gestionnaireDeLaSalle = { usage: 'approver', entity: 'Salle', expr: { var: 'nom' } };
+      wf(p).approvals['circuit-validation'].steps[0].approver.rule = 'gestionnaireDeLaSalle';
+    }, 'entite-regle-incompatible', WORKFLOW, '/approvals/circuit-validation/steps/0/approver/rule'],
     ['filtre appelant une règle inconnue', (p) => { filtre(p).filter.rule = 'proprietaire'; },
       'regle-inconnue', ROLES, `${FILTRE}/rule`],
     ['filtre sans son paramètre obligatoire', (p) => { delete filtre(p).filter.field; },

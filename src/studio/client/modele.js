@@ -293,7 +293,7 @@ export function blocUtilisePar(lignes = [], { titre = 'Utilisé par' } = {}) {
 // ---- Résumé d'un module (détail sans élément choisi) -----------------------------------------------------
 
 const COMPTES = [
-  ['entites', 'objets', 'objet géré', 'objets gérés'], ['fonctionnalites', null, 'fonctionnalité', 'fonctionnalités'], ['cycles', 'cycles', 'cycle de vie', 'cycles de vie'],
+  ['entites', 'objets', 'objet géré', 'objets gérés'], ['fonctionnalites', 'regles', 'fonctionnalité', 'fonctionnalités'], ['cycles', 'cycles', 'cycle de vie', 'cycles de vie'],
   ['ecrans', 'ecrans', 'écran', 'écrans'], ['roles', 'droits', 'rôle', 'rôles'], ['automatismes', 'automatismes', 'automatisme', 'automatismes'], ['parametres', 'parametres', 'paramètre', 'paramètres'],
 ];
 

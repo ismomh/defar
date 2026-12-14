@@ -10,6 +10,7 @@ import {
 } from './modele.js';
 import { surfacesCycle } from './surfaces-cycles.js';
 import { moduleCourant } from './vue-objets.js';
+import { adresseDe } from '../adresses.js';
 
 // Garde et condition d'étape : en phrase, calculées par le serveur (lireExpression, section 9 de la conception).
 const texteGarde = (g) => g;
@@ -50,7 +51,10 @@ function detailCycles(r, f) {
   if (f.sorte === 'cycle') return selonFiche(f, (fiche) => ficheCycle(fiche, r.element.sorte === 'transition' ? fichesCycles(r)[1] : null));
   const m = moduleIndex(f.module);
   const cycles = fonctionnalitesAvec(m, 'cycles').flatMap((x) => x.cycles.map((c) => ({ element: { sorte: 'cycle', module: f.module, fonctionnalite: x.nom, nom: c.nom }, titre: c.label, detail: `${x.label} · ${pluriel(c.etats ?? 0, 'état')}`, proposer: { sorte: 'cycle', module: f.module, fonctionnalite: x.nom, nom: c.nom, libelle: c.label } })));
-  return resumeModule(f.module, ficheDe(f), cycles.length ? `<h3>Cycles de vie du module</h3>${listeLiens(cycles, 'data-cycles-module')}` : '<p class="studio-petit">Ce module ne décrit aucun cycle de vie.</p>');
+  // Créer un cycle de vie : il appartient à une fonctionnalité, qu'on choisit ou crée dans « Fonctionnalités et
+  // règles » ; sa fiche offre « Créer un cycle de vie » (relecture de l'étape 9 du chantier 13, remarque 5).
+  const creer = m && !m.catalogue ? `<div class="studio-actions" data-creer-cycle><wf-button icon="plus" href="${echapper(adresseDe({ sorte: 'module', module: f.module, vue: 'regles' }))}">Créer un cycle de vie</wf-button><span class="studio-petit">Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche.</span></div>` : '';
+  return resumeModule(f.module, ficheDe(f), `${cycles.length ? `<h3>Cycles de vie du module</h3>${listeLiens(cycles, 'data-cycles-module')}` : '<p class="studio-petit">Ce module ne décrit aucun cycle de vie.</p>'}${creer}`);
 }
 
 /** « Utilisé par » de la transition de l'adresse, sous la table (sa fiche : les écrans dont un bouton la déclenche). */

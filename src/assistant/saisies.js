@@ -17,7 +17,7 @@
 // annuler et à refaire. Le journal vit et s'archive avec la fiche du brouillon (sans les contenus) ; il s'écrit
 // dans la même intention que les fichiers et la fiche (src/ecriture.js).
 import { join } from 'node:path';
-import { existe, lireTexte } from '../ecriture.js';
+import { copierSansCaches, existe, lireTexte } from '../ecriture.js';
 import { ouvrirEspace } from '../espace.js';
 import { empreinteDocument } from '../empreintes.js';
 import { comparer } from '../comparaison.js';
@@ -27,6 +27,13 @@ export const FORMAT_JOURNAL = 'defar-saisies/1';
 /** Source et demande de l'étape des saisies directes (interface.js : « Saisies directes de l'analyste »). */
 export const SOURCE_SAISIES = 'analyste';
 export const DEMANDE_SAISIES = 'Saisies directes';
+/**
+ * Source et demande d'une étape « Modifications hors des étapes » (relecture de l'étape 9) : la copie de travail
+ * retouchée hors de l'outillage (un éditeur de texte) avant une saisie ou une acceptation ; l'état retouché devient
+ * une étape à part, pour que ces changements restent signalés et ne passent jamais pour une saisie de l'analyste.
+ */
+export const SOURCE_HORS = 'hors-outillage';
+export const DEMANDE_HORS = 'Modifications hors des étapes';
 /** Lignes du journal jointes au message de l'assistant (section 13) ; au-delà, « et N autres ». */
 export const LIGNES_MAX_ASSISTANT = 30;
 
@@ -194,21 +201,64 @@ function changementsDeLEtape(dossierProjet, fiche, precedente, apres, catalogue)
   return depart ? comparer(depart, apres).map((c) => c.resume) : null;
 }
 
+/** Étape active la plus récente du brouillon (celle dont part la suivante), ou null (étape 0). */
+const derniereActive = (fiche) => (fiche.etapes ?? []).filter((e) => e.statut !== 'annulée').reduce((a, b) => (!a || b.numero > a.numero ? b : a), null);
+
+/**
+ * Pose, dans la transaction `tx`, une étape « Modifications hors des étapes » quand la copie de travail `avant` (lue
+ * avant une saisie ou une acceptation, d'empreinte `empreinteAvant`) n'est plus dans l'état gardé de l'étape
+ * courante : elle a été retouchée hors de l'outillage. L'étape part de l'étape courante, a pour état la copie
+ * telle quelle (`copierDuDisque` : copiée du disque, quand la transaction a déjà préparé des écritures sous la
+ * copie), et pour changements ceux de la retouche. Rend l'étape posée, ou null si la copie n'a pas été retouchée.
+ */
+export function poserEtapeHorsOutillage(tx, dossierProjet, fiche, { avant, empreinteAvant, catalogue, date = new Date().toISOString(), copierDuDisque = false }) {
+  const courante = derniereActive(fiche);
+  const precedente = courante?.numero ?? 0;
+  const attendue = courante ? courante.empreinte : fiche.empreinteOuverture;
+  let retouchee;
+  if (attendue) retouchee = attendue !== empreinteAvant;
+  else {
+    // Fiche d'avant ces empreintes : l'état gardé de l'étape courante, comparé fichier par fichier.
+    const garde = etatGarde(dossierProjet, fiche, precedente, catalogue);
+    retouchee = garde ? fichiersTouches(garde, avant).length > 0 : false;
+  }
+  if (!retouchee) return null;
+  const { copie } = chemins(dossierProjet);
+  const numero = Math.max(0, ...(fiche.etapes ?? []).map((e) => e.numero)) + 1;
+  if (copierDuDisque) tx.placerDossier(dossierEtape(dossierProjet, numero), (temporaire) => copierSansCaches(copie, temporaire));
+  else tx.copierDossier(copie, dossierEtape(dossierProjet, numero));
+  const changements = changementsDeLEtape(dossierProjet, fiche, precedente, avant, catalogue);
+  const etape = {
+    numero, precedente, proposition: null, horsOutillage: true, demande: DEMANDE_HORS, source: SOURCE_HORS, date,
+    changements: changements ?? [], ...(changements ? {} : { changementsInconnus: true }), empreinte: empreinteAvant, statut: 'active',
+  };
+  fiche.etapes = [...(fiche.etapes ?? []), etape];
+  // L'état de cette étape est la copie lue : la saisie qui suit en part sans le relire.
+  ETATS.set(`${dossierProjet}|${fiche.id}|${numero}|${catalogue ?? ''}`, avant);
+  return etape;
+}
+
 /**
  * Enregistre une saisie dans la transaction ouverte `tx` (verrou détenu, brouillon ouvert) : fichiers changés de la
  * copie, étape « Saisies directes » complétée (ou ouverte, en clôturant une étape de saisies que l'état de la copie
  * a dépassée), ligne du journal et contenus d'avant et d'après, fiche du brouillon. `avant` : la copie relue sous le
  * verrou ; `apres` : son état après l'opération. Rend { fiche, etape, ligne }.
  */
-export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empreinteAvant, empreinteApres, operation, element, libelle, resumes, catalogue, ecriture, date = new Date().toISOString() }) {
+export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empreinteAvant, empreinteApres, operation, suite = null, element, libelle, resumes, catalogue, ecriture, date = new Date().toISOString() }) {
   const { copie, meta, journal: cheminJournal, contenus } = chemins(dossierProjet);
   const touches = fichiersTouches(avant, apres);
+  const journal = lireJournal(dossierProjet, fiche);
+  let etape = etapeDeSaisiesOuverte(fiche, empreinteAvant);
+  // Copie retouchée hors de l'outillage depuis l'étape courante : la retouche devient une étape à part, posée
+  // avant que la saisie n'écrive (relecture de l'étape 9) ; la nouvelle étape de saisies en part.
+  if (!etape) {
+    cloreEtapeDeSaisies(fiche, 'ecriture', date);
+    poserEtapeHorsOutillage(tx, dossierProjet, fiche, { avant, empreinteAvant, catalogue, date });
+  }
   for (const rel of touches) {
     if (apres.fichiers.has(rel)) tx.ecrireJson(join(copie, rel), apres.fichiers.get(rel));
     else tx.supprimer(join(copie, rel));
   }
-  const journal = lireJournal(dossierProjet, fiche);
-  let etape = etapeDeSaisiesOuverte(fiche, empreinteAvant);
   if (etape) {
     // L'état gardé de l'étape est celui de la copie avant cette saisie : il reçoit les mêmes fichiers.
     for (const rel of touches) {
@@ -216,8 +266,8 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
       else tx.supprimer(join(dossierEtape(dossierProjet, etape.numero), rel));
     }
   } else {
-    // Une étape de saisies dépassée par une écriture venue d'ailleurs est close ; la nouvelle part de l'étape courante.
-    cloreEtapeDeSaisies(fiche, 'ecriture', date);
+    // Une étape de saisies dépassée par une écriture venue d'ailleurs est close (ci-dessus) ; la nouvelle part de
+    // l'étape courante (celle des modifications hors des étapes, s'il en a été posé une).
     const actives = (fiche.etapes ?? []).filter((e) => e.statut !== 'annulée');
     const precedente = actives.length ? actives.reduce((a, b) => (b.numero > a.numero ? b : a)).numero : 0;
     const numero = Math.max(0, ...(fiche.etapes ?? []).map((e) => e.numero)) + 1;
@@ -232,7 +282,7 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
   const numero = journal.lignes.reduce((n, l) => Math.max(n, l.numero), 0) + 1;
   const rang = avancer(journal);
   const ligne = {
-    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, resumes, ecriture,
+    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ecriture,
     fichiers: touches.map((rel) => ({ fichier: rel, avant: empreinteFichier(avant, rel), apres: empreinteFichier(apres, rel) })),
     statut: 'active',
   };
@@ -258,12 +308,19 @@ export class RefusSaisie extends Error {
  * transaction `tx` : chaque fichier touché doit avoir encore l'empreinte d'après (d'avant, pour refaire), sinon le
  * refus dit de revenir plutôt à une étape. Les fichiers reprennent leur contenu d'avant (d'après), l'état gardé de
  * l'étape aussi, ses changements sont recalculés et la ligne est marquée. `copie` : la copie relue sous le verrou.
- * Avec `numero` (la saisie que montrait le bouton), refus pile-changee si la saisie visée est une autre.
+ * Avec `numero` (la saisie que montrait le bouton), refus pile-changee si la saisie visée est une autre ; avec
+ * `brouillon` (l'identifiant du brouillon que montrait la page), refus pile-changee s'il n'est plus le brouillon
+ * ouvert : les numéros des saisies recommencent à 1 dans chaque brouillon, une page restée sur un brouillon publié ne
+ * défait jamais une saisie du suivant (relecture de l'étape 9).
  * Rend { fiche, etape, ligne, apres } (`apres` : la copie après l'annulation).
  */
-export function defaireOuRefaire(tx, dossierProjet, { sens, numero = null, fiche, copie, empreinteCopie, empreinteDe, catalogue, date = new Date().toISOString() }) {
+export function defaireOuRefaire(tx, dossierProjet, { sens, numero = null, brouillon = null, fiche, copie, empreinteCopie, empreinteDe, catalogue, date = new Date().toISOString() }) {
   const etape = etapeDeSaisiesOuverte(fiche, empreinteCopie);
   const journal = lireJournal(dossierProjet, fiche);
+  if (brouillon !== null && brouillon !== undefined && brouillon !== fiche.id) {
+    const verbe = sens === 'annuler' ? 'annulé' : 'refait';
+    throw new RefusSaisie(`le brouillon que vous voyiez a été publié ou abandonné, et un autre est ouvert : rien n'est ${verbe}`, 'pile-changee', { pile: pileDesSaisies(journal, etape) });
+  }
   if (!etape) throw new RefusSaisie(`aucune étape de saisies directes n'est en cours : ${sens === 'annuler' ? 'revenez plutôt à une étape' : 'rien à refaire'}`, 'saisie-absente');
   const ligne = sens === 'annuler' ? saisieAAnnuler(journal, etape) : saisieARefaire(journal, etape);
   if (!ligne) throw new RefusSaisie(sens === 'annuler' ? 'aucune saisie à annuler dans l\'étape en cours' : 'aucune saisie à refaire', 'saisie-absente');

@@ -85,11 +85,11 @@ const CAS = {
   supprimerEnumeration: { depart: [ajoutEnumeration], operations: [{ op: 'supprimerEnumeration', module: M, enumeration: 'Etage' }],
     resume: 'Suppression de la liste « Étage ».' },
   modifierCycle: { operations: [{ op: 'modifierCycle', module: M, fonctionnalite: F, changements: { label: 'Cycle d\'une réservation' } }],
-    resume: 'Workflow « Cycle d\'une réservation » : libellé : « Cycle de vie d\'une réservation » → « Cycle d\'une réservation ».' },
+    resume: 'Cycle de vie « Cycle d\'une réservation » : libellé : « Cycle de vie d\'une réservation » → « Cycle d\'une réservation ».' },
   modifierEtat: { operations: [{ op: 'modifierEtat', module: M, fonctionnalite: F, code: 'VALIDEE', changements: { modifiable: true } }],
-    resume: 'Workflow « Cycle de vie d\'une réservation » : états modifiables : ajout de « Validée ».' },
+    resume: 'Cycle de vie « Cycle de vie d\'une réservation » : états modifiables : ajout de « Validée ».' },
   supprimerTransition: { depart: [ajoutTransition], operations: [{ op: 'supprimerTransition', module: M, fonctionnalite: F, transition: 'reprendre' }],
-    resume: 'Suppression de la transition « Reprendre » du workflow « Cycle de vie d\'une réservation ».' },
+    resume: 'Suppression de la transition « Reprendre » du cycle de vie « Cycle de vie d\'une réservation ».' },
   modifierCircuit: { operations: [{ op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: C, changements: { label: 'Validation', onNoApprover: 'block' } }],
     resume: 'Circuit d\'approbation « Validation » : libellé : « Validation d\'une réservation » → « Validation » ; conduite sans approbateur : « skip » → « block ».' },
   modifierEtapeApprobation: { operations: [{ op: 'modifierEtapeApprobation', module: M, fonctionnalite: F, circuit: C, position: 1, libelle: 'Gestionnaire des salles', changements: { timeout: 'P3D' } }],
@@ -355,7 +355,7 @@ describe('versions du catalogue', () => {
     // Le résumé dit la version par fichier, sans « dépendances modifiées ».
     const { comparer } = await import('../src/comparaison.js');
     const resumes = comparer(guichet, espace, { journal }).map((c) => c.resume);
-    assert.ok(resumes.includes('Modification du descripteur du module « Accès » : version de la dépendance « rh-socle » : « ^1.4 » → « ^1.5 ».'), resumes.join('\n'));
+    assert.ok(resumes.includes('Modification de la fiche du module « Accès » : version de la dépendance « rh-socle » : « ^1.4 » → « ^1.5 ».'), resumes.join('\n'));
     assert.ok(!resumes.some((r) => /dépendances modifiées/.test(r)), resumes.join('\n'));
     assert.equal(resumes.filter((r) => /version de la dépendance « rh-socle »/.test(r)).length, locaux.length);
   });

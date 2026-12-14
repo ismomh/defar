@@ -895,3 +895,72 @@ Ce qui reste :
 - **Surfaces absentes.** Automatismes (opérations des types), projet et modules (hors version d'un module du catalogue), capacités, cloisonnement d'une entité, création d'un écran, menu de l'application, événements et abonnements, jeu d'essai et scénarios : l'assistant les propose. Formules (question 2 de `studio.md`) et diagramme d'états en saisie : hors du chantier.
 - **Points douteux de la section 20**, à confirmer par le pilote : brouillon ouvert d'office pour une retouche (« publication rapide » à étudier), double règle des hypothèses et de l'acceptation directe, longueur d'un brouillon du temps 1, portée de la liste fermée, verrou limité à une machine.
 - **À revoir par Ismaël** : les seize décisions, retenues par délégation ; en particulier la cible de 420 ms d'une première saisie à froid, que le préchauffage tient de justesse, et le contexte de l'assistant, qui reçoit le journal des saisies avec chaque message (91,9 Ko pour une demande ciblée, cible 108 Ko).
+
+### Relecture de l'étape 9, 14 décembre 2026
+
+Une relecture des étapes 1 à 9 a fait vingt-six remarques : douze sur les surfaces du studio, neuf sur les documents et cinq sur le code serveur. Les vingt-six sont traitées. Pour chaque défaut de code, un test est rouge sur l'état relu (copie de `5765e32`) et vert après la correction. Rien n'est écarté sans preuve. Les écarts restants sont listés plus bas.
+
+Surfaces du studio :
+
+- **Menus d'actions.** La liste s'aligne sur le bord gauche du bouton et s'ouvre vers la droite. Elle s'aligne sur son bord droit (`est-a-droite`, `placerMenu` de `client/studio.js`) seulement quand elle déborderait de la colonne ou de la fenêtre. Auparavant, toujours alignée à droite, elle sortait de l'écran à 390 px. Test : `tests/studio-surfaces.test.js`, à 1 360 et 390 px.
+- **« Obligatoire si » sur un attribut de liste ou un booléen.** La valeur comparée se choisit maintenant dans une liste. Pour une liste, ce sont les valeurs par leur libellé ; pour un booléen, « Oui » et « Non ». La valeur est écrite par son code. La phrase de la contrainte dit le libellé (« « Commentaire » est « Seconde valeur » »). Le validateur refuse désormais un libellé ou un code absent d'une liste du module, par l'erreur `valeur-de-liste-inconnue` (`docs/validateur.md`). Tests : une mutation dans `tests/validateur.test.js` et un parcours dans le navigateur (`tests/studio-surfaces.test.js`).
+- **Approbateur et condition d'un circuit.** La fiche d'un cycle ne propose plus que les règles de son objet, ou celles qui ne portent sur aucun objet. Deux règles de même libellé se distinguent par leur nom (`optionsDeRegles` de `client/saisie.js`, repris par les surfaces des cycles, des droits et des écrans). Le validateur du type `workflow` (`examples/catalogue/business-lifecycle/validators/workflow.js`) passe désormais l'entité du cycle à `verifierRegle`. Un approbateur désigné par une règle d'un autre objet donne donc `entite-regle-incompatible`. Tests : une mutation dans `tests/validateur.test.js` et la fiche d'un cycle de `guichet-epreuve` (`tests/studio-surfaces.test.js`).
+- **Paramètre numérique.** Le formulaire de création demande le minimum et le maximum dès que le type est « Nombre entier », « Nombre » ou « Montant ». Il garde les valeurs saisies quand on change de type. La vue dit le type en français. Le schéma `settings.schema.json` a un message pour ses deux branches numériques. `src/schemas.js` retire deux sortes d'erreurs : une erreur `unevaluatedProperties` sur un chemin qui en porte déjà une `required`, et un même message répété sur un même chemin. Tests : `tests/schemas.test.js` et `tests/studio-surfaces-droits.test.js`.
+- **Où commencer sans IA.** L'entrée « Paramètres » reste au menu, même quand le projet n'en a aucun. La vue ouvre alors le premier module local, avec un texte qui dit comment en créer un. Le compteur « n fonctionnalités » d'un module mène à « Fonctionnalités et règles ». La vue « Cycles de vie » offre « Créer un cycle de vie », qui mène aux fonctionnalités du module. Test : `tests/studio-surfaces.test.js`, « où commencer sans IA ».
+- **Résumé d'un déplacement.** « Monter » et « Descendre » sont résumés par le composant et son nouveau voisin, tirés du journal, et non plus par un pointeur (`src/comparaison.js`). Test : `tests/comparaison.test.js`.
+- **Panneau du libellé d'un composant.** Le champ s'appelle « Libellé » (ou « Titre », « Texte affiché », « Texte d'aide »), sans le nom technique entre parenthèses. Le focus va dans le champ, et le panneau se referme après « Monter » ou « Descendre ». Test : `tests/studio-surfaces-ecrans.test.js`.
+- **Textes vus par l'analyste.** Les résumés disent « cycle de vie » et « fiche du module », et non `workflow` ou `module.json` (`src/comparaison.js`, `src/lieux.js`). La publication dit « N changements publiés, dans M modules. », avec la liste des fichiers repliée sous « Fichiers du projet écrits ». Le libellé d'un état se dit « Libellé de l'état « … » ». La création d'un objet ne demande plus que son nom au singulier et au pluriel, et son champ principal : les noms techniques sont tirés du libellé, et restent modifiables. Tests : `tests/comparaison.test.js`, `tests/edition-*.test.js` et le parcours « où commencer » dans le navigateur.
+- **Brouillon vide.** Le texte dit comment en ouvrir un : modifier une fiche, ou accepter une proposition « dans un brouillon ». Il ne renvoie plus à la seule IA. Test : `tests/studio-pages.test.js`. Les signatures du DOM des six jeux sont régénérées (texte du brouillon vide, entrée « Paramètres », lien « n fonctionnalités », « Créer un cycle de vie »).
+- **Suppression confirmée.** Le focus va sur « Annuler ». La ligne d'état de la saisie est portée jusqu'à la page où l'on revient (`porterStatut`, `etat.statutSuivant`), ce qui vaut aussi après la création d'un objet. Test : `tests/studio-surfaces.test.js`.
+- **Fiche changée dans un autre onglet (409).** La ligne d'état rappelle le texte saisi (« Votre texte : « … ». ») et offre « Réappliquer sur la fiche à jour ». Ce bouton rejoue la saisie sur la fiche relue. Test : dans le navigateur, avec une première saisie envoyée sur une empreinte périmée (`tests/studio-surfaces.test.js`).
+- **« Créer une liste pour cet attribut ».** Le geste fait une seule ligne du journal : la liste et l'attribut qui la prend, `suite` de `POST /api/saisies` (voir [`edition.md`](edition.md), « Relecture de l'étape 9 »). Un seul « Annuler » le défait en entier. Il en va de même pour la règle créée depuis la condition d'une transition ou le filtre d'un accès. Tests : `tests/studio-saisie.test.js`, `tests/studio-surfaces.test.js` et `tests/studio-surfaces-ecrans.test.js` (une saisie au lieu de deux).
+
+Code serveur :
+
+- **Annuler, refaire, revenir.** Ces gestes portent le brouillon que la page montrait. « Revenir à cette étape » porte aussi la dernière étape vue et la longueur du journal. Avec un brouillon changé, la réponse est `pile-changee` ou `etapes-changees`, et rien n'est défait. Tests : `tests/studio-saisie.test.js` ; le banc (`tests/studio-echelle/edition.js`) envoie désormais le brouillon.
+- **Parties à implémenter.** Les fichiers d'`implementations/` changés par les étapes (`provenance.json` après un renommage) sont publiés, fusionnés clé par clé (`fusionnerImplementations`). Si une même clé a changé des deux côtés, la publication s'arrête sur `implementation-changee`. Test : `tests/brouillon.test.js`.
+- **Import de wf.** L'export consigne ce qu'il a écrit dans `.defar/ecrans-wf/<module>.json` (`defar-export-wf/1`). À l'import, un écran que wf n'a pas changé depuis cet export reste tel qu'il est, retouches du studio comprises. Un écran changé à la fois dans wf et depuis l'export (studio, assistant) arrête l'import, qui le nomme ; rien n'est écrit. Test : `tests/ecrans-wf.test.js`.
+- **Modifications hors des étapes.** Une copie de travail changée hors du studio reçoit d'abord une étape « Modifications hors des étapes », de source `hors-outillage`, au lieu de se fondre dans la saisie suivante. Test : `tests/studio-saisie.test.js`.
+- **Veille du flux.** Une écriture du studio marque seulement les fichiers qu'elle a écrits. Un fichier écrit en même temps par un autre processus n'est plus masqué. Test : `tests/studio-flux.test.js`.
+
+Documents : `ecrans-wf.md` (commande d'import, trace de l'export), `studio.md` (puces des étapes 1, 8 et 9, limites du chantier 14, « Pendant la saisie » fondu avec l'amendement du parcours 4), `programme-version-utilisable.md` (opérations typées « fait en partie »), `assistant.md` (proposition jamais montrée, déjà périmée), `edition.md` (ligne Module et ligne Droits du tableau des surfaces). L'en-tête des remplacements de `CLAUDE.md` est réécrit, et le remplacement 16 ne garde plus la cible de la relecture d'un brouillon parmi les points ouverts.
+
+Errata :
+
+- **Ligne 799 (étape 8), commande d'import.** Lire `npm run ecrans-wf -- <projet> [--catalogue …] --importer <app.json>`. L'import a besoin du projet, comme l'export.
+- **Ligne 897 (fin du chantier), préchauffage.** Aucun préchauffage n'a été fait. Le gain de la première saisie à froid vient de la compilation des schémas d'opérations, faite à la demande (note de l'étape 5). La cible de 420 ms est dépassée sur la plupart des passages depuis l'étape 5, sous le plafond de 1 260 ms. La lecture à revoir par Ismaël est donc celle de cette cible, pas d'un préchauffage.
+
+Mesures sur `guichet-epreuve`, deux passages du banc (`tests/studio-echelle.test.js`, `DEFAR_MESURES`), après régénération des signatures du DOM :
+
+| Mesure (`guichet-epreuve`) | Étape 9 (deux passages) | Relecture (deux passages) | Cible (plafond) |
+|---|---|---|---|
+| `saisie.page.ms` | 372 et 311 | 151 et 164 | 400 (1 200), bloquante |
+| `saisie.page.octets` | 14 548 et 14 548 | 14 548 et 14 548 | 30 000, bloquante |
+| `relecture.brouillon150.noeuds`, `.hauteur` | 530 et 530 ; 1 777 et 1 777 px | 537 et 537 ; 1 777 et 1 777 px | 1 423 ; 4 148, bloquantes |
+| `saisie.ms` | 353 et 216 | 150 et 124 | 300 (900) |
+| `saisie.entite.ms`, `saisie.cycle.ms` | 353 et 191 ; 221 et 216 | 112 et 106 ; 150 et 124 | — |
+| `saisie.premiere.ms` | 327 et 300 | 183 et 162 | 420 (1 260) |
+| `saisie.froid.ms` | 399 et 455 | 215 et 205 | 420 (1 260) |
+| `annuler.ms`, `refaire.ms` | 134 et 117 ; 135 et 73 | 40 et 40 ; 45 et 40 | 300 (900) ; — |
+| `propositions.liste.ms`, `recalcul.ms` | 29,8 et 20,2 ; 260 et 318 | 10,2 et 9,1 ; 193 et 157 | 25 (75) ; 400 (1 200) |
+| `redessin.ficheTouchee.ms` | 660 et 537 | 494 et 483 | consignée |
+| `redessin.ms` (chantier 14) | — | 538 et 515 | 500 (1 500), au-delà de la cible |
+| `api.fiche.octets`, `api.droitsModule.octets` | 20 037 ; 21 543 | 20 037 ; 21 543 | 22 000, bloquantes |
+| `assistant.contexte.octets` | 91 863 | 91 863 | 108 000 |
+| `vue.nouvelle.ms`, `vue.nouvelle.hauteur` | 37 ; 1 089 px | 33 et 26 ; 1 089 px | — ; 3 écrans de 900 px |
+
+Aucune cible ne bloque. Les temps sont environ deux fois plus bas qu'à l'étape 9, sur les deux passages. La relecture n'a pourtant raccourci aucun chemin mesuré : elle en allonge même un peu certains (la saisie vérifie les étapes et la copie hors outillage, et la trace de l'export est lue à l'import). La baisse tient à la charge de la machine : aucun autre processus de test ne tournait pendant ces passages. Ces chiffres ne sont donc pas un gain, et la cible du froid reste à juger sur les passages de la CI. La relecture d'un brouillon gagne 7 nœuds : l'entrée « Paramètres », désormais toujours au menu.
+
+Écarts de réalisation :
+
+- **Pas d'entrée de menu « Fonctionnalités et règles ».** La remarque la demandait comme point ouvert. Elle reste à confirmer par le porteur (point déjà ouvert au 14). On y arrive par le compteur « n fonctionnalités » d'un module et par « Créer un cycle de vie ». Ce bouton est un lien vers les fonctionnalités du module, où le cycle se crée, et non un formulaire sur place.
+- **Changements d'une étape et relecture finale.** Seul le résumé d'une saisie est tiré du journal. Les changements d'une étape et la relecture d'un brouillon comparent encore deux états, sans le journal : un déplacement y reste dit par le chemin du composant. L'attribut `type` d'un composant n'a pas de libellé à lui dans le panneau.
+- **Textes techniques restants.** Les messages d'anomalie du validateur et le sous-titre `module:nom` des fiches ne changent pas : ils sont partagés avec l'assistant, la ligne de commande et le bon. Leur reprise demande une table de textes à part.
+- **Suite construite.** Une règle créée depuis la condition d'une transition ou le filtre d'un accès part désormais dans la même saisie que ce qui la prend. Mais quand la seconde opération est construite sur la fiche (règle créée depuis la condition d'un composant d'écran, ou l'approbateur ou la condition d'une étape d'un circuit), elle fait encore une seconde ligne du journal.
+- **Règles d'une condition d'écran.** Elles ne sont pas filtrées par l'objet. Deux règles homonymes se distinguent par leur nom technique entre parenthèses, que l'analyste voit alors.
+- **Validateur du type `workflow` modifié sans version.** `business-lifecycle` garde sa version : le catalogue d'exemple n'a pas d'historique de versions. Un projet qui désignait un approbateur par la règle d'un autre objet reçoit désormais une erreur. Aucun des six projets d'exemple n'est dans ce cas.
+- **`valeur-de-liste-inconnue`.** Cette erreur ne contrôle que les listes du module. Une liste d'un module du catalogue n'est pas lue.
+- **« Réappliquer ».** Le bouton ne vaut que pour un champ de texte. Pour une case, un choix ou une liste, la ligne d'état garde l'ancien message.
+- **Simplification des erreurs de schéma.** Elle s'applique à tous les schémas, pas seulement à `settings`. Les cas invalides de `tests/invalides/` passent sans changement.
+- **Renommage et parties à implémenter.** Les fichiers `implementations/<cible>/*.js` ne suivent pas un renommage : seule la provenance suit. C'est inchangé depuis le chantier 7.
+- **Trace de l'export de wf.** Elle ne vaut que pour les exports faits depuis cette relecture. Sans trace, l'import remplace l'écran comme avant, sans contrôle des retouches, et le dit dans un avertissement.

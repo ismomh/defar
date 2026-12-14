@@ -84,9 +84,10 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
     entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
     entree('droits', 'Droits', '#/modele/droits', String(k.droits)),
-    // Paramètres et structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé
-    // par le serveur : capacité organization activée, ou un rôle conditionné ou porteur d'une portée).
-    ...(k.parametres ? [entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres))] : []),
+    // Paramètres : l'entrée est toujours là, le premier paramètre s'ajoutant depuis sa page (relecture de l'étape 9 du
+    // chantier 13). Structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé par le
+    // serveur : capacité organization activée, ou un rôle conditionné ou porteur d'une portée).
+    entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres ?? 0)),
     ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
     // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
     // capacité activée en fournit le type (projet.vues.automatismes).
@@ -124,16 +125,20 @@ const SIGNALEMENTS = {
   'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio' };
 /** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
 const libelleOrigine = (source) => (source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
 /** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
 const ORIGINE_SAISIES = 'Saisies directes de l\'analyste';
 const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.source));
-/** Titre d'une étape du brouillon : « Étape 3 · proposition p7 », ou « Étape 4 · saisies directes (5 saisies) ». */
+/**
+ * Titre d'une étape du brouillon : « Étape 3 · proposition p7 », « Étape 4 · saisies directes (5 saisies) », ou
+ * « Étape 5 · modifications faites hors des étapes » (copie retouchée à la main, relecture de l'étape 9).
+ */
 const titreEtape = (e) => (e?.saisies
   ? `Étape ${e.numero} · saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`
-  : `Étape ${e.numero} · proposition ${e.proposition}`);
+  : e?.horsOutillage ? `Étape ${e.numero} · modifications faites hors des étapes`
+    : `Étape ${e.numero} · proposition ${e.proposition}`);
 /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */
 const SORTES = {
   domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',

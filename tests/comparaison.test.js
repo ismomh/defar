@@ -77,7 +77,7 @@ describe('workflow', () => {
     assert.deepEqual(c.map((x) => x.resume), [
       'Ajout de la transition « Archiver » au workflow « Cycle de vie d\'une réservation » (de « Validée » ou « Rejetée » vers « Annulée », permise au rôle « Gestionnaire des salles »).',
       'Étape « Chef de service » du circuit d\'approbation « Validation d\'une réservation » : délai retiré.',
-      'Workflow « Cycle de vie d\'une réservation » : états modifiables : ajout de « Soumise ».',
+      'Cycle de vie « Cycle de vie d\'une réservation » : états modifiables : ajout de « Soumise ».',
     ]);
     assert.deepEqual(c.map((x) => x.technique), [
       ['/transitions/4 ajouté'],
@@ -156,7 +156,7 @@ describe('lieux lisibles', () => {
     assert.equal(decrireLieu('modules/reservations/domain.json', '/entities/Reservation/relations/salle', lire), 'Entité « Réservation », relation « salle »');
     assert.equal(decrireLieu(ECRAN, '', lire), 'Écran « Réservations à valider »');
     assert.equal(decrireLieu(ECRAN, `${CARTE}/content/1/row/content/0/field/bind`, lire), 'Écran « Réservations à valider », champ « Début »');
-    assert.equal(decrireLieu(WORKFLOW, '/transitions/2/requires/0', lire), 'Workflow « Cycle de vie d\'une réservation », transition « Rejeter »');
+    assert.equal(decrireLieu(WORKFLOW, '/transitions/2/requires/0', lire), 'Cycle de vie « Cycle de vie d\'une réservation », transition « Rejeter »');
     assert.equal(decrireLieu('modules/reservations/roles.json', '/roles/directeur/entities/Salle', lire), 'Rôle « Directeur », droits sur « Salle »');
     assert.equal(decrireLieu(REGLES, '/rules/chefDuDemandeur/rule', lire), 'Règle « Chef de service du demandeur »');
     assert.equal(decrireLieu('modules/reservations/module.json', '/features/2', lire), 'Module « Réservations », fonctionnalité « Gérer les salles »');
@@ -242,7 +242,7 @@ describe('cas variés : le résumé dit exactement ce qui a changé', () => {
       { op: 'remplacer', fichier: WORKFLOW, chemin: '/approvals/circuit-validation/steps/0/label', valeur: 'Chef' },
       { op: 'remplacer', fichier: WORKFLOW, chemin: '/transitions', valeur: transitions },
     ]), [
-      'Workflow « Cycle de vie d\'une réservation » : ordre des transitions modifié (« Valider », « Rejeter », « Annuler » et « Soumettre »).',
+      'Cycle de vie « Cycle de vie d\'une réservation » : ordre des transitions modifié (« Valider », « Rejeter », « Annuler » et « Soumettre »).',
       'L\'étape « Chef de service » du circuit d\'approbation « Validation d\'une réservation » s\'appelle désormais « Chef ».',
     ]);
   });
@@ -303,7 +303,7 @@ describe('comparaison : capacités activées ou désactivées, quelle que soit l
   test('desactiverCapacite du catalogue : « désactivée » ; la dépendance retirée est dite au descripteur du module', () => {
     const tous = changementsDe(salles(), [{ op: 'desactiverCapacite', capacite: 'business-lifecycle' }]);
     assert.equal(manifeste(tous).resume, 'Modification du manifeste du projet : capacité « Cycle de vie et approbations » désactivée.');
-    assert.ok(tous.some((c) => c.resume === 'Modification du descripteur du module « Réservations » : dépendances modifiées.'), JSON.stringify(tous.map((c) => c.resume)));
+    assert.ok(tous.some((c) => c.resume === 'Modification de la fiche du module « Réservations » : dépendances modifiées.'), JSON.stringify(tous.map((c) => c.resume)));
   });
 
   test('capacité activée et autre changement des modules : la version se dit à part, « modules modifiés » pour le reste ; seule la version : pas de capacité', () => {
@@ -341,4 +341,23 @@ describe('comparaison : capacités activées ou désactivées, quelle que soit l
   test('une capacité activée puis désactivée dans la même proposition : aucun changement', () => {
     assert.deepEqual(changementsDe(salles(), [{ op: 'desactiverCapacite', capacite: 'aggregates' }, { op: 'activerCapacite', capacite: 'aggregates' }]), []);
   });
+});
+
+test('déplacement d\'un composant vers son voisin : le résumé nomme le composant déplacé par l\'opération, par son libellé (relecture de l\'étape 9)', () => {
+  const base = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue: join(racine, 'examples/catalogue') });
+  const P = '/content/1/columns/content/0/card/content/2';
+  const ecran = { module: 'reservations', ecran: 'salle-detail' };
+  const { espace } = appliquerOperations(base, [{ op: 'modifierComposant', ...ecran, composant: P, changements: { label: 'Nombre de places' } }]);
+  const noeud = espace.fichiers.get('modules/reservations/features/gerer-salles/screens/salle-detail.json').content[1].columns.content[0].card.content[2];
+  // Monter : le champ « Nombre de places » échange sa place avec « type » ; c'est lui qui est nommé.
+  const monter = appliquerOperations(espace, [{ op: 'deplacerComposant', ...ecran, composant: P, attendu: noeud, parent: '/content/1/columns/content/0', position: 1 }]);
+  assert.deepEqual(comparer(espace, monter.espace, { journal: monter.journal }).map((c) => c.resume), ['Champ « Nombre de places » déplacé au sein de la carte « Identité » de l\'écran « Salle ».']);
+  // Descendre « type » : c'est « type » qui est nommé.
+  const T = '/content/1/columns/content/0/card/content/1';
+  const typeNoeud = espace.fichiers.get('modules/reservations/features/gerer-salles/screens/salle-detail.json').content[1].columns.content[0].card.content[1];
+  const descendre = appliquerOperations(espace, [{ op: 'deplacerComposant', ...ecran, composant: T, attendu: typeNoeud, parent: '/content/1/columns/content/0', position: 2 }]);
+  assert.match(comparer(espace, descendre.espace, { journal: descendre.journal })[0].resume, /^Champ « type » déplacé au sein/);
+  // Descendre « Nombre de places » d'un cran (dernière place) : lui.
+  const bas = appliquerOperations(espace, [{ op: 'deplacerComposant', ...ecran, composant: P, attendu: noeud, parent: '/content/1/columns/content/0', position: 3 }]);
+  assert.match(comparer(espace, bas.espace, { journal: bas.journal })[0].resume, /^Champ « Nombre de places » déplacé au sein/);
 });

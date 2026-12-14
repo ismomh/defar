@@ -236,6 +236,9 @@ test('navigateur : écran sur gestion-salles (composants, champ à travers une r
       await menu(objet).click();
       await ligne(objet).locator('button[data-panneau$=":libelle"]').click();
       const libelle = page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:libelle"] input`);
+      // Nommé sans la clé de wf, et le focus sur le champ à l'ouverture (relecture de l'étape 9, remarque 7).
+      assert.equal(await page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:libelle"]`).getAttribute('label'), 'Libellé');
+      assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-cle-champ]')?.dataset.cleChamp), `reservations:reservation-detail:${objet}:libelle`);
       await libelle.fill('Objet de la réunion');
       assert.equal(await saisie(page, () => libelle.press('Tab')), 200);
       assert.equal(onglet()[0].field.label, 'Objet de la réunion');
@@ -277,9 +280,15 @@ test('navigateur : écran sur gestion-salles (composants, champ à travers une r
       assert.deepEqual(onglet().at(-1), { field: { bind: 'salle.nom' } });
       const dernier = `${tab}/tab/content/${n - 1}`;
       await ligne(dernier).waitFor();
+      // Un panneau ouvert sur le composant qu'on monte se referme : il ne passe pas au composant voisin.
+      await menu(dernier).click();
+      await ligne(dernier).locator('button[data-panneau$=":libelle"]').click();
+      await page.locator('[data-panneau-composant="libelle"]').waitFor();
       await menu(dernier).click();
       assert.equal(await saisie(page, () => ligne(dernier).locator('button[data-action="saisie-envoyer"][data-sens="monter"]').click()), 200);
       assert.deepEqual(onglet()[n - 2], { field: { bind: 'salle.nom' } });
+      await calme(page);
+      assert.equal(await page.locator('[data-panneau-composant]').count(), 0, 'le panneau du composant déplacé se referme');
       const avantDernier = `${tab}/tab/content/${n - 2}`;
       await menu(avantDernier).click();
       await ligne(avantDernier).locator('button[data-action="saisie-geste"]').click();
@@ -496,7 +505,8 @@ test('navigateur : règle créée depuis la condition d\'une transition et depui
       await form.locator('[data-nom="sorteRegle"] select').selectOption({ label: 'À développer : décrite en langage naturel, écrite par un développeur' });
       await calme(page, 200);
       await form.locator('[data-nom="texte"] textarea').fill('Toutes les pièces sont jointes.');
-      assert.deepEqual(await saisies(page, 2, () => form.locator('wf-button[data-action="formulaire-enregistrer"]').click()), [200, 200]);
+      // Une seule saisie : la règle et la transition qui la prend font une ligne du journal (relecture de l'étape 9).
+      assert.deepEqual(await saisies(page, 1, () => form.locator('wf-button[data-action="formulaire-enregistrer"]').click()), [200]);
       assert.equal(regles().demandeComplete.toImplement, true);
       assert.deepEqual(W().transitions.find((x) => x.id === 'valider').when, { rule: 'demandeComplete' });
       assert.equal(new URL(page.url()).hash, '#/modele/cycles/acces/badge-visiteur/workflow/valider', 'la page reste sur la transition');
@@ -519,7 +529,7 @@ test('navigateur : règle créée depuis la condition d\'une transition et depui
       await filtre.locator('[data-nom="texte"] textarea').fill('Les fiches dont l\'agent connecté est le demandeur.');
       const fct = await filtre.locator('[data-nom="fonctionnalite"] select').inputValue();
       assert.ok(fct !== undefined);
-      assert.deepEqual(await saisies(page, 2, () => filtre.locator('wf-button[data-action="formulaire-enregistrer"]').click()), [200, 200]);
+      assert.deepEqual(await saisies(page, 1, () => filtre.locator('wf-button[data-action="formulaire-enregistrer"]').click()), [200]);
       assert.deepEqual(lire(dossier, 'modules/acces/roles.json').roles.lecteur.entities[entite].filter, { rule: 'mesFiches' });
       assert.ok(await page.locator('[data-surface-acces]').count(), 'la surface de l\'accès reste ouverte');
 

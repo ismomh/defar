@@ -49,6 +49,7 @@ describe('menu latéral (wf-sidebar)', () => {
       '[flow]Cycles de vie@#/modele/cycles{0}',
       '[monitor]Écrans@#/modele/ecrans{0}',
       '[shield]Droits@#/modele/droits{0}',
+      '[settings]Paramètres@#/modele/parametres{0}',
       '# Travail',
       '[message]Assistant@#/assistant{en cours}',
       '*[inbox]Propositions@#/propositions{!2}',
@@ -64,12 +65,12 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
     assert.equal(vide[2], '[list-check]Besoin@#/besoin');
     assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[10], '[message]Assistant@#/assistant');
-    assert.equal(vide[11], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[12], '[git-branch]Brouillon@#/brouillon');
+    assert.equal(vide[11], '[message]Assistant@#/assistant');
+    assert.equal(vide[12], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[13], '[git-branch]Brouillon@#/brouillon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
     assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[12], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[13], '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
   test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {
@@ -92,7 +93,7 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.deepEqual(json(S.comptesModele(null)), { objets: 0, cycles: 0, ecrans: 0, droits: 0, parametres: 0 });
   });
 
-  test('« Droits » compte les rôles applicatifs s\'il y en a ; « Paramètres » et « Structures » n\'apparaissent que si le modèle s\'en sert', () => {
+  test('« Droits » compte les rôles applicatifs s\'il y en a ; « Paramètres » est toujours là (relecture de l\'étape 9 du chantier 13), « Structures » n\'apparaît que si le modèle s\'en sert', () => {
     const modeleActuel = {
       validation: { erreurs: 0, avertissements: 0 },
       rolesApplicatifs: [{ nom: 'agent' }, { nom: 'chef' }],
@@ -104,7 +105,8 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.deepEqual(items.slice(8, 11), ['[shield]Droits@#/modele/droits{2}', '[settings]Paramètres@#/modele/parametres{1}', '*[building]Structures@#/modele/structures']);
     const sans = json(S.itemsMenu({ projet: { ...modeleActuel, rolesApplicatifs: [], vues: { structures: false }, modules: [{ ...modeleActuel.modules[0], parametres: [] }] } }));
     assert.equal(sans[8], '[shield]Droits@#/modele/droits{3}');
-    assert.ok(!sans.some((x) => /Paramètres|Structures/.test(x)));
+    assert.equal(sans[9], '[settings]Paramètres@#/modele/parametres{0}');
+    assert.ok(!sans.some((x) => /Structures/.test(x)));
   });
 
   test('wf 0.11 et plus : registre à jour, chaque icône du menu et des vues du studio existe dans wf', () => {

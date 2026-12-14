@@ -348,7 +348,7 @@ export function decrireLieu(fichier, chemin = '', lire = () => undefined) {
         }
       }
     } else if (doc?.type === 'workflow') {
-      ajouter(`Workflow ${guillemets(doc.label ?? derniere(dans))}`);
+      ajouter(`Cycle de vie ${guillemets(doc.label ?? derniere(dans))}`);
       if (s[0] === 'transitions' && s[1] !== undefined) {
         const t = doc.transitions?.[s[1]];
         ajouter(`transition ${guillemets(t?.label ?? t?.id ?? Number(s[1]) + 1)}`);

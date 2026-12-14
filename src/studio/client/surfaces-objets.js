@@ -8,7 +8,7 @@ import { adresseDe } from '../adresses.js';
 import { echapper, pluriel } from './commun.js';
 import { etat } from './etat.js';
 import { blocUtilisePar, cleFiche, enteteFiche, libelleModule, lienElement, moduleIndex } from './modele.js';
-import { bandeauGarde, champ, confirmation, enLecture, formulaire, menuActions, statutSaisie } from './saisie.js';
+import { bandeauGarde, champ, confirmation, derivations, enLecture, formulaire, menuActions, statutSaisie, valeurDuPanneau } from './saisie.js';
 
 // Motifs des noms (domain.schema.json : typeName, memberName), contrôlés avant l'envoi (section 9).
 export const MOTIF_TYPE = '^[A-Z][A-Za-z0-9]*$';
@@ -52,12 +52,15 @@ export function surfacesModule(module, fiche) {
     id, titre: 'Créer un objet géré', element, bouton: 'Créer l\'objet',
     aide: 'Un objet géré a au moins un champ : le premier sert à nommer chaque fiche.',
     champs: [
-      champ({ cle: `${id}:nom`, nom: 'nom', label: 'Nom technique', requis: true, motif: MOTIF_TYPE, messageMotif: MESSAGE_TYPE, aide: 'Ex. DemandeAcces' }),
       champ({ cle: `${id}:singulier`, nom: 'singulier', label: 'Libellé au singulier', requis: true }),
       champ({ cle: `${id}:pluriel`, nom: 'pluriel', label: 'Libellé au pluriel', requis: true }),
-      champ({ cle: `${id}:champ`, nom: 'champ', label: 'Premier champ : nom technique', requis: true, motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE, aide: 'Ex. libelle' }),
       champ({ cle: `${id}:champLabel`, nom: 'champLabel', label: 'Premier champ : libellé', requis: true }),
+      // Noms techniques tirés des libellés quand ils restent vides, comme pour une règle (relecture de l'étape 9 du
+      // chantier 13, remarque 8).
+      champ({ cle: `${id}:nom`, nom: 'nom', label: 'Nom technique', motif: MOTIF_TYPE, messageMotif: MESSAGE_TYPE, aide: 'Vide : tiré du libellé au singulier (ex. DemandeAcces).' }),
+      champ({ cle: `${id}:champ`, nom: 'champ', label: 'Premier champ : nom technique', motif: MOTIF_MEMBRE, messageMotif: MESSAGE_MEMBRE, aide: 'Vide : tiré de son libellé (ex. libelle).' }),
     ],
+    contexte: { creerEntite: true },
     op: { op: 'ajouterEntite', module, entite: '$nom', definition: { label: { singular: '$singulier', plural: '$pluriel' }, display: '$champ', attributes: { $champ: { type: 'text', label: '$champLabel', required: true } } } },
   }) : `<div class="studio-actions">${boutonPanneau(id, 'Créer un objet géré')}</div>`;
   const listes = (fiche.enumerations ?? []).map((x) => `<li>${lienElement({ sorte: 'enumeration', module, nom: x.nom }, x.label)} <span class="studio-petit">${echapper(pluriel(x.valeurs, 'valeur'))}</span></li>`).join('');
@@ -267,7 +270,7 @@ function champDefaut(f, membre, a, op) {
 
 const texteMembre = (def, n) => def.attributes?.[n]?.label ?? def.relations?.[n]?.label ?? n;
 /** Phrase d'une contrainte prédéfinie, dans les mots de la fiche ; null pour une contrainte en expression. */
-export function phraseContrainte(c, def) {
+export function phraseContrainte(c, def, listes = []) {
   const m = (n) => `« ${texteMembre(def, n)} »`;
   const comp = () => (c.than !== undefined ? m(c.than) : `« ${c.value} »`);
   switch (c.rule) {
@@ -279,7 +282,7 @@ export function phraseContrainte(c, def) {
     case 'unique': return `La combinaison ${(c.fields ?? []).map(m).join(', ')} est unique`;
     case 'requiredIf': {
       const cond = conditionSimple(c.when);
-      return cond ? `${m(c.field)} est obligatoire quand ${m(cond.membre)} ${cond.egal ? 'est' : 'n\'est pas'} « ${cond.valeur} »` : `${m(c.field)} est obligatoire sous une condition écrite par l'assistant`;
+      return cond ? `${m(c.field)} est obligatoire quand ${m(cond.membre)} ${cond.egal ? 'est' : 'n\'est pas'} « ${texteValeur(cond.valeur, def.attributes?.[cond.membre], listes)} »` : `${m(c.field)} est obligatoire sous une condition écrite par l'assistant`;
     }
     default: return null;
   }
@@ -298,7 +301,7 @@ function surfaceContraintes(f) {
   const def = f.definition ?? {};
   const element = elementEntite(f);
   const liste = (Array.isArray(def.constraints) ? def.constraints : []).map((c, position) => {
-    const phrase = phraseContrainte(c, def);
+    const phrase = phraseContrainte(c, def, f.listes);
     const k = `contrainte:${f.module}:${f.nom}:${position}`;
     const message = c.rule === 'expr' ? '' : champ({
       cle: `${k}:message`, label: 'Message affiché', valeur: c.message ?? '', vide: c.rule === 'unique' ? 'refus' : 'null',
@@ -314,11 +317,51 @@ function surfaceContraintes(f) {
   return liste ? `<ul class="studio-contraintes" data-contraintes>${liste}</ul>` : '<p class="studio-petit">Aucune contrainte.</p>';
 }
 
+/** Mots d'un libellé, sans accents ni ponctuation. */
+const motsDe = (libelle) => String(libelle ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+const capitale = (m) => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase();
+/** Nom technique d'un objet tiré de son libellé (« Équipement prêté » → EquipementPrete). */
+export function nomDObjet(libelle) {
+  const nom = motsDe(libelle).map(capitale).join('').slice(0, 48);
+  return nom ? (/^[A-Z]/.test(nom) ? nom : `Objet${nom}`) : null;
+}
+/** Nom technique d'un champ tiré de son libellé (« Numéro d'inventaire » → numeroDInventaire). */
+export function nomDeChamp(libelle) {
+  const nom = motsDe(libelle).map((m, i) => (i ? capitale(m) : m.toLowerCase())).join('').slice(0, 48);
+  return nom ? (/^[a-z]/.test(nom) ? nom : `champ${nom}`) : null;
+}
+derivations.push((lues, _element, contexte) => (contexte?.creerEntite
+  ? { nom: lues.nom ?? nomDObjet(lues.singulier) ?? undefined, champ: lues.champ ?? nomDeChamp(lues.champLabel) ?? undefined }
+  : null));
+
+/**
+ * Valeur de la condition d'une contrainte « obligatoire si », selon le champ choisi (relecture de l'étape 9, remarque
+ * 2) : Oui ou Non pour une case, les valeurs de la liste par leur libellé pour un champ de liste, sinon un texte.
+ */
+function champValeurCondition(f, id, condition) {
+  const a = f.definition?.attributes?.[condition];
+  const base = { cle: `${id}:valeur`, nom: 'valeur', label: 'Valeur', requis: true };
+  if (a?.type === 'boolean') return champ({ ...base, type: 'choix', placeholder: 'Choisir', options: [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }] });
+  const valeurs = a?.type === 'enum' ? (f.listes ?? []).find((l) => l.nom === a.enum)?.valeurs ?? [] : [];
+  if (valeurs.length) return champ({ ...base, type: 'choix', placeholder: 'Choisir une valeur', options: valeurs.map((v) => ({ valeur: v.code, libelle: v.label ?? v.code })) });
+  return champ({ ...base, aide: condition ? 'Un nombre ou un texte.' : 'Choisissez d\'abord le champ de la condition.' });
+}
+
+/** Valeur d'une condition dans les mots de la fiche : oui ou non, le libellé d'une valeur de liste, sinon telle quelle. */
+function texteValeur(valeur, attribut, listes = []) {
+  if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
+  if (attribut?.type === 'enum') {
+    const v = listes.find((l) => l.nom === attribut.enum)?.valeurs?.find((x) => x.code === valeur);
+    if (v) return v.label ?? v.code;
+  }
+  return String(valeur);
+}
+
 /** Formulaire « Ajouter une contrainte » : la sorte choisie montre ses champs (data-regle du formulaire). */
 function formulaireContrainte(f, id, membres) {
   const element = elementEntite(f);
   const regle = etat.regleContrainte ?? 'after';
-  const choixMembre = (nom, label, requis = true) => champ({ cle: `${id}:${nom}`, nom, type: 'choix', label, requis, placeholder: 'Choisir un champ', options: membres });
+  const choixMembre = (nom, label, requis = true, recharger = false) => champ({ cle: `${id}:${nom}`, nom, type: 'choix', label, requis, valeur: valeurDuPanneau(id, nom, null), placeholder: 'Choisir un champ', options: membres, recharger });
   const champs = [
     champ({ cle: `${id}:regle`, nom: 'regle', type: 'choix', label: 'Sorte de contrainte', requis: true, valeur: regle, options: REGLES_CONTRAINTE.map(([valeur, libelle]) => ({ valeur, libelle })) }),
   ];
@@ -331,9 +374,9 @@ function formulaireContrainte(f, id, membres) {
   } else if (regle === 'requiredIf') {
     champs.push(
       choixMembre('field', 'Champ obligatoire'),
-      choixMembre('condition', 'quand le champ'),
-      champ({ cle: `${id}:egal`, nom: 'egal', type: 'choix', label: 'Comparaison', valeur: true, options: [{ valeur: true, libelle: 'est' }, { valeur: false, libelle: 'n\'est pas' }] }),
-      champ({ cle: `${id}:valeur`, nom: 'valeur', label: 'Valeur', requis: true, aide: 'Le code d\'une valeur de liste, oui ou non, un nombre, ou un texte.' }),
+      choixMembre('condition', 'quand le champ', true, true),
+      champ({ cle: `${id}:egal`, nom: 'egal', type: 'choix', label: 'Comparaison', valeur: valeurDuPanneau(id, 'egal', true), options: [{ valeur: true, libelle: 'est' }, { valeur: false, libelle: 'n\'est pas' }] }),
+      champValeurCondition(f, id, valeurDuPanneau(id, 'condition', null)),
     );
   }
   champs.push(champ({ cle: `${id}:message`, nom: 'message', label: 'Message affiché', requis: regle === 'unique' }));
@@ -356,7 +399,8 @@ export function contrainteDesValeurs(v, def) {
   else if (v.regle === 'requiredIf') {
     const type = def.attributes?.[v.condition]?.type;
     const texte = String(v.valeur ?? '').trim();
-    const valeur = type === 'boolean' ? /^(oui|vrai|true)$/i.test(texte) : ['integer', 'decimal', 'amount'].includes(type) ? nombre(texte) : texte;
+    // Une case ou une liste se choisit (vrai ou faux, code de la valeur) ; un nombre ou un texte se tape.
+    const valeur = typeof v.valeur === 'boolean' ? v.valeur : type === 'boolean' ? /^(oui|vrai|true)$/i.test(texte) : ['integer', 'decimal', 'amount'].includes(type) ? nombre(texte) : texte;
     Object.assign(c, { field: v.field, when: { [v.egal === false ? '!=' : '==']: [{ var: v.condition }, valeur] } });
   }
   if (v.message) c.message = v.message;

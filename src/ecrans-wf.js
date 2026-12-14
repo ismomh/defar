@@ -14,6 +14,9 @@
 // wireframes) acceptée aussitôt, et donc une étape du brouillon ; une erreur introduite est toujours refusée.
 // L'export lit le brouillon ouvert, s'il y en a un : c'est l'état sur lequel l'import écrira.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { lireTexte, transaction } from './ecriture.js';
+import { empreinteDocument } from './empreintes.js';
 import { chargerProjet } from './projet.js';
 import { verifierProjet } from './validateur.js';
 import { resoudreProjet } from './resolution.js';
@@ -252,14 +255,53 @@ export async function exporterEcrans({ dossier, catalogue, modules: voulus = [] 
   if (inconnus.length) throw new ErreurEcransWf(`module local inconnu : ${inconnus.join(', ')} (modules locaux : ${locaux.join(', ')})`);
   const fichiers = [];
   const applications = [];
+  const traces = [];
   for (const module of locaux.filter((m) => !voulus.length || voulus.includes(m))) {
     const application = applicationDuModule(espace, modele, module);
     if (!application.screens.length) continue;
     applications.push({ module, application });
+    traces.push({ module, ecrans: empreintesExportees(espace, module) });
     fichiers.push({ chemin: `${module}/app.json`, contenu: `${JSON.stringify(application, null, 2)}\n` });
     fichiers.push({ chemin: `${module}/${FICHIER_VOCABULAIRE}`, contenu: `${JSON.stringify(VOCABULAIRE, null, 2)}\n` });
   }
-  return { fichiers, applications };
+  return { fichiers, applications, traces };
+}
+
+// ---- Trace de l'export (relecture de l'étape 9 du chantier 13) -------------------------------------------
+// L'import réécrit le contenu entier d'un écran : une retouche faite dans le studio (ou par l'assistant) entre l'export
+// et l'import serait défaite sans un mot. L'export note donc, pour chaque écran, l'empreinte de l'écran exporté et
+// celle de ce qu'il a donné à wf (titre et contenu) dans <projet>/.defar/ecrans-wf/<module>.json ; l'application wf
+// n'a pas de place pour la porter (son schéma refuse toute clé inconnue). À l'import, un écran que wf n'a pas changé
+// est gardé tel qu'il est ; un écran changé dans wf et aussi depuis l'export fait refuser l'import.
+
+export const FORMAT_TRACE = 'defar-export-wf/1';
+const cheminTrace = (dossier, module) => join(dossier, '.defar', 'ecrans-wf', `${module}.json`);
+/** Empreinte de ce que l'export donne à wf pour un écran : son titre et son contenu. */
+const empreinteDonnee = (title, content) => empreinteDocument({ title, content });
+
+/** Empreintes des écrans d'un module, telles que l'export les note : { id: { ecran, exporte } }. */
+function empreintesExportees(espace, module) {
+  return Object.fromEntries([...ecransDuModule(espace, module)].map(([id, { document }]) => [id, { ecran: empreinteDocument(document), exporte: empreinteDonnee(document.title, document.content) }]));
+}
+
+/** Trace de l'export d'un module (null si aucun export n'est noté). */
+export function lireTraceExport(dossier, module) {
+  const texte = lireTexte(cheminTrace(dossier, module));
+  if (!texte) return null;
+  try { return JSON.parse(texte); } catch { return null; }
+}
+
+/**
+ * Note l'export (`traces` d'exporterEcrans) dans <projet>/.defar/ecrans-wf/, sous le verrou du projet : la base à
+ * laquelle l'import comparera chaque écran. `ecrans` : les écrans à noter (les autres de la trace sont gardés).
+ */
+export function noterExport(dossier, traces, { ecrivain = 'import de wf', date = new Date().toISOString() } = {}) {
+  return transaction(dossier, (tx) => {
+    for (const { module, ecrans } of traces) {
+      const avant = lireTraceExport(dossier, module);
+      tx.ecrireJson(cheminTrace(dossier, module), { format: FORMAT_TRACE, module, date, ecrans: { ...(avant?.ecrans ?? {}), ...ecrans } });
+    }
+  }, { ecrivain });
 }
 
 // ---- Import ---------------------------------------------------------------------------------------------
@@ -310,11 +352,11 @@ export async function importerEcrans({ dossier, catalogue, application, module =
   if (!application || typeof application !== 'object' || !Array.isArray(application.screens)) {
     throw new ErreurEcransWf('application wf attendue : objet { app, screens }');
   }
-  if (!ecrire) return calculerImport(ouvrirEspace(dossierDeTravail(dossier), { catalogue }), { catalogue, application, module });
+  if (!ecrire) return calculerImport(ouvrirEspace(dossierDeTravail(dossier), { catalogue }), { catalogue, application, module, dossierProjet: dossier });
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'ecrans-wf' });
   return session.section(async ({ proposer: enregistrer, accepter }) => {
     const espace = session.actualiser();
-    const r = await calculerImport(espace, { catalogue, application, module });
+    const r = await calculerImport(espace, { catalogue, application, module, dossierProjet: dossier });
     if (!r.operations.length) return r;
     const entree = {
       demande: `Écrans du module « ${r.module} » modifiés dans l'éditeur de wireframes`,
@@ -323,14 +365,24 @@ export async function importerEcrans({ dossier, catalogue, application, module =
     };
     const p = await enregistrer(entree, { source: 'ecrans-wf' });
     const a = await accepter(p.id, null, { brouillon: true });
+    // Les écrans importés deviennent la base du prochain import du même fichier wf (mise en page poursuivie).
+    const copie = ouvrirEspace(dossierDeTravail(dossier), { catalogue });
+    const ecrans = ecransDuModule(copie, r.module);
+    noterExport(dossier, [{ module: r.module, ecrans: Object.fromEntries(r.importes.filter((id) => ecrans.has(id)).map((id) => {
+      const s = application.screens.find((x) => idDeFichier(x.file) === id);
+      return [id, { ecran: empreinteDocument(ecrans.get(id).document), exporte: empreinteDonnee(s.title, s.content) }];
+    })) }]);
     return { ...r, ecrits: a.ecrits, proposition: p.id, brouillon: a.brouillon ?? null, etape: a.etape ?? null };
   });
 }
 
 /** Opérations de l'import sur un état, validées : une erreur introduite fait refuser l'import. Rien n'est écrit. */
-async function calculerImport(espace, { catalogue, application, module }) {
+async function calculerImport(espace, { catalogue, application, module, dossierProjet = null }) {
   const nomModule = moduleDeLApplication(espace, application, module);
   const ecrans = ecransDuModule(espace, nomModule);
+  const trace = dossierProjet ? lireTraceExport(dossierProjet, nomModule) : null;
+  const importes = [];
+  const changesDepuis = [];
   const modele = await modeleDe(espace.dossier, catalogue);
   const reference = new Map(applicationDuModule(espace, modele, nomModule).screens.map((s) => [s.file, s]));
   const operations = [];
@@ -343,18 +395,34 @@ async function calculerImport(espace, { catalogue, application, module }) {
     const ecran = ecrans.get(id);
     if (!ecran) throw new ErreurEcransWf(`screens[${i}] : l'écran « ${id} » n'existe pas dans le module « ${nomModule} » ; un nouvel écran se crée dans defar (fonctionnalité, template, entité) avant d'être dessiné dans wf`);
     if (typeof s.title !== 'string' || !s.title) throw new ErreurEcransWf(`screens[${i}] (${id}) : titre manquant`);
-    if (s.title !== ecran.document.title) operations.push({ op: 'remplacer', fichier: ecran.fichier, chemin: '/title', valeur: s.title });
-    if (!egauxJson(s.content, ecran.document.content)) operations.push({ op: 'remplacer', fichier: ecran.fichier, chemin: '/content', valeur: s.content });
+    const ops = [];
+    if (s.title !== ecran.document.title) ops.push({ op: 'remplacer', fichier: ecran.fichier, chemin: '/title', valeur: s.title });
+    if (!egauxJson(s.content, ecran.document.content)) ops.push({ op: 'remplacer', fichier: ecran.fichier, chemin: '/content', valeur: s.content });
+    const note = trace?.ecrans?.[id];
+    if (ops.length && note) {
+      // wf n'a pas touché à cet écran : il reste tel qu'il est (une retouche faite depuis l'export est gardée).
+      if (empreinteDonnee(s.title, s.content) === note.exporte) ops.length = 0;
+      // Changé dans wf et aussi depuis l'export : l'import le défairait.
+      else if (empreinteDocument(ecran.document) !== note.ecran) changesDepuis.push(ecran.document.title || id);
+    } else if (ops.length && dossierProjet) {
+      avertissements.push(`${id} : aucun export de cet écran n'est noté (fichier exporté par une version antérieure) ; il est remplacé sans contrôle des retouches faites depuis l'export`);
+    }
+    if (ops.length) importes.push(id);
+    operations.push(...ops);
     const ref = reference.get(s.file);
     for (const cle of ['label', 'icon', 'group', 'menu', 'crumbs', 'lookup', 'theme']) {
       if (!egauxJson(s[cle], ref?.[cle])) avertissements.push(`${id} : « ${cle} » modifié dans wf, ignoré (il se décide dans le modèle : feature.json pour le menu, domain.json pour le lookup)`);
     }
   }
   for (const id of ecrans.keys()) if (!vus.has(id)) avertissements.push(`${id} : absent de l'application wf, l'écran n'est pas supprimé (la suppression se fait dans defar)`);
-  if (!operations.length) return { module: nomModule, operations, ecrits: [], avertissements, changements: [], anomalies: [], introduites: [] };
+  if (changesDepuis.length) {
+    const noms = changesDepuis.map((t) => `« ${t} »`).join(', ');
+    throw new ErreurEcransWf(`${noms} ${changesDepuis.length > 1 ? 'ont' : 'a'} été modifié${changesDepuis.length > 1 ? 's' : ''} depuis l'export (dans le studio ou par l'assistant), et aussi dans wf : l'import défairait ces retouches. Rien n'est écrit : réexportez ${changesDepuis.length > 1 ? 'ces écrans' : 'cet écran'} et reprenez la mise en page dans wf.`);
+  }
+  if (!operations.length) return { module: nomModule, operations, ecrits: [], avertissements, changements: [], anomalies: [], introduites: [], importes };
 
   const p = await proposer(espace, operations);
   const erreurs = p.introduites.filter((a) => a.gravite === 'erreur');
   if (erreurs.length) throw new ErreurEcransWf(`les écrans importés rendraient le projet invalide : ${erreurs.length} erreur(s), rien n'est écrit`, p.introduites);
-  return { module: nomModule, operations, ecrits: [], avertissements, changements: p.changements, anomalies: p.anomalies, introduites: p.introduites };
+  return { module: nomModule, operations, ecrits: [], avertissements, changements: p.changements, anomalies: p.anomalies, introduites: p.introduites, importes };
 }

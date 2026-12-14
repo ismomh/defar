@@ -114,7 +114,7 @@ describe('renommage d\'un paramètre applicatif', () => {
     assert.equal(c.nature, 'renommage');
     assert.equal(c.bloc, 'parametres');
     assert.equal(c.resume, 'Renommage du paramètre applicatif « Jours ouvrés au-delà desquels la DRH valide » (seuilValidationDrh) en « seuilDrh » (11 références mises à jour).');
-    assert.ok(c.details.includes('Workflow « Cycle de vie d\'une demande de congé », circuit « Validation de la demande », étape « DRH »'));
+    assert.ok(c.details.includes('Cycle de vie « Cycle de vie d\'une demande de congé », circuit « Validation de la demande », étape « DRH »'));
   });
 });
 
@@ -175,7 +175,7 @@ describe('suppression d\'un paramètre', () => {
   test('refusée tant qu\'une expression le lit, en nommant le lieu', () => {
     assert.deepEqual(lecturesDuParametre(conges, 'conges', 'seuilValidationDrh'), [{ fichier: WORKFLOW, chemin: ['approvals', 'validation', 'steps', '1', 'when', 'rule', '1', 'seuil'] }]);
     assert.throws(() => appliquerOperations(conges, [{ op: 'supprimerParametre', module: 'conges', parametre: 'seuilValidationDrh' }]),
-      refus('parametre-encore-lu', /est encore lu par une expression \(Workflow « Cycle de vie d'une demande de congé », circuit « Validation de la demande », étape « DRH »\)/));
+      refus('parametre-encore-lu', /est encore lu par une expression \(Cycle de vie « Cycle de vie d'une demande de congé », circuit « Validation de la demande », étape « DRH »\)/));
     // Une lecture depuis un autre module (« achats:… ») compte aussi.
     assert.throws(() => appliquerOperations(achatsAvecParametre(), [{ op: 'supprimerParametre', module: 'achats', parametre: 'margeDepassement' }]), refus('parametre-encore-lu', /Règle « Lignes en dépassement »/));
   });

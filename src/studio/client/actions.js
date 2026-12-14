@@ -9,7 +9,7 @@ import { telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
-import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, validerConfirmation } from './saisie.js';
+import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
 
 /**
@@ -32,7 +32,7 @@ async function agirSurSaisie(action, element) {
     // L'accès d'un rôle à un objet, ouvert sur la matrice d'un module : la fiche du rôle est lue d'abord.
     if (etat.panneau.startsWith('acces:') && route().vue === 'droits') await lireFiches(fichesDeLaRoute(route()), etat.index?.empreinte);
     dessiner();
-    document.querySelector(`[data-formulaire="${CSS.escape(etat.panneau)}"] :is(input, select, textarea)`)?.focus();
+    document.querySelector(`:is([data-formulaire="${CSS.escape(etat.panneau)}"], [data-panneau="${CSS.escape(etat.panneau)}"]) :is(input, select, textarea)`)?.focus();
     return true;
   }
   if (action === 'panneau-fermer') {
@@ -62,6 +62,7 @@ async function agirSurSaisie(action, element) {
     return true;
   }
   if (action === 'formulaire-enregistrer') { await enregistrerFormulaire(element); return true; }
+  if (action === 'saisie-reappliquer') { reappliquerSaisie(); return true; }
   if (action === 'confirmation-valider') { await validerConfirmation(); return true; }
   if (action === 'confirmation-annuler') { annulerConfirmation(); return true; }
   if (action === 'saisie-geste') {
@@ -75,6 +76,9 @@ async function agirSurSaisie(action, element) {
   if (action === 'saisie-envoyer') {
     const s = JSON.parse(element.dataset.saisie);
     const r = await envoyer({ element: s.element, operation: operationDuBouton(s) });
+    // Un composant monté ou descendu change de pointeur : le panneau ouvert, indexé par pointeur, se referme (sans quoi il
+    // passait au composant voisin ; relecture de l'étape 9, remarque 7).
+    if (r && !r.sansEffet && s.construire === 'composant' && ['monter', 'descendre'].includes(s.args?.geste) && etat.panneau?.startsWith('composant:')) etat.panneau = null;
     if (r && !saisieEnCours()) dessiner();
     return true;
   }
@@ -99,7 +103,7 @@ async function agirSurSaisie(action, element) {
     const def = ficheDe(entite)?.definition ?? {};
     const attendue = def.constraints?.[position];
     if (!attendue) return true;
-    await demanderConfirmation({ cle: `contrainte:${position}`, element: entite, operation: { op: 'retirerContrainte', module: e.module, entite: nomEntite, position, attendue }, titre: `Retirer la contrainte « ${phraseContrainte(attendue, def) ?? attendue.message ?? 'en expression'} » ?`, verbe: 'Retirer', sansUtilise: true });
+    await demanderConfirmation({ cle: `contrainte:${position}`, element: entite, operation: { op: 'retirerContrainte', module: e.module, entite: nomEntite, position, attendue }, titre: `Retirer la contrainte « ${phraseContrainte(attendue, def, ficheDe(entite)?.listes) ?? attendue.message ?? 'en expression'} » ?`, verbe: 'Retirer', sansUtilise: true });
     return true;
   }
   if (action === 'supprimer-enumeration' && e.sorte === 'enumeration') {
@@ -190,7 +194,20 @@ export async function agir(action, element) {
     }
     if (action === 'brouillon-revenir-confirmer') {
       etat.retourDemande = null;
-      const r = await appeler('POST', '/api/brouillon/revenir', { etape: Number(element.dataset.etape) });
+      // Ce que montrait la page (brouillon, dernière étape, compteur du journal) : le serveur refuse le retour
+      // (etapes-changees) si une étape ou une saisie s'est ajoutée depuis, ailleurs.
+      let r;
+      try {
+        r = await appeler('POST', '/api/brouillon/revenir', {
+          etape: Number(element.dataset.etape), brouillon: element.dataset.brouillon,
+          derniere: Number(element.dataset.derniere), journal: Number(element.dataset.journal),
+        });
+      } catch (e) {
+        if (e.code !== 'etapes-changees') throw e;
+        etat.message = { variant: 'warning', titre: 'Rien n\'est défait', texte: e.message };
+        await charger({ garderMessage: true });
+        return;
+      }
       const propositions = r.annulees.map((a) => `${a.proposition} (${a.statut})`).join(', ');
       etat.message = {
         variant: r.validation.erreurs ? 'warning' : 'success',
@@ -206,7 +223,7 @@ export async function agir(action, element) {
       // La saisie montrée par le bouton (son numéro) : le serveur refuse (pile-changee) si ce n'est plus celle-là.
       let r;
       try {
-        r = await ecrireSaisie(`/api/saisies/${sens}`, { numero: Number(element?.dataset?.numero) }, etat.ecritures);
+        r = await ecrireSaisie(`/api/saisies/${sens}`, { numero: Number(element?.dataset?.numero), brouillon: element?.dataset?.brouillon ?? '' }, etat.ecritures);
       } catch (e) {
         if (e.code !== 'pile-changee') throw e;
         etat.message = { variant: 'warning', titre: sens === 'annuler' ? 'Rien n\'est annulé' : 'Rien n\'est refait', texte: e.message };
@@ -224,7 +241,13 @@ export async function agir(action, element) {
     }
     if (action === 'brouillon-publier') {
       const r = await appeler('POST', '/api/brouillon/publier', {});
-      etat.message = { variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`, texte: `${pluriel(r.fiche.changements.length, 'changement')} ; fichiers écrits : ${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` };
+      // En mots de l'analyste : le décompte des changements et des modules ; les fichiers, repliés (remarque 8).
+      const modules = new Set([...r.ecrits, ...r.supprimes].map((f) => /^modules\/([^/]+)\//.exec(f)?.[1]).filter(Boolean));
+      etat.message = {
+        variant: 'success', titre: `Brouillon ${r.fiche.id} publié dans le projet`,
+        texte: `${pluriel(r.fiche.changements.length, 'changement publié', 'changements publiés')}${modules.size ? `, dans ${pluriel(modules.size, 'module')}` : ''}.`,
+        detail: { titre: 'Fichiers du projet écrits', texte: `${r.ecrits.join(', ') || 'aucun'}${r.supprimes.length ? ` ; supprimés : ${r.supprimes.join(', ')}` : ''}.` },
+      };
       // Publié depuis sa relecture : le brouillon n'existe plus, la page « Brouillon » dit ce qui a été écrit.
       if (route().vue === 'relecture') { etat.garderMessage = true; location.hash = '#/brouillon'; return; }
       await charger({ garderMessage: true });

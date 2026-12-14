@@ -10,7 +10,7 @@ import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens, moduleIndex,
   modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
-import { surfaceModuleParametres, surfacesParametre } from './surfaces-droits.js';
+import { surfaceModuleParametres, surfacesParametre, TYPES_PARAMETRE } from './surfaces-droits.js';
 import { moduleCourant } from './vue-objets.js';
 
 const aDesParametres = (m) => (m.parametres ?? []).length > 0;
@@ -18,7 +18,8 @@ const aDesParametres = (m) => (m.parametres ?? []).length > 0;
 export function fichesParametres(r) {
   const e = r.element;
   if (e?.sorte === 'parametre') return [{ sorte: 'parametre', module: e.module, nom: e.nom }];
-  const m = moduleCourant(r, aDesParametres);
+  // Sans paramètre nulle part, le premier module local : sa fiche offre « Ajouter un paramètre ».
+  const m = r.element?.module ?? (modulesIndex().find(aDesParametres) ?? modulesIndex().find((x) => !x.catalogue))?.nom ?? moduleCourant(r, aDesParametres);
   return m ? [{ sorte: 'module', module: m }] : [];
 }
 
@@ -34,7 +35,7 @@ export function vueParametres() {
   const total = groupes.reduce((n, g) => n + Number(g.nombre), 0);
   const colonne = colonneObjets({
     vue: 'parametres', titre: 'Paramètres', compte: pluriel(total, 'paramètre'), groupes, ouvert: moduleCourant(r, aDesParametres),
-    vide: '<wf-empty title="Aucun paramètre" icon="settings">Le modèle ne déclare aucun paramètre applicatif.</wf-empty>',
+    vide: '<wf-empty title="Aucun paramètre" icon="settings">Le modèle ne déclare aucun paramètre applicatif : « Ajouter un paramètre », sur la fiche du module, crée le premier.</wf-empty>',
   });
   return listeEtFiche('parametres', colonne, detailParametres(r, ouvert), 'Fiche du paramètre');
 }
@@ -52,6 +53,9 @@ function detailParametres(r, f) {
 
 const valeur = (v) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
+/** Type d'un paramètre dans les mots de l'analyste (relecture de l'étape 9 du chantier 13, remarque 4). */
+const libelleType = (t) => (t === 'enum' ? 'Liste' : Object.fromEntries(TYPES_PARAMETRE)[t] ?? t ?? '—');
+
 function ficheParametre(p) {
   const s = surfacesParametre(p);
   const bornes = [p.min !== undefined && `minimum ${p.min}`, p.max !== undefined && `maximum ${p.max}`, p.unite && `unité ${p.unite}`].filter(Boolean).join(', ');
@@ -61,7 +65,7 @@ ${enteteFiche(p.label, echapper(`${p.module}:${p.nom} · ${libelleModule(p.modul
 ${s?.tete ?? ''}
 ${p.description ? `<p class="studio-phrase">${echapper(p.description)}</p>` : ''}
 <dl class="studio-definitions">
-  <dt>Type</dt><dd>${echapper(p.type ?? '—')}</dd>
+  <dt>Type</dt><dd>${echapper(libelleType(p.type))}</dd>
   <dt>Valeur par défaut</dt><dd>${echapper(valeur(p.defaut))}</dd>
   ${bornes ? `<dt>Bornes</dt><dd>${echapper(bornes)}</dd>` : ''}
   ${p.valeurs ? `<dt>Valeurs possibles</dt><dd>${echapper(p.valeurs.join(', '))}</dd>` : ''}

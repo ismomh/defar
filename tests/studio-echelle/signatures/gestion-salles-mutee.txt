@@ -1,4 +1,4 @@
-== anomalies 35a1abddbf07967e (151 éléments)
+== anomalies 8ff420ab8c0b2949 (156 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -69,6 +69,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -150,7 +155,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi a8bed602bb652862 (740 éléments)
+== ecran-choisi 338febf81671c4c1 (745 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -223,6 +228,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -891,7 +901,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente 0acc65d0c3ac7361 (121 éléments)
+== propositions-en-attente 08ed4a1c7b0a382c (126 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -962,6 +972,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1013,7 +1028,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 9d16c1343b0ae140 (157 éléments)
+== revue 23ab45ae4263d15f (162 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1089,6 +1104,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]

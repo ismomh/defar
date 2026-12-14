@@ -967,7 +967,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const ou = cible();
     const ecrire = () => {
       const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
-      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, ecrivain }) : null;
+      const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, avant, ecrivain }) : null;
       const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
       if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
       return resultat;
@@ -1002,13 +1002,18 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
    * suppression). Rend { ecrit, avant, apres, resumes, valide, anomalies, introduites, corrigees, brouillon, etape,
    * ligne, ecriture, pile }.
    */
-  async function saisirDedans({ operation, element, empreinteElement: attendue = null, aBlanc = false, cible = null }, { garde = null, verifier = validerEspace } = {}) {
+  async function saisirDedans({ operation, suite = null, element, empreinteElement: attendue = null, aBlanc = false, cible = null }, { garde = null, verifier = validerEspace } = {}) {
     const table = await chargerTableDesTypes(catalogue);
     if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
     garde?.();
     const op = operationDeSaisie(operation);
-    verifierEntree({ operations: [{ ...op, pourquoi: POURQUOI_SAISIE }] }, table);
-    const inconnus = parametresInconnus(op, table);
+    // `suite` : la seconde opération d'un même geste (ex. l'attribut qui prend la liste qu'on vient de créer), écrite
+    // dans la même ligne du journal, si bien qu'annuler et refaire défont et refont le geste entier (relecture de
+    // l'étape 9, remarque 12).
+    const suites = suite == null ? [] : [operationDeSaisie(suite)];
+    const ops = [op, ...suites];
+    verifierEntree({ operations: ops.map((o) => ({ ...o, pourquoi: POURQUOI_SAISIE })) }, table);
+    const inconnus = ops.flatMap((o) => parametresInconnus(o, table));
     if (inconnus.length) throw new ErreurEdition('cette saisie porte une précision que l\'opération ne connaît pas : elle n\'est pas faite', { code: 'parametres-invalides', champ: inconnus[0] });
     let fiche = brouillonOuvert(racine);
     actualiser();
@@ -1016,10 +1021,13 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     // Garde de la fiche ouverte (celle de l'entité pour un membre), puis l'opération doit porter sur l'élément gardé.
     const courante = empreinteDElement(avant, elementDeLaFiche(element));
     if (courante !== attendue) throw new SaisieDepassee(avant, element, courante);
+    if (suites.some((o) => !operationDansElement(o, element, avant))) {
+      throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
+    }
     if (!operationDansElement(op, element, avant) && !(aBlanc && cible && operationDansElement(op, cible, avant))) {
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
-    const { espace: modifie, journal } = appliquerOperations(avant, [op]);
+    const { espace: modifie, journal } = appliquerOperations(avant, ops);
     const resumes = comparer(avant, modifie, { journal }).map((c) => c.resume);
     const libelle = libelleElement(avant, element);
     if (!resumes.length && !fichiersRetires(avant, modifie).length && empreinteDe(avant) === empreinteEspace(modifie)) {
@@ -1047,7 +1055,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const empreinteAvant = empreinteDe(avant);
     const r = transaction(racine, (tx) => enregistrerSaisie(tx, racine, {
       fiche, avant: avantDansLaCopie, apres, empreinteAvant, empreinteApres: empreinteEspace(apres),
-      operation: op, element, libelle, resumes, catalogue, ecriture,
+      operation: op, ...(suites.length ? { suite: suites } : {}), element, libelle, resumes, catalogue, ecriture,
     }), verrou);
     espace = apres;
     return {
@@ -1062,7 +1070,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
   }
 
   /** Annule ou refait (sens) une saisie de l'étape en cours, dans une section d'écriture (section 10). */
-  async function defaireDedans(sens, { garde = null, verifier = validerEspace, numero = null } = {}) {
+  async function defaireDedans(sens, { garde = null, verifier = validerEspace, numero = null, brouillon = null } = {}) {
     if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
     garde?.();
     const fiche = brouillonOuvert(racine);
@@ -1071,7 +1079,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const avant = espace;
     const ecriture = `e${randomBytes(6).toString('hex')}`;
     const empreinteAvant = empreinteDe(avant);
-    const r = transaction(racine, (tx) => defaireOuRefaire(tx, racine, { sens, numero, fiche, copie: avant, empreinteCopie: empreinteAvant, empreinteDe: (e) => empreinteEspace(e), catalogue }), verrou);
+    const r = transaction(racine, (tx) => defaireOuRefaire(tx, racine, { sens, numero, brouillon, fiche, copie: avant, empreinteCopie: empreinteAvant, empreinteDe: (e) => empreinteEspace(e), catalogue }), verrou);
     const [va, vp] = await Promise.all([verifier(avant), verifier(r.apres)]);
     const clesAvant = new Set(va.anomalies.map(cleDAnomalie));
     const clesApres = new Set(vp.anomalies.map(cleDAnomalie));
@@ -1142,13 +1150,14 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
      * gardée dans `annulations`. Le brouillon est revalidé. Rend { fiche, etape, annulees, validation }.
      * `garde()` est appelée à son tour dans la file des décisions, juste avant le retour : elle peut le
      * refuser (exception) au vu de l'état à ce moment-là (le studio : une conversation a démarré entre-temps).
+     * `vu` : { brouillon, derniere, journal } que montrait la page ; refus etapes-changees s'ils ont changé.
      */
-    revenirBrouillon: (numero, { garde = null } = {}) => enSection(async () => {
+    revenirBrouillon: (numero, { garde = null, vu = null } = {}) => enSection(async () => {
       if (!registre) throw new ErreurEdition('les brouillons demandent une session avec registre');
       garde?.();
       // Copie de travail, fiche du brouillon et propositions remises en attente : une seule intention.
       const r = transaction(racine, () => {
-        const retour = revenirAEtape(racine, numero, { catalogue, ecrivain });
+        const retour = revenirAEtape(racine, numero, { catalogue, ecrivain, vu });
         for (const e of retour.annulees) {
           const p = trouver(e.proposition);
           if (!p || p.statut !== 'acceptée') continue;

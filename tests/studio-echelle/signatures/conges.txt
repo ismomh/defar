@@ -2323,7 +2323,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 2ad4293dfd58cfba (224 éléments)
+== objets fee56051011c32e2 (225 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2472,8 +2472,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Congés » »
           p [class="studio-petit"] « conges · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH. »
-        p [data-comptes-module=""] « · 4 fonctionnalités · · · · · »
+        p [data-comptes-module=""] « · · · · · · »
          a [href="#/modele/objets/conges"] « 3 objets gérés »
+         a [href="#/modele/regles/conges"] « 4 fonctionnalités »
          a [href="#/modele/cycles/conges"] « 1 cycle de vie »
          a [href="#/modele/ecrans/conges"] « 11 écrans »
          a [href="#/modele/droits/conges"] « 3 rôles »
@@ -2548,7 +2549,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 93d4a6b7c3f6721f (152 éléments)
+== cycles 3313cd7ebb84ec49 (159 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2680,8 +2681,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Congés » »
           p [class="studio-petit"] « conges · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH. »
-        p [data-comptes-module=""] « · 4 fonctionnalités · · · · · »
+        p [data-comptes-module=""] « · · · · · · »
          a [href="#/modele/objets/conges"] « 3 objets gérés »
+         a [href="#/modele/regles/conges"] « 4 fonctionnalités »
          a [href="#/modele/cycles/conges"] « 1 cycle de vie »
          a [href="#/modele/ecrans/conges"] « 11 écrans »
          a [href="#/modele/droits/conges"] « 3 rôles »
@@ -2696,12 +2698,18 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        div [class="studio-actions" data-creer-cycle=""]
+         wf-button [href="#/modele/regles/conges"]
+          a [class="wf-btn" href="#/modele/regles/conges"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un cycle de vie »
+         span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 3aba98219492c308 (191 éléments)
+== ecrans 60cdfdfc3618d55b (192 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2856,8 +2864,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Congés » »
           p [class="studio-petit"] « conges · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH. »
-        p [data-comptes-module=""] « · 4 fonctionnalités · · · · · »
+        p [data-comptes-module=""] « · · · · · · »
          a [href="#/modele/objets/conges"] « 3 objets gérés »
+         a [href="#/modele/regles/conges"] « 4 fonctionnalités »
          a [href="#/modele/cycles/conges"] « 1 cycle de vie »
          a [href="#/modele/ecrans/conges"] « 11 écrans »
          a [href="#/modele/droits/conges"] « 3 rôles »
@@ -3114,7 +3123,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 556f923fd30ff5f6 (160 éléments)
+== automatismes 03ebef35b0e80c23 (161 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3249,8 +3258,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Congés » »
           p [class="studio-petit"] « conges · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH. »
-        p [data-comptes-module=""] « · 4 fonctionnalités · · · · · »
+        p [data-comptes-module=""] « · · · · · · »
          a [href="#/modele/objets/conges"] « 3 objets gérés »
+         a [href="#/modele/regles/conges"] « 4 fonctionnalités »
          a [href="#/modele/cycles/conges"] « 1 cycle de vie »
          a [href="#/modele/ecrans/conges"] « 11 écrans »
          a [href="#/modele/droits/conges"] « 3 rôles »
@@ -3275,7 +3285,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 81dce8cc91729348 (154 éléments)
+== parametres d7aefb978bca6b45 (155 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3407,8 +3417,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Congés » »
           p [class="studio-petit"] « conges · version 0.1.0 »
         p [class="studio-phrase"] « Demandes de congés, circuit de validation, soldes de congé annuel et absences ; classement nocturne des brouillons périmés et déclaration des absences validées au SIRH. »
-        p [data-comptes-module=""] « · 4 fonctionnalités · · · · · »
+        p [data-comptes-module=""] « · · · · · · »
          a [href="#/modele/objets/conges"] « 3 objets gérés »
+         a [href="#/modele/regles/conges"] « 4 fonctionnalités »
          a [href="#/modele/cycles/conges"] « 1 cycle de vie »
          a [href="#/modele/ecrans/conges"] « 11 écrans »
          a [href="#/modele/droits/conges"] « 3 rôles »
@@ -3803,7 +3814,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 337e1c8c43e8c7e1 (117 éléments)
+== brouillon 6d53920d01ce21b7 (117 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3914,7 +3925,7 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucun brouillon ouvert »
-        div [class="wf-empty-text"] « Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
         div [class="wf-empty-actions"]
          wf-button [data-action="brouillon-ouvrir"]
           button [class="wf-btn"]

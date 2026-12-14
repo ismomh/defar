@@ -1,4 +1,4 @@
-== accueil cee6558a1b0d1578 (301 éléments)
+== accueil 43e8e8cc5d17cdee (306 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -67,6 +67,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -300,7 +305,7 @@ body [class="studio-app"]
              td « — »
        p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
  noscript
-== besoin 25e3d216a725420f (580 éléments)
+== besoin 5ce491e662a824e0 (585 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -371,6 +376,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -881,7 +891,7 @@ body [class="studio-app"]
                 span « Jouer »
        p [class="studio-petit"] « Y compris les scénarios tenus à l'écart de l'assistant. »
  noscript
-== anomalies 4721bb990a8ab319 (124 éléments)
+== anomalies bf1864089d6f952f (129 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -952,6 +962,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1006,7 +1021,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 8d25f674bed16676 (248 éléments)
+== objets 034fe78fa99d6a52 (254 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1077,6 +1092,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1173,8 +1193,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · »
+        p [data-comptes-module=""] « · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
@@ -1255,7 +1276,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles a930514e1ffa3a2c (139 éléments)
+== cycles 531e7f5908dfca99 (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1326,6 +1347,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1376,8 +1402,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · »
+        p [data-comptes-module=""] « · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
@@ -1390,12 +1417,18 @@ body [class="studio-app"]
            wf-icon
             svg [aria-hidden="true" class="wf-ico"]
            span « Proposer un changement »
+        div [class="studio-actions" data-creer-cycle=""]
+         wf-button [href="#/modele/regles/achats"]
+          a [class="wf-btn" href="#/modele/regles/achats"]
+           svg [aria-hidden="true" class="wf-ico"]
+           span « Créer un cycle de vie »
+         span [class="studio-petit"] « Un cycle de vie appartient à une fonctionnalité : choisissez-la, ou créez-la, puis « Créer un cycle de vie » sur sa fiche. »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 6c3aee5ba17703fc (200 éléments)
+== ecrans ea62891ca8c01790 (206 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1466,6 +1499,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1557,8 +1595,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · »
+        p [data-comptes-module=""] « · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
@@ -1596,7 +1635,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits e661aef1cf3676fa (297 éléments)
+== droits 4a000eb470b52b1c (302 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1667,6 +1706,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1894,7 +1938,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 52a2398859117d53 (125 éléments)
+== automatismes 7c71f63e20dd5909 (131 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1965,6 +2009,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2003,8 +2052,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · »
+        p [data-comptes-module=""] « · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
@@ -2020,7 +2070,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres d34c1035446f3fdf (128 éléments)
+== parametres c1d1cd9def8fbc78 (134 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2091,6 +2141,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-current="page" aria-label="Paramètres (0)" class="wf-sidebar-link is-active" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2121,7 +2176,7 @@ body [class="studio-app"]
           span [class="wf-empty-icon"]
            svg [aria-hidden="true" class="wf-ico"]
           strong [class="wf-empty-title"] « Aucun paramètre »
-          div [class="wf-empty-text"] « Le modèle ne déclare aucun paramètre applicatif. »
+          div [class="wf-empty-text"] « Le modèle ne déclare aucun paramètre applicatif : « Ajouter un paramètre », sur la fiche du module, crée le premier. »
       section [aria-label="Fiche du paramètre" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
        div [data-resume-module="achats"]
         div [class="studio-detail-modele-tete"]
@@ -2129,8 +2184,9 @@ body [class="studio-app"]
           h2 [data-titre-fiche=""] « Module « Achats » »
           p [class="studio-petit"] « achats · version 0.1.0 »
         p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · 5 fonctionnalités · · · »
+        p [data-comptes-module=""] « · · · · »
          a [href="#/modele/objets/achats"] « 6 objets gérés »
+         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
          a [href="#/modele/cycles/achats"] « 1 cycle de vie »
          a [href="#/modele/ecrans/achats"] « 12 écrans »
          a [href="#/modele/droits/achats"] « 7 rôles »
@@ -2149,7 +2205,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures b0c48458cc0f2ecd (108 éléments)
+== structures b0c800ca787d3fdd (113 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2220,6 +2276,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2258,7 +2319,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant d87108643342fd6c (123 éléments)
+== assistant 5aa9aecdb1a1ed60 (128 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2329,6 +2390,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/assistant"]
@@ -2382,7 +2448,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions bbd2590cb95baa17 (106 éléments)
+== propositions 2935b722631c714e (111 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2453,6 +2519,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2489,7 +2560,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon a61b0924e7250ddd (106 éléments)
+== brouillon 4cdf2f1b1d4ef92a (111 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2560,6 +2631,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2589,14 +2665,14 @@ body [class="studio-app"]
         span [class="wf-empty-icon"]
          svg [aria-hidden="true" class="wf-ico"]
         strong [class="wf-empty-title"] « Aucun brouillon ouvert »
-        div [class="wf-empty-text"] « Acceptez une proposition « dans un brouillon » : elle s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
+        div [class="wf-empty-text"] « Modifiez une fiche du modèle, ou acceptez une proposition « dans un brouillon » : le changement s'écrit dans une copie du projet, que vous essayez (aperçu, maquettes, scénarios) avant de la publier ou de l'abandonner. »
         div [class="wf-empty-actions"]
          wf-button [data-action="brouillon-ouvrir"]
           button [class="wf-btn"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle ea4a6dfb0a6e1d91 (134 éléments)
+== nouvelle 5448cbe9e47fecf9 (139 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2669,6 +2745,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2731,7 +2812,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 39102442e0d79e9c (378 éléments)
+== ecran-choisi 297daadfc074bab6 (383 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2804,6 +2885,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3110,7 +3196,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
             span [class="studio-petit"] « par entrée de menu · Achats »
  noscript
-== propositions-en-attente 5f56d60c2ce5cd07 (121 éléments)
+== propositions-en-attente 479fee3ec33bf178 (126 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3181,6 +3267,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3232,7 +3323,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 71e03bf8ffa5abe0 (180 éléments)
+== revue c7a27aa62192242d (185 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3308,6 +3399,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3413,7 +3509,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert fc81ee4ffbac59ec (165 éléments)
+== brouillon-ouvert ea660d0e78065718 (170 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3484,6 +3580,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3579,7 +3680,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 0d3614fc25714ddb (189 éléments)
+== relecture-brouillon db82476100d11dbf (194 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3655,6 +3756,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Droits »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 7 »
+        li
+         a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
