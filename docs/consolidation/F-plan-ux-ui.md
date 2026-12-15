@@ -55,13 +55,13 @@ Critères de relecture communs : chaque état prévu existe (vide, chargement, e
 
 ## 4. Brief UX-R1 — Page « Reprise de données » d'une application fabriquée
 
-*Révisé le 15 décembre 2026 d'après les arbitrages d'Ismaël (`docs/conception-reprise.md`, section 0). Les maquettes issues de ce brief sont validées par Ismaël avant la réalisation définitive de la page ; Claude Code reste responsable de l'implémentation technique.*
+*Révisé le 15 décembre 2026 d'après les arbitrages d'Ismaël (`docs/conception-reprise.md`, section 0), première version en CSV seul. Les maquettes issues de ce brief sont validées par Ismaël avant la réalisation définitive de la page ; Claude Code reste responsable de l'implémentation technique.*
 
 **Pièces à joindre** : captures du client web (liste, fiche, panneau Historique : `clients/web/e2e` ou captures de recette), les sections 0 et 7 de `docs/conception-reprise.md` (forme du lot, contrat de l'application), le compte rendu d'exemple ci-dessous. Le système de design commun des applications defar est celui du client web (Ant Design et jetons du thème : couleur, logo, police) ; la page doit s'y fondre.
 
 ```text
 Contexte
-Je conçois l'interface d'une plateforme qui fabrique des applications de gestion interne à partir d'un modèle. Les applications fabriquées ont un client web générique (React, Ant Design, jetons de thème du projet). Je veux ajouter une page « Reprise de données » : un opérateur habilité y charge un fichier CSV ou Excel exporté de l'ancien outil, le fait contrôler sans rien écrire, lit le compte rendu, corrige son fichier si besoin, puis confirme et applique. L'application est « tout ou rien » : un fichier avec au moins une ligne refusée ne peut pas être appliqué. C'est une reprise ponctuelle à la mise en service, pas un import régulier.
+Je conçois l'interface d'une plateforme qui fabrique des applications de gestion interne à partir d'un modèle. Les applications fabriquées ont un client web générique (React, Ant Design, jetons de thème du projet). Je veux ajouter une page « Reprise de données » : un opérateur habilité y charge un fichier CSV exporté de l'ancien outil (première version en CSV seul ; Excel viendra plus tard, le dessin doit pouvoir l'accueillir), le fait contrôler sans rien écrire, lit le compte rendu, corrige son fichier si besoin, puis confirme et applique. L'application est « tout ou rien » : un fichier avec au moins une ligne refusée ne peut pas être appliqué. C'est une reprise ponctuelle à la mise en service, pas un import régulier.
 
 Utilisateur
 Un agent de la direction métier, habilité par son rôle, pas un informaticien. Il fait cette opération quelques fois, pendant une période ouverte par l'exploitant (par exemple « jusqu'au 31 janvier »). Les données sont réelles et parfois sensibles.
@@ -73,9 +73,9 @@ Règles à respecter dans le dessin
 - Pas de fausse barre de progression : pendant le traitement (jusqu'à une minute pour 10 000 lignes), montrer l'étape en cours (« Lecture du fichier », « Contrôle des lignes », « Écriture ») et qu'il ne faut pas fermer la page.
 
 Données (fictives, à reprendre telles quelles)
-- Reprises permises, dans l'ordre conseillé : 1. « Catégories de l'ancien registre » (CSV ; appliquée le 15 décembre, 18 créées) ; 2. « Demandes de l'ancien registre » (xlsx, deux feuilles : demandes et lignes ; à faire après les catégories).
+- Reprises permises, dans l'ordre conseillé : 1. « Catégories de l'ancien registre » (CSV ; appliquée le 15 décembre, 18 créées) ; 2. « Demandes de l'ancien registre » (CSV séparé par des points-virgules, Windows-1252 ; à faire après les catégories).
 - Fenêtre : ouverte jusqu'au 31 janvier 2027, motif « Mise en service, décision EXPL-12 ».
-- Lot contrôlé : fichier xlsx de 120 lignes et 260 lignes de détail, 48 Ko, contrôlé par Zoé Exemple le 16 décembre à 10 h 12.
+- Lot contrôlé : fichier CSV de 120 lignes, 48 Ko, contrôlé par Zoé Exemple le 16 décembre à 10 h 12.
   Plan : 110 à créer, 0 à modifier, 6 inchangées, 4 refusées, 1 avertissement.
   Colonne ignorée : « Observations internes ».
   Exemption déclarée par l'analyste : « Date du besoin peut être passée ».
@@ -86,7 +86,7 @@ Données (fictives, à reprendre telles quelles)
 Parcours
 1. L'opérateur ouvre « Reprise de données » dans le menu (entrée visible seulement s'il a au moins une reprise permise).
 2. Il voit la liste des reprises avec l'ordre conseillé, ce qui est déjà fait (dernière application, comptes) et l'état de la fenêtre (ouverte jusqu'au…, motif ; ou fermée).
-3. Il choisit une reprise : prérequis (« à faire après : Catégories, faite le 15 décembre »), format attendu (colonnes, feuille), journal des lots.
+3. Il choisit une reprise : prérequis (« à faire après : Catégories, faite le 15 décembre »), format attendu (colonnes, séparateur, encodage), journal des lots.
 4. Il dépose le fichier (glisser-déposer ou parcourir), lance « Contrôler sans écrire ».
 5. Traitement : étape en cours, sans pourcentage.
 6. Compte rendu : plan (à créer, à modifier, inchangées, refusées, avertissements), colonnes ignorées, exemptions en vigueur, liste filtrable (refusées par défaut, puis avertissements, puis toutes ; filtre par colonne), chaque ligne avec sa colonne et sa raison. « Télécharger le compte rendu » (CSV, sans valeurs du fichier).
@@ -100,7 +100,7 @@ Parcours
 - Aucune reprise encore faite (état vide de la liste et du journal).
 - Fenêtre fermée : journal et comptes rendus lisibles, dépôt impossible, phrase « La reprise est fermée depuis le … ».
 - Traitement en cours ; un autre lot est en cours pour cette reprise.
-- Fichier trop gros (plus de 10 Mo ou 10 000 lignes, lignes de détail comprises), fichier illisible, classeur à macros refusé, mauvaise feuille, colonne manquante : erreur de fichier, rien n'est jugé.
+- Fichier trop gros (plus de 10 Mo ou 10 000 lignes), fichier illisible, mauvais encodage, fichier qui n'est pas un CSV (un classeur Excel déposé par erreur), colonne manquante : erreur de fichier, rien n'est jugé.
 - Lot contrôlé par une autre personne ; lot déjà appliqué ; fichier différent de celui contrôlé ; application modifiée depuis le contrôle : recontrôler.
 - Conflit : une ligne prévue en création correspond maintenant à un enregistrement saisi entre-temps (plan changé).
 - Ligne qui modifierait un enregistrement saisi ou modifié dans l'application : refusée, expliqué.
@@ -121,7 +121,7 @@ Liste des reprises avec ordre et prérequis ; page d'une reprise avant dépôt ;
 
 ## 5. Brief UX-R2 — Éditeur de reprises du Studio (vue et fiche « Reprises »)
 
-*Révisé le 15 décembre 2026 d'après les arbitrages d'Ismaël (`docs/conception-reprise.md`, section 0). Maquettes validées par Ismaël avant l'étape 5 du chantier.*
+*Révisé le 15 décembre 2026 d'après les arbitrages d'Ismaël (`docs/conception-reprise.md`, section 0), première version en CSV seul. Maquettes validées par Ismaël avant l'étape 5 du chantier.*
 
 **Pièces à joindre** : lien du système de design Atelier, `docs/design/studio-atelier/Ensemble.dc.html` et `Revue.dc.html`, captures 14 à 17 (fiches du groupe « Modèle ») et 23 à 25 (édition directe), la fiche « Documents » (vue en trois colonnes, `docs/studio.md`, « Documents »), sections 0 et 13 de `docs/conception-reprise.md`.
 
@@ -133,7 +133,7 @@ Préserver
 Système de design Atelier joint (jetons, composants Arbre, Champ, FormulaireFiche, ListeGroupee, MenuActions, Confirmation, Etiquette, Segmente). Une action d'accent par vue. Aucune donnée inventée. Aucun JSON à l'écran. Thèmes clair et sombre.
 
 Fiche d'une reprise, en trois colonnes
-1. À gauche, le fichier d'essai choisi (liste des fichiers fictifs déposés pour cette reprise) et son inventaire : colonnes de l'en-tête, type deviné (texte, nombre, date, oui/non), nombre de cellules vides, jusqu'à vingt valeurs distinctes, cellules à formule sans valeur signalées. Un fichier réservé aux vérifications tenues à l'écart est marqué comme tel (l'analyste le voit, l'assistant non). Un bandeau rappelle : « Fichiers fictifs seulement. »
+1. À gauche, le fichier d'essai choisi (liste des fichiers fictifs déposés pour cette reprise) et son inventaire : colonnes de l'en-tête, type deviné (texte, nombre, date, oui/non), nombre de cellules vides, jusqu'à vingt valeurs distinctes. Un fichier réservé aux vérifications tenues à l'écart est marqué comme tel (l'analyste le voit, l'assistant non). Un bandeau rappelle : « Fichiers fictifs seulement. »
 2. Au centre, la correspondance en phrases, éditable :
    « La colonne Catégorie remplit Catégorie ; Papeterie → Fournitures de bureau, Info → Informatique. »
    « La colonne Date de la demande remplit Date d'origine, au format jour/mois/année. » (conversion visible : format, séparateurs décimal et de milliers, oui/non)
@@ -144,7 +144,6 @@ Fiche d'une reprise, en trois colonnes
    « Exemption : Date du besoin peut être passée. » (réserve au bon de livraison, étiquette visible)
    Options exceptionnelles, chacune avec son étiquette de réserve : « Accepter des demandes sans structure de rattachement » ; « Corriger des demandes reprises déjà closes — motif : … ».
    Colonnes du fichier sans correspondance listées en bas (« ignorées »), avec « Lier à… » ; membres obligatoires non couverts signalés.
-   Lignes d'une seconde feuille (lignes de détail) liées à leur parent.
 3. À droite, le compte rendu du contrôle de ce fichier d'essai sur l'état du brouillon : plan (à créer, à modifier, inchangées, refusées, avertissements), refus par ligne et colonne, recalculé après chaque saisie (indiquer le recalcul en cours).
 
 Vue « Reprises »
@@ -157,10 +156,10 @@ Actions
 Ajouter une reprise (depuis la vue d'un module), déposer un fichier d'essai (réservé à l'analyste), lier une colonne, définir les valeurs, choisir la conversion, fixer une valeur, désigner une référence, admettre un état, exempter d'un contrôle, activer une option exceptionnelle avec son motif, autoriser un rôle, renommer, supprimer (confirmation avec « Utilisé par » : scénarios, rôles, exigences).
 
 États
-Aucune reprise ; reprise sans fichier d'essai (gauche vide avec appel à déposer, droite « déposez un fichier fictif pour voir le compte rendu ») ; fichier illisible ou à macros refusé ; compte rendu tout vert ; 40 refus ; proposition de l'assistant en attente ; capacité « Reprise » non activée (l'action propose de l'activer, ce qui passe par une proposition à garder) ; JSON du projet illisible (fiche en lecture seule, comme aujourd'hui).
+Aucune reprise ; reprise sans fichier d'essai (gauche vide avec appel à déposer, droite « déposez un fichier fictif pour voir le compte rendu ») ; fichier illisible ou mal encodé ; compte rendu tout vert ; 40 refus ; proposition de l'assistant en attente ; capacité « Reprise » non activée (l'action propose de l'activer, ce qui passe par une proposition à garder) ; JSON du projet illisible (fiche en lecture seule, comme aujourd'hui).
 
 Données fictives
-Module « fournitures », reprise « Demandes de l'ancien registre », entité Demande, fichier demandes-essai.xlsx (20 lignes, colonnes N° registre, Date de la demande, Date du besoin, Demandeur (matricule), Catégorie, Montant estimé, Urgent, Statut, Observations internes), rôle autorisé « Reprise des données ».
+Module « fournitures », reprise « Demandes de l'ancien registre », entité Demande, fichier demandes-essai.csv (20 lignes, points-virgules, Windows-1252, colonnes N° registre, Date de la demande, Date du besoin, Demandeur (matricule), Catégorie, Montant estimé, Urgent, Statut, Observations internes), rôle autorisé « Reprise des données ».
 
 Livrables
 Vue « Reprises », fiche en trois colonnes avec saisie en cours, colonnes ignorées, exemption et option exceptionnelle, compte rendu avec refus, compte rendu tout vert, proposition de l'assistant, confirmation de suppression, état sans fichier. Clair et sombre.

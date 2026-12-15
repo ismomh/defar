@@ -174,6 +174,7 @@ Hors de la première version, sans qu'aucune ne soit refermée par elle :
 - approbation de la correspondance dans `signoffs.json` ;
 - `.xls`, ODS, autres encodages, pièces jointes, historique et documents de l'ancien outil ;
 - purge des comptes rendus (chantier 23) ;
+- lecture des classeurs xlsx et reprise des compositions (lignes d'une seconde feuille), voir 0.8 ;
 - `dotnet-react`.
 
 ### 0.7 Précisions incompatibles ou disproportionnées, et alternatives
@@ -186,6 +187,17 @@ Hors de la première version, sans qu'aucune ne soit refermée par elle :
 - **Cibles mesurées avec concurrence** : la référence traite une requête à la fois ; la concurrence ne se mesure que dans `spring-react`.
 
 Aucune autre précision n'est incompatible avec l'architecture actuelle.
+
+### 0.8 Première version en CSV seul (choix d'Ismaël du 15 décembre 2026, 15 h 29 UTC)
+
+Entre le lecteur xlsx fait maison (recommandé en 0.3) et une première version en CSV seul, Ismaël a choisi **le CSV seul**. Cela l'emporte sur 0.3 et sur les sections 5, 6 et 15 :
+
+- La déclaration n'admet en V1 que `"format": "csv"` ; `"xlsx"` est refusé par le validateur (`reprise-format`, avec un message qui dit « classeur xlsx : pas encore pris en charge, enregistrez l'export en CSV »). L'opérateur enregistre l'export de l'ancien outil en CSV (UTF-8 ou Windows-1252).
+- Les **compositions** (`lines`), qui demandaient une seconde feuille, sont **différées** avec le xlsx ; `lines` est refusé en V1 (`reprise-lignes`). Les critères de 0.5 sur les compositions et sur les lignes de détail comptées dans la limite attendent cette version.
+- Les fichiers d'import d'essai d'une reprise sont des CSV ; un xlsx déposé sous `imports/` est refusé à l'étape 2 tant qu'aucune reprise ne peut le lire.
+- Le lecteur xlsx écrit à l'étape 1 (`src/tableur/zip.js`, `xlsx.js`, classeurs fictifs et vecteurs `xlsx` de `import.json`) reste dans le dépôt, testé mais **non exposé** : aucune route ni déclaration ne l'atteint. Il sera repris, ou remplacé par une bibliothèque qui aurait mûri, quand le xlsx reviendra (avec l'export Excel du chantier 2 ou à la demande du pilote) ; la décision sera alors reprise sur l'étude de 0.3. Si Ismaël préfère qu'il soit retiré d'ici là, c'est une suppression sans autre effet.
+- Côté `spring-react`, l'étape 3 n'ajoute pas POI : commons-csv seulement.
+- Section 0.6 complétée : xlsx et compositions reprises figurent parmi les capacités différées.
 
 ## 1. Décisions qui reviennent à Ismaël
 

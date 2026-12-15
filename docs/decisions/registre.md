@@ -48,7 +48,7 @@ Avant d'ajouter un concept, un opérateur, un type ou une propriété, la concep
 | Cloisonnement par structure | 9 déc. 2026 | `docs/conception-cloisonnement.md` | P-13 |
 | Studio à l'échelle | 9 déc. 2026 | `docs/conception-studio-echelle.md` | P-07 |
 | Charte des principes P-01 à P-20 | 15 déc. 2026 | `ARCHITECTURE-PRINCIPLES.md` | — |
-| Reprise de données, 21 décisions arbitrées (9 sans changement, 8 renforcées ou précisées, 4 amendées : 4, 5, 9, 17) | 15 déc. 2026 | `docs/conception-reprise.md`, section 0 | P-05, P-13, P-14 |
+| Reprise de données, 21 décisions arbitrées (9 sans changement, 8 renforcées ou précisées, 4 amendées : 4, 5, 9, 17 ; première version en CSV seul) | 15 déc. 2026 | `docs/conception-reprise.md`, section 0 | P-05, P-13, P-14 |
 
 ### 3.2 Par délégation, à revoir par Ismaël (DA-13)
 
