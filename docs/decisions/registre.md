@@ -5,6 +5,8 @@
 
 > **Revue externe à examiner :** [recommandations de ChatGPT sur DA-01 à DA-14 et les décisions par délégation](revue-chatgpt-registre.md), 15 décembre 2026. Propositions à arbitrer par Ismaël ; les statuts ci-dessous restent inchangés. Synthèse et arbitrages proposés par Claude Code : [arbitrage-revue-registre.md](arbitrage-revue-registre.md) (même date, à valider).
 
+> **UX des applications exécutées par le runtime — proposition à instruire :** [Design System, DataGrid et Master-Detail inspirés de Linear et Notion](../design/runtime-ux-recommandations.md), 15 décembre 2026. À rapprocher du chantier de design existant ; maquettes Claude Design à valider avant implémentation structurante.
+
 ## 1. Statuts
 
 | Statut | Sens |
