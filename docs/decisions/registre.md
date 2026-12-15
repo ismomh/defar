@@ -3,6 +3,8 @@
 > **Statut :** créé le 15 décembre 2026. Il **indexe** les décisions ; il ne les recopie pas. La décision complète reste dans sa conception (`docs/conception-*.md`) ou dans `CLAUDE.md`.
 > **Règle (charte, section 9) :** une décision structurante cite les principes concernés, les options étudiées, ses conséquences et ses preuves. Un agent ne modifie pas un principe ; il ne prend pas seul une décision qui engage fortement l'avenir.
 
+> **Revue externe à examiner :** [recommandations de ChatGPT sur DA-01 à DA-14 et les décisions par délégation](revue-chatgpt-registre.md), 15 décembre 2026. Propositions à arbitrer par Ismaël ; les statuts ci-dessous restent inchangés.
+
 ## 1. Statuts
 
 | Statut | Sens |
