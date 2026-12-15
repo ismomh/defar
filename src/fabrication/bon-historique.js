@@ -7,13 +7,19 @@
 /** Ligne fixe du bon dès qu'une entité a un cycle de vie (section 10). */
 export const LIGNE_CONSERVATION = 'L\'historique garde les noms des personnes au moment de l\'acte, sans purge ; sa conservation relève du chantier 23.';
 
+/** Libellé d'une entité (son singulier, ou le libellé simple), à défaut son nom court. */
+const libelleEntite = (e, ref) => {
+  const l = e?.label;
+  return (l && typeof l === 'object' ? l.singular : l) ?? ref.split(':').pop();
+};
+
 /** Section « Historique des actes » : { section } (null pour un modèle sans cycle de vie). */
 export function decrireHistorique({ modele }) {
   const refs = [...new Set((modele.workflows ?? []).map((w) => w.entity))].filter((ref) => modele.entities?.[ref]);
   if (!refs.length) return { section: null };
   return {
     section: {
-      entites: refs.map((ref) => ({ entite: ref, libelle: modele.entities[ref].label ?? ref })),
+      entites: refs.map((ref) => ({ entite: ref, libelle: libelleEntite(modele.entities[ref], ref) })),
       lignes: [LIGNE_CONSERVATION],
     },
   };

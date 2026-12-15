@@ -1,10 +1,10 @@
 // Familles de contrôles dérivés du chantier 18 (docs/conception-documents.md, sections 10 et 14) : la famille
 // « historique » (étape 2), vérifiée par mutation du moteur de référence qui joue gestion-salles et suivi-achats.
 // Chaque mutant imite une cible fautive (nom résolu à la lecture, motif non copié, acte sans entrée, route servie
-// sans la règle de la fiche, valeurs servies sans filtre ni mise en forme, ancien approbateur refusé) et doit faire
-// échouer au moins un contrôle de la famille ; le moteur sain les passe tous. Les familles « documents » et
-// « numerotation » y viendront avec les étapes 3 et 4. La section « Historique des actes » du bon et sa ligne fixe
-// sur la conservation (section 10) sont vérifiées à la fin.
+// sans la règle de la fiche, valeurs servies sans filtre ni mise en forme, ancien approbateur refusé, approbateur
+// d'un circuit clos qui ne lit plus) et doit faire échouer au moins un contrôle de la famille ; le moteur sain les
+// passe tous. Les familles « documents » et « numerotation » y viendront avec les étapes 5 et 8. La section
+// « Historique des actes » du bon et sa ligne fixe sur la conservation (section 10) sont vérifiées à la fin.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -140,15 +140,30 @@ describe('famille « historique »', () => {
     });
     assert.ok(echoue(bilan, /qui a décidé une étape .* lit encore sa fiche et son historique/), echecs(bilan).join('\n'));
   });
+
+  test('mutant « l\'approbateur d\'un circuit clos ne lit plus » : seuls les circuits ouverts font lire leurs approbateurs', async () => {
+    // Revient à un estApprobateur limité aux circuits ouverts : un accord intermédiaire laisse lire, le dernier
+    // accord ou le refus, qui ferment le circuit, ne le font plus. Le contrôle doit voir ces décisions-là aussi.
+    const bilan = await controler(salles, {
+      alterer: (moteur) => {
+        const m = moteur.magasin;
+        const tous = m.tous.bind(m);
+        m.tous = (n) => (n === '_approvals' ? tous(n).filter((x) => x.status === 'open') : tous(n));
+      },
+    });
+    assert.ok(echoue(bilan, /qui a décidé une étape .* lit encore sa fiche et son historique/), echecs(bilan).join('\n'));
+  });
 });
 
 describe('bon de livraison : historique des actes', () => {
   test('ligne fixe sur la conservation dès qu\'une entité a un cycle de vie ; rien sans workflow', () => {
     const { section } = decrireHistorique({ modele: salles.modele });
-    assert.deepEqual(section.entites.map((e) => e.entite), ['reservations:Reservation']);
+    assert.deepEqual(section.entites, [{ entite: 'reservations:Reservation', libelle: 'Réservation' }]);
     assert.deepEqual(section.lignes, ['L\'historique garde les noms des personnes au moment de l\'acte, sans purge ; sa conservation relève du chantier 23.']);
     const texte = historiqueEnMarkdown(section).join('\n');
     assert.match(texte, /^## Historique des actes/);
+    assert.match(texte, /Réservation \(`reservations:Reservation`\)/);
+    assert.doesNotMatch(texte, /\[object Object\]/);
     assert.match(texte, /- L'historique garde les noms des personnes au moment de l'acte, sans purge ; sa conservation relève du chantier 23\./);
     assert.equal(decrireHistorique({ modele: { ...salles.modele, workflows: [] } }).section, null);
   });

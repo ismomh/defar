@@ -427,7 +427,37 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .filter(table -> table.nom().startsWith("defar_") && table.colonne("entite") != null)
                     .forEach(table -> instructions.add("UPDATE " + citer(table.nom()) + " SET \"entite\" = " + SchemaSql.litteral(apres)
                             + " WHERE \"entite\" = " + SchemaSql.litteral(avant))));
+            // L'historique des actes (tables du système, version 6) garde les valeurs exigées sous le nom du membre : ses clés
+            // suivent le renommage, après la mise à jour de « entite » (référence nouvelle). Une base en version 5 ou moins n'a
+            // pas encore la table : elle est créée ensuite, et sa reconstitution n'écrit aucune valeur.
+            if (ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE)) {
+                c.membres().forEach((refAncienne, noms) -> {
+                    Map<String, String> renommes = new LinkedHashMap<>();
+                    noms.forEach((a, n) -> {
+                        if (!a.equals(n)) {
+                            renommes.put(a, n);
+                        }
+                    });
+                    if (!renommes.isEmpty()) {
+                        instructions.add(clesDeLHistorique(c.entites().getOrDefault(refAncienne, refAncienne), renommes));
+                    }
+                });
+            }
             schema = new Schema(ancien.langueDuTri(), java.util.Collections.unmodifiableMap(tables));
+        }
+
+        /**
+         * Renomme les clés de {@code valeurs} dans l'historique d'une entité, en une seule instruction par entité : deux
+         * membres qui échangent leurs noms n'écrasent pas l'un l'autre. Sans l'opérateur {@code ?} de {@code jsonb}, que
+         * certains pilotes prennent pour un paramètre.
+         */
+        private static String clesDeLHistorique(String ref, Map<String, String> renommes) {
+            StringBuilder cas = new StringBuilder("CASE \"k\"");
+            renommes.forEach((a, n) -> cas.append(" WHEN ").append(SchemaSql.litteral(a)).append(" THEN ").append(SchemaSql.litteral(n)));
+            cas.append(" ELSE \"k\" END");
+            String anciens = "ARRAY[" + String.join(", ", renommes.keySet().stream().map(SchemaSql::litteral).toList()) + "]";
+            return "UPDATE " + citer(Nommage.TABLE_HISTORIQUE) + " SET \"valeurs\" = (SELECT jsonb_object_agg(" + cas + ", \"v\") FROM jsonb_each(\"valeurs\") AS \"x\"(\"k\", \"v\"))"
+                    + " WHERE \"entite\" = " + SchemaSql.litteral(ref) + " AND (\"valeurs\" - " + anciens + ") <> \"valeurs\"";
         }
 
         private void contrainte(String table, String avant, String apres) {

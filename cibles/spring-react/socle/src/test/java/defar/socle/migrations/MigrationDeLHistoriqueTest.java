@@ -11,17 +11,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 import defar.socle.donnees.BaseDeTest;
+import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.Schema;
+import defar.socle.ilots.Ilots;
 import defar.socle.modele.Modele;
+import defar.socle.moteur.Moteur;
+import defar.socle.moteur.Session;
+import defar.socle.processus.MoteurDeProcessus;
 
 /**
  * Migration des tables du système de la version 5 à la version 6 (docs/conception-documents.md, décision 13 et
  * section 14) : la table {@code defar_historique} est créée et les circuits déjà clos de {@code defar_approbation}
- * y sont reconstitués, marqués « reconstitue », sur une base de version 5 de {@code gestion-salles}.
+ * y sont reconstitués, marqués « reconstitue », sur une base de version 5 de {@code gestion-salles}. Sur une base
+ * déjà en version 6, un membre renommé par l'outillage renomme aussi les clés de {@code valeurs} (section 4).
  */
 class MigrationDeLHistoriqueTest {
 
@@ -136,6 +143,43 @@ class MigrationDeLHistoriqueTest {
         Migration migration = Migration.suivante(modele, Schema.VERSION_SYSTEME, modele, Renommages.AUCUN, "v1");
         assertTrue(migration.vide(), migration.sql());
         assertEquals(List.of(), migration.aSavoir());
+    }
+
+    @Test
+    void unMembreRenommeRenommeLesClesDesValeursDeLHistorique() {
+        Modele v1 = Versions.de("gestion-salles").charger();
+        // L'attribut exigé par « rejeter » ; « Commentaire » (le libellé) ne change pas : le renommage est sensible à la casse.
+        Modele v2 = Versions.de("gestion-salles").version("0.2.0").renommer("commentaire", "motif").charger();
+        jdbc.execute(Migration.initiale(Schema.de(v1), "v1").sql());
+        UUID type = UUID.randomUUID();
+        UUID salle = UUID.randomUUID();
+        UUID reservation = UUID.randomUUID();
+        jdbc.update("INSERT INTO reservations_type_salle (id, code, libelle) VALUES (?, 'REUNION', 'Réunion')", type);
+        jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite, localisation) VALUES (?, 'Baobab', ?, 12, 'Bâtiment A')", salle, type);
+        jdbc.update("INSERT INTO reservations_reservation (id, objet, statut, commentaire, salle_id) VALUES (?, 'Comité', 'REJETEE', 'Salle trop grande', ?)",
+                reservation, salle);
+        jdbc.update("INSERT INTO defar_historique (id, entite, enregistrement, sorte, instant, par, par_libelle, transition, etat_depart, etat_arrivee, libelles,"
+                + " valeurs, source) VALUES (gen_random_uuid(), ?, ?, 'transition', now(), 'moussa', 'Moussa Exemple', 'rejeter', 'SOUMISE', 'REJETEE',"
+                + " '{\"transitionLabel\": \"Rejeter\", \"fromLabel\": \"Soumise\", \"toLabel\": \"Rejetée\"}', '{\"commentaire\": \"Salle trop grande\"}', 'engine')",
+                ENTITE, reservation);
+
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2,
+                Versions.trace("membre", "reservations", "Reservation", "commentaire", "motif"), "v2");
+        assertEquals(List.of(), migration.aDecider(), migration.sql());
+        assertTrue(migration.sql().contains("ALTER TABLE \"reservations_reservation\" RENAME COLUMN \"commentaire\" TO \"motif\";\n"), migration.sql());
+        assertTrue(migration.sql().contains("UPDATE \"defar_historique\" SET \"valeurs\" = (SELECT jsonb_object_agg(CASE \"k\" WHEN 'commentaire' THEN 'motif'"
+                + " ELSE \"k\" END, \"v\") FROM jsonb_each(\"valeurs\") AS \"x\"(\"k\", \"v\")) WHERE \"entite\" = 'reservations:Reservation'"
+                + " AND (\"valeurs\" - ARRAY['commentaire']) <> \"valeurs\";\n"), migration.sql());
+        jdbc.execute(migration.sql());
+        assertEquals(List.of(), VerificationDeLaBase.verifier(jdbc, Schema.de(v2)).ecarts());
+
+        // Le journal servi par le moteur du modèle nouveau garde le motif, sous le nom nouveau.
+        Moteur moteur = new Moteur(v2, new Magasin(jdbc, new DataSourceTransactionManager(source), v2), new Ilots(List.of()), MoteurDeProcessus::new, null);
+        MoteurDeProcessus processus = (MoteurDeProcessus) moteur.processus();
+        Map<?, ?> servi = processus.historique(Session.SYSTEME, ENTITE, reservation.toString(), null, null);
+        Map<?, ?> entree = (Map<?, ?>) ((List<?>) servi.get("items")).get(0);
+        assertEquals(Map.of("motif", "Salle trop grande"), entree.get("values"), entree.toString());
+        assertEquals(Map.of("motif", "Salle trop grande"), processus.observerHistorique(ENTITE, reservation.toString()).get(0).get("values"));
     }
 
     private static Object vide(Object valeur) {

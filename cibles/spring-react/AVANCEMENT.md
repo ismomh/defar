@@ -2007,6 +2007,10 @@ constats `history` des scénarios sont rejoués au rang 3 et la réserve « Hist
   migration (login à défaut, « Système » pour une étape passée), libellé du circuit, nom d'étape et transition de
   refus tirés du modèle migré ; ni création, ni transition, ni valeur. Remarque « À SAVOIR » avec la requête qui
   compte les entrées reconstituées.
+- **Renommages tracés** (relecture de l'étape 2) : sur une base déjà en version 6, la migration met à jour
+  `entite` de `defar_historique` comme des autres tables `defar_*`, puis renomme les clés de `valeurs` des
+  membres renommés, une instruction par entité (`Migration.Renommage.clesDeLHistorique`). Une entrée `step`
+  garde dans sa colonne `transition` la transition du circuit, qui ordonne les valeurs d'un accord (jamais servie).
 - **Outils** : `outils/modeles-de-test.sh` se relance en entier (OpenAPI par persona et `parametres/` régénérés) ;
   la raison `historique` de `outils/comparer-reference.mjs` est retirée ; `--sans-historique` n'est plus utile
   contre le socle.
@@ -2017,16 +2021,27 @@ constats `history` des scénarios sont rejoués au rang 3 et la réserve « Hist
   par le système, transition, clôture) et forme des entrées (ordre des clés) ; refus (motif, étape rejetée,
   clôture rejetée) ; acte refusé et validation à blanc sans écriture ; jeu d'essai sans journal ; suppression
   (`closed cancelled deleted` au nom du système, `404` ensuite, l'essai observe encore) ; lecture égale à celle de
-  la fiche pour les cinq personas, ancien approbateur compris ; pagination ; entité sans cycle de vie (`404`,
+  la fiche pour les cinq personas, ancien approbateur compris, avant et après le dernier accord (circuit clos :
+  l'approbateur intermédiaire et l'auteur du dernier accord lisent encore) ; pagination ; entité sans cycle de vie (`404`,
   route absente de l'OpenAPI).
-- `migrations.MigrationDeLHistoriqueTest` (2, base) : une base de version 5 avec des circuits approuvé (étape
+- `api.HistoriqueDuChargementTest` (1, base) : sur suivi-achats, le jeu d'essai ouvre des circuits dont une étape est
+  passée à l'ouverture, et un `given` charge une demande soumise sous le seuil (contrôle budgétaire passé) ; le
+  journal reste vide. Sans la garde du chargement (`Moteur.chargementEnCours`), il échoue : `HistoriqueTest` ne le
+  voyait pas, le jeu d'essai de gestion-salles n'ouvrant aucun circuit avec une étape passée.
+- `migrations.MigrationDeLHistoriqueTest` (3, base) : une base de version 5 avec des circuits approuvé (étape
   passée sans `openedAt`), rejeté (login absent de l'annuaire), annulé et ouvert reçoit la table et exactement
   huit entrées reconstituées, dans l'ordre, avec leurs instants, personnes, libellés et `closedBy` ; une base déjà
-  en version 6 ne reconstitue rien.
+  en version 6 ne reconstitue rien ; un membre renommé par l'outillage (`commentaire` → `motif`, l'attribut exigé
+  par `rejeter`) renomme la clé de `valeurs`, et le journal servi par le moteur du modèle nouveau garde le motif.
 - `MigrationTest` et `MigrationDesParametresTest` : la table `defar_historique` s'ajoute aux écarts attendus
   d'une base de version 3 et 4.
+  `MigrationTest` vérifie aussi que le renommage d'une entité met à jour `entite` dans `defar_historique`
+  (instruction et donnée) et compte l'instruction des clés de l'historique quand deux membres sont renommés.
 - Chaîne : famille de contrôles `historique` (`src/fabrication/controles/historique.js`) et constats `history`
   rejoués au rang 3 sur les cinq projets fabriqués en CI.
+- Comparaison différentielle (`outils/comparer-avec-reference.sh`) sans écart non expliqué sur gestion-salles,
+  suivi-achats et conges ; elle ne demande pas `…/_history` elle-même (les constats `history` et la famille
+  `historique` le font). Migrations de bout en bout (`outils/renommages-bout-en-bout.mjs`) réussies.
 
 ### À reporter sur `dotnet-react` (à sa reprise)
 

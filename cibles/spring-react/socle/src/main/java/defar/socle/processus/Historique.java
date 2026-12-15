@@ -43,7 +43,10 @@ import defar.socle.processus.Workflows.Workflow;
  *
  * <p>Colonnes : {@code sorte} ({@code created}, {@code transition}, {@code step}, {@code closed}),
  * {@code instant}, {@code par} et {@code par_libelle} (vide et « Système » pour le système), {@code transition}
- * (la transition franchie, ou pour une clôture ce qui l'a faite : une transition ou {@code deleted}),
+ * (la transition franchie ; pour une clôture, ce qui l'a faite : une transition ou {@code deleted} ; pour une étape,
+ * la transition du circuit, jamais servie, qui ne sert qu'à ordonner les valeurs d'un accord dans l'ordre de ses
+ * {@code requires} : un nom de circuit ne désigne pas une seule transition, deux transitions pouvant partager un
+ * circuit ; vide pour une étape reconstituée, qui n'a pas de valeurs),
  * {@code circuit}, {@code circuit_ouvert} (le {@code run}), {@code etape} (nom), {@code etape_rang} (à partir
  * de 1), {@code issue}, {@code etat_depart}, {@code etat_arrivee}, {@code etape_ouverte_le}, {@code libelles}
  * (libellés figés), {@code valeurs} (attributs exigés, tels qu'enregistrés), {@code source} ({@code engine}, ou
@@ -152,6 +155,8 @@ final class Historique {
         Entree entree = new Entree(ETAPE);
         entree.circuit = circuit.id();
         entree.run = a.id;
+        // Non servie pour une étape : elle ordonne les valeurs de l'accord (voir ordonner).
+        entree.transition = a.transition;
         entree.etape = def.nom();
         entree.rang = i + 1;
         entree.issue = issue;
@@ -386,15 +391,17 @@ final class Historique {
     }
 
     /**
-     * Valeurs d'une entrée dans l'ordre des attributs exigés de sa transition (celle du circuit pour un accord),
-     * comme la référence les écrit ; {@code jsonb} ne garde pas l'ordre des clés. Les autres suivent.
+     * Valeurs d'une entrée dans l'ordre des attributs exigés de sa transition (pour un accord, celle du circuit,
+     * gardée dans la colonne {@code transition}), comme la référence les écrit ; {@code jsonb} ne garde pas l'ordre
+     * des clés. Les autres suivent. La recherche par le nom du circuit ne sert qu'aux lignes sans transition
+     * (étapes reconstituées, qui n'ont pas de valeurs).
      */
     private Map<String, Object> ordonner(Entite e, Ligne l) {
         Transition t = null;
-        if (TRANSITION.equals(l.sorte())) {
+        if ((TRANSITION.equals(l.sorte()) || ETAPE.equals(l.sorte())) && l.transition() != null) {
             TransitionDe td = workflows.transition(e.ref(), l.transition());
             t = td == null ? null : td.transition();
-        } else if (l.circuit() != null) {
+        } else if (ETAPE.equals(l.sorte()) && l.circuit() != null) {
             for (Workflow w : workflows.de(e.ref())) {
                 for (Transition candidate : w.transitions()) {
                     if (l.circuit().equals(candidate.circuit()) && t == null) {

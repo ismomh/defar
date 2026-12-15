@@ -108,6 +108,10 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   `closedBy` : la transition du circuit approuvé, la transition de refus du modèle pour un circuit rejeté, rien
   pour un circuit annulé ; ni création, ni transition, ni valeur. Les circuits encore ouverts ne sont pas repris.
   La migration le dit en « À SAVOIR », avec la requête qui compte les entrées reconstituées.
+  **Renommages tracés** : sur une base qui a déjà la table, la migration met à jour sa colonne `entite` et
+  renomme les clés de `valeurs` des membres renommés (« Renommages tracés » ci-dessous). Pour une entrée `step`,
+  la colonne `transition` garde la transition du circuit, jamais servie : elle ordonne les valeurs d'un accord
+  selon ses `requires`, un nom de circuit pouvant être partagé par deux transitions.
 - **Notifications** (`defar_notification`) : rendu des gabarits avec les formats français de la référence,
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
@@ -695,8 +699,10 @@ dans le nouveau et pas dans l'ancien ; sinon il est écarté et le dit (« renom
 (`_Entite_relation`) et la table de liaison d'une plusieurs-plusieurs suivent. Sont renommés : la table, la
 colonne, l'index de clé primaire, les index `ux_`/`ix_` et les contraintes `fk_`/`ck_` qui suivent la
 convention ; la colonne `entite` des tables du système (`defar_approbation`, `defar_evenement`,
-`defar_notification`, `defar_donnee_initiale`) est mise à jour. La trace appliquée est gardée à côté de la
-migration (`V<n>.renommages.json`).
+`defar_notification`, `defar_donnee_initiale`, `defar_historique`…) est mise à jour, puis les clés de `valeurs`
+de l'historique des actes pour les membres renommés (une instruction par entité, sous sa référence nouvelle :
+sans elle, `GET …/_history` omettrait la valeur d'un membre devenu inconnu). La trace appliquée est gardée à côté
+de la migration (`V<n>.renommages.json`).
 
 **Trace consommée** : chaque migration écrite garde à côté d'elle (`V<n>.renommages.json`) toute la trace
 connue quand elle l'a été ; son modèle (`V<n>.modele.json`) porte déjà ces renommages. Une fabrication

@@ -157,8 +157,10 @@ export async function controlerHistorique({ modele, essai, personas, appel, note
       if (liens.length) noter(`${lecteur.id} : un enregistrement lié dans les valeurs de l'historique de « ${nom} » est servi comme un lien { id, _display }`, malFormes.length === 0, `valeurs : ${JSON.stringify(malFormes.slice(0, 2))}`);
     }
 
-    // L'ancien approbateur lit : qui a décidé une étape lit encore l'enregistrement et son historique.
-    if (entree.kind === 'step') {
+    // L'ancien approbateur lit : qui a décidé une étape lit encore l'enregistrement et son historique, y compris
+    // quand sa décision a franchi la transition et clos le circuit (dernier accord, refus) : l'entrée trouvée est
+    // alors la transition, et la décision d'étape est cherchée parmi les entrées nouvelles.
+    if (nouvelles.some((n) => n.kind === 'step' && n.by?.login === login && ['approved', 'rejected'].includes(n.outcome))) {
       const fiche = await appel('GET', `${cheminDe(ref)}/${x.id}`, { persona: persona.id });
       const h = await appel('GET', `${cheminDe(ref)}/${x.id}/_history`, { persona: persona.id });
       noter(`${persona.id}, qui a décidé une étape de « ${nom} » (${ref}), lit encore sa fiche et son historique`, fiche.status === 200 && h.status === 200, `fiche : ${dire(fiche)}, historique : ${dire(h)}`);

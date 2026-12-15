@@ -523,6 +523,9 @@ class MigrationTest {
                 + "(gen_random_uuid(), 'reservations:TypeSalle', '00000000-0000-0000-0000-000000000001', 'w', 't', 'c', 'en cours', now(), '[]')");
         jdbc.update("INSERT INTO defar_donnee_initiale (entite, identite, enregistrement, version, installee_le, creee) VALUES "
                 + "('reservations:TypeSalle', 'cle:REUNION', '00000000-0000-0000-0000-000000000001', '0.1.0', now(), true)");
+        // L'historique des actes (tables du système, version 6) cite aussi l'entité : Historique.lignes filtre par « entite ».
+        jdbc.update("INSERT INTO defar_historique (id, entite, enregistrement, sorte, instant, par_libelle, libelles, source) VALUES "
+                + "(gen_random_uuid(), 'reservations:TypeSalle', '00000000-0000-0000-0000-000000000001', 'created', now(), 'Système', '{}', 'engine')");
 
         assertEquals(List.of(), migration.aDecider());
         assertEquals(List.of("entité « reservations:TypeSalle » renommée « reservations:CategorieSalle » (test)"), migration.renommages());
@@ -531,6 +534,7 @@ class MigrationTest {
         assertTrue(sql.contains("ALTER INDEX IF EXISTS \"reservations_type_salle_pkey\" RENAME TO \"reservations_categorie_salle_pkey\";\n"), sql);
         assertTrue(sql.contains("ALTER INDEX \"ux_reservations_type_salle_code\" RENAME TO \"ux_reservations_categorie_salle_code\";\n"), sql);
         assertTrue(sql.contains("UPDATE \"defar_approbation\" SET \"entite\" = 'reservations:CategorieSalle' WHERE \"entite\" = 'reservations:TypeSalle';\n"), sql);
+        assertTrue(sql.contains("UPDATE \"defar_historique\" SET \"entite\" = 'reservations:CategorieSalle' WHERE \"entite\" = 'reservations:TypeSalle';\n"), sql);
         assertFalse(sql.contains("DROP TABLE"), sql);
         assertFalse(sql.contains("CREATE TABLE"), sql);
 
@@ -539,6 +543,7 @@ class MigrationTest {
         assertEquals("Réunion", valeur("SELECT libelle FROM reservations_categorie_salle WHERE code = 'REUNION'"), "données gardées");
         assertEquals("reservations:CategorieSalle", valeur("SELECT entite FROM defar_approbation"));
         assertEquals("reservations:CategorieSalle", valeur("SELECT entite FROM defar_donnee_initiale"));
+        assertEquals("reservations:CategorieSalle", valeur("SELECT entite FROM defar_historique"));
         // La clé étrangère de la salle suit la table renommée.
         assertThrows(Exception.class, () -> jdbc.update("UPDATE reservations_salle SET type_id = gen_random_uuid()"));
     }
@@ -555,7 +560,8 @@ class MigrationTest {
                 "membre", "reservations", "Salle", "nbPlaces", "places"));
         donneesGestionSalles();
         assertEquals(List.of(), migration.aDecider());
-        assertEquals(2, migration.automatiques(), migration.sql());
+        // Deux colonnes renommées, et les clés de l'historique des actes de l'entité (une instruction pour ses deux membres).
+        assertEquals(3, migration.automatiques(), migration.sql());
         assertTrue(migration.sql().contains("ALTER TABLE \"reservations_salle\" RENAME COLUMN \"capacite\" TO \"places\";\n"), migration.sql());
         jdbc.execute(migration.sql());
         conforme(v2);

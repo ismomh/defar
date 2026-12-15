@@ -187,6 +187,13 @@ class HistoriqueTest {
             assertEquals(fiche, journal, persona);
         }
         assertEquals(200, historique("moussa", id, Map.of()).statut(), "l'ancien approbateur lit");
+        // Le dernier accord ferme le circuit : ceux qui ont décidé une étape lisent encore, circuit clos.
+        reussie("fatou", id, "valider", null);
+        for (String persona : List.of("awa", "moussa", "fatou", "ibrahima", "mariama")) {
+            assertEquals(socle.lire(R + "/" + id, persona).statut(), historique(persona, id, Map.of()).statut(), persona + ", circuit clos");
+        }
+        assertEquals(200, historique("fatou", id, Map.of()).statut(), "l'auteur du dernier accord lit, circuit clos");
+        assertEquals(200, historique("moussa", id, Map.of()).statut(), "l'approbateur d'une étape intermédiaire lit, circuit clos");
     }
 
     @Test
