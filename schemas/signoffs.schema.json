@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/signoffs/v1.json",
+  "title": "Approbations des documents",
+  "description": "Approbations du rendu des documents (fichier signoffs.json, à la racine du projet, versionné ; docs/conception-documents.md, décision 9). L'analyste approuve un document sur le rendu de la référence : le spécimen rempli depuis un enregistrement amené à son état par les étapes d'un scénario non tenu à l'écart, pour un persona. L'approbation porte le scénario, l'enregistrement, le persona, les empreintes du gabarit, de l'élément document et de la police, les valeurs canoniques du spécimen, la personne et l'instant. Elle n'est écrite que par l'analyste, depuis le studio (opération approuverDocument) : l'assistant et les opérations génériques en sont exclus. Le bon de livraison recalcule les empreintes et rejoue le scénario.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "documents": {
+      "description": "Une approbation par document, sous sa forme « module:nom ».",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$", "message": "un document approuvé se cite par « module:nom »" },
+      "additionalProperties": { "$ref": "#/$defs/approbation" }
+    }
+  },
+  "required": ["documents"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "empreinte": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "approbation": {
+      "type": "object",
+      "properties": {
+        "scenario": { "description": "Scénario de l'approbation, « module:identifiant », non tenu à l'écart.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[^:\\s]+$" },
+        "record": { "description": "Enregistrement nommé par le scénario (name d'une étape create).", "type": "string", "minLength": 1 },
+        "persona": { "description": "Persona du jeu d'essai pour qui le rendu est fait.", "type": "string", "minLength": 1 },
+        "template": { "description": "Empreinte du gabarit (ressource) au moment de l'approbation.", "$ref": "#/$defs/empreinte" },
+        "element": { "description": "Empreinte de l'élément document (sa définition dans documents.json).", "$ref": "#/$defs/empreinte" },
+        "font": { "description": "Empreinte de la police du projet, null sans police déclarée.", "anyOf": [{ "$ref": "#/$defs/empreinte" }, { "type": "null" }] },
+        "values": { "description": "Valeurs canoniques du spécimen : par champ du gabarit, la valeur placée.", "type": "object" },
+        "by": { "description": "Analyste qui approuve.", "type": "string", "minLength": 1 },
+        "at": { "description": "Instant de l'approbation.", "type": "string", "format": "date-time" }
+      },
+      "required": ["scenario", "record", "persona", "template", "element", "font", "values", "by", "at"],
+      "additionalProperties": false
+    }
+  }
+}

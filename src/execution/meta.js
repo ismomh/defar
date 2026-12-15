@@ -6,8 +6,28 @@ import { calculable, premierIllisible } from './agregats.js';
 import { avecParametres, modifiables } from './parametres.js';
 import { documentsDeLEntite } from './documents.js';
 
-/** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
-const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
+/** Chemin anonyme d'une ressource du système de design (docs/contrat-api.md, « Métadonnées »). */
+export const cheminDeRessourceDuTheme = (empreinte) => `/api/meta/assets/${empreinte}`;
+
+/**
+ * Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). Le logo et
+ * la police, ressources du modèle ({ resource, mediaType }), sont servis comme chemins /api/meta/assets/<empreinte>.
+ */
+function apparence(app) {
+  const design = app.designSystem;
+  if (!design || !Object.keys(design).length) return undefined;
+  const sortie = {};
+  for (const [cle, valeur] of Object.entries(design)) {
+    sortie[cle] = (cle === 'logo' || cle === 'font') && estObjet(valeur) ? cheminDeRessourceDuTheme(valeur.resource) : valeur;
+  }
+  return sortie;
+}
+
+/** Empreintes des ressources citées par le système de design (logo, police) : seules servies par /api/meta/assets. */
+export function ressourcesDuTheme(modele) {
+  const design = modele.app?.designSystem ?? {};
+  return new Map(['logo', 'font'].filter((cle) => estObjet(design[cle])).map((cle) => [design[cle].resource, design[cle].mediaType]));
+}
 
 export const FORMAT_META = 'defar-meta/1';
 

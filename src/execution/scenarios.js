@@ -105,10 +105,13 @@ function memesElements(a, b) {
  *   modele, essai : résultat de resoudreProjet ; transport : (méthode, chemin, { requete, corps, persona }) → { status, corps } ;
  *   scenarios : ceux à jouer (par défaut, tous ceux du jeu d'essai) ; historique : faux pour une cible qui ne
  *   sert pas encore l'historique (contrat des cibles, historique) : ses constats history ne sont pas rejoués,
- *   et le bilan les compte (historiqueNonRejoue).
+ *   et le bilan les compte (historiqueNonRejoue) ; apres : (scenario, { noms, appel }) → valeur, appelée à la fin d'un
+ *   scénario réussi, avant le suivant (instances nommées par ses étapes, transport) : sa valeur est rendue dans
+ *   le résultat du scénario (apres). L'approbation d'un document y lit le rendu de l'enregistrement nommé
+ *   (docs/conception-documents.md, décision 9).
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null }) {
   let historiqueNonRejoue = 0;
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
@@ -593,7 +596,15 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.
       if (resultat.erreurs.length) break;
     }
-    return { ...entete(scenario), ok: etapes.length === scenario.steps.length && etapes.every((e) => e.ok), etapes };
+    const ok = etapes.length === scenario.steps.length && etapes.every((e) => e.ok);
+    if (ok && apres) {
+      try {
+        return { ...entete(scenario), ok, etapes, apres: await apres(scenario, { noms, appel }) };
+      } catch (e) {
+        return { ...entete(scenario), ok: false, erreur: e.message, etapes };
+      }
+    }
+    return { ...entete(scenario), ok, etapes };
   }
 
   const resultats = [];

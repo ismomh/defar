@@ -32,7 +32,7 @@ Les ressources d'un projet (fichiers non JSON : gabarits, logo, polices, fichier
 - **Moteur de référence** : `creerMoteur(modele, { essai, ressources })` reçoit la même `Map` ; un fichier d'essai absent ou altéré fait échouer le chargement du jeu d'essai.
 - **`spring-react`** : la cible copie le dossier sous `src/main/resources/defar/ressources/` (à côté de `modele.json`, les fichiers d'essai seulement avec `--essai`) ; le socle vérifie chaque nom et chaque empreinte au démarrage (`defar.socle.modele.Ressources`) et **refuse de démarrer** sur un fichier mal nommé ou altéré, comme sur un jeu d'essai qui cite un fichier d'essai absent.
 
-Les fichiers d'essai sont cités par `essai.json`, les gabarits par la rubrique `documents` (`template.resource`, étape 4 du chantier des documents) ; le logo et la police le seront par le thème (étape 6). Un gabarit voyage dans toute application livrée (`essaiSeulement` faux).
+Les fichiers d'essai sont cités par `essai.json`, les gabarits par la rubrique `documents` (`template.resource`, étape 4 du chantier des documents), le logo et la police par `app.designSystem` (« `app` » ci-dessous). Un gabarit, un logo et une police voyagent dans toute application livrée (`essaiSeulement` faux).
 
 **Fichier d'essai dans `essai.json`.** Une ligne de données qui cite un fichier d'essai (`{ "resource": "data/files/baobab.png" }` dans le projet) le cite, une fois résolue, par son empreinte, son nom et son type :
 
@@ -61,6 +61,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `organization/1` | un rôle de module porte `for`, ou `dataScope/1` est requise ; ajoute la rubrique `organization` (moteur de référence depuis l'étape 2 du cloisonnement, `spring-react` depuis son étape 3) |
 | `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
+| `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -134,7 +135,7 @@ Il n'y a pas de rubrique `approvals` (les circuits vivent dans leur workflow) ni
 ```
 
 - `locale` : celle du manifeste, complétée par `language: "fr"` et `timezone: "UTC"` si absents. Le fuseau est celui de toute l'application (dates du jour, dates-heures sans décalage, rendu des notifications).
-- `designSystem` : `{}` par défaut.
+- `designSystem` : `{}` par défaut ; recopié du manifeste, sauf `logo` et `font` ([`metamodele.md`](metamodele.md), « Système de design »), qui y deviennent des ressources citées par leur empreinte : `{ "resource": "<empreinte>", "mediaType": "image/png" }` pour un logo, `{ "resource": "<empreinte>", "mediaType": "font/ttf" }` (ou `font/otf`) pour une police. Le fichier voyage dans `ressources/` (« Ressources » ci-dessus). Les cibles servent ces deux ressources, et elles seules, par `GET /api/meta/assets/<empreinte>`, et la police est celle de leurs documents (DejaVu Sans, fournie avec chaque socle, sans `font`). Une cible qui ne trouve pas l'une d'elles parmi les ressources reçues refuse de démarrer, en la nommant (« la police du système de design (<empreinte>) manque aux ressources transportées » : `spring-react`, `Moteur.verifierRessourcesDuTheme` ; la référence, à la construction du moteur). Aucune capacité n'est requise : un modèle `/1` peut les porter.
 - `auth.provider` et `auth.user` valent `null` s'ils ne sont pas déclarés ; `auth.rolesClaim` n'apparaît que s'il est déclaré. `auth.user.entity` est déjà qualifiée dans le manifeste ; `auth.user.login` est l'attribut qui porte l'identifiant de connexion. `auth.user` est recopié tel quel du manifeste : il peut porter `claim`, la revendication du jeton qui porte l'identifiant de connexion en production (`preferred_username` à défaut, [`contrat-api.md`](contrat-api.md), « Authentification »).
 - Les rubriques `modules`, `customizations`, `roles`, `menu` et `delivery` du manifeste ne sont **pas** recopiées dans `app` : elles sont consommées par la résolution (rubriques `modules`, `roles`, `menu`, masquage). `activations` (capacités activées par le projet) n'est recopiée nulle part : c'est un choix du projet, contrôlé par le validateur ; la rubrique `capabilities` d'un modèle `/2` dit, elle, ce que le modèle exige de la cible ([`conception-capacites.md`](conception-capacites.md), décision 1). De même, le bloc `activation` d'un module du catalogue n'entre pas dans le modèle résolu ; seule la version du module y figure.
 
@@ -237,6 +238,7 @@ Attribut :
 - `computed` : `{ expr, description? }`, ou `{ toImplement: true, element, description }` (la partie figure aussi dans `toImplement`).
 - `state: true` (**ajout**) : l'attribut porte l'état d'un workflow (`stateField`).
 - `renderOnly` : `{ "holder": "<relation>" }` recopié tel quel sur un attribut `image` qui forme un registre de spécimens ; requiert `documents/1`. La cible ne sert jamais sa valeur (ni en lecture, ni dans `_files`), seul le rendu d'un document la lit ([`execution.md`](execution.md), « Documents »).
+- `sequence` : `{ "format": "DS-{year}-{n:4}" }` recopié tel quel sur un attribut `text` numéroté par le moteur ; la résolution y pose `readOnly: true` et `unique: true` (implicites dans le domaine) ; requiert `sequences/1`. La cible attribue le numéro à la création, ou par l'action `assign` d'une transition qui cite l'attribut, sans jamais le réattribuer ; le chargement des données (`seed`, `given`) porte les compteurs ([`execution.md`](execution.md), « Références séquentielles »).
 
 Relation :
 
@@ -405,7 +407,7 @@ Valeurs posées par la résolution :
 | transition `roles` | `[]` (rôles de module qualifiés) |
 | transition `requires` | `[]` |
 | transition `approval` | `null` |
-| transition `onComplete` | `[]` ; actions `{ notify: { to, template } }`, `{ set: { field, value } }`, `{ emit }`, `{ produce: { document: "module:nom", attachTo } }` (`business-lifecycle` 2.4.0, requiert `documents/1`) |
+| transition `onComplete` | `[]` ; actions `{ notify: { to, template } }`, `{ set: { field, value } }`, `{ emit }`, `{ produce: { document: "module:nom", attachTo } }` (`business-lifecycle` 2.4.0, requiert `documents/1`), `{ assign: "<attribut>" }` (`business-lifecycle` 2.5.0, nom d'un attribut numéroté de l'entité, recopié tel quel) |
 | circuit `label` | l'`id` |
 | circuit `mode` | `sequential` (ou `parallel`) |
 | circuit `quorum` | `all` (ou `any`, en parallèle) |

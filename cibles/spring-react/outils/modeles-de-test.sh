@@ -21,6 +21,9 @@ node bin/resoudre.js examples/epreuve-cloisonnement -c examples/catalogue -o "$C
 # Projet d'épreuve des documents (defar-modele/2, documents/1 : document à la demande et figé, spécimens de signature,
 # code de vérification ; docs/conception-documents.md), avec ses ressources (gabarit, fichiers d'essai).
 node bin/resoudre.js examples/epreuve-documents -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-documents"
+# Références séquentielles : numéro attribué à la création (epreuve-documents sans assign) et enfant de composition
+# numéroté (epreuve-cloisonnement, LigneMateriel.code), comme tests/numerotation.test.js (NumerotationALEssaiTest).
+node "$CIBLE/outils/modeles-numerotation.mjs" "$CIBLE/socle/src/test/resources/defar"
 # Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et neuf paramètres, avec l'OpenAPI et
 # /api/meta/app du moteur de référence par persona (ParametresApplicatifsTest).
 node "$CIBLE/outils/modele-parametres.mjs" "$CIBLE/socle/src/test/resources/defar/parametres"

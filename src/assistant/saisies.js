@@ -17,11 +17,12 @@
 // annuler et à refaire. Le journal vit et s'archive avec la fiche du brouillon (sans les contenus) ; il s'écrit
 // dans la même intention que les fichiers et la fiche (src/ecriture.js).
 import { join } from 'node:path';
-import { copierSansCaches, existe, lireTexte } from '../ecriture.js';
+import { copierSansCaches, existe, lireOctets, lireTexte } from '../ecriture.js';
 import { ouvrirEspace } from '../espace.js';
 import { empreinteDocument } from '../empreintes.js';
 import { comparer } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
+import { entreeDeRessource } from '../ressources.js';
 
 export const FORMAT_JOURNAL = 'defar-saisies/1';
 /** Source et demande de l'étape des saisies directes (interface.js : « Saisies directes de l'analyste »). */
@@ -59,6 +60,26 @@ function lireContenus(dossierProjet, numero) {
 
 /** Empreinte d'un fichier de l'espace (document JSON), ou null s'il n'existe pas. */
 const empreinteFichier = (espace, rel) => (espace.fichiers.has(rel) ? empreinteDocument(espace.fichiers.get(rel)) : null);
+/** Empreinte d'une ressource de l'espace (fichier non JSON : gabarit, logo, police…), ou null si elle n'existe pas. */
+const empreinteRessource = (espace, rel) => espace.ressources?.get(rel)?.empreinte ?? null;
+/** Empreinte d'un fichier touché d'une ligne du journal : document JSON, ou ressource (`ressource: true`). */
+const empreinteDuTouche = (espace, f) => (f.ressource ? empreinteRessource(espace, f.fichier) : empreinteFichier(espace, f.fichier));
+
+/**
+ * Ressources (fichiers non JSON, docs/conception-documents.md, section 2) déposées, remplacées ou retirées entre deux
+ * espaces, comparées par empreinte, triées. Une saisie qui dépose un gabarit (deposerGabarit…) les écrit dans la
+ * copie de travail comme ses fichiers JSON ; leurs octets d'avant et d'après sont gardés pour annuler et refaire.
+ */
+export function ressourcesTouchees(avant, apres) {
+  const a = avant.ressources ?? new Map();
+  const b = apres.ressources ?? new Map();
+  const touches = [];
+  for (const [rel, r] of b) if (a.get(rel)?.empreinte !== r.empreinte) touches.push(rel);
+  for (const rel of a.keys()) if (!b.has(rel)) touches.push(rel);
+  return touches.sort();
+}
+/** Octets gardés d'une ressource touchée par la saisie `numero` (sens : 'avant' | 'apres'), sous saisies/<n>.ressources/. */
+const cheminOctetsGardes = (dossierProjet, numero, sens, rel) => join(chemins(dossierProjet).contenus, `${numero}.ressources`, sens, rel);
 
 /** Fichiers écrits ou retirés entre deux espaces (le JSON comparé, pas la mise en forme), triés. */
 export function fichiersTouches(avant, apres) {
@@ -247,6 +268,7 @@ export function poserEtapeHorsOutillage(tx, dossierProjet, fiche, { avant, empre
 export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empreinteAvant, empreinteApres, operation, suite = null, element, libelle, resumes, catalogue, ecriture, date = new Date().toISOString() }) {
   const { copie, meta, journal: cheminJournal, contenus } = chemins(dossierProjet);
   const touches = fichiersTouches(avant, apres);
+  const ressources = ressourcesTouchees(avant, apres);
   const journal = lireJournal(dossierProjet, fiche);
   let etape = etapeDeSaisiesOuverte(fiche, empreinteAvant);
   // Copie retouchée hors de l'outillage depuis l'étape courante : la retouche devient une étape à part, posée
@@ -255,16 +277,20 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
     cloreEtapeDeSaisies(fiche, 'ecriture', date);
     poserEtapeHorsOutillage(tx, dossierProjet, fiche, { avant, empreinteAvant, catalogue, date });
   }
-  for (const rel of touches) {
-    if (apres.fichiers.has(rel)) tx.ecrireJson(join(copie, rel), apres.fichiers.get(rel));
-    else tx.supprimer(join(copie, rel));
-  }
+  const ecrireDans = (base) => {
+    for (const rel of touches) {
+      if (apres.fichiers.has(rel)) tx.ecrireJson(join(base, rel), apres.fichiers.get(rel));
+      else tx.supprimer(join(base, rel));
+    }
+    for (const rel of ressources) {
+      if (apres.ressources?.has(rel)) tx.ecrire(join(base, rel), apres.ressources.get(rel).octets);
+      else tx.supprimer(join(base, rel));
+    }
+  };
+  ecrireDans(copie);
   if (etape) {
     // L'état gardé de l'étape est celui de la copie avant cette saisie : il reçoit les mêmes fichiers.
-    for (const rel of touches) {
-      if (apres.fichiers.has(rel)) tx.ecrireJson(join(dossierEtape(dossierProjet, etape.numero), rel), apres.fichiers.get(rel));
-      else tx.supprimer(join(dossierEtape(dossierProjet, etape.numero), rel));
-    }
+    ecrireDans(dossierEtape(dossierProjet, etape.numero));
   } else {
     // Une étape de saisies dépassée par une écriture venue d'ailleurs est close (ci-dessus) ; la nouvelle part de
     // l'étape courante (celle des modifications hors des étapes, s'il en a été posé une).
@@ -283,7 +309,10 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
   const rang = avancer(journal);
   const ligne = {
     numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ecriture,
-    fichiers: touches.map((rel) => ({ fichier: rel, avant: empreinteFichier(avant, rel), apres: empreinteFichier(apres, rel) })),
+    fichiers: [
+      ...touches.map((rel) => ({ fichier: rel, avant: empreinteFichier(avant, rel), apres: empreinteFichier(apres, rel) })),
+      ...ressources.map((rel) => ({ fichier: rel, ressource: true, avant: empreinteRessource(avant, rel), apres: empreinteRessource(apres, rel) })),
+    ],
     statut: 'active',
   };
   journal.lignes.push(ligne);
@@ -291,7 +320,19 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
   tx.ecrireJson(join(contenus, `${numero}.json`), {
     avant: Object.fromEntries(touches.map((rel) => [rel, avant.fichiers.get(rel) ?? null])),
     apres: Object.fromEntries(touches.map((rel) => [rel, apres.fichiers.get(rel) ?? null])),
+    // Ressources : leur présence d'avant et d'après ; les octets sont gardés à côté (saisies/<n>.ressources/).
+    ...(ressources.length ? {
+      ressources: {
+        avant: Object.fromEntries(ressources.map((rel) => [rel, empreinteRessource(avant, rel)])),
+        apres: Object.fromEntries(ressources.map((rel) => [rel, empreinteRessource(apres, rel)])),
+      },
+    } : {}),
   });
+  for (const rel of ressources) {
+    for (const [sens, espace] of [['avant', avant], ['apres', apres]]) {
+      if (espace.ressources?.has(rel)) tx.ecrire(cheminOctetsGardes(dossierProjet, numero, sens, rel), espace.ressources.get(rel).octets);
+    }
+  }
   tx.ecrireJson(cheminJournal, { format: FORMAT_JOURNAL, brouillon: fiche.id, rang: journal.rang, lignes: journal.lignes });
   fiche.journal = (fiche.journal ?? 0) + 1;
   tx.ecrireJson(meta, fiche);
@@ -334,11 +375,26 @@ export function defaireOuRefaire(tx, dossierProjet, { sens, numero = null, broui
   if (!contenus) throw new RefusSaisie(`le contenu d'avant de la saisie ${ligne.numero} n'a pas été gardé : revenez plutôt à une étape`, 'saisie-depassee');
   const attendu = sens === 'annuler' ? 'apres' : 'avant';
   const vise = sens === 'annuler' ? contenus.avant : contenus.apres;
-  if (ligne.fichiers.some((f) => empreinteFichier(copie, f.fichier) !== f[attendu])) {
+  if (ligne.fichiers.some((f) => empreinteDuTouche(copie, f) !== f[attendu])) {
     throw new RefusSaisie(`« ${ligne.libelle} » a changé depuis cette saisie : revenez plutôt à une étape`, 'saisie-depassee');
   }
   const { copie: dossierCopie, meta, journal: cheminJournal } = chemins(dossierProjet);
-  const apres = { ...copie, fichiers: new Map(copie.fichiers) };
+  const apres = { ...copie, fichiers: new Map(copie.fichiers), ...(copie.ressources ? { ressources: new Map(copie.ressources) } : {}) };
+  const sensVise = sens === 'annuler' ? 'avant' : 'apres';
+  for (const [rel, empreinte] of Object.entries(contenus.ressources?.[sensVise] ?? {})) {
+    let octets = null;
+    if (empreinte !== null) {
+      octets = lireOctets(cheminOctetsGardes(dossierProjet, ligne.numero, sensVise, rel));
+      if (!octets) throw new RefusSaisie(`le contenu d'${sensVise === 'avant' ? 'avant' : 'après'} de la ressource « ${rel} » n'a pas été gardé : revenez plutôt à une étape`, 'saisie-depassee');
+    }
+    for (const base of [dossierCopie, dossierEtape(dossierProjet, etape.numero)]) {
+      if (octets === null) tx.supprimer(join(base, rel));
+      else tx.ecrire(join(base, rel), octets);
+    }
+    if (!apres.ressources) apres.ressources = new Map();
+    if (octets === null) apres.ressources.delete(rel);
+    else apres.ressources.set(rel, entreeDeRessource(octets));
+  }
   for (const [rel, doc] of Object.entries(vise)) {
     for (const base of [dossierCopie, dossierEtape(dossierProjet, etape.numero)]) {
       if (doc === null) tx.supprimer(join(base, rel));

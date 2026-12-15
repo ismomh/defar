@@ -12,7 +12,7 @@ import { libelleParDefaut, resoudreChemin, tonDEtat, valeurAuChemin, workflowDeL
 import { estVide, texteDeValeur } from '../modele/valeurs';
 import { useAssistant, useEcran, useEmplacement, type ContexteDAssistant } from './contexte';
 import { booleen, nombre, texte, type Composant } from './noeuds';
-import { FichierDepose, Saisie } from './Saisie';
+import { FichierDepose, FichierSansApercu, presentationDeFichier, Saisie } from './Saisie';
 
 const COULEURS_DE_TON: Record<TonDEtat, string | undefined> = {
   neutre: undefined, attente: 'gold', succes: 'green', refus: 'red', clos: undefined, cours: 'blue',
@@ -36,6 +36,9 @@ export function ValeurLue({ membre, entite, valeur }: { membre: Membre | null; e
   const { region } = useSocle();
   if (estVide(valeur)) return <span className="df-vide">—</span>;
   if (membre?.state) return <PastilleDEtat entite={entite} attribut={membre.name} code={valeur} />;
+  if (membre?.renderOnly && estObjet(valeur) && typeof valeur.name === 'string') {
+    return <FichierSansApercu fichier={presentationDeFichier(valeur)!} langue={region.langue} />;
+  }
   if ((membre?.type === 'file' || membre?.type === 'image') && estObjet(valeur) && typeof valeur.name === 'string') {
     return <FichierDepose fichier={valeur as unknown as Fichier} image={membre.type === 'image'} />;
   }

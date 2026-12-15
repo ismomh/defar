@@ -1,10 +1,12 @@
 // Ce que le bon de livraison dit des capacités activables (docs/conception-capacites.md, section 10 ;
 // docs/fabrication.md, « Capacités du projet ») : le relevé du validateur repris tel quel (bon.capacites,
 // bon.differees), les phrases d'exploitation des capacités utilisées, une réserve par notion sans effet et
-// par lieu, et les lignes de « Hors du champ » propres au projet : système de design au-delà de la couleur
-// principale, livraison décrite par le manifeste, routes gardées par une capacité désactivée (décision 9).
+// par lieu, et les lignes de « Hors du champ » propres au projet : système de design au-delà des couleurs, du logo et
+// de la police (docs/conception-documents.md, section 7), livraison décrite par le manifeste, routes gardées par une
+// capacité désactivée (décision 9).
 // Tout se déduit du projet chargé et du relevé ; rien n'est relu sur le disque.
 import { CAPACITES_DU_NOYAU, NOTIONS_DIFFEREES } from '../capacites.js';
+import { extraireRessource } from '../ressources.js';
 
 /**
  * Routes que l'application fabriquée garde quand une capacité du noyau est désactivée (décision 9 ;
@@ -24,20 +26,47 @@ export const ROUTES_GARDEES = {
   // Aucune : …/_documents/{nom} et /api/documents/verification/{code} ne sont servies que si le modèle déclare un
   // document, ce qu'une capacité désactivée interdit (docs/conception-documents.md, section 6) ; rien n'en reste.
   documents: [],
+  // Aucune : une référence séquentielle est un attribut servi comme un texte, sans route propre
+  // (docs/conception-documents.md, section 5) ; rien n'en reste.
+  sequences: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };
 const SOURCES = { niveau: 'par son niveau', activations: 'par activations d\'app.json', 'modules.catalog': 'par modules.catalog d\'app.json' };
 
+/** Phrase générique de la police dans l'exploitation des documents, remplacée par la police déclarée (section 7). */
+const PHRASE_POLICE = /^La police embarquée est celle du projet/;
+
+/**
+ * La police embarquée dans les documents, en clair : celle du système de design (chemin et famille lue dans le fichier),
+ * dont le dépôt vaut déclaration de l'analyste que sa licence permet l'embarquement, ou DejaVu Sans, fournie par le socle.
+ */
+function phraseDeLaPolice(projet) {
+  const rel = projet?.app?.designSystem?.font;
+  if (typeof rel !== 'string') {
+    return 'La police embarquée est DejaVu Sans, fournie avec le socle (licence Bitstream Vera, qui en permet l\'embarquement) : le système de design n\'en déclare pas.';
+  }
+  const r = projet.ressources?.get(rel);
+  const famille = r ? extraireRessource(r.octets).famille : null;
+  return `La police embarquée est celle du projet, « ${rel} »${famille ? ` (famille « ${famille} »)` : ''} : son dépôt vaut déclaration de l'analyste que sa licence en permet l'embarquement.`;
+}
+
 /** Phrases d'exploitation du descripteur d'une capacité (noyau, ou bloc activation du module chargé). */
 function exploitationDe(projet, c) {
-  if (c.origine === 'noyau') return [...(CAPACITES_DU_NOYAU[c.capacite]?.exploitation ?? [])];
+  if (c.origine === 'noyau') {
+    const phrases = [...(CAPACITES_DU_NOYAU[c.capacite]?.exploitation ?? [])];
+    return c.capacite === 'documents' ? phrases.map((p) => (PHRASE_POLICE.test(p) ? phraseDeLaPolice(projet) : p)) : phrases;
+  }
   return [...(projet?.modules?.get(c.capacite)?.module?.activation?.exploitation ?? [])];
 }
 
-/** Le système de design au-delà de la couleur principale, en clair (« theme « institutionnel » »), ou null. */
-function designAuDelaDeLaCouleur(app) {
-  const parties = Object.entries(app?.designSystem ?? {}).filter(([cle]) => cle !== 'primaryColor')
+/**
+ * Le système de design au-delà de ce que le client générique applique (couleur principale, logo, police), en clair
+ * (« theme « institutionnel » »), ou null. La couleur secondaire y figure : elle est réservée à la mise en forme
+ * standard des documents, qui n'existe pas encore (étape ultérieure du chantier 2).
+ */
+function designAuDelaDesJetons(app) {
+  const parties = Object.entries(app?.designSystem ?? {}).filter(([cle]) => !['primaryColor', 'logo', 'font'].includes(cle))
     .map(([cle, valeur]) => (cle === 'theme' ? `theme « ${valeur} »` : cle));
   return parties.length ? parties.join(', ') : null;
 }
@@ -57,7 +86,7 @@ function livraison(app) {
  *   et, pour une capacité du noyau désactivée qui garde des routes (ROUTES_GARDEES non vide), routesGardees ;
  * - differees : les notions sans effet du relevé, par notion et par lieu, plus leur conséquence ;
  * - reserves : une par notion sans effet et par lieu ;
- * - horsChamp : designSystem au-delà de primaryColor, delivery, et une ligne par capacité désactivée.
+ * - horsChamp : designSystem au-delà de primaryColor, logo et font, delivery, et une ligne par capacité désactivée.
  * @returns {{ capacites: object[], differees: object[], reserves: string[], horsChamp: string[] }}
  */
 export function decrireCapacites({ releve, projet }) {
@@ -72,8 +101,8 @@ export function decrireCapacites({ releve, projet }) {
 
   const horsChamp = [];
   const app = projet?.app;
-  const design = designAuDelaDeLaCouleur(app);
-  if (design) horsChamp.push(`Système de design du manifeste au-delà de la couleur principale (designSystem : ${design}) : le client générique n'applique que primaryColor ; le reste n'est ni appliqué ni vérifié (thème et design des cibles, chantier 16).`);
+  const design = designAuDelaDesJetons(app);
+  if (design) horsChamp.push(`Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : ${design}) : le client générique applique la couleur principale, le logo et la police${app.designSystem.secondaryColor ? ' ; la couleur secondaire est réservée à la mise en forme standard des documents, qui n\'existe pas encore' : ''}${app.designSystem.theme ? ' ; le thème n\'est ni appliqué ni vérifié' : ''} (thème et design des cibles, chantier 16).`);
   const livre = livraison(app);
   if (livre) horsChamp.push(`Livraison décrite par le manifeste (delivery : ${livre}) : elle n'est pas recopiée dans le modèle résolu ; ni les cibles de déploiement ni l'observabilité qu'elle demande ne sont produites d'après elle ni vérifiées par cette chaîne (chantier 10).`);
   for (const c of capacites.filter((x) => x.routesGardees)) {

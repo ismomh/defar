@@ -525,6 +525,25 @@ function cheminsDocuments() {
   };
 }
 
+/** Types qu'admettent le logo et la police (docs/contrat-api.md, « Métadonnées »), dans l'ordre de spring-react. */
+const TYPES_DES_RESSOURCES_DU_THEME = ['image/png', 'image/jpeg', 'font/ttf', 'font/otf'];
+
+/** Logo et police du système de design (docs/contrat-api.md, « Métadonnées ») : route anonyme, décrite si le modèle en cite. */
+function cheminsRessourcesDuTheme() {
+  return {
+    '/api/meta/assets/{resource}': {
+      parameters: [{ name: 'resource', in: 'path', required: true, schema: { type: 'string', pattern: '^[0-9a-f]{64}$' }, description: 'Empreinte SHA-256 de la ressource, citée par designSystem.logo ou designSystem.font' }],
+      get: operation('ressourceDuTheme', 'Logo ou police du système de design (anonyme, immuable)', 'application', {
+        security: [],
+        responses: {
+          200: { description: 'Les octets de la ressource, avec son type', content: Object.fromEntries(TYPES_DES_RESSOURCES_DU_THEME.map((t) => [t, { schema: { type: 'string', format: 'binary' } }])) },
+          default: PROBLEME,
+        },
+      }),
+    },
+  };
+}
+
 /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
 function cheminsParametres() {
   const op = (id, resume, plus) => operation(id, resume, 'application', plus);
@@ -625,6 +644,9 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
       properties: { name: { type: 'string' }, size: { type: 'integer' }, contentType: { type: 'string' } },
     };
   }
+  // Logo et police : la route anonyme qui les sert, seulement si le système de design en cite (un modèle sans eux garde
+  // le document OpenAPI que les cibles reproduisent).
+  if (meta.app?.designSystem?.logo || meta.app?.designSystem?.font) Object.assign(paths, cheminsRessourcesDuTheme());
   // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
   if (meta.settings !== undefined) {
     Object.assign(schemas, COMPOSANTS_PARAMETRES);

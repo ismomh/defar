@@ -143,6 +143,20 @@ export const CAPACITES_DU_NOYAU = {
       { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/produce', lieu: 'parent' },
     ],
   },
+  sequences: {
+    label: 'Références séquentielles',
+    level: 'default',
+    description: 'Numéroter les enregistrements d\'une entité (« DS-2027-0001 ») par un compteur sans perte, par année, par mois ou sans période.',
+    // sequences/1 : propriété sequence d'un attribut et action assign d'une transition (décision 19).
+    execution: ['sequences/1'],
+    exploitation: ['Un numéro attribué n\'est jamais réutilisé ; un enregistrement supprimé laisse un numéro inutilisé.'],
+    requires: [],
+    usages: [
+      // Propriété sequence d'un attribut, action assign d'un workflow (décision 19).
+      { fichier: 'domaine', motif: '/entities/*/attributes/*/sequence', lieu: 'parent' },
+      { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/assign', lieu: 'parent' },
+    ],
+  },
 };
 
 /**

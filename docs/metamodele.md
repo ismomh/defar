@@ -130,7 +130,7 @@ Chaque entité comporte :
 | `enum` | référence à une énumération | EnumClass |
 | `reference` | référence à une liste de référence | Entité de référence |
 
-Options communes à tous les types : obligatoire, unique, valeur par défaut, lecture seule, libellé, aide à la saisie.
+Options communes à tous les types : obligatoire, unique, valeur par défaut, lecture seule, libellé, aide à la saisie. Un attribut `text` peut aussi être une référence séquentielle (`sequence`, voir « Références séquentielles »).
 
 ### Relations
 
@@ -572,11 +572,45 @@ Retenu par délégation le 14 décembre 2026, réalisé dans la référence le 1
   - `status: true` : « Document définitif » ou « Document non définitif » ;
   - `verification: true` : le code de vérification d'un document figé, vide à la demande.
 - `blank` déclare les champs du gabarit laissés vides ; un champ ni lié ni déclaré vide est signalé (`champ-de-gabarit-libre`, avertissement). Les sortes de champ admises dépendent de la source (`source-incompatible`) ; le validateur lit l'inventaire du gabarit ([`validateur.md`](validateur.md), « Documents »).
-- **Spécimens de signature** : un attribut `image` déclaré `"renderOnly": { "holder": "<relation>" }` (relation `oneToOne`, ou `manyToOne` couverte par une contrainte unique sur elle seule, vers l'entité des utilisateurs) forme un registre de spécimens. Une fois attaché, le spécimen n'est servi à personne, déposant et titulaire compris ; seul le rendu d'un document le lit, d'après la personne consignée à l'historique (`specimens` du document : `<Entité>.<attribut>`). Il ne se cite ni dans un écran, ni dans une règle, ni dans une étape de scénario (`specimen-lu-hors-rendu`). **Ce n'est ni une signature électronique ni une preuve** : c'est le rendu d'une image.
+- **Spécimens de signature** : un attribut `image` déclaré `"renderOnly": { "holder": "<relation>" }` (relation `oneToOne`, ou `manyToOne` couverte par une contrainte unique sur elle seule, vers l'entité des utilisateurs) forme un registre de spécimens. Une fois attaché, le spécimen n'est servi à personne, déposant et titulaire compris ; seul le rendu d'un document le lit, d'après la personne consignée à l'historique (`specimens` du document : `<Entité>.<attribut>`). Il ne se cite ni dans une règle, ni dans une étape de scénario, ni dans un écran (`specimen-lu-hors-rendu`), sauf le seul `field` lié à l'attribut dans un écran `form` de l'entité du registre, qui sert à déposer son spécimen sans le montrer (décision 8 amendée le 15 décembre 2026, retenue par délégation, à revoir par Ismaël). **Ce n'est ni une signature électronique ni une preuve** : c'est le rendu d'une image.
 - **À la demande** : la rubrique `documents` d'un rôle de `roles.json` du même module cite les documents qu'il obtient (`"documents": ["bon-de-sortie"]`) ; il faut en plus que ce rôle voie lui-même l'enregistrement, par son filtre et sa portée. Le PDF porte la mention « Document non définitif » sur chaque page, sans code de vérification.
 - **Figé** : l'action `{ "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }` d'une transition (`onComplete`, `business-lifecycle` 2.4.0, déclaré en `^2.4`) produit le document dans la transaction, l'attache à un attribut `file` en lecture seule de l'entité et lui donne un **code de vérification** ; un échec de rendu fait échouer la transition. Le document figé se lit ensuite comme le fichier de son attribut, avec les droits de cet attribut.
 - **Capacité** : `documents`, du noyau, au besoin (`activations.documents`) ; son usage (un `documents.json` non vide, un `renderOnly`, une action `produce`) requiert la capacité d'exécution `documents/1`. Exécution : [`execution.md`](execution.md), « Documents » ; API : [`contrat-api.md`](contrat-api.md), « Documents ».
 - Le besoin cite un document par `module:documents.<nom>` (`realizedBy`).
+- **Approbation du rendu** : `signoffs.json`, à la racine du projet, versionné, garde par document (`module:nom`) l'approbation de l'analyste sur le rendu de la référence : `scenario` (`module:identifiant`, non tenu à l'écart), `record` (enregistrement nommé par une étape `create`), `persona`, empreintes du gabarit, de l'élément et de la police (`template`, `element`, `font`, `null` sans police), valeurs placées dans chaque champ (`values`), `by` et `at`. Il ne s'écrit que par l'opération `approuverDocument`, depuis la fiche du document dans le studio ([`studio.md`](studio.md), « Documents ») ; le bon de livraison recalcule les empreintes et rejoue le scénario ([`fabrication.md`](fabrication.md), « Documents »).
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/signoffs/v1.json",
+  "documents": {
+    "materiel:bon-de-sortie": {
+      "scenario": "materiel:bon-produit-a-la-validation", "record": "sortie", "persona": "awa",
+      "template": "<sha256>", "element": "<sha256>", "font": null,
+      "values": { "reference": "S-0001", "statut": "Document non définitif" },
+      "by": "Analyste fictif", "at": "2026-12-15T10:00:00Z"
+    }
+  }
+}
+```
+
+### Références séquentielles
+
+Décidé le 14 décembre 2026 ([`conception-documents.md`](conception-documents.md), section 5, chantier 19 ; retenu par délégation, à revoir par Ismaël ; réalisé le 15 décembre 2026, étape 8). Un attribut `text` porte un **numéro attribué par le moteur**, sans numéro perdu ni réattribué, un compteur par période :
+
+```json
+"numero": { "type": "text", "label": "Numéro de sortie", "sequence": { "format": "DS-{year}-{n:4}" } }
+```
+
+```json
+{ "id": "soumettre", "from": "BROUILLON", "to": "SOUMISE", "onComplete": [{ "assign": "numero" }] }
+```
+
+- **Format** : du texte littéral, `{year}` (quatre chiffres), `{month}` (deux chiffres, avec `{year}` seulement) et `{n}` ou `{n:k}` (compteur complété par des zéros jusqu'à `k` chiffres, `k` de 1 à 12, jamais tronqué au-delà). `{n}` figure une fois exactement, `{year}` et `{month}` au plus une fois ; aucune autre accolade. La **période** est annuelle avec `{year}` (« 2027 »), mensuelle avec `{year}` et `{month}` (« 2027-03 »), unique sans l'un ni l'autre. Elle se calcule à l'instant de l'attribution (l'horloge de l'essai à l'essai), dans le fuseau de l'application (`locale.timezone`), comme `today`.
+- **Quand** : l'action `{ "assign": "<attribut>" }` d'une transition (`onComplete`, `business-lifecycle` 2.5.0, déclaré en `^2.5`) attribue le numéro dans la transaction de l'acte, et **seulement si l'attribut est vide** : un enregistrement refusé puis soumis à nouveau garde son numéro. Un attribut que n'attribue aucune action `assign` d'un workflow de son entité est numéroté **à la création**. Une validation à blanc, un refus, une transaction annulée ne consomment aucun numéro.
+- **Ce qui est refusé** (`sequence-incompatible`) : un attribut numéroté ne peut être ni la clé métier, ni obligatoire, ni avoir de valeur par défaut, ni être calculé, ni porter de motif (`pattern`) ou de longueur maximale (`maxLength`) : le numéro est validé comme toute valeur, l'utilisateur ne pourrait pas corriger un champ qu'il ne saisit pas, et le compteur n'est jamais tronqué ; aucun rôle ne reçoit de droit d'écriture explicite sur lui, aucune transition ne l'exige (`requires`) ni ne l'écrit par une action `set`, aucune réaction d'abonnement ne le pose (`reaction.create.set`) ; le format est contrôlé (`format-de-sequence-invalide`), et `assign` ne cite qu'un attribut numéroté de l'entité du workflow (`attribution-invalide`). La résolution le pose `readOnly` et `unique`. Il est servi comme un texte.
+- **Chargement** : le jeu d'essai, les données de référence et le `given` d'un scénario n'attribuent jamais de numéro ; une ligne chargée qui en porte un, relu au format, porte le compteur de sa période à son rang s'il est plus grand (`valeur = max(valeur, n)`). Une valeur qui ne suit pas le format n'avance rien.
+- **Renommage** : l'attribut est un membre ; `assign` est une référence de genre `membre` des `references` du type `workflow`. Changer le format ne change que le rendu des numéros futurs ; changer de période fait partir de nouveaux compteurs (la migration le dit).
+- **Capacité** : `sequences`, du noyau, par défaut (`activations.sequences`) ; son usage (un `sequence`) requiert la capacité d'exécution `sequences/1`. Exécution : [`execution.md`](execution.md), « Références séquentielles ».
 
 ## 9. Manifeste et descripteur de module
 
@@ -617,8 +651,8 @@ Les métadonnées sont en JSON ; quelques fichiers d'un projet ne le sont pas : 
 | Sorte | Emplacement | Formats (reconnus par leurs octets de tête) | Taille au plus | Cité par |
 |---|---|---|---|---|
 | gabarit | `modules/<m>/templates/` | PDF, sans chiffrement ni XFA | 5 Mio | `documents.json` (`template`), étape 4 du chantier des documents |
-| logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo`, étape 6 |
-| police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font`, étape 6 |
+| logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo` (« Système de design ») |
+| police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font` (« Système de design ») |
 | fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne d'un jeu de données (ci-dessous) |
 | fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio | `imports.json` (chantier 3) |
 
@@ -666,7 +700,7 @@ Contenu :
 
 - **Identité** : nom, libellé, version, description.
 - **Cible de génération** : générateur (ex. `jmix`) et sa version, template de projet.
-- **Design system** : thème, couleurs principales, logo.
+- **Design system** : thème, couleurs principale et secondaire, logo et police (voir « Système de design » ci-dessous).
 - **Modules locaux** : liste des dossiers de `modules/`.
 - **Modules du catalogue** : nom + version (contrainte de version comme Maven).
 - **Capacités du noyau** activées ou désactivées (`activations`, facultatif ; voir « Capacités activables » plus bas).
@@ -706,6 +740,29 @@ Contenu :
   "delivery": { "targets": ["compose", "helm"], "observability": "opentelemetry" }
 }
 ```
+
+### Système de design
+
+`designSystem` porte les **jetons minimaux du thème** ([`conception-documents.md`](conception-documents.md), décision 10 et section 7) : deux couleurs, un logo et une police, tous facultatifs.
+
+```json
+"designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E", "secondaryColor": "#5A6B7D", "logo": "assets/logo.png", "font": "assets/polices/texte.ttf" }
+```
+
+| Jeton | Valeur | Effet |
+|---|---|---|
+| `primaryColor` | couleur hexadécimale | couleur principale du client générique (en-tête, liens, sélection) |
+| `secondaryColor` | couleur hexadécimale | réservée à la mise en forme standard des documents, qui n'existe pas encore : sans effet aujourd'hui, le bon le dit |
+| `logo` | fichier du projet directement sous `assets/` (PNG, JPEG ; extension en minuscules ou en majuscules) | affiché dans la coquille du client, avant le nom de l'application |
+| `font` | fichier du projet directement sous `assets/polices/` (TTF, OTF ; extension en minuscules ou en majuscules) | police du client (corps de page et composants) et police **embarquée dans les documents** |
+| `theme` | nom libre | ni appliqué ni vérifié (thème et design des cibles, chantier 16) ; le bon le dit |
+
+- **Pas d'URL.** Le logo et la police sont des ressources du projet (« Ressources », ci-dessus) : le schéma refuse une URL, qui supposerait une lecture réseau au moment du rendu (requêtes forgées vers d'autres serveurs, pas de rendu hors ligne). Le validateur les compte comme citées ; cités et absents, `ressource-introuvable` sur `app.json`.
+- **Police par défaut.** Sans `font`, le client garde la pile système et les documents s'écrivent en DejaVu Sans, fournie avec chaque socle (licence Bitstream Vera, qui en permet l'embarquement). Les polices du système hôte ne servent jamais.
+- **Licence.** Déposer une police vaut déclaration de l'analyste que sa licence en permet l'embarquement ; la phrase d'exploitation de la capacité `documents` du bon la reprend, avec le nom du fichier et la famille de la police.
+- **Police d'un projet à documents.** Quand un module local déclare des documents, la police doit pouvoir être embarquée par les deux moteurs et écrire le français : sinon `police-non-embarquable` (erreur), pour une police à contours CFF (OTF `OTTO`, que PDFBox ne sait pas embarquer), une police dont la licence, inscrite dans le fichier (champ `fsType` de la table OS/2), interdit l'embarquement (« Restricted License », ou en image seulement ; PDFBox la refuse), une police que la bibliothèque PDF ne sait pas lire, ou une police à laquelle manque l'un des caractères d'un jeu fermé du français : ASCII imprimable, lettres accentuées minuscules et majuscules, ç, œ, æ et leurs majuscules, apostrophe typographique, guillemets, euro, espace insécable et espace fine insécable (la mention « Document non définitif » y est comprise). Une licence qui interdit seulement le sous-ensemble est admise : la police est alors embarquée entière. Au rendu, un caractère d'une valeur que la police ne dessine pas (hors fins de ligne) fait échouer le document dans les deux moteurs, avec le même message (« la police du document ne dessine pas « ŋ » (champ « reference ») ») : jamais un glyphe vide. Un projet sans document peut déclarer une police OTF à contours CFF : seul le client s'en sert.
+- **Aucune capacité.** Les jetons sont du noyau et n'ont pas de capacité à activer (décision 19 de la conception).
+- **Exécution.** Le modèle résolu remplace `logo` et `font` par `{ "resource": "<empreinte>", "mediaType": "…" }` ([modele-resolu.md](modele-resolu.md)) ; le serveur les sert sans authentification par `GET /api/meta/assets/<empreinte>` et les cite sous ce chemin dans `/api/meta/public` et `/api/meta/app` ([contrat-api.md](contrat-api.md), « Métadonnées »).
 
 ### Descripteur de module (`module.json`)
 
@@ -763,6 +820,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |
 | `organization` (`for` et `scope` d'un rôle, `behaviors.dataScope` d'une entité) | noyau | au besoin | `organization/1`, `dataScope/1` |
 | `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1` |
+| `sequences` (propriété `sequence` d'un attribut, action `assign`) | noyau | par défaut | `sequences/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |

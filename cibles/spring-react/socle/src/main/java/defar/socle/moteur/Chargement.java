@@ -121,6 +121,12 @@ public final class Chargement {
             prises.add(new LigneInstallee(a.entite().ref(), identites.get(a), a.id(), true));
         }
         for (EnAttente a : creees) {
+            Map<String, Object> enr = moteur.magasin.lire(a.entite(), a.id());
+            if (enr != null) {
+                moteur.porterCompteurs(a.entite(), enr);
+            }
+        }
+        for (EnAttente a : creees) {
             moteur.processus().ouvrirCircuits(a.entite().ref(), a.id(), Session.SYSTEME, true);
         }
         return prises;
@@ -224,6 +230,14 @@ public final class Chargement {
                 moteur.magasin.remplacer(a.entite(), remplace);
             } else {
                 ecriture.creer(Session.SYSTEME, a.entite(), valeurs, new Options(true, false, true, a.id()));
+            }
+        }
+        // Références séquentielles : les compteurs sont portés au plus grand rang des lignes chargées, avant les circuits
+        // (un circuit qui aboutit au chargement peut franchir une transition qui attribue un numéro).
+        for (EnAttente a : attente) {
+            Map<String, Object> enr = moteur.magasin.lire(a.entite(), a.id());
+            if (enr != null) {
+                moteur.porterCompteurs(a.entite(), enr);
             }
         }
         // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.

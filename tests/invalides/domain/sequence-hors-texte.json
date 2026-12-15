@@ -1,0 +1,1 @@
+{"entities": {"Demande": {"label": {"singular": "Demande", "plural": "Demandes"}, "attributes": {"numero": {"type": "integer", "sequence": {"format": "{n}"}}}}}}

@@ -25,7 +25,9 @@ import defar.socle.json.Json;
  * </pre>
  * Les champs sont ceux de l'opération {@code renommer} : pour un membre, {@code entite} est le nom de
  * l'entité au moment du renommage. Un paramètre applicatif ({@code "genre": "parametre"}, module, ancien,
- * nouveau) renomme la clé de sa valeur en service ({@code defar_parametre}, {@code defar_parametre_journal}).
+ * nouveau) renomme la clé de sa valeur en service ({@code defar_parametre}, {@code defar_parametre_journal}). Un
+ * document ({@code "genre": "document"}, module, ancien, nouveau) renomme la marque des documents déjà figés
+ * ({@code defar_fichier.produit_document}), pour que leur code de vérification les retrouve.
  * Les autres genres ({@code role}, {@code regle}) ne touchent pas la base et sont ignorés.
  *
  * @param operations renommages, dans l'ordre où ils ont été faits
@@ -41,7 +43,7 @@ public record Renommages(List<Operation> operations) {
     /**
      * Un renommage tracé.
      *
-     * @param genre  {@code entite}, {@code membre} ou {@code parametre}
+     * @param genre  {@code entite}, {@code membre}, {@code parametre} ou {@code document}
      * @param entite pour un membre : nom de son entité au moment du renommage ; sinon {@code null}
      * @param source d'où vient la trace (proposition, fichier), pour le dire dans la migration ; ou {@code null}
      */
@@ -57,6 +59,10 @@ public record Renommages(List<Operation> operations) {
 
         public boolean surParametre() {
             return "parametre".equals(genre);
+        }
+
+        public boolean surDocument() {
+            return "document".equals(genre);
         }
     }
 
@@ -76,7 +82,7 @@ public record Renommages(List<Operation> operations) {
                 throw new IllegalArgumentException(fichier + " : chaque renommage est un objet");
             }
             String genre = texte(op, "genre");
-            if (!"entite".equals(genre) && !"membre".equals(genre) && !"parametre".equals(genre)) {
+            if (!"entite".equals(genre) && !"membre".equals(genre) && !"parametre".equals(genre) && !"document".equals(genre)) {
                 continue; // rôles, règles : sans effet sur la base
             }
             String module = texte(op, "module");

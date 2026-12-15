@@ -182,18 +182,31 @@ describe('validation des documents', () => {
           { rules: { aUnSpecimen: { label: 'A un spécimen', usage: 'condition', entity: 'Specimen', expr: { '!!': [{ var: 'image' }] } } } });
         mat(p).features.get('gerer-specimens').screens.get('specimen-list').document.content[1].heading.when = 'aUnSpecimen';
       }, `${M}/features/gerer-specimens/rules.json`, '/rules/aUnSpecimen/expr'],
-      ['champ d\'un formulaire', (p) => {
-        const fichier = `${M}/features/gerer-specimens/screens/specimen-form.json`;
-        mat(p).features.get('gerer-specimens').screens.set('specimen-form', ajouter(p, fichier, {
-          id: 'specimen-form', title: 'Spécimen', template: 'form', entity: 'Specimen',
-          content: [{ row: { content: [{ field: { bind: 'titulaire' } }, { field: { bind: 'image' } }] } }],
-        }));
-      }, `${M}/features/gerer-specimens/screens/specimen-form.json`, '/content/0/row/content/1/field/bind'],
+      // Décision 8 amendée (étape 7) : le field direct d'un écran form du registre est admis (dépôt seul) ; tout le reste
+      // reste refusé, dont un field dans un autre modèle d'écran, un écran d'une autre entité ou un chemin.
+      ['champ d\'un écran qui n\'est pas un formulaire (dashboard du registre)', (p) => {
+        const ecran = mat(p).features.get('gerer-specimens').screens.get('specimen-detail').document;
+        ecran.template = 'dashboard';
+      }, `${M}/features/gerer-specimens/screens/specimen-detail.json`, '/content/3/row/content/1/field/bind'],
+      ['champ d\'un formulaire d\'une autre entité, par un chemin', (p) => {
+        relationVersSpecimen(p);
+        mat(p).features.get('demander-sortie').screens.get('sortie-detail').document.content.push({ field: { bind: 'specimen.image' } });
+      }, `${M}/features/demander-sortie/screens/sortie-detail.json`, `/content/${base.modules.get('materiel').features.get('demander-sortie').screens.get('sortie-detail').document.content.length}/field/bind`],
+      ['composant autre qu\'un champ dans le formulaire du registre', (p) => {
+        mat(p).features.get('gerer-specimens').screens.get('specimen-detail').document.content.push({ table: { bind: ['image'] } });
+      }, `${M}/features/gerer-specimens/screens/specimen-detail.json`, '/content/5/table/bind'],
     ]) {
       test(`spécimen lu hors du rendu : ${canal}`, () => {
         assert.match(attendre(verifier(mutation), { code: 'specimen-lu-hors-rendu', fichier, chemin }), /« Specimen\.image » est un spécimen de signature/);
       });
     }
+
+    test('décision 8 amendée : le champ direct du formulaire du registre est admis en dépôt seul', () => {
+      const ecran = base.modules.get('materiel').features.get('gerer-specimens').screens.get('specimen-detail').document;
+      assert.equal(ecran.template, 'form');
+      assert.deepEqual(ecran.content[3].row.content[1], { field: { bind: 'image' } });
+      assert.deepEqual(verifierProjet(base).anomalies.filter((a) => a.code === 'specimen-lu-hors-rendu'), []);
+    });
 
     test('spécimen lu hors du rendu : valeur d\'un document, colonne d\'écran, étape de scénario', () => {
       attendre(verifier((p) => {
@@ -310,6 +323,26 @@ describe('validation des documents', () => {
       attendre(verifier((p) => { constat(p).fields.inconnu = 'x'; }), { code: 'reference-inconnue', fichier: SC, chemin: `${CONSTAT}/fields/inconnu` });
       attendre(verifier((p) => { constat(p).fields.visa_chef = { persona: 'personne' }; }), { code: 'persona-inconnu', fichier: SC, chemin: `${CONSTAT}/fields/visa_chef` });
       attendre(verifier((p) => { constat(p).fields.motif = { resolves: true }; }), { code: 'valeur-invalide', fichier: SC, chemin: `${CONSTAT}/fields/motif` });
+    });
+  });
+  describe('approbations des documents (signoffs.json, décision 9)', () => {
+    const A = 'materiel:bon-de-sortie';
+    const approbation = (p) => p.signoffs.document.documents[A];
+    const lieu = (...suite) => ['/documents', A, ...suite].join('/');
+    test('document inconnu, scénario inconnu ou tenu à l\'écart, enregistrement absent ou d\'une autre entité, persona inconnu', () => {
+      attendre(verifier((p) => { p.signoffs.document.documents['materiel:bon-de-retour'] = approbation(p); delete p.signoffs.document.documents[A]; }),
+        { code: 'reference-inconnue', fichier: 'signoffs.json', chemin: '/documents/materiel:bon-de-retour' });
+      attendre(verifier((p) => { approbation(p).scenario = 'materiel:inconnu'; }), { code: 'scenario-inconnu', fichier: 'signoffs.json', chemin: lieu('scenario') });
+      const tenu = scenarios(base, 'viser-sorties').find((x) => x.holdout).id;
+      const message = attendre(verifier((p) => { approbation(p).scenario = `materiel:${tenu}`; }), { code: 'scenario-tenu-a-l-ecart', fichier: 'signoffs.json', chemin: lieu('scenario') });
+      assert.match(message, /choisissez un scénario ordinaire/);
+      attendre(verifier((p) => { approbation(p).record = 'autre'; }), { code: 'reference-inconnue', fichier: 'signoffs.json', chemin: lieu('record') });
+      attendre(verifier((p) => {
+        const sc = scenarios(p, 'viser-sorties').find((x) => `materiel:${x.id}` === approbation(p).scenario);
+        sc.steps.unshift({ as: 'ibrahima', create: 'Equipement', name: 'materiel', with: { code: 'EQ-X', libelle: 'Équipement fictif' } });
+        approbation(p).record = 'materiel';
+      }), { code: 'reference-inconnue', fichier: 'signoffs.json', chemin: lieu('record') });
+      attendre(verifier((p) => { approbation(p).persona = 'personne'; }), { code: 'persona-inconnu', fichier: 'signoffs.json', chemin: lieu('persona') });
     });
   });
 });

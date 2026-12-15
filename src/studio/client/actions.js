@@ -1,7 +1,7 @@
 // Studio, client : actions de la page (boutons data-action) : conversation, brouillon, hypothèses, revue d'une
 // proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
 import * as S from '../interface.js';
-import { appeler, ecrireSaisie } from './api.js';
+import { JETON, appeler, ecrireSaisie } from './api.js';
 import { pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
@@ -11,6 +11,7 @@ import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
 import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
+import { approuverRendu } from './vue-documents.js';
 
 /**
  * Gestes des surfaces de saisie (chantier 13, étapes 6 et 7) : panneaux du menu d'actions, formulaires, confirmations
@@ -289,6 +290,39 @@ export async function agir(action, element) {
       etat.onglets.besoin = 1; // la page se redessine sur l'onglet où l'analyste décidait
       etat.message = { variant: 'success', titre: `Hypothèse ${id} ${verbe === 'confirmer' ? 'confirmée' : 'rejetée'}`, texte: `Décision tracée (proposition ${r.proposition}, origine analyste).${verbe === 'rejeter' ? ' Elle reste visible, grisée, avec son motif.' : ''}`, liens: [{ libelle: `Voir la proposition ${r.proposition}`, href: `#/propositions/${r.proposition}`, interne: true }] };
       await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'approuver-rendu') {
+      // « Approuver ce rendu » (docs/conception-documents.md, décision 9) : une décision de l'analyste, tracée comme
+      // une proposition de source « analyste », écrite là où vit la version relue (brouillon ouvert, sinon projet).
+      try {
+        const r = await approuverRendu(element.dataset.module, element.dataset.nom);
+        etat.message = { variant: 'success', titre: 'Rendu approuvé', texte: `Approbation consignée dans signoffs.json (proposition ${r.proposition}, origine analyste). Le bon de livraison rejouera ce scénario et recomparera les valeurs.`, liens: [{ libelle: `Voir la proposition ${r.proposition}`, href: `#/propositions/${r.proposition}`, interne: true }] };
+      } catch (e) {
+        etat.message = { variant: e.code === 'rendu-change' ? 'warning' : 'error', titre: e.code === 'rendu-change' ? 'Rien n\'est approuvé : le rendu a changé' : 'Rien n\'est approuvé', texte: e.message };
+      }
+      await charger({ garderMessage: true });
+      return;
+    }
+    if (action === 'deposer-gabarit') {
+      // Dépôt d'un gabarit : le fichier part à POST /api/ressources (contrôlé, gardé sous .defar/depots/), puis une
+      // saisie deposerGabarit le met en place dans le module, sous templates/.
+      const module = element.dataset.module;
+      const entree = element.closest('[data-depot-gabarit]')?.querySelector('input[type="file"]');
+      const fichier = entree?.files?.[0];
+      if (!fichier) throw new Error('choisissez d\'abord un fichier PDF');
+      const corps = new FormData();
+      corps.append('fichier', fichier);
+      corps.append('sorte', 'gabarit');
+      corps.append('module', module);
+      const reponse = await fetch('/api/ressources', { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const depot = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) {
+        etat.message = { variant: 'error', titre: 'Gabarit refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
+        dessiner();
+        return;
+      }
+      await envoyer({ element: { sorte: 'module', module }, operation: { op: 'deposerGabarit', module, depot: depot.depot, nom: depot.chemin.split('/').at(-1) } });
       return;
     }
     if (action === 'exemple') { exemple(); dessiner(); return; }

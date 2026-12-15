@@ -204,7 +204,20 @@ function gabaritDe(moteur, doc) {
 }
 
 /**
- * Rend le PDF d'un document : gabarit rempli dans la police par défaut, champs en lecture seule, valeurs canoniques
+ * Police des documents (docs/conception-documents.md, décision 10) : celle du système de design (designSystem.font,
+ * ressource reçue avec le modèle), sinon DejaVu Sans, la police par défaut.
+ */
+export function policeDesDocuments(moteur) {
+  const font = moteur.modele.app?.designSystem?.font;
+  if (!font?.resource) return octetsDeLaPoliceParDefaut();
+  const r = moteur.ressources.get(font.resource);
+  const octets = r?.octets ?? r;
+  if (!octets) throw new Error(`police du système de design absente des ressources reçues avec le modèle (${font.resource})`);
+  return octets;
+}
+
+/**
+ * Rend le PDF d'un document : gabarit rempli dans la police du projet (ou la police par défaut), champs en lecture seule, valeurs canoniques
  * jointes, mention « Document non définitif » sur chaque page s'il ne l'est pas. Un échec de rendu (option absente,
  * texte trop long, image illisible) est un refus 422 qui nomme le document.
  */
@@ -213,7 +226,7 @@ function rendre(moteur, refDoc, { valeurs, champs, images }, chemin) {
   try {
     return remplirGabarit({
       gabarit: gabaritDe(moteur, doc),
-      police: octetsDeLaPoliceParDefaut(),
+      police: policeDesDocuments(moteur),
       champs,
       images,
       mention: valeurs.definitive ? null : MENTION_NON_DEFINITIF,

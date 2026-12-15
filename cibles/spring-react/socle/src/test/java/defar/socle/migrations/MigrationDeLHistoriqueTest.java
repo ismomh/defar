@@ -78,7 +78,8 @@ class MigrationDeLHistoriqueTest {
         jdbc.execute(Migration.initiale(Schema.de(modele, 5), "v1, socle des paramètres").sql());
         assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
                 "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
-                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "table « defar_historique » absente"),
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "table « defar_historique » absente",
+                "table « defar_compteur » absente"),
                 VerificationDeLaBase.verifier(jdbc, Schema.de(modele)).ecarts());
         jdbc.update("INSERT INTO defar_utilisateur (login, libelle, roles, premiere_connexion, derniere_connexion) VALUES"
                 + " ('moussa', 'Moussa Exemple', '[]', now(), now()), ('fatou', 'Fatou Exemple', '[]', now(), now())");

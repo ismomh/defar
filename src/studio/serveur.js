@@ -28,6 +28,7 @@ import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
+import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
@@ -41,11 +42,13 @@ import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
-import { etatDesCapacites } from '../capacites.js';
+import { capaciteActive, etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { tableDesTypes } from '../operations-types.js';
 import { ErreurDepot, deposer } from '../depots.js';
 import { SORTES_DE_RESSOURCES, tailleLisible } from '../ressources.js';
+import { champsDifferents, empreintesDuDocument, lecteurDEspace, rendreALaFinDuScenario } from '../approbation.js';
+import { choixDeLApercu } from './fiche-document.js';
 
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -201,7 +204,9 @@ async function analyser(espace) {
     // n'en décrit aucun élément (interface.js, itemsMenu).
     // « Structures » (docs/conception-studio-echelle.md, décision 12) : présente si la capacité organization est
     // activée ou si un rôle porte for ou scope ; « Paramètres » se compte dans l'index (un paramètre au moins).
-    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}) },
+    // « Documents » (docs/conception-documents.md, étape 7) : présente si la capacité documents est activée ou si le
+    // modèle déclare un document (compté dans l'index).
+    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}), ...(capaciteActive(app, 'documents') ? { documents: true } : {}) },
     operationsTypes,
     compteurs: compteursParModule(elements),
     anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
@@ -238,7 +243,9 @@ function resumerPourLaPage(espace, session, analyse, empreinte) {
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     empreinte,
     compteurs: analyse.compteurs,
-    capacites: analyse.capacites,
+    // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) : la
+    // carte ne les lit pas, et la taille de la réponse a sa cible (tests/studio-echelle/cibles.js, api.projet.octets).
+    capacites: analyse.capacites.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null))),
     differees: analyse.differees,
     porteesSansEffet: analyse.porteesSansEffet,
     vues: analyse.vues,
@@ -773,6 +780,124 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     });
   }
 
+  // ---- Documents (docs/conception-documents.md, section 11, « Studio », étape 7) : aperçu et approbation du rendu.
+
+  /** Document demandé (module, nom), contrôlé, et sa définition dans l'espace. */
+  function documentDemande(espace, module, nom) {
+    if ([module, nom].some((v) => typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(v))) throw new ErreurHttp(400, 'document attendu : module et nom');
+    const def = espace.fichiers.get(`modules/${module}/documents.json`)?.documents?.[nom];
+    if (!def) throw new ErreurHttp(404, `le document « ${nom} » n'existe pas dans le module « ${module} »`);
+    return def;
+  }
+
+  /**
+   * Rendu d'un document à la fin d'un scénario ordinaire, pour un persona, sur la référence (contexte d'exécution
+   * partagé de l'aperçu) : { choix, choisi, rendu: { ok, valeurs | raison, pdf? } }. Choix absents : ceux proposés
+   * d'office (choixDeLApercu).
+   */
+  async function rendreLeDocument(espace, { module, nom, scenario, enregistrement, persona }, { pdf = false } = {}) {
+    documentDemande(espace, module, nom);
+    const choix = choixDeLApercu(espace, module, nom);
+    const choisi = scenario ? { scenario, enregistrement: enregistrement ?? choix.scenarios.find((s) => s.id === scenario)?.enregistrements[0] ?? null, persona: persona ?? choix.parDefaut?.persona ?? null } : choix.parDefaut;
+    if (!choisi) return { choix, choisi: null, rendu: { ok: false, raison: 'aucun scénario ordinaire ne crée d\'enregistrement de l\'objet du document : écrivez-en un pour voir et approuver son rendu' } };
+    // Un scénario tenu à l'écart ou inconnu n'est pas proposé, et ne se demande pas non plus.
+    if (!choix.scenarios.some((s) => s.id === choisi.scenario)) throw new ErreurHttp(422, `le scénario « ${choisi.scenario} » n'est pas un scénario ordinaire qui crée un enregistrement de l'objet du document`, { code: 'scenario-non-propose' });
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { choix, choisi, rendu: { ok: false, raison: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : il ne peut pas être exécuté` } };
+    if (!contexte.implementations) return { choix, choisi, rendu: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucun persona' } };
+    const rendu = await rendreALaFinDuScenario(contexte, { document: `${module}:${nom}`, scenario: choisi.scenario, enregistrement: choisi.enregistrement, persona: choisi.persona }, { pdf });
+    return { choix, choisi, rendu };
+  }
+
+  /**
+   * GET /api/documents/apercu?module=&nom=[&scenario=&enregistrement=&persona=][&format=pdf] : les choix de l'aperçu
+   * et le rendu (valeurs canoniques des champs), ou le PDF du même rendu à télécharger (format=pdf).
+   */
+  async function apercuDuDocument(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const get = (k) => q.get(k) || undefined;
+    const espace = session.actualiser();
+    const pdf = q.get('format') === 'pdf';
+    const r = await rendreLeDocument(espace, { module: get('module'), nom: get('nom'), scenario: get('scenario'), enregistrement: get('enregistrement'), persona: get('persona') }, { pdf });
+    if (pdf) {
+      if (!r.rendu.ok || !r.rendu.pdf) throw new ErreurHttp(422, r.rendu.raison ?? 'le PDF n\'a pas pu être rendu', { code: 'rendu-impossible' });
+      return { pdf: true, fichier: `apercu-${get('nom')}.pdf`, corps: Buffer.from(r.rendu.pdf, 'base64') };
+    }
+    return r;
+  }
+
+  /**
+   * GET /api/apercu/historique?entite=<module:Entité>&persona=[&scenario=&enregistrement=][&proposition=<id>&indices=…]
+   * Panneau d'historique de l'aperçu « Ce que verra l'utilisateur » (docs/conception-documents.md, section 11 et
+   * étape 9 ; src/studio/apercu-historique.js) : le journal d'un enregistrement de l'entité à la fin d'un scénario
+   * ordinaire, joué dans la référence, tel que le persona de l'aperçu le lit. L'état joué est celui que montre
+   * l'aperçu : le modèle tel qu'il est (le brouillon s'il est ouvert), ou, avec `proposition`, l'état après ses lignes
+   * retenues. Rend { choix, choisi, historique: { ok, entrees, total | raison } }.
+   */
+  async function historiqueDeLApercu(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const entite = q.get('entite') ?? '';
+    if (!/^[A-Za-z0-9_-]{1,120}:[A-Za-z0-9_-]{1,120}$/.test(entite)) throw new ErreurHttp(400, 'objet attendu : entite=<module>:<Entité>');
+    const persona = q.get('persona') || null;
+    if (!persona) throw new ErreurHttp(400, 'persona attendu : l\'historique se lit avec les droits du persona de l\'aperçu');
+    let espace = session.actualiser();
+    const id = q.get('proposition');
+    if (id) {
+      if (!/^p\d+$/.test(id)) throw new ErreurHttp(400, 'proposition illisible');
+      const p = session.proposition(id);
+      if (p.statut !== 'en attente') return { choix: null, choisi: null, historique: { ok: false, raison: 'la proposition est décidée : l\'aperçu ne porte que sur une proposition en attente' } };
+      const indices = indicesDe(req);
+      const ops = p.operations.filter((_, i) => indices === null || indices.includes(i)).map(({ pourquoi, hypothese, ...op }) => op);
+      try {
+        espace = appliquerOperations(espace, ops).espace;
+      } catch (e) {
+        return { choix: null, choisi: null, historique: { ok: false, raison: `les lignes retenues ne s'appliquent pas à l'état courant (${e.message})` } };
+      }
+    }
+    const choix = choixDeLHistorique(espace, entite);
+    const scenario = q.get('scenario') || null;
+    const choisi = scenario
+      ? { scenario, enregistrement: q.get('enregistrement') || choix.scenarios.find((s) => s.id === scenario)?.enregistrements[0] || null, persona }
+      : choix.parDefaut ? { ...choix.parDefaut, persona } : null;
+    if (!choisi) return { choix, choisi: null, historique: { ok: false, raison: 'aucun scénario ordinaire ne crée d\'enregistrement de cet objet : écrivez-en un pour voir son historique' } };
+    // Un scénario tenu à l'écart ou inconnu n'est pas proposé, et ne se demande pas non plus.
+    if (!choix.scenarios.some((s) => s.id === choisi.scenario)) throw new ErreurHttp(422, `le scénario « ${choisi.scenario} » n'est pas un scénario ordinaire qui crée un enregistrement de cet objet`, { code: 'scenario-non-propose' });
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { choix, choisi, historique: { ok: false, raison: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : il ne peut pas être exécuté` } };
+    if (!contexte.implementations) return { choix, choisi, historique: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucun persona' } };
+    const historique = await historiqueALaFinDuScenario(contexte, { entite, ...choisi });
+    return { choix, choisi, historique };
+  }
+
+  /**
+   * POST /api/documents/approuver { module, nom, scenario, enregistrement, persona, par, valeurs } : « Approuver ce
+   * rendu ». Le serveur refait le rendu sur l'état courant (le brouillon s'il est ouvert, sinon le projet) et le
+   * compare à celui que la page a montré (`valeurs`) : un rendu changé entre-temps est refusé (409 rendu-change, avec
+   * le nouveau rendu), l'approbation ne porte que sur ce que l'analyste a vu. Puis approuverDocument, de source
+   * « analyste », proposée et acceptée dans une seule section d'écriture, comme une décision sur une hypothèse.
+   */
+  async function approuverRendu(corps) {
+    const { module, nom, scenario, enregistrement, persona } = corps;
+    const par = typeof corps.par === 'string' ? corps.par.trim() : '';
+    if (!par) throw new ErreurHttp(400, 'approbation : votre nom (par) est attendu', { code: 'parametres-invalides' });
+    if (par.length > 120) throw new ErreurHttp(400, 'nom trop long (120 caractères au plus)');
+    if (!corps.valeurs || typeof corps.valeurs !== 'object' || Array.isArray(corps.valeurs)) throw new ErreurHttp(400, 'approbation : les valeurs du rendu montré (valeurs) sont attendues', { code: 'parametres-invalides' });
+    for (const [k, v] of Object.entries({ scenario, enregistrement, persona })) if (typeof v !== 'string' || !v) throw new ErreurHttp(400, `approbation : « ${k} » est attendu`, { code: 'parametres-invalides' });
+    return session.section(async ({ proposer, accepter }) => {
+      const espace = session.actualiser();
+      const r = await rendreLeDocument(espace, { module, nom, scenario, enregistrement, persona });
+      if (!r.rendu.ok) throw new ErreurHttp(422, `le rendu ne peut pas être approuvé : ${r.rendu.raison}`, { code: 'rendu-impossible' });
+      const ecarts = champsDifferents(corps.valeurs, r.rendu.valeurs);
+      if (ecarts.length) throw new ErreurHttp(409, `le rendu a changé depuis son affichage (${ecarts.map((c) => `« ${c} »`).join(', ')}) : relisez-le avant de l'approuver`, { code: 'rendu-change', apercu: r });
+      const empreintes = empreintesDuDocument(lecteurDEspace(espace), `${module}:${nom}`);
+      const def = documentDemande(espace, module, nom);
+      const op = { op: 'approuverDocument', document: `${module}:${nom}`, scenario, enregistrement, persona, valeurs: r.rendu.valeurs, empreintes, par, instant: new Date().toISOString(), pourquoi: 'rendu approuvé par l\'analyste' };
+      const p = await proposer({ demande: `Approuver le rendu du document « ${def.label ?? nom} » à la fin du scénario ${scenario}, pour ${persona}`, perimetre: [{ application: true }], operations: [op] }, { source: 'analyste' });
+      const a = await accepter(p.id, null);
+      return { proposition: p.id, ...a };
+    });
+  }
+
   /** Changements hors étapes du brouillon ouvert, en résumés : null s'il n'y en a pas ; résumés null : non détaillés. */
   function horsEtapesResumes(fiche) {
     const ecart = ecartHorsEtapes(session.dossier, fiche, { catalogue });
@@ -988,6 +1113,9 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
+    if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
+    if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
+    if (methode === 'POST' && chemin === '/api/documents/approuver') return approuverRendu(await lireCorps(req));
     // ---- Conversation avec l'assistant (moteur d'IA)
     if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, modes: MODES.map((mode) => ({ mode, libelle: LIBELLES_MODES[mode], aide: AIDES_MODES[mode] })), ...(await conversations.disponibilite()) };
     if (methode === 'GET' && chemin === '/api/conversation') return { conversation: conversations.courante() };
@@ -1131,6 +1259,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         try { r = await api(req.method, chemin, req); } finally {
           // Une écriture du studio (même refusée en partie) : les pages abonnées en sont averties sans attendre.
           if (req.method === 'POST' && chemin !== '/api/flux/ticket') veille.verifier();
+        }
+        // Aperçu d'un document en PDF : un fichier à télécharger, jamais rendu dans l'origine du studio.
+        if (r?.pdf === true && Buffer.isBuffer(r.corps)) {
+          res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${r.fichier}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+          return res.end(r.corps);
         }
         // Page de revue exportée : un fichier à télécharger (jamais rendue dans l'origine du studio).
         if (r?.fichier && Buffer.isBuffer(r.corps)) {

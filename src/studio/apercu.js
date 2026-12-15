@@ -29,6 +29,7 @@ import { personneDuJeuDEssai, structuresDesPersonas } from './structures.js';
 import { ajouterConditions, composantsReserves, lecteurEtiquettes } from './etiquettes.js';
 import { ecransTouchesParCause, montreUnChangement, neMontrePas, phraseDuGroupe } from './touches.js';
 import { lecteurEspace } from '../lieux.js';
+import { aUnHistorique, libelleDeLEntite } from './apercu-historique.js';
 import { resolve } from 'node:path';
 
 /** Annotations de cadrage des maquettes (pastilles, notes, tableaux de specs) : absentes de l'écran réel. */
@@ -209,9 +210,11 @@ async function construireContexte(espace, catalogue) {
   if (!valide) return { valide: false, erreurs: anomalies.filter((a) => a.gravite === 'erreur').length };
   const { modele, essai, ressources } = resoudreProjet(projet);
   // Étiquettes « Réservé à » et « Affiché sous condition » des pages (libellés lus dans les fichiers de l'espace).
-  const contexte = { valide: true, modele, essai, metas: new Map(), fonctionnalites: new Map(), pages: new Map(), etiquettes: lecteurEtiquettes(lecteurEspace(espace)) };
+  // Ressources et parties à implémenter : l'aperçu d'un document les reprend pour rejouer un scénario (fiche-document.js).
+  const contexte = { valide: true, modele, essai, ressources, metas: new Map(), fonctionnalites: new Map(), pages: new Map(), etiquettes: lecteurEtiquettes(lecteurEspace(espace)) };
   if (!Object.keys(essai?.personas ?? {}).length) return contexte;
   const { implementations } = await chargerImplementations(projet, modele);
+  contexte.implementations = implementations;
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
   const api = creerApi(moteur);
@@ -284,6 +287,8 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
   const trouvee = pageDeLEcran(pagesPersona.pages, ref);
   if (!trouvee) return null;
   const { fichier, page } = trouvee;
+  // Page d'un enregistrement existant (et non la page « nouveau » de la création, ni la liste d'un maître-détail).
+  const surUnEnregistrement = /--/.test(fichier) && !/--nouveau\.html$/.test(fichier);
   const contenu = sansLiens(page.contenu);
   const reserves = composantsReserves(modele.screens[ref].content, pagesPersona.session?.moduleRoles);
   // Chaque composant réservé à d'autres rôles : nommé dans la légende, avec les rôles (liés) qui le voient.
@@ -304,6 +309,13 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
     // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).
     ...(noeuds ? { noeuds: contenu } : {}),
+    // Écran d'un enregistrement d'une entité à cycle de vie : le client web montre le panneau « Historique » sur la
+    // page d'un enregistrement existant. Le jeu d'essai n'a pas d'historique (il ne s'écrit qu'aux actes) : l'aperçu
+    // l'offre à la demande, en jouant un scénario (src/studio/apercu-historique.js, GET /api/apercu/historique).
+    // `creation` : la page rendue n'est pas celle d'un enregistrement (création d'un formulaire, maître-détail sans
+    // ligne), où le client web ne le montre pas ; le panneau le dit. Absent de la page de revue exportée.
+    ...(!noeuds && ['form', 'masterDetail'].includes(modele.screens[ref].template) && aUnHistorique(modele, modele.screens[ref].entity)
+      ? { historique: { entite: modele.screens[ref].entity, label: libelleDeLEntite(modele, modele.screens[ref].entity), creation: !surUnEnregistrement } } : {}),
   };
 }
 

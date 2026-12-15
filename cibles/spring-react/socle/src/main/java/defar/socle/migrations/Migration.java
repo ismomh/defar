@@ -19,6 +19,7 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDeDonnees;
 import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
+import defar.socle.moteur.Numerotation;
 
 /**
  * Migration Flyway d'une version du modèle à la suivante, écrite par comparaison des deux schémas.
@@ -80,6 +81,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         remarques.addAll(obligatoires(ancien, nouveau, correspondance));
         remarques.addAll(cloisonnements(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
+        remarques.addAll(periodesDeNumerotation(ancien, nouveau, correspondance));
         ParametresEnMigration parametres = ParametresEnMigration.de(ancien, nouveau, correspondance);
         parametres.remarques().forEach(r -> remarques.add(new Remarque(r.texte(), r.sql())));
         List<String> reconstitution = List.of();
@@ -91,28 +93,31 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         List<String> valeurs = new ArrayList<>(parametres.instructions());
         int instructionsDesParametres = valeurs.size();
         valeurs.addAll(specimens(ancien, systemeAncien, nouveau, correspondance));
-        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, valeurs, instructionsDesParametres, reconstitution,
-                entete);
+        List<String> marques = new ArrayList<>(documentsRenommes(systemeAncien, correspondance));
+        marques.addAll(compteursRenommes(ancien, systemeAncien, correspondance));
+        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, valeurs, instructionsDesParametres,
+                marques, reconstitution, entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
-        return suivante(ancien, nouveau, correspondance, remarques, List.of(), 0, List.of(), entete);
+        return suivante(ancien, nouveau, correspondance, remarques, List.of(), 0, List.of(), List.of(), entete);
     }
 
     /**
      * {@code valeurs} : instructions sur les valeurs, écrites après celles du schéma : d'abord celles des paramètres
      * applicatifs (les {@code parametres} premières), puis la marque des spécimens de signature ;
+     * {@code documents} : marque des documents figés suivie par un renommage de document ;
      * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
      */
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
-            int parametres, List<String> reconstitution, String entete) {
+            int parametres, List<String> documents, List<String> reconstitution, String entete) {
         Renommage renommage = new Renommage(ancien, correspondance);
         Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
         comparaison.comparer();
         List<Remarque> toutes = new ArrayList<>(comparaison.remarques);
         toutes.addAll(remarques);
         List<String> aSavoir = toutes.stream().map(Remarque::texte).toList();
-        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size() + reconstitution.size();
+        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size() + documents.size() + reconstitution.size();
         boolean aGarder = toutes.stream().anyMatch(Remarque::aGarder);
         if (automatiques == 0 && comparaison.decisions.isEmpty() && !aGarder) {
             return new Migration("", 0, List.of(), List.of(), aSavoir);
@@ -145,6 +150,19 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- qui ne s'enlève jamais : ils ne sont plus servis à personne, déposant compris (docs/execution.md, « Spécimens de signature »).\n");
             sql.append(SchemaSql.script(valeurs.subList(parametres, valeurs.size())));
         }
+        List<String> documentsFiges = documents.stream().filter(i -> !i.startsWith("UPDATE " + citer(Nommage.TABLE_COMPTEURS))).toList();
+        List<String> compteurs = documents.stream().filter(i -> i.startsWith("UPDATE " + citer(Nommage.TABLE_COMPTEURS))).toList();
+        if (!documentsFiges.isEmpty()) {
+            sql.append("\n-- Documents renommés : la marque des documents déjà figés suit (produit_document), pour que leur code de vérification\n")
+                    .append("-- retrouve le document et son enregistrement.\n");
+            correspondance.appliques().stream().filter(r -> r.startsWith("document ")).forEach(r -> sql.append("--   ").append(r).append('\n'));
+            sql.append(SchemaSql.script(documentsFiges));
+        }
+        if (!compteurs.isEmpty()) {
+            sql.append("\n-- Références séquentielles : les compteurs d'un attribut numéroté suivent le renommage de l'attribut ou de son entité\n")
+                    .append("-- (defar_compteur), pour que la numérotation reprenne où elle en était, sans numéro réattribué.\n");
+            sql.append(SchemaSql.script(compteurs));
+        }
         if (!reconstitution.isEmpty()) {
             sql.append("\n-- Historique des actes (tables du système, version 6) : circuits déjà clos reconstitués, une fois (voir « À SAVOIR »).\n")
                     .append(SchemaSql.script(reconstitution));
@@ -155,7 +173,112 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             remarque.sql().forEach(ligne -> sql.append("-- ").append(ligne).append(";\n"));
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
-                renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() ? List.of() : correspondance.appliques(), aSavoir);
+                renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty() ? List.of()
+                        : correspondance.appliques(), aSavoir);
+    }
+
+    /**
+     * Marque des documents figés ({@code defar_fichier.produit_document}, tables du système version 7) d'un document
+     * renommé : « module:ancien » devient « module:nouveau ». Avant la version 7, la colonne n'existe pas encore et
+     * aucun document n'a été figé.
+     */
+    private static List<String> documentsRenommes(int systemeAncien, Correspondance correspondance) {
+        if (systemeAncien < 7) {
+            return List.of();
+        }
+        List<String> instructions = new ArrayList<>();
+        correspondance.documents().forEach((avant, apres) -> instructions.add("UPDATE " + citer(Nommage.TABLE_FICHIERS) + " SET \"produit_document\" = "
+                + SchemaSql.litteral(apres) + " WHERE \"produit_document\" = " + SchemaSql.litteral(avant)));
+        return instructions;
+    }
+
+    /**
+     * Compteurs des références séquentielles ({@code defar_compteur}, tables du système version 8) d'un attribut numéroté
+     * dont l'entité ou l'attribut est renommé : « module:Entité.attribut » suit, toutes périodes comprises. Avant la
+     * version 8, la table n'existe pas encore et aucun numéro n'a été attribué.
+     */
+    static List<String> compteursRenommes(Modele ancien, int systemeAncien, Correspondance c) {
+        if (systemeAncien < 8) {
+            return List.of();
+        }
+        List<String> instructions = new ArrayList<>();
+        for (Entite e : ancien.entites().values()) {
+            for (Membre m : e.membres().values()) {
+                if (!m.estAttribut() || m.formatDeSequence() == null) {
+                    continue;
+                }
+                String avant = Numerotation.attribut(e.ref(), m.nom());
+                String apres = Numerotation.attribut(c.entites().getOrDefault(e.ref(), e.ref()), c.membre(e.ref(), m.nom()));
+                if (!avant.equals(apres)) {
+                    instructions.add("UPDATE " + citer(Nommage.TABLE_COMPTEURS) + " SET \"attribut\" = " + SchemaSql.litteral(apres)
+                            + " WHERE \"attribut\" = " + SchemaSql.litteral(avant));
+                }
+            }
+        }
+        return instructions;
+    }
+
+    /**
+     * Références séquentielles dont la période change ({@code {year}} vers {@code {year}-{month}}, par exemple) : de
+     * nouveaux compteurs partent de 1 pour chaque nouvelle période, les numéros déjà attribués restent tels quels, et
+     * l'ancien compteur n'est plus lu (docs/conception-documents.md, section 9).
+     */
+    private static List<Remarque> periodesDeNumerotation(Modele ancien, Modele nouveau, Correspondance c) {
+        Map<String, String> anciennes = new HashMap<>();
+        c.entites().forEach((avant, apres) -> anciennes.put(apres, avant));
+        List<Remarque> remarques = new ArrayList<>();
+        for (Entite e : nouveau.entites().values()) {
+            Entite avant = ancien.entites().get(anciennes.getOrDefault(e.ref(), e.ref()));
+            if (avant == null) {
+                continue;
+            }
+            Map<String, String> anciensMembres = new HashMap<>();
+            c.membres().getOrDefault(avant.ref(), Map.of()).forEach((a, n) -> anciensMembres.put(n, a));
+            for (Membre m : e.membres().values()) {
+                String format = m.estAttribut() ? m.formatDeSequence() : null;
+                Membre precedent = format == null ? null : avant.membre(anciensMembres.getOrDefault(m.nom(), m.nom()));
+                String formatAvant = precedent == null || !precedent.estAttribut() ? null : precedent.formatDeSequence();
+                if (formatAvant == null && precedent != null && precedent.estAttribut()) {
+                    remarques.add(devenuNumerote(e, m, format, precedent));
+                    continue;
+                }
+                if (formatAvant == null) {
+                    continue;
+                }
+                String periode = Numerotation.analyser(format).periode();
+                String periodeAvant = Numerotation.analyser(formatAvant).periode();
+                if (periode == null || periodeAvant == null || periode.equals(periodeAvant)) {
+                    continue;
+                }
+                remarques.add(new Remarque("la référence séquentielle « " + e.ref() + "." + m.nom() + " » passe d'une numérotation " + periodeAvant
+                        + " (« " + formatAvant + " ») à une numérotation " + periode + " (« " + format + " ») : de nouveaux compteurs partent de 1, "
+                        + "les numéros déjà attribués restent tels quels", List.of("SELECT \"periode\", \"valeur\" FROM " + citer(Nommage.TABLE_COMPTEURS)
+                                + " WHERE \"attribut\" = " + SchemaSql.litteral(Numerotation.attribut(e.ref(), m.nom())) + " ORDER BY \"periode\"")));
+            }
+        }
+        return remarques;
+    }
+
+    /**
+     * Attribut texte en service qui devient numéroté (definirReferenceSequentielle sur un attribut qui a des valeurs) : au
+     * démarrage, chaque compteur est porté au plus grand numéro existant qui suit le format ({@code CompteursAuDemarrage}),
+     * pour que la première attribution ne rende pas un numéro déjà pris ; l'attribut devient unique d'office (décision
+     * « À DÉCIDER » de la comparaison, avec la requête des doublons). Remarque gardée même sans instruction (sa requête
+     * reste à l'historique).
+     */
+    private static Remarque devenuNumerote(Entite e, Membre m, String format, Membre precedent) {
+        String table = citer(Nommage.table(e));
+        String colonne = citer(Nommage.colonne(m));
+        List<String> requetes = new ArrayList<>();
+        requetes.add("SELECT " + colonne + " FROM " + table + " WHERE " + colonne + " IS NOT NULL ORDER BY " + colonne);
+        String texte = "l'attribut « " + e.ref() + "." + m.nom() + " » devient une référence séquentielle (« " + format + " ») : au démarrage, "
+                + "chaque compteur est porté au plus grand numéro déjà en base qui suit ce format (les autres valeurs restent telles quelles "
+                + "et n'avancent rien), si bien que la première attribution suit les numéros existants ; les valeurs en place sont listées par la requête ci-dessous";
+        if (!precedent.unique()) {
+            // L'index d'unicité est une décision « À DÉCIDER » de la comparaison des schémas, avec sa requête des doublons.
+            texte += " ; l'attribut devient unique d'office : voir la décision « À DÉCIDER » sur son index et la requête des doublons";
+        }
+        return new Remarque(texte, requetes, true);
     }
 
     private static String entete(String entete) {

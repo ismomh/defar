@@ -58,3 +58,5 @@ export const lireValeursJointes = (pdf) => appeler('valeursJointes', new Uint8Ar
 export const lireChampsRemplis = (pdf) => appeler('champsRemplis', new Uint8Array(pdf));
 /** Gabarit fictif (src/pdf/pdf.js, creerGabarit), synchrone ; rend un Buffer. */
 export const creerGabaritFictif = (description) => octets(appeler('creerGabarit', description));
+/** Essai d'une police pour les documents (src/pdf/pdf.js, essaiDePolice), synchrone : { manquants }, ou une erreur. */
+export const essayerUnePolice = (police, texte) => appeler('essaiDePolice', new Uint8Array(police), texte);

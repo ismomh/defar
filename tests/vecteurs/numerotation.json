@@ -1,0 +1,435 @@
+{
+  "formats": [
+    {
+      "nom": "format : année et compteur sur quatre chiffres",
+      "format": "DS-{year}-{n:4}",
+      "periode": "annuelle"
+    },
+    {
+      "nom": "format : année et mois",
+      "format": "F{year}{month}-{n:3}",
+      "periode": "mensuelle"
+    },
+    {
+      "nom": "format : compteur seul, période unique",
+      "format": "{n}",
+      "periode": "unique"
+    },
+    {
+      "nom": "format : texte littéral autour d'un compteur sans largeur",
+      "format": "Dossier n° {n} / {year}",
+      "periode": "annuelle"
+    },
+    {
+      "nom": "format : largeur maximale",
+      "format": "{n:12}",
+      "periode": "unique"
+    },
+    {
+      "nom": "format : compteur absent",
+      "format": "DS-{year}",
+      "invalide": true
+    },
+    {
+      "nom": "format : compteur deux fois",
+      "format": "{n}-{n:3}",
+      "invalide": true
+    },
+    {
+      "nom": "format : mois sans année",
+      "format": "{month}-{n}",
+      "invalide": true
+    },
+    {
+      "nom": "format : année deux fois",
+      "format": "{year}{year}-{n}",
+      "invalide": true
+    },
+    {
+      "nom": "format : largeur nulle",
+      "format": "{n:0}",
+      "invalide": true
+    },
+    {
+      "nom": "format : largeur au-delà de douze",
+      "format": "{n:13}",
+      "invalide": true
+    },
+    {
+      "nom": "format : largeur sur l'année",
+      "format": "{year:2}-{n}",
+      "invalide": true
+    },
+    {
+      "nom": "format : jeton inconnu",
+      "format": "{jour}-{n}",
+      "invalide": true
+    },
+    {
+      "nom": "format : accolade isolée",
+      "format": "{n}}",
+      "invalide": true
+    },
+    {
+      "nom": "format : vide",
+      "format": "",
+      "invalide": true
+    },
+    {
+      "nom": "format : largeur écrite avec un zéro de tête",
+      "format": "{n:05}",
+      "invalide": true
+    }
+  ],
+  "rendus": [
+    {
+      "nom": "rendu : premier numéro de l'année, complété par des zéros",
+      "format": "DS-{year}-{n:4}",
+      "periode": "2027",
+      "n": 1,
+      "attendu": "DS-2027-0001"
+    },
+    {
+      "nom": "rendu : largeur atteinte",
+      "format": "DS-{year}-{n:4}",
+      "periode": "2027",
+      "n": 9999,
+      "attendu": "DS-2027-9999"
+    },
+    {
+      "nom": "rendu : dépassement de la largeur, sans troncature",
+      "format": "DS-{year}-{n:4}",
+      "periode": "2027",
+      "n": 12345,
+      "attendu": "DS-2027-12345"
+    },
+    {
+      "nom": "rendu : année et mois",
+      "format": "F{year}{month}-{n:3}",
+      "periode": "2027-03",
+      "n": 42,
+      "attendu": "F202703-042"
+    },
+    {
+      "nom": "rendu : période unique, compteur sans largeur",
+      "format": "{n}",
+      "periode": "",
+      "n": 7,
+      "attendu": "7"
+    },
+    {
+      "nom": "rendu : texte littéral non ASCII",
+      "format": "Dossier n° {n} / {year}",
+      "periode": "2028",
+      "n": 3,
+      "attendu": "Dossier n° 3 / 2028"
+    },
+    {
+      "nom": "rendu : largeur maximale",
+      "format": "{n:12}",
+      "periode": "",
+      "n": 1,
+      "attendu": "000000000001"
+    }
+  ],
+  "relectures": [
+    {
+      "nom": "relecture : numéro rendu",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-0001",
+      "attendu": {
+        "periode": "2027",
+        "n": 1
+      }
+    },
+    {
+      "nom": "relecture : numéro au-delà de la largeur",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-12345",
+      "attendu": {
+        "periode": "2027",
+        "n": 12345
+      }
+    },
+    {
+      "nom": "relecture : trop peu de zéros ne suit pas le format",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-001",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : trop de zéros ne suit pas le format",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-00001",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : rang nul",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-0000",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : casse du texte littéral",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "ds-2027-0001",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : chiffres hors ASCII",
+      "format": "DS-{year}-{n:4}",
+      "valeur": "DS-2027-٠٠٠١",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : valeur qui n'est pas un texte",
+      "format": "{n}",
+      "valeur": 7,
+      "attendu": null
+    },
+    {
+      "nom": "relecture : valeur absente",
+      "format": "{n}",
+      "valeur": null,
+      "attendu": null
+    },
+    {
+      "nom": "relecture : année et mois",
+      "format": "F{year}{month}-{n:3}",
+      "valeur": "F202703-042",
+      "attendu": {
+        "periode": "2027-03",
+        "n": 42
+      }
+    },
+    {
+      "nom": "relecture : mois hors de 01 à 12",
+      "format": "F{year}{month}-{n:3}",
+      "valeur": "F202713-001",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : mois 00",
+      "format": "F{year}{month}-{n:3}",
+      "valeur": "F202700-001",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : période unique",
+      "format": "{n}",
+      "valeur": "7",
+      "attendu": {
+        "periode": "",
+        "n": 7
+      }
+    },
+    {
+      "nom": "relecture : zéro de tête sans largeur",
+      "format": "{n}",
+      "valeur": "07",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : point littéral, pas un joker",
+      "format": "R.{n}",
+      "valeur": "RX1",
+      "attendu": null
+    },
+    {
+      "nom": "relecture : point littéral",
+      "format": "R.{n}",
+      "valeur": "R.1",
+      "attendu": {
+        "periode": "",
+        "n": 1
+      }
+    },
+    {
+      "nom": "relecture : texte littéral non ASCII",
+      "format": "Dossier n° {n} / {year}",
+      "valeur": "Dossier n° 3 / 2028",
+      "attendu": {
+        "periode": "2028",
+        "n": 3
+      }
+    },
+    {
+      "nom": "relecture : rang à la borne commune (2^53 - 1)",
+      "format": "DS-{n}",
+      "valeur": "DS-9007199254740991",
+      "attendu": {
+        "periode": "",
+        "n": 9007199254740991
+      }
+    },
+    {
+      "nom": "relecture : rang au-delà de 2^53 - 1, refusé par les deux moteurs",
+      "format": "DS-{n}",
+      "valeur": "DS-9007199254740993",
+      "attendu": null
+    }
+  ],
+  "periodes": [
+    {
+      "nom": "période : instant de l'essai",
+      "format": "DS-{year}-{n:4}",
+      "instant": "2027-01-04T08:00:00Z",
+      "fuseau": "Africa/Dakar",
+      "attendu": "2027"
+    },
+    {
+      "nom": "période : veille du nouvel an en UTC, déjà l'an suivant à l'est",
+      "format": "DS-{year}-{n:4}",
+      "instant": "2027-12-31T11:30:00Z",
+      "fuseau": "Pacific/Auckland",
+      "attendu": "2028"
+    },
+    {
+      "nom": "période : nouvel an en UTC, encore l'an d'avant à l'ouest",
+      "format": "DS-{year}-{n:4}",
+      "instant": "2028-01-01T03:00:00Z",
+      "fuseau": "America/New_York",
+      "attendu": "2027"
+    },
+    {
+      "nom": "période : nouvel an en heure de Paris",
+      "format": "DS-{year}-{n:4}",
+      "instant": "2027-12-31T23:30:00Z",
+      "fuseau": "Europe/Paris",
+      "attendu": "2028"
+    },
+    {
+      "nom": "période : fin de mars en UTC, avril à Paris (heure d'été)",
+      "format": "F{year}{month}-{n:3}",
+      "instant": "2027-03-31T22:30:00Z",
+      "fuseau": "Europe/Paris",
+      "attendu": "2027-04"
+    },
+    {
+      "nom": "période : le même instant à Dakar",
+      "format": "F{year}{month}-{n:3}",
+      "instant": "2027-03-31T22:30:00Z",
+      "fuseau": "Africa/Dakar",
+      "attendu": "2027-03"
+    },
+    {
+      "nom": "période : unique",
+      "format": "{n}",
+      "instant": "2027-06-15T12:00:00Z",
+      "fuseau": "Europe/Paris",
+      "attendu": ""
+    }
+  ],
+  "compteurs": [
+    {
+      "nom": "compteur : une ligne chargée qui porte déjà un numéro avance le compteur",
+      "format": "DS-{year}-{n:4}",
+      "fuseau": "Africa/Dakar",
+      "charges": [
+        "DS-2027-0001"
+      ],
+      "attributions": [
+        {
+          "instant": "2027-01-04T08:00:00Z",
+          "attendu": "DS-2027-0002"
+        }
+      ]
+    },
+    {
+      "nom": "compteur : sans ligne chargée, deux attributions donnent n et n + 1",
+      "format": "DS-{year}-{n:4}",
+      "fuseau": "Africa/Dakar",
+      "charges": [],
+      "attributions": [
+        {
+          "instant": "2027-01-04T08:00:00Z",
+          "attendu": "DS-2027-0001"
+        },
+        {
+          "instant": "2027-01-04T08:00:00Z",
+          "attendu": "DS-2027-0002"
+        }
+      ]
+    },
+    {
+      "nom": "compteur : le plus grand rang par période ; une valeur qui ne suit pas le format n'avance rien",
+      "format": "DS-{year}-{n:4}",
+      "fuseau": "Africa/Dakar",
+      "charges": [
+        "DS-2027-0003",
+        "DS-2026-0040",
+        "DS-2027-0001",
+        "LIBRE-12",
+        null,
+        "DS-2027-003",
+        "DS-2027-99"
+      ],
+      "attributions": [
+        {
+          "instant": "2027-01-04T08:00:00Z",
+          "attendu": "DS-2027-0004"
+        },
+        {
+          "instant": "2026-06-01T08:00:00Z",
+          "attendu": "DS-2026-0041"
+        },
+        {
+          "instant": "2028-01-04T08:00:00Z",
+          "attendu": "DS-2028-0001"
+        }
+      ]
+    },
+    {
+      "nom": "compteur : un compteur par période, le passage de l'année repart à 1",
+      "format": "DS-{year}-{n:4}",
+      "fuseau": "Europe/Paris",
+      "charges": [],
+      "attributions": [
+        {
+          "instant": "2027-12-31T22:30:00Z",
+          "attendu": "DS-2027-0001"
+        },
+        {
+          "instant": "2027-12-31T23:30:00Z",
+          "attendu": "DS-2028-0001"
+        },
+        {
+          "instant": "2028-01-01T08:00:00Z",
+          "attendu": "DS-2028-0002"
+        }
+      ]
+    },
+    {
+      "nom": "compteur : mensuel, le passage du mois repart à 1",
+      "format": "F{year}{month}-{n:3}",
+      "fuseau": "Europe/Paris",
+      "charges": [
+        "F202703-041"
+      ],
+      "attributions": [
+        {
+          "instant": "2027-03-31T21:30:00Z",
+          "attendu": "F202703-042"
+        },
+        {
+          "instant": "2027-03-31T22:30:00Z",
+          "attendu": "F202704-001"
+        }
+      ]
+    },
+    {
+      "nom": "compteur : période unique, au-delà de la largeur",
+      "format": "{n:2}",
+      "fuseau": "Europe/Paris",
+      "charges": [
+        "99"
+      ],
+      "attributions": [
+        {
+          "instant": "2027-01-04T08:00:00Z",
+          "attendu": "100"
+        }
+      ]
+    }
+  ]
+}

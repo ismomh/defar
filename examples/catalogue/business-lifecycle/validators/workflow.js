@@ -94,6 +94,12 @@ export default function verifierWorkflow(workflow, ctx) {
       if (ctx.verifierProduction) ctx.verifierProduction(action.produce, [...chemin, 'produce'], { entity: workflow.entity });
       else ctx.erreur('type-non-supporte', [...chemin, 'produce'], 'cette version de defar ne sait pas produire de document (action produce)');
     }
+    // Référence séquentielle (2.5.0) : attribut de l'entité du workflow qui porte une propriété sequence.
+    // Le contrôle est fait par defar (verifierAttribution), qui connaît le domaine et la capacité « sequences ».
+    if (action.assign !== undefined) {
+      if (ctx.verifierAttribution) ctx.verifierAttribution(action.assign, [...chemin, 'assign'], { entity: workflow.entity });
+      else ctx.erreur('type-non-supporte', [...chemin, 'assign'], 'cette version de defar ne sait pas attribuer de référence séquentielle (action assign)');
+    }
   }
 
   function verifierApprobateur(approbateur, chemin) {

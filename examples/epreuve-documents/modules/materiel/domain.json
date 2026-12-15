@@ -27,7 +27,8 @@
       "key": "code",
       "attributes": {
         "code": { "label": "Code", "type": "text", "required": true, "unique": true, "maxLength": 20 },
-        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 120 }
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 120 },
+        "inventaire": { "label": "Numéro d'inventaire", "type": "text", "description": "Attribué à la création de l'équipement : aucune transition ne le cite.", "sequence": { "format": "EQ-{n:3}" } }
       }
     },
     "DemandeSortie": {
@@ -37,6 +38,7 @@
       "key": "reference",
       "attributes": {
         "reference": { "label": "Référence", "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "numero": { "label": "Numéro de sortie", "type": "text", "description": "Attribué à la première soumission, gardé après un refus et une nouvelle soumission.", "sequence": { "format": "DS-{year}-{n:4}" } },
         "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1, "default": 1 },
         "urgent": { "label": "Urgent", "type": "boolean", "default": false },
         "priorite": { "label": "Priorité", "type": "enum", "enum": "PrioriteSortie", "required": true, "default": "NORMALE" },

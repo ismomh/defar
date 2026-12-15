@@ -11,7 +11,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
-  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', structures: 'building', automatismes: 'clock',
+  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', structures: 'building', automatismes: 'clock',
   assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
 };
 
@@ -34,6 +34,7 @@ function modulesDuModele(index) {
       cycles: parFonctionnalite('cycles', (c) => ({ nom: c.nom, label: c.label, etats: c.etats })),
       automatismes: parFonctionnalite('automatismes', (a) => ({ nom: a.nom, type: a.type, label: a.label })),
       parametres: (m.parametres ?? []).map((p) => ({ nom: p.nom, label: p.label })),
+      documents: (m.documents ?? []).map((d) => ({ nom: d.nom, label: d.label })),
     };
   });
 }
@@ -46,12 +47,15 @@ function modulesDuModele(index) {
 function comptesModele(projet) {
   const modules = projet?.modules ?? [];
   const somme = (f) => modules.reduce((n, m) => n + f(m), 0);
+  // Documents : compté seulement quand le modèle en déclare (un projet sans document garde ses compteurs d'avant).
+  const documents = somme((m) => (m.documents ?? []).length);
   return {
     objets: somme((m) => (m.entites ?? []).length),
     cycles: somme((m) => (m.cycles ?? []).length),
     ecrans: somme((m) => (m.fonctionnalites ?? []).reduce((n, f) => n + (f.ecrans ?? 0), 0)),
     droits: (projet?.rolesApplicatifs ?? []).length || somme((m) => (m.roles ?? []).length),
     parametres: somme((m) => (m.parametres ?? []).length),
+    ...(documents ? { documents } : {}),
   };
 }
 
@@ -88,6 +92,9 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     // chantier 13). Structures : l'entrée n'apparaît que si le modèle en déclare (projet.vues.structures, calculé par le
     // serveur : capacité organization activée, ou un rôle conditionné ou porteur d'une portée).
     entree('parametres', 'Paramètres', '#/modele/parametres', String(k.parametres ?? 0)),
+    // Documents (docs/conception-documents.md, étape 7) : l'entrée n'apparaît que si le modèle en déclare, ou si la
+    // capacité documents est activée (projet.vues.documents).
+    ...(k.documents || projet?.vues?.documents ? [entree('documents', 'Documents', '#/modele/documents', String(k.documents ?? 0))] : []),
     ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
     // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
     // capacité activée en fournit le type (projet.vues.automatismes).

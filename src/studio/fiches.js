@@ -17,11 +17,12 @@ import { matriceDesRolesApplicatifs, vuesDroits } from './vues-droits.js';
 import { adresseDe } from './adresses.js';
 import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
+import { ficheDuDocument } from './fiche-document.js';
 import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication']);
@@ -66,6 +67,8 @@ function libelleSource(espace, L, s) {
     case 'abonnement': return lire(`modules/${s.module}/features/${s.fonctionnalite}/subscriptions.json`)?.subscriptions?.find((a) => a?.id === s.nom)?.label ?? s.nom;
     case 'scenario': return lire(`modules/${s.module}/features/${s.fonctionnalite}/scenarios.json`)?.scenarios?.find((x) => x?.id === s.nom)?.label ?? s.nom;
     case 'jeuEssai': return 'Jeu d\'essai';
+    case 'document': return lire(`modules/${s.module}/documents.json`)?.documents?.[s.nom]?.label ?? s.nom;
+    case 'approbation': return 'Approbation du rendu (signoffs.json)';
     case 'application': return 'Application';
     default: return s.nom ?? s.sorte;
   }
@@ -74,7 +77,7 @@ function libelleSource(espace, L, s) {
 /** Lignes de « Utilisé par », dans l'ordre des sortes, avec libellé et adresse. */
 function lignesUtilisePar(espace, index, element, options) {
   const L = libelles(lecteurEspace(espace));
-  const ORDRE = ['ecran', 'cycle', 'regle', 'role', 'roleApplicatif', 'entite', 'automatisme', 'abonnement', 'evenement', 'notification', 'parametre', 'fonctionnalite', 'module', 'application', 'exigence', 'hypothese', 'scenario', 'donnees', 'jeuEssai', 'provenance'];
+  const ORDRE = ['ecran', 'cycle', 'regle', 'role', 'roleApplicatif', 'entite', 'automatisme', 'abonnement', 'evenement', 'notification', 'parametre', 'document', 'fonctionnalite', 'module', 'application', 'exigence', 'hypothese', 'scenario', 'approbation', 'donnees', 'jeuEssai', 'provenance'];
   const rang = (s) => { const i = ORDRE.indexOf(s); return i < 0 ? ORDRE.length : i; };
   return index.pour(element, options)
     .map(({ source, causes, via, transitions }) => ({ ...source, label: libelleSource(espace, L, source), causes, ...(via ? { via: via.map((v) => ({ ...v, label: L.regle(v.module, v.nom) })) } : {}), ...(transitions ? { transitions } : {}) }))
@@ -216,6 +219,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Résumé du module dans la vue « Automatismes » (sans élément choisi) : la phrase de chaque traitement
         // planifié ou service externe, et les réactions aux événements des cycles de vie du module.
         ...automatismesDuModule(espace, module),
+        // Gabarits déposés dans le module (docs/conception-documents.md, étape 7) : la vue « Documents » en crée un
+        // document ; la clé n'est là que s'il y en a.
+        ...gabaritsDuModule(espace, module),
         utilisePar: utilisePar(),
       };
     }
@@ -426,6 +432,12 @@ function calculerFiche(espace, element, { index, modele = null }) {
         utilisePar: utilisePar(),
       };
     }
+    case 'document': {
+      // Fiche d'un document (docs/conception-documents.md, étape 7) : inventaire du gabarit, correspondance en
+      // phrases, rôles, productions, spécimens, approbation écrite ; l'aperçu et ses choix sont servis à part.
+      const label = typeof contenu.label === 'string' ? contenu.label : nom;
+      return { ...entete(label), ...ficheDuDocument(espace, module, nom, contenu), utilisePar: utilisePar() };
+    }
     case 'enumeration': {
       const longue = contenu && typeof contenu === 'object' && !Array.isArray(contenu);
       const valeurs = valeursDeLaListe(contenu);
@@ -441,6 +453,15 @@ function calculerFiche(espace, element, { index, modele = null }) {
     default:
       return introuvable(`sorte d'élément inconnue : ${sorte}`);
   }
+}
+
+/** Gabarits (ressources sous templates/) d'un module : { gabarits: [{ nom, chemin, cite }] }, ou rien. */
+function gabaritsDuModule(espace, module) {
+  const prefixe = `modules/${module}/templates/`;
+  const cites = new Set(Object.values(espace.fichiers.get(`modules/${module}/documents.json`)?.documents ?? {}).map((d) => d?.template));
+  const gabarits = [...(espace.ressources ?? new Map()).keys()].filter((c) => c.startsWith(prefixe)).sort()
+    .map((chemin) => { const nom = chemin.slice(`modules/${module}/`.length); return { nom, chemin, cite: cites.has(nom) }; });
+  return gabarits.length ? { gabarits } : {};
 }
 
 /** Automatismes d'un module en une phrase chacun, et ses réactions aux événements (vide : rien). */

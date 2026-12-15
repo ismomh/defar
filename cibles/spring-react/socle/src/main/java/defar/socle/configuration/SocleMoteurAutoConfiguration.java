@@ -50,6 +50,7 @@ import defar.socle.modele.Ressources;
 import defar.socle.moteur.Annuaire;
 import defar.socle.moteur.AnnuaireEnMemoire;
 import defar.socle.moteur.AnnuairePersistant;
+import defar.socle.moteur.CompteursAuDemarrage;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ReglagesAnnuaire;
 import defar.socle.processus.ConfigurationDesServices;
@@ -107,8 +108,9 @@ public class SocleMoteurAutoConfiguration {
         if (transportees != null) {
             moteur.reglerRessources(transportees);
         }
-        // Gabarits des documents : sans eux, l'application ne démarre pas.
+        // Gabarits des documents, logo et police du système de design : sans eux, l'application ne démarre pas.
         moteur.verifierGabarits();
+        moteur.verifierRessourcesDuTheme();
         return moteur;
     }
 
@@ -173,6 +175,18 @@ public class SocleMoteurAutoConfiguration {
     @Profile("!" + PROFIL_ESSAI)
     InstallationDesMinuteurs installationDesMinuteurs(Moteur moteur, ObjectProvider<VerificationAuDemarrage> verification) {
         return new InstallationDesMinuteurs(moteur, verification.getIfAvailable());
+    }
+
+    /**
+     * Hors essai : compteurs des références séquentielles portés au plus grand numéro déjà en base qui suit le format,
+     * au démarrage, après la vérification de la base (un attribut en service devenu numéroté ; docs/cibles/spring-react.md,
+     * « Références séquentielles »).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    CompteursAuDemarrage compteursAuDemarrage(JdbcTemplate jdbc, Modele modele, ObjectProvider<VerificationAuDemarrage> verification) {
+        return new CompteursAuDemarrage(jdbc, modele, verification.getIfAvailable());
     }
 
     /**

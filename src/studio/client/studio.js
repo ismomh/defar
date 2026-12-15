@@ -20,7 +20,9 @@ import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
 import { chargerApercuModele } from './vue-ecrans.js';
+import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { deplierElementRelecture } from './vue-relecture.js';
+import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
 
 document.addEventListener('click', (ev) => {
@@ -62,6 +64,8 @@ document.addEventListener('toggle', (ev) => {
   // Relecture d'un brouillon : un élément de la différence se dessine quand on le déplie.
   if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-groupe-element]')) deplierElementRelecture(ev.target);
   if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-menu-actions][open]')) placerMenu(ev.target);
+  // Aperçu : le panneau d'historique d'un enregistrement joue son scénario quand on le déplie.
+  if (ev.target instanceof HTMLDetailsElement && ev.target.matches('[data-historique-apercu]')) basculerHistorique(ev.target);
 }, true);
 // Menu d'actions : la liste s'ouvre vers la droite du bouton, ou vers sa gauche si elle sortirait de la colonne ou de
 // la fenêtre de ce côté (relecture de l'étape 9 du chantier 13, remarque 1).
@@ -141,6 +145,12 @@ document.addEventListener('change', (ev) => {
     if (id && id !== etat.personneChoisie) { etat.personneChoisie = id; dessiner(); }
     return;
   }
+  // Panneau d'historique de l'aperçu : un autre scénario.
+  const scenarioHistorique = ev.target.closest('wf-select[data-historique-scenario]');
+  if (scenarioHistorique) { choisirScenarioHistorique(scenarioHistorique, ev.target.selectedIndex); return; }
+  // Aperçu d'un document : scénario ou persona choisi (vue « Documents »).
+  const choixDocument = ev.target.closest('wf-select[data-document-choix]');
+  if (choixDocument) { choisirDansLApercu(choixDocument.dataset.documentChoix, ev.target.selectedIndex); return; }
   const personaModele = ev.target.closest('wf-select[data-persona-modele]');
   if (personaModele) {
     const choisi = etat.modeleApercu?.personas?.[ev.target.selectedIndex];
@@ -187,6 +197,8 @@ document.addEventListener('input', (ev) => {
   if (conv) etat.conv[conv.dataset.conv] = ev.target.value;
   const motif = ev.target.closest('[data-motif]');
   if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
+  const parDocument = ev.target.closest('wf-input[data-document-par]');
+  if (parDocument) retenirNom(ev.target.value);
   const cherchePersona = ev.target.closest('wf-input[data-cherche-persona]');
   if (cherchePersona) filtrerPersonas(cherchePersona, ev.target.value);
   const filtre = ev.target.closest('wf-input[data-filtre-colonne]');

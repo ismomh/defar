@@ -4,6 +4,7 @@
 import { appeler } from './api.js';
 import { amenerEnHaut, echapper, elementFil, fenetreInerte, pluriel } from './commun.js';
 import { contenuPerime } from './dessin.js';
+import { panneauHistorique, rouvrirHistoriques } from './historique-apercu.js';
 import { etat, personaDeLAdresse, route } from './etat.js';
 import {
   MODELES_ECRAN, blocUtilisePar, boutonProposer, cleFiche, colonneObjets, entiteDe, ficheDe, ficheIntrouvable, fonctionnalitesAvec, libelleEntite,
@@ -88,6 +89,7 @@ ${rendu ? `<section class="studio-apercu-ecran" data-apercu-ecran="${echapper(re
   ${legendeConditions(rendu.conditions)}
   ${masques ? `<p class="studio-petit" data-masques>${echapper(`${masques}.`)}</p>` : ''}
   ${rendu.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${persona?.label ?? a.persona}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche n'apparaît pas ici. Essayez un autre persona.`)}</p>` : ''}
+  ${panneauHistorique(rendu.historique, { ref: rendu.ref, persona: a.persona, qui: persona?.label ?? a.persona })}
 </section>` : nonMontre ? `<wf-alert variant="info" title="${echapper(`${persona?.label ?? a.persona} voit cet écran, mais il n'y a pas de page à lui montrer`)}" data-non-montre>${echapper(`${S.majuscule(nonMontre.raison)}.${nonMontre.autres.length ? ` ${S.phraseVoientAussi(nonMontre)}` : ''}`)}</wf-alert>${sansDonnees}` : `<wf-empty title="${echapper(`${persona?.label ?? a.persona} ne voit pas cet écran`)}" icon="shield">Ses rôles n'ouvrent pas la fonctionnalité de cet écran. Choisissez un autre persona.</wf-empty>`}
 <p class="studio-petit">Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés.</p>`;
 }
@@ -102,7 +104,11 @@ export async function chargerApercuModele() {
   // Persona de l'adresse (lien partagé, rechargement), s'il n'en a pas été choisi un autre depuis.
   etat.personaModele ??= personaDeLAdresse();
   const cle = JSON.stringify([cleFiche(el), etat.personaModele, etat.signatureProjet]);
-  if (cle === etat.modeleApercuCle && etat.modeleApercu) return;
+  if (cle === etat.modeleApercuCle && etat.modeleApercu) {
+    // Aperçu déjà calculé, redessiné avec la page (retour sur la fiche) : les panneaux d'historique dépliés le restent.
+    rouvrirHistoriques(document.querySelector('[data-modele-apercu]'));
+    return;
+  }
   etat.modeleApercuCle = cle;
   etat.modeleApercu = null;
   const attente = document.querySelector('[data-modele-apercu]');
@@ -115,7 +121,7 @@ export async function chargerApercuModele() {
   etat.modeleApercu = { ...a, pour: cleFiche(el) };
   if (a.persona) etat.personaModele = a.persona;
   const zone = document.querySelector('[data-modele-apercu]');
-  if (zone) { zone.innerHTML = zoneApercuModele(el, e); contenuPerime(); }
+  if (zone) { zone.innerHTML = zoneApercuModele(el, e); rouvrirHistoriques(zone); contenuPerime(); }
   if (etat.amenerEcran) {
     etat.amenerEcran = false;
     amenerEnHaut(document.querySelector('[data-titre-fiche]'));

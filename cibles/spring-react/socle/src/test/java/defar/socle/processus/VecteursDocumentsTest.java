@@ -224,6 +224,60 @@ class VecteursDocumentsTest {
         }
     }
 
+    /**
+     * Vecteurs de rendu (« rendus » de {@code documents.json}, décision 10) : le gabarit fictif rempli dans une police
+     * donnée ; un caractère sans glyphe ou une police dont la licence interdit l'embarquement font échouer le rendu avec
+     * le message de la référence, mot pour mot.
+     */
+    @SuppressWarnings("unchecked")
+    @TestFactory
+    Stream<DynamicTest> rendusDansUnePolice() {
+        Map<String, Object> rendus = (Map<String, Object>) lire("documents.json").get("rendus");
+        List<Map<String, Object>> vecteurs = (List<Map<String, Object>>) rendus.get("vecteurs");
+        assertTrue(vecteurs.size() >= 8, "vecteurs de rendu introuvables ou incomplets");
+        byte[] gabarit = octets((String) rendus.get("gabarit"));
+        byte[] image = octets("fichiers/image-fictive.png");
+        return vecteurs.stream().map(v -> DynamicTest.dynamicTest((String) v.get("nom"), () -> {
+            byte[] police = v.get("police") == null ? Pdf.octetsDeLaPoliceParDefaut() : octets((String) v.get("police"));
+            List<Pdf.Valeur> champs = new ArrayList<>();
+            for (Map<String, Object> c : (List<Map<String, Object>>) v.get("champs")) {
+                champs.add(new Pdf.Valeur((String) c.get("name"), (String) c.get("type"), c.get("valeur")));
+            }
+            Map<String, Object> attendu = (Map<String, Object>) v.get("attendu");
+            Pdf.Remplissage spec = new Pdf.Remplissage(gabarit, police, champs, Map.of("image", image), (String) v.get("mention"), "{}",
+                    "2027-01-15T10:00:00Z");
+            if (attendu.get("erreur") != null) {
+                Pdf.ErreurDeRendu e = org.junit.jupiter.api.Assertions.assertThrows(Pdf.ErreurDeRendu.class, () -> Pdf.remplir(spec));
+                assertEquals(attendu.get("erreur"), e.getMessage());
+                return;
+            }
+            Map<String, Pdf.ChampRempli> remplis = Pdf.champsRemplis(Pdf.remplir(spec));
+            for (Pdf.Valeur c : champs) {
+                if (c.type().equals("text")) {
+                    // PDFBox relit une fin de ligne CR ou CR LF comme elle a été écrite ; seul le texte compte ici.
+                    assertEquals(String.valueOf(c.valeur()).replace("\r\n", "\n").replace('\r', '\n'),
+                            String.valueOf(remplis.get(c.nom()).valeur()).replace("\r\n", "\n").replace('\r', '\n'), c.nom());
+                }
+            }
+        }));
+    }
+
+    /**
+     * La garde de licence de {@link Pdf#interditDEmbarquer} suit PDFBox : sans elle, PDFBox refuserait lui-même la police
+     * restreinte du vecteur (« This font does not permit embedding ») ; il charge la police réduite, sans restriction.
+     */
+    @Test
+    void pdfboxRefuseLaPoliceRestreinte() throws IOException {
+        try (PDDocument doc = new PDDocument()) {
+            IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                    () -> PDType0Font.load(doc, new java.io.ByteArrayInputStream(octets("fichiers/police-restreinte.ttf")), false));
+            assertTrue(e.getMessage().contains("does not permit embedding"), e.getMessage());
+            PDType0Font.load(doc, new java.io.ByteArrayInputStream(octets("fichiers/police-reduite.ttf")), false);
+        }
+        assertEquals(null, Pdf.interditDEmbarquer(octets("fichiers/police-reduite.ttf")));
+        assertTrue(Pdf.interditDEmbarquer(octets("fichiers/police-restreinte.ttf")).contains("Restricted License embedding"));
+    }
+
     /** Le gabarit des vecteurs, rempli par le socle, garde les valeurs jointes et ses champs en lecture seule. */
     @Test
     void remplissageDuGabaritFictif() throws IOException {

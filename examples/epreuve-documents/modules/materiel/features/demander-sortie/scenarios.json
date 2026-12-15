@@ -90,6 +90,239 @@
           }
         }
       ]
+    },
+    {
+      "id": "numero-a-la-soumission",
+      "label": "La demande reçoit son numéro de sortie à la soumission, pas à la saisie ; les numéros se suivent d'une demandeuse à l'autre",
+      "covers": [
+        "features.demander-sortie",
+        "roles.demandeur",
+        "entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Saisie : pas encore de numéro",
+          "as": "awa",
+          "create": "DemandeSortie",
+          "name": "premiere",
+          "with": {
+            "reference": "DS-2027-0101",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "numero": null
+            }
+          }
+        },
+        {
+          "label": "Soumission : premier numéro de l'année",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "premiere",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "label": "Mariama saisit et soumet d'un coup : le numéro suivant",
+          "as": "mariama",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "seconde",
+          "with": {
+            "reference": "DS-2027-0102",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "numero-garde-apres-un-refus",
+      "label": "Refusée, reprise et soumise à nouveau, la demande garde son numéro ; la demande suivante prend le numéro d'après, sans trou",
+      "covers": [
+        "features.demander-sortie",
+        "roles.demandeur",
+        "roles.chef",
+        "entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0103",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "sortie",
+          "with": {
+            "motifRefus": "Date à revoir (fictif)"
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "reprendre",
+          "on": "sortie"
+        },
+        {
+          "label": "Nouvelle soumission : le numéro est gardé",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "autre",
+          "with": {
+            "reference": "DS-2027-0104",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "numero-apres-une-demande-chargee",
+      "label": "Une demande déjà numérotée « DS-2027-0041 » dans les données : la soumission suivante prend « DS-2027-0042 »",
+      "covers": [
+        "features.demander-sortie",
+        "roles.demandeur",
+        "entities.DemandeSortie.attributes.numero"
+      ],
+      "given": [
+        {
+          "entity": "DemandeSortie",
+          "rows": [
+            {
+              "reference": "DS-2026-0900",
+              "numero": "DS-2027-0041",
+              "equipement": "VID-01",
+              "dateSortie": "2027-01-08",
+              "motif": "Demande reprise (fictive)",
+              "demandeur": "A005",
+              "statut": "REFUSEE",
+              "motifRefus": "Doublon (fictif)"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0105",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0042"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "numero-au-passage-de-l-annee",
+      "label": "La numérotation repart à 1 au premier jour de l'année dans le fuseau de l'application (Europe/Paris), pas en UTC",
+      "at": "2027-12-31T23:00",
+      "covers": [
+        "features.demander-sortie",
+        "roles.demandeur",
+        "entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Le 31 décembre à 23 h : numéro de 2027",
+          "as": "awa",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "decembre",
+          "with": {
+            "reference": "DS-2027-0106",
+            "equipement": "VID-01",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "wait": "PT1H30M"
+        },
+        {
+          "label": "Le 1er janvier à 0 h 30 à Paris (23 h 30 le 31 décembre en UTC) : premier numéro de 2028",
+          "as": "mariama",
+          "create": "DemandeSortie",
+          "transition": "soumettre",
+          "name": "janvier",
+          "with": {
+            "reference": "DS-2028-0001",
+            "equipement": "PER-02",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2028-0001"
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -112,9 +112,11 @@ export function resoudreProjet(projet) {
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
   const documents = {}; // rubrique documents de defar-modele/2 (docs/conception-documents.md, section 8)
-  // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits)
-  // ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du modèle (ressources/<empreinte>.<extension>).
+  // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits,
+  // logo et police du système de design) ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du
+  // modèle (ressources/<empreinte>.<extension>).
   const ressources = new Map();
+  modele.app.designSystem = systemeDeDesign(projet, app.designSystem ?? {}, ressources);
   const aImplementer = (partie) => modele.toImplement.push(sansVide(partie));
   const masques = new Set(); // éléments retirés par les personnalisations (« module:screens.id »…)
   for (const [nomModule, perso] of Object.entries(app.customizations ?? {})) {
@@ -153,6 +155,8 @@ export function resoudreProjet(projet) {
         const { type, label, description, help, required, readOnly, default: _d, computed, reference, enum: enumeration, ...options } = a;
         const membre = { kind: 'attribute', type, ...commun, ...options };
         if (a.unique) membre.unique = true;
+        // Référence séquentielle (docs/modele-resolu.md) : unique et en lecture seule d'office.
+        if (a.sequence) { membre.readOnly = true; membre.unique = true; }
         if (enumeration) membre.enum = qualifier(M, enumeration);
         if (computed) {
           if (computed.toImplement) {
@@ -498,6 +502,26 @@ export function resoudreProjet(projet) {
 }
 
 /**
+ * Système de design résolu (docs/conception-documents.md, section 7) : couleurs et thème recopiés ; le logo et la police,
+ * ressources du projet, deviennent { resource: <empreinte>, mediaType } et voyagent avec le modèle (jamais seulement
+ * avec le jeu d'essai). Une citation absente ne se résout pas (le projet n'est pas valide).
+ */
+function systemeDeDesign(projet, design, ressources) {
+  const sortie = {};
+  for (const [cle, valeur] of Object.entries(design)) {
+    if (cle !== 'logo' && cle !== 'font') {
+      sortie[cle] = valeur;
+      continue;
+    }
+    const r = projet.ressources?.get(valeur);
+    if (!r) throw new ErreurResolution(`${cle === 'logo' ? 'logo' : 'police'} du système de design introuvable : ${valeur}`);
+    ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type) });
+    sortie[cle] = { resource: r.empreinte, mediaType: r.type };
+  }
+  return sortie;
+}
+
+/**
  * Rubrique organization (docs/modele-resolu.md ; docs/conception-cloisonnement.md, section 8) : recopie du bloc
  * organization du module du catalogue qui le porte, entités qualifiées, ou null si aucun module n'en déclare.
  * Elle n'est émise que si organization/1 est requise (formatMinimal).
@@ -590,6 +614,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
     }
     if (a.set) return { set: { field: a.set.field, value: expression(M, a.set.value) } };
     if (a.produce) return { produce: { document: `${M}:${a.produce.document}`, attachTo: a.produce.attachTo } };
+    if (a.assign !== undefined) return { assign: a.assign };
     return { emit: `${M}:${a.emit}` };
   };
   return sansVide({

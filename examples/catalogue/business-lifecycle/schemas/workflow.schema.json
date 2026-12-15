@@ -131,6 +131,10 @@
           "required": ["document", "attachTo"],
           "additionalProperties": false
         },
+        "assign": {
+          "description": "Référence séquentielle (business-lifecycle 2.5.0 ; docs/conception-documents.md, décision 4) : attribue le prochain numéro à l'attribut de l'entité qui porte une propriété sequence, dans la transaction de la transition, à l'endroit de l'action (avant un produce qui la suit). Ne remplit qu'un attribut vide : un refus suivi d'une nouvelle soumission garde le numéro. Un attribut cité par une action assign n'est plus numéroté à la création. Demande la capacité « sequences ».",
+          "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName"
+        },
         "emit": {
           "description": "Événement publié (nom au passé, ex. ReservationValidee).",
           "type": "string",

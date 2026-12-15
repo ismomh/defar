@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de sortie",
+  "entity": "DemandeSortie",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["VALIDEE"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": ["BROUILLON", "A_CORRIGER"], "to": "SOUMISE", "onComplete": [{ "assign": "numero" }] },
+    { "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "onComplete": [{ "assign": "numeroDeBon" }, { "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }] },
+    { "id": "corriger", "label": "Corriger", "from": "SOUMISE", "to": "A_CORRIGER" }
+  ]
+}

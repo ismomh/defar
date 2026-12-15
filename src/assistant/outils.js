@@ -15,7 +15,9 @@ import { effetsDesLignes, empreinteEspace, empreintesEcrites, fichiersPerimes, l
 import { empreinteElement as empreinteDElement, empreintesFichiers } from '../empreintes.js';
 import { randomBytes } from 'node:crypto';
 import { cloreSaisiesEnCours, defaireOuRefaire, enregistrerSaisie, etapeDeSaisiesOuverte, libelleElement, lireJournal, pileDesSaisies, saisiesDepuis } from './saisies.js';
-import { jouerScenariosEspace } from './scenarios.js';
+import { jouerScenariosEspace, ressourcesMasquees } from './scenarios.js';
+import { extraireRessource, sorteDeRessource } from '../ressources.js';
+import { inventaireDe } from '../documents.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
@@ -51,11 +53,11 @@ const PARAMETRES = {
   ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
-  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
@@ -133,6 +135,31 @@ const PARAMETRES = {
   lierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément qui la réalise, « module:sorte.nom » (ex. conges:entities.DemandeConge, conges:rules.soldeSuffisant)'), scenario: texte('Ou scénario qui la vérifie, « module:identifiant »') },
   delierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
   ajouterHypothese: { identifiant: texte('Numéro de l\'hypothèse (ex. H4), libre parmi les exigences et hypothèses'), texte: texte('L\'hypothèse, en une phrase ; elle naît « à confirmer »'), origine: { type: 'string', enum: ['assistant', 'analyst'], description: 'Qui la prend : l\'assistant écrit toujours assistant' } },
+  // Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11).
+  nommerEtape: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
+  ajouterDocument: { module: texte('Module local'), document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: texte('Description'), entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
+  modifierDocument: { module: texte('Module local'), document: texte('Document'), changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
+  supprimerDocument: { module: texte('Module local'), document: texte('Document ; ses autorisations et son approbation partent avec lui') },
+  lierChampDeDocument: { module: texte('Module local'), document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, { transition: "id", show: by|at|signature }, { status: true } ou { verification: true }') },
+  delierChampDeDocument: { module: texte('Module local'), document: texte('Document'), champ: texte('Champ du gabarit') },
+  laisserChampVide: { module: texte('Module local'), document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
+  produireALaCloture: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
+  retirerProductionALaCloture: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: texte('Document') },
+  autoriserDocument: { module: texte('Module local'), role: texte('Rôle du module qui obtient le document à la demande'), document: texte('Document') },
+  retirerAutorisationDeDocument: { module: texte('Module local'), role: texte('Rôle'), document: texte('Document') },
+  reserverAuRendu: { module: texte('Module local'), entite: texte('Entité du registre des spécimens'), attribut: texte('Attribut image réservé au rendu (spécimen de signature)'), titulaire: texte('Relation vers le titulaire du spécimen') },
+  leverReserveAuRendu: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut image') },
+  definirReferenceSequentielle: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut texte numéroté par le moteur (ni clé, ni obligatoire, ni défaut, ni calcul, écrit par aucun rôle)'), format: texte('Format : texte littéral, {year}, {month} (avec {year}) et une fois {n} ou {n:k} (k chiffres, 1 à 12) ; ex. « DS-{year}-{n:4} ». Le compteur repart à 1 à chaque période (année, mois, ou jamais)') },
+  retirerReferenceSequentielle: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut numéroté, qu\'aucune transition n\'attribue plus') },
+  attribuerReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition dont la clôture attribue le numéro (s\'il est vide) ; sans attribution, il est attribué à la création'), attribut: texte('Attribut numéroté de l\'entité du cycle de vie') },
+  retirerAttributionDeReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), attribut: texte('Attribut numéroté') },
+  deposerGabarit: { module: texte('Module local'), depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous templates/') },
+  deposerLogo: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/') },
+  deposerPolice: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/polices/') },
+  deposerFichierDEssai: { module: texte('Module local'), depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous data/files/') },
+  retirerRessource: { chemin: texte('Emplacement de la ressource (ex. modules/materiel/templates/ancien.pdf), qu\'aucun élément ne cite plus') },
+  modifierSystemeDeDesign: { changements: objet('primaryColor, secondaryColor (#RRGGBB) ; null retire. logo: null retire le logo, font: null revient à la police par défaut (le fichier reste, à retirer par retirerRessource) ; un logo ou une police se déposent par deposerLogo, deposerPolice') },
+  approuverDocument: { document: texte('Document « module:nom »'), scenario: texte('Scénario « module:id », non tenu à l\'écart'), enregistrement: texte('Enregistrement nommé par le scénario (name d\'une étape create)'), persona: texte('Persona pour qui le rendu est fait'), valeurs: objet('Valeurs canoniques du rendu'), empreintes: objet('Empreintes du gabarit, de l\'élément document et de la police'), par: texte('Analyste qui approuve'), instant: texte('Instant ISO 8601') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -176,6 +203,17 @@ const OBLIGATOIRES = {
   modifierFonctionnalite: ['module', 'fonctionnalite', 'changements'], supprimerEcran: ['module', 'ecran'], supprimerRegle: ['module', 'regle'],
   modifierVersionCatalogue: ['dependance', 'version'],
   ajouterExigence: ['identifiant', 'texte'], modifierExigence: ['identifiant', 'changements'], lierExigence: ['identifiant'], delierExigence: ['identifiant'], ajouterHypothese: ['identifiant', 'texte'],
+  nommerEtape: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle', 'nom'],
+  ajouterDocument: ['module', 'document', 'label', 'entite', 'gabarit'], modifierDocument: ['module', 'document', 'changements'], supprimerDocument: ['module', 'document'],
+  lierChampDeDocument: ['module', 'document', 'champ', 'source'], delierChampDeDocument: ['module', 'document', 'champ'], laisserChampVide: ['module', 'document', 'champ'],
+  produireALaCloture: ['module', 'fonctionnalite', 'transition', 'document', 'attribut'], retirerProductionALaCloture: ['module', 'fonctionnalite', 'transition', 'document'],
+  autoriserDocument: ['module', 'role', 'document'], retirerAutorisationDeDocument: ['module', 'role', 'document'],
+  reserverAuRendu: ['module', 'entite', 'attribut', 'titulaire'], leverReserveAuRendu: ['module', 'entite', 'attribut'],
+  definirReferenceSequentielle: ['module', 'entite', 'attribut', 'format'], retirerReferenceSequentielle: ['module', 'entite', 'attribut'],
+  attribuerReference: ['module', 'fonctionnalite', 'transition', 'attribut'], retirerAttributionDeReference: ['module', 'fonctionnalite', 'transition', 'attribut'],
+  deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
+  modifierSystemeDeDesign: ['changements'],
+  approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
@@ -230,11 +268,12 @@ export function schemaOperations(table = null) {
   return { oneOf: [...SCHEMA_OPERATION.oneOf, ...deType] };
 }
 
-const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json']);
+const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
 const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese']);
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
+const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
 
 /** Fonctionnalité d'un module dont un fichier vérifie un prédicat (écran, règle, scénario), d'après l'espace. */
@@ -279,6 +318,16 @@ export function cibleDe(op, espace = null) {
     if (reste === 'domain.json' && seg[0] === 'enums' && seg[1]) return { module, enumeration: seg[1] };
     return { module, fichier: reste };
   }
+  // Documents (fichier documents.json du module), ressources (leur emplacement) et jetons (app.json).
+  if (OPERATIONS_DOCUMENTS_FICHIER.has(op.op)) return { module: op.module, fichier: 'documents.json' };
+  if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
+  if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign'].includes(op.op)) return { module: null, fichier: 'app.json' };
+  if (op.op === 'retirerRessource') {
+    const m = /^modules\/([^/]+)\//.exec(op.chemin ?? '');
+    return m ? { module: m[1], fichier: 'ressources' } : { module: null, fichier: 'app.json' };
+  }
+  // L'approbation d'un document : signoffs.json, hors de tout périmètre (l'analyste seul, depuis le studio).
+  if (op.op === 'approuverDocument') return { module: null, fichier: 'signoffs.json' };
   if (op.op === 'ajouterEvenement') return { module: op.module, fichier: 'events.json' };
   // Paramètres applicatifs : leur fichier ; un droit write touche aussi le rôle (toucher aux droits est un changement à part).
   if (['ajouterParametre', 'modifierParametre', 'supprimerParametre'].includes(op.op)) return { module: op.module, fichier: 'settings.json' };
@@ -297,6 +346,7 @@ export function cibleDe(op, espace = null) {
     else if (op.genre === 'membre') c.entite = op.entite;
     else if (op.genre === 'role') c.role = op.ancien;
     else if (op.genre === 'parametre') c.fichier = 'settings.json';
+    else if (op.genre === 'document') c.fichier = 'documents.json';
     else c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
@@ -337,7 +387,11 @@ export function dansPerimetre(op, perimetre, espace = null) {
 
 const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite',
   // Liste fermée de l'édition directe (section 8) : les retraits.
-  'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence']);
+  'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
+  // Documents et ressources (docs/conception-documents.md, section 11).
+  'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
+  // Références séquentielles (étape 8).
+  'retirerReferenceSequentielle', 'retirerAttributionDeReference']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
 const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
   // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
@@ -398,6 +452,31 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     introduites: avecLieux(bilan.introduites, lecteurEspace(bilan.espace)),
     corrigees: avecLieux(bilan.corrigees, lecteurEspace(espace)),
   };
+}
+
+/**
+ * Ressources du projet telles que l'assistant les lit (outil projet_fichiers ; docs/conception-documents.md, section 9) :
+ * chemin, sorte et extraction (format, taille, empreinte abrégée, dimensions d'une image, famille d'une police, lignes
+ * d'un CSV) et, pour un gabarit, l'inventaire de ses champs (nom, type, options) ; jamais les octets. Une ressource que
+ * seuls des scénarios tenus à l'écart citent est masquée, comme eux.
+ */
+export function ressourcesPourAssistant(espace) {
+  const masquees = ressourcesMasquees(espace);
+  return [...(espace.ressources ?? new Map())].filter(([rel]) => !masquees.has(rel)).sort(([a], [b]) => a.localeCompare(b)).map(([chemin, r]) => {
+    const { empreinte, mediaType: _m, ...x } = extraireRessource(r.octets);
+    const sorte = sorteDeRessource(chemin);
+    const entree = { chemin, sorte, ...x, empreinte: empreinte.slice(0, 12) };
+    if (sorte === 'gabarit' && x.format === 'pdf') {
+      try {
+        const inventaire = inventaireDe(r.octets, r.empreinte);
+        entree.pages = inventaire.pages;
+        entree.champs = inventaire.champs.map((c) => ({ nom: c.name, type: c.type, ...(c.options ? { options: c.options } : {}), ...(c.multiline ? { multiligne: true } : {}) }));
+      } catch {
+        entree.champs = null; // gabarit illisible : le validateur le signale (ressource-*)
+      }
+    }
+    return entree;
+  });
 }
 
 /**
@@ -681,6 +760,8 @@ export function operationDeSaisie(operation) {
   if (!operation || typeof operation !== 'object' || Array.isArray(operation) || typeof operation.op !== 'string') throw new ErreurEdition('saisie illisible : une opération { op, … } est attendue', { code: 'saisie-illisible' });
   if (OPERATIONS_GENERIQUES.has(operation.op)) throw new ErreurEdition(`une saisie n'envoie que des opérations typées, jamais « ${operation.op} »`, { code: 'operation-generique' });
   if (operation.op === 'confirmerHypothese' || operation.op === 'rejeterHypothese') throw new ErreurEdition('une décision sur une hypothèse se prend dans la page Besoin (elle garde sa règle) : ce n\'est pas une saisie', { code: 'decision-hypothese' });
+  // L'approbation d'un rendu se fait par « Approuver ce rendu » de la fiche du document, qui calcule le rendu.
+  if (operation.op === 'approuverDocument') throw new ErreurEdition('un rendu s\'approuve par « Approuver ce rendu » de la fiche du document : ce n\'est pas une saisie', { code: 'approbation-reservee' });
   const { pourquoi: _p, hypothese: _h, ...op } = operation;
   return op;
 }
@@ -728,6 +809,8 @@ export function operationDansElement(op, element, espace = null) {
     case 'role': return c.role === element.nom || regleCreee;
     case 'parametre': return (op.op === 'renommer' ? op.ancien : op.parametre) === element.nom;
     case 'regle': return c.regle === element.nom;
+    // Fiche d'un document : les opérations qui le désignent, et le dépôt d'un gabarit du module (remplacement).
+    case 'document': return op.document === element.nom || op.op === 'deposerGabarit' || (op.op === 'renommer' && op.genre === 'document' && op.ancien === element.nom);
     default: return false;
   }
 }
@@ -1199,6 +1282,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       return espace.fichiers.get(fichier);
     },
     fichiers: () => [...actualiser().fichiers.keys()],
+    /** Ressources du projet, décrites par leur extraction (jamais leurs octets), sans celles tenues à l'écart. */
+    ressources: () => ressourcesPourAssistant(actualiser()),
     /** Modules du catalogue : nom, libellé, version, exports, types d'éléments et fichiers. */
     catalogue: () => resumerCatalogue(espace.catalogue),
     /** Contenu d'un fichier JSON du catalogue (chemin relatif au dossier du catalogue). */

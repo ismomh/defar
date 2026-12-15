@@ -66,3 +66,9 @@ export function initiales(nom: string): string {
   if (mots.length === 0) return '?';
   return (mots.length === 1 ? mots[0]!.slice(0, 2) : `${mots[0]![0]}${mots[mots.length - 1]![0]}`).toUpperCase();
 }
+
+/** Chemin d'une ressource du thème (logo, police) : seulement celui que sert le serveur de l'application,
+ *  /api/meta/assets/<empreinte> ; toute autre valeur est ignorée. */
+export function ressourceDuTheme(chemin: unknown): string | null {
+  return typeof chemin === 'string' && /^\/api\/meta\/assets\/[0-9a-f]{64}$/.test(chemin) ? chemin : null;
+}

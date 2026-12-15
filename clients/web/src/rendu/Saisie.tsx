@@ -6,7 +6,7 @@ import { App, Button, Checkbox, DatePicker, Input, InputNumber, Radio, Select, S
 import { DeleteOutlined, PaperClipOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { estErreurApi } from '../api/client';
-import type { Fichier, Lien, Membre, Reference } from '../api/types';
+import type { Fichier, FichierRenduSeul, Lien, Membre, Reference } from '../api/types';
 import { useApplication, useSocle } from '../contexte';
 import { instantVersLocal, localVersInstant } from '../formats/dates';
 import { decimalesDeDevise, formaterTaille, formaterTailleMaximale, lireTailleMaximale, symboleDeDevise } from '../formats/nombres';
@@ -133,6 +133,9 @@ export function Saisie(p: ProprietesDeSaisie) {
       return <SelectLien {...communs} multiple cible={membre.target ?? ''} valeur={Array.isArray(valeur) ? valeur.filter(estLien) : []} onChange={onChange} invite={invite} videPermis />;
     case 'fichier':
     case 'image':
+      if (membre.renderOnly) {
+        return <DepotRenduSeul membre={membre} entite={p.entite} valeur={presentationDeFichier(valeur)} onChange={onChange} id={id} invalide={invalide} nomAccessible={nomAccessible} />;
+      }
       return <Depot membre={membre} entite={p.entite} valeur={estLien(valeur) ? (valeur as unknown as Fichier) : null} onChange={onChange} id={id} invalide={invalide} nomAccessible={nomAccessible} />;
     default:
       return <Input {...communs} value={texte} onChange={(e) => onChange(e.target.value)} placeholder={invite} maxLength={membre.maxLength} autoComplete="off" />;
@@ -250,6 +253,64 @@ function Depot({ membre, entite, valeur, onChange, id, invalide, nomAccessible }
         {valeur ? <Button icon={<DeleteOutlined />} onClick={() => onChange(null)}>Retirer</Button> : null}
         {consignes ? <span className="df-discret">{consignes}</span> : null}
       </Space>
+    </div>
+  );
+}
+
+/** Nom, taille et type d'un fichier servi (avec ou sans identifiant), ou null. */
+export function presentationDeFichier(v: unknown): FichierRenduSeul | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const { name, size, contentType } = v as Record<string, unknown>;
+  return typeof name === 'string' ? { name, size: typeof size === 'number' ? size : 0, contentType: typeof contentType === 'string' ? contentType : '' } : null;
+}
+
+/**
+ * Dépôt seul d'un spécimen de signature (décision 8 amendée, docs/conception-documents.md) : le fichier est envoyé
+ * (POST /api/files) et l'attribut reçoit l'objet rendu, mais rien ne le montre, ni aperçu ni lien de téléchargement,
+ * même entre le dépôt et l'enregistrement : seuls son nom et sa taille sont écrits. Pas de « Retirer » : on remplace.
+ */
+function DepotRenduSeul({ membre, entite, valeur, onChange, id, invalide, nomAccessible }: Omit<ProprietesDeDepot, 'valeur'> & { valeur: FichierRenduSeul | null }) {
+  const { api, region } = useSocle();
+  const { message } = App.useApp();
+  const [envoi, setEnvoi] = useState(false);
+  const limite = lireTailleMaximale(membre.maxSize);
+  const accepte = membre.accept?.length ? membre.accept.join(',') : 'image/*';
+  const deposer = async (fichier: File) => {
+    if (limite !== null && fichier.size > limite) {
+      message.error(`Le fichier dépasse la taille admise (${formaterTailleMaximale(membre.maxSize)})`);
+      return;
+    }
+    setEnvoi(true);
+    try {
+      onChange(await api.deposer(fichier, entite ? { entite, attribut: membre.name } : undefined));
+    } catch (e) {
+      message.error(estErreurApi(e) ? e.detail : "Le fichier n'a pas pu être envoyé");
+    } finally {
+      setEnvoi(false);
+    }
+  };
+  return (
+    <div className={`df-depot df-depot-seul${invalide ? ' df-depot-invalide' : ''}`}>
+      {valeur ? <FichierSansApercu fichier={valeur} langue={region.langue} /> : null}
+      <Space wrap>
+        <Upload accept={accepte} showUploadList={false} maxCount={1} beforeUpload={(f) => { void deposer(f); return false; }} id={id}>
+          <Button icon={<UploadOutlined />} loading={envoi} aria-label={nomAccessible ? `${valeur ? 'Remplacer' : 'Déposer'} : ${nomAccessible}` : undefined}>
+            {valeur ? 'Remplacer' : 'Déposer une image'}
+          </Button>
+        </Upload>
+        <span className="df-discret">Jamais affichée : seul le rendu d'un document la lit</span>
+      </Space>
+    </div>
+  );
+}
+
+/** Spécimen de signature : nom et taille seulement, sans aperçu ni téléchargement. */
+export function FichierSansApercu({ fichier, langue }: { fichier: FichierRenduSeul; langue: string }) {
+  return (
+    <div className="df-fichier df-fichier-seul">
+      <PaperClipOutlined aria-hidden />
+      <span className="df-fichier-nom">{fichier.name}</span>
+      {fichier.size ? <span className="df-discret">{formaterTaille(fichier.size, langue)}</span> : null}
     </div>
   );
 }

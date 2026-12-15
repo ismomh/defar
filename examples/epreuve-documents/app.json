@@ -2,16 +2,17 @@
   "$schema": "https://fabrique.local/schemas/app/v1.json",
   "name": "epreuve-documents",
   "label": "Sorties de matériel",
-  "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document.",
+  "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document. Le logo est un disque fictif, et la police du projet (DejaVu Serif, licence de src/pdf/polices/LICENCE-DejaVu.txt) sert au client comme au bon de sortie.",
   "version": "0.1.0",
   "target": { "generator": "spring-react" },
   "locale": { "language": "fr", "timezone": "Europe/Paris" },
+  "designSystem": { "primaryColor": "#7A3E12", "logo": "assets/logo.png", "font": "assets/polices/texte.ttf" },
   "activations": { "documents": true },
   "modules": {
     "local": ["materiel"],
     "catalog": [
       { "name": "rh-socle", "version": "^1.5" },
-      { "name": "business-lifecycle", "version": "^2.4" }
+      { "name": "business-lifecycle", "version": "^2.5" }
     ]
   },
   "customizations": {

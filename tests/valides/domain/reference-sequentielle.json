@@ -1,0 +1,13 @@
+{
+  "entities": {
+    "DemandeSortie": {
+      "label": { "singular": "Demande de sortie", "plural": "Demandes de sortie" },
+      "attributes": {
+        "motif": { "type": "text", "required": true },
+        "numero": { "label": "Numéro", "type": "text", "maxLength": 20, "sequence": { "format": "DS-{year}-{n:4}" } },
+        "numeroMensuel": { "type": "text", "sequence": { "format": "M{year}{month}-{n}" } },
+        "rang": { "type": "text", "sequence": { "format": "{n:6}" } }
+      }
+    }
+  }
+}

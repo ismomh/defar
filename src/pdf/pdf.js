@@ -9,7 +9,7 @@
 // documents.js) avant le rendu, et jointes au PDF sous le nom valeurs.json.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { CLES_ACTIONS, TYPES_D_ACTION } from '../ressources.js';
+import { CLES_ACTIONS, TYPES_D_ACTION, interditDEmbarquer, sousEnsembleInterdit } from '../ressources.js';
 
 let bibliotheques = null;
 async function charger() {
@@ -142,16 +142,50 @@ function aleaDeterministe(graine) {
   };
 }
 
+/** Fins de ligne : jamais dessinées (une ligne de plus dans un champ multiligne, une espace dans un champ d'une ligne). */
+const FINS_DE_LIGNE = new Set(['\r', '\n', '\u2028', '\u2029']);
+
+/** Un caractère tel qu'un message le cite : « ç », ou U+0009 pour un blanc ou un caractère invisible. */
+export const caractereCite = (c) => (/[\s\p{C}]/u.test(c) ? `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` : `« ${c} »`);
+
+/** Fonction qui dit si la police embarquée a un glyphe pour un point de code (table cmap, glyphe non nul). */
+function glyphes(police) {
+  const fk = police.embedder?.font;
+  if (typeof fk?.hasGlyphForCodePoint === 'function') return (cp) => fk.hasGlyphForCodePoint(cp);
+  const jeu = new Set(police.getCharacterSet());
+  return (cp) => jeu.has(cp);
+}
+
+/** Caractères de `texte` (hors fins de ligne) que la police ne dessine pas, sans doublon, dans l'ordre du texte. */
+const manquantsDans = (dessine, texte) => [...new Set([...texte])].filter((c) => !FINS_DE_LIGNE.has(c) && !dessine(c.codePointAt(0)));
+
+/**
+ * Lève l'erreur de rendu commune aux deux moteurs (PDFBox refuse un caractère sans glyphe, pdf-lib dessinerait .notdef
+ * sans rien dire) : « la police du document ne dessine pas « ç » (champ « reference ») ».
+ */
+function exigerGlyphes(dessine, texte, ou) {
+  const [manquant] = manquantsDans(dessine, texte);
+  if (manquant) throw new Error(`la police du document ne dessine pas ${caractereCite(manquant)} (${ou})`);
+}
+
+/** Police d'un document embarquée : refus si sa licence l'interdit ; entière si elle interdit le sous-ensemble. */
+async function embarquerLaPolice(doc, octets) {
+  const interdit = interditDEmbarquer(octets);
+  if (interdit) throw new Error(`la police du document ne peut pas être embarquée : ${interdit}`);
+  return doc.embedFont(copie(octets), { subset: !sousEnsembleInterdit(octets) });
+}
+
 /**
  * Remplit un gabarit. spec : { gabarit (octets), police (octets TrueType ou OpenType), champs: [{ name, type, valeur }],
  * images: { nom du champ → octets PNG ou JPEG }, mention (texte dessiné sur chaque page, ou null), valeurs (texte JSON
  * joint sous valeurs.json), instant (ISO, dates du document), graine (texte qui fixe l'aléa) }.
  * - text : valeur texte (vide si null) ; checkbox : coché si vrai ; radio, dropdown, list : option choisie (aucune si
  *   null) ; button : l'image de `images`, s'il y en a une ;
- * - l'apparence des champs est écrite dans la police reçue, embarquée en sous-ensemble, puis chaque champ est marqué
- *   en lecture seule ; le PDF n'est pas aplati (décision 17).
+ * - l'apparence des champs est écrite dans la police reçue, embarquée en sous-ensemble (entière si sa licence interdit
+ *   le sous-ensemble), puis chaque champ est marqué en lecture seule ; le PDF n'est pas aplati (décision 17).
  * Rend les octets du PDF. Lève une erreur si une valeur ne peut pas être écrite (option absente, longueur maximale
- * dépassée, image illisible) : le rendu échoue.
+ * dépassée, image illisible, caractère d'un texte, d'une option ou de la mention que la police ne dessine pas, police
+ * dont la licence interdit l'embarquement) : le rendu échoue, avec les mêmes messages que spring-react.
  */
 export async function remplir(spec) {
   const { L, fontkit } = await charger();
@@ -160,12 +194,21 @@ export async function remplir(spec) {
   try {
     const doc = await L.PDFDocument.load(copie(spec.gabarit), { updateMetadata: false });
     doc.registerFontkit(fontkit);
-    const police = await doc.embedFont(copie(spec.police), { subset: true });
+    const police = await embarquerLaPolice(doc, spec.police);
+    const dessine = glyphes(police);
     const form = doc.getForm();
     for (const { name, type, valeur } of spec.champs) {
       const champ = form.getField(name);
-      if (type === 'text') champ.setText(valeur === null || valeur === undefined ? '' : String(valeur));
+      const ou = `champ « ${name} »`;
+      if (type === 'text') {
+        const texte = valeur === null || valeur === undefined ? '' : String(valeur);
+        exigerGlyphes(dessine, texte, ou);
+        champ.setText(texte);
+      }
       else if (type === 'checkbox') { if (valeur === true) champ.check(); else champ.uncheck(); } else if (type === 'radio' || type === 'dropdown' || type === 'list') {
+        // Une liste montre toutes ses options, une liste déroulante l'option choisie : leurs textes sont dessinés.
+        if (type === 'list') for (const option of champ.getOptions()) exigerGlyphes(dessine, option, ou);
+        if (type === 'dropdown' && valeur !== null && valeur !== undefined) exigerGlyphes(dessine, String(valeur), ou);
         if (valeur === null || valeur === undefined) champ.clear();
         else if (!champ.getOptions().includes(String(valeur))) throw new Error(`le champ « ${name} » n'a pas d'option « ${valeur} »`);
         else champ.select(String(valeur));
@@ -182,6 +225,7 @@ export async function remplir(spec) {
     form.updateFieldAppearances(police);
     for (const champ of form.getFields()) champ.enableReadOnly();
     if (spec.mention) {
+      exigerGlyphes(dessine, spec.mention, `mention « ${spec.mention} »`);
       for (const page of doc.getPages()) {
         const { width } = page.getSize();
         const taille = 9;
@@ -201,6 +245,20 @@ export async function remplir(spec) {
   } finally {
     Math.random = hasard;
   }
+}
+
+/**
+ * Essai d'une police pour les documents (docs/conception-documents.md, décision 10) : elle est embarquée dans un
+ * document vide, comme au rendu. Rend { manquants } : les caractères de `texte` (hors fins de ligne) qu'elle ne dessine
+ * pas, blancs compris (une espace insécable manquante ferait échouer le rendu). Lève une erreur si la bibliothèque ne
+ * sait pas la lire.
+ */
+export async function essaiDePolice(octets, texte = '') {
+  const { L, fontkit } = await charger();
+  const doc = await L.PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const police = await doc.embedFont(copie(octets), { subset: true });
+  return { manquants: manquantsDans(glyphes(police), texte) };
 }
 
 /** Texte des valeurs canoniques jointes à un PDF (valeurs.json), ou null s'il n'en porte pas. */

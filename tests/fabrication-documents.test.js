@@ -4,10 +4,11 @@
 // sans la règle de la fiche, valeurs servies sans filtre ni mise en forme, ancien approbateur refusé, approbateur
 // d'un circuit clos qui ne lit plus) et doit faire échouer au moins un contrôle de la famille ; le moteur sain les
 // passe tous. La famille « documents » (étape 5) est vérifiée de même sur epreuve-documents, contre un oracle sain
-// (l'exécution de référence du même modèle) ; la famille « numerotation » viendra avec l'étape 8. La section
+// (l'exécution de référence du même modèle) ; la famille « numerotation » (étape 8) de même, sans oracle. La section
 // « Historique des actes » du bon et sa ligne fixe sur la conservation (section 10) sont vérifiées à la fin.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
@@ -319,6 +320,67 @@ describe('famille « documents »', () => {
   });
 });
 
+/** Joue la famille « numerotation » sur le moteur de référence d'epreuve-documents, altéré comme controlerDocuments. */
+async function controlerNumerotation({ alterer = () => {}, envelopper = (t) => t } = {}) {
+  const moteur = creerMoteur(epreuve.modele, { implementations: epreuve.implementations, essai: epreuve.essai, ressources: epreuve.ressources });
+  const reinitialiser = moteur.reinitialiser;
+  moteur.reinitialiser = function (...args) { const r = reinitialiser.apply(this, args); alterer(this); return r; };
+  moteur.reinitialiser();
+  const traiter = envelopper(creerApi(moteur).traiter, moteur);
+  return jouerControles({ modele: epreuve.modele, essai: epreuve.essai, transport: transportLocal({ traiter }), familles: ['numerotation'] });
+}
+
+describe('famille « numerotation »', () => {
+  test('est enregistrée et passe sur le moteur de référence sain (epreuve-documents)', async () => {
+    assert.ok(FAMILLES.numerotation);
+    const bilan = await controlerNumerotation();
+    assert.deepEqual(echecs(bilan), []);
+    const descriptions = bilan.controles.map((c) => c.description).join('\n');
+    for (const motif of [/vide à la création, le numéro n'est attribué que par la transition « soumettre »/, /une ligne chargée qui porte « DS-2027-0040 » avance le compteur/,
+      /deux attributions successives donnent n et n \+ 1/, /une validation à blanc ne consomme aucun numéro/,
+      /une nouvelle soumission \(« soumettre »\) garde le numéro/, /au passage de la période 2027 à 2028, le compteur repart \(« DS-2028-0001 »\)/,
+      // Numéro attribué à la création (aucune transition ne cite l'attribut ; relecture de l'étape 8).
+      /Equipement\.inventaire \(EQ-\{n:3\}\) : une ligne chargée qui porte « EQ-043 » avance le compteur ; l'attribution suivante rend « EQ-044 »/,
+      /Equipement\.inventaire \(EQ-\{n:3\}\) : deux attributions successives donnent n et n \+ 1 \(« EQ-045 »\)/,
+      /Equipement\.inventaire \(EQ-\{n:3\}\) : une validation à blanc ne consomme aucun numéro/]) {
+      assert.match(descriptions, motif);
+    }
+    assert.equal(bilan.total, 9);
+  });
+
+  test('mutant « numérotation à la création absente » : un attribut qu\'aucune transition ne cite reste vide', async () => {
+    const bilan = await controlerNumerotation({ alterer: (moteur) => { moteur.numerotesALaCreation = new Map(); } });
+    assert.ok(echoue(bilan, /Equipement\.inventaire \(EQ-\{n:3\}\) : une ligne chargée qui porte « EQ-043 »/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « compteur non avancé par le chargement » : les lignes chargées ne portent pas les compteurs', async () => {
+    const bilan = await controlerNumerotation({ alterer: (moteur) => { moteur.magasin.compteurs = new Map(); moteur.magasin.porterCompteur = () => {}; } });
+    assert.ok(echoue(bilan, /une ligne chargée qui porte « DS-2027-0040 » avance le compteur/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « numéro consommé par une validation à blanc » : le compteur avance hors du journal de la transaction', async () => {
+    const bilan = await controlerNumerotation({
+      alterer: (moteur) => {
+        const m = moteur.magasin;
+        m.avancerCompteur = (cle) => { const n = (m.compteurs.get(cle) ?? 0) + 1; m.compteurs.set(cle, n); return n; };
+      },
+    });
+    assert.ok(echoue(bilan, /une validation à blanc ne consomme aucun numéro/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « numéro réattribué à une nouvelle soumission » : la transition qui attribue efface d\'abord le numéro', async () => {
+    const bilan = await controlerNumerotation({
+      envelopper: (traiter, moteur) => (appel) => {
+        const t = /^\/api\/data\/materiel\/DemandeSortie\/([^/]+)\/transitions\/soumettre$/.exec(appel.methode === 'POST' ? appel.chemin : '');
+        const enr = t ? moteur.magasin.lire('materiel:DemandeSortie', t[1]) : null;
+        if (enr?.numero) enr.numero = null;
+        return traiter(appel);
+      },
+    });
+    assert.ok(echoue(bilan, /une nouvelle soumission \(« soumettre »\) garde le numéro/), echecs(bilan).join('\n'));
+  });
+});
+
 describe('bon de livraison : historique des actes', () => {
   test('ligne fixe sur la conservation dès qu\'une entité a un cycle de vie ; rien sans workflow', () => {
     const { section } = decrireHistorique({ modele: salles.modele });
@@ -336,5 +398,184 @@ describe('bon de livraison : historique des actes', () => {
     const bon = await fabriquer({ dossierProjet: join(racine, 'examples/gestion-salles'), catalogue: CATALOGUE, cible: 'reference', jusquA: 1 });
     assert.deepEqual(bon.historique.lignes, [LIGNE_CONSERVATION]);
     assert.match(bonEnMarkdown(bon), /## Historique des actes\n\nEntités dont les actes du cycle de vie sont consignés/);
+  });
+});
+
+// ---------------------------------------------------------------- famille « anonyme » : ressources du thème (étape 6)
+
+/** Joue la famille « anonyme » sur epreuve-documents ; envelopper(traiter, moteur) remplace le routeur. */
+async function controlerAnonyme(envelopper = (t) => t) {
+  const moteur = creerMoteur(epreuve.modele, { implementations: epreuve.implementations, essai: epreuve.essai, ressources: epreuve.ressources });
+  moteur.reinitialiser();
+  const traiter = envelopper(creerApi(moteur).traiter, moteur);
+  return jouerControles({ modele: epreuve.modele, essai: epreuve.essai, transport: transportLocal({ traiter }), familles: ['anonyme'] });
+}
+
+const RESSOURCE_DU_THEME = /^\/api\/meta\/assets\/([^/]+)$/;
+
+describe('famille « anonyme » : logo et police du système de design', () => {
+  test('passe sur le moteur sain : logo et police servis, gabarit, fichiers d\'essai et empreinte inconnue refusés', async () => {
+    const bilan = await controlerAnonyme();
+    assert.deepEqual(echecs(bilan), []);
+    const descriptions = bilan.controles.map((c) => c.description);
+    assert.ok(descriptions.some((d) => /sert le logo du système de design \(image\/png\)/.test(d)), descriptions.join('\n'));
+    assert.ok(descriptions.some((d) => /sert la police du système de design \(font\/ttf\)/.test(d)));
+    assert.ok(descriptions.some((d) => /ne sert pas le gabarit du document « Bon de sortie/.test(d)));
+    assert.equal(descriptions.filter((d) => /ne sert pas le fichier d'essai/.test(d)).length, 2);
+    assert.ok(descriptions.some((d) => /ne sert pas une empreinte inconnue \(404\)/.test(d)));
+  });
+
+  test('mutant : la route sert toute ressource transportée (gabarit, fichier d\'essai)', async () => {
+    const bilan = await controlerAnonyme((traiter, moteur) => (req) => {
+      const m = RESSOURCE_DU_THEME.exec(req.chemin);
+      const r = m && moteur.ressources.get(m[1]);
+      if (r) return { status: 200, corps: Buffer.from(r.octets ?? r).toString('base64'), type: r.mediaType ?? 'application/octet-stream' };
+      return traiter(req);
+    });
+    assert.ok(echoue(bilan, /ne sert pas le gabarit du document/), echecs(bilan).join('\n'));
+    assert.ok(echoue(bilan, /ne sert pas le fichier d'essai/), echecs(bilan).join('\n'));
+    assert.ok(!echoue(bilan, /sert (le logo|la police)/));
+  });
+
+  test('mutant : la route demande une authentification (401), ou sert la police sous un autre type', async () => {
+    const refuse = await controlerAnonyme((traiter) => (req) => (RESSOURCE_DU_THEME.test(req.chemin) && !req.identifiant
+      ? { status: 401, corps: { code: 'unauthenticated', detail: 'authentification requise' } } : traiter(req)));
+    assert.ok(echoue(refuse, /sert le logo du système de design/), echecs(refuse).join('\n'));
+    assert.ok(echoue(refuse, /sert la police du système de design/));
+    const malType = await controlerAnonyme((traiter) => (req) => {
+      const r = traiter(req);
+      return r.type === 'font/ttf' ? { ...r, type: 'application/octet-stream' } : r;
+    });
+    assert.deepEqual(echecs(malType).length, 1, echecs(malType).join('\n'));
+    assert.ok(echoue(malType, /sert la police du système de design/));
+  });
+});
+
+// ---------------------------------------------------------------- section « Documents » du bon (décision 9)
+
+describe('section « Documents » du bon et approbation du rendu', async () => {
+  const { ouvrirEspace, systemeDeFichiers } = await import('../src/espace.js');
+  const { appliquerOperations } = await import('../src/edition.js');
+  const { decrireDocuments, documentsEnMarkdown, LIGNES_SIGNATURE, HORS_CHAMP_DOCUMENTS } = await import('../src/fabrication/bon-documents.js');
+  const { rendreALaFinDuScenario, empreintesDuDocument, lecteurDEspace } = await import('../src/approbation.js');
+  const DOSSIER = join(racine, 'examples/epreuve-documents');
+  const REF = 'materiel:bon-de-sortie';
+  const demande = { document: REF, scenario: 'materiel:bon-produit-a-la-validation', enregistrement: 'sortie', persona: 'awa' };
+  const execution = async (espace) => {
+    const projet = await chargerProjet(espace.dossier, { catalogue: CATALOGUE, fs: systemeDeFichiers(espace) });
+    const { modele, essai, ressources } = resoudreProjet(projet);
+    const { implementations } = await chargerImplementations(projet, modele);
+    return { modele, essai, ressources, implementations };
+  };
+  const decrire = async (espace) => {
+    const x = await execution(espace);
+    return decrireDocuments({ modele: x.modele, lecteur: lecteurDEspace(espace), execution: x });
+  };
+  /** Approuve le rendu courant du scénario de l'approbation, comme le fait « Approuver ce rendu » du studio. */
+  const approuver = async (espace) => {
+    const rendu = await rendreALaFinDuScenario(await execution(espace), demande);
+    assert.equal(rendu.ok, true, rendu.raison);
+    return appliquerOperations(espace, [{ op: 'approuverDocument', ...demande, valeurs: rendu.valeurs, empreintes: empreintesDuDocument(lecteurDEspace(espace), REF), par: 'Analyste fictif', instant: '2026-12-15T10:00:00Z' }]).espace;
+  };
+  const generique = (espace, operations) => appliquerOperations(espace, operations).espace;
+  const ENUM = '/enums/PrioriteSortie/values/1/label';
+  const DOMAINE_M = 'modules/materiel/domain.json';
+
+  test('epreuve-documents : approuvé, rejoué, sans réserve ; lignes fixes et hors du champ', async () => {
+    const { section, reserves, horsChamp } = await decrire(ouvrirEspace(DOSSIER, { catalogue: CATALOGUE }));
+    assert.deepEqual(reserves, []);
+    assert.deepEqual(horsChamp, HORS_CHAMP_DOCUMENTS);
+    assert.deepEqual(section.lignes, LIGNES_SIGNATURE);
+    const [d] = section.documents;
+    assert.equal(d.approbation.etat, 'approuve');
+    assert.deepEqual(d.roles.map((r) => r.role), ['materiel:demandeur', 'materiel:chef', 'materiel:magasinier']);
+    assert.deepEqual(d.productions, [{ transition: 'valider', libelle: 'Valider', attribut: 'bonSigne' }]);
+    assert.deepEqual(d.signatures, ['signature_demandeur', 'visa_chef_signature', 'visa_magasin_signature']);
+    assert.deepEqual({ lies: d.gabarit.lies, vides: d.gabarit.vides }, { lies: 19, vides: 1 });
+    const md = documentsEnMarkdown(section).join('\n');
+    assert.match(md, /## Documents/);
+    assert.match(md, /approuvé, par Analyste fictif le 2026-12-15/);
+  });
+
+  test('sans approbation : réserve « non approuvé sur sa version courante »', async () => {
+    const espace = ouvrirEspace(DOSSIER, { catalogue: CATALOGUE });
+    espace.fichiers.delete('signoffs.json');
+    const { reserves, section } = await decrire(espace);
+    assert.equal(section.documents[0].approbation.etat, 'non-approuve');
+    assert.equal(reserves.length, 1);
+    assert.match(reserves[0], /« Bon de sortie de matériel » \(materiel:bon-de-sortie\) non approuvé sur sa version courante : aucune approbation/);
+  });
+
+  test('définition du document changée après l\'approbation : réserve « non approuvé sur sa version courante »', async () => {
+    const espace = generique(ouvrirEspace(DOSSIER, { catalogue: CATALOGUE }), [{ op: 'modifierDocument', module: 'materiel', document: 'bon-de-sortie', changements: { label: 'Bon de sortie' } }]);
+    const { reserves } = await decrire(espace);
+    assert.equal(reserves.length, 1);
+    assert.match(reserves[0], /non approuvé sur sa version courante : la définition du document .* a changé depuis l'approbation/);
+  });
+
+  test('gabarit remplacé après l\'approbation (mêmes champs) : réserve « le gabarit a changé »', async () => {
+    const { entreeDeRessource } = await import('../src/ressources.js');
+    const espace = ouvrirEspace(DOSSIER, { catalogue: CATALOGUE });
+    const chemin = 'modules/materiel/templates/bon-de-sortie.pdf';
+    // Une autre version du même gabarit : mêmes champs, un commentaire de plus en fin de fichier.
+    espace.ressources.set(chemin, entreeDeRessource(Buffer.concat([espace.ressources.get(chemin).octets, Buffer.from('\n% v2\n')])));
+    const { reserves, section } = await decrire(espace);
+    assert.equal(section.documents[0].approbation.etat, 'version-changee');
+    assert.equal(reserves.length, 1);
+    assert.match(reserves[0], /non approuvé sur sa version courante : le gabarit a changé depuis l'approbation/);
+  });
+
+  test('police du système de design changée après l\'approbation : réserve « la police a changé »', async () => {
+    const { entreeDeRessource } = await import('../src/ressources.js');
+    const espace = ouvrirEspace(DOSSIER, { catalogue: CATALOGUE });
+    espace.ressources.set('assets/polices/autre.ttf', entreeDeRessource(readFileSync(join(racine, 'tests/vecteurs/fichiers/police-reduite.ttf'))));
+    espace.fichiers.get('app.json').designSystem.font = 'assets/polices/autre.ttf';
+    const { reserves, section } = await decrire(espace);
+    assert.equal(section.documents[0].approbation.etat, 'version-changee');
+    assert.match(reserves[0], /non approuvé sur sa version courante : la police a changé depuis l'approbation/);
+  });
+
+  test('champ délié puis relié à la même source, blank réordonné : la définition est la même, l\'approbation tient', async () => {
+    // Le champ « motif » repasse en dernière position de fields : même contenu, autre ordre des clés.
+    let espace = generique(ouvrirEspace(DOSSIER, { catalogue: CATALOGUE }), [
+      { op: 'delierChampDeDocument', module: 'materiel', document: 'bon-de-sortie', champ: 'motif' },
+      { op: 'lierChampDeDocument', module: 'materiel', document: 'bon-de-sortie', champ: 'motif', source: { value: 'motif' } },
+    ]);
+    assert.equal(Object.keys(espace.fichiers.get('modules/materiel/documents.json').documents['bon-de-sortie'].fields).at(-1), 'motif');
+    let r = await decrire(espace);
+    assert.equal(r.section.documents[0].approbation.etat, 'approuve', r.reserves.join('\n'));
+    // blank à deux champs, puis dans l'autre ordre : même empreinte canonique.
+    const { empreinteCanonique } = await import('../src/approbation.js');
+    const def = { label: 'x', entity: 'E', template: 'templates/a.pdf', fields: { a: { value: 'a' } }, blank: ['c', 'b'] };
+    assert.equal(empreinteCanonique(def), empreinteCanonique({ blank: ['b', 'c'], fields: { a: { value: 'a' } }, template: 'templates/a.pdf', entity: 'E', label: 'x' }));
+    assert.notEqual(empreinteCanonique(def), empreinteCanonique({ ...def, label: 'y' }));
+    espace = generique(espace, [{ op: 'modifierDocument', module: 'materiel', document: 'bon-de-sortie', changements: { description: null } }]);
+    r = await decrire(espace);
+    assert.equal(r.section.documents[0].approbation.etat, 'version-changee', 'une description retirée est un changement');
+  });
+
+  test('libellé d\'énumération changé après l\'approbation : réserve « approuvé sur un autre rendu »', async () => {
+    // Le champ texte « motif » montre le libellé de l'énumération de la priorité (sans table de mise en forme) ; on
+    // l'approuve ainsi (le scénario de l'approbation ne constate pas ce champ).
+    let espace = generique(ouvrirEspace(DOSSIER, { catalogue: CATALOGUE }), [{ op: 'lierChampDeDocument', module: 'materiel', document: 'bon-de-sortie', champ: 'motif', source: { value: 'priorite' } }]);
+    espace = await approuver(espace);
+    assert.deepEqual((await decrire(espace)).reserves, []);
+    // Le libellé « Normale » devient « Ordinaire » : ni le gabarit, ni la définition du document, ni la police n'ont changé.
+    assert.equal(espace.fichiers.get(DOMAINE_M).enums.PrioriteSortie.values[1].label, 'Normale');
+    espace = generique(espace, [{ op: 'remplacer', fichier: DOMAINE_M, chemin: ENUM, valeur: 'Ordinaire' }]);
+    const { reserves, section } = await decrire(espace);
+    assert.equal(section.documents[0].approbation.etat, 'autre-rendu');
+    assert.deepEqual(section.documents[0].approbation.ecarts, ['motif']);
+    assert.equal(reserves.length, 1);
+    assert.match(reserves[0], /« Bon de sortie de matériel » \(materiel:bon-de-sortie\) approuvé sur un autre rendu : le champ « motif » ne montre plus la valeur approuvée/);
+  });
+
+  test('scénario de l\'approbation disparu : réserve « approuvé sur un autre rendu »', async () => {
+    const espace = ouvrirEspace(DOSSIER, { catalogue: CATALOGUE });
+    const signoffs = espace.fichiers.get('signoffs.json');
+    // Le validateur refuse un scénario inconnu ; le bon, lui, le dit en réserve s'il lit une approbation orpheline.
+    signoffs.documents[REF].scenario = 'materiel:scenario-retire';
+    const { reserves } = await decrire(espace);
+    assert.match(reserves[0], /approuvé sur un autre rendu : le scénario « materiel:scenario-retire » n'existe plus/);
   });
 });

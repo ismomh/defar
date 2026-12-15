@@ -45,7 +45,9 @@ export function capaciteDeLAnomalie(anomalie, etat, disponibles) {
 /** Anomalie de capacité : du noyau (CODES_CAPACITE), ou usage d'une capacité du catalogue non déclarée. */
 const deCapacite = (a, etat, disponibles) => CODES_CAPACITE.has(a.code) || capaciteDeLAnomalie(a, etat, disponibles) !== null;
 /** Refus d'application que lève une ligne privée de la ligne qui active sa capacité. */
-// capacite-non-activee : opération typée du cloisonnement (cloisonnerEntite, definirPortee, conditionnerRole) sans « organization ».
+// capacite-non-activee : opération typée du cloisonnement (cloisonnerEntite, definirPortee, conditionnerRole) sans « organization »,
+// des documents (ajouterDocument, autoriserDocument, produireALaCloture, reserverAuRendu…) sans « documents », ou de la
+// numérotation (definirReferenceSequentielle, attribuerReference) sans « sequences ».
 const REFUS_SANS_ACTIVATION = new Set(['module-du-type-non-declare', 'capacite-requise-non-active', 'capacite-non-activee']);
 
 const cleAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;

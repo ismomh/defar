@@ -30,7 +30,7 @@
 // (identifiant d'une transition du cycle de vie de la fonctionnalité de l'écran), ecran (identifiant d'un écran du
 // module) et fonctionnalite (nom d'une fonctionnalité du module), plus etape (« circuit.nom » d'une étape nommée,
 // docs/conception-documents.md, décision 3). Documents (docs/conception-documents.md, section 9) : document (nom
-// d'un document du module, ou « module:nom ») et cle-document (sa clé dans documents.json) ; membre-qualifie
+// d'un document du module, ou « module:nom ») et cle-document (sa clé dans documents.json, ou « module:nom » dans signoffs.json) ; membre-qualifie
 // (« Entité.membre » du module du fichier : registre des spécimens d'un document).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
@@ -206,6 +206,10 @@ export const REFERENCES_NOYAU = {
     ref('/data/*/entity', 'entite'),
     ref('/data/{j}/rows/*', 'valeurs', { entite: '@/data/{j}/entity' }),
   ],
+  // Approbations des documents (docs/conception-documents.md, décision 9) : la clé est « module:nom ».
+  signoffs: [
+    ref('/documents/*', 'cle-document'),
+  ],
   requirements: [
     ref('/requirements/*/realizedBy/*', 'element-qualifie'),
     ref('/assumptions/*/realizedBy/*', 'element-qualifie'),
@@ -220,6 +224,7 @@ export function sorteDeFichier(chemin) {
   if (chemin === 'app.json') return { sorte: 'app', module: null };
   if (chemin === 'trial.json') return { sorte: 'trial', module: null };
   if (chemin === 'requirements.json') return { sorte: 'requirements', module: null };
+  if (chemin === 'signoffs.json') return { sorte: 'signoffs', module: null };
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
@@ -778,9 +783,14 @@ export function renommerDansEspace(espace, cible) {
             // Document du module du fichier (« nom »), ou « module:nom » (scénario d'un autre module, signoffs.json).
             if (cible.genre === 'document' && typeof v === 'string' && estCible(resoudre(v, moduleFichier))) noter(fichier, c.chemin, v, nouvelleRef(v));
             break;
-          case 'cle-document':
-            if (cible.genre === 'document' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
+          case 'cle-document': {
+            // Clé de documents.json (« nom », module du fichier) ou de signoffs.json (« module:nom »).
+            if (cible.genre !== 'document' || typeof cle !== 'string') break;
+            const qualifiee = cle.includes(':');
+            const [moduleCle, nomCle] = qualifiee ? cle.split(':') : [moduleFichier, cle];
+            if (moduleCle === cible.module && nomCle === cible.ancien) noter(fichier, c.chemin, cle, qualifiee ? `${cible.module}:${cible.nouveau}` : cible.nouveau, true);
             break;
+          }
           case 'membre-qualifie': {
             // « Entité.membre » du module du fichier (registre des spécimens d'un document).
             if (typeof v !== 'string' || !v.includes('.')) break;

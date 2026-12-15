@@ -9,7 +9,7 @@ const seg = (v) => encodeURIComponent(String(v));
 const lireSeg = (v) => { try { return decodeURIComponent(v); } catch { return null; } };
 
 /** Vues du groupe « Modèle » où un module s'ouvre par `#/modele/<vue>/<module>` (résumé du module). */
-const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'parametres', 'regles']);
+const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'parametres', 'regles', 'documents']);
 
 /** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
 export const APPLICATION = '@application';
@@ -39,6 +39,8 @@ export function adresseDe(e) {
     case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;
     case 'roleApplicatif': return `#/modele/droits/${APPLICATION}/${seg(nom)}`;
     case 'parametre': return `#/modele/parametres/${seg(module)}/${seg(nom)}`;
+    // Document d'un enregistrement (docs/conception-documents.md, étape 7).
+    case 'document': return `#/modele/documents/${seg(module)}/${seg(nom)}`;
     case 'structure': return `#/modele/structures/${seg(nom)}`;
     case 'automatisme': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
     case 'fonctionnalite': return module ? `#/modele/regles/${seg(module)}/${seg(nom)}` : null;
@@ -73,6 +75,7 @@ export function elementDeLAdresse(adresse) {
     if (p.length === 2) return { sorte: 'role', module: p[0], nom: p[1] };
   }
   if (vue === 'parametres' && p.length === 2) return { sorte: 'parametre', module: p[0], nom: p[1] };
+  if (vue === 'documents' && p.length === 2) return { sorte: 'document', module: p[0], nom: p[1] };
   if (vue === 'structures' && p.length === 1) return { sorte: 'structure', nom: p[0] };
   if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'regles') {

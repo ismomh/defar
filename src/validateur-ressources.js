@@ -2,12 +2,13 @@
 // ressource-invalide, ressource-introuvable et ressource-orpheline du validateur, et citation d'un fichier d'essai
 // par une ligne d'un jeu de données ({ "resource": "data/files/<nom>" } pour un attribut file ou image).
 //
-// Les ressources sont lues par le chargeur (projet.ressources, src/ressources.js) ; à cette étape, seuls les jeux de
-// données les citent : un gabarit, un logo, une police ou un fichier d'import d'essai déposés sans être cités sont
-// donc signalés comme orphelins, jusqu'à ce que documents.json (gabarit), designSystem (logo, police) ou la reprise
-// (fichier d'import) les citent.
-import { FORMATS_DE_RESSOURCES, SORTES_DE_RESSOURCES, controlerRessource, sorteDeRessource, tailleLisible } from './ressources.js';
-import { inventaireDe } from './documents.js';
+// Les ressources sont lues par le chargeur (projet.ressources, src/ressources.js) et citées par documents.json
+// (gabarit), designSystem de app.json (logo, police ; verifierSystemeDeDesign) et les jeux de données (fichiers
+// d'essai) : une ressource qu'aucun ne cite est signalée comme orpheline (un fichier d'import d'essai l'est jusqu'à la
+// reprise, chantier 3).
+import { FORMATS_DE_RESSOURCES, SORTES_DE_RESSOURCES, controlerRessource, interditDEmbarquer, sorteDeRessource, tailleLisible } from './ressources.js';
+import { inventaireDe, CARACTERES_DU_FRANCAIS, MENTION_NON_DEFINITIF } from './documents.js';
+import { essayerUnePolice } from './pdf/pont.js';
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -86,6 +87,70 @@ export function verifierFichierDEssai(v, attribut, cle, valeur, fichier, chemin,
     v.erreur('valeur-invalide', fichier, cheminRessource, `« ${cle} » admet au plus ${attribut.maxSize} : « ${rel} » fait ${tailleLisible(ressource.taille)}`);
   }
 }
+
+/** Jetons du système de design qui citent une ressource du projet, avec leur sorte (docs/conception-documents.md, section 7). */
+const JETONS_RESSOURCES = { logo: 'logo', font: 'police' };
+
+/**
+ * designSystem de app.json (décision 10) : le logo et la police sont des ressources du projet. Une citation absente est
+ * ressource-introuvable ; une URL ou un emplacement d'une autre sorte sont refusés par le schéma. Dès que le projet
+ * déclare un document, la police doit pouvoir y être embarquée par les deux moteurs (police-non-embarquable, voir
+ * refusDeLaPolice) : contours CFF, licence qui interdit l'embarquement, police illisible, caractères du français
+ * absents. À appeler avant verifierRessources, qui en déduit les orphelins.
+ */
+export function verifierSystemeDeDesign(v) {
+  const design = v.projet.app?.designSystem;
+  if (!estObjet(design)) return;
+  for (const [jeton, sorte] of Object.entries(JETONS_RESSOURCES)) {
+    const rel = design[jeton];
+    if (typeof rel !== 'string') continue;
+    const chemin = `/designSystem/${jeton}`;
+    if (sorteDeRessource(rel) !== sorte) continue; // URL ou emplacement d'une autre sorte : refusé par le schéma (pattern)
+    citees(v).add(rel);
+    const r = v.projet.ressources?.get(rel);
+    if (!r) {
+      v.erreur('ressource-introuvable', 'app.json', chemin, `${jeton === 'logo' ? 'le logo' : 'la police'} « ${rel} » n'existe pas dans le projet`);
+      continue;
+    }
+    if (jeton === 'font' && !controlerRessource(rel, r.octets).length && projetAvecDocuments(v)) {
+      const refus = refusDeLaPolice(r);
+      if (refus) v.erreur('police-non-embarquable', 'app.json', chemin, `la police « ${rel} » ${refus.raison} : les documents du projet embarquent la police du système de design ; ${refus.conseil}`);
+    }
+  }
+}
+
+/** Un caractère tel qu'un message le cite : « ç », ou U+00A0 pour un blanc ou un caractère invisible. */
+const cite = (c) => (/[\s\p{C}]/u.test(c) ? `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` : `« ${c} »`);
+const CONSEIL_COMPLETE = 'déposer une police TrueType (.ttf) qui écrit tout le français';
+
+/**
+ * Pourquoi une police ne peut pas être embarquée dans les documents, ou null ({ raison, conseil }) : contours CFF
+ * (OpenType « OTTO »), que PDFBox n'embarque pas ; licence inscrite dans la police (fsType de la table OS/2) qui en
+ * interdit l'embarquement, comme PDFBox la lit ; police illisible par la bibliothèque PDF ; caractères du français
+ * (CARACTERES_DU_FRANCAIS, mention « Document non définitif » comprise) qu'elle ne dessine pas, que PDFBox refuserait
+ * d'écrire au rendu.
+ */
+function refusDeLaPolice(r) {
+  if (r.format === 'otf') return { raison: 'a des contours CFF (OpenType « OTTO »), qui ne s\'embarquent pas dans toutes les cibles', conseil: CONSEIL_COMPLETE };
+  const interdit = interditDEmbarquer(r.octets);
+  if (interdit) return { raison: `ne peut pas être embarquée : ${interdit}`, conseil: 'déposer une police dont la licence permet l\'embarquement' };
+  let manquants;
+  try {
+    ({ manquants } = essayerUnePolice(r.octets, CARACTERES_DU_FRANCAIS));
+  } catch (e) {
+    return { raison: `n'est pas lisible par la bibliothèque PDF (${e.message})`, conseil: CONSEIL_COMPLETE };
+  }
+  if (!manquants.length) return null;
+  const cites = manquants.slice(0, 12).map(cite).join(', ') + (manquants.length > 12 ? ` et ${manquants.length - 12} autre(s)` : '');
+  return {
+    raison: `ne dessine pas ${cites}, caractères du français qu'un document doit pouvoir écrire (lettres accentuées, ç, œ, æ, apostrophe ’, guillemets « », €, espaces insécables, et la mention « ${MENTION_NON_DEFINITIF} »)`,
+    conseil: CONSEIL_COMPLETE,
+  };
+}
+
+/** Vrai si un module local du projet déclare au moins un document (documents.json). */
+const projetAvecDocuments = (v) => [...(v.projet.modules?.values() ?? [])]
+  .some((m) => m.origine === 'local' && Object.keys(m.documents?.documents ?? {}).length > 0);
 
 /**
  * Après les modules : chaque ressource du projet est contrôlée à son emplacement (ressource-invalide, erreur), et

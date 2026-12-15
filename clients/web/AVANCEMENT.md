@@ -123,6 +123,24 @@ Points ouverts :
 - Vérifié : `npm run build` sans erreur ; Vitest **21 fichiers, 266 tests** (`ecrans/Historique.test.ts`, 4 : phrases, clôture nommée par son libellé, repli sur les étapes du même tour, valeurs) ; Playwright : parcours complet (les trois applications, client construit, serveur de référence), **159 parcours** (158 avant : le scénario `historique-d-une-validation` de gestion-salles).
 - Limite : le panneau n'est pas rejoué contre `spring-react` par Playwright (les parcours tournent sur le serveur de référence). Depuis l'étape 2 du chantier 18 (14 décembre 2026), le socle sert `…/_history` dans la forme de la référence (`api.HistoriqueTest`, OpenAPI égal), et la chaîne rejoue les constats `history` au rang 3.
 
+## Jetons du thème (chantier des documents, étape 6, 15 décembre 2026)
+
+Étape 6 de `docs/conception-documents.md` (décision 10, section 7 ; note « Étape 6 réalisée ») ; `docs/client-web.md`, « Thème ».
+
+- `SystemeDeDesign` (`api/types.ts`) gagne `secondaryColor` et `font` ; `logo` et `font` sont des chemins `/api/meta/assets/<empreinte>` servis par le serveur de l'application.
+- Logo dans la coquille, avant le nom de l'application (`Coquille.tsx`, `df-logo`, sur fond clair) ; police déclarée par `@font-face` (famille `df-police-du-theme`), appliquée au jeton `fontFamily` d'Ant Design et au `body` (`--df-police`, `styles.css`), pile système en repli. `ressourceDuTheme` (`outils.ts`) n'accepte que les chemins du serveur ; toute autre valeur est ignorée.
+- Vérifié : `npm run build` sans erreur ; Vitest **22 fichiers, 270 tests** (`App.test.ts` + 1 : chemins admis et refusés, famille et règle `@font-face`) ; Playwright, projet `epreuve-documents` : **2 parcours** (le nouveau : logo chargé dans la coquille, police chargée par `document.fonts`, appliquée au `body` et au menu).
+- Limite : `secondaryColor` et `theme` ne sont pas appliqués (le bon le dit). Le parcours n'est pas rejoué contre `spring-react` (même raison que l'historique) ; le socle sert la route et les chemins dans la forme de la référence (`api.JetonsDuThemeTest`).
+
+## Documents, étape 7 (15 décembre 2026)
+
+Étape 7 de `docs/conception-documents.md` (amendement de la décision 8 du 15 décembre 2026, retenu par délégation, à revoir par Ismaël ; note « Étape 7 réalisée ») ; `docs/client-web.md`.
+
+- Un attribut `renderOnly` lié par le seul `field` d'un formulaire du registre (écran `form` de l'entité du registre, même module) est rendu par `DepotRenduSeul` (`rendu/Saisie.tsx`, classe `df-depot-seul`) : choix du fichier et dépôt, sans aperçu, sans lien et sans lecture du fichier déposé (le spécimen n'est lu que par le rendu du document).
+- Vérifié : `rendu/Rendu.test.tsx` (le champ d'un attribut `renderOnly` est un dépôt seul, sans lien ni image) ; Playwright, projet `epreuve-documents` : `e2e/documents.spec.ts`, **3 parcours** (le nouveau : l'administrateur dépose un spécimen par le formulaire du registre et aucune requête `GET /api/files/<id>` n'est émise).
+- Limite : comme les jetons et l'historique, le parcours n'est pas rejoué contre `spring-react` ; le socle sert ce formulaire (`api.DocumentsALEssaiTest.leFormulaireDuRegistreSertLeChampDeDepotSeul`).
+- Relecture de l'étape 7 (15 décembre 2026) : aucun changement du client ; les remarques portaient sur l'outillage, le studio et la migration de `spring-react`.
+
 ## En cours
 
 - Rien.

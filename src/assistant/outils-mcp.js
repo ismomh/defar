@@ -90,9 +90,9 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
     },
     {
       name: 'projet_fichiers',
-      description: 'Liste des fichiers de métadonnées du projet (chemins relatifs).',
+      description: 'Fichiers du projet : « fichiers », les fichiers de métadonnées (chemins relatifs, à lire par projet_lire) ; « ressources », les fichiers non JSON (gabarits PDF sous templates/, logo et polices sous assets/, fichiers d\'essai sous data/files/), décrits par leur extraction, jamais par leurs octets : format, taille, dimensions d\'une image, famille d\'une police et, pour un gabarit, l\'inventaire de ses champs (nom, type, options), à relier aux sources d\'un document (lierChampDeDocument). Une ressource se dépose par l\'analyste seul ; vous pouvez citer celles qui sont là.',
       inputSchema: { type: 'object', properties: {} },
-      executer: () => session.fichiers(),
+      executer: () => ({ fichiers: session.fichiers(), ressources: session.ressources() }),
     },
     {
       name: 'projet_lire',

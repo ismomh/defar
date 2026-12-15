@@ -1,0 +1,8 @@
+{
+  "name": "achats",
+  "label": "Achats",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "activations": { "sequences": false },
+  "modules": { "local": ["achats"] }
+}

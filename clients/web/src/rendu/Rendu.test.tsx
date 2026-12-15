@@ -153,6 +153,33 @@ describe('ajouts de la plateforme', () => {
     expect(formulaire!.definir).toHaveBeenCalledWith('objet', 'Papier A3');
   });
 
+  it("dépose un spécimen de signature sans jamais le montrer : ni aperçu, ni téléchargement (décision 8 amendée)", () => {
+    const membres = META.entities['atelier:Commande']!.members;
+    membres.visa = { kind: 'attribute', type: 'image', name: 'visa', label: 'Visa', access: 'write', accept: ['image/png'], renderOnly: { holder: 'client' } };
+    try {
+      const visa = { name: 'visa.png', size: 2048, contentType: 'image/png' };
+      const { container, appels, unmount } = dessiner([{ field: { bind: 'visa' } }], { enregistrement: { ...COMMANDE, visa } });
+      const champ = container.querySelector('[data-champ="visa"]')!;
+      expect(champ.querySelector('.df-depot-seul')).not.toBeNull();
+      expect(champ.textContent).toContain('visa.png');
+      expect(champ.textContent).toContain('Jamais affichée');
+      expect(champ.querySelector('img')).toBeNull();
+      expect(within(champ as HTMLElement).queryByRole('button', { name: /visa\.png/ })).toBeNull();
+      expect(within(champ as HTMLElement).getByRole('button', { name: /Remplacer/ })).toBeTruthy();
+      expect(within(champ as HTMLElement).queryByRole('button', { name: /Retirer/ })).toBeNull();
+      expect(appels.filter((a) => a.includes('/api/files'))).toEqual([]);
+      unmount();
+      // En lecture (enregistrement figé), le nom et la taille seulement.
+      const lu = dessiner([{ field: { bind: 'visa' } }], { enregistrement: { ...COMMANDE, visa, _allowed: { update: false, delete: false, transitions: [] } } });
+      const enLecture = lu.container.querySelector('[data-champ="visa"]')!;
+      expect(enLecture.querySelector('.df-fichier-seul')?.textContent).toContain('visa.png');
+      expect(enLecture.querySelector('img, button')).toBeNull();
+      expect(lu.appels.filter((a) => a.includes('/api/files'))).toEqual([]);
+    } finally {
+      delete membres.visa;
+    }
+  });
+
   it("affiche en lecture ce qui ne se saisit pas : calculé, état, chemin, enregistrement figé", () => {
     const { container } = dessiner([{ field: { bind: 'total' } }, { field: { bind: 'statut' } }, { field: { bind: 'client.ville' } }, { field: { bind: 'livraison' } }, { field: { bind: 'note' } }], {
       enregistrement: { ...COMMANDE, _allowed: { update: false, delete: false, transitions: [] } },

@@ -2,8 +2,8 @@
 // admis à des emplacements fermés et rattachés au modèle par du JSON.
 //
 //   gabarit                  modules/<m>/templates/<nom>     PDF            5 Mio   cité par documents.json (étape 4)
-//   logo                     assets/<nom>                    PNG, JPEG      512 Kio cité par designSystem.logo (étape 6)
-//   police                   assets/polices/<nom>            TTF, OTF       2 Mio   cité par designSystem.font (étape 6)
+//   logo                     assets/<nom>                    PNG, JPEG      512 Kio cité par designSystem.logo
+//   police                   assets/polices/<nom>            TTF, OTF       2 Mio   cité par designSystem.font
 //   fichier d'essai          modules/<m>/data/files/<nom>    PNG, JPEG, PDF 1 Mio   cité par une ligne d'un jeu de données
 //   fichier d'import d'essai modules/<m>/imports/<nom>       CSV, xlsx      5 Mio   chantier 3
 //
@@ -363,6 +363,40 @@ function familleDePolice(o) {
   } catch { /* table illisible : pas de famille */ }
   return null;
 }
+
+/**
+ * Droits d'embarquement d'une police : le champ fsType de sa table OS/2 (décalage 8), ou null si elle n'a pas de table
+ * OS/2 lisible. Bits lus par le validateur (police-non-embarquable) et le rendu : 0x0002 « Restricted License
+ * embedding », 0x0100 « No subsetting », 0x0200 « Bitmap embedding only ».
+ */
+export function fsTypeDePolice(octets) {
+  const o = Buffer.isBuffer(octets) ? octets : Buffer.from(octets ?? []);
+  try {
+    const tables = o.readUInt16BE(4);
+    for (let t = 0; t < tables; t += 1) {
+      const e = 12 + 16 * t;
+      if (o.toString('latin1', e, e + 4) !== 'OS/2') continue;
+      const debut = o.readUInt32BE(e + 8);
+      return o.readUInt32BE(e + 12) >= 10 ? o.readUInt16BE(debut + 8) : null;
+    }
+  } catch { /* répertoire illisible : rien à lire */ }
+  return null;
+}
+
+/**
+ * Pourquoi la licence inscrite dans une police (fsType) en interdit l'embarquement dans un document, ou null : les
+ * bits que refuse aussi PDFBox (spring-react). Le bit « No subsetting » (0x0100) n'interdit pas l'embarquement : la
+ * police est alors embarquée entière (sousEnsembleInterdit).
+ */
+export function interditDEmbarquer(octets) {
+  const fsType = fsTypeDePolice(octets) ?? 0;
+  if (fsType & 0x0002) return 'sa licence, inscrite dans la police (fsType de la table OS/2), en interdit l\'embarquement (« Restricted License embedding »)';
+  if (fsType & 0x0200) return 'sa licence, inscrite dans la police (fsType de la table OS/2), n\'en permet que l\'embarquement en image (« Bitmap embedding only »)';
+  return null;
+}
+
+/** Vrai si la licence inscrite dans une police (fsType, bit 0x0100) interdit de l'embarquer en sous-ensemble. */
+export const sousEnsembleInterdit = (octets) => Boolean((fsTypeDePolice(octets) ?? 0) & 0x0100);
 
 /**
  * Extraction d'une ressource : { format, mediaType, taille, empreinte } plus, selon le format, les dimensions d'une

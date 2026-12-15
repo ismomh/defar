@@ -12,6 +12,9 @@ import { appliquerOperationDeType, elementDuModule, migrerElementsDuType, operat
 import { CAPACITES_DU_NOYAU, NOTIONS_DU_COEUR, capaciteActive, contrainteProposee } from './capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { respecte } from './versions.js';
+import { ErreurDepot, placerDepot } from './depots.js';
+import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
+import { analyserFormat } from './numerotation.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -363,6 +366,14 @@ function refuserActivationGenerique(espace, fichier, avant) {
 }
 
 /** Applique une opération générique en place puis la garde des capacités sur app.json. */
+/**
+ * Une approbation de document (signoffs.json) n'est écrite que par l'analyste, depuis le studio, par approuverDocument
+ * (décision 9) : les opérations génériques ne l'écrivent pas.
+ */
+function refuserApprobationGenerique(fichier) {
+  if (fichier === FICHIER_SIGNOFFS) echec('signoffs.json (approbations des documents) ne s\'écrit que par approuverDocument, depuis le studio', 'approbation-reservee');
+}
+
 function avecGardeDesCapacites(espace, fichier, appliquer) {
   const avant = fichier === 'app.json' ? structuredClone(espace.fichiers.get('app.json')) : undefined;
   appliquer();
@@ -669,6 +680,177 @@ function etapeDe(espace, { module, fonctionnalite, circuit, position, libelle })
   return { w, c, etape };
 }
 
+// ---------------------------------------------------------------- documents, ressources, jetons, approbation
+// (docs/conception-documents.md, section 11 et étape 7 de la section 12)
+
+const CAPACITE_DOCUMENTS = 'documents';
+
+/** Les opérations qui écrivent un document, une autorisation, une production ou un spécimen demandent « documents ». */
+function exigerDocuments(espace, quoi) {
+  if (capaciteActive(manifeste(espace), CAPACITE_DOCUMENTS)) return;
+  const label = CAPACITES_DU_NOYAU[CAPACITE_DOCUMENTS]?.label ?? CAPACITE_DOCUMENTS;
+  echec(`${quoi} demande la capacité ${nommerCapacite(label, CAPACITE_DOCUMENTS)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${CAPACITE_DOCUMENTS} »)`, 'capacite-non-activee');
+}
+
+const CAPACITE_SEQUENCES = 'sequences';
+/** Refus d'une opération de numérotation sans la capacité « sequences » (désactivée par activations). */
+function exigerSequences(espace, quoi) {
+  if (capaciteActive(manifeste(espace), CAPACITE_SEQUENCES)) return;
+  const label = CAPACITES_DU_NOYAU[CAPACITE_SEQUENCES]?.label ?? CAPACITE_SEQUENCES;
+  echec(`${quoi} demande la capacité ${nommerCapacite(label, CAPACITE_SEQUENCES)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${CAPACITE_SEQUENCES} »)`, 'capacite-non-activee');
+}
+
+/** Actions assign des workflows du module qui citent Entité.attribut : [« fonctionnalité / transition »]. */
+function attributionsDe(espace, module, nomEntite, attribut) {
+  return fichiersDesFonctionnalites(espace, module, /\.json$/)
+    .filter(([, , doc]) => doc?.type === 'workflow' && doc.entity === nomEntite)
+    .flatMap(([, fonctionnalite, doc]) => (doc.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a?.assign === attribut)).map((t) => `${fonctionnalite} / ${t.id}`));
+}
+
+const SCHEMA_DOCUMENTS = 'https://fabrique.local/schemas/documents/v1.json';
+const SCHEMA_SIGNOFFS = 'https://fabrique.local/schemas/signoffs/v1.json';
+const FICHIER_SIGNOFFS = 'signoffs.json';
+
+/** documents.json d'un module (créé à la demande) : [chemin, document]. */
+function documentsDuModule(espace, module, { creer = false } = {}) {
+  const chemin = fichierModule(espace, module, 'documents.json');
+  if (!espace.fichiers.has(chemin)) {
+    if (!creer) echec(`le module « ${module} » ne déclare aucun document (documents.json)`, 'document-inconnu');
+    espace.fichiers.set(chemin, { $schema: SCHEMA_DOCUMENTS, documents: {} });
+  }
+  return [chemin, espace.fichiers.get(chemin)];
+}
+
+function documentDe(espace, module, nom) {
+  const [chemin, doc] = documentsDuModule(espace, module);
+  const d = doc.documents?.[nom];
+  if (!d) echec(`le document « ${nom} » n'existe pas dans le module « ${module} » (${Object.keys(doc.documents ?? {}).join(', ') || 'aucun'})`, 'document-inconnu');
+  return { chemin, doc, d };
+}
+
+/** Gabarit cité par un document : « templates/<nom>.pdf », ressource du module déjà posée (deposerGabarit). */
+function verifierGabarit(espace, module, gabarit) {
+  if (typeof gabarit !== 'string' || !/^templates\/[^/\\:]+\.[pP][dD][fF]$/.test(gabarit)) {
+    echec('le gabarit se cite par « templates/<nom>.pdf », ressource du module (ex. templates/bon-de-sortie.pdf)', 'parametres-invalides');
+  }
+  if (!(espace.ressources ?? new Map()).has(`modules/${module}/${gabarit}`)) {
+    echec(`le gabarit « ${gabarit} » n'est pas dans le module « ${module} » : déposez-le d'abord (deposerGabarit)`, 'gabarit-introuvable');
+  }
+}
+
+/** Registre des spécimens « Entité.attribut » : un attribut image renderOnly du module. */
+function verifierRegistre(espace, module, specimens) {
+  if (typeof specimens !== 'string' || !/^[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/.test(specimens)) {
+    echec('le registre des spécimens se cite par « Entité.attribut » (ex. Specimen.image)', 'parametres-invalides');
+  }
+  const [nomEntite, attribut] = specimens.split('.');
+  const a = entite(espace, module, nomEntite).attributes?.[attribut];
+  if (!a) echec(`« ${nomEntite} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+  if (!a.renderOnly) echec(`« ${specimens} » n'est pas réservé au rendu : réservez-le d'abord (reserverAuRendu)`, 'attribut-incompatible');
+}
+
+/** Source d'un champ de document : une forme de la liste fermée (documents.schema.json, $defs/source). */
+function verifierSource(source) {
+  verifierObjet(source, 'la source', 'parametres-invalides');
+  const cles = Object.keys(source).sort().join(',');
+  const forme = {
+    value: () => typeof source.value === 'string' && /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(source.value),
+    'options,value': () => typeof source.value === 'string' && source.options && typeof source.options === 'object' && !Array.isArray(source.options)
+      && Object.keys(source.options).length > 0 && Object.values(source.options).every((x) => typeof x === 'string' && x),
+    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'at', 'outcome', 'signature'].includes(source.show),
+    'show,transition': () => typeof source.transition === 'string' && ['by', 'at', 'signature'].includes(source.show),
+    status: () => source.status === true,
+    verification: () => source.verification === true,
+  }[cles];
+  if (!forme || !forme()) {
+    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, '
+      + '{ transition: "id", show: by|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
+  }
+}
+
+function verifierNomDeChamp(champ) {
+  if (typeof champ !== 'string' || !champ || champ.length > 200) echec('le nom d\'un champ du gabarit est un texte non vide (tel que l\'inventaire le lit)', 'parametres-invalides');
+}
+
+/** Dossier du projet (où vivent les dépôts, .defar/depots/) : l'espace peut être la copie de travail du brouillon. */
+function dossierDuProjet(espace) {
+  if (espace.dossierProjet) return espace.dossierProjet;
+  if (typeof espace.dossier !== 'string') echec('l\'espace n\'a pas de dossier : un dépôt ne peut pas y être mis en place', 'depot-introuvable');
+  const m = /^(.*?)[\\/]\.defar[\\/]brouillon([\\/]|$)/.exec(espace.dossier);
+  return m ? m[1] : espace.dossier;
+}
+
+/** Met un dépôt en place (placerDepot) ; un refus du dépôt devient un refus de l'opération, même code. */
+function mettreEnPlace(espace, { depot, sorte, nom, module = null }) {
+  if (typeof depot !== 'string' || !/^[0-9a-f]{64}$/.test(depot)) echec('le dépôt se cite par son empreinte (depot), rendue par le dépôt du fichier', 'parametres-invalides');
+  if (typeof nom !== 'string' || !nom) echec('précisez le nom du fichier (nom)', 'parametres-invalides');
+  if (SORTES_RESSOURCES_PAR_MODULE.has(sorte)) fichierModule(espace, module, 'module.json');
+  const chemin = cheminDeLaSorte(sorte, nom, module);
+  if (!chemin) echec(`emplacement non admis pour un ${sorte} : « ${nom} » (nom de fichier visible, sans dossier)`, 'emplacement-non-admis');
+  try {
+    placerDepot(espace, { depot, chemin, dossierProjet: dossierDuProjet(espace) });
+  } catch (e) {
+    if (e instanceof ErreurDepot) echec(e.message, e.code);
+    throw e;
+  }
+  return chemin;
+}
+const SORTES_RESSOURCES_PAR_MODULE = new Set(['gabarit', 'fichier-d-essai', 'fichier-d-import']);
+
+/** Lieux qui citent une ressource : le système de design, un document (gabarit), une ligne de jeu de données. */
+function citationsDeRessource(espace, chemin) {
+  const lieux = [];
+  const ds = espace.fichiers.get('app.json')?.designSystem ?? {};
+  if (ds.logo === chemin) lieux.push('le système de design (logo)');
+  if (ds.font === chemin) lieux.push('le système de design (police)');
+  const cite = (valeur, rel) => {
+    if (Array.isArray(valeur)) return valeur.some((v) => cite(v, rel));
+    if (!valeur || typeof valeur !== 'object') return false;
+    if (typeof valeur.resource === 'string' && valeur.resource === rel) return true;
+    return Object.values(valeur).some((v) => cite(v, rel));
+  };
+  for (const [f, doc] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/(documents\.json|data\/[^/]+\.json)$/.exec(f);
+    if (m && m[2] === 'documents.json') {
+      for (const [nom, d] of Object.entries(doc.documents ?? {})) if (`modules/${m[1]}/${d.template}` === chemin) lieux.push(`le document « ${nom} »`);
+    } else if (m && cite(doc.rows, chemin.slice(`modules/${m[1]}/`.length))) lieux.push(`le jeu de données ${f}`);
+  }
+  if (cite(espace.fichiers.get('trial.json')?.data, chemin)) lieux.push('le jeu d\'essai (trial.json)');
+  return lieux;
+}
+
+/** Couleur d'un jeton : #RRGGBB. */
+const COULEUR = /^#[0-9A-Fa-f]{6}$/;
+
+/** Lieux qui citent un document (hors sa définition) : production, scénarios, besoin. */
+function usagesDuDocument(espace, module, nom) {
+  const lieux = [];
+  const qualifie = `${module}:${nom}`;
+  for (const [f, doc] of espace.fichiers) {
+    if (!f.startsWith(`modules/${module}/`) && !f.startsWith('modules/') && f !== 'requirements.json') continue;
+    const mod = /^modules\/([^/]+)\//.exec(f)?.[1];
+    const vise = (v) => typeof v === 'string' && (v === qualifie || (mod === module && v === nom));
+    if (doc?.type === 'workflow') {
+      for (const t of doc.transitions ?? []) for (const a of t.onComplete ?? []) if (vise(a?.produce?.document)) lieux.push(`la transition « ${t.id} » (production à la clôture)`);
+    }
+    if (/\/scenarios\.json$/.test(f)) {
+      for (const sc of doc.scenarios ?? []) if ((sc.steps ?? []).some((e) => vise(e?.expect?.document?.name))) lieux.push(`le scénario « ${sc.id} »`);
+    }
+  }
+  const besoin = espace.fichiers.get('requirements.json');
+  for (const x of [...(besoin?.requirements ?? []), ...(besoin?.assumptions ?? [])]) {
+    if ((x.realizedBy ?? []).includes(`${module}:documents.${nom}`)) lieux.push(`l'exigence ${x.id}`);
+  }
+  return lieux;
+}
+
+/** Étape de circuit désignée par sa position et son libellé (désignation gardée), dans un workflow de fonctionnalité. */
+function etapeNommable(espace, { module, fonctionnalite, circuit, position, libelle }) {
+  return etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -761,6 +943,12 @@ const OPERATIONS = {
       parametreDe(espace, module, ancien);
       verifierNomParametre(nouveau);
       if (parametresDuModule(espace, module).settings[nouveau]) echec(`le paramètre « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'document') {
+      // Document : sa clé, la rubrique documents des rôles, produce, signoffs.json, les constats des scénarios et le
+      // besoin suivent (REFERENCES_NOYAU) ; le gabarit est une ressource, qui ne se renomme pas.
+      documentDe(espace, module, ancien);
+      verifierNom(nouveau, 'document');
+      if (documentsDuModule(espace, module)[1].documents[nouveau]) echec(`le document « ${nouveau} » existe déjà dans le module « ${module} »`);
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
@@ -1717,6 +1905,285 @@ const OPERATIONS = {
     (besoin(espace, { creer: true }).assumptions ??= []).push({ id: identifiant, text: texte, origin: origine, status: 'toConfirm' });
   },
 
+  // ---- Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11)
+  nommerEtape(espace, { module, fonctionnalite, circuit, position, libelle, nom }) {
+    const { w, c, etape } = etapeNommable(espace, { module, fonctionnalite, circuit, position, libelle });
+    if (nom !== null && (typeof nom !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(nom))) {
+      echec('le nom d\'une étape est en minuscules, chiffres et tirets (ex. chef, visa-magasin) ; null le retire', 'parametres-invalides');
+    }
+    if ((etape.name ?? null) === nom) echec(nom === null ? 'l\'étape n\'a pas de nom' : `l'étape s'appelle déjà « ${nom} »`, 'parametres-invalides');
+    if (nom !== null && (c.steps ?? []).some((x, i) => i !== position && x.name === nom)) echec(`le circuit « ${c.label ?? circuit} » a déjà une étape « ${nom} »`, 'etape-en-double');
+    // Les étapes ne se renomment pas avant le chantier 8 (décision 20) : l'historique garde le nom écrit au moment de
+    // l'acte (step), et la source « step » d'un document le retrouve par égalité ; un nom changé perdrait les
+    // décisions déjà consignées. Seuls restent « nommer une étape sans nom » et « retirer un nom que rien ne cite ».
+    if (etape.name && nom !== null) {
+      echec(`l'étape s'appelle déjà « ${etape.name} » : les étapes ne se renomment pas avant le chantier 8 (l'historique garde le nom écrit au moment de chaque décision)`, 'etape-nommee');
+    }
+    if (etape.name) {
+      const cite = `${circuit}.${etape.name}`;
+      const documents = espace.fichiers.get(`modules/${module}/documents.json`)?.documents ?? {};
+      const citants = Object.entries(documents).filter(([, d]) => d.entity === w.entity && Object.values(d.fields ?? {}).some((x) => x.step === cite)).map(([n]) => n);
+      if (citants.length) echec(`l'étape « ${cite} » est citée par ${citants.map((n) => `le document « ${n} »`).join(', ')} : déliez d'abord ces champs (les étapes ne se renomment pas encore)`, 'etape-citee');
+    }
+    if (nom === null) delete etape.name;
+    else {
+      // name juste avant label, comme dans les fichiers écrits à la main.
+      const copie = { name: nom, ...Object.fromEntries(Object.entries(etape).filter(([k]) => k !== 'name')) };
+      for (const k of Object.keys(etape)) delete etape[k];
+      Object.assign(etape, copie);
+    }
+  },
+  ajouterDocument(espace, { module, document: nom, label, description, entite: nomEntite, gabarit, specimens }) {
+    exigerDocuments(espace, 'Un document');
+    if (typeof nom !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(nom)) echec(`le nom de document « ${nom} » doit être en minuscules, chiffres et tirets (ex. bon-de-sortie)`, 'parametres-invalides');
+    if (typeof label !== 'string' || !label.trim()) echec('le libellé d\'un document est un texte non vide', 'parametres-invalides');
+    entite(espace, module, nomEntite);
+    verifierGabarit(espace, module, gabarit);
+    if (specimens !== undefined) verifierRegistre(espace, module, specimens);
+    const [, doc] = documentsDuModule(espace, module, { creer: true });
+    if (doc.documents[nom]) echec(`le module « ${module} » a déjà un document « ${nom} »`, 'document-existant');
+    doc.documents[nom] = { label, ...(description ? { description } : {}), entity: nomEntite, template: gabarit, ...(specimens ? { specimens } : {}), fields: {} };
+  },
+  modifierDocument(espace, { module, document: nom, changements }) {
+    const { d } = documentDe(espace, module, nom);
+    verifierChangements(changements, ['label', 'description', 'template', 'specimens'], 'd\'un document', {
+      entity: 'un document ne change pas d\'entité : supprimez-le puis ajoutez-en un autre',
+      fields: 'un champ se lie par lierChampDeDocument et se délie par delierChampDeDocument',
+      blank: 'un champ se laisse vide par laisserChampVide',
+    });
+    if (changements.label === null || (changements.label !== undefined && (typeof changements.label !== 'string' || !changements.label.trim()))) echec('le libellé d\'un document est un texte non vide', 'parametres-invalides');
+    if (changements.template === null) echec('un document a toujours un gabarit : déposez-en un autre (deposerGabarit) puis citez-le', 'parametres-invalides');
+    if (changements.template !== undefined) verifierGabarit(espace, module, changements.template);
+    if (changements.specimens) { exigerDocuments(espace, 'Un registre de spécimens'); verifierRegistre(espace, module, changements.specimens); }
+    fusionner(d, structuredClone(changements));
+  },
+  supprimerDocument(espace, { module, document: nom }) {
+    const { chemin, doc } = documentDe(espace, module, nom);
+    const usages = usagesDuDocument(espace, module, nom);
+    if (usages.length) echec(`le document « ${nom} » est encore utilisé par ${usages.join(', ')} : retirez d'abord ces usages`, 'document-utilise');
+    delete doc.documents[nom];
+    if (!Object.keys(doc.documents).length) espace.fichiers.delete(chemin);
+    // Ce qui n'existe que pour lui part avec lui : les autorisations des rôles et son approbation.
+    const r = espace.fichiers.get(`modules/${module}/roles.json`);
+    for (const role of Object.values(r?.roles ?? {})) {
+      if (!Array.isArray(role.documents)) continue;
+      role.documents = role.documents.filter((x) => x !== nom);
+      if (!role.documents.length) delete role.documents;
+    }
+    const approbations = espace.fichiers.get(FICHIER_SIGNOFFS);
+    if (approbations?.documents?.[`${module}:${nom}`]) {
+      delete approbations.documents[`${module}:${nom}`];
+      if (!Object.keys(approbations.documents).length) espace.fichiers.delete(FICHIER_SIGNOFFS);
+    }
+  },
+  lierChampDeDocument(espace, { module, document: nom, champ, source }) {
+    exigerDocuments(espace, 'Un champ de document');
+    const { d } = documentDe(espace, module, nom);
+    verifierNomDeChamp(champ);
+    verifierSource(source);
+    (d.fields ??= {})[champ] = structuredClone(source);
+    if (Array.isArray(d.blank)) {
+      d.blank = d.blank.filter((x) => x !== champ);
+      if (!d.blank.length) delete d.blank;
+    }
+  },
+  delierChampDeDocument(espace, { module, document: nom, champ }) {
+    const { d } = documentDe(espace, module, nom);
+    verifierNomDeChamp(champ);
+    if (!Object.hasOwn(d.fields ?? {}, champ)) echec(`le champ « ${champ} » du document « ${nom} » n'est pas lié`, 'champ-non-lie');
+    delete d.fields[champ];
+  },
+  laisserChampVide(espace, { module, document: nom, champ }) {
+    // Écrit le document (blank) comme lierChampDeDocument : demande « documents » ; délier, un retrait, passe sans.
+    exigerDocuments(espace, 'Un champ de document');
+    const { d } = documentDe(espace, module, nom);
+    verifierNomDeChamp(champ);
+    if ((d.blank ?? []).includes(champ)) echec(`le champ « ${champ} » est déjà laissé vide`, 'deja-vide');
+    if (d.fields) delete d.fields[champ];
+    (d.blank ??= []).push(champ);
+  },
+  produireALaCloture(espace, { module, fonctionnalite, transition, document: nom, attribut }) {
+    exigerDocuments(espace, 'Produire un document');
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const t = transitionDe(w, transition, fonctionnalite);
+    const { d } = documentDe(espace, module, nom);
+    if (d.entity !== w.entity) echec(`le document « ${nom} » remplit « ${d.entity} », pas « ${w.entity} » (l'entité du cycle de vie)`, 'parametres-invalides');
+    const a = entite(espace, module, w.entity).attributes?.[attribut];
+    if (!a) echec(`« ${w.entity} » n'a pas d'attribut « ${attribut} » où joindre le document`, 'membre-inconnu');
+    if (a.type !== 'file') echec(`« ${w.entity}.${attribut} » n'est pas un attribut de type fichier : le document figé y est joint`, 'attribut-incompatible');
+    if ((t.onComplete ?? []).some((x) => x?.produce?.document === nom)) echec(`la transition « ${transition} » produit déjà « ${nom} »`, 'deja-produit');
+    (t.onComplete ??= []).push({ produce: { document: nom, attachTo: attribut } });
+  },
+  retirerProductionALaCloture(espace, { module, fonctionnalite, transition, document: nom }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const t = transitionDe(w, transition, fonctionnalite);
+    const i = (t.onComplete ?? []).findIndex((x) => x?.produce?.document === nom);
+    if (i < 0) echec(`la transition « ${transition} » ne produit pas « ${nom} »`, 'production-inconnue');
+    t.onComplete.splice(i, 1);
+    if (!t.onComplete.length) delete t.onComplete;
+  },
+  autoriserDocument(espace, { module, role, document: nom }) {
+    exigerDocuments(espace, 'Autoriser un document');
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    documentDe(espace, module, nom);
+    if ((r.documents ?? []).includes(nom)) echec(`le rôle « ${role} » obtient déjà « ${nom} »`, 'deja-autorise');
+    (r.documents ??= []).push(nom);
+  },
+  retirerAutorisationDeDocument(espace, { module, role, document: nom }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!(r.documents ?? []).includes(nom)) echec(`le rôle « ${role} » n'obtient pas « ${nom} »`, 'autorisation-inconnue');
+    r.documents = r.documents.filter((x) => x !== nom);
+    if (!r.documents.length) delete r.documents;
+  },
+  reserverAuRendu(espace, { module, entite: nomEntite, attribut, titulaire }) {
+    exigerDocuments(espace, 'Un spécimen de signature');
+    const e = entite(espace, module, nomEntite);
+    const a = e.attributes?.[attribut];
+    if (!a) echec(`« ${nomEntite} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+    if (a.type !== 'image') echec(`« ${nomEntite}.${attribut} » n'est pas une image : seul un attribut image devient un spécimen de signature`, 'attribut-incompatible');
+    if (a.renderOnly) echec(`« ${nomEntite}.${attribut} » est déjà réservé au rendu`, 'deja-reserve');
+    if (!Object.hasOwn(e.relations ?? {}, titulaire)) echec(`« ${nomEntite} » n'a pas de relation « ${titulaire} » vers le titulaire du spécimen`, 'membre-inconnu');
+    a.renderOnly = { holder: titulaire };
+  },
+  leverReserveAuRendu(espace, { module, entite: nomEntite, attribut }) {
+    const a = entite(espace, module, nomEntite).attributes?.[attribut];
+    if (!a) echec(`« ${nomEntite} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+    if (!a.renderOnly) echec(`« ${nomEntite}.${attribut} » n'est pas réservé au rendu`, 'reserve-inconnue');
+    const registre = `${nomEntite}.${attribut}`;
+    const citants = Object.entries(espace.fichiers.get(`modules/${module}/documents.json`)?.documents ?? {}).filter(([, d]) => d.specimens === registre).map(([n]) => n);
+    if (citants.length) echec(`« ${registre} » est le registre des spécimens de ${citants.map((n) => `« ${n} »`).join(', ')} : changez d'abord leur registre`, 'specimen-utilise');
+    delete a.renderOnly;
+  },
+  // Références séquentielles (docs/conception-documents.md, sections 5 et 11 ; étape 8).
+  definirReferenceSequentielle(espace, { module, entite: nomEntite, attribut, format }) {
+    exigerSequences(espace, 'Une référence séquentielle');
+    const e = entite(espace, module, nomEntite);
+    const a = e.attributes?.[attribut];
+    if (!a) echec(`« ${nomEntite} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+    if (a.type !== 'text') echec(`« ${nomEntite}.${attribut} » n'est pas un texte : une référence séquentielle est servie comme un texte`, 'attribut-incompatible');
+    const empeche = [
+      e.key === attribut && 'la clé métier de l\'entité',
+      a.required && 'obligatoire (retirez required)',
+      a.default !== undefined && 'doté d\'une valeur par défaut',
+      a.computed !== undefined && 'calculé',
+      // Le numéro attribué est validé comme toute valeur : un motif ou une longueur maximale le feraient refuser.
+      a.pattern !== undefined && 'contraint par un motif (retirez pattern : le moteur écrit la valeur au format)',
+      a.maxLength !== undefined && 'borné en longueur (retirez maxLength : le compteur n\'est jamais tronqué)',
+    ].filter(Boolean);
+    if (empeche.length) echec(`« ${nomEntite}.${attribut} » ne peut pas devenir une référence séquentielle : il est ${empeche.join(', ')}`, 'attribut-incompatible');
+    const ecrivains = Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).filter(([, r]) => r?.entities?.[nomEntite]?.attributes?.[attribut] === 'write').map(([n]) => n);
+    if (ecrivains.length) echec(`« ${nomEntite}.${attribut} » est écrit par ${ecrivains.map((n) => `« ${n} »`).join(', ')} : seul le moteur écrit un numéro ; accordez read d'abord`, 'attribut-incompatible');
+    // Transitions qui exigeraient ou écriraient l'attribut (requires, action set) : seul le moteur l'écrit.
+    const ecritures = fichiersDesFonctionnalites(espace, module, /\.json$/)
+      .filter(([, , doc]) => doc?.type === 'workflow' && doc.entity === nomEntite)
+      .flatMap(([, fonctionnalite, doc]) => (doc.transitions ?? []).flatMap((t) => [
+        (t.requires ?? []).includes(attribut) && `« ${fonctionnalite} / ${t.id} » l'exige (requires)`,
+        (t.onComplete ?? []).some((x) => x?.set?.field === attribut) && `« ${fonctionnalite} / ${t.id} » l'écrit (set)`,
+      ].filter(Boolean)));
+    if (ecritures.length) echec(`« ${nomEntite}.${attribut} » ne peut pas devenir une référence séquentielle : ${ecritures.join(', ')} ; seul le moteur écrit un numéro, retirez d'abord ces écritures`, 'attribut-incompatible');
+    const { probleme } = analyserFormat(format);
+    if (probleme) echec(`format « ${format} » : ${probleme} (exemple : « DS-{year}-{n:4} »)`, 'format-invalide');
+    if (a.sequence?.format === format) echec(`« ${nomEntite}.${attribut} » est déjà numéroté au format « ${format} »`, 'deja-defini');
+    a.sequence = { format };
+  },
+  retirerReferenceSequentielle(espace, { module, entite: nomEntite, attribut }) {
+    const a = entite(espace, module, nomEntite).attributes?.[attribut];
+    if (!a) echec(`« ${nomEntite} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+    if (!a.sequence) echec(`« ${nomEntite}.${attribut} » n'est pas une référence séquentielle`, 'reference-sequentielle-inconnue');
+    const lieux = attributionsDe(espace, module, nomEntite, attribut);
+    if (lieux.length) echec(`« ${nomEntite}.${attribut} » est attribué par ${lieux.map((l) => `« ${l} »`).join(', ')} : retirez d'abord l'attribution (retirerAttributionDeReference)`, 'reference-attribuee');
+    delete a.sequence;
+  },
+  attribuerReference(espace, { module, fonctionnalite, transition, attribut }) {
+    exigerSequences(espace, 'Attribuer une référence');
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const t = transitionDe(w, transition, fonctionnalite);
+    const a = entite(espace, module, w.entity).attributes?.[attribut];
+    if (!a) echec(`« ${w.entity} » n'a pas d'attribut « ${attribut} »`, 'membre-inconnu');
+    if (!a.sequence) echec(`« ${w.entity}.${attribut} » n'est pas une référence séquentielle : définissez-la d'abord (definirReferenceSequentielle)`, 'attribut-incompatible');
+    if ((t.onComplete ?? []).some((x) => x?.assign === attribut)) echec(`la transition « ${transition} » attribue déjà « ${attribut} »`, 'deja-attribue');
+    // En tête des actions : le numéro est posé avant un document produit ou un événement émis par la même transition.
+    (t.onComplete ??= []).unshift({ assign: attribut });
+  },
+  retirerAttributionDeReference(espace, { module, fonctionnalite, transition, attribut }) {
+    const [, w] = workflowDe(espace, module, fonctionnalite);
+    const t = transitionDe(w, transition, fonctionnalite);
+    const i = (t.onComplete ?? []).findIndex((x) => x?.assign === attribut);
+    if (i < 0) echec(`la transition « ${transition} » n'attribue pas « ${attribut} »`, 'attribution-inconnue');
+    t.onComplete.splice(i, 1);
+    if (!t.onComplete.length) delete t.onComplete;
+  },
+  deposerGabarit(espace, { module, depot, nom }) {
+    exigerDocuments(espace, 'Un gabarit');
+    mettreEnPlace(espace, { depot, sorte: 'gabarit', nom, module });
+  },
+  deposerLogo(espace, { depot, nom }) {
+    const chemin = mettreEnPlace(espace, { depot, sorte: 'logo', nom });
+    (manifeste(espace).designSystem ??= {}).logo = chemin;
+  },
+  deposerPolice(espace, { depot, nom }) {
+    const chemin = mettreEnPlace(espace, { depot, sorte: 'police', nom });
+    (manifeste(espace).designSystem ??= {}).font = chemin;
+  },
+  deposerFichierDEssai(espace, { module, depot, nom }) {
+    mettreEnPlace(espace, { depot, sorte: 'fichier-d-essai', nom, module });
+  },
+  retirerRessource(espace, { chemin }) {
+    if (typeof chemin !== 'string' || !sorteDeRessource(chemin)) echec(`« ${chemin} » n'est pas un emplacement de ressource`, 'emplacement-non-admis');
+    if (!(espace.ressources ?? new Map()).has(chemin)) echec(`la ressource « ${chemin} » n'existe pas`, 'ressource-inconnue');
+    const lieux = citationsDeRessource(espace, chemin);
+    if (lieux.length) echec(`la ressource « ${chemin} » est encore citée par ${lieux.join(', ')}`, 'ressource-citee');
+    espace.ressources.delete(chemin);
+  },
+  modifierSystemeDeDesign(espace, { changements }) {
+    // logo et font : null retire la seule citation (le fichier reste, signalé ressource-orpheline jusqu'à
+    // retirerRessource) ; une valeur se pose par deposerLogo ou deposerPolice, jamais ici.
+    const retraits = changements && typeof changements === 'object' && !Array.isArray(changements)
+      ? ['logo', 'font'].filter((k) => Object.hasOwn(changements, k) && changements[k] === null) : [];
+    verifierChangements(changements, ['primaryColor', 'secondaryColor', ...retraits], 'du système de design', {
+      logo: 'le logo se dépose par deposerLogo (null retire le logo)',
+      font: 'la police se dépose par deposerPolice (null revient à la police par défaut, DejaVu Sans)',
+      theme: 'le thème relève du chantier 16 (thème et design des cibles)',
+    });
+    for (const [cle, v] of Object.entries(changements)) {
+      if (retraits.includes(cle)) {
+        if (manifeste(espace).designSystem?.[cle] === undefined) echec(cle === 'logo' ? 'le thème n\'a pas de logo' : 'le thème n\'a pas de police déclarée', 'parametres-invalides');
+        continue;
+      }
+      if (v !== null && (typeof v !== 'string' || !COULEUR.test(v))) echec(`« ${cle} » est une couleur #RRGGBB (ex. #0B3D6E) ; null la retire`, 'parametres-invalides');
+    }
+    const app = manifeste(espace);
+    const ds = (app.designSystem ??= {});
+    fusionner(ds, structuredClone(changements));
+    if (!Object.keys(ds).length) delete app.designSystem;
+  },
+  approuverDocument(espace, { document: refDoc, scenario, enregistrement, persona, valeurs, empreintes, par, instant }) {
+    exigerDocuments(espace, 'Approuver un document');
+    if (typeof refDoc !== 'string' || !refDoc.includes(':')) echec('le document se cite par « module:nom »', 'parametres-invalides');
+    const [module, nom] = refDoc.split(':');
+    documentDe(espace, module, nom);
+    if (typeof scenario !== 'string' || !scenario.includes(':')) echec('le scénario se cite par « module:identifiant »', 'parametres-invalides');
+    const [moduleScenario, idScenario] = scenario.split(':');
+    const sc = fichiersDesFonctionnalites(espace, moduleScenario, /^scenarios\.json$/).flatMap(([, , doc]) => doc.scenarios ?? []).find((x) => x.id === idScenario);
+    if (!sc) echec(`le scénario « ${idScenario} » n'existe pas dans le module « ${moduleScenario} »`, 'scenario-inconnu');
+    if (sc.holdout) echec(`le scénario « ${scenario} » est tenu à l'écart : il ne sert pas à approuver un rendu`, 'scenario-tenu-a-l-ecart');
+    if (!(sc.steps ?? []).some((e) => e?.create && e.name === enregistrement)) echec(`le scénario « ${scenario} » ne nomme aucun enregistrement « ${enregistrement} » (name d'une étape create)`, 'parametres-invalides');
+    if (!espace.fichiers.get('trial.json')?.personas?.[persona]) echec(`le persona « ${persona} » n'existe pas`, 'parametres-invalides');
+    verifierObjet(valeurs, 'les valeurs canoniques', 'parametres-invalides');
+    verifierObjet(empreintes, 'les empreintes', 'parametres-invalides');
+    if (typeof par !== 'string' || !par.trim()) echec('l\'approbation porte le nom de l\'analyste qui approuve (par)', 'parametres-invalides');
+    if (typeof instant !== 'string' || Number.isNaN(Date.parse(instant))) echec('l\'approbation porte son instant (ISO 8601)', 'parametres-invalides');
+    if (!espace.fichiers.has(FICHIER_SIGNOFFS)) espace.fichiers.set(FICHIER_SIGNOFFS, { $schema: SCHEMA_SIGNOFFS, documents: {} });
+    const doc = espace.fichiers.get(FICHIER_SIGNOFFS);
+    (doc.documents ??= {})[refDoc] = {
+      scenario, record: enregistrement, persona,
+      template: empreintes.template, element: empreintes.element, font: empreintes.font ?? null,
+      values: structuredClone(valeurs), by: par.trim(), at: instant,
+    };
+  },
+
   // ---- Migration des éléments d'un type vers sa version courante (section 15) : tracée, comme un renommage.
   migrerElements(espace, { module, type }) {
     return migrerElementsDuType(espace, tableDesTypes(espace.catalogue), { module, type });
@@ -1727,6 +2194,7 @@ const OPERATIONS = {
   // de docs/conception-primitives.md) ; ni activations d'app.json, ni un module du catalogue porteur d'un bloc
   // activation dans modules.catalog : activerCapacite et desactiverCapacite (docs/conception-capacites.md, section 9).
   ajouter(espace, { fichier, chemin, valeur }) {
+    refuserApprobationGenerique(fichier);
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -1739,6 +2207,7 @@ const OPERATIONS = {
     });
   },
   remplacer(espace, { fichier, chemin, valeur }) {
+    refuserApprobationGenerique(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -1747,6 +2216,7 @@ const OPERATIONS = {
     });
   },
   supprimer(espace, { fichier, chemin }) {
+    refuserApprobationGenerique(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     avecGardeDesCapacites(espace, fichier, () => {
       if (chemin === '') espace.fichiers.delete(fichier);

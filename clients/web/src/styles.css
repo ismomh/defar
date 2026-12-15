@@ -10,7 +10,7 @@
 
 * { box-sizing: border-box; }
 html, body, #racine { height: 100%; margin: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--df-fond); color: #1c2530; }
+body { font-family: var(--df-police, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif); background: var(--df-fond); color: #1c2530; }
 .df-racine, .df-application { min-height: 100%; display: flex; flex-direction: column; }
 .df-application { min-height: 100vh; }
 .df-coquille { flex: 1; min-height: 0; }
@@ -33,7 +33,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helv
 
 /* ---------- barre du haut */
 .df-entete { display: flex; align-items: center; gap: 8px; color: #fff; position: sticky; top: 0; z-index: 100; }
-.df-marque { color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.df-marque { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.df-marque-nom { overflow: hidden; text-overflow: ellipsis; }
+/* Logo du thème : posé sur un fond clair, pour qu'un logo sombre reste lisible sur la couleur de l'en-tête. */
+.df-logo { flex: none; height: 32px; max-width: 120px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
 .df-marque:hover, .df-marque:focus { color: #fff; }
 .df-entete-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .df-entete .ant-btn.df-entete-bouton, .df-entete .ant-btn.df-bascule { color: #fff; }

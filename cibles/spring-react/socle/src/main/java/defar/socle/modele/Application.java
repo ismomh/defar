@@ -13,7 +13,7 @@ import java.util.Map;
  * @param langue       langue des libellés et des messages
  * @param fuseau       fuseau de l'application : celui de « today » et des dates-heures sans décalage
  * @param devise       devise des montants, ou {@code null}
- * @param designSystem réglages d'apparence, servis tels quels à l'interface
+ * @param designSystem réglages d'apparence, servis à l'interface ; logo et police y sont des ressources {@code { resource, mediaType }}, servies sous {@code /api/meta/assets/<empreinte>}
  * @param cible        rubrique {@code target} du manifeste, telle quelle
  * @param fournisseurIdentite nom du fournisseur d'identité, ou {@code null}
  * @param utilisateurs entité des utilisateurs, ou {@code null} si l'application n'en déclare pas

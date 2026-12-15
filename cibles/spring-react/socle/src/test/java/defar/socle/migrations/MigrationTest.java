@@ -168,7 +168,7 @@ class MigrationTest {
                 "colonne « defar_echec.evenement_id » NOT NULL dans la base, facultative dans le modèle",
                 "colonne « defar_echec.minuteur » absente (text)", "table « defar_minuteur » absente", "table « defar_appel » absente",
                 "table « defar_tentative » absente", "table « defar_parametre » absente", "table « defar_parametre_journal » absente",
-                "table « defar_historique » absente"), verifier(v1).ecarts());
+                "table « defar_historique » absente", "table « defar_compteur » absente"), verifier(v1).ecarts());
 
         Migration suivante = Migration.suivante(Schema.de(v1, 3), Schema.de(v1), "v1, socle de l'étape 6");
         assertEquals(List.of(), suivante.aDecider());
@@ -197,7 +197,8 @@ class MigrationTest {
                 + " VALUES (gen_random_uuid(), 'piece.png', 'image/png', 3, 'abc'::bytea, 'awa', now())");
         assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
                 "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
-                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent"), verifier(v1).ecarts());
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent",
+                "table « defar_compteur » absente"), verifier(v1).ecarts());
         Migration suivante = Migration.suivante(Schema.de(v1, 6), Schema.de(v1), "v1, socle des documents");
         assertEquals(List.of(), suivante.aDecider());
         String sql = suivante.sql();

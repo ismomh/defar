@@ -34,14 +34,16 @@ import defar.socle.modele.SorteRelation;
  * @param colonnes  colonnes renommées : ancien nom de la table → (ancienne colonne → nouvelle)
  * @param parametres paramètres applicatifs renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
  *                   d'ambiguïté que les entités
+ * @param documents  documents renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
-        Map<String, Map<String, String>> colonnes, Map<String, String> parametres, List<String> appliques, List<String> ecartes) {
+        Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, List<String> appliques,
+        List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
-    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of());
+    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
@@ -148,34 +150,11 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
 
-        // Paramètres applicatifs : rejoués comme les entités, sans ambiguïté entre les deux modèles.
-        Map<String, String> parametreCourant = new LinkedHashMap<>();
-        ancien.parametres().keySet().forEach(ref -> parametreCourant.put(ref, ref));
-        for (Renommages.Operation op : renommages.operations()) {
-            if (op.surParametre()) {
-                String ref = cle(parametreCourant, op.module() + ":" + op.ancien());
-                if (ref != null) {
-                    parametreCourant.put(ref, op.module() + ":" + op.nouveau());
-                    sources.put("parametre " + ref, op.source());
-                }
-            }
-        }
-        Map<String, String> parametres = new LinkedHashMap<>();
-        for (Map.Entry<String, String> renomme : parametreCourant.entrySet()) {
-            String avant = renomme.getKey();
-            String apres = renomme.getValue();
-            if (avant.equals(apres) || !nouveau.parametres().containsKey(apres)) {
-                continue;
-            }
-            if (ancien.parametres().containsKey(apres) || nouveau.parametres().containsKey(avant)) {
-                ecartes.add("renommage tracé du paramètre applicatif « " + avant + " » en « " + apres + " » écarté : "
-                        + (ancien.parametres().containsKey(apres) ? "« " + apres + " » existait déjà" : "« " + avant + " » existe encore")
-                        + depuis(sources.get("parametre " + avant)));
-                continue;
-            }
-            parametres.put(avant, apres);
-            appliques.add("paramètre applicatif « " + avant + " » renommé « " + apres + " »" + depuis(sources.get("parametre " + avant)));
-        }
+        // Paramètres applicatifs et documents : rejoués comme les entités, sans ambiguïté entre les deux modèles.
+        Map<String, String> parametres = renommesSansAmbiguite(ancien.parametres().keySet(), nouveau.parametres().keySet(), renommages,
+                Renommages.Operation::surParametre, "parametre", "paramètre applicatif", sources, appliques, ecartes);
+        Map<String, String> documents = renommesSansAmbiguite(ancien.documents().keySet(), nouveau.documents().keySet(), renommages,
+                Renommages.Operation::surDocument, "document", "document", sources, appliques, ecartes);
 
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
@@ -205,7 +184,45 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
-                Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), List.copyOf(appliques), List.copyOf(ecartes));
+                Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents), List.copyOf(appliques),
+                List.copyOf(ecartes));
+    }
+
+    /**
+     * Renommages tracés d'éléments désignés par « module:nom » (paramètres applicatifs, documents), rejoués sur les
+     * références de l'ancien modèle et retenus sans ambiguïté : référence ancienne → nouvelle.
+     */
+    private static Map<String, String> renommesSansAmbiguite(java.util.Set<String> anciens, java.util.Set<String> nouveaux, Renommages renommages,
+            java.util.function.Predicate<Renommages.Operation> genre, String cleSource, String quoi, Map<String, String> sources, List<String> appliques,
+            List<String> ecartes) {
+        Map<String, String> courant = new LinkedHashMap<>();
+        anciens.forEach(ref -> courant.put(ref, ref));
+        for (Renommages.Operation op : renommages.operations()) {
+            if (genre.test(op)) {
+                String ref = cle(courant, op.module() + ":" + op.ancien());
+                if (ref != null) {
+                    courant.put(ref, op.module() + ":" + op.nouveau());
+                    sources.put(cleSource + " " + ref, op.source());
+                }
+            }
+        }
+        Map<String, String> retenus = new LinkedHashMap<>();
+        for (Map.Entry<String, String> renomme : courant.entrySet()) {
+            String avant = renomme.getKey();
+            String apres = renomme.getValue();
+            if (avant.equals(apres) || !nouveaux.contains(apres)) {
+                continue;
+            }
+            if (anciens.contains(apres) || nouveaux.contains(avant)) {
+                ecartes.add("renommage tracé du " + quoi + " « " + avant + " » en « " + apres + " » écarté : "
+                        + (anciens.contains(apres) ? "« " + apres + " » existait déjà" : "« " + avant + " » existe encore")
+                        + depuis(sources.get(cleSource + " " + avant)));
+                continue;
+            }
+            retenus.put(avant, apres);
+            appliques.add(quoi + " « " + avant + " » renommé « " + apres + " »" + depuis(sources.get(cleSource + " " + avant)));
+        }
+        return retenus;
     }
 
     /** Nouveau nom d'un membre d'une entité de l'ancien modèle. */

@@ -22,6 +22,27 @@ export class Magasin {
     this.sequence = 0; // ordre d'insertion, tous enregistrements confondus : tri par défaut des listes
     this.compteur = 0; // identifiants des enregistrements créés en cours d'exécution
     this.journal = null; // annulations de la transaction en cours
+    // Compteurs des références séquentielles (docs/execution.md, « Références séquentielles ») : clé
+    // « module:Entité.attribut|période » → dernier rang attribué. Changés sous le journal : une transaction annulée
+    // (refus, validation à blanc) les restaure, si bien qu'aucun numéro n'est perdu.
+    this.compteurs = new Map();
+  }
+
+  /** Rang suivant d'un compteur, avancé dans la transaction en cours. */
+  avancerCompteur(cle) {
+    const avant = this.compteurs.get(cle);
+    const n = (avant ?? 0) + 1;
+    this.compteurs.set(cle, n);
+    this.journal?.push(() => { if (avant === undefined) this.compteurs.delete(cle); else this.compteurs.set(cle, avant); });
+    return n;
+  }
+
+  /** Porte un compteur au moins à n (chargement de données : valeur = max(valeur, n)). */
+  porterCompteur(cle, n) {
+    const avant = this.compteurs.get(cle);
+    if (avant !== undefined && avant >= n) return;
+    this.compteurs.set(cle, n);
+    this.journal?.push(() => { if (avant === undefined) this.compteurs.delete(cle); else this.compteurs.set(cle, avant); });
   }
 
   table(nom) {

@@ -22,8 +22,9 @@ import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-mod
 import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
 import { verifierOrganisation, verifierRolesReserves, verifierCloisonnement } from './validateur-organisation.js';
 import { verifierEssaiDuCloisonnement } from './validateur-essai-cloisonnement.js';
-import { verifierRessources } from './validateur-ressources.js';
+import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressources.js';
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
+import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -117,6 +118,7 @@ class Verification {
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       verifierDocuments(this, m);
+      verifierNumerotation(this, m);
       verifierParametres(this, m);
       this.verifierEcrans(m);
       verifierDonnees(this, m);
@@ -134,6 +136,7 @@ class Verification {
     verifierDocumentsApresModules(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
+    verifierSystemeDeDesign(this);
     verifierRessources(this);
     const nonVerifies = [...this.modules.values()].filter((m) => m.origine === 'catalogue' && !m.module).map((m) => m.nom);
     if (!this.projet.catalogueFourni && nonVerifies.length) {
@@ -832,6 +835,8 @@ class Verification {
       verifierNotification: (id, chemin, { entity } = {}) => verifierAppelNotification(this, m, id, fichier, ptr(chemin), { entity }),
       // Action produce (business-lifecycle 2.4.0) : notée ici, vérifiée avec documents.json (validateur-documents.js).
       verifierProduction: (produce, chemin, { entity } = {}) => noterProduction(this, m, fichier, produce, chemin, { entity }),
+      // Action assign (business-lifecycle 2.5.0) : notée ici, vérifiée avec le domaine (validateur-numerotation.js).
+      verifierAttribution: (assign, chemin, { entity } = {}) => noterAttribution(this, m, fichier, assign, chemin, { entity }),
       erreur: (code, chemin, message) => this.erreur(code, fichier, ptr(chemin), message),
       avertissement: (code, chemin, message) => this.avertissement(code, fichier, ptr(chemin), message),
     };

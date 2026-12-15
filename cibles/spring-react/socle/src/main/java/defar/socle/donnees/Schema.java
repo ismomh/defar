@@ -98,9 +98,12 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code defar_fichier} pour la marque d'un document figé ({@code produit_document}, {@code produit_enregistrement},
      * {@code produit_sha256}, {@code produit_code}, cherché par un index) et pour celle d'un spécimen de signature
      * ({@code specimen}, faux par défaut, jamais remis à faux).</li>
+     * <li>8 : références séquentielles (15 décembre 2026, docs/conception-documents.md, étape 8) : plus
+     * {@code defar_compteur} (clé {@code (attribut, periode)}, valeur {@code bigint}), avancé par
+     * {@code INSERT … ON CONFLICT DO UPDATE … RETURNING} dans la transaction de l'acte.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 7;
+    public static final int VERSION_SYSTEME = 8;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -357,6 +360,15 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         List.of(Nommage.ID),
                         List.of(index(Nommage.TABLE_HISTORIQUE, "enregistrement", false, "")),
                         List.of()));
+            }
+            if (version >= 8) {
+                // Compteurs des références séquentielles (docs/execution.md, « Références séquentielles ») : attribut
+                // « module:Entité.attribut », période « 2027 », « 2027-03 » ou vide (période unique) ; la valeur est le
+                // dernier rang attribué ou porté par une ligne chargée. La ligne verrouillée par l'INSERT … ON CONFLICT
+                // le reste jusqu'à la fin de la transaction de l'acte : deux attributions concurrentes se suivent.
+                ajouter(new Table(Nommage.TABLE_COMPTEURS, List.of(
+                        requis("attribut", "text"), requis("periode", "text"), requis("valeur", "bigint")),
+                        List.of("attribut", "periode"), List.of(), List.of()));
             }
         }
 

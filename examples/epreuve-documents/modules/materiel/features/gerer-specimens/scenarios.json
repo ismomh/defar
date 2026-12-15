@@ -31,6 +31,16 @@
       ]
     },
     {
+      "id": "inventaire-a-la-creation",
+      "label": "Un équipement reçoit son numéro d'inventaire à la création, après les numéros du jeu d'essai (EQ-001 à EQ-003)",
+      "covers": ["features.gerer-specimens", "roles.administrateur", "entities.Equipement.attributes.inventaire"],
+      "steps": [
+        { "as": "ibrahima", "create": "Equipement", "name": "tablette", "with": { "code": "TAB-04", "libelle": "Tablette de saisie" }, "expect": { "values": { "inventaire": "EQ-004" } } },
+        { "as": "ibrahima", "create": "Equipement", "name": "scie", "with": { "code": "SCI-05", "libelle": "Scie circulaire" }, "expect": { "values": { "inventaire": "EQ-005" } } },
+        { "as": "ibrahima", "update": "tablette", "with": { "inventaire": "EQ-999" }, "expect": { "refused": "attribute-not-writable" } }
+      ]
+    },
+    {
       "id": "registre-des-specimens",
       "label": "L'administrateur tient le registre des spécimens ; un demandeur n'y a pas accès",
       "covers": ["features.gerer-specimens", "roles.administrateur", "screens.specimen-list", "screens.equipement-list"],

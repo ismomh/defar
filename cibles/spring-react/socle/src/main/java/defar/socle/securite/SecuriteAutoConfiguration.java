@@ -42,7 +42,7 @@ import defar.socle.moteur.Moteur;
  * <li>Production (tout profil sauf {@code essai}) : serveur de ressources OIDC. Le jeton porteur est
  * vérifié (signature, émetteur, validité, audience) et l'utilisateur lu dans ses revendications
  * ({@link IdentiteDuJeton}). Sans jeton valide, toute route de {@code /api} répond {@code 401}, sauf
- * {@code /api/meta/public} ; les droits du modèle ({@code 403}) restent au moteur. L'application refuse
+ * {@code /api/meta/public} et {@code /api/meta/assets/*} (logo et police) ; les droits du modèle ({@code 403}) restent au moteur. L'application refuse
  * de démarrer sans fournisseur d'identité configuré.</li>
  * <li>Essai : l'authentification HTTP Basic des personas est lue par le socle lui-même
  * ({@code AuthentificationEssai}) ; le profil refuse de démarrer si une configuration OIDC de production
@@ -120,7 +120,7 @@ public class SecuriteAutoConfiguration {
                     .authenticationEntryPoint(refus));
             http.exceptionHandling(erreurs -> erreurs.authenticationEntryPoint(refus));
             http.authorizeHttpRequests(acces -> acces
-                    .requestMatchers("/api/meta/public").permitAll()
+                    .requestMatchers("/api/meta/public", "/api/meta/assets/*").permitAll()
                     .requestMatchers("/api/**").authenticated()
                     // Interface web construite, sonde de santé : publiques.
                     .anyRequest().permitAll());

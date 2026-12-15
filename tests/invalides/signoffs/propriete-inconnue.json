@@ -1,0 +1,1 @@
+{ "documents": { "materiel:bon-de-sortie": { "scenario": "materiel:circuit-complet", "record": "sortie", "persona": "awa", "template": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "element": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "font": null, "values": {}, "by": "Analyste fictif", "at": "2026-12-15T10:00:00Z", "note": "x" } } }

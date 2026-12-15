@@ -59,8 +59,25 @@ final class Meta {
         mettre(sortie, "version", app.version());
         sortie.put("locale", locale);
         if (!app.designSystem().isEmpty()) {
-            sortie.put("designSystem", app.designSystem());
+            sortie.put("designSystem", apparence(app.designSystem()));
         }
+        return sortie;
+    }
+
+    /** Chemin anonyme d'une ressource du système de design (docs/contrat-api.md, « Métadonnées »). */
+    static String cheminDeRessourceDuTheme(String empreinte) {
+        return "/api/meta/assets/" + empreinte;
+    }
+
+    /**
+     * Réglages d'apparence servis : le logo et la police, ressources du modèle ({@code { resource, mediaType }}), le sont
+     * comme chemins {@code /api/meta/assets/<empreinte>} ; le reste tel quel.
+     */
+    private static Map<String, Object> apparence(Map<String, Object> design) {
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        design.forEach((cle, valeur) -> sortie.put(cle,
+                ("logo".equals(cle) || "font".equals(cle)) && valeur instanceof Map<?, ?> r && r.get("resource") instanceof String empreinte
+                        ? cheminDeRessourceDuTheme(empreinte) : valeur));
         return sortie;
     }
 

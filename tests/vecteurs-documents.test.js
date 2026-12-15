@@ -1,6 +1,6 @@
 // Vecteurs de conformité des documents (tests/vecteurs/documents.json et gabarits.json ; docs/conception-documents.md,
 // section 12, étape 4) : valeurs canoniques calculées par le moteur de référence depuis un modèle, un enregistrement
-// et un journal, et inventaire du gabarit fictif. Toute cible les rejoue (spring-react depuis l'étape 5 : VecteursDocumentsTest, en base).
+// et un journal, inventaire du gabarit fictif, et rendu dans une police donnée (caractères sans glyphe, licence). Toute cible les rejoue (spring-react depuis l'étape 5 : VecteursDocumentsTest, en base).
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { creerMoteur } from '../src/execution/moteur.js';
 import { valeursCanoniques, FORMAT_DES_VALEURS } from '../src/execution/documents.js';
 import { inventaireDe } from '../src/documents.js';
-import { fermerLePont } from '../src/pdf/pont.js';
+import { fermerLePont, lireChampsRemplis, remplirGabarit } from '../src/pdf/pont.js';
+import { octetsDeLaPoliceParDefaut } from '../src/pdf/pdf.js';
 import { chargerLeVecteur, fichiersDesVecteurs, modeleDuVecteur } from './vecteurs/modele-documents.js';
 
 const dossier = fileURLToPath(new URL('./vecteurs/', import.meta.url));
@@ -52,6 +53,29 @@ describe('vecteurs des gabarits : inventaire', () => {
       const octets = readFileSync(join(dossier, v.gabarit));
       assert.equal(createHash('sha256').update(octets).digest('hex'), v.empreinte);
       assert.deepEqual(inventaireDe(octets, v.empreinte), v.attendu);
+    });
+  }
+});
+
+describe('vecteurs de rendu : caractères sans glyphe et licence de la police', () => {
+  const gabarit = readFileSync(join(dossier, documents.rendus.gabarit));
+  const image = readFileSync(join(dossier, documents.fichiers.trait));
+  test('noms uniques', () => {
+    const noms = documents.rendus.vecteurs.map((v) => v.nom);
+    assert.equal(new Set(noms).size, noms.length);
+  });
+  for (const v of documents.rendus.vecteurs) {
+    test(v.nom, () => {
+      const police = v.police ? readFileSync(join(dossier, v.police)) : octetsDeLaPoliceParDefaut();
+      const rendre = () => remplirGabarit({
+        gabarit, police, champs: v.champs, images: { image }, mention: v.mention, valeurs: '{}', instant: '2027-01-15T10:00:00Z', graine: v.nom,
+      });
+      if (v.attendu.erreur) {
+        assert.throws(rendre, (e) => e.message === v.attendu.erreur, v.attendu.erreur);
+        return;
+      }
+      const champs = lireChampsRemplis(rendre());
+      for (const c of v.champs.filter((x) => x.type === 'text')) assert.equal(champs[c.name].valeur, c.valeur, c.name);
     });
   }
 });

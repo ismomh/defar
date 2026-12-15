@@ -397,11 +397,14 @@ public final class Ecriture {
             String nom = m.nom();
             Object d = defaut(e, m, brouillon, session);
             boolean recu = valeurs.containsKey(nom);
-            if ((recu || malformes.contains(nom)) && !options.interne() && !options.sansControle()) {
-                boolean systeme = m.etat() || m.lectureSeule();
-                NiveauAcces niveau = moteur.niveauEntite(session, ref, nom, droits -> droits.creer());
+            // Un attribut numéroté (sequence) n'est écrit que par le moteur, même par une écriture interne (enfant de
+            // composition, réaction, partie à implémenter) : seuls le chargement et la numérotation le remplissent.
+            boolean numerote = m.formatDeSequence() != null;
+            if ((recu || malformes.contains(nom)) && !options.sansControle() && (numerote || !options.interne())) {
+                boolean systeme = m.etat() || m.lectureSeule() || numerote;
                 // Une valeur mal formée diffère toujours de la valeur par défaut.
-                if ((systeme || niveau != NiveauAcces.WRITE) && (malformes.contains(nom) || !Moteur.memeJson(valeurs.get(nom), d == ABSENT ? null : d))) {
+                if ((systeme || moteur.niveauEntite(session, ref, nom, droits -> droits.creer()) != NiveauAcces.WRITE)
+                        && (malformes.contains(nom) || !Moteur.memeJson(valeurs.get(nom), d == ABSENT ? null : d))) {
                     throw Probleme.nonModifiable("« " + m.libelle() + " » ne se saisit pas");
                 }
             }
@@ -419,6 +422,14 @@ public final class Ecriture {
         for (String nom : recus) {
             if (e.membre(nom).estCalcule() && !options.interne()) {
                 throw Probleme.nonModifiable("« " + e.membre(nom).libelle() + " » est calculé");
+            }
+        }
+        // Référence séquentielle attribuée à la création (aucune action assign ne la cite) ; jamais au chargement.
+        if (!options.sansControle()) {
+            for (String nom : moteur.numerotesALaCreation(ref)) {
+                if (Moteur.vide(enr.get(nom))) {
+                    enr.put(nom, moteur.prochainNumero(e, e.membre(nom)));
+                }
             }
         }
         if (!session.systeme()) {
@@ -553,10 +564,10 @@ public final class Ecriture {
         // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.
         for (String nom : malformes(formats)) {
             Membre m = e.membre(nom);
-            if (interne) {
+            if (interne && m.formatDeSequence() == null) {
                 continue;
             }
-            if (m.etat() || m.lectureSeule() || m.estCalcule() || acces.niveau(nom) != NiveauAcces.WRITE) {
+            if (m.formatDeSequence() != null || m.etat() || m.lectureSeule() || m.estCalcule() || acces.niveau(nom) != NiveauAcces.WRITE) {
                 throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
             }
             // Une composition mal formée (« lignes »: "x") n'est pas le côté non porteur d'une relation : son
@@ -598,7 +609,8 @@ public final class Ecriture {
             if (Moteur.memeJson(v, avant.get(nom))) {
                 continue;
             }
-            if (!interne && (m.etat() || m.lectureSeule() || acces.niveau(nom) != NiveauAcces.WRITE)) {
+            // Un numéro attribué ne se remplace jamais, même par une écriture interne (décision 4).
+            if (m.formatDeSequence() != null || !interne && (m.etat() || m.lectureSeule() || acces.niveau(nom) != NiveauAcces.WRITE)) {
                 throw Probleme.nonModifiable("« " + m.libelle() + " » ne se modifie pas");
             }
             if (m.estRelation() && !moteur.modele.porteLaRelation(e, m)) {

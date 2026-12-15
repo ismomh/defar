@@ -169,6 +169,19 @@ class SecuriteProductionTest {
         http.perform(get("/api/essai/personas")).andExpect(status().isUnauthorized());
     }
 
+    /**
+     * Logo et police du système de design : la route est ouverte sans jeton (la page de connexion les montre), mais ne
+     * sert que ce que designSystem cite ; gestion-salles n'en cite pas, d'où 404 et non 401. Rien d'autre sous
+     * /api/meta/assets n'est ouvert.
+     */
+    @Test
+    void lesRessourcesDuThemeSontOuvertesSansJeton() throws Exception {
+        http.perform(get("/api/meta/assets/" + "0".repeat(64)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("not-found"));
+        http.perform(get("/api/meta/assets/" + "0".repeat(64) + "/autre")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void unJetonQueLaCleDeLEmetteurNAPasSigneEstRefuse() throws Exception {
         http.perform(avec(get("/api/meta/session"), INTRUS.jeton(Map.of("preferred_username", "A001", "roles", List.of("agent")))))

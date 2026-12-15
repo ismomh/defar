@@ -154,6 +154,11 @@ final class SocleDeTest implements AutoCloseable {
         return n == null ? 0 : n;
     }
 
+    /** Lecture directe dans le schéma du socle, hors du moteur : « %s » désigne le schéma, cité. */
+    <T> List<T> lireEnBase(String sql, Class<T> type, Object... parametres) {
+        return administration.queryForList(String.format(sql, Nommage.citer(schema)), type, parametres);
+    }
+
     /** Schéma PostgreSQL du socle (pour une connexion directe, hors du moteur : une autre instance, une écriture en cours). */
     String schema() {
         return schema;

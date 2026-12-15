@@ -30,6 +30,12 @@ le socle vérifie chaque nom et chaque empreinte SHA-256 au démarrage (`defar.s
 `SocleAutoConfiguration`, qui les lit par le chargeur du contexte) et refuse de démarrer sur un fichier mal nommé ou altéré, ou sur un jeu d'essai qui cite
 un fichier d'essai absent (`JeuDEssai.charger(flux, ressources)`). `Chargement` dépose un fichier d'essai cité dans
 `defar_fichier` sous l'identifiant de la référence (`docs/modele-resolu.md`, « Ressources »).
+Le logo et la police du système de design (`designSystem.logo` et `font`, `{ resource, mediaType }` dans le
+modèle résolu) doivent figurer parmi ces ressources, sans quoi le socle refuse de démarrer
+(`Moteur.verifierRessourcesDuTheme`, appelée par `SocleMoteurAutoConfiguration`). `GET /api/meta/assets/{empreinte}`
+les sert sans jeton (`SecuriteAutoConfiguration` l'ouvre, comme `/api/meta/public`), elles seules, avec
+`Cache-Control: public, max-age=31536000, immutable` ; `Meta` les cite sous ce chemin dans `/api/meta/public` et
+`/api/meta/app`, et `OpenApi` décrit la route si le modèle en cite.
 
 ## Ce que fait le socle aujourd'hui
 
@@ -144,6 +150,18 @@ capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `d
   « Bitstream » ni « Vera » dans son nom ; elle n'est pas modifiée ici). Elle est embarquée **entière**, pas en sous-ensemble : PDFBox régénère l'apparence des champs avec
   la police lue dans `/DR`, qu'un sous-ensemble laisserait sans programme de glyphes jusqu'à l'enregistrement ;
   un PDF pèse ainsi environ 435 Ko. Les caractères hors WinAnsi (`ŋ`) sont rendus.
+- **Police du projet** (`designSystem.font`, jetons du thème) : quand le système de design en déclare une, elle
+  remplace DejaVu Sans dans chaque document (`Moteur.policeDesDocuments`, lue parmi les ressources reçues avec le
+  modèle), embarquée entière elle aussi. PDFBox n'embarque pas une police OTF à contours CFF (« True Type fonts
+  using CFF outlines are not supported »), ni une police dont la licence inscrite (`fsType` de la table OS/2)
+  interdit l'embarquement (« This font does not permit embedding ») ; il refuse d'écrire un caractère sans
+  glyphe (« No glyph for U+00E7 »). Le validateur refuse donc dans un projet à documents
+  (`police-non-embarquable`) une police CFF, une police à licence restrictive et une police à laquelle manque un
+  caractère du français, de sorte que le socle ne les reçoit jamais. Au rendu, `Pdf.remplir` vérifie la licence
+  (`Pdf.interditDEmbarquer`) et chaque caractère d'un texte, d'une option et de la mention (`exigerGlyphes`,
+  fins de ligne exceptées) avant PDFBox, et refuse avec les messages de la référence (« la police du document ne
+  dessine pas « ç » (champ « reference ») ») : un document qu'une valeur rend impossible à écrire est un `422`
+  dans les deux moteurs (vecteurs « rendus » de `tests/vecteurs/documents.json`, `VecteursDocumentsTest`).
 - **Valeurs canoniques** (`defar.socle.processus.Documents`, format `defar-document-valeurs/1`) : sources
   `value` (chemin d'attributs à travers des relations vers un, lu comme le système ; à la demande, la suite
   d'un chemin qui traverse une relation vers une entité cloisonnée vaut vide si la cible n'est pas visible à un
@@ -187,6 +205,60 @@ capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `d
   un attribut `renderOnly` parmi les porteurs d'un fichier.
 - **Ressources** : le gabarit d'un document est une ressource vérifiée au démarrage (`Ressources`) ; un document
   dont le gabarit manque refuse de démarrer l'application.
+
+## Références séquentielles
+
+Depuis l'étape 8 du chantier des documents (15 décembre 2026, [`conception-documents.md`](../conception-documents.md),
+section 5 ; comportement : [`execution.md`](../execution.md), « Références séquentielles »), capacité `sequences/1`.
+
+- **Format** : `defar.socle.moteur.Numerotation`, portage de `src/numerotation.js` (analyse, période d'un instant
+  dans le fuseau de l'application, rendu, relecture stricte, clé `module:Entité.attribut`). `ChargeurModele`
+  refuse au démarrage un format invalide (même message que le validateur) et un `sequence` sans la capacité.
+- **Compteur** : table `defar_compteur (attribut text, periode text, valeur bigint, PRIMARY KEY (attribut,
+  periode))`, tables du système en version 8 (`periode` vide pour la période unique). Une attribution
+  (`Magasin.avancerCompteur`) est une seule instruction, dans la transaction de l'acte :
+  `INSERT INTO defar_compteur … VALUES (?, ?, 1) ON CONFLICT (attribut, periode) DO UPDATE SET valeur =
+  defar_compteur.valeur + 1 RETURNING valeur`. La ligne reste verrouillée jusqu'à la fin de la transaction :
+  deux attributions concurrentes se suivent, et une transaction annulée (refus, validation à blanc dans
+  `Magasin.essayer`) ne consomme aucun numéro ; il n'y a ni séquence PostgreSQL (qui perdrait des numéros à
+  l'annulation) ni lecture suivie d'une écriture. Le chargement (`Magasin.porterCompteur`) écrit `valeur =
+  GREATEST(valeur, EXCLUDED.valeur)`. Le rang est borné par `Numerotation.RANG_MAXIMAL` (2^53 - 1, borne
+  commune avec le moteur de référence, dont les nombres sont des doubles) : au-delà, `relire` ne reconnaît pas
+  le numéro et `rendre` refuse (vecteurs « rang à la borne commune » et « rang au-delà »).
+- **Où** : `Moteur.numerotesALaCreation` (calculé une fois : attributs numérotés qu'aucune action `assign` ne
+  cite) est rempli par `Ecriture.creer` avant l'audit ; l'action `assign` de `MoteurDeWorkflow.franchir`, à sa
+  place parmi les actions `onComplete`, écrit par le processus (`ecrireParLeProcessus`) un attribut vide ;
+  `Chargement` porte les compteurs des lignes chargées (`chargerSansHistorique` et `installerLesManquantes`)
+  avant l'ouverture des circuits. La réinitialisation de l'essai vide la table avec les autres. Un attribut
+  numéroté n'est jamais écrit par l'appelant, même par une écriture interne (enfant de composition, réaction
+  d'abonnement, `creerParLeSysteme`, `modifierParLeSysteme`) : `Ecriture.creer` et `Ecriture.modifier` gardent
+  le refus `attribute-not-writable` pour lui quand l'option `interne` lève les autres contrôles (relecture de
+  l'étape 8).
+- **Tenue du verrou** : mesurée le 15 décembre 2026 sur `epreuve-documents` (PostgreSQL 16 local, 40 soumissions
+  après 5 d'échauffement) : la soumission qui attribue le numéro prend 29 ms en médiane (p90 36 ms) ; avec la
+  production figée du bon de sortie sur la même transition, 75 ms (p90 93 ms, au plus 104 ms). Le verrou de la
+  ligne du compteur est donc tenu une cinquantaine de millisecondes de plus pendant le rendu : deux soumissions
+  simultanées se suivent avec ce délai. Aux volumes visés, c'est sans effet ; si un gabarit lourd l'allongeait,
+  le modèle attribue le numéro à une transition antérieure (cas de l'exemple : `soumettre` attribue, `valider`
+  produit).
+- **Migrations** : un renommage tracé d'un attribut numéroté ou de son entité réécrit `defar_compteur.attribut`
+  (`Migration.compteursRenommes`, section « Références séquentielles » du script, si les tables du système de
+  l'ancienne base sont en version 8 ou plus) ; un changement de période du format (`{year}` vers
+  `{year}-{month}`, par exemple) est dit en « À SAVOIR », avec la requête qui liste les compteurs de l'attribut.
+  Un attribut existant qui devient numéroté est dit aussi en « À SAVOIR » (`Migration.devenuNumerote`, avec la
+  requête de ses valeurs) ; s'il n'était pas unique, la décision « À DÉCIDER » de son index unique porte la
+  requête des doublons. Au démarrage hors essai, `CompteursAuDemarrage` (après `VerificationAuDemarrage`) porte
+  chaque compteur au plus grand numéro déjà en base qui suit le format, lignes supprimées comprises, par
+  `Magasin.porterCompteur` (`GREATEST`, sans effet au second démarrage) : les numéros déjà donnés ne sont jamais
+  redonnés, et les valeurs hors format (« Réserve 3 ») sont laissées telles quelles.
+- **Tests** : `VecteursNumerotationTest` (vecteurs `tests/vecteurs/numerotation.json` : formats, rendus,
+  relectures, périodes en mémoire, compteurs en base ; transaction annulée ; huit connexions qui attribuent
+  vingt-cinq numéros chacune, sans doublon ni trou), `NumerotationALEssaiTest` (par l'API, sur
+  `epreuve-documents` : vide à la création, n puis n + 1, validation à blanc, refus puis nouvelle soumission,
+  lignes chargées par `given`, écriture refusée, passage de l'année à Paris ; numéro à la création sur un modèle
+  sans `assign` ; enfant de composition numéroté, écrit ni par l'appelant ni par le système),
+  `MigrationDesCompteursTest` (table créée depuis la version 7, renommage d'attribut et d'entité, sans trace,
+  changement de période, attribut existant devenu numéroté porté au démarrage).
 
 ## Minuteurs et appels sortants
 
@@ -754,7 +826,7 @@ avec `3` sans rien construire tant qu'il en reste : c'est l'option d'une chaîne
 Le renommage est une opération tracée de l'outillage ([`edition.md`](../edition.md)) ; le modèle résolu
 (`defar-modele/1`) décrit un état et n'en dit rien. La fabrication recueille la trace dans les propositions
 acceptées du projet (`<projet>/.defar/propositions/*.json`, studio ou assistant ; `src/fabrication/renommages.js`) :
-les lignes `renommer` des genres `entite`, `membre` et `parametre` (rôles et règles ne touchent pas la base), dans l'ordre
+les lignes `renommer` des genres `entite`, `membre`, `parametre` et `document` (rôles et règles ne touchent pas la base), dans l'ordre
 des décisions, sans les lignes refusées ni celles d'un brouillon abandonné ou non publié. `--renommages
 <fichier>` y ajoute une trace écrite à part, au même format :
 
@@ -816,6 +888,19 @@ décision 9 de [`conception-parametres.md`](../conception-parametres.md)) :
   invalide (journal « Système », deux instructions, sans condition sur la valeur) et c'est annoncé « À
   SAVOIR » : par B → A → C, une vieille valeur ne reparaît pas sous une autre définition (décision 9).
 
+### Documents renommés
+
+Un document figé par `produce` garde dans `defar_fichier` le nom du document qui l'a produit
+(`produit_document`, tables du système en version 7 ou plus). Un renommage tracé du genre `document`
+(`{ "genre": "document", "module": …, "ancien": …, "nouveau": … }`, recueilli dans les propositions depuis
+l'étape 7 du chantier des documents, ou passé par `--renommages`) l'emporte : `UPDATE "defar_fichier" SET
+"produit_document" = '<nouveau>' WHERE "produit_document" = '<ancien>'`, écrit tel quel dans la section
+« Documents renommés » de la migration et compté parmi les instructions automatiques. Mêmes règles
+d'ambiguïté que les paramètres (`Correspondance.renommesSansAmbiguite`) : un renommage dont l'ancien nom
+existe encore, ou dont le nouveau existait déjà, est écarté et le dit ; sans trace, la marque reste sous
+l'ancien nom, et c'est le cas d'essai `sansTraceLaMarqueResteEtUnRenommageAmbiguEstEcarte`. Une base dont les tables du système sont plus anciennes que la version 7
+n'a pas de documents figés : rien n'est écrit. Tests : `MigrationDesDocumentsTest`.
+
 ### Données de référence
 
 Les jeux de données du modèle (`seed`, listes de référence) sont installés en production **au démarrage**,
@@ -828,7 +913,8 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **7** depuis le 15 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **8** depuis le 15 décembre 2026 :
+  table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
   colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
   sur le code) et `specimen` (`boolean NOT NULL DEFAULT false`) de `defar_fichier`, ajoutées d'office par
   `ALTER TABLE … ADD COLUMN` à une base plus ancienne, un fichier existant n'étant pas produit, et marqué spécimen
@@ -841,7 +927,7 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 7.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 8.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -869,8 +955,9 @@ alors qu'il y a des enregistrements supprimés logiquement (ils redeviendraient 
   L'**audience est toujours exigée** : `DEFAR_OIDC_AUDIENCES`, à défaut le nom de l'application (l'audience
   que pose le royaume généré) ; un jeton émis pour une autre application du même royaume est refusé. `exp`
   est **obligatoire** (« jeton sans date d'expiration »). L'en-tête `typ` est facultatif ; s'il est présent,
-  il vaut `JWT` ou `at+jwt` (RFC 9068, `application/at+jwt` admis), sinon « type de jeton refusé ». Seule
-  `/api/meta/public` est ouverte ; elle publie `auth: { mode: "oidc", issuer, clientId, scope }` pour le
+  il vaut `JWT` ou `at+jwt` (RFC 9068, `application/at+jwt` admis), sinon « type de jeton refusé ». Seules
+  `/api/meta/public` et `/api/meta/assets/{empreinte}` (le logo et la police du système de design, rien en
+  dessous) sont ouvertes ; la première publie `auth: { mode: "oidc", issuer, clientId, scope }` pour le
   client web. Les routes `/api/essai/**` n'existent pas.
 - **Identité** : identifiant de connexion lu dans la revendication `auth.user.claim` du modèle, à défaut
   `preferred_username` ; libellé dans `name` ; rôles dans `auth.rolesClaim` (chemin pointé admis), à

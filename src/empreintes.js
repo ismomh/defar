@@ -76,6 +76,8 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
     case 'roleApplicatif': return lire('app.json')?.roles?.[nom];
     case 'droitsApplication': return lire('app.json')?.roles ?? null;
     case 'parametre': return lire(`modules/${module}/settings.json`)?.settings?.[nom];
+    // Document d'un enregistrement (docs/conception-documents.md, étape 7) : sa définition dans documents.json.
+    case 'document': return lire(`modules/${module}/documents.json`)?.documents?.[nom];
     // Le besoin (page Besoin, saisies des exigences et des hypothèses, conception-edition-directe.md, section 15).
     case 'besoin': return lire('requirements.json');
     default: return undefined;

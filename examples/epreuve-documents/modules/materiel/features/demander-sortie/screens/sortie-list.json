@@ -16,7 +16,7 @@
     },
     {
       "table": {
-        "bind": ["reference", "equipement", "quantite", "dateSortie", "demandeur", "statut"],
+        "bind": ["reference", "numero", "equipement", "quantite", "dateSortie", "demandeur", "statut"],
         "sort": ["-reference"],
         "search": ["reference"],
         "filters": ["statut"],

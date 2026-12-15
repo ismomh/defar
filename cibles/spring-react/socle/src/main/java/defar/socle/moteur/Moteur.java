@@ -82,6 +82,11 @@ public final class Moteur {
     private final Annuaire annuaire;
     private final Set<String> nonImplementes = ConcurrentHashMap.newKeySet();
     private final Map<String, List<Map<String, Object>>> workflowsDe = new LinkedHashMap<>();
+    /**
+     * Attributs numérotés à la création, par entité : ceux qui portent {@code sequence} et qu'aucune action
+     * {@code assign} d'un workflow de l'entité ne cite (docs/execution.md, « Références séquentielles »).
+     */
+    private final Map<String, List<String>> numerotesALaCreation = new LinkedHashMap<>();
     private volatile Instant horlogeFigee;
     /** Instant fixé pour le fil courant ({@link #aLInstant}), prioritaire sur les horloges. */
     private final ThreadLocal<Instant> instantDuFil = new ThreadLocal<>();
@@ -137,6 +142,27 @@ public final class Moteur {
         for (Map<String, Object> workflow : modele.workflows()) {
             workflowsDe.computeIfAbsent((String) workflow.get("entity"), ref -> new ArrayList<>()).add(workflow);
         }
+        for (Entite e : modele.entites().values()) {
+            Set<String> cites = new java.util.HashSet<>();
+            for (Map<String, Object> w : workflowsDe.getOrDefault(e.ref(), List.of())) {
+                if (w.get("transitions") instanceof List<?> transitions) {
+                    for (Object t : transitions) {
+                        if (t instanceof Map<?, ?> transition && transition.get("onComplete") instanceof List<?> actions) {
+                            actions.forEach(a -> {
+                                if (a instanceof Map<?, ?> action && action.get("assign") instanceof String nom) {
+                                    cites.add(nom);
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+            List<String> noms = e.membres().values().stream().filter(m -> m.estAttribut() && m.formatDeSequence() != null && !cites.contains(m.nom()))
+                    .map(Membre::nom).toList();
+            if (!noms.isEmpty()) {
+                numerotesALaCreation.put(e.ref(), noms);
+            }
+        }
         this.rattachements = new Rattachements(this);
         this.cloisonnement = new Cloisonnement(this);
         if (essai != null) {
@@ -188,6 +214,52 @@ public final class Moteur {
         });
     }
 
+    /**
+     * Ressources du système de design (docs/conception-documents.md, section 7) : empreinte → type de contenu du logo et
+     * de la police cités par {@code designSystem}, dans l'ordre logo, police. Seules servies par {@code /api/meta/assets}.
+     */
+    public Map<String, String> ressourcesDuTheme() {
+        Map<String, String> sortie = new LinkedHashMap<>();
+        for (String jeton : List.of("logo", "font")) {
+            if (modele.app().designSystem().get(jeton) instanceof Map<?, ?> r && r.get("resource") instanceof String empreinte
+                    && r.get("mediaType") instanceof String type) {
+                sortie.put(empreinte, type);
+            }
+        }
+        return sortie;
+    }
+
+    /**
+     * Logo et police du système de design : chacun doit être parmi les ressources reçues avec le modèle, sans quoi
+     * l'application ne démarre pas (la coquille et les documents en dépendent). Appelé par la configuration du socle.
+     *
+     * @throws ErreurModele à la première ressource qui manque
+     */
+    public void verifierRessourcesDuTheme() {
+        for (String jeton : List.of("logo", "font")) {
+            if (modele.app().designSystem().get(jeton) instanceof Map<?, ?> r && r.get("resource") instanceof String empreinte
+                    && ressources().ressource(empreinte) == null) {
+                throw new ErreurModele((jeton.equals("logo") ? "le logo" : "la police") + " du système de design (" + empreinte
+                        + ") manque aux ressources transportées");
+            }
+        }
+    }
+
+    /**
+     * Police des documents (docs/conception-documents.md, décision 10) : celle du système de design, sinon DejaVu Sans,
+     * fournie avec le socle.
+     */
+    public byte[] policeDesDocuments() {
+        if (modele.app().designSystem().get("font") instanceof Map<?, ?> r && r.get("resource") instanceof String empreinte) {
+            Ressources.Ressource police = ressources().ressource(empreinte);
+            if (police == null) {
+                throw new IllegalStateException("police du système de design absente des ressources reçues avec le modèle (" + empreinte + ")");
+            }
+            return police.octets();
+        }
+        return defar.socle.documents.Pdf.octetsDeLaPoliceParDefaut();
+    }
+
     public JeuDEssai essai() {
         return essai;
     }
@@ -236,6 +308,44 @@ public final class Moteur {
     /** Exécute une action du moteur dans une transaction (une transaction déjà ouverte est poursuivie). */
     public <T> T transaction(Supplier<T> action) {
         return magasin.transaction(action);
+    }
+
+    // ---------------------------------------------------------------- références séquentielles
+
+    /** Attributs de l'entité numérotés à sa création (aucune action {@code assign} ne les cite). */
+    List<String> numerotesALaCreation(String ref) {
+        return numerotesALaCreation.getOrDefault(ref, List.of());
+    }
+
+    /**
+     * Prochain numéro d'un attribut numéroté, à l'instant présent : le compteur de la période avance dans la transaction
+     * en cours ({@code defar_compteur}). Rend le numéro rendu selon le format.
+     */
+    public String prochainNumero(Entite e, Membre m) {
+        String format = m.formatDeSequence();
+        String periode = Numerotation.periodeDe(format, maintenant(), fuseau);
+        long n = magasin.avancerCompteur(Numerotation.attribut(e.ref(), m.nom()), periode);
+        return Numerotation.rendre(format, periode, n);
+    }
+
+    /** Valeur à écrire par une action {@code assign} : un numéro si l'attribut est vide, sinon {@code null} (rien à écrire). */
+    public String attribuer(Entite e, Map<String, Object> enr, String nom) {
+        return vide(enr.get(nom)) ? prochainNumero(e, e.membre(nom)) : null;
+    }
+
+    /**
+     * Chargement de données (jeu d'essai, données de référence, {@code given}) : chaque compteur est porté au plus grand
+     * rang lu dans les lignes chargées, période par période ({@code valeur = max(valeur, n)}) ; une valeur qui ne suit
+     * pas le format n'avance aucun compteur.
+     */
+    void porterCompteurs(Entite e, Map<String, Object> enr) {
+        for (Membre m : e.membres().values()) {
+            String format = m.estAttribut() ? m.formatDeSequence() : null;
+            Numerotation.Lu lu = format == null ? null : Numerotation.relire(format, enr.get(m.nom()));
+            if (lu != null) {
+                magasin.porterCompteur(Numerotation.attribut(e.ref(), m.nom()), lu.periode(), lu.n());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- horloge

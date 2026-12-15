@@ -19,6 +19,8 @@ import { decrireCapacites } from './bon-capacites.js';
 import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { decrireHistorique } from './bon-historique.js';
+import { decrireDocuments } from './bon-documents.js';
+import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
 import { chargerTableDesTypes } from '../operations-types.js';
@@ -334,6 +336,15 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     // Historique des actes (docs/conception-documents.md, section 10) : ligne fixe dès qu'une entité a un cycle de vie.
     const historique = decrireHistorique({ modele });
     if (historique.section) bon.historique = historique.section;
+    // Documents d'un enregistrement (docs/conception-documents.md, décision 9, section 10) : section, approbations
+    // recalculées (empreintes, puis rejeu du scénario de chaque approbation sur la référence), lignes fixes.
+    if (Object.keys(modele.documents ?? {}).length) {
+      const implementations = implementationsDeReference ?? (await chargerImplementations(projet, modele)).implementations;
+      const documents = await decrireDocuments({ modele, lecteur: lecteurDeProjet(projet), execution: { modele, essai, ressources, implementations } });
+      bon.documents = documents.section;
+      bon.reserves.push(...documents.reserves);
+      bon.horsChamp.push(...documents.horsChamp);
+    }
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

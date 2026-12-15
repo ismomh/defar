@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ErreurApi } from './api/client';
 import type { MetaApplication } from './api/types';
-import { couleurPrimaire, creerFournisseur, regionalisation, teinte } from './App';
+import { couleurPrimaire, creerFournisseur, familleDePolice, PILE_SYSTEME, regionalisation, regleDePolice, teinte } from './App';
+import { ressourceDuTheme } from './outils';
 import { adresses } from './contexte';
 import { adresseDeNotification } from './coquille/Notifications';
 import { entreeDeMenu, premiereEntree } from './coquille/Coquille';
@@ -37,6 +38,22 @@ describe('réglages servis par meta/public', () => {
     expect(couleurPrimaire({})).toBe('#1F4E79');
     expect(teinte('#000000', 0.5)).toBe('#808080');
     expect(teinte('#fff', 0.2)).toBe('#ffffff');
+  });
+
+  it('applique le logo et la police servis par le serveur, jamais une autre adresse', () => {
+    const empreinte = 'a'.repeat(64);
+    const chemin = `/api/meta/assets/${empreinte}`;
+    expect(ressourceDuTheme(chemin)).toBe(chemin);
+    expect(ressourceDuTheme('https://exemple.invalid/logo.png')).toBeNull();
+    expect(ressourceDuTheme(`/api/meta/assets/${empreinte}?x`)).toBeNull();
+    expect(ressourceDuTheme("/api/meta/assets/a') ; x")).toBeNull();
+    expect(ressourceDuTheme(undefined)).toBeNull();
+    expect(familleDePolice({ designSystem: { font: chemin } })).toBe(`'df-police-du-theme', ${PILE_SYSTEME}`);
+    expect(regleDePolice({ designSystem: { font: chemin } })).toBe(`@font-face { font-family: 'df-police-du-theme'; src: url('${chemin}'); font-display: swap; }`);
+    // Sans police déclarée (ou avec une valeur qui n'est pas un chemin du serveur), la pile système reste.
+    expect(familleDePolice({})).toBe(PILE_SYSTEME);
+    expect(familleDePolice({ designSystem: { font: 'assets/polices/texte.ttf' } })).toBe(PILE_SYSTEME);
+    expect(regleDePolice({ designSystem: { font: 'https://exemple.invalid/p.ttf' } })).toBeNull();
   });
 
   it("choisit la session d'après le mode d'authentification", () => {

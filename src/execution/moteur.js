@@ -13,6 +13,8 @@ import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
 import * as documents from './documents.js';
+import * as numerotation from './numerotation.js';
+import { analyserFormat } from '../numerotation.js';
 import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
@@ -79,6 +81,22 @@ export function controlerModele(modele) {
       ...(modele.workflows ?? []).flatMap((w) => (w.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a.produce)).map((t) => `action produce de ${w.id}/${t.id}`)),
     ];
     if (usages.length) throw new Error(`documents sans la capacité documents/1 : ${usages.join(', ')}`);
+  }
+  // Références séquentielles (décision 19) : propriété sequence et action assign refusées sans sequences/1 (un socle
+  // qui l'ignore n'attribuerait aucun numéro), y compris dans un modèle /1. Format relu ici : un format invalide aussi.
+  if (!(modele.capabilities ?? []).includes('sequences/1')) {
+    const usages = [
+      ...Object.entries(modele.entities ?? {}).flatMap(([ref, e]) => Object.entries(e?.members ?? {}).filter(([, m]) => m?.sequence !== undefined).map(([nom]) => `référence séquentielle ${ref}.${nom}`)),
+      ...(modele.workflows ?? []).flatMap((w) => (w.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a?.assign !== undefined)).map((t) => `action assign de ${w.id}/${t.id}`)),
+    ];
+    if (usages.length) throw new Error(`références séquentielles sans la capacité sequences/1 : ${usages.join(', ')}`);
+  }
+  for (const [ref, e] of Object.entries(modele.entities ?? {})) {
+    for (const [nom, m] of Object.entries(e?.members ?? {})) {
+      if (m?.sequence === undefined) continue;
+      const { probleme } = analyserFormat(m.sequence?.format);
+      if (probleme) throw new Error(`référence séquentielle ${ref}.${nom} : ${probleme}`);
+    }
   }
   const refuses = motifsRefuses(modele.services);
   if (refuses.length) throw new Error(`motif hors du sous-ensemble sans retour arrière : ${refuses.join(' ; ')}`);
@@ -152,6 +170,14 @@ export class Moteur {
     // Ressources qui voyagent à côté du modèle (docs/modele-resolu.md, « Ressources ») : empreinte → { octets,
     // mediaType }. À cette étape, seuls les fichiers d'essai cités par les jeux de données en font partie.
     this.ressources = ressources;
+    // Logo et police du système de design : une cible qui ne les trouve pas parmi les ressources reçues refuse de
+    // démarrer (docs/modele-resolu.md, « Ressources » ; même message que Moteur.verifierRessourcesDuTheme de spring-react).
+    for (const jeton of ['logo', 'font']) {
+      const empreinte = modele.app?.designSystem?.[jeton]?.resource;
+      if (typeof empreinte === 'string' && !ressources.has(empreinte)) {
+        throw new Error(`${jeton === 'logo' ? 'le logo' : 'la police'} du système de design (${empreinte}) manque aux ressources transportées`);
+      }
+    }
     this.fuseau = modele.app.locale?.timezone ?? 'UTC';
     this.implementations = new Map([...flux.ILOTS_INTEGRES, ...implementations]);
     this.essai = essai;
@@ -168,6 +194,8 @@ export class Moteur {
     this.rolesReserves = organisation.rolesReserves(modele);
     // Entités cloisonnées (dataScope, capacité dataScope/1) : sans elles, rien du cloisonnement des données ne joue.
     this.avecCloisonnement = Object.values(modele.entities ?? {}).some((e) => e.behaviors?.dataScope);
+    // Références séquentielles numérotées à la création (sans action assign qui les cite) : entité → attributs.
+    this.numerotesALaCreation = numerotation.attributionsALaCreation(modele);
     this.definirAnnuaire(essai?.personas ?? {});
 
     // Index du modèle.
@@ -1107,11 +1135,12 @@ export class Moteur {
         if (m.kind === 'attribute' && m.computed) continue;
         const d = this.defaut(ref, nom, m, brouillon, session);
         const recu = valeurs[nom];
-        if ((recu !== undefined || malformes.has(nom)) && !options.interne && !options.sansControle) {
-          const systeme = m.state || m.readOnly || (m.kind === 'attribute' && m.computed);
-          const niveau = this.niveauEntite(session, ref, nom, (droits) => droits.create);
+        // Un attribut numéroté (sequence) n'est écrit que par le moteur, même par une écriture interne (enfant de
+        // composition, réaction, partie à implémenter) : seuls le chargement et la numérotation le remplissent.
+        if ((recu !== undefined || malformes.has(nom)) && !options.sansControle && (m.sequence || !options.interne)) {
+          const systeme = m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || Boolean(m.sequence);
           // Une valeur mal formée diffère toujours de la valeur par défaut.
-          if ((systeme || niveau !== 'write') && (malformes.has(nom) || JSON.stringify(recu) !== JSON.stringify(d ?? null))) {
+          if ((systeme || this.niveauEntite(session, ref, nom, (droits) => droits.create) !== 'write') && (malformes.has(nom) || JSON.stringify(recu) !== JSON.stringify(d ?? null))) {
             interdit(`« ${m.label} » ne se saisit pas`, 'attribute-not-writable');
           }
         }
@@ -1120,6 +1149,11 @@ export class Moteur {
         brouillon[nom] = enr[nom];
       }
       for (const nom of [...Object.keys(valeurs), ...malformes]) if (e.members[nom].kind === 'attribute' && e.members[nom].computed && !options.interne) interdit(`« ${e.members[nom].label} » est calculé`, 'attribute-not-writable');
+      // Référence séquentielle numérotée à la création (docs/execution.md, « Références séquentielles ») : dans la
+      // transaction, qui restaure le compteur si la création est refusée ; jamais au chargement de données.
+      if (!options.sansControle) {
+        for (const nom of this.numerotesALaCreation.get(ref) ?? []) if (vide(enr[nom])) enr[nom] = numerotation.prochainNumero(this, ref, nom);
+      }
       this.garderOrganisation(session, ref, 'create', null, enr, createurs);
       this.auditer(enr, session, true);
       this.magasin.inserer(ref, enr);
@@ -1228,8 +1262,8 @@ export class Moteur {
       // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.
       for (const nom of malformes) {
         const m = e.members[nom];
-        if (options.interne) continue;
-        if (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write') interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
+        if (options.interne && !m.sequence) continue;
+        if (m.sequence || m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write') interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
         // Une composition mal formée n'est pas une relation renseignée du mauvais côté : erreur de format, comme à la création.
         if (m.kind === 'relation' && !m.composition && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
       }
@@ -1252,7 +1286,8 @@ export class Moteur {
           v2 = [...new Set([...v, ...cachees])];
         }
         if (JSON.stringify(v2) === JSON.stringify(avant[nom] ?? null)) continue;
-        if (!options.interne && (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write')) {
+        // Un numéro attribué ne se remplace jamais, même par une écriture interne (décision 4).
+        if (m.sequence || (!options.interne && (m.state || m.readOnly || (m.kind === 'attribute' && m.computed) || acces.niveau(nom) !== 'write'))) {
           interdit(`« ${m.label} » ne se modifie pas`, 'attribute-not-writable');
         }
         if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) mauvaiseRequete(`« ${nom} » se renseigne depuis ${m.target}`);
@@ -1752,6 +1787,9 @@ export class Moteur {
           if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs, { id }), _deleted: false, _version: existant._version + 1 });
           else this.creer(SYSTEME, entity, valeurs, { id, interne: true, sansControle: true });
         }
+        // Références séquentielles : chaque compteur est porté au plus grand rang chargé, avant les circuits (un circuit
+        // qui aboutit au chargement peut franchir une transition qui attribue un numéro).
+        numerotation.porterCompteurs(this);
         // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.
         for (const { entity, id } of attente) flux.ouvrirCircuits(this, entity, id, SYSTEME, { chargement: true });
       });

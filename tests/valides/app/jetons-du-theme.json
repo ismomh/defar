@@ -1,0 +1,8 @@
+{
+  "name": "salles",
+  "label": "Salles",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "modules": { "local": ["reservations"] },
+  "designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E", "secondaryColor": "#5A6B7D", "logo": "assets/logo.png", "font": "assets/polices/texte.ttf" }
+}

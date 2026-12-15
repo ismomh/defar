@@ -282,7 +282,7 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `ecran` | Identifiant d'un écran du module (`screen` d'un bouton, d'un lien ou d'une ligne de tableau). **Index seulement** |
 | `fonctionnalite` | Nom d'une fonctionnalité du module (`features` d'un rôle dans `roles.json`). **Index seulement** |
 | `etape` | `<circuit>.<nom>` d'une étape nommée, rattachée à l'entité de référence (source `step` d'un champ de document). **Index seulement** : les étapes, comme les circuits, ne se renomment pas encore |
-| `document`, `cle-document` | Document du module, ou `module:nom` (clé de `documents.json`, rubrique `documents` d'un rôle, action `produce` d'un workflow, constat `document` d'un scénario) ; renommé par `renommerDansEspace` (genre `document`), l'opération `renommer` de cette sorte venant à l'étape 7 du chantier des documents |
+| `document`, `cle-document` | Document du module, ou `module:nom` (clé de `documents.json`, rubrique `documents` d'un rôle, action `produce` d'un workflow, constat `document` d'un scénario, clé de `signoffs.json`) ; renommé par `renommer` (sorte `document`, étape 7 du chantier des documents) |
 | `membre-qualifie` | `Entité.membre` du module du fichier (`specimens` d'un document) : suit le renommage de l'entité et du membre |
 
 - **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document), `^cle` (clé sœur du nœud trouvé) ou `~composant` (écrans : entité du composant qui porte l'attribut, c'est-à-dire son `entity`, la cible de sa `relation`, sinon l'entité de l'écran).
@@ -324,11 +324,95 @@ Les fichiers non JSON d'un projet (gabarits, logo, polices, fichiers d'essai, fi
 - **Espace** (`src/espace.js`) : `ouvrirEspace` lit les ressources des emplacements fermés dans la table `ressources` (`ressourcesDe(espace)`) ; `cheminDeRessourceValide` (`src/ressources.js`) leur est propre, et `cheminDeProjetValide` refuse désormais un chemin sous un emplacement de ressource : une opération générique n'écrit pas d'octets. `clonerEspace` partage les tampons ; `ecrireEspace` écrit une ressource ajoutée ou remplacée et supprime celle qu'on lui nomme ; `fichiersRetires` compte les ressources retirées.
 - **Empreintes** (`src/empreintes.js`) : `empreintesFichiers` compte chaque ressource sous `ressource:<sha256>` ; la péremption par fichiers des propositions, la base du brouillon, l'écart hors étapes et les caches de l'aperçu et de la vérification suivent d'eux-mêmes, comme l'empreinte de l'espace d'une proposition (`src/assistant/propositions.js`).
 - **Transaction** (`src/ecriture.js`) : `tx.lireOctets(chemin)` lit des octets sous le verrou commun (`lireOctets` hors transaction).
-- **Dépôts** (`src/depots.js`) : `deposer(dossier, octets, { sorte, nom, module, ecrivain })` contrôle les octets pour leur sorte (`controlerPourSorte` : format reconnu aux octets de tête, extension, taille, PDF sans JavaScript ni actions, gabarit ni chiffré ni XFA) puis écrit `.defar/depots/<empreinte>` sous le verrou, une seule fois ; il rend `{ depot, sorte, chemin, extraction }`, `chemin` étant l'emplacement que la ressource prendra. `placerDepot(espace, { depot, chemin, dossierProjet })` la met à sa place dans un espace (en remplaçant celle qui y était) ; `dossierProjet`, la racine du projet où vivent les dépôts, est obligatoire, car l'espace est d'ordinaire ouvert sur la copie de travail du brouillon ; c'est ce que feront les opérations typées qui citent `{ depot: <empreinte> }` (`deposerGabarit` et les autres, étape 7 du chantier des documents). Refus : `ErreurDepot` (code `depot-refuse`, `emplacement-non-admis` ou `depot-introuvable`) ; la route du studio ajoute `module-inconnu`.
+- **Dépôts** (`src/depots.js`) : `deposer(dossier, octets, { sorte, nom, module, ecrivain })` contrôle les octets pour leur sorte (`controlerPourSorte` : format reconnu aux octets de tête, extension, taille, PDF sans JavaScript ni actions, gabarit ni chiffré ni XFA) puis écrit `.defar/depots/<empreinte>` sous le verrou, une seule fois ; il rend `{ depot, sorte, chemin, extraction }`, `chemin` étant l'emplacement que la ressource prendra. `placerDepot(espace, { depot, chemin, dossierProjet })` la met à sa place dans un espace (en remplaçant celle qui y était) ; `dossierProjet`, la racine du projet où vivent les dépôts, est obligatoire, car l'espace est d'ordinaire ouvert sur la copie de travail du brouillon ; c'est ce que font les opérations typées qui citent `{ depot: <empreinte> }` (`deposerGabarit` et les autres, voir « Documents, ressources, jetons et approbation »). Refus : `ErreurDepot` (code `depot-refuse`, `emplacement-non-admis` ou `depot-introuvable`) ; la route du studio ajoute `module-inconnu`.
 - **Route et commande** : `POST /api/ressources` du studio (multipart : `fichier`, `sorte`, `nom` facultatif, `module` pour une sorte rangée par module ; corps borné à 5 Mio plus 64 Kio d'enveloppe, la plus grande taille des sortes, 413 au-delà ; la taille propre à la sorte est contrôlée ensuite, 422 `depot-refuse` ; 415 sans multipart ; 422 sur un refus, avec son code et son message), et `npm run deposer -- <projet> <fichier> --comme <sorte> [<nom>] [--module <m>]` hors du studio. Les deux ne font que déposer : la ressource n'entre dans le projet que par une opération acceptée.
 - **Publication du brouillon** (`src/assistant/brouillon.js`) : les ressources ajoutées ou remplacées dans la copie de travail sont recopiées dans le projet, celles qu'elle a retirées supprimées ; les dépôts que ne cite plus aucune proposition en attente sont retirés (`retirerDepotsNonCites`).
 - **Comparaison** : `comparerRessources(avant, apres)` (appelé par `comparer`) donne un changement de bloc `ressources` par ressource ajoutée, retirée ou remplacée ; le résumé parle depuis l'extraction (« Dépôt du fichier d'essai « baobab.png » du module « reservations » (PNG, 4 × 2, 120 o). », « Remplacement du logo « logo.png » : PNG, 240 × 80, 3 Kio → PNG, 320 × 100, 4 Kio. », « …, contenu différent » quand l'extraction ne change pas), jamais des octets ; les empreintes avant et après vont dans `details`. L'inventaire des champs d'un gabarit (« 2 champs ajoutés, 1 retiré ») vient avec les documents (étape 4).
 - **Renommage** : une ressource ne se renomme pas, on la remplace.
+
+## Documents, ressources, jetons et approbation
+
+Vingt opérations typées de l'étape 7 du chantier des documents ([`conception-documents.md`](conception-documents.md), sections 11 et 12 ; forme source : [`metamodele.md`](metamodele.md), « Documents ») :
+
+```js
+appliquerOperations(espace, [
+  { op: 'activerCapacite', capacite: 'documents' },
+  { op: 'deposerGabarit', module: 'materiel', depot: '<empreinte rendue par le dépôt>', nom: 'bon-de-sortie.pdf' },
+  { op: 'ajouterDocument', module: 'materiel', document: 'bon-de-sortie', label: 'Bon de sortie de matériel', entite: 'DemandeSortie', gabarit: 'templates/bon-de-sortie.pdf' },
+  { op: 'lierChampDeDocument', module: 'materiel', document: 'bon-de-sortie', champ: 'visa_chef', source: { step: 'visas.chef', show: 'by' } },
+  { op: 'laisserChampVide', module: 'materiel', document: 'bon-de-sortie', champ: 'observations' },
+  { op: 'produireALaCloture', module: 'materiel', fonctionnalite: 'sorties', transition: 'valider', document: 'bon-de-sortie', attribut: 'bonSigne' },
+  { op: 'autoriserDocument', module: 'materiel', role: 'demandeur', document: 'bon-de-sortie' },
+]);
+```
+
+| Opération | Paramètres | Refus propres |
+|---|---|---|
+| `nommerEtape` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (étape attendue), `nom` (`null` le retire) | `etape-en-double` ; `etape-nommee` si l'étape a déjà un nom et qu'on lui en donne un autre (les étapes ne se renomment pas avant le chantier 8 : l'historique garde le nom écrit au moment de chaque décision, et la source `step` d'un document le retrouve par égalité) ; `etape-citee` si on retire un nom cité par un document. Restent : nommer une étape sans nom, retirer un nom que rien ne cite |
+| `ajouterDocument` | `module`, `document`, `label`, `description`, `entite`, `gabarit` (`templates/<nom>.pdf`, déjà posé), `specimens` (`Entité.attribut`) | `document-existant`, `gabarit-introuvable` |
+| `modifierDocument` | `module`, `document`, `changements` (`label`, `description`, `template`, `specimens`) | `propriete-reservee` (entité, champs) |
+| `supprimerDocument` | `module`, `document` | `document-utilise` (production à la clôture, constat d'un scénario, besoin) ; emporte les autorisations des rôles et l'approbation |
+| `lierChampDeDocument` | `module`, `document`, `champ` (nom lu par l'inventaire), `source` (forme fermée : `value` et `options`, `step` et `show`, `transition` et `show`, `status`, `verification`) | `parametres-invalides` (source hors de la liste fermée) |
+| `delierChampDeDocument` | `module`, `document`, `champ` | `champ-non-lie` |
+| `laisserChampVide` | `module`, `document`, `champ` | `deja-vide` ; `capacite-non-activee` (il écrit le document) |
+| `produireALaCloture` | `module`, `fonctionnalite`, `transition`, `document`, `attribut` (fichier de l'entité) | `attribut-incompatible`, `deja-produit` |
+| `retirerProductionALaCloture` | `module`, `fonctionnalite`, `transition`, `document` | `production-inconnue` |
+| `autoriserDocument` | `module`, `role`, `document` | `deja-autorise` |
+| `retirerAutorisationDeDocument` | `module`, `role`, `document` | `autorisation-inconnue` |
+| `reserverAuRendu` | `module`, `entite`, `attribut` (image), `titulaire` (relation) | `attribut-incompatible`, `deja-reserve` |
+| `leverReserveAuRendu` | `module`, `entite`, `attribut` | `reserve-inconnue`, `specimen-utilise` |
+| `deposerGabarit` | `module`, `depot`, `nom` | refus du dépôt, même code (`depot-introuvable`, `depot-refuse`, `emplacement-non-admis`) |
+| `deposerLogo`, `deposerPolice` | `depot`, `nom` ; écrivent aussi `designSystem.logo` ou `designSystem.font` | idem |
+| `deposerFichierDEssai` | `module`, `depot`, `nom` | idem |
+| `retirerRessource` | `chemin` | `ressource-inconnue`, `ressource-citee` (système de design, gabarit d'un document, ligne d'un jeu de données) |
+| `modifierSystemeDeDesign` | `changements` (`primaryColor`, `secondaryColor`, `#RRGGBB` ; `null` retire ; `logo: null` retire le logo, `font: null` revient à la police par défaut, DejaVu Sans : seule la citation part, le fichier reste, signalé `ressource-orpheline` jusqu'à `retirerRessource`) | `propriete-reservee` (logo ou police non nuls : `deposerLogo`, `deposerPolice` ; thème) ; `parametres-invalides` (retirer un logo ou une police absents) |
+| `approuverDocument` | `document` (`module:nom`), `scenario` (`module:id`), `enregistrement`, `persona`, `valeurs`, `empreintes`, `par`, `instant` | `scenario-tenu-a-l-ecart`, `scenario-inconnu` (même code que le validateur sur `signoffs.json`) |
+
+- **Activation.** Écrire un document, un champ lié ou laissé vide, une production, une autorisation, un spécimen, un gabarit ou une approbation demande la capacité `documents` (`capacite-non-activee`, qui nomme `activerCapacite` à placer d'abord dans la même proposition). Le retrait (délier un champ, retirer une production ou une autorisation, lever une réserve, supprimer) passe sans elle, et n'est donc pas lié à la ligne d'activation. Les liens de capacité de l'assistant (`src/assistant/liens-capacites.js`) rattachent ces opérations à la ligne `activerCapacite` de `documents`.
+- **Dépôts.** Les cinq opérations de ressources citent un dépôt par son empreinte (`depot`), fait d'abord par `POST /api/ressources` ou `npm run deposer` ; elles le mettent en place par `placerDepot`, le dossier du projet étant tiré de l'espace (la copie de travail du brouillon vit sous `.defar/brouillon/`). Elles sont réservées à l'analyste, comme `approuverDocument` : l'assistant reçoit le refus `reserve-a-l-analyste` ([`assistant.md`](assistant.md)).
+- **`signoffs.json`** ne s'écrit que par `approuverDocument` : les opérations génériques (`ajouter`, `remplacer`, `supprimer`) y sont refusées (`approbation-reservee`), comme la saisie directe de l'approbation, qui passe par sa route du studio ([`studio.md`](studio.md), « Documents »). L'approbation garde `scenario`, `record`, `persona`, les empreintes du gabarit, de l'élément et de la police (`template`, `element`, `font`), les valeurs placées dans chaque champ (`values`), `by` et `at`.
+- **Saisie d'une ressource.** Une saisie directe qui dépose ou retire une ressource l'écrit dans la copie de travail et dans l'état gardé de l'étape ; le journal des saisies note la ligne `{ fichier, ressource: true, avant, apres }` (empreintes des octets) et garde les octets d'avant et d'après sous `.defar/brouillon/saisies/<n>.ressources/`, qui servent à annuler et à refaire.
+- **Renommage** (`renommer`, genre `document`, admis par le schéma d'outil de l'assistant, `verifierEntree` et la saisie) : clé de `documents.json`, rubrique `documents` des rôles, action `produce` des workflows, constat `document` des scénarios, clé `module:nom` de `signoffs.json` (genre `cle-document` qualifié), `realizedBy` du besoin. `src/utilisations.js` suit le même genre : « Utilisé par » d'un document liste ses rôles, ses productions, ses scénarios et son approbation (source `approbation`). Le renommage entre dans la trace des migrations (`src/fabrication/renommages.js`) : `spring-react` réécrit la marque des documents déjà figés (`defar_fichier.produit_document`), pour que leur code de vérification les retrouve ([`cibles/spring-react.md`](cibles/spring-react.md)). Résumé : « Renommage du document « Bon de sortie de matériel » (bon-de-sortie) en « bon-sortie » (22 références mises à jour). », bloc `documents`.
+- **Comparaison** : la source d'un champ se dit par les mêmes phrases que la fiche du document (`src/phrases-documents.js`), libellés de l'étape et de son circuit, de la transition et du chemin de valeur ; le document par son libellé, l'attribut où le document figé est joint par le sien. Phrases produites (vérifiées mot pour mot par `tests/edition-documents.test.js`) :
+  - « Ajout du document « Fiche de sortie » sur « Demande de sortie », gabarit « templates/bon-de-sortie.pdf », 1 champ lié, 1 champ laissé vide. » ;
+  - « Document « Bon de sortie de matériel » : le champ « cadre_reserve_magasin » montre le nom de la personne qui a décidé l'étape « Visa du chef de service » (circuit « Visas de la sortie »). » ;
+  - « Document « Bon de sortie de matériel » : le champ « motif » montre désormais la valeur « Équipement › Libellé » (au lieu de la valeur « Motif »). » ;
+  - « Document « Bon de sortie de matériel » : le champ « code » est laissé vide. », « … le champ « code » n'est plus lié. » ;
+  - « La transition « Valider » déclenche désormais la production figée du document « Bon de sortie de matériel », jointe à « Bon de sortie ». » ;
+  - « Le rôle « Contrôleur » obtient désormais le document « Bon de sortie de matériel » à la demande. » ;
+  - « Modification de l'attribut « Spécimen » de « Spécimen de signature » : devient un spécimen de signature, réservé au rendu des documents (titulaire : « titulaire »). » ;
+  - « Approbation du rendu du document « Bon de sortie de matériel » par Analyste fictif, sur le rendu de « sortie » à la fin du scénario « materiel:apercu-du-brouillon », pour « awa ». » ;
+  - au manifeste : « … logo du thème : « assets/logo.png » → « assets/logo-2.png ». », « … logo du thème retiré. », « … police du thème retirée. », et les couleurs ; aux ressources : « Dépôt du logo « logo-2.png » (PNG, 64 × 64, 268 o). », « Dépôt de la police « texte-2.ttf » (TrueType, police « DejaVu Serif », 372 Kio). », « Retrait du logo « logo.png » (PNG, 64 × 64, 268 o). ».
+
+  Documents et approbations sont rangés dans le bloc `documents`.
+- **Vérification** (`tests/edition-documents.test.js`, 42 tests) : chaque opération et ses refus, la garde d'activation et les liens de capacité, la cascade de `supprimerDocument` et ses trois refus (production, scénario, besoin), les dépôts placés depuis la copie de travail et leurs résumés, le retrait du logo et de la police, `signoffs.json` fermé aux opérations génériques et masqué à l'assistant pour un scénario tenu à l'écart, le renommage d'un document par `verifierEntree`, `proposer` (résumé, sans anomalie) et la trace des migrations, les phrases.
+
+## Références séquentielles
+
+Quatre opérations typées de l'étape 8 du chantier des documents ([`conception-documents.md`](conception-documents.md), sections 5 et 11 ; forme source : [`metamodele.md`](metamodele.md), « Références séquentielles ») :
+
+```js
+appliquerOperations(espace, [
+  { op: 'definirReferenceSequentielle', module: 'materiel', entite: 'DemandeSortie', attribut: 'numero', format: 'DS-{year}-{n:4}' },
+  { op: 'attribuerReference', module: 'materiel', fonctionnalite: 'demander-sortie', transition: 'soumettre', attribut: 'numero' },
+]);
+```
+
+| Opération | Paramètres | Refus propres |
+|---|---|---|
+| `definirReferenceSequentielle` | `module`, `entite`, `attribut` (attribut `text` existant), `format` | `membre-inconnu` ; `attribut-incompatible` (pas un texte, clé métier, obligatoire, valeur par défaut, calculé, motif `pattern` ou longueur maximale `maxLength`, droit `write` d'un rôle : le message nomme le rôle et dit « accordez read » ; transition qui exige l'attribut (`requires`) ou l'écrit par une action `set` : le message cite « fonctionnalité / transition ») ; `format-invalide` (message de `analyserFormat`) ; `deja-defini` (même format). Sur un attribut déjà numéroté, un autre format **change le format** : seuls les numéros futurs le suivent |
+| `retirerReferenceSequentielle` | `module`, `entite`, `attribut` | `reference-sequentielle-inconnue` ; `reference-attribuee` (une transition l'attribue encore : le message cite « fonctionnalité / transition » et nomme `retirerAttributionDeReference`) |
+| `attribuerReference` | `module`, `fonctionnalite` (porte le cycle de vie), `transition`, `attribut` (numéroté, de l'entité du cycle de vie) | `attribut-incompatible` (attribut sans `sequence`) ; `deja-attribue`. L'action `{ assign }` se place **en tête** des actions `onComplete` : le numéro est ainsi attribué avant une production figée de la même transition, que le document porte (décision 7) |
+| `retirerAttributionDeReference` | `module`, `fonctionnalite`, `transition`, `attribut` | `attribution-inconnue` |
+
+- **Activation.** Définir une référence et l'attribuer demandent la capacité `sequences` (par défaut : refus `capacite-non-activee` seulement si le projet l'a désactivée, qui nomme `activerCapacite` à placer d'abord dans la même proposition, `src/assistant/liens-capacites.js`) ; les deux retraits passent sans elle et figurent parmi les suppressions de l'assistant (`SUPPRESSIONS` de `src/assistant/outils.js`).
+- **Renommage** : l'attribut est un membre, renommé avec ses citations ; l'action `assign` est une référence de genre `membre` du type `workflow` (`business-lifecycle` 2.5.0), suivie par `renommer` et par « où est utilisé ».
+- **Comparaison** (vérifiée mot pour mot par `tests/edition-numerotation.test.js`) :
+  - « Modification de l'attribut « Numéro de sortie » de « Demande de sortie » : devient une référence séquentielle, numérotée par le moteur (format « DS-{year}-{n:4} »). » ;
+  - « Modification de l'attribut « Numéro de sortie » de « Demande de sortie » : n'est plus une référence séquentielle. » ;
+  - « Modification de l'attribut « Numéro de sortie » de « Demande de sortie » : format de la référence séquentielle : « DS-{year}-{n:4} » → « DS-{year}{month}-{n:3} » (les numéros déjà attribués restent tels quels). » ;
+  - « La transition « Soumettre » déclenche désormais l'attribution d'un numéro à « Numéro de sortie » (s'il est vide). », « … ne déclenche plus … ».
+- **Vérification** (`tests/edition-numerotation.test.js`, 10 tests) : chaque opération, son résumé et ses refus, l'aller-retour qui rend les fichiers d'origine, la garde d'activation et le lien à `activerCapacite`.
 
 ## Comparaison et résumés
 
@@ -400,6 +484,7 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 | Règle | `ajouterRegle` (aussi depuis un champ de condition), `modifierRegle`, `supprimerRegle` |
 | Écran | `modifierEcran`, `ajouterComposant`, `modifierComposant`, `deplacerComposant`, `retirerComposant` (avec le composant attendu), `supprimerEcran` |
 | Besoin | `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` (confirmer et rejeter gardent leurs routes) |
+| Document (étape 7 du chantier des documents) | `modifierDocument`, `lierChampDeDocument`, `delierChampDeDocument`, `laisserChampVide`, `autoriserDocument`, `retirerAutorisationDeDocument`, `produireALaCloture`, `retirerProductionALaCloture`, `supprimerDocument` ; depuis la vue « Documents » d'un module, `deposerGabarit` et `ajouterDocument` (l'approbation garde sa route) |
 
 Aucune surface n'envoie les opérations génériques, ni celles du projet et des modules (`creerApplication`, `ajouterModule`, `ajouterDependance`, `exporter`), des capacités (`activerCapacite`, `desactiverCapacite`), du cloisonnement d'une entité (`cloisonnerEntite`, `decloisonnerEntite`), des écrans nouveaux (`ajouterEcran`, faits dans l'éditeur de wf), du jeu d'essai, des scénarios, des menus, des événements, abonnements, notifications, API et simulations, ni les opérations des types d'éléments (`job.planifier`…, la fiche d'un automatisme garde « Proposer un changement ») : l'assistant les propose, et l'analyste en décide dans la revue.
 

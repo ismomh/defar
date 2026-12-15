@@ -6,6 +6,7 @@ import * as S from '../interface.js';
 import { JETON, appeler } from './api.js';
 import { badgeStatut, date, echapper, elementFil, fenetreInerte, messages, page, pluriel, technique } from './commun.js';
 import { contenuPerime, dessiner } from './dessin.js';
+import { panneauHistorique, rouvrirHistoriques } from './historique-apercu.js';
 import { etat, personaDeLAdresse, route } from './etat.js';
 import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
 import { lieuAnomalie, tableAnomalies } from './vue-anomalies.js';
@@ -296,6 +297,7 @@ export function redessinerApercu() {
     d.open = true;
     basculerEcranIndirect(d);
   }
+  rouvrirHistoriques(zone);
   contenuPerime();
 }
 
@@ -320,10 +322,17 @@ export function basculerEcranIndirect(details) {
   const e = (etat.apercu?.indirects ?? []).flatMap((g) => g.ecrans).find((x) => x.ref === ref);
   if (!e) return;
   cible.innerHTML = rendreEcranApercu(e, { titre: false });
+  rouvrirHistoriques(cible);
   contenuPerime();
 }
 
 const NATURES_APERCU = { ajout: ['success', 'Nouvel écran'], modification: ['warning', 'Écran modifié'], indirect: ['neutral', 'Touché indirectement'] };
+
+/**
+ * État que montre l'aperçu, pour le panneau d'historique : la proposition et ses lignes retenues (revue), rien pour
+ * la relecture d'un brouillon (l'état courant du studio est sa copie de travail).
+ */
+const sourceDeLApercu = () => (route().vue === 'revue' && etat.proposition?.statut === 'en attente' ? `proposition=${encodeURIComponent(etat.proposition.id)}&indices=${retenues().join(',')}` : '');
 
 /** Persona montré dans l'aperçu (libellé). */
 const personaMontre = () => {
@@ -350,6 +359,7 @@ function rendreEcranApercu(e, { titre = true } = {}) {
   ${legendeConditions(e.conditions)}
   ${masques ? `<p class="studio-petit" data-masques>${echapper(`${masques}.`)}</p>` : ''}
   ${e.sansEnregistrement ? `<p class="studio-petit" data-sans-enregistrement>${echapper(`Pour ${qui}, le jeu d'essai n'a aucune ligne dans cet écran : la fiche, et ce qui y change, n'apparaît pas ici. Essayez un autre persona, ou lisez les repères de l'onglet « Modèle ».`)}</p>` : ''}
+  ${panneauHistorique(e.historique, { ref: e.ref, persona: etat.apercu?.persona, qui, source: sourceDeLApercu() })}
   ${changements}
 </section>`;
 }

@@ -8,11 +8,12 @@ import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
 import * as documents from './documents.js';
-import { metaPublique, metaSession, metaApplication } from './meta.js';
+import { metaPublique, metaSession, metaApplication, ressourcesDuTheme } from './meta.js';
 import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
 import * as parametres from './parametres.js';
 import { ajvPartage, valider } from '../schemas.js';
+import { extensionDuTransport } from '../ressources.js';
 
 /** Forme d'une simulation du jeu d'essai, appliquée aussi aux simulations d'un scénario. */
 const SIMULATION = 'https://fabrique.local/schemas/trial/v1.json#/$defs/simulation';
@@ -137,6 +138,16 @@ export function creerApi(moteur) {
     ['GET', 'meta/public', () => ok(metaPublique(moteur)), { anonyme: true }],
     ['GET', 'meta/session', ({ session }) => ok(metaSession(moteur, session))],
     ['GET', 'meta/app', ({ session }) => ok(metaApplication(moteur, session))],
+    // Logo et police du système de design (docs/contrat-api.md, « Métadonnées ») : anonyme, comme meta/public qui les
+    // cite ; ne sert que les ressources citées par designSystem, jamais un gabarit ni un fichier d'essai (404).
+    ['GET', 'meta/assets/:empreinte', ({ p }) => {
+      const mediaType = ressourcesDuTheme(modele).get(p.empreinte);
+      if (!mediaType) introuvable(`aucune ressource du système de design n'a l'empreinte « ${p.empreinte} »`);
+      const r = moteur.ressources.get(p.empreinte);
+      const octets = r?.octets ?? r;
+      if (!octets) throw new Error(`ressource du système de design absente des ressources reçues avec le modèle (${p.empreinte})`);
+      return { status: 200, corps: Buffer.from(octets).toString('base64'), type: mediaType, nom: `${p.empreinte}.${extensionDuTransport(mediaType)}`, cache: 'public, max-age=31536000, immutable' };
+    }, { anonyme: true }],
     ['GET', 'openapi.json', ({ session }) => ok(openApiPour(moteur, session, metaApplication(moteur, session)))],
 
     ['GET', 'data/:module/:entite', ({ p, session, requete }) => ok(moteur.lister(session, entiteDe(p), parametresDeListe(requete)))],

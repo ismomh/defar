@@ -26,6 +26,7 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDeDonnees;
 import defar.socle.modele.Modele;
 import defar.socle.modele.PartieAImplementer;
+import defar.socle.modele.Ressources;
 import defar.socle.moteur.Agregation;
 import defar.socle.moteur.Cles;
 import defar.socle.moteur.Moteur;
@@ -123,6 +124,20 @@ public final class Routeur {
         anonyme("GET", "meta/public", c -> Reponse.ok(meta.publique()));
         route("GET", "meta/session", c -> Reponse.ok(moteur.transaction(() -> meta.session(c.session()))));
         route("GET", "meta/app", c -> Reponse.ok(meta.application(c.session())));
+        // Logo et police du système de design (docs/contrat-api.md, « Métadonnées ») : anonyme, comme meta/public qui les
+        // cite ; ne sert que les ressources citées par designSystem, jamais un gabarit ni un fichier d'essai (404).
+        anonyme("GET", "meta/assets/:empreinte", c -> {
+            String empreinte = c.p().get("empreinte");
+            String type = moteur.ressourcesDuTheme().get(empreinte);
+            if (type == null) {
+                throw Probleme.introuvable("aucune ressource du système de design n'a l'empreinte « " + empreinte + " »");
+            }
+            Ressources.Ressource r = moteur.ressources().ressource(empreinte);
+            if (r == null) {
+                throw new IllegalStateException("ressource du système de design absente des ressources reçues avec le modèle (" + empreinte + ")");
+            }
+            return new Reponse(200, null, type, r.octets(), empreinte + "." + r.extension(), "public, max-age=31536000, immutable");
+        });
         route("GET", "openapi.json", c -> Reponse.ok(openApi(c.session())));
 
         route("GET", "data/:module/:entite", c -> Reponse.ok(moteur.lecture().lister(c.session(), entite(c), parametresDeListe(c.requete()))));

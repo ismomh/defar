@@ -19,6 +19,7 @@ import { SORTES_DE_RESSOURCES, decrireExtraction, extraireRessource, sorteDeRess
 import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
+import { contexteDesSources, phraseAvecArticle } from './phrases-documents.js';
 import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
@@ -36,7 +37,7 @@ const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plu
 const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
-const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif' };
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document' };
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
 const COMMUNES = { label: ['libellé', 'm'], description: ['description', 'f'], title: ['titre', 'm'], name: ['nom', 'm'], version: ['version', 'f'] };
@@ -93,6 +94,7 @@ const PROPRIETES_CIRCUIT = {
 };
 const PROPRIETES_ETAPE = {
   ...COMMUNES, approver: ['approbateur', 'm'], timeout: ['délai', 'm'], onTimeout: ['conduite à l\'échéance', 'f'], when: ['condition', 'f'],
+  name: ['nom cité par les documents', 'm'],
 };
 
 /**
@@ -269,6 +271,17 @@ function differencesAttribut(L, module, avant, apres) {
     if (BOOLEENS[cle]) d.push(apres[cle] ? BOOLEENS[cle][0] : BOOLEENS[cle][1]);
     else if (cle === 'type' || cle === 'enum' || cle === 'reference') d.push(`type : ${L.typeDe(module, avant, TYPES)} → ${L.typeDe(module, apres, TYPES)}`);
     else if (cle === 'computed') d.push(avant.computed === undefined ? 'devient calculé' : apres.computed === undefined ? "n'est plus calculé" : 'calcul modifié');
+    // Spécimen de signature (docs/conception-documents.md, décision 8).
+    else if (cle === 'renderOnly') {
+      d.push(avant.renderOnly === undefined ? `devient un spécimen de signature, réservé au rendu des documents (titulaire : ${guillemets(apres.renderOnly?.holder)})`
+        : apres.renderOnly === undefined ? "n'est plus réservé au rendu des documents" : `titulaire du spécimen : ${guillemets(avant.renderOnly?.holder)} → ${guillemets(apres.renderOnly?.holder)}`);
+    }
+    // Référence séquentielle (docs/conception-documents.md, section 5).
+    else if (cle === 'sequence') {
+      d.push(avant.sequence === undefined ? `devient une référence séquentielle, numérotée par le moteur (format ${guillemets(apres.sequence?.format)})`
+        : apres.sequence === undefined ? "n'est plus une référence séquentielle"
+          : `format de la référence séquentielle : ${guillemets(avant.sequence?.format)} → ${guillemets(apres.sequence?.format)} (les numéros déjà attribués restent tels quels)`);
+    }
     else d.push(phrasePropriete(OPTIONS, cle, avant[cle], apres[cle]));
   }
   return [...new Set(d)];
@@ -435,6 +448,11 @@ function elementEnClair(L, ref) {
   return `${def[0]} ${guillemets(def[1](L, m, n) ?? n)} (${m})`;
 }
 
+/** Libellé d'un document du module, lu dans l'espace (son nom à défaut). */
+function libelleDocument(espace, module, nom) {
+  return espace?.fichiers.get(`modules/${module}/documents.json`)?.documents?.[nom]?.label ?? nom;
+}
+
 const COMPARATEURS = {
   // Besoin et traçabilité : exigences et hypothèses, comparées par identifiant.
   requirements(L, module, fichier, avant, apres, sortie) {
@@ -597,9 +615,16 @@ const COMPARATEURS = {
             resume: `Droit du rôle ${guillemets(libelle)} sur le paramètre ${guillemets(L.parametre(module, n))} : ${valeurSimple(x)} → ${valeurSimple(y)}.` }),
         });
         phrasesRoleCloisonne(lireCat, nom, libelle, a, b, emettre);
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope'] });
+        // Documents obtenus à la demande (rubrique documents, docs/conception-documents.md, décision 7).
+        for (const d of (b.documents ?? []).filter((x) => !(a.documents ?? []).includes(x))) {
+          emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'documents', b.documents.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} obtient désormais le document ${guillemets(libelleDocument(ctx.espace, module, d))} à la demande.` });
+        }
+        for (const d of (a.documents ?? []).filter((x) => !(b.documents ?? []).includes(x))) {
+          emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'documents', a.documents.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} n'obtient plus le document ${guillemets(libelleDocument(ctx.espace, module, d))} à la demande.` });
+        }
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents'] });
         if (proprietes.length) {
-          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined });
+          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined });
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
             technique: technique(sans(a), sans(b), 'roles', nom) });
         }
@@ -607,6 +632,66 @@ const COMPARATEURS = {
     });
   },
 
+  // Documents d'un enregistrement (documents.json ; docs/conception-documents.md, section 6) : par document, sa
+  // définition, puis chaque champ du gabarit (lié à une source, délié, laissé vide).
+  documents(L, module, fichier, avant, apres, sortie, ctx = {}) {
+    const bloc = 'documents';
+    const emettre = (c) => sortie({ bloc, fichier, ...c });
+    // Mêmes phrases que la fiche du document (src/phrases-documents.js) : libellés de l'étape et de son circuit, de
+    // la transition, du chemin de valeur ; lus dans l'espace d'après (celui d'avant pour une source qui n'y est plus).
+    const phrases = (nom, def) => {
+      const apresCtx = ctx.espace ? contexteDesSources(ctx.espace, module, def, nom) : null;
+      return (x) => (apresCtx ? phraseAvecArticle(x, apresCtx) : phraseAvecArticle(x, { lc: () => undefined, module, entite: null, etapes: new Map(), transitions: new Map() }));
+    };
+    parCle(avant.documents, apres.documents, {
+      ajout: (nom, d) => emettre({ nature: 'ajout', chemin: pointeur('documents', nom),
+        resume: `Ajout du document ${guillemets(d.label ?? nom)} sur ${guillemets(L.entite(module, d.entity))}, gabarit ${guillemets(d.template)}${d.specimens ? `, signatures tirées du registre ${guillemets(d.specimens)}` : ''}${Object.keys(d.fields ?? {}).length ? `, ${pluriel(Object.keys(d.fields).length, 'champ lié', 'champs liés')}` : ''}${(d.blank ?? []).length ? `, ${pluriel(d.blank.length, 'champ laissé vide', 'champs laissés vides')}` : ''}.` }),
+      suppression: (nom, d) => emettre({ nature: 'suppression', chemin: pointeur('documents', nom), resume: `Suppression du document ${guillemets(d.label ?? nom)}.` }),
+      modification: (nom, a, b) => {
+        const D = guillemets(b.label ?? nom);
+        if (!egal(a.label, b.label)) emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'label'), resume: `Le document ${guillemets(a.label ?? nom)} s'appelle désormais ${D}.` });
+        if (!egal(a.description, b.description)) emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'description'), resume: `Document ${D} : description ${b.description === undefined ? 'retirée' : a.description === undefined ? 'ajoutée' : 'modifiée'}.` });
+        if (!egal(a.template, b.template)) emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'template'), resume: `Document ${D} : gabarit ${guillemets(a.template)} → ${guillemets(b.template)}.` });
+        if (!egal(a.specimens, b.specimens)) {
+          emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'specimens'),
+            resume: b.specimens === undefined ? `Document ${D} : plus de registre des spécimens de signature.` : `Document ${D} : signatures tirées du registre ${guillemets(b.specimens)}${a.specimens ? ` (au lieu de ${guillemets(a.specimens)})` : ''}.` });
+        }
+        if (!egal(a.entity, b.entity)) emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'entity'), resume: `Document ${D} : entité ${guillemets(L.entite(module, a.entity))} → ${guillemets(L.entite(module, b.entity))}.` });
+        const phraseSource = phrases(nom, b);
+        parCle(a.fields, b.fields, {
+          ajout: (champ, x) => emettre({ nature: 'ajout', chemin: pointeur('documents', nom, 'fields', champ), resume: `Document ${D} : le champ ${guillemets(champ)} montre ${phraseSource(x)}.` }),
+          suppression: (champ) => {
+            if ((b.blank ?? []).includes(champ)) return; // dit par « laissé vide » ci-dessous
+            emettre({ nature: 'suppression', chemin: pointeur('documents', nom, 'fields', champ), resume: `Document ${D} : le champ ${guillemets(champ)} n'est plus lié.` });
+          },
+          modification: (champ, x, y) => emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'fields', champ), resume: `Document ${D} : le champ ${guillemets(champ)} montre désormais ${phraseSource(y)} (au lieu de ${phraseSource(x)}).` }),
+        });
+        for (const champ of (b.blank ?? []).filter((x) => !(a.blank ?? []).includes(x))) {
+          emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'blank', b.blank.indexOf(champ)), resume: `Document ${D} : le champ ${guillemets(champ)} est laissé vide.` });
+        }
+        for (const champ of (a.blank ?? []).filter((x) => !(b.blank ?? []).includes(x))) {
+          if (Object.hasOwn(b.fields ?? {}, champ)) continue; // dit par « montre » ci-dessus
+          emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'blank'), resume: `Document ${D} : le champ ${guillemets(champ)} n'est plus déclaré vide.` });
+        }
+      },
+    });
+  },
+
+  // Approbations des documents (signoffs.json, à la racine ; décision 9) : écrites par l'analyste, depuis le studio.
+  signoffs(L, module, fichier, avant, apres, sortie, ctx = {}) {
+    const bloc = 'documents';
+    const emettre = (c) => sortie({ bloc, fichier, ...c });
+    const D = (ref) => {
+      const [m, n] = String(ref).split(':');
+      return guillemets(n === undefined ? ref : libelleDocument(ctx.espace, m, n));
+    };
+    const sur = (x) => `sur le rendu de ${guillemets(x.record)} à la fin du scénario ${guillemets(x.scenario)}, pour ${guillemets(x.persona)}`;
+    parCle(avant.documents, apres.documents, {
+      ajout: (ref, x) => emettre({ nature: 'ajout', chemin: pointeur('documents', ref), resume: `Approbation du rendu du document ${D(ref)} par ${x.by}, ${sur(x)}.` }),
+      suppression: (ref) => emettre({ nature: 'suppression', chemin: pointeur('documents', ref), resume: `Le rendu du document ${D(ref)} n'est plus approuvé.` }),
+      modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
+    });
+  },
   // Paramètres applicatifs (settings.json ; docs/conception-parametres.md, section 10) : défaut livré, bornes, type.
   settings(L, module, fichier, avant, apres, sortie) {
     const bloc = 'parametres';
@@ -1006,7 +1091,7 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
 // ---- Workflow --------------------------------------------------------------------------------------
 
 /** Changements d'un workflow : transitions, circuits d'approbation et propriétés du cycle de vie. */
-function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
+function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const bloc = 'elements';
   const emettre = (c) => sortie({ bloc, fichier, ...c });
   const entite = apres.entity ?? avant.entity;
@@ -1021,6 +1106,11 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie) {
   const action = (a) => {
     if (a?.emit) return `l'événement ${guillemets(L.evenement(module, a.emit))}`;
     if (a?.notify) return `la notification ${guillemets(L.notification(module, a.notify.template))}`;
+    if (a?.assign !== undefined) return `l'attribution d'un numéro à ${guillemets(L.membre(module, entite, a.assign))} (s'il est vide)`;
+    if (a?.produce) {
+      const [m, n] = String(a.produce.document).includes(':') ? String(a.produce.document).split(':') : [module, a.produce.document];
+      return `la production figée du document ${guillemets(libelleDocument(ctx.espace, m, n))}, jointe à ${guillemets(L.membre(module, entite, a.produce.attachTo))}`;
+    }
     return null;
   };
   const libelleWf = guillemets(apres.label ?? avant.label ?? fichier.split('/').at(-1));
@@ -1221,6 +1311,14 @@ function phrasesManifeste(avant, apres) {
       phrases.push(`rôle applicatif ${guillemets(y?.label ?? nom)} modifié (${detail.join(', ')})`);
     },
   });
+  // Jetons minimaux du thème (designSystem, docs/conception-documents.md, décision 16) : un par un.
+  const JETONS = { primaryColor: ['couleur principale', 'e'], secondaryColor: ['couleur secondaire', 'e'], logo: ['logo', ''], font: ['police', 'e'] };
+  const [da, db] = [objet(avant.designSystem), objet(apres.designSystem)];
+  for (const [cle, [nom, e]] of Object.entries(JETONS)) {
+    if (egal(da[cle], db[cle])) continue;
+    phrases.push(db[cle] === undefined ? `${nom} du thème retiré${e}`
+      : da[cle] === undefined ? `${nom} du thème : ${guillemets(db[cle])}` : `${nom} du thème : ${guillemets(da[cle])} → ${guillemets(db[cle])}`);
+  }
   if (!egal(avant.auth, apres.auth)) {
     const a = apres.auth;
     if (!a) phrases.push('authentification retirée');
@@ -1389,10 +1487,10 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (avant === undefined) { sortie({ nature: 'ajout', bloc, fichier, chemin: '', resume: `Ajout ${deNom}.`, ...enPlus }); return; }
   if (apres === undefined) { sortie({ nature: 'suppression', bloc, fichier, chemin: '', resume: `Suppression ${deNom}.` }); return; }
   if (sorte === 'screen') { comparerEcran(L, module, fichier, avant, apres, sortie, ctx); return; }
-  if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie); return; }
+  if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules', 'roles'] : sorte === 'module' ? ['organization'] : [];
+  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules', 'roles', 'designSystem'] : sorte === 'module' ? ['organization'] : [];
   // Manifeste : les capacités activées ou désactivées sont dites à part (avec leurs détails) ; « modules
   // modifiés » ne se dit que s'il reste autre chose que leurs déclarations.
   const capacites = sorte === 'app' && objets(avant) && objets(apres) ? capacitesDuManifeste(avant, apres, ctx.espace?.catalogue ?? null) : null;
@@ -1489,7 +1587,11 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
       const liste = modifications ?? [];
       const lieux = [...new Set(liste.map((m) => decrireLieu(m.fichier, pointeur(...m.chemin), lireApres)))];
       if (operation.genre === 'parametre') quoi = `du paramètre applicatif ${guillemets(L.parametre(operation.module, operation.ancien))}${L.parametre(operation.module, operation.ancien) === operation.ancien ? '' : ` (${operation.ancien})`}`;
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres' }[operation.genre], fichier: '', chemin: '',
+      if (operation.genre === 'document') {
+        const libelle = libelleDocument(avant, operation.module, operation.ancien);
+        quoi = `du document ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
+      }
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });

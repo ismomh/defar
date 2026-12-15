@@ -372,6 +372,10 @@ public final class Pdf {
             // Police embarquée entière : l'apparence des champs est écrite par PDFBox avec la police relue dans /DR (une autre
             // instance), qu'un sous-ensemble laisserait sans programme de glyphes jusqu'à l'enregistrement ; PDFBox la
             // remplacerait alors par une police du système. Les documents sont plus lourds que ceux de la référence.
+            String interdit = interditDEmbarquer(spec.police());
+            if (interdit != null) {
+                throw new ErreurDeRendu("la police du document ne peut pas être embarquée : " + interdit);
+            }
             PDType0Font police = PDType0Font.load(doc, new ByteArrayInputStream(spec.police()), false);
             if (form != null) {
                 PDResources ressources = form.getDefaultResources();
@@ -386,7 +390,7 @@ public final class Pdf {
                     if (champ == null) {
                         throw new ErreurDeRendu("le gabarit n'a pas de champ « " + v.nom() + " »");
                     }
-                    ecrire(champ, v, apparence);
+                    ecrire(champ, v, apparence, police);
                 }
                 for (Map.Entry<String, byte[]> image : spec.images() == null ? List.<Map.Entry<String, byte[]>>of() : spec.images().entrySet()) {
                     if (form.getField(image.getKey()) instanceof PDPushButton bouton) {
@@ -400,6 +404,7 @@ public final class Pdf {
                 }
             }
             if (spec.mention() != null) {
+                exigerGlyphes(police, spec.mention(), "mention « " + spec.mention() + " »");
                 for (PDPage page : doc.getPages()) {
                     mention(doc, page, police, spec.mention());
                 }
@@ -416,14 +421,86 @@ public final class Pdf {
             return sortie.toByteArray();
         } catch (ErreurDeRendu e) {
             throw e;
+        } catch (IllegalArgumentException e) {
+            // Filet : un caractère sans glyphe qu'exigerGlyphes n'aurait pas vu (« No glyph for U+00E7 … »).
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("No glyph for U\\+([0-9A-F]{4,6})").matcher(String.valueOf(e.getMessage()));
+            if (m.find()) {
+                throw new ErreurDeRendu("la police du document ne dessine pas " + caractereCite(Integer.parseInt(m.group(1), 16)));
+            }
+            throw new ErreurDeRendu(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         } catch (IOException | RuntimeException e) {
             throw new ErreurDeRendu(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
 
-    private static void ecrire(PDField champ, Valeur v, String apparence) throws IOException {
+    /**
+     * Pourquoi la licence inscrite dans une police (champ fsType de sa table OS/2) en interdit l'embarquement, ou
+     * {@code null} : les bits que PDFBox refuse (0x0002, 0x0200), avec les messages de {@code interditDEmbarquer} de
+     * {@code src/ressources.js}. Le bit 0x0100 (« No subsetting ») n'est pas un refus : la police est embarquée entière.
+     */
+    public static String interditDEmbarquer(byte[] police) {
+        int fsType = fsType(police);
+        if ((fsType & 0x0002) != 0) {
+            return "sa licence, inscrite dans la police (fsType de la table OS/2), en interdit l'embarquement (« Restricted License embedding »)";
+        }
+        if ((fsType & 0x0200) != 0) {
+            return "sa licence, inscrite dans la police (fsType de la table OS/2), n'en permet que l'embarquement en image (« Bitmap embedding only »)";
+        }
+        return null;
+    }
+
+    /** Champ fsType de la table OS/2 d'une police (décalage 8), ou 0 si elle n'en a pas de lisible. */
+    static int fsType(byte[] o) {
+        try {
+            int tables = lire16(o, 4);
+            for (int t = 0; t < tables; t++) {
+                int e = 12 + 16 * t;
+                if (new String(o, e, 4, StandardCharsets.ISO_8859_1).equals("OS/2")) {
+                    int debut = (int) lire32(o, e + 8);
+                    return lire32(o, e + 12) >= 10 ? lire16(o, debut + 8) : 0;
+                }
+            }
+        } catch (ArrayIndexOutOfBoundsException e) {
+            // répertoire illisible : rien à lire
+        }
+        return 0;
+    }
+
+    private static int lire16(byte[] o, int i) {
+        return ((o[i] & 0xff) << 8) | (o[i + 1] & 0xff);
+    }
+
+    private static long lire32(byte[] o, int i) {
+        return ((long) lire16(o, i) << 16) | lire16(o, i + 2);
+    }
+
+    /** Un caractère tel qu'un message le cite : « ç », ou U+0009 pour un blanc ou un caractère invisible (comme la référence). */
+    static String caractereCite(int cp) {
+        int type = Character.getType(cp);
+        boolean invisible = Character.isWhitespace(cp) || Character.isSpaceChar(cp) || type == Character.CONTROL || type == Character.FORMAT
+                || type == Character.SURROGATE || type == Character.PRIVATE_USE || type == Character.UNASSIGNED;
+        return invisible ? String.format("U+%04X", cp) : "« " + new String(Character.toChars(cp)) + " »";
+    }
+
+    /**
+     * Refuse un texte dont un caractère (hors fins de ligne) n'a pas de glyphe dans la police : PDFBox lèverait une
+     * {@code IllegalArgumentException}, pdf-lib dessinerait .notdef sans rien dire ; les deux moteurs refusent ici avec le
+     * même message (« la police du document ne dessine pas « ç » (champ « reference ») »).
+     */
+    static void exigerGlyphes(PDType0Font police, String texte, String ou) {
+        texte.codePoints().filter(cp -> cp != '\r' && cp != '\n' && cp != 0x2028 && cp != 0x2029).forEachOrdered(cp -> {
+            try {
+                police.encode(new String(Character.toChars(cp)));
+            } catch (IllegalArgumentException | IOException e) {
+                throw new ErreurDeRendu("la police du document ne dessine pas " + caractereCite(cp) + " (" + ou + ")");
+            }
+        });
+    }
+
+    private static void ecrire(PDField champ, Valeur v, String apparence, PDType0Font police) throws IOException {
         Object valeur = v.valeur();
         String nom = v.nom();
+        String ou = "champ « " + nom + " »";
         if (champ instanceof PDVariableText texteVariable) {
             texteVariable.setDefaultAppearance(apparence);
             // L'apparence est réécrite par PDFBox dans la police reçue. L'apparence du gabarit et un /DA propre à un widget
@@ -438,6 +515,7 @@ public final class Pdf {
         switch (champ) {
             case PDTextField texte -> {
                 String t = valeur == null ? "" : String.valueOf(valeur);
+                exigerGlyphes(police, t, ou);
                 if (texte.getMaxLen() >= 0 && t.length() > texte.getMaxLen()) {
                     throw new ErreurDeRendu("le champ « " + nom + " » accepte au plus " + texte.getMaxLen() + " caractères");
                 }
@@ -462,6 +540,14 @@ public final class Pdf {
                 }
             }
             case PDChoice choix -> {
+                // Une liste montre toutes ses options, une liste déroulante l'option choisie : leurs textes sont dessinés.
+                if (choix instanceof PDListBox) {
+                    for (String option : choix.getOptionsDisplayValues()) {
+                        exigerGlyphes(police, option, ou);
+                    }
+                } else if (valeur != null) {
+                    exigerGlyphes(police, String.valueOf(valeur), ou);
+                }
                 if (valeur == null) {
                     choix.setValue(List.of());
                 } else {

@@ -1,4 +1,4 @@
-== accueil 359a5cd90675391c (293 éléments)
+== accueil b553d9f349ef3ea4 (302 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -262,6 +262,15 @@ body [class="studio-app"]
              td
               wf-badge
                span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
+             td « — »
+            tr
+             td « Références séquentielles »
+              span [class="studio-petit"] « sequences »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
              td « — »
             tr
              td « Cycle de vie et approbations »
@@ -2618,7 +2627,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 1145eff071fb900f (873 éléments)
+== ecran-choisi 688b21dd509b8684 (876 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2917,6 +2926,9 @@ body [class="studio-app"]
             a [href="#/modele/droits/acces/responsable-nord"] « Responsable du site Nord »
             span [class="studio-petit"] « (non affiché ici) »
           p [class="studio-petit" data-masques=""] « 3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition. »
+          details [class="studio-historique-apercu" data-entite="acces:DemandeAcces" data-historique-apercu="acces:demande-detail" data-persona="lea" data-qui="Léa Garnier, agent de l'antenne logistique du site Nord" data-source=""]
+           summary « Historique d'un enregistrement « Demande d'accès » à la fin d'un scénario »
+           div [aria-live="polite" data-historique-corps=""]
          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
         section [aria-labelledby="composants-demande-detail" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
          h3 « Composants de l'écran (15) »

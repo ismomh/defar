@@ -1,18 +1,29 @@
 {
   "format": "defar-modele/2",
   "capabilities": [
-    "documents/1"
+    "documents/1",
+    "sequences/1"
   ],
   "app": {
     "name": "epreuve-documents",
     "label": "Sorties de matériel",
-    "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document.",
+    "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document. Le logo est un disque fictif, et la police du projet (DejaVu Serif, licence de src/pdf/polices/LICENCE-DejaVu.txt) sert au client comme au bon de sortie.",
     "version": "0.1.0",
     "locale": {
       "language": "fr",
       "timezone": "Europe/Paris"
     },
-    "designSystem": {},
+    "designSystem": {
+      "primaryColor": "#7A3E12",
+      "logo": {
+        "resource": "de8e8df4c0cac0fb7f2204392244ea10741054aaac2b1502e78c276f381bec96",
+        "mediaType": "image/png"
+      },
+      "font": {
+        "resource": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab",
+        "mediaType": "font/ttf"
+      }
+    },
     "target": {
       "generator": "spring-react"
     },
@@ -44,7 +55,7 @@
       "name": "business-lifecycle",
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "origin": "catalog"
     }
   },
@@ -249,6 +260,18 @@
           "label": "Libellé",
           "required": true,
           "maxLength": 120
+        },
+        "inventaire": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "inventaire",
+          "label": "Numéro d'inventaire",
+          "description": "Attribué à la création de l'équipement : aucune transition ne le cite.",
+          "sequence": {
+            "format": "EQ-{n:3}"
+          },
+          "readOnly": true,
+          "unique": true
         }
       },
       "constraints": [],
@@ -281,6 +304,18 @@
           "required": true,
           "unique": true,
           "maxLength": 20
+        },
+        "numero": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "numero",
+          "label": "Numéro de sortie",
+          "description": "Attribué à la première soumission, gardé après un refus et une nouvelle soumission.",
+          "sequence": {
+            "format": "DS-{year}-{n:4}"
+          },
+          "readOnly": true,
+          "unique": true
         },
         "quantite": {
           "kind": "attribute",
@@ -885,6 +920,7 @@
       "screens": [
         "materiel:equipement-detail",
         "materiel:equipement-list",
+        "materiel:specimen-detail",
         "materiel:specimen-list"
       ],
       "menu": [
@@ -997,6 +1033,11 @@
               {
                 "field": {
                   "bind": "reference"
+                }
+              },
+              {
+                "field": {
+                  "bind": "numero"
                 }
               },
               {
@@ -1130,6 +1171,7 @@
           "table": {
             "bind": [
               "reference",
+              "numero",
               "equipement",
               "quantite",
               "dateSortie",
@@ -1334,6 +1376,11 @@
                 "field": {
                   "bind": "libelle"
                 }
+              },
+              {
+                "field": {
+                  "bind": "inventaire"
+                }
               }
             ]
           }
@@ -1397,7 +1444,8 @@
           "table": {
             "bind": [
               "code",
-              "libelle"
+              "libelle",
+              "inventaire"
             ],
             "sort": [
               "code"
@@ -1408,6 +1456,73 @@
             "screen": "materiel:equipement-detail",
             "paged": true,
             "empty": "Aucun équipement"
+          }
+        }
+      ]
+    },
+    "materiel:specimen-detail": {
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens",
+      "id": "specimen-detail",
+      "title": "Spécimen de signature",
+      "template": "form",
+      "entity": "materiel:Specimen",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Spécimens de signature",
+              "Spécimen"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Spécimen de signature"
+          }
+        },
+        {
+          "alert": {
+            "variant": "info",
+            "content": "L'image déposée n'est montrée à personne, ni ici ni ailleurs : seul le rendu d'un document la lit."
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "titulaire"
+                }
+              },
+              {
+                "field": {
+                  "bind": "image"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
           }
         }
       ]
@@ -1430,7 +1545,18 @@
         },
         {
           "heading": {
-            "title": "Spécimens de signature"
+            "title": "Spécimens de signature",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau spécimen",
+                  "operation": "create",
+                  "screen": "materiel:specimen-detail"
+                }
+              }
+            ]
           }
         },
         {
@@ -1441,6 +1567,7 @@
             "sort": [
               "titulaire"
             ],
+            "screen": "materiel:specimen-detail",
             "paged": true,
             "empty": "Aucun spécimen"
           }
@@ -1526,7 +1653,11 @@
           ],
           "requires": [],
           "approval": null,
-          "onComplete": []
+          "onComplete": [
+            {
+              "assign": "numero"
+            }
+          ]
         },
         {
           "id": "valider",

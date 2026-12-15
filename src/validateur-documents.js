@@ -365,6 +365,51 @@ export function verifierDocumentsApresModules(v) {
     }
   }
   verifierLecturesDesSpecimens(v);
+  verifierApprobations(v);
+}
+
+/**
+ * signoffs.json (décision 9) : chaque approbation cite un document déclaré, un scénario ordinaire (jamais tenu à
+ * l'écart) qui nomme l'enregistrement par une étape create, et un persona du jeu d'essai. Que l'approbation vaille
+ * encore pour la version courante, le bon le dit (section « Documents ») : ce n'est pas une anomalie.
+ */
+function verifierApprobations(v) {
+  const approbations = v.projet.signoffs;
+  const doc = approbations?.document;
+  if (!doc) return;
+  const { fichier } = approbations;
+  const scenarios = new Map();
+  for (const m of v.modules.values()) {
+    for (const f of m.features?.values() ?? []) {
+      for (const sc of f.scenarios?.document?.scenarios ?? []) scenarios.set(`${m.nom}:${sc.id}`, sc);
+    }
+  }
+  const personas = v.projet.trial?.document?.personas ?? {};
+  for (const [ref, a] of Object.entries(doc.documents ?? {})) {
+    const [module, nom] = ref.split(':');
+    const m = v.modules.get(module);
+    if (!m?.documents?.documents?.[nom]) {
+      v.erreur('reference-inconnue', fichier, pointeur('documents', ref), `le module « ${module} » ne déclare aucun document « ${nom} » (documents.json)`);
+      continue;
+    }
+    const sc = scenarios.get(a.scenario);
+    if (!sc) {
+      v.erreur('scenario-inconnu', fichier, pointeur('documents', ref, 'scenario'), `aucun scénario « ${a.scenario.split(':')[1]} » dans le module « ${a.scenario.split(':')[0]} »`);
+    } else if (sc.holdout) {
+      v.erreur('scenario-tenu-a-l-ecart', fichier, pointeur('documents', ref, 'scenario'), `le scénario « ${a.scenario} » est tenu à l'écart : il ne sert pas à approuver un rendu, choisissez un scénario ordinaire`);
+    } else {
+      const creation = (sc.steps ?? []).find((e) => e?.create && e.name === a.record);
+      if (!creation) {
+        v.erreur('reference-inconnue', fichier, pointeur('documents', ref, 'record'), `le scénario « ${a.scenario} » ne nomme aucun enregistrement « ${a.record} » (name d'une étape create)`);
+      } else if (m.domain?.entities?.[m.documents.documents[nom].entity] // une entité inconnue est signalée par documents.json
+        && creation.create !== m.documents.documents[nom].entity && creation.create !== `${module}:${m.documents.documents[nom].entity}`) {
+        v.erreur('reference-inconnue', fichier, pointeur('documents', ref, 'record'), `« ${a.record} » est un enregistrement de « ${creation.create} », pas de « ${m.documents.documents[nom].entity} » (l'entité du document)`);
+      }
+    }
+    if (!Object.hasOwn(personas, a.persona)) {
+      v.erreur('persona-inconnu', fichier, pointeur('documents', ref, 'persona'), `aucun persona « ${a.persona} » dans le jeu d'essai (trial.json)`);
+    }
+  }
 }
 
 /** Lieux où un spécimen peut être cité : sa déclaration de droits, le registre d'un document, les données d'essai. */
@@ -376,6 +421,30 @@ function citationAdmise(u) {
   // Scénarios : vérifiés étape par étape (with refusé, constats lus par l'observation admis ; validateur-execution.js).
   if (/\/scenarios\.json$/.test(u.fichier)) return true;
   return false;
+}
+
+/**
+ * Décision 8 amendée (étape 7, retenue par délégation, à revoir par Ismaël) : le seul « field » lié directement à
+ * l'attribut renderOnly, dans un écran « form » de l'entité qui le porte (le registre des spécimens), est admis en
+ * dépôt seul : le client n'en montre ni aperçu ni lien de téléchargement, la présentation { name, size, contentType }
+ * étant déjà servie. Colonnes, expressions, autres écrans et chemins restent refusés.
+ */
+function depotDansLeRegistre(espace, s, u) {
+  if (u.source?.sorte !== 'ecran' || u.source.module !== s.module || u.via) return false;
+  if (!/\/field\/bind$/.test(u.chemin)) return false;
+  const ecran = espace.fichiers.get(u.fichier);
+  if (ecran?.template !== 'form' || ecran.entity !== s.entite) return false;
+  return valeurAuPointeur(ecran, u.chemin) === s.nom;
+}
+
+function valeurAuPointeur(doc, chemin) {
+  let x = doc;
+  for (const brut of chemin.split('/').slice(1)) {
+    const cle = brut.replaceAll('~1', '/').replaceAll('~0', '~');
+    if (x === null || typeof x !== 'object') return undefined;
+    x = x[cle];
+  }
+  return x;
 }
 
 /** Citations d'un spécimen (attribut renderOnly) ailleurs que dans le rendu, par l'index « où est utilisé ». */
@@ -398,7 +467,7 @@ function verifierLecturesDesSpecimens(v) {
   const vus = new Set();
   for (const s of specimens) {
     for (const u of index.utilisations.get(`membre|${s.module}|${s.entite}|${s.nom}`) ?? []) {
-      if (citationAdmise(u)) continue;
+      if (citationAdmise(u) || depotDansLeRegistre(espace, s, u)) continue;
       // La valeur d'un document est signalée par verifierDocuments ; une utilisation par second saut l'est par la règle.
       if (u.via || (u.cause === 'chemin' && u.fichier.endsWith('/documents.json'))) continue;
       const cle = `${u.fichier}#${u.chemin}`;

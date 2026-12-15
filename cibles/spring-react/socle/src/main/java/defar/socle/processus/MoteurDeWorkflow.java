@@ -669,6 +669,15 @@ final class MoteurDeWorkflow {
                 }
             } else if (action.get("emit") instanceof String evenement) {
                 evenements.emettreDepuis(evenement, e, courant);
+            } else if (action.get("assign") instanceof String nom) {
+                // Référence séquentielle (docs/execution.md, « Références séquentielles ») : un numéro si l'attribut est
+                // vide ; un numéro déjà attribué est gardé (un refus suivi d'une nouvelle soumission le garde).
+                String numero = moteur.attribuer(e, courant, nom);
+                if (numero != null) {
+                    Map<String, Object> champ = new LinkedHashMap<>();
+                    champ.put(nom, numero);
+                    courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, champ);
+                }
             } else if (action.get("produce") instanceof Map<?, ?> produce) {
                 // Document figé (docs/execution.md, « Documents ») : produit dans la transaction, après les actions qui le
                 // précèdent, attaché à l'attribut attachTo ; un échec de rendu fait échouer la transition.

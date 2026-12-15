@@ -490,3 +490,49 @@ describe('serveur MCP lancé à part (décision 13)', () => {
     }
   });
 });
+
+// Ressources (docs/conception-documents.md, section 9 et étape 7) : une ressource entre dans les empreintes par fichier
+// par l'empreinte de son contenu ; une proposition qui en dépose une est périmée si une autre la remplace, et une
+// proposition qui en cite une se rejoue sur l'état où elle a été retirée.
+describe('péremption par une ressource changée', () => {
+  const MAT = 'modules/materiel';
+  const GABARIT = `${MAT}/templates/bon-de-sortie.pdf`;
+  const ajoutFiche = { op: 'ajouterDocument', module: 'materiel', document: 'fiche', label: 'Fiche', entite: 'DemandeSortie', gabarit: 'templates/fiche.pdf', pourquoi: 'x' };
+  const propositionDocuments = (operations) => ({ demande: 'Une fiche', perimetre: [{ module: 'materiel' }, { application: true }], operations });
+
+  test('une proposition qui dépose un gabarit est périmée quand un autre écrivain en pose un autre au même endroit', async () => {
+    const { deposer } = await import('../src/depots.js');
+    const dossier = copie('epreuve-documents');
+    const s = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+    const { depot } = deposer(dossier, readFileSync(join(dossier, GABARIT)), { sorte: 'gabarit', nom: 'fiche.pdf', module: 'materiel' });
+    const p = await s.proposer(propositionDocuments([{ op: 'deposerGabarit', module: 'materiel', depot, nom: 'fiche.pdf', pourquoi: 'x' }, ajoutFiche]));
+    assert.ok(Object.keys(lireJson(dossier, `.defar/propositions/${p.id}.json`).empreintesEcrites).includes(`${MAT}/templates/fiche.pdf`), 'la ressource déposée est un fichier écrit');
+    assert.equal(s.proposition(p.id).statut, 'en attente');
+    // Un autre gabarit (autres octets) est posé au même emplacement, hors de la proposition.
+    writeFileSync(join(dossier, `${MAT}/templates/fiche.pdf`), Buffer.concat([readFileSync(join(dossier, GABARIT)), Buffer.from('\n% autre\n')]));
+    const lue = s.proposition(p.id);
+    assert.equal(lue.statut, 'périmée');
+    assert.deepEqual(lue.peremption.fichiers.map((f) => f.fichier), [`${MAT}/templates/fiche.pdf`]);
+  });
+
+  test('une proposition qui cite un gabarit se rejoue : remplacé sans effet, identique ; retiré, périmée avec la ligne en cause', async () => {
+    const dossier = copie('epreuve-documents');
+    // Le gabarit cité est déjà dans le projet (déposé et accepté plus tôt).
+    writeFileSync(join(dossier, `${MAT}/templates/fiche.pdf`), readFileSync(join(dossier, GABARIT)));
+    const s = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+    const p = await s.proposer(propositionDocuments([ajoutFiche, { op: 'lierChampDeDocument', module: 'materiel', document: 'fiche', champ: 'reference', source: { value: 'reference' }, pourquoi: 'x' }]));
+    // Remplacé par un gabarit aux mêmes champs : la proposition n'écrit pas la ressource, elle reste en attente, et son
+    // rejeu donne les mêmes lignes.
+    writeFileSync(join(dossier, `${MAT}/templates/fiche.pdf`), Buffer.concat([readFileSync(join(dossier, GABARIT)), Buffer.from('\n% version 2\n')]));
+    assert.equal(s.proposition(p.id).statut, 'en attente');
+    assert.equal((await s.rejouer(p.id)).identique, true);
+    // Retiré : le rejeu échoue sur la ligne qui le cite, et la proposition est périmée.
+    rmSync(join(dossier, `${MAT}/templates/fiche.pdf`));
+    const r = await s.rejouer(p.id);
+    assert.equal(r.identique, false);
+    assert.equal(r.raisons.echec.indice, 0);
+    assert.match(r.raisons.echec.message, /templates\/fiche\.pdf.*déposez-le d'abord/);
+    assert.equal(s.proposition(p.id).statut, 'périmée');
+    await assert.rejects(s.accepter(p.id), (e) => e.code === 'proposition-perimee');
+  });
+});

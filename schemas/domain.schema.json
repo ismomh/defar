@@ -163,7 +163,8 @@
               "maxLength": { "type": "integer", "minimum": 1 },
               "multiline": { "type": "boolean" },
               "pattern": { "type": "string", "format": "regex" },
-              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] }
+              "default": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/defaultExpr" }] },
+              "sequence": { "$ref": "#/$defs/sequence" }
             }
           }
         },
@@ -316,6 +317,21 @@
         }
       ],
       "unevaluatedProperties": false
+    },
+
+    "sequence": {
+      "description": "Référence séquentielle (docs/conception-documents.md, décisions 4 et 5) : le numéro est attribué à la création, ou par l'action assign d'une transition qui cite l'attribut, et n'est jamais réattribué. L'attribut est d'office unique et en lecture seule ; il est vide avant l'attribution et n'est jamais la clé métier (required, key, default, computed, maxLength, pattern et un droit d'écriture lui sont refusés ; aucune action set, aucun attribut exigé d'une transition ni aucune réaction d'abonnement ne l'écrit). Les numéros se suivent sans perte, par période. Demande la capacité « sequences ».",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "Format fermé : texte littéral, {year} (quatre chiffres), {month} (deux chiffres) et le compteur {n} ou {n:k} (complété par des zéros jusqu'à k chiffres, sans troncature), une fois exactement. La période s'en déduit : annuelle avec {year}, mensuelle avec {year} et {month}, unique sans l'un ni l'autre. Ex. DS-{year}-{n:4}.",
+          "type": "string",
+          "pattern": "^(?:[^{}]|\\{year\\}|\\{month\\}|\\{n(?::(?:[1-9]|1[0-2]))?\\})+$",
+          "message": "format attendu : texte littéral, {year}, {month} et {n} ou {n:k} (k de 1 à 12), ex. DS-{year}-{n:4}"
+        }
+      },
+      "required": ["format"],
+      "additionalProperties": false
     },
 
     "defaultExpr": {

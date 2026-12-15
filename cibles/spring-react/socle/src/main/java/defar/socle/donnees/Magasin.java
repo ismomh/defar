@@ -945,6 +945,36 @@ public final class Magasin {
         SchemaSql.instructions(modele).forEach(jdbc::execute);
     }
 
+    /**
+     * Avance le compteur d'une référence séquentielle (attribut « module:Entité.attribut », période) et rend son
+     * nouveau rang : {@code INSERT … ON CONFLICT DO UPDATE … RETURNING}, dans la transaction de l'acte. La ligne reste
+     * verrouillée jusqu'à la fin de cette transaction : deux attributions concurrentes se suivent (n, puis n + 1), et
+     * une transaction annulée (refus, validation à blanc) ne consomme aucun numéro.
+     */
+    public long avancerCompteur(String attribut, String periode) {
+        String table = citer(Nommage.TABLE_COMPTEURS);
+        Long valeur = jdbc.queryForObject("INSERT INTO " + table + " (\"attribut\", \"periode\", \"valeur\") VALUES (?, ?, 1)"
+                + " ON CONFLICT (\"attribut\", \"periode\") DO UPDATE SET \"valeur\" = " + table + ".\"valeur\" + 1 RETURNING \"valeur\"",
+                Long.class, attribut, periode);
+        return valeur;
+    }
+
+    /**
+     * Porte le compteur d'une référence séquentielle au rang d'une ligne chargée, s'il est plus grand
+     * ({@code valeur = max(valeur, n)}, docs/execution.md, « Références séquentielles », chargement).
+     */
+    public void porterCompteur(String attribut, String periode, long n) {
+        porterCompteur(jdbc, attribut, periode, n);
+    }
+
+    /** Même portage, sur une base donnée (portage des compteurs au démarrage, {@code CompteursAuDemarrage}). */
+    public static void porterCompteur(JdbcTemplate jdbc, String attribut, String periode, long n) {
+        String table = citer(Nommage.TABLE_COMPTEURS);
+        jdbc.update("INSERT INTO " + table + " (\"attribut\", \"periode\", \"valeur\") VALUES (?, ?, ?)"
+                + " ON CONFLICT (\"attribut\", \"periode\") DO UPDATE SET \"valeur\" = GREATEST(" + table + ".\"valeur\", EXCLUDED.\"valeur\")",
+                attribut, periode, n);
+    }
+
     /** Vide toutes les tables et remet l'ordre de création à zéro (mode essai). */
     public void vider() {
         jdbc.execute("TRUNCATE " + SchemaSql.tables(modele).stream().map(Nommage::citer).collect(Collectors.joining(", ")));

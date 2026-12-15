@@ -2170,3 +2170,142 @@ colonnes de `defar_fichier` (version 7 des tables du système de la cible) et la
   relecture des champs et des valeurs jointes.
 - Le menu « Documents » du client n'est pas rejoué contre le socle par Playwright (les parcours tournent sur la
   référence).
+
+## Jetons du thème (chantier des documents, étape 6, 15 décembre 2026)
+
+Portage de la route et des métadonnées des jetons (`docs/conception-documents.md`, décision 10, section 7, étape 6 ;
+spécification : `docs/cibles/spring-react.md`, « Ressources » et « Documents d'un enregistrement »).
+
+- **Modèle** : `designSystem.logo` et `font` sont des `{ resource, mediaType }` ; `Moteur.ressourcesDuTheme` les
+  relève, `Moteur.verifierRessourcesDuTheme` (appelée par `SocleMoteurAutoConfiguration`) refuse de démarrer si l'un
+  manque aux ressources reçues avec le modèle.
+- **Route** : `GET /api/meta/assets/{empreinte}` (`Routeur`, anonyme), ouverte sans jeton par
+  `SecuriteAutoConfiguration` (`/api/meta/assets/*`, rien en dessous) ; seules les ressources citées par
+  `designSystem` (`404` sinon), avec leur type et `Cache-Control: public, max-age=31536000, immutable`.
+- **Métadonnées** : `Meta` sert `logo` et `font` sous le chemin `/api/meta/assets/<empreinte>` dans `/api/meta/public`
+  et `/api/meta/app` ; `OpenApi` décrit la route (`ressourceDuTheme`, `security: []`) si le modèle en cite.
+- **Documents** : `Moteur.policeDesDocuments` donne la police du projet à `Pdf.Remplissage` (`processus.Documents`),
+  DejaVu Sans à défaut. PDFBox 3.0.8 n'embarque pas une OTF à contours CFF : le validateur la refuse dans un projet à
+  documents (`police-non-embarquable`).
+- **Modèles de test** : `outils/modeles-de-test.sh` relancé ; seul `epreuve-documents` change (`modele.json`, logo et
+  police sous `ressources/`).
+
+### Tests
+
+| Vérification | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml clean install` | sortie 0 ; 1432 + 2 tests, 0 échec, 0 ignoré (dont `api.JetonsDuThemeTest` 5 et `SecuriteProductionTest` 20, un de plus) |
+| Six projets de la CI | `npm run fabriquer -- examples/<projet> --catalogue examples/catalogue --cible spring-react --sortie …` | conformes avec réserves (5, 4, 29, 5, 4 et 2) ; rang 3 entier (23, 45, 35, 11, 19 et 15) ; rang 4 entier (646, 1491, 1103, 177, 2275 et 740) |
+
+### Relecture (15 décembre 2026)
+
+- **Caractères sans glyphe** : `Pdf.remplir` vérifie chaque caractère d'un texte, de l'option choisie d'une liste
+  déroulante, des options d'une liste et de la mention (fins de ligne exceptées) avant PDFBox (`exigerGlyphes`), et
+  refuse avec le message de la référence (« la police du document ne dessine pas « ç » (champ « reference ») ») ; un
+  « No glyph » de PDFBox est reformulé de même. Avant, la référence rendait un glyphe vide et le socle un `422`.
+- **Licence inscrite** : `Pdf.interditDEmbarquer` lit `fsType` (table OS/2) et refuse les bits `0x0002` et `0x0200`
+  avec le message de la référence, avant que PDFBox ne lève « This font does not permit embedding ».
+- **OpenAPI** : la réponse `200` de `ressourceDuTheme` déclare `image/png`, `image/jpeg`, `font/ttf`, `font/otf`
+  (`format: binary`), dans l'ordre de la référence.
+- **Tests** : `VecteursDocumentsTest.rendusDansUnePolice` rejoue les huit vecteurs « rendus » de
+  `tests/vecteurs/documents.json` (polices `fichiers/police-reduite.ttf` et `police-restreinte.ttf`) ;
+  `pdfboxRefuseLaPoliceRestreinte` vérifie que PDFBox refuse lui-même la police restreinte.
+
+| Vérification | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml clean install` | sortie 0 ; 1441 + 2 tests, 0 échec, 0 ignoré (dont `VecteursDocumentsTest` 32) |
+| Six projets de la CI | `npm run fabriquer -- examples/<projet> --catalogue examples/catalogue --cible spring-react --sortie …` | conformes avec réserves (5, 4, 29, 5, 4 et 2) ; rang 3 entier (23, 45, 35, 11, 19 et 15) ; rang 4 entier (647, 1492, 1104, 178, 2276 et 746 : la famille `anonyme` contrôle désormais `/api/meta/assets`) |
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+La route `/api/meta/assets`, les chemins dans les métadonnées, le refus de démarrer sans le logo ou la police, et la
+police du projet dans les documents (vérifier ce que sa bibliothèque PDF embarque, CFF compris), la garde des
+caractères sans glyphe et de la licence inscrite (vecteurs « rendus »), et le contenu binaire de `ressourceDuTheme`
+dans l'OpenAPI.
+
+## Documents, étape 7 (15 décembre 2026)
+
+Outillage et approbation (`docs/conception-documents.md`, section 11, étape 7 ; amendement de la décision 8 ;
+spécification : `docs/cibles/spring-react.md`, « Documents d'un enregistrement » et « Documents renommés »).
+
+- **Dépôt seul d'un spécimen** : le formulaire du registre (seul `field` d'un attribut `renderOnly` dans un écran
+  `form` de l'entité du registre) est servi par le socle ; `api.DocumentsALEssaiTest.leFormulaireDuRegistreSertLeChampDeDepotSeul`
+  vérifie que l'écran est décrit, que le dépôt passe et que le spécimen reste illisible par `GET /api/files/{id}`.
+- **Renommage d'un document** (relecture, remarque 15, voie a) : la trace `defar-renommages/1` accepte le genre
+  `document` (`Renommages.surDocument`) ; `Correspondance` gagne `documents` (renommages sans ambiguïté, même aide
+  `renommesSansAmbiguite` que les paramètres, textes des paramètres inchangés) ; `Migration` écrit, pour une base dont
+  les tables du système sont en version 7 ou plus, `UPDATE "defar_fichier" SET "produit_document" = '<nouveau>' WHERE
+  "produit_document" = '<ancien>'` dans une section « Documents renommés », comptée parmi les instructions
+  automatiques. Côté outillage, `src/fabrication/renommages.js` recueille le genre `document` dans les propositions.
+- **Tests** : `migrations.MigrationDesDocumentsTest` (2 : un document renommé emporte la marque de ses documents figés,
+  rejoué en base ; sans trace la marque reste et un renommage ambigu est écarté). Rejoués avec la base :
+  `MigrationDesParametresTest` 11, `MigrationTest` 41, `DemarrageApresMigrationTest` 3, `MigrationDeLHistoriqueTest` 3,
+  0 échec.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+Le formulaire de dépôt seul du registre, le genre `document` de la trace des renommages et la mise à jour de
+`produit_document` à la migration.
+
+## Références séquentielles (chantier des documents, étape 8, 15 décembre 2026)
+
+`docs/conception-documents.md`, section 5 et étape 8 ; spécification : `docs/cibles/spring-react.md`, « Références
+séquentielles » ; comportement : `docs/execution.md`, « Références séquentielles ». Capacité `sequences/1`.
+
+### Fait et vérifié
+
+- **Format** : `moteur.Numerotation`, portage de `src/numerotation.js` (analyse, période dans le fuseau de
+  l'application, rendu `{n:k}` sans troncature, relecture stricte, clé `module:Entité.attribut`) ;
+  `Membre.formatDeSequence()` ; `ChargeurModele.verifierSequences` refuse au démarrage un format invalide et un
+  `sequence` sans `sequences/1` (mêmes messages que la référence) ; `Modele.CAPACITES` connaît `sequences/1`.
+- **Compteur** : `defar_compteur (attribut, periode, valeur bigint)`, clé primaire `(attribut, periode)`, tables du
+  système en **version 8** (`Schema.VERSION_SYSTEME`, `Nommage.TABLE_COMPTEURS`) ; `Magasin.avancerCompteur` (`INSERT …
+  ON CONFLICT DO UPDATE SET valeur = valeur + 1 RETURNING valeur`, dans la transaction de l'acte, sans numéro perdu à
+  l'annulation) et `Magasin.porterCompteur` (`GREATEST`).
+- **Attribution** : à la création (`Ecriture.creer`, attributs de `Moteur.numerotesALaCreation`, ceux qu'aucune
+  action `assign` ne cite) ; par l'action `assign` de `MoteurDeWorkflow.franchir`, à sa place parmi `onComplete`, si
+  l'attribut est vide ; le chargement (`Chargement.chargerSansHistorique`, `installerLesManquantes`) porte les
+  compteurs des lignes numérotées avant d'ouvrir les circuits.
+- **Migrations** : `Migration.compteursRenommes` réécrit `defar_compteur.attribut` pour un attribut numéroté ou une
+  entité renommés (ancienne base en version 8 ou plus) ; `Migration.periodesDeNumerotation` dit en « À SAVOIR » un
+  changement de période du format.
+- **Tenue du verrou** (point douteux de la section 16 de la conception) : mesurée sur `epreuve-documents`, 29 ms en
+  médiane pour une soumission qui attribue, 75 ms quand la même transition produit aussi le bon (le rendu tient la
+  ligne du compteur une cinquantaine de millisecondes) ; chiffres dans `docs/cibles/spring-react.md`.
+
+### Tests
+
+`moteur.VecteursNumerotationTest` (54 : vecteurs de `tests/vecteurs/numerotation.json` en mémoire et, pour les
+compteurs, en base ; transaction annulée ; huit connexions simultanées, 200 numéros sans doublon ni trou),
+`api.NumerotationALEssaiTest` (5, par l'API sur `epreuve-documents`), `migrations.MigrationDesCompteursTest` (5).
+Attendus mis à jour pour la table nouvelle : `SchemaSqlTest`, `MigrationTest` (versions 3 et 6),
+`MigrationDeLHistoriqueTest`, `MigrationDesParametresTest`. Modèles de test régénérés (`outils/modeles-de-test.sh` :
+`business-lifecycle` 2.5.0 partout ; `epreuve-documents` numérote ses demandes et reçoit ses jetons du thème et
+l'écran du registre de l'étape 7).
+
+### Relecture de l'étape 8 (15 décembre 2026)
+
+- **Écriture interne** : `Ecriture.creer` et `Ecriture.modifier` refusent d'écrire un attribut numéroté même avec
+  l'option `interne` (enfant de composition, réaction, `creerParLeSysteme`, `modifierParLeSysteme`) ; un numéro
+  attribué ne change jamais (`attribute-not-writable`).
+- **Borne du rang** : `Numerotation.RANG_MAXIMAL` (2^53 - 1, commune avec la référence) ; une largeur écrite avec un
+  zéro de tête (`{n:05}`) est refusée comme par `src/numerotation.js`.
+- **Attribut existant devenu numéroté** : remarque « À SAVOIR » de `Migration.periodesDeNumerotation`
+  (`devenuNumerote`, requête des valeurs ; renvoi à la décision « À DÉCIDER » de l'index unique s'il n'était pas
+  unique) ; bean `moteur.CompteursAuDemarrage` (`SocleMoteurAutoConfiguration`, hors essai, après
+  `VerificationAuDemarrage`) qui porte chaque compteur au plus grand numéro en base suivant le format, lignes
+  supprimées comprises (`Magasin.porterCompteur` statique, `GREATEST`).
+- **Tests** : `NumerotationALEssaiTest` passe à 13 (passage de l'année à Paris par l'horloge d'essai ; classes
+  imbriquées `ALaCreation`, 4, sur `numerotation-creation`, et `DansUneComposition`, 3, sur
+  `numerotation-composition`, modèles résolus par `outils/modeles-numerotation.mjs`, appelé par
+  `outils/modeles-de-test.sh`) ; `VecteursNumerotationTest` à 57 (borne commune, rang au-delà, zéro de tête) ;
+  `MigrationDesCompteursTest` à 6 (attribut existant devenu numéroté : un « À DÉCIDER », la remarque, script
+  joué, compteur porté à 12 au démarrage, second démarrage sans effet). Mutant : les gardes d'`Ecriture`
+  ramenées à `!interne` font échouer trois tests de `NumerotationALEssaiTest`.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+La table des compteurs et ses deux instructions, l'attribution à la création et par `assign`, le portage des
+compteurs au chargement et au démarrage, le refus d'une écriture interne d'un attribut numéroté, la borne du rang,
+le renommage des compteurs et les remarques de période et d'attribut devenu numéroté à la migration, les vecteurs
+`numerotation.json`.

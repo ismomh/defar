@@ -11,10 +11,14 @@ export interface Locale {
   currency?: string;
 }
 
+/** Jetons du thème (docs/contrat-api.md, « Métadonnées ») : le logo et la police sont servis par
+ *  le serveur sous la forme de chemins /api/meta/assets/<empreinte>, jamais d'une URL d'un autre site. */
 export interface SystemeDeDesign {
   theme?: string;
   primaryColor?: string;
+  secondaryColor?: string;
   logo?: string;
+  font?: string;
 }
 
 export type AuthPublique =
@@ -85,6 +89,8 @@ export interface Membre {
   notInPast?: boolean;
   accept?: string[];
   maxSize?: string;
+  /** Spécimen de signature : l'image n'est lue que par le rendu d'un document ; servie sans identifiant. */
+  renderOnly?: { holder: string };
   // relation
   relation?: Cardinalite;
   target?: Reference;
@@ -284,6 +290,9 @@ export interface Fichier {
   size: number;
   contentType: string;
 }
+
+/** Spécimen de signature tel que le sert l'API : son nom, sa taille et son type, jamais son identifiant. */
+export type FichierRenduSeul = Omit<Fichier, 'id'>;
 
 /** Enregistrement tel que le sert l'API : attributs du modèle et propriétés techniques (_…). */
 export interface Enregistrement {

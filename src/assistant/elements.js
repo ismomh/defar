@@ -8,6 +8,7 @@ import { ElementInconnu } from '../studio/modele.js';
 import { elementDeLAdresse } from '../studio/adresses.js';
 import { indexDesUtilisations } from '../utilisations.js';
 import { empreinteEspace } from './propositions.js';
+import { idsTenusAEcart } from './scenarios.js';
 
 /** Sortes dont la fiche dit ses expressions en phrase, sur le modèle résolu (comme le studio). */
 const AVEC_MODELE = new Set(['cycle', 'transition', 'regle']);
@@ -51,6 +52,10 @@ export function lecteurDElements() {
     }
     try {
       const { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });
+      // Une approbation faite sur un scénario tenu à l'écart ne dit pas son nom (comme projet_lire de signoffs.json).
+      if (fiche.approbation?.scenario && idsTenusAEcart(espace).has(fiche.approbation.scenario)) {
+        fiche.approbation = { ...fiche.approbation, scenario: '(tenu à l\'écart)', enregistrement: null };
+      }
       return fiche;
     } catch (e) {
       if (e instanceof ElementIntrouvable) {

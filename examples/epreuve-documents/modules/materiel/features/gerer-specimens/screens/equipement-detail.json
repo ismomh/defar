@@ -7,7 +7,7 @@
   "content": [
     { "breadcrumb": { "items": ["Administration", "Équipements", "Équipement"] } },
     { "heading": { "title": "Équipement" } },
-    { "row": { "content": [{ "field": { "bind": "code" } }, { "field": { "bind": "libelle" } }] } },
+    { "row": { "content": [{ "field": { "bind": "code" } }, { "field": { "bind": "libelle" } }, { "field": { "bind": "inventaire" } }] } },
     { "row": { "align": "end", "content": [{ "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } }, { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }] } }
   ]
 }

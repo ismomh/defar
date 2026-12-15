@@ -35,6 +35,21 @@ public final class Modeles {
         return charger("epreuve-cloisonnement");
     }
 
+    /** Modèle du projet d'épreuve des documents (documents/1, sequences/1), produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele epreuveDocuments() {
+        return charger("epreuve-documents");
+    }
+
+    /** epreuve-documents sans l'action assign de « soumettre » : numéro attribué à la création ({@code outils/modeles-numerotation.mjs}). */
+    public static Modele numerotationCreation() {
+        return charger("numerotation-creation");
+    }
+
+    /** epreuve-cloisonnement dont la ligne d'une demande de matériel porte un code numéroté ({@code outils/modeles-numerotation.mjs}). */
+    public static Modele numerotationComposition() {
+        return charger("numerotation-composition");
+    }
+
     /**
      * gestion-salles et neuf paramètres applicatifs (defar-modele/2, capacité settings/1), produit par
      * {@code outils/modeles-de-test.sh} ({@code outils/modele-parametres.mjs}).

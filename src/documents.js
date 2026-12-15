@@ -12,6 +12,15 @@ export const cheminDuGabarit = (module, template) => `modules/${module}/${templa
 export const MENTION_DEFINITIF = 'Document définitif';
 export const MENTION_NON_DEFINITIF = 'Document non définitif';
 
+/**
+ * Caractères du français qu'une police des documents doit dessiner (décision 10, « accents compris ») : ASCII
+ * imprimable, lettres accentuées minuscules et majuscules, ç, œ, æ, apostrophe typographique, guillemets, euro, espace
+ * insécable et espace fine insécable (séparateur des milliers des nombres mis en forme). Le validateur essaie la
+ * police du projet sur ce jeu fermé (police-non-embarquable) ; la mention « Document non définitif » y est comprise.
+ */
+export const CARACTERES_DU_FRANCAIS = `${Array.from({ length: 95 }, (_, i) => String.fromCharCode(0x20 + i)).join('')}`
+  + 'àâäéèêëîïôöùûüÿÀÂÄÉÈÊËÎÏÔÖÙÛÜŸçÇœŒæÆ’«»€  ';
+
 /** Issue d'une étape, telle que l'écrit une source step montrée en outcome. */
 export const ISSUES = { approved: 'Accord', rejected: 'Refus', skipped: 'Étape passée' };
 

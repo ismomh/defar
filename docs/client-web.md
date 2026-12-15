@@ -27,6 +27,24 @@ le modèle qu'il voit. Les données lues sont gardées par utilisateur et invali
 Routes : `/e/{module}/{écran}`, `/e/{module}/{écran}/nouveau`, `/e/{module}/{écran}/{id}`, `/taches`,
 `/notifications`, `/parametres`. Sur un écran maître-détail, l'identifiant de l'adresse est la ligne choisie.
 
+### Thème
+
+Jetons du système de design servis par `meta/public` ([`metamodele.md`](metamodele.md), « Système de design » ;
+[`conception-documents.md`](conception-documents.md), décision 10) :
+
+- **Couleur principale** (`primaryColor`) : jeton `colorPrimary` d'Ant Design, en-tête, menu, liens, variable
+  `--df-primaire` ; une valeur qui n'est pas hexadécimale est ignorée (`couleurPrimaire`, `App.tsx`).
+- **Logo** (`logo`) : image dans la coquille, avant le nom de l'application (`Coquille.tsx`, classe `df-logo`,
+  32 px de haut, sur un fond clair pour rester lisible sur la couleur de l'en-tête), sans texte de remplacement :
+  le nom de l'application suit.
+- **Police** (`font`) : déclarée par `@font-face` (famille `df-police-du-theme`, `font-display: swap`) dans une feuille
+  ajoutée au document, puis appliquée au jeton `fontFamily` d'Ant Design et au `body` par la variable `--df-police`
+  (`styles.css`) ; la pile système reste en repli derrière elle. Sans police déclarée, la pile système seule.
+- Le client n'accepte pour le logo et la police que des chemins `/api/meta/assets/<empreinte>` du serveur de
+  l'application (`ressourceDuTheme`, `outils.ts`) : toute autre valeur est ignorée. La politique de sécurité du
+  contenu de `spring-react` (`img-src 'self'`, `font-src 'self'`) suffit donc.
+- `secondaryColor` et `theme` ne sont pas appliqués (le bon de livraison le dit).
+
 ### Paramètres applicatifs
 
 Page générique `/parametres` (`coquille/Parametres.tsx`, logique dans `modele/parametres.ts` ;
@@ -119,6 +137,13 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
   (« « Bon de sortie de matériel » n'a pas pu être produit : … »). Un document figé par une transition n'est
   pas dans ce menu : c'est la valeur de son attribut `file`, téléchargé depuis la fiche comme tout fichier.
   Essai de bout en bout `e2e/documents.spec.ts` sur `epreuve-documents` (projet Playwright à part, port 18107).
+- Spécimen de signature (attribut `image` `renderOnly`, décision 8 amendée le 15 décembre 2026, retenue par
+  délégation, à revoir par Ismaël) : le seul `field` lié à l'attribut, dans un écran `form` de l'entité du
+  registre, sert au **dépôt seul** (`DepotRenduSeul`, `Saisie.tsx`) : choisir une image la dépose
+  (`POST /api/files`) puis l'enregistre avec le formulaire ; le client n'en montre ni aperçu ni lien de
+  téléchargement, seulement sa présentation `{ name, size, contentType }` (« Spécimen déposé : … »), puisque le
+  serveur ne le sert à personne. Essai : `Rendu.test.tsx` et `e2e/documents.spec.ts` (écran « Nouveau
+  spécimen » de `epreuve-documents`).
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
 - Transition dès la création : `GET …/defaults` sert `_allowed` (`create`, `transitions`) ; un bouton de
   transition qui part de l'état initial s'affiche donc sur un formulaire neuf (ou à la dernière étape d'un

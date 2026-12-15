@@ -72,6 +72,8 @@ export function elementDuLieu(espace, fichier, chemin = []) {
       return { sorte: c0 === 'assumptions' ? 'hypothese' : 'exigence', nom: x?.id ?? String(c1 ?? '') };
     }
     case 'provenance': return { sorte: 'provenance', module };
+    // Approbation d'un document (signoffs.json, à la racine) : la source est l'approbation elle-même.
+    case 'signoffs': return { sorte: 'approbation', nom: c1 ?? '' };
     default: return null;
   }
 }
@@ -254,7 +256,11 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
             if (typeof v === 'string') { const r = resoudre(v, moduleFichier); noter({ sorte: 'document', module: r.module, nom: r.nom }); }
             break;
           case 'cle-document':
-            if (sorte !== 'documents') noter({ sorte: 'document', module: moduleFichier, nom: cle });
+            // Clé « module:nom » de signoffs.json (approbation) ; la clé de documents.json est la définition même.
+            if (sorte !== 'documents' && typeof cle === 'string') {
+              const [m, n] = cle.includes(':') ? cle.split(':') : [moduleFichier, cle];
+              noter({ sorte: 'document', module: m, nom: n });
+            }
             break;
           case 'membre-qualifie':
             if (typeof v === 'string' && v.includes('.')) {

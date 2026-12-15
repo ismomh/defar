@@ -7,7 +7,7 @@ import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd'
 import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
 import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
-import { cles, initiales } from '../outils';
+import { cles, initiales, ressourceDuTheme } from '../outils';
 import { icone } from '../rendu/icones';
 import { normaliserEcran, parcourir } from '../rendu/noeuds';
 import { Cloche } from './Notifications';
@@ -128,6 +128,7 @@ export function Coquille() {
   }, [meta]);
 
   const nom = meta.app.label ?? meta.app.name;
+  const logo = ressourceDuTheme(meta.app.designSystem?.logo);
   return (
     <div className="df-application">
       {publique.trial ? <Suspense fallback={null}><BarreDEssai /></Suspense> : null}
@@ -142,7 +143,10 @@ export function Coquille() {
             aria-expanded={!replie}
             onClick={() => setReplie(!replie)}
           />
-          <Link className="df-marque" to={adresses.accueil}>{nom}</Link>
+          <Link className="df-marque" to={adresses.accueil}>
+            {logo ? <img className="df-logo" src={logo} alt="" /> : null}
+            <span className="df-marque-nom">{nom}</span>
+          </Link>
           <div className="df-entete-actions">
             <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
               <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>

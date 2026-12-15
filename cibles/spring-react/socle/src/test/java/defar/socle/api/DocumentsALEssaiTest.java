@@ -237,6 +237,30 @@ class DocumentsALEssaiTest {
         assertEquals(200, socle.lire("/api/files/" + fichier, "ibrahima").statut(), "le fichier reste servi à son déposant");
     }
 
+    /**
+     * Décision 8 amendée (étape 7) : le formulaire du registre sert le champ de dépôt seul (attribut renderOnly, en
+     * écriture pour l'administrateur) ; le spécimen déposé par ce champ est présenté sans identifiant et servi à personne.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void leFormulaireDuRegistreSertLeChampDeDepotSeul() {
+        Reponse meta = ok(socle.lire("/api/meta/app", "ibrahima"));
+        Map<String, Object> image = (Map<String, Object>) valeur(meta, "entities.materiel:Specimen.members.image");
+        assertEquals(Map.of("holder", "titulaire"), image.get("renderOnly"));
+        assertEquals("write", image.get("access"));
+        List<?> contenu = (List<?>) valeur(meta, "screens.materiel:specimen-detail.content");
+        assertTrue(Json.ecrire(contenu).contains("{\"field\":{\"bind\":\"image\"}}"), () -> Json.ecrire(contenu));
+        String fichier = depot("ibrahima", "specimen-fatou.png");
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("titulaire", socle.id("rh-socle:Agent", "A003"));
+        corps.put("image", fichier);
+        String specimen = (String) valeur(ok(socle.appeler("POST", S, "ibrahima", corps)), "id");
+        Reponse lu = ok(socle.lire(S + "/" + specimen, "ibrahima"));
+        assertEquals("specimen-fatou.png", valeur(lu, "image.name"));
+        assertNull(valeur(lu, "image.id"), "présenté sans identifiant");
+        refus(socle.lire("/api/files/" + fichier, "ibrahima"), 404, "not-found", "fichier inconnu");
+    }
+
     // ---------------------------------------------------------------- démarrage
 
     /** (d) Un document dont le gabarit manque aux ressources transportées empêche le démarrage. */

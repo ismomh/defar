@@ -35,12 +35,24 @@
       "additionalProperties": false
     },
     "designSystem": {
+      "description": "Jetons minimaux du thème (docs/conception-documents.md, décision 10) : deux couleurs, un logo et une police déposés dans le projet. Le logo et la police sont des ressources du projet, jamais des URL : aucune lecture réseau au moment du rendu.",
       "type": "object",
       "properties": {
-        "theme": { "type": "string", "minLength": 1 },
-        "primaryColor": { "$ref": "#/$defs/color" },
-        "secondaryColor": { "$ref": "#/$defs/color" },
-        "logo": { "description": "Chemin relatif ou URL du logo.", "type": "string", "minLength": 1 }
+        "theme": { "description": "Nom d'un thème ; ni appliqué ni vérifié avant le rang 11 (thème et design des cibles).", "type": "string", "minLength": 1 },
+        "primaryColor": { "description": "Couleur principale, appliquée par le client générique.", "$ref": "#/$defs/color" },
+        "secondaryColor": { "description": "Couleur secondaire, réservée à la mise en forme standard des documents (étape ultérieure du chantier 2).", "$ref": "#/$defs/color" },
+        "logo": {
+          "description": "Logo de l'application, ressource du projet : assets/<nom>.png ou .jpg (PNG ou JPEG, 512 Kio au plus). Affiché par le client dans la coquille, avant le nom de l'application.",
+          "type": "string",
+          "pattern": "^assets/[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.([pP][nN][gG]|[jJ][pP][eE]?[gG])$",
+          "message": "le logo est un fichier du projet rangé directement dans assets/ (sans sous-dossier), dont le nom ne commence ni par un point ni par une espace et se termine par .png, .jpg ou .jpeg, en minuscules ou en majuscules (ex. assets/logo.png) ; une URL n'est pas admise"
+        },
+        "font": {
+          "description": "Police de l'application, ressource du projet : assets/polices/<nom>.ttf ou .otf (TrueType ou OpenType, 2 Mio au plus). Appliquée par le client et embarquée dans les documents ; sans elle, le client garde la pile système et les documents prennent DejaVu Sans. Son dépôt vaut déclaration de l'analyste que sa licence en permet l'embarquement.",
+          "type": "string",
+          "pattern": "^assets/polices/[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.([tT][tT][fF]|[oO][tT][fF])$",
+          "message": "la police est un fichier du projet rangé directement dans assets/polices/ (sans sous-dossier), dont le nom ne commence ni par un point ni par une espace et se termine par .ttf ou .otf, en minuscules ou en majuscules (ex. assets/polices/texte.ttf) ; une URL n'est pas admise"
+        }
       },
       "additionalProperties": false
     },
@@ -77,8 +89,8 @@
       "description": "Capacités du noyau activées (true) ou désactivées (false) par le projet (docs/conception-capacites.md). Une clé absente laisse la capacité à son niveau : activée pour une capacité par défaut, non activée pour une capacité au besoin. Les capacités du cœur ne se désactivent pas ; une capacité du catalogue s'active par la présence de son module dans modules.catalog, jamais ici. Désactiver interdit de s'en servir dans le modèle, sans retirer de routes de l'application fabriquée. Jamais recopié dans le modèle résolu.",
       "type": "object",
       "propertyNames": {
-        "enum": ["notifications", "aggregates", "files", "externalApi", "settings", "organization", "documents"],
-        "message": "capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings, organization et documents (le cœur ne se désactive pas ; une capacité du catalogue s'active par modules.catalog)"
+        "enum": ["notifications", "aggregates", "files", "externalApi", "settings", "organization", "documents", "sequences"],
+        "message": "capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings, organization, documents et sequences (le cœur ne se désactive pas ; une capacité du catalogue s'active par modules.catalog)"
       },
       "additionalProperties": { "type": "boolean" }
     },

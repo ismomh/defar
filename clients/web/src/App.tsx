@@ -20,6 +20,7 @@ import { fuseauValide } from './formats/dates';
 import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
+import { ressourceDuTheme } from './outils';
 import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
 
 dayjs.locale('fr');
@@ -45,6 +46,22 @@ export function regionalisation(publique: Pick<MetaPublique, 'locale'>): Regiona
 export function couleurPrimaire(publique: Pick<MetaPublique, 'designSystem'>): string {
   const couleur = publique.designSystem?.primaryColor;
   return couleur && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur) ? couleur : '#1F4E79';
+}
+
+/** Nom sous lequel la police du thème est déclarée par @font-face. */
+export const FAMILLE_DU_THEME = 'df-police-du-theme';
+/** Pile système, gardée sans police déclarée et en repli derrière celle du thème. */
+export const PILE_SYSTEME = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+
+/** Police du client : celle du thème en tête si le modèle en déclare une, la pile système sinon. */
+export function familleDePolice(publique: Pick<MetaPublique, 'designSystem'>): string {
+  return ressourceDuTheme(publique.designSystem?.font) ? `'${FAMILLE_DU_THEME}', ${PILE_SYSTEME}` : PILE_SYSTEME;
+}
+
+/** Règle @font-face de la police du thème, ou null sans police déclarée. */
+export function regleDePolice(publique: Pick<MetaPublique, 'designSystem'>): string | null {
+  const chemin = ressourceDuTheme(publique.designSystem?.font);
+  return chemin ? `@font-face { font-family: '${FAMILLE_DU_THEME}'; src: url('${chemin}'); font-display: swap; }` : null;
 }
 
 /** Couleur éclaircie : mélange avec du blanc (part de la couleur entre 0 et 1). */
@@ -100,19 +117,30 @@ export function App() {
   }, [essai]);
 
   const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
+  const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : PILE_SYSTEME;
   const theme = useMemo(() => ({
-    token: { colorPrimary: couleur, colorLink: couleur, borderRadius: 6, fontSize: 14 },
+    token: { colorPrimary: couleur, colorLink: couleur, borderRadius: 6, fontSize: 14, fontFamily: police },
     components: {
       Layout: { headerBg: couleur, headerHeight: 52, headerPadding: '0 16px', bodyBg: '#f4f6f8', siderBg: '#ffffff' },
       Menu: { itemSelectedBg: teinte(couleur, 0.1), itemSelectedColor: couleur, itemActiveBg: teinte(couleur, 0.16) },
     },
-  }), [couleur]);
+  }), [couleur, police]);
 
   useEffect(() => {
     if (etat.phase !== 'pret') return;
     document.documentElement.lang = etat.socle.region.langue;
     document.documentElement.style.setProperty('--df-primaire', couleur);
-  }, [couleur, etat]);
+    document.documentElement.style.setProperty('--df-police', police);
+    // Police du thème : déclarée une fois par @font-face, servie par le serveur de l'application.
+    const regle = regleDePolice(etat.socle.publique);
+    let feuille = document.getElementById('df-police-du-theme') as HTMLStyleElement | null;
+    if (regle && !feuille) {
+      feuille = document.createElement('style');
+      feuille.id = 'df-police-du-theme';
+      document.head.appendChild(feuille);
+    }
+    if (feuille) feuille.textContent = regle ?? '';
+  }, [couleur, police, etat]);
 
   return (
     <ConfigProvider locale={frFR} theme={theme}>

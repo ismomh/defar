@@ -8,7 +8,7 @@
   "final": ["VALIDEE"],
   "editableStates": ["BROUILLON"],
   "transitions": [
-    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"], "onComplete": [{ "assign": "numero" }] },
     {
       "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "visas",
       "onComplete": [{ "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }]

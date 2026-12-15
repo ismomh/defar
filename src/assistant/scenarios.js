@@ -16,6 +16,9 @@ import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace, pluriel } from '../lieux.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 
+/** Opérations réservées à l'analyste : ressources et approbation des documents. */
+const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'retirerRessource', 'approuverDocument']);
+
 const court = (id) => (typeof id === 'string' ? id.split(':').pop() : id);
 const designe = (voulu, id) => voulu === id || voulu === court(id);
 
@@ -85,10 +88,45 @@ const estFichierScenarios = (fichier) => typeof fichier === 'string' && /(^|\/)m
  */
 export function masquerTenusAEcart(fichier, document, espace = null) {
   if (fichier === 'requirements.json' && espace) return masquerBesoin(document, idsTenusAEcart(espace));
+  if (fichier === 'signoffs.json' && espace) return masquerApprobations(document, idsTenusAEcart(espace));
   if (!estFichierScenarios(fichier) || !Array.isArray(document?.scenarios)) return document;
   const ordinaires = document.scenarios.filter((s) => !s.holdout);
   if (ordinaires.length === document.scenarios.length) return document;
   return { ...document, scenarios: ordinaires, _tenusAEcart: 'ce fichier contient aussi des scénarios tenus à l\'écart, masqués' };
+}
+
+/**
+ * Ressources masquées à l'IA (docs/conception-documents.md, section 9, « Assistant ») : celles que seuls des scénarios
+ * tenus à l'écart citent, comme ces scénarios. Une ressource est citée par son chemin (depuis la racine du projet, ou
+ * depuis son module dans un fichier du module : « templates/… », « data/files/… ») ou par l'empreinte de son contenu
+ * (image d'un spécimen dans un constat de document). Une ressource que rien ne cite n'est pas masquée.
+ */
+export function ressourcesMasquees(espace) {
+  const masquees = new Set();
+  const ressources = espace?.ressources ?? new Map();
+  if (!ressources.size) return masquees;
+  const cite = (valeur, cles) => {
+    if (typeof valeur === 'string') return cles.has(valeur);
+    if (Array.isArray(valeur)) return valeur.some((v) => cite(v, cles));
+    if (valeur && typeof valeur === 'object') return Object.values(valeur).some((v) => cite(v, cles));
+    return false;
+  };
+  for (const [rel, r] of ressources) {
+    const module = /^modules\/([^/]+)\//.exec(rel)?.[1] ?? null;
+    let ordinaire = false;
+    let tenu = false;
+    for (const [fichier, doc] of espace.fichiers) {
+      const cles = new Set([rel, ...(r?.empreinte ? [r.empreinte] : [])]);
+      if (module && fichier.startsWith(`modules/${module}/`)) cles.add(rel.slice(`modules/${module}/`.length));
+      if (estFichierScenarios(fichier) && Array.isArray(doc?.scenarios)) {
+        for (const sc of doc.scenarios) if (cite(sc, cles)) { if (sc?.holdout) tenu = true; else ordinaire = true; }
+        if (cite({ ...doc, scenarios: [] }, cles)) ordinaire = true;
+      } else if (cite(doc, cles)) ordinaire = true;
+      if (ordinaire) break;
+    }
+    if (tenu && !ordinaire) masquees.add(rel);
+  }
+  return masquees;
 }
 
 /** Identifiants qualifiés (« module:id ») des scénarios tenus à l'écart d'un espace. */
@@ -100,6 +138,22 @@ export function idsTenusAEcart(espace) {
     for (const s of doc.scenarios) if (s?.holdout) ids.add(`${module}:${s.id}`);
   }
   return ids;
+}
+
+/**
+ * Approbations (signoffs.json) telles que l'IA peut les lire : une approbation faite à la fin d'un scénario tenu à
+ * l'écart (le validateur le signale, scenario-tenu-a-l-ecart) garderait dans `values` l'état final de ce scénario
+ * (noms, dates, issues) : elle est réduite à { scenario: « (tenu à l'écart) » }, ni son nom, ni son rendu.
+ */
+function masquerApprobations(document, tenus) {
+  if (!tenus.size || !document?.documents || typeof document.documents !== 'object') return document;
+  let masque = false;
+  const documents = Object.fromEntries(Object.entries(document.documents).map(([ref, a]) => {
+    if (!tenus.has(a?.scenario)) return [ref, a];
+    masque = true;
+    return [ref, { scenario: '(tenu à l\'écart)' }];
+  }));
+  return masque ? { ...document, documents } : document;
 }
 
 /**
@@ -266,6 +320,12 @@ export function verifierPourAssistant(entree, espace = null) {
     }
     if (operation?.op === 'ajouterEtape' && tenus.has(`${operation.module}|${operation.scenario}`)) {
       throw new ErreurEdition(`le scénario « ${operation.scenario} » n'existe pas dans le module « ${operation.module} »`, { operation, indice });
+    }
+    // Ressources et approbation des documents : à l'analyste seul (docs/conception-documents.md, section 11).
+    if (OPERATIONS_DE_L_ANALYSTE.has(operation?.op)) {
+      throw new ErreurEdition(operation.op === 'approuverDocument'
+        ? 'seul l\'analyste approuve le rendu d\'un document (fiche du document, « Approuver ce rendu ») : l\'assistant peut seulement le lui proposer'
+        : 'seul l\'analyste dépose ou retire une ressource (gabarit, logo, police, fichier d\'essai), depuis le studio ou la commande deposer : l\'assistant peut citer une ressource déjà déposée', { operation, indice, code: 'reserve-a-l-analyste' });
     }
     if (['confirmerHypothese', 'rejeterHypothese'].includes(operation?.op)) {
       throw new ErreurEdition('seul l\'analyste confirme ou rejette une hypothèse (page « Besoin » du studio) : l\'assistant peut seulement la lui signaler', { operation, indice });

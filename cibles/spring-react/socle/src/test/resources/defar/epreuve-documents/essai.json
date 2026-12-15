@@ -44,15 +44,18 @@
       "rows": [
         {
           "code": "VID-01",
-          "libelle": "Vidéoprojecteur portable"
+          "libelle": "Vidéoprojecteur portable",
+          "inventaire": "EQ-001"
         },
         {
           "code": "PER-02",
-          "libelle": "Perceuse à percussion"
+          "libelle": "Perceuse à percussion",
+          "inventaire": "EQ-002"
         },
         {
           "code": "ECH-03",
-          "libelle": "Échelle télescopique"
+          "libelle": "Échelle télescopique",
+          "inventaire": "EQ-003"
         }
       ]
     },
@@ -343,6 +346,247 @@
                 },
                 "demandeur": "Mariama Ba"
               }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-a-la-soumission",
+      "label": "La demande reçoit son numéro de sortie à la soumission, pas à la saisie ; les numéros se suivent d'une demandeuse à l'autre",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Saisie : pas encore de numéro",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "premiere",
+          "with": {
+            "reference": "DS-2027-0101",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "numero": null
+            }
+          }
+        },
+        {
+          "label": "Soumission : premier numéro de l'année",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "premiere",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "label": "Mariama saisit et soumet d'un coup : le numéro suivant",
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "seconde",
+          "with": {
+            "reference": "DS-2027-0102",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-garde-apres-un-refus",
+      "label": "Refusée, reprise et soumise à nouveau, la demande garde son numéro ; la demande suivante prend le numéro d'après, sans trou",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:roles.chef",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0103",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "sortie",
+          "with": {
+            "motifRefus": "Date à revoir (fictif)"
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "reprendre",
+          "on": "sortie"
+        },
+        {
+          "label": "Nouvelle soumission : le numéro est gardé",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "autre",
+          "with": {
+            "reference": "DS-2027-0104",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-apres-une-demande-chargee",
+      "label": "Une demande déjà numérotée « DS-2027-0041 » dans les données : la soumission suivante prend « DS-2027-0042 »",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "given": [
+        {
+          "entity": "materiel:DemandeSortie",
+          "rows": [
+            {
+              "reference": "DS-2026-0900",
+              "numero": "DS-2027-0041",
+              "equipement": "VID-01",
+              "dateSortie": "2027-01-08",
+              "motif": "Demande reprise (fictive)",
+              "demandeur": "A005",
+              "statut": "REFUSEE",
+              "motifRefus": "Doublon (fictif)"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0105",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0042"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-au-passage-de-l-annee",
+      "label": "La numérotation repart à 1 au premier jour de l'année dans le fuseau de l'application (Europe/Paris), pas en UTC",
+      "at": "2027-12-31T23:00",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Le 31 décembre à 23 h : numéro de 2027",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "decembre",
+          "with": {
+            "reference": "DS-2027-0106",
+            "equipement": "VID-01",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "wait": "PT1H30M"
+        },
+        {
+          "label": "Le 1er janvier à 0 h 30 à Paris (23 h 30 le 31 décembre en UTC) : premier numéro de 2028",
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "janvier",
+          "with": {
+            "reference": "DS-2028-0001",
+            "equipement": "PER-02",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2028-0001"
             }
           }
         }
@@ -891,6 +1135,57 @@
                 "statut_document": "Document non définitif"
               }
             }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens"
+    },
+    {
+      "id": "materiel:inventaire-a-la-creation",
+      "label": "Un équipement reçoit son numéro d'inventaire à la création, après les numéros du jeu d'essai (EQ-001 à EQ-003)",
+      "covers": [
+        "materiel:features.gerer-specimens",
+        "materiel:roles.administrateur",
+        "materiel:entities.Equipement.attributes.inventaire"
+      ],
+      "steps": [
+        {
+          "as": "ibrahima",
+          "create": "materiel:Equipement",
+          "name": "tablette",
+          "with": {
+            "code": "TAB-04",
+            "libelle": "Tablette de saisie"
+          },
+          "expect": {
+            "values": {
+              "inventaire": "EQ-004"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "create": "materiel:Equipement",
+          "name": "scie",
+          "with": {
+            "code": "SCI-05",
+            "libelle": "Scie circulaire"
+          },
+          "expect": {
+            "values": {
+              "inventaire": "EQ-005"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": "tablette",
+          "with": {
+            "inventaire": "EQ-999"
+          },
+          "expect": {
+            "refused": "attribute-not-writable"
           }
         }
       ],

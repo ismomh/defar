@@ -32,8 +32,8 @@
         "template": {
           "description": "Gabarit PDF à champs (AcroForm), ressource du module : templates/<nom>.pdf.",
           "type": "string",
-          "pattern": "^templates/[A-Za-z0-9][A-Za-z0-9._-]*\\.pdf$",
-          "message": "le gabarit se range dans templates/ du module, sous un nom visible terminé par .pdf (ex. templates/bon-de-sortie.pdf)"
+          "pattern": "^templates/[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.[pP][dD][fF]$",
+          "message": "le gabarit se range directement dans templates/ du module (sans sous-dossier), sous un nom qui ne commence ni par un point ni par une espace et se termine par .pdf, en minuscules ou en majuscules (ex. templates/bon-de-sortie.pdf)"
         },
         "specimens": {
           "description": "Registre des spécimens de signature : <Entité>.<attribut image renderOnly>. Il faut un registre dès qu'un champ montre une signature.",

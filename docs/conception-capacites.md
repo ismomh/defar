@@ -216,7 +216,7 @@ Les usages d'un module du catalogue comptent : il ne se vérifie pas dans le pro
 |---|---|---|---|
 | 5 paramètres | `settings` (noyau) | par défaut | `settings/1` |
 | 4 cloisonnement | `dataScope` (noyau) | au besoin | retire l'entrée bloquante ; `dataScope/1` *(réalisé le 9 décembre 2026 sous le nom `organization`, avec `organization/1` en plus, décision 11 du cloisonnement)* |
-| 2 rapports | module ou noyau, à trancher par le 2 | au besoin | un rapport périodique passe par un `job`, pas par `requires` |
+| 2 rapports | module ou noyau, à trancher par le 2 | au besoin | un rapport périodique passe par un `job`, pas par `requires` *(tranché et réalisé le 15 décembre 2026, [`conception-documents.md`](conception-documents.md), décisions 18 et 19 : au noyau, capacité `documents`, au besoin, avec `documents/1` ; le chantier 19 y ajoute `sequences`, du noyau, par défaut, avec `sequences/1`, et l'historique du 18 n'a pas de capacité. Le rapport périodique ne passe pas par un `job` seul, qui n'émet qu'un événement : sa conception, avec l'export Excel et les synthèses, revient à `conception-rapports.md`, après le chantier 3)* |
 | 3 reprise | `import` | au besoin | rôle de reprise, audit |
 | 6, 12, courriels | `customComponents`, `usageMetrics`, `emailDelivery` | au besoin | le dernier retire la ligne fixe du courriel |
 

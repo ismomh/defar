@@ -118,6 +118,7 @@ public final class ChargeurModele {
             }
         }
         verifierDocuments((Map<String, Object>) document, capacites, origine);
+        verifierSequences((Map<String, Object>) document, capacites, origine);
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -192,6 +193,51 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : documents sans la capacité documents/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Références séquentielles (docs/conception-documents.md, décision 19) : propriété {@code sequence} d'un attribut et
+     * action {@code assign} refusées sans la capacité {@code sequences/1}, y compris dans un modèle /1 (un socle qui les
+     * ignorerait n'attribuerait aucun numéro) ; un format invalide est refusé. Mêmes messages que le moteur de référence.
+     */
+    private static void verifierSequences(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> usages = new ArrayList<>();
+        List<String> formats = new ArrayList<>();
+        if (document.get("entities") instanceof Map<?, ?> entites) {
+            entites.forEach((ref, e) -> {
+                if (e instanceof Map<?, ?> entite && entite.get("members") instanceof Map<?, ?> membres) {
+                    membres.forEach((nom, m) -> {
+                        if (m instanceof Map<?, ?> membre && membre.get("sequence") != null) {
+                            usages.add("référence séquentielle " + ref + "." + nom);
+                            Object format = membre.get("sequence") instanceof Map<?, ?> sequence ? sequence.get("format") : null;
+                            String probleme = format instanceof String texte ? defar.socle.moteur.Numerotation.analyser(texte).probleme() : "le format est un texte non vide";
+                            if (probleme != null) {
+                                formats.add("référence séquentielle " + ref + "." + nom + " : " + probleme);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        if (document.get("workflows") instanceof List<?> workflows) {
+            for (Object w : workflows) {
+                if (!(w instanceof Map<?, ?> workflow) || !(workflow.get("transitions") instanceof List<?> transitions)) {
+                    continue;
+                }
+                for (Object t : transitions) {
+                    if (t instanceof Map<?, ?> transition && transition.get("onComplete") instanceof List<?> actions
+                            && actions.stream().anyMatch(a -> a instanceof Map<?, ?> action && action.containsKey("assign"))) {
+                        usages.add("action assign de " + workflow.get("id") + "/" + transition.get("id"));
+                    }
+                }
+            }
+        }
+        if (!capacites.contains("sequences/1") && !usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : références séquentielles sans la capacité sequences/1 : " + String.join(", ", usages));
+        }
+        if (!formats.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : " + formats.get(0));
         }
     }
 

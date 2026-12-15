@@ -1,7 +1,7 @@
 // Capacités activables dans la chaîne et le bon (docs/conception-capacites.md, section 10 et section 13,
 // « Chaîne » ; docs/fabrication.md, « Capacités du projet ») : le relevé passe au bon, une notion sans effet
 // est une réserve par lieu, une notion bloquante fait échouer le rang 0, et « Hors du champ » dit le système
-// de design au-delà de la couleur principale, la livraison du manifeste et les routes gardées par une
+// de design au-delà des couleurs, du logo et de la police, la livraison du manifeste et les routes gardées par une
 // capacité désactivée (décision 9).
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ describe('capacités activables : chaîne et bon', () => {
   test('gestion-salles : « Hors du champ » dit designSystem.theme et delivery du manifeste, après les lignes fixes', () => {
     assert.equal(bon.horsChamp.length, HORS_CHAMP_FIXE + 2);
     const [design, livraison] = bon.horsChamp.slice(HORS_CHAMP_FIXE);
-    assert.equal(design, 'Système de design du manifeste au-delà de la couleur principale (designSystem : theme « institutionnel ») : le client générique n\'applique que primaryColor ; le reste n\'est ni appliqué ni vérifié (thème et design des cibles, chantier 16).');
+    assert.equal(design, 'Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : theme « institutionnel ») : le client générique applique la couleur principale, le logo et la police ; le thème n\'est ni appliqué ni vérifié (thème et design des cibles, chantier 16).');
     assert.match(livraison, /^Livraison décrite par le manifeste \(delivery : cibles compose, helm ; observabilité opentelemetry\) : elle n'est pas recopiée dans le modèle résolu/);
   });
 
@@ -159,12 +159,23 @@ describe('capacités activables : chaîne et bon', () => {
     assert.ok(lignes.includes('| `rh-socle` | — | catalogue | déclarée, non vérifiée : sans le catalogue, on ne sait pas si c\'est une capacité | — | — |'), lignes.join('\n'));
   });
 
-  test('decrireCapacites : manifeste sans designSystem au-delà de primaryColor ni delivery, aucun hors du champ', () => {
-    const { horsChamp, reserves } = decrireCapacites({ releve: { capacites: [], differees: [] }, projet: { app: { designSystem: { primaryColor: '#000000' } } } });
+  test('decrireCapacites : manifeste sans designSystem au-delà de la couleur principale, du logo et de la police ni delivery, aucun hors du champ', () => {
+    const { horsChamp, reserves } = decrireCapacites({ releve: { capacites: [], differees: [] }, projet: { app: { designSystem: { primaryColor: '#000000', logo: 'assets/logo.png', font: 'assets/polices/texte.ttf' } } } });
     assert.deepEqual(horsChamp, []);
     assert.deepEqual(reserves, []);
-    const autre = decrireCapacites({ releve: null, projet: { app: { designSystem: { primaryColor: '#000000', secondaryColor: '#ffffff', logo: 'logo.svg' } } } });
-    assert.match(autre.horsChamp[0], /\(designSystem : secondaryColor, logo\)/);
+    // La couleur secondaire n'est appliquée nulle part encore : elle est nommée, et dite réservée aux documents.
+    const autre = decrireCapacites({ releve: null, projet: { app: { designSystem: { primaryColor: '#000000', secondaryColor: '#ffffff', logo: 'assets/logo.png' } } } });
+    assert.equal(autre.horsChamp[0], 'Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : secondaryColor) : le client générique applique la couleur principale, le logo et la police ; la couleur secondaire est réservée à la mise en forme standard des documents, qui n\'existe pas encore (thème et design des cibles, chantier 16).');
+  });
+
+  test('decrireCapacites : la phrase d\'exploitation de la police des documents nomme la police déclarée, ou DejaVu Sans', () => {
+    const releve = { capacites: [{ capacite: 'documents', origine: 'noyau', activee: true, usages: [{ fichier: 'modules/m/documents.json', chemin: '/documents/d' }] }], differees: [] };
+    const police = (exploitation) => exploitation.find((p) => p.startsWith('La police embarquée'));
+    const sans = decrireCapacites({ releve, projet: { app: {} } });
+    assert.equal(police(sans.capacites[0].exploitation), 'La police embarquée est DejaVu Sans, fournie avec le socle (licence Bitstream Vera, qui en permet l\'embarquement) : le système de design n\'en déclare pas.');
+    const avec = decrireCapacites({ releve, projet: { app: { designSystem: { font: 'assets/polices/texte.ttf' } }, ressources: new Map() } });
+    assert.equal(police(avec.capacites[0].exploitation), 'La police embarquée est celle du projet, « assets/polices/texte.ttf » : son dépôt vaut déclaration de l\'analyste que sa licence en permet l\'embarquement.');
+    assert.equal(avec.capacites[0].exploitation.length, CAPACITES_DU_NOYAU.documents.exploitation.length);
   });
 
   test('chaque capacité du noyau a ses routes gardées', () => {

@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Gabarits et images fictifs des documents (docs/conception-documents.md, section 14) : produits par la bibliothèque PDF
 // du dépôt (src/pdf/pont.js, creerGabaritFictif), déterministes, versés dans le projet d'épreuve et les vecteurs. Rien de
-// réel n'y entre : ni formulaire, ni nom, ni signature.
+// réel n'y entre : ni formulaire, ni nom, ni signature, ni logo (le logo du projet d'épreuve est un disque percé d'un
+// carré). La police du projet d'épreuve (assets/polices/texte.ttf) n'est pas produite ici : c'est DejaVu Serif, de la
+// même famille et sous la même licence que la police par défaut (src/pdf/polices/LICENCE-DejaVu.txt). Les deux polices
+// des vecteurs de rendu (tests/vecteurs/documents.json, « rendus ») sont la police par défaut réduite à l'ASCII et à
+// « é » (scripts/polices-d-essai.mjs), l'une telle quelle, l'autre dont la licence inscrite interdit l'embarquement.
 //
 //   node scripts/gabarits-d-essai.mjs [--verifier]
 //
@@ -11,6 +15,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { creerGabaritFictif, fermerLePont } from '../src/pdf/pont.js';
+import { octetsDeLaPoliceParDefaut } from '../src/pdf/pdf.js';
+import { policeAvecFsType, policeReduite } from './polices-d-essai.mjs';
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -103,12 +109,42 @@ export function traitFictif(graine, largeur = 120, hauteur = 40) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), morceau('IHDR', ihdr), morceau('IDAT', deflateSync(lignes, { level: 9 })), morceau('IEND', Buffer.alloc(0))]);
 }
 
+/**
+ * Logo fictif (aucune marque réelle) : un disque de la couleur donnée, percé d'un carré blanc, sur fond transparent ;
+ * PNG RGBA de `cote` pixels de côté.
+ */
+export function logoFictif([r, v, b], cote = 64) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(cote, 0);
+  ihdr.writeUInt32BE(cote, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6; // RGBA
+  const ligne = cote * 4 + 1;
+  const pixels = Buffer.alloc(ligne * cote, 0);
+  const centre = (cote - 1) / 2;
+  for (let y = 0; y < cote; y += 1) {
+    for (let x = 0; x < cote; x += 1) {
+      const o = y * ligne + 1 + x * 4;
+      if (Math.hypot(x - centre, y - centre) > cote / 2 - 1) continue; // transparent
+      const carre = Math.abs(x - centre) < cote / 6 && Math.abs(y - centre) < cote / 6;
+      pixels.set(carre ? [255, 255, 255, 255] : [r, v, b, 255], o);
+    }
+  }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), morceau('IHDR', ihdr), morceau('IDAT', deflateSync(pixels, { level: 9 })), morceau('IEND', Buffer.alloc(0))]);
+}
+
+/** Caractères de la police réduite des vecteurs de rendu : l'ASCII imprimable et « é » (ni « ç », ni « ê », ni « ’ »). */
+export const CARACTERES_DE_LA_POLICE_REDUITE = `${Array.from({ length: 95 }, (_, i) => String.fromCharCode(0x20 + i)).join('')}é`;
+
 const FICHIERS = () => ({
+  'examples/epreuve-documents/assets/logo.png': logoFictif([0x7a, 0x3e, 0x12]),
   'examples/epreuve-documents/modules/materiel/templates/bon-de-sortie.pdf': creerGabaritFictif(BON_DE_SORTIE),
   'examples/epreuve-documents/modules/materiel/data/files/specimen-a001.png': traitFictif(1),
   'examples/epreuve-documents/modules/materiel/data/files/specimen-a002.png': traitFictif(2),
   'tests/vecteurs/fichiers/gabarit-fictif.pdf': creerGabaritFictif(GABARIT_DES_VECTEURS),
   'tests/vecteurs/fichiers/image-fictive.png': traitFictif(3, 60, 20),
+  'tests/vecteurs/fichiers/police-reduite.ttf': policeReduite(octetsDeLaPoliceParDefaut(), CARACTERES_DE_LA_POLICE_REDUITE),
+  'tests/vecteurs/fichiers/police-restreinte.ttf': policeAvecFsType(policeReduite(octetsDeLaPoliceParDefaut(), CARACTERES_DE_LA_POLICE_REDUITE), 0x0002),
 });
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

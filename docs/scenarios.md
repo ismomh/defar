@@ -276,7 +276,7 @@ $ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
 20 scénario(s) : 20 réussi(s), 0 en échec
 ```
 
-En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue`), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps, type? }` ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
+En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique?, apres? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue` ; `apres(scenario, { noms, appel })`, appelée à la fin d'un scénario réussi, avant la remise à zéro, rend une valeur jointe à son résultat (`apres`) : l'approbation d'un document y lit le rendu de l'enregistrement nommé, [`fabrication.md`](fabrication.md), « Documents »), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps, type? }` ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
 
 ## Ce qu'une cible doit fournir pour passer les scénarios
 

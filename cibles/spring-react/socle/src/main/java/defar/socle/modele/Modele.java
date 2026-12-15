@@ -55,8 +55,8 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("dataScope/1", "documents/1", "organization/1", "services/1", "settings/1", "systemTransitions/1",
-            "timers/1");
+    public static final List<String> CAPACITES = List.of("dataScope/1", "documents/1", "organization/1", "sequences/1", "services/1", "settings/1",
+            "systemTransitions/1", "timers/1");
 
     /** Documents d'une entité (référence qualifiée du document → définition), dans l'ordre du modèle. */
     public Map<String, Map<String, Object>> documentsDe(String entite) {

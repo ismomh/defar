@@ -64,6 +64,14 @@ public record Membre(String nom, TypeAttribut type, SorteRelation relation, Stri
         return relation != null && relation.versUn();
     }
 
+    /**
+     * Format de la référence séquentielle d'un attribut ({@code sequence.format}, capacité {@code sequences/1}), ou
+     * {@code null} pour un attribut qui n'est pas numéroté par le moteur.
+     */
+    public String formatDeSequence() {
+        return definition.get("sequence") instanceof Map<?, ?> sequence && sequence.get("format") instanceof String format ? format : null;
+    }
+
     /** Option du membre ({@code maxLength}, {@code min}…), ou {@code null} si elle n'est pas donnée. */
     public Object option(String nomOption) {
         return definition.get(nomOption);

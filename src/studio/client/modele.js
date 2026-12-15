@@ -53,6 +53,7 @@ export function libelleDansIndex(e) {
     case 'role': return m?.roles.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'roleApplicatif': return etat.index?.rolesApplicatifs?.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'parametre': return m?.parametres?.find((p) => p.nom === e.nom)?.label ?? e.nom;
+    case 'document': return m?.documents?.find((d) => d.nom === e.nom)?.label ?? e.nom;
     case 'droits': return m?.label ?? e.module;
     case 'droitsApplication': return 'Qui fait quoi';
     case 'structure': return etat.structures?.structures?.find((x) => x.cle === e.nom)?.libelle ?? e.nom;
@@ -245,7 +246,7 @@ export function boutonProposer(element) {
 
 const SORTES_UTILISE = {
   ecran: 'Écrans', cycle: 'Cycles de vie', regle: 'Règles', role: 'Rôles de module', roleApplicatif: 'Rôles applicatifs', entite: 'Objets gérés',
-  automatisme: 'Automatismes', abonnement: 'Abonnements', evenement: 'Événements', notification: 'Notifications', parametre: 'Paramètres',
+  automatisme: 'Automatismes', abonnement: 'Abonnements', evenement: 'Événements', notification: 'Notifications', parametre: 'Paramètres', document: 'Documents', approbation: 'Approbation du rendu',
   fonctionnalite: 'Fonctionnalités', module: 'Modules', application: 'Application', exigence: 'Besoin', hypothese: 'Hypothèses', scenario: 'Scénarios',
   donnees: 'Données', jeuEssai: 'Jeu d\'essai', provenance: 'Provenance',
 };
@@ -257,6 +258,8 @@ const CAUSES = {
   element: 'dépendance', 'element-qualifie': 'dépendance', 'cle-element': 'point d\'extension', 'cle-element-qualifie': 'point d\'extension',
   // Liste de valeurs (fiche `enumeration`, chantier 13) : type d'un attribut, états d'un cycle de vie, valeurs d'un paramètre.
   liste: 'type d\'un attribut', etats: 'états du cycle', 'liste-parametre': 'valeurs permises',
+  // Documents (étape 7 de docs/conception-documents.md) : rubrique d'un rôle, production figée, approbation.
+  document: 'document', 'cle-document': 'document',
 };
 const PLIAGE = 10;
 

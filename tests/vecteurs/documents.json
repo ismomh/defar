@@ -1718,5 +1718,331 @@
     "multiligne": "ABCD-EFGH-JKMN"
    }
   }
- ]
+ ],
+ "rendus": {
+  "description": "Vecteurs de rendu (docs/conception-documents.md, décision 10) : le gabarit fictif rempli dans une police donnée (null : la police par défaut, DejaVu Sans), avec des valeurs déjà mises en forme et une mention. Chaque caractère d’un texte, de l’option choisie d’une liste déroulante, des options d’une liste et de la mention, hors fins de ligne (CR, LF, U+2028, U+2029), doit avoir un glyphe dans la police ; sinon le rendu échoue avec le message attendu, identique dans toutes les cibles (pdf-lib dessinerait .notdef sans rien dire, PDFBox lève une exception). Une police dont la licence inscrite (fsType de la table OS/2, bits 0x0002 ou 0x0200) interdit l’embarquement est refusée. Les deux polices sont produites par scripts/gabarits-d-essai.mjs depuis DejaVu Sans (ASCII et « é » seulement). On compare le succès ou le message, jamais les octets.",
+  "gabarit": "fichiers/gabarit-fictif.pdf",
+  "vecteurs": [
+   {
+    "nom": "police réduite : textes, options et mention qu’elle dessine",
+    "police": "fichiers/police-reduite.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": "Document non définitif",
+    "attendu": {
+     "rendu": true
+    }
+   },
+   {
+    "nom": "police réduite : « ç » d’un texte",
+    "police": "fichiers/police-reduite.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Façade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": "Document non définitif",
+    "attendu": {
+     "erreur": "la police du document ne dessine pas « ç » (champ « texte »)"
+    }
+   },
+   {
+    "nom": "police réduite : apostrophe typographique d’un texte multiligne",
+    "police": "fichiers/police-reduite.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Fin de l’an"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": null,
+    "attendu": {
+     "erreur": "la police du document ne dessine pas « ’ » (champ « multiligne »)"
+    }
+   },
+   {
+    "nom": "police réduite : option choisie d’une liste déroulante",
+    "police": "fichiers/police-reduite.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Bêta"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": null,
+    "attendu": {
+     "erreur": "la police du document ne dessine pas « ê » (champ « deroulante »)"
+    }
+   },
+   {
+    "nom": "police réduite : la mention",
+    "police": "fichiers/police-reduite.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": "Ébauche",
+    "attendu": {
+     "erreur": "la police du document ne dessine pas « É » (mention « Ébauche »)"
+    }
+   },
+   {
+    "nom": "police par défaut : une tabulation n’est pas une fin de ligne",
+    "police": null,
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "a\tb"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": null,
+    "attendu": {
+     "erreur": "la police du document ne dessine pas U+0009 (champ « texte »)"
+    }
+   },
+   {
+    "nom": "police par défaut : fins de ligne d’un texte multiligne, jamais dessinées",
+    "police": null,
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Un\r\nDeux\rTrois Quatre Cinq ŋ"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": "Document non définitif",
+    "attendu": {
+     "rendu": true
+    }
+   },
+   {
+    "nom": "police dont la licence interdit l’embarquement",
+    "police": "fichiers/police-restreinte.ttf",
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "valeur": "Facade"
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "valeur": "Une ligne\nUne autre, éclairée"
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "valeur": true
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "valeur": "Deux"
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "valeur": "Alpha"
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "valeur": null
+     }
+    ],
+    "mention": null,
+    "attendu": {
+     "erreur": "la police du document ne peut pas être embarquée : sa licence, inscrite dans la police (fsType de la table OS/2), en interdit l'embarquement (« Restricted License embedding »)"
+    }
+   }
+  ]
+ }
 }

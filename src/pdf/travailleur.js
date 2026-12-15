@@ -4,7 +4,7 @@ import { workerData } from 'node:worker_threads';
 import * as pdf from './pdf.js';
 
 const { port } = workerData;
-const OPERATIONS = new Set(['inventaire', 'remplir', 'valeursJointes', 'champsRemplis', 'creerGabarit']);
+const OPERATIONS = new Set(['inventaire', 'remplir', 'valeursJointes', 'champsRemplis', 'creerGabarit', 'essaiDePolice']);
 
 port.on('message', async ({ operation, args, signal }) => {
   let reponse;

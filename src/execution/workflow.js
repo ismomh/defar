@@ -7,6 +7,7 @@ import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
 import * as documents from './documents.js';
+import * as numerotation from './numerotation.js';
 
 const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
@@ -467,6 +468,11 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
       }
     } else if (action.emit) {
       faits.emettreDepuis(moteur, action.emit, ref, courant);
+    } else if (action.assign !== undefined) {
+      // Référence séquentielle (docs/execution.md, « Références séquentielles ») : le prochain numéro, dans la
+      // transaction, seulement si l'attribut est vide (un refus suivi d'une nouvelle soumission garde le numéro).
+      const numero = numerotation.attribuer(moteur, ref, courant, action.assign);
+      if (numero !== undefined) courant = ecrire(courant, { [action.assign]: numero });
     } else if (action.produce) {
       // Document figé (docs/execution.md, « Documents ») : produit dans la transaction, après les actions qui le
       // précèdent, attaché à l'attribut attachTo ; un échec de rendu fait échouer la transition.

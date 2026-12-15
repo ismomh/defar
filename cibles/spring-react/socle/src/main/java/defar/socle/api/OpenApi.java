@@ -483,6 +483,22 @@ final class OpenApi {
                         op -> op.put("responses", reponses(200, reponse("Le document, et son enregistrement si vous le lisez", ref("VerificationDeDocument")))))));
     }
 
+    /** Logo et police du système de design (docs/contrat-api.md, « Métadonnées ») : route anonyme, décrite si le modèle en cite. */
+    private static void cheminsRessourcesDuTheme(Map<String, Object> chemins) {
+        chemins.put("/api/meta/assets/{resource}", o(
+                "parameters", List.of(o("name", "resource", "in", "path", "required", true, "schema", o("type", "string", "pattern", "^[0-9a-f]{64}$"),
+                        "description", "Empreinte SHA-256 de la ressource, citée par designSystem.logo ou designSystem.font")),
+                "get", operation("ressourceDuTheme", "Logo ou police du système de design (anonyme, immuable)", "application", op -> {
+                    op.put("security", List.of());
+                    // Types qu'admettent le logo et la police, dans l'ordre de la référence (openapi.js).
+                    Map<String, Object> contenu = new LinkedHashMap<>();
+                    for (String type : List.of("image/png", "image/jpeg", "font/ttf", "font/otf")) {
+                        contenu.put(type, o("schema", o("type", "string", "format", "binary")));
+                    }
+                    op.put("responses", reponses(200, o("description", "Les octets de la ressource, avec son type", "content", contenu)));
+                })));
+    }
+
     /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
     private static void cheminsParametres(Map<String, Object> chemins) {
         List<Object> chemin = List.of(o("name", "module", "in", "path", "required", true, "schema", o("type", "string")),
@@ -779,6 +795,10 @@ final class OpenApi {
                     "description", "Spécimen de signature (attribut image renderOnly) : son nom, sa taille et son type, jamais son identifiant ; seul le rendu d'un document le lit.",
                     "required", List.of("name", "size", "contentType"),
                     "properties", o("name", o("type", "string"), "size", o("type", "integer"), "contentType", o("type", "string"))));
+        }
+        // Logo et police : la route anonyme qui les sert, seulement si le système de design en cite.
+        if (table(meta.get("app")).get("designSystem") instanceof Map<?, ?> design && (design.get("logo") != null || design.get("font") != null)) {
+            cheminsRessourcesDuTheme(chemins);
         }
         // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
         if (meta.containsKey("settings")) {

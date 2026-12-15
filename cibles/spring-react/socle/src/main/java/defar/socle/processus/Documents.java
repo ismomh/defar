@@ -359,7 +359,7 @@ final class Documents {
     }
 
     /**
-     * Rend le PDF d'un document : gabarit rempli dans la police par défaut, champs en lecture seule, valeurs canoniques
+     * Rend le PDF d'un document : gabarit rempli dans la police du projet (ou la police par défaut), champs en lecture seule, valeurs canoniques
      * jointes, mention « Document non définitif » sur chaque page s'il ne l'est pas. Un échec de rendu (option absente,
      * texte trop long, image illisible) est un refus 422 qui nomme le document.
      */
@@ -367,7 +367,7 @@ final class Documents {
         Map<String, Object> doc = moteur.modele().documents().get(refDoc);
         boolean definitif = Boolean.TRUE.equals(calcul.valeurs().get("definitive"));
         try {
-            return Pdf.remplir(new Pdf.Remplissage(gabaritDe(doc), Pdf.octetsDeLaPoliceParDefaut(), calcul.champs(), calcul.images(),
+            return Pdf.remplir(new Pdf.Remplissage(gabaritDe(doc), moteur.policeDesDocuments(), calcul.champs(), calcul.images(),
                     definitif ? null : MENTION_NON_DEFINITIF, Json.ecrire(calcul.valeurs()), (String) calcul.valeurs().get("producedAt")));
         } catch (Pdf.ErreurDeRendu ex) {
             throw Probleme.invalide(List.of(Probleme.erreur(chemin, "document", "« " + doc.get("label") + " » ne peut pas être produit : " + ex.getMessage())));

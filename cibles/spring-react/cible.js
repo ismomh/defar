@@ -310,7 +310,7 @@ const cible = {
    * dans la police par défaut embarquée (DejaVu Sans), à la demande (GET …/{id}/_documents/{nom}) ou figés par
    * l'action produce (defar_fichier, tables du système version 7), code de vérification, spécimens rendus seulement.
    */
-  capacites: ['dataScope/1', 'documents/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de

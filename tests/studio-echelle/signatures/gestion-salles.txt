@@ -1,4 +1,4 @@
-== accueil 0a52988946c8f421 (265 éléments)
+== accueil ba195a6902d5c67f (274 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -234,6 +234,15 @@ body [class="studio-app"]
              td
               wf-badge
                span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
+             td « — »
+            tr
+             td « Références séquentielles »
+              span [class="studio-petit"] « sequences »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
              td « — »
             tr
              td « Cycle de vie et approbations »
