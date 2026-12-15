@@ -216,6 +216,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/settings/*', 'cle-parametre'),
     ref('/scenarios/*/steps/*/setting', 'parametre'),
     ref('/scenarios/*/steps/*/expect/document/name', 'document'),
+    ref('/scenarios/*/steps/*/import', 'reprise'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [

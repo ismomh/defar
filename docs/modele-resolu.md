@@ -32,7 +32,7 @@ Les ressources d'un projet (fichiers non JSON : gabarits, logo, polices, fichier
 - **Moteur de référence** : `creerMoteur(modele, { essai, ressources })` reçoit la même `Map` ; un fichier d'essai absent ou altéré fait échouer le chargement du jeu d'essai.
 - **`spring-react`** : la cible copie le dossier sous `src/main/resources/defar/ressources/` (à côté de `modele.json`, les fichiers d'essai seulement avec `--essai`) ; le socle vérifie chaque nom et chaque empreinte au démarrage (`defar.socle.modele.Ressources`) et **refuse de démarrer** sur un fichier mal nommé ou altéré, comme sur un jeu d'essai qui cite un fichier d'essai absent.
 
-Les fichiers d'essai sont cités par `essai.json`, les gabarits par la rubrique `documents` (`template.resource`, étape 4 du chantier des documents), le logo et la police par `app.designSystem` (« `app` » ci-dessous). Un gabarit, un logo et une police voyagent dans toute application livrée (`essaiSeulement` faux).
+Les fichiers d'essai et les fichiers d'import d'essai sont cités par `essai.json` (un fichier d'import par le `file` d'une étape `import`, résolu en `{ resource, name, mediaType }` ; l'exécuteur de scénarios en envoie les octets), les gabarits par la rubrique `documents` (`template.resource`, étape 4 du chantier des documents), le logo et la police par `app.designSystem` (« `app` » ci-dessous). Un gabarit, un logo et une police voyagent dans toute application livrée (`essaiSeulement` faux).
 
 **Fichier d'essai dans `essai.json`.** Une ligne de données qui cite un fichier d'essai (`{ "resource": "data/files/baobab.png" }` dans le projet) le cite, une fois résolue, par son empreinte, son nom et son type :
 
@@ -62,6 +62,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
+| `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -520,6 +521,29 @@ Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'
 - `template.resource` : empreinte du gabarit, qui voyage dans `ressources/` (« Ressources » ci-dessus) ; `template.name` : son nom de fichier ; `template.inventory` : l'inventaire lu à la résolution (pages, et pour chaque champ son nom complet, sa sorte `text`, `checkbox`, `radio`, `dropdown`, `list` ou `button`, sa page, son rectangle `[x, y, largeur, hauteur]`, et selon le cas `maxLength`, `multiline`, `options`). Une cible n'a pas à relire le PDF pour savoir quoi remplir.
 - `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
 - Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
+
+### `imports`
+
+Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données »), rubrique présente seulement si le projet en déclare au moins une (capacité `import/1`), placée après `documents` (ou à sa place sans document). Les valeurs par défaut sont écrites, pour qu'une cible n'ait rien à supposer :
+
+```json
+"imports": {
+  "fournitures:demandes": {
+    "module": "fournitures", "name": "demandes", "label": "Demandes de l'ancien registre",
+    "entity": "fournitures:Demande",
+    "source": { "format": "csv", "encoding": "utf-8", "separator": ";", "headerRow": 1 },
+    "match": ["numeroAncien"], "onExisting": "update",
+    "columns": { "N° registre": { "member": "numeroAncien" }, "Statut": { "member": "statut", "values": { "Validée": "VALIDEE" } }, … },
+    "constants": { "origine": "ANCIEN_REGISTRE" },
+    "states": { "statut": ["VALIDEE", "REFUSEE", "SOUMISE"] },
+    "openCircuits": { "author": "demandeur" },
+    "exempt": { "notInPast": ["dateBesoin"] }
+  }
+}
+```
+
+- Clés `module:nom`, dans l'ordre des modules puis de `imports.json` ; `entity` qualifiée ; `match` vaut la clé métier quand il n'est pas déclaré ; `onExisting` vaut `reject` par défaut ; `exempt.rules` sont qualifiées. `description`, `constants`, `states`, `openCircuits`, `exempt`, `unscoped` et `correctClosed` sont absents s'ils ne sont pas déclarés.
+- Le droit de lancer une reprise vit dans `moduleRoles[…].imports` (liste de clés `module:nom`).
 
 ### `events`
 
