@@ -434,7 +434,7 @@ describe('serveur MCP lancé à part (décision 13)', () => {
 
   test('acceptation après une saisie : rejouée et refusée, nouveaux résumés rendus, second appel accepté ; périmée sinon', async () => {
     const dossier = copie();
-    const serveur = spawn(process.execPath, [join(racine, 'bin/assistant-mcp.js'), dossier, '--catalogue', CATALOGUE], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const serveur = spawn(process.execPath, [join(racine, 'bin/assistant-mcp.js'), dossier, '--catalogue', CATALOGUE, '--avec-decision'], { stdio: ['pipe', 'pipe', 'inherit'] });
     let tampon = '';
     const attentes = new Map();
     serveur.stdout.on('data', (d) => {

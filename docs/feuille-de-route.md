@@ -1,6 +1,6 @@
 # Feuille de route consolidée
 
-> Compléments proposés le 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)), à valider par Ismaël.
+> Compléments du 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)), adoptés par Ismaël le même jour (DA-01 à DA-14 validées avec amendements). La feuille de route elle-même reste à valider.
 
 > **Statut :** proposition du 15 décembre 2026, **à valider par Ismaël**. Tant qu'elle ne l'est pas, l'ordre qui fait foi reste celui de `CLAUDE.md` (« État des travaux et suite ») et de [`programme-version-utilisable.md`](programme-version-utilisable.md), validé le 8 décembre 2026.
 > **Principe :** cette feuille de route **prolonge** l'ordre validé ; elle n'en crée pas une autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification.

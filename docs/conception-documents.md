@@ -120,7 +120,7 @@ Les décisions de produit (1 à 12) disent d'abord, en une phrase, ce que voient
 
 5. **Les numéros se suivent sans perte : aucun numéro n'est consommé par un refus, une validation à blanc ou une transaction annulée. Une suppression laisse un numéro inutilisé. La période est celle de l'instant de l'attribution dans le fuseau de l'application.**
 
-   *Ce qu'on voit.* Pas de trou dans la suite des numéros, sauf là où une demande a été supprimée ; les deux moteurs donnent les mêmes numéros.
+   *Ce qu'on voit.* Pas de trou dans la suite des numéros, sauf là où une demande a été supprimée ; les deux moteurs donnent les mêmes numéros. *Précisé le 15 décembre 2026 (revue du registre, décisions confirmées) : « sans numéro perdu » vaut pour les numéros attribués par le moteur ; une suppression laisse un trou, et une reprise de données qui garde les numéros de l'ancien outil porte le compteur au plus grand rang repris, d'où un saut possible. Un document figé (PDF) n'est pas une protection cryptographique : son code de vérification renvoie aux valeurs gardées par le serveur, le fichier téléchargé reste modifiable, et rien de cela n'est une signature électronique.*
 
    Raison : un trou fait poser la question « où est la demande manquante ? », et les scénarios doivent pouvoir affirmer un numéro sur les deux moteurs. Le mécanisme est la décision 14.
 

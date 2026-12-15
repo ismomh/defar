@@ -1,5 +1,7 @@
 # Seconde cible : décision et plan
 
+> **Statut (15 décembre 2026, DA-07) :** `dotnet-react` est **en pause** depuis le 8 décembre 2026 et **non qualifiée** : elle ne se présente pas comme prête pour la production. Une vulnérabilité connue de ses dépendances (NU1903, `Microsoft.Bcl.Cryptography`) fait échouer son job, déplacé dans `.github/workflows/ci-dotnet-react.yml` (déclenché à la main ou par un changement de `cibles/dotnet-react/`). À sa reprise : corriger les dépendances, puis remettre les tests de conformité et les contrôles de sécurité au niveau exigé avant toute livraison.
+
 *Décision du 6 décembre 2026, prise sur trois études faites le même jour (client mobile, second socle serveur, plateformes existantes). Ces études ne sont pas versionnées ; leurs conclusions et leurs chiffres sont repris ici. Le dépôt n'a pas été modifié par elles.*
 
 ## 1. Décision

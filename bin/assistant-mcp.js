@@ -9,9 +9,9 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { ouvrirSession } from '../src/assistant/outils.js';
 import { creerOutils, executerOutil, INSTRUCTIONS, INSTRUCTIONS_DISCUTER, MODES, OUTILS_QUI_ECRIVENT, refusModeDiscuter } from '../src/assistant/outils-mcp.js';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' }, 'sans-decision': { type: 'boolean' }, mode: { type: 'string' }, conversation: { type: 'string' } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { catalogue: { type: 'string', short: 'c' }, 'sans-decision': { type: 'boolean' }, 'avec-decision': { type: 'boolean' }, mode: { type: 'string' }, conversation: { type: 'string' } } });
 if (positionals.length !== 1 || (values.mode !== undefined && !MODES.includes(values.mode)) || (values.conversation !== undefined && !/^c\d+$/.test(values.conversation))) {
-  process.stderr.write('Usage : npm run assistant -- <dossier-du-projet> [--catalogue <dossier>] [--sans-decision] [--mode discuter|proposer] [--conversation c<n>]\n');
+  process.stderr.write('Usage : npm run assistant -- <dossier-du-projet> [--catalogue <dossier>] [--avec-decision] [--mode discuter|proposer] [--conversation c<n>]\n');
   process.exit(2);
 }
 // Chaque proposition est enregistrée dans <projet>/.defar/propositions/ : l'analyste la retrouve dans le
@@ -27,10 +27,11 @@ if (!existsSync(positionals[0])) {
 // faite : le studio l'attribue à cette conversation seule.
 const session = ouvrirSession(positionals[0], { catalogue: values.catalogue, enregistrer: true, source: 'assistant', conversation: values.conversation ?? null });
 
-// Avec --sans-decision (moteur « claude-code » du studio), l'outil accepter n'est pas servi : c'est
-// l'analyste qui décide, dans le studio. Avec --mode discuter (conversation du studio en mode Discuter),
+// L'outil accepter n'est servi qu'avec --avec-decision (décision du 15 décembre 2026, DA-13 et P-05 :
+// docs/decisions/arbitrage-revue-registre.md, question 3) : par défaut, c'est l'analyste qui décide, dans le studio.
+// --sans-decision, que passe le moteur « claude-code » du studio, reste admis et l'emporte. Avec --mode discuter (conversation du studio en mode Discuter),
 // aucun outil qui écrit n'est servi (proposer, refuser, accepter), et leur appel est refusé.
-const OUTILS = creerOutils(session, { decision: !values['sans-decision'], mode: values.mode });
+const OUTILS = creerOutils(session, { decision: Boolean(values['avec-decision']) && !values['sans-decision'], mode: values.mode });
 
 const ecrire = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const repondre = (id, result) => ecrire({ jsonrpc: '2.0', id, result });

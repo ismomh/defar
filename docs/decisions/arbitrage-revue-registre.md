@@ -1,7 +1,7 @@
 # Arbitrage de la revue du registre — synthèse de Claude Code
 
 Date : 15 décembre 2026. Examine [la revue de ChatGPT](revue-chatgpt-registre.md) au regard du [registre](registre.md), des conceptions, du code et des 20 principes de la [charte](../../ARCHITECTURE-PRINCIPLES.md).
-**Statut : proposé à Ismaël.** Rien ici ne change un statut du registre, une décision validée ni un principe. Aucune implémentation n'est demandée par ce document.
+**Statut : adoptée par Ismaël le 15 décembre 2026 (16 h 07 UTC), option « Adopter tel que recommandé » : DA-01 à DA-14 validées avec ces amendements, DA-12 sur la cible des connecteurs, question 3 en (a), confirmations de la section 4.** Aucun principe n'est modifié.
 
 ## 1. Conclusion
 
