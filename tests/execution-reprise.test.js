@@ -320,3 +320,18 @@ describe('reprise de données (moteur de référence)', () => {
     assert.ok(sans.some((e) => e.code === 'unique'));
   });
 });
+
+describe('reprise de données : métadonnées et OpenAPI', () => {
+  test('/api/meta/session porte imports ; OpenAPI décrit les reprises à qui en a une, _import à qui lit l\'entité', () => {
+    const env = demarrer();
+    assert.equal(env.appel('mariama', 'GET', '/api/meta/session').corps.imports, true);
+    assert.equal(env.appel('awa', 'GET', '/api/meta/session').corps.imports, false);
+    const operateur = env.appel('mariama', 'GET', '/api/openapi.json').corps;
+    const agent = env.appel('awa', 'GET', '/api/openapi.json').corps;
+    assert.ok(operateur.paths['/api/imports/{module}/{name}/check']);
+    assert.ok(operateur.components.schemas.LotDeReprise);
+    assert.equal(agent.paths['/api/imports'], undefined);
+    assert.equal(agent.components.schemas.LotDeReprise, undefined);
+    assert.ok(agent.components.schemas['fournitures.Demande'].properties._import);
+  });
+});

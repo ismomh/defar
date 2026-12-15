@@ -3,6 +3,7 @@
 // attributs, workflows auxquels il a droit) et des API déclarées des fonctionnalités qui lui sont
 // ouvertes : rien n'y est écrit à la main, et il ne décrit rien que l'utilisateur ne puisse déjà lire.
 // Le socle spring-react en est le portage (defar.socle.api.OpenApi) : même entrée, même document.
+import { reprisesPermises } from './reprise.js';
 
 const REF = (nom) => ({ $ref: `#/components/schemas/${nom}` });
 const NUL = { type: 'null' };
@@ -578,6 +579,67 @@ function cheminsParametres() {
   };
 }
 
+/** Reprise de données (docs/conception-reprise.md, section 7) : schémas, décrits seulement à qui une reprise est permise. */
+const PERSONNE = { type: 'object', required: ['login', 'label'], properties: { login: { type: ['string', 'null'] }, label: { type: 'string' } } };
+const COMPOSANTS_REPRISE = {
+  Reprise: {
+    type: 'object',
+    required: ['id', 'label', 'entity', 'source', 'after', 'lastApplied'],
+    properties: {
+      id: { type: 'string', description: 'module:nom' }, label: { type: 'string' }, description: { type: 'string' }, entity: { type: 'string' },
+      source: { type: 'object', description: 'Format (csv), encodage, séparateur, ligne d\'en-tête' },
+      after: { type: 'array', items: { type: 'string' }, description: 'Reprises à appliquer avant (indication)' },
+      lastApplied: { type: ['object', 'null'], properties: { at: { type: 'string' }, run: { type: 'string' }, counts: { type: 'object' } } },
+    },
+  },
+  LigneDeLot: {
+    type: 'object',
+    required: ['line', 'outcome'],
+    properties: {
+      line: { type: 'integer' }, outcome: { enum: ['created', 'updated', 'unchanged', 'rejected'] }, record: { type: 'string' }, closedCorrection: { type: 'boolean' },
+      errors: { type: 'array', items: { type: 'object', required: ['path', 'code', 'message'], properties: { column: { type: 'string' }, path: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' } } } },
+      warnings: { type: 'array', items: { type: 'object', required: ['path', 'code', 'message'], properties: { column: { type: 'string' }, path: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' } } } },
+    },
+  },
+  LotDeReprise: {
+    type: 'object',
+    required: ['id', 'import', 'label', 'status', 'by', 'checkedAt', 'file', 'plan', 'counts'],
+    properties: {
+      id: { type: 'string' }, import: { type: 'string' }, label: { type: 'string' }, status: { enum: ['checked', 'applied', 'rejected'] }, by: PERSONNE,
+      checkedAt: { type: 'string' }, appliedAt: { type: ['string', 'null'] }, rejectedAt: { type: 'string' }, windowUntil: { type: ['string', 'null'] },
+      file: { type: 'object', properties: { sha256: { type: 'string' }, size: { type: 'integer' }, lines: { type: 'integer' } } },
+      model: { type: 'string' }, declaration: { type: 'string' }, plan: { type: 'object', properties: { sha256: { type: 'string' } } },
+      counts: { type: 'object', properties: { created: { type: 'integer' }, updated: { type: 'integer' }, unchanged: { type: 'integer' }, rejected: { type: 'integer' }, warnings: { type: 'integer' } } },
+      ignoredColumns: { type: 'array', items: { type: 'string' } }, exemptions: { type: 'array', items: { type: 'object' } },
+      items: { type: 'array', items: REF('LigneDeLot') }, page: { type: 'integer' }, size: { type: 'integer' }, total: { type: 'integer' },
+    },
+  },
+};
+const MARQUE_DE_REPRISE = {
+  type: 'object',
+  description: 'Dernier lot de reprise qui a écrit cet enregistrement ; servi sur la fiche seulement, jamais dans les listes.',
+  required: ['import', 'label', 'run', 'outcome', 'at', 'by'],
+  properties: { import: { type: 'string' }, label: { type: 'string' }, run: { type: 'string' }, outcome: { enum: ['created', 'updated', 'corrected'] }, at: { type: 'string' }, by: PERSONNE },
+};
+
+function cheminsReprise() {
+  const op = (id, resume, plus) => operation(id, resume, 'application', plus);
+  const chemin = [{ name: 'module', in: 'path', required: true, schema: { type: 'string' } }, { name: 'name', in: 'path', required: true, schema: { type: 'string' } }];
+  const lot = [...chemin, { name: 'run', in: 'path', required: true, schema: { type: 'string' } }];
+  const fichier = (plan) => ({
+    required: true,
+    content: { 'multipart/form-data': { schema: { type: 'object', required: plan ? ['file', 'plan'] : ['file'], properties: { file: { type: 'string', format: 'binary' }, ...(plan ? { plan: { type: 'string', description: 'Empreinte du plan confirmé (plan.sha256 du lot contrôlé)' } } : {}) } } } },
+  });
+  return {
+    '/api/imports': { get: op('reprises', 'Reprises de données que l\'utilisateur peut lancer, et la fenêtre', { responses: { 200: reponse('Fenêtre et reprises', { type: 'object', required: ['window', 'items'], properties: { window: { type: 'object', properties: { open: { type: 'boolean' }, until: { type: ['string', 'null'] } } }, items: { type: 'array', items: REF('Reprise') } } }), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/check': { parameters: chemin, post: op('controlerReprise', 'Contrôle à blanc d\'un fichier : rien n\'est écrit', { requestBody: fichier(false), responses: { 201: reponse('Lot contrôlé', REF('LotDeReprise')), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs': { parameters: chemin, get: op('lotsDeReprise', 'Journal des lots, le plus récent d\'abord', { parameters: PAGINATION, responses: { 200: reponse('Lots', page(REF('LotDeReprise'))), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs/{run}': { parameters: lot, get: op('lotDeReprise', 'Un lot et son compte rendu', { parameters: [...PAGINATION, { name: 'outcome', in: 'query', schema: { enum: ['rejected', 'created', 'updated', 'unchanged', 'all'] } }], responses: { 200: reponse('Lot', REF('LotDeReprise')), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs/{run}/apply': { parameters: lot, post: op('appliquerReprise', 'Application tout ou rien du lot contrôlé, sur le même fichier et le plan confirmé', { requestBody: fichier(true), responses: { 200: reponse('Lot appliqué', REF('LotDeReprise')), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs/{run}/report': { parameters: lot, get: op('compteRenduDeReprise', 'Compte rendu du lot en CSV, sans valeur du fichier', { responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }, default: PROBLEME } }) },
+  };
+}
+
 /** Validation d'une étape de chaque assistant servi à l'utilisateur (docs/contrat-api.md, « Validation d'une étape »). */
 function cheminsAssistants(meta) {
   const chemins = {};
@@ -611,7 +673,7 @@ function cheminsAssistants(meta) {
  * des fonctionnalités qui lui sont ouvertes (modèle résolu, rubrique api) ; essai : mode essai
  * (authentification HTTP Basic) ou production (jeton porteur OIDC).
  */
-export function documentOpenApi(meta, apis, { essai = false } = {}) {
+export function documentOpenApi(meta, apis, { essai = false, reprises = [], entitesReprises = [] } = {}) {
   const schemas = { ...COMPOSANTS };
   const paths = cheminsCommuns();
   for (const [ref, e] of Object.entries(meta.entities)) {
@@ -652,6 +714,17 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
     Object.assign(schemas, COMPOSANTS_PARAMETRES);
     Object.assign(paths, cheminsParametres());
   }
+  // Reprise de données : la marque _import au schéma de lecture de chaque entité visée, pour qui la lit ; chemins et
+  // schémas des reprises seulement pour qui en a une permise (docs/conception-reprise.md, section 7).
+  for (const ref of entitesReprises) {
+    const lu = schemas[nomDe(ref)];
+    if (lu && !meta.entities[ref]?.compositionOf) lu.properties = { ...lu.properties, _import: nullable(REF('MarqueDeReprise')) };
+    if (lu) schemas.MarqueDeReprise = MARQUE_DE_REPRISE;
+  }
+  if (reprises.length) {
+    Object.assign(schemas, COMPOSANTS_REPRISE);
+    Object.assign(paths, cheminsReprise());
+  }
   const info = { title: meta.app.label ?? meta.app.name, version: meta.app.version ?? '0.0.0' };
   const schemeAuth = essai ? { essai: { type: 'http', scheme: 'basic', description: 'Mode essai : identifiant d\'un persona, mot de passe ignoré' } } : { oidc: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Jeton porteur OIDC' } };
   return {
@@ -676,5 +749,5 @@ export function openApiPour(moteur, session, meta) {
   // Une transition réservée au système (system: true) n'est déclenchable par aucun utilisateur : elle n'est pas décrite.
   const systeme = (ref, id) => Boolean(moteur.transitions.get(ref)?.get(id)?.t.system);
   const utiles = { ...meta, workflows: meta.workflows.map((w) => ({ ...w, transitions: w.transitions.filter((t) => !systeme(w.entity, t.id)) })) };
-  return documentOpenApi(utiles, apis, { essai: moteur.modeEssai });
+  return documentOpenApi(utiles, apis, { essai: moteur.modeEssai, reprises: reprisesPermises(moteur, session), entitesReprises: [...moteur.entitesReprises] });
 }

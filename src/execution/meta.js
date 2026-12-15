@@ -1,6 +1,7 @@
 // Métadonnées servies aux interfaces (docs/contrat-api.md, « Métadonnées ») : le modèle vu par
 // l'utilisateur courant, dont on a retiré ce à quoi il n'a pas droit. Une interface générique affiche
 // l'application à partir de ce seul document.
+import { avecReprises, reprisesPermises } from './reprise.js';
 import { estObjet, sansVide } from './commun.js';
 import { calculable, premierIllisible } from './agregats.js';
 import { avecParametres, modifiables } from './parametres.js';
@@ -59,6 +60,9 @@ export function metaSession(moteur, session) {
     moduleRoles: session.roles,
     userEntity: u?.entity ?? null,
     record: enr ? { id: enr.id, _display: moteur.affichage(u.entity, enr) } : null,
+    // Reprise de données : vrai quand au moins une reprise est permise (entrée de menu du client) ; absent sans reprise
+    // au modèle, pour que le document reste celui que les cibles reproduisent.
+    ...(avecReprises(moteur) ? { imports: reprisesPermises(moteur, session).length > 0 } : {}),
   };
 }
 
