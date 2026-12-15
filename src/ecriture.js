@@ -96,6 +96,9 @@ function ecrireSynchronise(chemin, contenu) {
 function lireTexteBrut(chemin) {
   try { return fs.readFileSync(chemin, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
+function lireOctetsBruts(chemin) {
+  try { return fs.readFileSync(chemin); } catch (e) { if (e.code === 'ENOENT' || e.code === 'EISDIR') return null; throw e; }
+}
 function lireVerrou(chemin) {
   const texte = lireTexteBrut(chemin);
   if (texte === null) return null;
@@ -462,6 +465,18 @@ function nouvelleTransaction(detention) {
       if (p.genre === 'fichier') return typeof p.contenu === 'string' ? p.contenu : Buffer.from(p.contenu).toString('utf8');
       return lireTexteBrut(join(p.temporaire, relative(p.destination, absolu)));
     },
+    /**
+     * Octets d'un fichier tels qu'ils seront après la transaction (Buffer, null s'il n'existe pas) : lire() relit tout
+     * en UTF-8 et corromprait un binaire (une ressource : docs/conception-documents.md, section 2).
+     */
+    lireOctets(chemin) {
+      const absolu = resolve(chemin);
+      const p = englobant(absolu);
+      if (!p) return lireOctetsBruts(absolu);
+      if (p.genre === 'supprimer') return null;
+      if (p.genre === 'fichier') return Buffer.from(p.contenu);
+      return lireOctetsBruts(join(p.temporaire, relative(p.destination, absolu)));
+    },
     existe(chemin) {
       const absolu = resolve(chemin);
       const p = englobant(absolu);
@@ -734,6 +749,11 @@ export async function transactionAsync(racine, f, options = {}) {
 export function lireTexte(chemin) {
   const tx = transactionPour(chemin);
   return tx ? tx.lire(chemin) : lireTexteBrut(resolve(chemin));
+}
+/** Octets d'un fichier tels que les voit la transaction ouverte (Buffer, null s'il n'existe pas). */
+export function lireOctets(chemin) {
+  const tx = transactionPour(chemin);
+  return tx ? tx.lireOctets(chemin) : lireOctetsBruts(resolve(chemin));
 }
 export function existe(chemin) {
   const tx = transactionPour(chemin);

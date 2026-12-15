@@ -11,11 +11,19 @@ export const empreinteDocument = (doc) => createHash('sha256').update(JSON.strin
 /** Empreinte courte servie par l'index : 12 caractères. */
 export const empreinteCourte = (h) => (typeof h === 'string' ? h.slice(0, 12) : null);
 
-/** Empreinte de chaque fichier de l'espace : Map chemin → SHA-256. */
+/**
+ * Empreinte de chaque fichier de l'espace : Map chemin → SHA-256. Une ressource (fichier non JSON, src/ressources.js)
+ * y entre par l'empreinte de son contenu, préfixée « ressource: » : la péremption par fichiers, la base du brouillon et
+ * les caches qui suivent ces empreintes voient un gabarit ou une image remplacés (docs/conception-documents.md, section 9).
+ */
 export function empreintesFichiers(espace, textes = null) {
   // `textes` : le JSON de chaque fichier, déjà calculé (même valeur que JSON.stringify), pour ne le faire qu'une fois.
   const empreinte = (f, doc) => (textes?.has(f) ? createHash('sha256').update(textes.get(f) ?? 'undefined').digest('hex') : empreinteDocument(doc));
-  return new Map([...[...espace.fichiers].map(([f, doc]) => [f, empreinte(f, doc)]), ...[...(espace.illisibles ?? [])].map(([f, x]) => [f, `illisible:${empreinteDocument(x.texte)}`])]);
+  return new Map([
+    ...[...espace.fichiers].map(([f, doc]) => [f, empreinte(f, doc)]),
+    ...[...(espace.illisibles ?? [])].map(([f, x]) => [f, `illisible:${empreinteDocument(x.texte)}`]),
+    ...[...(espace.ressources ?? [])].map(([f, r]) => [f, `ressource:${r.empreinte}`]),
+  ]);
 }
 
 /** Fichiers ajoutés, retirés ou changés entre deux tables d'empreintes, triés. */

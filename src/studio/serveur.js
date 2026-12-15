@@ -53,7 +53,7 @@ const TAILLE_MAX = 2 * 1024 * 1024;
  * Empreinte qui décide si les scénarios joués valent encore : le modèle sans le besoin (requirements.json),
  * qui ne change pas le comportement (confirmer une hypothèse ne rend pas les résultats caducs).
  */
-const empreinteDuJeu = (espace) => empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => f !== 'requirements.json')) });
+const empreinteDuJeu = (espace) => empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => f !== 'requirements.json')), ressources: espace.ressources });
 
 const fermerServeur = (s) => {
   const ferme = new Promise((ok) => s.close(ok));

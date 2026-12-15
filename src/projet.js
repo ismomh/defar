@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import { ajvPartage, valider } from './schemas.js';
 import { chargerTypesFournis } from './types.js';
 import { pointeur } from './anomalies.js';
+import { lireRessources } from './ressources.js';
 
 /**
  * Charge un projet.
@@ -17,7 +18,9 @@ import { pointeur } from './anomalies.js';
  *   ({ nom → { version, label, activation (bloc activation ou null), elementTypes: [types] } }, vide sans
  *   catalogue) : ce qui est disponible pour le projet (capacités activables, docs/conception-capacites.md) ;
  *   trial : { document (null si invalide), fichier } pour trial.json, ou null s'il est absent ;
- *   requirements : de même pour requirements.json (besoin et traçabilité).
+ *   requirements : de même pour requirements.json (besoin et traçabilité) ;
+ *   ressources : Map chemin relatif → { octets, empreinte, type, format, taille } des fichiers non JSON du projet
+ *   (src/ressources.js), contrôlés par le validateur (codes ressource-*).
  *
  * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, notifications, data, features, fichiers, valide }
  *   settings : contenu de settings.json (paramètres applicatifs), de même (parametresPresents) ;
@@ -38,7 +41,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const lstatSync = fs.lstatSync ?? statSync; // sans lstatSync (espace en mémoire) : aucun lien possible
   const ajv = ajvPartage();
   const anomalies = [];
-  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies };
+  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies, ressources: new Map() };
 
   const lire = (chemin, schema, affiche) => {
     let document;
@@ -63,6 +66,8 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const app = lire(cheminApp, 'app', 'app.json');
   if (!app.valide) return projet; // Sans manifeste valide, impossible d'aller plus loin.
   projet.app = app.document;
+  // Ressources (fichiers non JSON sous templates/, assets/, data/files/, imports/ : src/ressources.js), lues en octets.
+  projet.ressources = lireRessources(dossier, fs);
 
   // Jeu d'essai du projet (personas, horloge) : facultatif.
   const cheminEssai = join(dossier, 'trial.json');
@@ -150,7 +155,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
     // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
     // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
-    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'notifications.json', 'features', 'data', 'implementations']);
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
     const lireAnnexes = (rep, prefixe) => {
       let noms;
       try {

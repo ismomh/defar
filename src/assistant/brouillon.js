@@ -18,7 +18,8 @@ import { clonerEspace, ecrireEspace, estImplementation, ouvrirEspace, validerEsp
 import { copierSansCaches, existe, lireTexte, transaction, transactionAsync } from '../ecriture.js';
 import { comparer } from '../comparaison.js';
 import { ErreurEdition } from '../edition.js';
-import { empreinteEspace } from './propositions.js';
+import { empreinteEspace, ouvrirRegistre } from './propositions.js';
+import { retirerDepotsNonCites } from '../depots.js';
 import { annulerSaisiesDesEtapes, archiverJournal, cloreEtapeDeSaisies, poserEtapeHorsOutillage } from './saisies.js';
 
 export const FORMAT_BROUILLON = 'defar-brouillon/1';
@@ -327,10 +328,15 @@ export async function publierBrouillon(dossierProjet, { catalogue, ecrivain, apr
     }
     const changements = comparer(projet, publie).map((c) => c.resume);
     const retires = [...avant.fichiers.keys()].filter((rel) => !brouillon.fichiers.has(rel) && (!estImplementation(rel) || implementations.has(rel)));
+    // Ressources (fichiers non JSON, docs/conception-documents.md, section 9) : publiées comme les métadonnées, celles
+    // de l'ouverture que la copie n'a plus sont retirées du projet.
+    for (const rel of avant.ressources?.keys() ?? []) if (!brouillon.ressources?.has(rel)) retires.push(rel);
     const { ecrits, supprimes } = ecrireEspace({ ...publie, dossier: projet.dossier }, { supprimer: retires, exclure: (rel) => estImplementation(rel) && !implementations.has(rel) });
     const archivee = { ...fiche, statut: 'publié', ferme: new Date().toISOString(), ecrits, supprimes, changements };
     archiver(tx, dossierProjet, archivee);
     apresEcriture?.(tx, archivee);
+    // Dépôts que plus aucune proposition en attente ne cite : retirés (section 9, « Dépôt »).
+    retirerDepotsNonCites(tx, dossierProjet, ouvrirRegistre(dossierProjet).lister());
     return { fiche: archivee, ecrits, supprimes, avertissements: anomalies.length };
   }, { ecrivain });
 }

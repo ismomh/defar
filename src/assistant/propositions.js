@@ -167,6 +167,9 @@ export function empreinteEspace(espace, textes = null) {
   // Fichiers illisibles (espace ouvert avec `tolerant`, studio) : leur texte compte aussi, pour qu'une réparation
   // ou une nouvelle écriture change l'empreinte.
   for (const cle of [...(espace.illisibles?.keys() ?? [])].sort()) h.update('illisible\0').update(cle).update('\0').update(espace.illisibles.get(cle).texte).update('\0');
+  // Ressources (fichiers non JSON) : l'empreinte de leur contenu (docs/conception-documents.md, section 9). Un espace
+  // sans ressource garde l'empreinte d'avant leur introduction.
+  for (const cle of [...(espace.ressources?.keys() ?? [])].sort()) h.update('ressource\0').update(cle).update('\0').update(espace.ressources.get(cle).empreinte).update('\0');
   return h.digest('hex');
 }
 
