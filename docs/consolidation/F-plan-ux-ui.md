@@ -35,7 +35,7 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 5 | **UX-B** Explication des droits (« pourquoi peut-il ? ») | L4 | Studio | recommandations UX-04, SEC-03 |
 | 6 | **UX-C** Revue des changements sensibles et nouveaux scénarios | L4 | Studio | UX-07, VER-03 |
 | 7 | **UX-L5** Automatismes et numérotation | L5 | Studio | restes des chantiers 13 et 2 |
-| 8 | **UX-T** Thème des applications fabriquées | L5 | client web | chantier 16 |
+| 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
 | 9 | **UX-E** Accueil multi-projets (Studio Web) | L7 | Studio | DA-06, à arbitrer |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
 
@@ -219,6 +219,6 @@ Dans la revue, une bande « À regarder de près » en tête : changements sensi
 ## 10. Amorces des briefs 7 à 10
 
 - **UX-L5 Automatismes et numérotation** : fiche d'un minuteur, d'un service et d'une référence séquentielle en phrases (« Chaque nuit à 2 h, pour chaque demande Soumise depuis plus de 5 jours : émettre Relance »), sur le modèle des fiches de règles. À écrire avec le reste du chantier 13.
-- **UX-T Thème des applications** : quatre jetons (couleur principale, secondaire, logo, police) appliqués au client Ant Design ; écran d'accueil, liste, fiche, document, en clair et sombre, avec deux thèmes fictifs contrastés. À écrire avec le chantier 16.
+- **UX-T Thème des applications** (*remplacé le 15 décembre 2026 par UX-RT, qui l'englobe*) : quatre jetons (couleur principale, secondaire, logo, police) appliqués au client Ant Design ; écran d'accueil, liste, fiche, document, en clair et sombre, avec deux thèmes fictifs contrastés. À écrire avec le chantier 16.
 - **UX-E Accueil multi-projets** : liste des projets de l'analyste, état de chacun (brouillon ouvert, dernière fabrication, réserves), ouverture ; seulement si DA-06 retient le Studio Web.
 - **UX-F Assistant contextuel** : panneau de l'assistant ouvert depuis une fiche, avec l'élément en contexte, propositions arrivant dans la revue ; à écrire après le retour du second pilote.
