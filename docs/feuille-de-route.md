@@ -1,0 +1,145 @@
+# Feuille de route consolidée
+
+> **Statut :** proposition du 15 décembre 2026, **à valider par Ismaël**. Tant qu'elle ne l'est pas, l'ordre qui fait foi reste celui de `CLAUDE.md` (« État des travaux et suite ») et de [`programme-version-utilisable.md`](programme-version-utilisable.md), validé le 8 décembre 2026.
+> **Principe :** cette feuille de route **prolonge** l'ordre validé ; elle n'en crée pas une autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification.
+> **Une fois validée**, elle devient la seule feuille de route : `CLAUDE.md` et `docs/orientation.md` y renverront au lieu de la répéter.
+
+## 1. Rapprochement : rangs validés et lots
+
+| Lot | Rangs et chantiers repris | Recommandations rattachées | Thème de la consigne |
+|---|---|---|---|
+| **L0** Gouvernance et hygiène | — (nouveau, petit) | POS-01, POS-03, EXT-01, EXT-02, UX-17, ASYNC-01 (documentation), ARCH-04 (CI) | Fondations et prérequis |
+| **L1** Fin du rang 7 | rang 7 : reprise de données (3), puis `conception-rapports.md` (reste du 2) | DAT-03, BUS-03, SEC-04 (lots journalisés) | Consolidation de l'existant |
+| **L2** Second pilote | rang 8 : temps 1 et 2, conception du 22 | PILOT-01, POS-02, POS-05, UX-03, UX-15, SEC-02 (cas métier), SEC-05 et SEC-06 (confrontation), DAT-01, IA-02 | Consolidation de l'existant |
+| **L3** Évolution en service | rang 9 : migration des données (8), trous du 7 | MIG-01 à MIG-04, UX-02 (impact données), UX-06 (trace), DEL-05 (en partie) | Maturité pour la production |
+| **L4** Maturité pour la production | rang 10 : contrôles dérivés plus larges (9), rang de charge (10), HTTPS et Compose, vue du bon dans le studio | PERF-01 à PERF-05, ARCH-01, ARCH-03, SEC-01, SEC-03, SEC-04 (critique), EXT-03, VER-02, VER-04, OPS-01 (minimum), OPS-02, OPS-07 (restauration), DEL-01, DEL-02, DEL-03 (procédure manuelle), DEL-04 (Compose), UX-12, UX-13, UX-14 | Maturité pour la production |
+| **L5** Thème et expérience des applications | rang 11 : thème et design des cibles (16), reste du 13 (automatismes, numérotation) | UX-16, UX-01, EXT-01 (guide) | Consolidation |
+| **L6** Selon le pilote | rang 12 : 6, 11, 12, 20, 21, 23, et 17 (courriels) | EXT-04, EXT-05, OPS-03 à OPS-05, ASYNC-02 (exploitation), ASYNC-03, DEL-06, BUS-01, BUS-02, DAT-02, SEC-04 (enrichi), SEC-07 (si exigée) | Enrichissements |
+| **L7** Studio Web centralisé et collaboratif | nouveau | UX-04 à UX-11, UX-15, PERF-06, GOV-02 (studio) | Studio Web |
+| **L8** Industrialisation de la livraison | nouveau | DEL-03 à DEL-06, GOV-01, GOV-02, OPS-07 | Delivery |
+| **L9** Écosystème ouvert | nouveau | INT-01, INT-02, INT-04, INT-05, INT-07, POS-04, MIG-04, GOV-03, DAT-01 | Interopérabilité |
+| **L10** Workspace et Analytics | nouveau | INT-03, INT-06, ANA-01 à ANA-06 | Capacités transverses |
+| **L11** IA institutionnelle | nouveau | IA-02 (complet), IA-03, IA-04 | Transverse |
+| **L12** Plus tard | rang 13 : `dotnet-react`, client mobile Expo | VER-05, OPS-06 | Enrichissements ultérieurs |
+
+Rien de ce qui est fait ou engagé n'est retiré : les chantiers 1, 4, 5, 13, 14, 15, 18, 19, 2 (documents) restent faits ; leurs « restes » sont rangés aux lots L5 et L6 comme aujourd'hui.
+
+## 2. Les lots
+
+Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisions d'Ismaël. Un chantier garde sa règle : **conception validée avant tout code**, et pour une évolution UX/UI importante, **maquettes Claude Design validées avant l'implémentation** ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md)).
+
+### L0 — Gouvernance et hygiène (quelques jours)
+
+- **Objectif :** que les documents de référence, la CI et les décisions soient à jour avant d'engager la suite.
+- **Contenu :** livrables A à G de cette mission ; registre des décisions ; renvois de `CLAUDE.md` ; CI `dotnet-react` (DA-07) ; corrections documentaires (rang 6 de `orientation.md`, mention de Jmix et de « `dotnet-react` ensuite » dans `CLAUDE.md`) ; écrire la garantie de livraison des événements dans `docs/execution.md`.
+- **Dépendances :** aucune.
+- **Sortie :** documents validés ou amendés par Ismaël ; CI verte ou explicitement non bloquante pour la cible en pause.
+- **Arbitrages :** DA-07, DA-13, organisation documentaire.
+
+### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
+
+- **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
+- **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
+- **Dépendances :** revue par Ismaël des 21 décisions de la reprise, retenues par délégation (DA-13).
+- **Sortie :** voir [`consolidation/G-premier-lot.md`](consolidation/G-premier-lot.md).
+- **Arbitrages :** confirmation de la conception de la reprise ; maquettes de `/reprise`.
+
+### L2 — Second pilote (rang 8)
+
+- **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
+- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA avant d'y travailler avec des données réelles (DA-10).
+- **Dépendances :** L1 si le pilote doit reprendre des données.
+- **Sortie :** trois formulaires de la saisie au document signé sur `spring-react`, bon sans réserve cachée ; bilan classant les difficultés (modèle, studio, runtime, modules, documentation) ; matrice de couverture (POS-05) mise à jour.
+- **Arbitrages :** DA-04, DA-10 ; ce qu'on généralise du pilote.
+
+### L3 — Évolution d'une application en service (rang 9, chantier 8)
+
+- **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
+- **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
+- **Dépendances :** L2 (un cas réel de mise à jour) ; peut commencer en conception pendant L2.
+- **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
+- **Arbitrages :** politique des instances en cours (versionner le cycle de vie ou migrer les instances).
+
+### L4 — Maturité pour une première mise en production (rang 10)
+
+- **Objectif :** remplir les critères de passage de la revue (section 12) qui concernent une application seule, sans Workspace ni Analytics.
+- **Contenu :**
+  - charge : profil par couche, N+1, plans de la portée, banc reproductible et seuils fixés avant exécution (chantier 10) ;
+  - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
+  - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
+  - livraison : socle et client versionnés, bon lié à l'image (DA-03), SBOM ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
+  - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
+  - studio : vue du bon (décision 15 du chantier 14), explication des droits, revue des nouveaux scénarios (briefs UX-A, UX-B, UX-C).
+- **Dépendances :** L3 pour les migrations.
+- **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée pour le pilote, chaque case avec sa preuve, ou explicitement hors champ.
+- **Arbitrages :** seuils de charge ; politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
+
+### L5 — Thème et expérience des applications (rang 11)
+
+- **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
+- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
+- **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
+- **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
+
+### L6 — Selon le pilote (rang 12)
+
+- Chantiers 6 (composant d'écran), 11 (documents dérivés), 12 (retour de la production : événements sémantiques, mesures, exploitation des files), 20 (délégation et intérim), 21 (actions sur plusieurs lignes), 23 (données sensibles et conservation), 17 (envoi des courriels).
+- **Règle :** un chantier n'y entre que si le pilote ou une application en service l'exige ; sinon il attend.
+
+### L7 — Studio Web centralisé et collaboratif
+
+- **Objectif :** un analyste travaille depuis un navigateur seul, sur plusieurs projets, avec d'autres, sans installer Node.js ni Git (UX-04 à UX-09).
+- **Approche :** faire évoluer le serveur du studio actuel (DA-06) : authentification OIDC, espaces de travail par projet côté serveur, fichiers canoniques sous Git géré par le serveur, droits de conception distincts des droits des applications, isolation des aperçus et de l'assistant par projet ; mode local conservé.
+- **Étapes :** (1) un projet à distance, SSO, export ; (2) plusieurs projets, droits de conception, brouillons persistants, révisions Git guidées ; (3) collaboration asynchrone et revue, création assistée, demande de fabrication ; (4) qualification multi-utilisateurs.
+- **Dépendances :** conception possible dès la fin de L4 ; réalisation après une première application en service, sauf si l'organisation exige plus tôt un accès sans installation.
+- **Sortie :** critères d'UX-04, UX-05 et UX-08 de la revue.
+- **Arbitrages :** stockage des brouillons, forge Git, hébergement ; maquettes (briefs UX-E et UX-F).
+
+### L8 — Industrialisation de la livraison
+
+- Demandes de déploiement et circuits d'approbation par environnement, inventaire des instances (état désiré et constaté), intégration à la CI/CD de l'organisation, profils Kubernetes facultatifs, boucle incident → scénario (DEL-03 à DEL-06, GOV-01, GOV-02, OPS-07).
+- **Règle :** réutiliser les outils de l'organisation ; Delivery peut être une application defar, sans dépendance circulaire.
+
+### L9 — Écosystème ouvert
+
+- Contrats publics versionnés à partir de `/api/external` et de l'OpenAPI ; actions rapides ; références externes ; identité déléguée ; démonstration à deux applications à bases distinctes, puis une application non defar (INT-01, INT-02, INT-04, INT-05, INT-07) ; catalogue gouverné (GOV-03).
+
+### L10 — Workspace et Analytics
+
+- Contrat de tâche en lecture, portail qui agrège à la demande, indicateurs locaux définis, publications vers la plateforme décisionnelle existante (INT-03, INT-06, ANA-01 à ANA-06).
+- **Règle :** aucune application n'en dépend ; rien n'est lancé sans une seconde application en service.
+
+### L11 — IA institutionnelle
+
+- Politique complète (fournisseurs approuvés, données transmises, conservation), registre de consommation par projet, budgets, adaptateur supplémentaire sur besoin réel, corpus d'évaluation des moteurs (IA-02 à IA-04).
+- La politique **minimale** d'IA-02 est avancée au L2 (DA-10).
+
+### L12 — Plus tard
+
+- Reprise de `dotnet-react` (rang 13), client mobile Expo, incident → scénario automatisé (VER-05), rejeu visuel (OPS-06, seulement si un besoin résiduel est démontré).
+
+## 3. Enchaînement
+
+```text
+L0 ─► L1 ─► L2 ─────────────► L4 ─► (première mise en production)
+             │   L3 (conception pendant L2, réalisation après) ─┘
+             └─ L5 et L6 au fil du pilote
+L4 ─► L7 (conception) ─► L7 (réalisation) ─► L8
+L4 + une seconde application en service ─► L9 ─► L10
+L11 : minimum au L2, le reste avec L7
+```
+
+## 4. Ce qui reste adaptable
+
+- L'ordre L5 / L6 dépend du pilote.
+- L7 peut passer avant L4 si l'organisation exige qu'un analyste travaille sans installation avant la première mise en production ; c'est un arbitrage, pas un défaut.
+- Les priorités P0 à P3 de la revue ne sont pas un ordre de réalisation : elles servent à juger ce qui est **requis** avant la production (L4) et ce qui ne l'est pas.
+- Chaque lot se clôt par un bilan court (ce qui est fait, preuves, écarts, décisions) et une relecture de [`VISION.md`](../VISION.md).
+
+## 5. Engagements antérieurs conservés
+
+- Ordre validé le 8 décembre 2026 et ses six décisions (`programme-version-utilisable.md`).
+- `dotnet-react` en pause ; ne pas y toucher hors de la décision DA-07 sur la CI.
+- Le projet réel du pilote reste dans un dépôt privé ; rien de réel dans ce dépôt.
+- Restent ouverts du chantier 14 : regroupement des champs homonymes dans la recherche, « Utilisé par » abrégé pour l'assistant, cible de 150 ms de `GET /api/projet` après une écriture, entrée de menu de la vue « Fonctionnalités et règles ».
+- Gabarits versionnés au chantier 8 ; `upsert/1` et l'émission par élément en addendum des primitives.

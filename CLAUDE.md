@@ -11,6 +11,8 @@
 
 Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signale-le plutôt que d'inventer.
 
+Charte, vision et gouvernance (consolidation du 15 décembre 2026, **proposée, à valider par Ismaël**) : principes d'architecture [`ARCHITECTURE-PRINCIPLES.md`](ARCHITECTURE-PRINCIPLES.md) (validés ; ne se modifient que par une décision au registre) ; vision [`VISION.md`](VISION.md) ; feuille de route en lots [`docs/feuille-de-route.md`](docs/feuille-de-route.md) ; registre des décisions [`docs/decisions/registre.md`](docs/decisions/registre.md) ; diagnostic, matrice des 96 recommandations de la revue v14, plan UX et briefs Claude Design, premier lot : [`docs/consolidation/`](docs/consolidation/README.md). Tant que la feuille de route n'est pas validée, l'ordre qui fait foi reste celui de « État des travaux et suite » ci-dessous.
+
 ## Décisions déjà prises
 
 - Métadonnées en **JSON**, validées par **JSON Schema** (draft 2020-12). Amendé par le chantier des documents (décision 15 de `docs/conception-documents.md`, retenue par délégation le 14 décembre 2026, réalisée à l'étape 3 le 15 décembre 2026) : les fichiers non JSON (gabarits PDF, logo et police du thème, fichiers d'un jeu d'essai, fichiers à reprendre) sont des **ressources** opaques, admises aux seuls emplacements fermés `modules/<m>/templates/`, `assets/` (polices sous `assets/polices/`), `modules/<m>/data/files/` et `modules/<m>/imports/`, citées par le JSON, reconnues par leurs octets de tête et suivies par leur empreinte ; le modèle, lui, reste du JSON.
