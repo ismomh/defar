@@ -71,6 +71,36 @@ Page générique `/parametres` (`coquille/Parametres.tsx`, logique dans `modele/
 - Les libellés d'une énumération viennent de `enums` de `/api/meta/app`, qui sert aussi celles des
   paramètres ; à défaut, le code s'affiche.
 
+### Reprise de données
+
+Page générique `/reprise` « Reprise de données » (`coquille/Reprise.tsx`, phrases dans `modele/reprise.ts` ;
+[`conception-reprise.md`](conception-reprise.md), décision 12), hors de toute fonctionnalité :
+
+- Elle n'existe que pour un utilisateur à qui `/api/meta/session` annonce `imports: true` (au moins une
+  reprise permise) ; sinon, « Page introuvable » sans appel au serveur. L'entrée « Reprise de données » du
+  menu suit la même clé ; elle rejoint le groupe « Administration », après « Paramètres ». Sans écran ni
+  paramètre, l'accueil y mène.
+- Elle dit l'état de la fenêtre (ouverte, ouverte jusqu'au …, fermée) et liste les reprises permises
+  (`GET /api/imports`), une carte chacune : libellé, description, format, entité reprise.
+- Fenêtre ouverte : un sélecteur de fichier (CSV ou classeur, selon le format déclaré), « Contrôler »
+  (`POST …/check`, rien n'est écrit), puis le compte rendu : une phrase (lignes lues, créées, mises à jour,
+  inchangées, refusées, avertissements), les colonnes ignorées, et les lignes par issue (« Refusées »,
+  « Avertissements », « Toutes », paginées, lues par `GET …/runs/{lot}?outcome=`), chaque ligne avec sa
+  feuille et ses motifs par colonne. « Appliquer » n'est actif que pour un lot contrôlé sans refus, avec le
+  fichier contrôlé encore choisi ; après confirmation, il envoie le même fichier (`POST …/apply`). Un refus
+  rejugé à l'application (`422` `import-rejected`) montre le nouveau compte rendu ; un autre refus
+  (`409` fichier changé, modèle changé, fenêtre fermée…) s'affiche dans la carte. Choisir un autre fichier
+  efface le compte rendu : un lot est attaché à son fichier. Tout ce qui a été lu est relu après une
+  application.
+- Fenêtre fermée : ni fichier ni bouton ; le journal reste lisible.
+- « Journal des lots », lu à l'ouverture et paginé : quand, par qui, état (« Contrôlé à blanc »,
+  « Appliqué », « Refusé à l'application »), comptes, et « Voir le compte rendu ».
+- **Marque** : la fiche d'un enregistrement repris porte, au-dessus de l'audit, « Repris par la reprise
+  « … », par … le … » (« Mis à jour par … » pour une mise à jour), d'après `_import` ; le panneau
+  « Historique » dit la création par reprise : « Création par la reprise « … », à l'état … ».
+- Essai de bout en bout `e2e/reprise.spec.ts` sur `epreuve-reprise` (projet Playwright à part, port 18109) ;
+  tests `coquille/Reprise.test.tsx` (serveur simulé) et `modele/reprise.test.ts`.
+
 ## Rendu des écrans
 
 Le contenu d'un écran est au format JSON de wf : une chaîne (HTML, assaini avant affichage) ou un objet
@@ -211,8 +241,8 @@ rechargement d'une page profonde, 401, 500, serveur injoignable, liste vide ou t
 de minuit, changement de persona en pleine saisie, fenêtre de 390 px.
 
 Servir le client construit : `node bin/essayer.js examples/gestion-salles -c examples/catalogue --interface clients/web/dist`.
-Les parcours Playwright lancent eux-mêmes trois serveurs de référence (gestion-salles sur 18101,
-suivi-achats sur 18103, conges sur 18105) et exigent une console du navigateur sans erreur ni avertissement.
+Les parcours Playwright lancent eux-mêmes leurs serveurs de référence (gestion-salles sur 18101,
+suivi-achats sur 18103, conges sur 18105, epreuve-documents sur 18107, epreuve-reprise sur 18109) et exigent une console du navigateur sans erreur ni avertissement.
 
 Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) : choix du persona, liste,
 erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,

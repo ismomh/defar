@@ -18,6 +18,17 @@ const citees = (v) => {
   return v.ressourcesCitees;
 };
 
+/**
+ * Fichier d'import d'essai cité par une étape import d'un scénario (docs/conception-reprise.md, section 12) : noté comme
+ * cité, et signalé s'il manque (ressource-introuvable). Rend la ressource, ou null.
+ */
+export function citerFichierDImport(v, rel, fichier, chemin) {
+  citees(v).add(rel);
+  const ressource = v.projet.ressources?.get(rel) ?? null;
+  if (!ressource) v.erreur('ressource-introuvable', fichier, chemin, `le fichier d'import d'essai « ${rel} » n'existe pas dans le projet`);
+  return ressource;
+}
+
 /** Module d'une ressource rangée par module (« modules/<m>/… »), ou null. */
 const moduleDeRessource = (rel) => /^modules\/([^/]+)\//.exec(rel)?.[1] ?? null;
 

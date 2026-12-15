@@ -8,6 +8,7 @@ import type { Ecran as DefinitionDEcran, MetaApplication, Reference, Valeurs } f
 import { adresses, useApplication, useSocle } from '../contexte';
 import { formaterInstant } from '../formats/dates';
 import { membresDeFormulaire } from '../modele/champs';
+import { phraseDeLaMarque } from '../modele/reprise';
 import { estFormulaire, membresLies, reglesDAffichage } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
@@ -192,6 +193,8 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
   if (formulaire?.chargement && !maitreDetail) return <div className="df-ecran" aria-busy="true"><Skeleton active paragraph={{ rows: 8 }} /></div>;
 
   const audit = formulaire?.enregistrement?._audit;
+  // Marque d'une reprise de données : d'où vient l'enregistrement (lue avec lui, jamais dans les listes).
+  const marque = formulaire?.enregistrement?._import ?? null;
   const approbation = formulaire?.enregistrement?._approval ?? null;
   // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.
   const enregistre = formulaire?.enregistrement ?? null;
@@ -223,6 +226,9 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
         {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
         {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
         <Contenu noeuds={contenu.slice(fin)} bloc />
+        {marque && (fiche || genere) ? (
+          <p className="df-marque-reprise" data-import={marque.import} data-issue={marque.outcome}>{phraseDeLaMarque(marque, region.fuseau)}.</p>
+        ) : null}
         {audit && (fiche || genere) ? (
           <p className="df-audit">
             Créé par {audit.createdBy.label} le {formaterInstant(audit.createdAt, region.fuseau)}

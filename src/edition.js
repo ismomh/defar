@@ -15,6 +15,8 @@ import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
 import { analyserFormat } from './numerotation.js';
+import { lecteurAvecCatalogue } from './phrases-cloisonnement.js';
+import { TYPES_CONVERTIBLES, problemesDeFormats } from './tableur/conversions.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -851,6 +853,219 @@ function etapeNommable(espace, { module, fonctionnalite, circuit, position, libe
   return etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
 }
 
+// ---------------------------------------------------------------- reprise de données (docs/conception-reprise.md, section 13)
+
+const CAPACITE_IMPORT = 'import';
+const SCHEMA_IMPORTS = 'https://fabrique.local/schemas/imports/v1.json';
+const A_UN = new Set(['manyToOne', 'oneToOne']);
+const NOM_DE_REPRISE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+/** Options de lecture d'une colonne posées par lierColonne (values a son opération, definirCorrespondanceDeValeurs). */
+const FORMATS_DE_COLONNE = ['dateFormat', 'decimal', 'thousands', 'true', 'false', 'split'];
+
+/** Les opérations qui écrivent une reprise, une autorisation ou un fichier d'import demandent « import » ; les retraits passent sans. */
+function exigerImport(espace, quoi) {
+  if (capaciteActive(manifeste(espace), CAPACITE_IMPORT)) return;
+  const label = CAPACITES_DU_NOYAU[CAPACITE_IMPORT]?.label ?? CAPACITE_IMPORT;
+  echec(`${quoi} demande la capacité ${nommerCapacite(label, CAPACITE_IMPORT)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${CAPACITE_IMPORT} »)`, 'capacite-non-activee');
+}
+
+/** imports.json d'un module (créé à la demande) : [chemin, document]. */
+function importsDuModule(espace, module, { creer = false } = {}) {
+  const chemin = fichierModule(espace, module, 'imports.json');
+  if (!espace.fichiers.has(chemin)) {
+    if (!creer) echec(`le module « ${module} » ne déclare aucune reprise (imports.json)`, 'reprise-inconnue');
+    espace.fichiers.set(chemin, { $schema: SCHEMA_IMPORTS, imports: {} });
+  }
+  return [chemin, espace.fichiers.get(chemin)];
+}
+
+function repriseDe(espace, module, nom) {
+  const [chemin, doc] = importsDuModule(espace, module);
+  const r = doc.imports?.[nom];
+  if (!r) echec(`la reprise « ${nom} » n'existe pas dans le module « ${module} » (${Object.keys(doc.imports ?? {}).join(', ') || 'aucune'})`, 'reprise-inconnue');
+  return { chemin, doc, r };
+}
+
+/** Fragment d'imports.schema.json ($defs/source, $defs/column…) : refus parametres-invalides avec le premier message. */
+function verifierFragment(def, valeur, quoi) {
+  const res = validerSchema(ajvPartage(), `${SCHEMA_IMPORTS}#/$defs/${def}`, valeur);
+  if (!res.valide) echec(`${quoi} : ${res.erreurs[0]?.message ?? 'forme invalide'}`, 'parametres-invalides');
+}
+
+function verifierEntete(entete, quoi = 'la colonne') {
+  if (typeof entete !== 'string' || !entete || entete.length > 200) echec(`${quoi} se désigne par le texte de son en-tête, tel que le fichier l'écrit (non vide, 200 caractères au plus)`, 'parametres-invalides');
+}
+
+/**
+ * Entité visée par une reprise, vue du module `module` : une entité du module, ou « dépendance:Entité » d'une dépendance
+ * déclarée qui l'exporte en write (lue dans le catalogue). Rend { nom, entite, moduleEntite, locale, lire }.
+ */
+function entiteDeReprise(espace, module, ref) {
+  if (typeof ref !== 'string' || !/^([a-z][a-z0-9-]*:)?[A-Z][A-Za-z0-9]*$/.test(ref)) echec('l\'entité se cite par son nom (« Demande ») ou, pour une dépendance, par « module:Entité »', 'parametres-invalides');
+  const lire = lecteurAvecCatalogue(espace);
+  const [prefixe, nom] = ref.includes(':') ? ref.split(':') : [module, ref];
+  if (prefixe === module) return { nom, entite: entite(espace, module, nom), moduleEntite: module, locale: true, lire };
+  const desc = espace.fichiers.get(fichierModule(espace, module, 'module.json'));
+  if (!(desc.dependsOn ?? []).some((d) => d?.module === prefixe)) echec(`le module « ${module} » ne déclare pas de dépendance vers « ${prefixe} » : ajoutez-la d'abord (ajouterDependance)`, 'entite-inconnue');
+  const fournisseur = lire(`modules/${prefixe}/module.json`);
+  const e = lire(`modules/${prefixe}/domain.json`)?.entities?.[nom];
+  if (!fournisseur || !e) echec(`l'entité « ${ref} » n'est pas lisible dans le module « ${prefixe} »`, 'entite-inconnue');
+  const niveau = fournisseur.exports?.entities?.[nom];
+  if (!niveau) echec(`le module « ${prefixe} » n'exporte pas l'entité « ${nom} »`, 'entite-inconnue');
+  if (niveau !== 'write') echec(`« ${ref} » est exportée en lecture seule par « ${prefixe} » (« ${niveau} ») : une reprise ne s'applique qu'à une entité que son module exporte en write`, 'entite-en-lecture');
+  return { nom, entite: e, moduleEntite: prefixe, locale: false, lire };
+}
+
+/** Membres d'état de l'entité : Map membre → { codes, attente } (états du cycle, états de départ d'une transition à approbation). */
+function etatsDeLEntite(visee) {
+  const etats = new Map();
+  const { lire, moduleEntite, nom } = visee;
+  const desc = lire(`modules/${moduleEntite}/module.json`);
+  const enums = lire(`modules/${moduleEntite}/domain.json`)?.enums ?? {};
+  for (const f of desc?.features ?? []) {
+    const w = lire(`modules/${moduleEntite}/features/${f}/workflow.json`);
+    if (w?.type !== 'workflow' || typeof w.stateField !== 'string') continue;
+    const [mod, n] = String(w.entity).includes(':') ? w.entity.split(':') : [moduleEntite, w.entity];
+    if (mod !== moduleEntite || n !== nom) continue;
+    const def = enums[visee.entite.attributes?.[w.stateField]?.enum];
+    const codes = def ? codesEnum(def) : [];
+    const d = etats.get(w.stateField) ?? { codes: new Set(), attente: new Set() };
+    for (const c of codes) d.codes.add(c);
+    for (const t of w.transitions ?? []) if (t?.approval) for (const x of [t.from].flat()) if (typeof x === 'string') d.attente.add(x);
+    etats.set(w.stateField, d);
+  }
+  return etats;
+}
+
+/** Codes d'une énumération citée par un attribut (« Nom » du module de l'entité, ou « module:Nom »). */
+function codesDeLEnumeration(visee, ref) {
+  if (typeof ref !== 'string') return [];
+  const [mod, n] = ref.includes(':') ? ref.split(':') : [visee.moduleEntite, ref];
+  const def = visee.lire(`modules/${mod}/domain.json`)?.enums?.[n];
+  return def ? codesEnum(def) : [];
+}
+
+/**
+ * Nature d'un membre pour la reprise : { type } (text, integer, enum, state, relation, relations…) ou un refus codé
+ * (membre-inconnu, membre-non-reprenable), comme typeDeLecture du validateur.
+ */
+function membreReprenable(visee, membre, etats = etatsDeLEntite(visee)) {
+  if (typeof membre !== 'string' || !membre) echec('précisez le membre (attribut ou relation de l\'entité)', 'parametres-invalides');
+  const a = visee.entite.attributes?.[membre];
+  const r = visee.entite.relations?.[membre];
+  if (!a && !r) echec(`« ${visee.nom} » n'a pas d'attribut ni de relation « ${membre} »`, 'membre-inconnu');
+  if (a) {
+    if (a.computed) echec(`« ${membre} » est un attribut calculé : il ne se reprend pas`, 'membre-non-reprenable');
+    if (a.type === 'file' || a.type === 'image') echec(`« ${membre} » est un attribut de type ${a.type === 'file' ? 'fichier' : 'image'} : les pièces jointes de l'ancien outil ne se reprennent pas`, 'membre-non-reprenable');
+    if (a.type === 'reference') return { type: 'relation' };
+    if (etats.has(membre)) return { type: 'state', codes: [...etats.get(membre).codes] };
+    if (a.type === 'enum') return { type: 'enum', codes: codesDeLEnumeration(visee, a.enum) };
+    return { type: a.type };
+  }
+  if (r.composition) echec(`« ${membre} » est une composition : ses lignes se reprennent d'une seconde feuille (lierLignesDeComposition)`, 'membre-non-reprenable');
+  return { type: A_UN.has(r.kind) ? 'relation' : 'relations', relation: r };
+}
+
+/** Comment un membre est repris : 'colonne' (et son en-tête), 'constante', ou null. */
+function reprisPar(r, membre) {
+  const entete = Object.keys(r.columns ?? {}).find((h) => r.columns[h]?.member === membre);
+  if (entete !== undefined) return { ou: 'colonne', entete };
+  if (Object.hasOwn(r.constants ?? {}, membre)) return { ou: 'constante' };
+  return null;
+}
+
+/** Lieux d'une reprise qui citent un membre, hors de sa colonne ou de sa valeur fixe. */
+function citationsDuMembre(r, membre) {
+  const lieux = [];
+  if ((r.match ?? []).includes(membre)) lieux.push('l\'identité des lignes (match)');
+  if (Object.hasOwn(r.states ?? {}, membre)) lieux.push('les états admis (states)');
+  if (r.openCircuits?.author === membre) lieux.push('l\'auteur des circuits ouverts');
+  if ((r.exempt?.notInPast ?? []).includes(membre)) lieux.push('les exemptions (notInPast)');
+  return lieux;
+}
+
+/** Problème d'une valeur fixe pour un membre de nature `t`, ou null (problemeDeConstante du validateur). */
+function problemeDeValeurFixe(t, valeur) {
+  if (t.type === 'enum' || t.type === 'state') return t.codes.includes(valeur) ? null : `« ${valeur} » n'est pas une valeur admise (${t.codes.join(', ')})`;
+  if (t.type === 'boolean') return typeof valeur === 'boolean' ? null : 'un booléen est attendu';
+  if (t.type === 'integer') return Number.isSafeInteger(valeur) ? null : 'un nombre entier est attendu';
+  if (t.type === 'decimal' || t.type === 'amount') return typeof valeur === 'number' ? null : 'un nombre est attendu';
+  if (t.type === 'relations') return 'une relation vers plusieurs ne se fixe pas en constante';
+  if (t.type === 'relation') return typeof valeur === 'string' || typeof valeur === 'number' ? null : 'la clé de la cible est attendue';
+  return typeof valeur === 'string' ? null : 'un texte est attendu';
+}
+
+/** Options de lecture d'une colonne (formats de lierColonne) : forme du schéma, liste fermée, options sans objet. */
+function verifierFormatsDeColonne(t, formats, separateurCsv) {
+  if (formats === undefined) return {};
+  verifierObjet(formats, 'formats', 'parametres-invalides');
+  for (const cle of Object.keys(formats)) {
+    if (cle === 'values') echec('la table des valeurs se déclare par definirCorrespondanceDeValeurs', 'propriete-reservee');
+    if (cle === 'member') echec('le membre se donne par le paramètre membre', 'propriete-reservee');
+    if (!FORMATS_DE_COLONNE.includes(cle)) echec(`« ${cle} » n'est pas une option de lecture (seules ${FORMATS_DE_COLONNE.join(', ')})`, 'parametres-invalides');
+  }
+  verifierFragment('column', { member: 'x', ...formats }, 'formats');
+  const sansObjet = [];
+  if (formats.dateFormat !== undefined && !['date', 'datetime', 'relation', 'relations'].includes(t.type)) sansObjet.push('dateFormat ne vaut que pour une date, une date-heure ou une clé date');
+  if ((formats.decimal !== undefined || formats.thousands !== undefined) && !['integer', 'decimal', 'amount', 'relation', 'relations'].includes(t.type)) sansObjet.push('les séparateurs de nombre ne valent que pour un nombre');
+  if ((formats.true !== undefined || formats.false !== undefined) && t.type !== 'boolean') sansObjet.push('true et false ne valent que pour un booléen');
+  if (formats.split !== undefined && t.type !== 'relations') sansObjet.push('split ne vaut que pour une relation vers plusieurs');
+  const type = ['relation', 'relations'].includes(t.type) ? 'text' : ['enum', 'state'].includes(t.type) ? 'text' : t.type;
+  const problemes = [...sansObjet, ...problemesDeFormats({ type: TYPES_CONVERTIBLES.includes(type) ? type : 'text', ...formats }, separateurCsv)];
+  if (problemes.length) echec(`formats de lecture : ${problemes.join(' ; ')}`, 'format-invalide');
+  return structuredClone(formats);
+}
+
+/** Rôle de module qui peut lancer une reprise : sans for, de portée all, sans filtre sur l'entité visée. Raisons du refus. */
+function restrictionsDuRole(role, visee) {
+  const raisons = [];
+  if (role.for) raisons.push('il est réservé à une structure (for)');
+  if (role.scope !== undefined && role.scope !== 'all') raisons.push(`sa portée n'est pas all (${typeof role.scope === 'string' ? role.scope : 'level'})`);
+  const droits = visee?.locale ? role.entities?.[visee.nom] : null;
+  if (droits && typeof droits === 'object' && droits.filter) raisons.push(`il porte un filtre sur « ${visee.nom} »`);
+  return raisons;
+}
+
+/** Lieux qui citent une reprise (hors de sa définition et de la rubrique imports des rôles) : étapes de scénario, besoin. */
+function usagesDeLaReprise(espace, module, nom) {
+  const lieux = [];
+  const qualifie = `${module}:${nom}`;
+  for (const [f, doc] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/features\/[^/]+\/scenarios\.json$/.exec(f);
+    if (!m) continue;
+    const vise = (v) => typeof v === 'string' && (v === qualifie || (m[1] === module && v === nom));
+    for (const sc of doc.scenarios ?? []) if ((sc.steps ?? []).some((e) => vise(e?.import))) lieux.push(`le scénario « ${sc.id} »`);
+  }
+  const besoin = espace.fichiers.get('requirements.json');
+  for (const x of [...(besoin?.requirements ?? []), ...(besoin?.assumptions ?? [])]) {
+    if ((x.realizedBy ?? []).includes(`${module}:imports.${nom}`)) lieux.push(`l'exigence ${x.id}`);
+  }
+  return lieux;
+}
+
+/** Règles validation de l'entité, déclarées dans les rules.json du module. */
+function reglesDeValidation(espace, module, nomEntite) {
+  return fichiersDesFonctionnalites(espace, module, /^rules\.json$/)
+    .flatMap(([, , doc]) => Object.entries(doc.rules ?? {}))
+    .filter(([, def]) => def?.usage === 'validation' && def.entity === nomEntite).map(([n]) => n);
+}
+
+/** Retire une valeur d'une liste d'exempt ; nettoie les listes vides et exempt vide. */
+function retirerDeLExemption(r, cle, valeur) {
+  r.exempt[cle] = r.exempt[cle].filter((x) => x !== valeur);
+  if (!r.exempt[cle].length) delete r.exempt[cle];
+  if (!Object.keys(r.exempt).length) delete r.exempt;
+}
+
+/** Entité des lignes d'une composition (sa cible, dans le module de l'entité visée), lue comme l'entité visée. */
+function cibleDeLaComposition(visee, rel) {
+  const [mod, nom] = String(rel.target).includes(':') ? rel.target.split(':') : [visee.moduleEntite, rel.target];
+  const e = visee.lire(`modules/${mod}/domain.json`)?.entities?.[nom];
+  if (!e) echec(`la cible « ${rel.target} » de la composition n'est pas lisible`, 'entite-inconnue');
+  return { nom, entite: e, moduleEntite: mod, locale: visee.locale, lire: visee.lire };
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -949,6 +1164,12 @@ const OPERATIONS = {
       documentDe(espace, module, ancien);
       verifierNom(nouveau, 'document');
       if (documentsDuModule(espace, module)[1].documents[nouveau]) echec(`le document « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'reprise') {
+      // Reprise de données : sa clé, la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent
+      // (REFERENCES_NOYAU) ; la trace des renommages renomme son nom qualifié dans le journal des lots (spring-react).
+      repriseDe(espace, module, ancien);
+      if (typeof nouveau !== 'string' || !NOM_DE_REPRISE.test(nouveau)) echec(`le nom de reprise « ${nouveau} » doit être en minuscules, chiffres et tirets (ex. demandes)`, 'parametres-invalides');
+      if (importsDuModule(espace, module)[1].imports[nouveau]) echec(`la reprise « ${nouveau} » existe déjà dans le module « ${module} »`, 'reprise-existante');
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
@@ -2182,6 +2403,258 @@ const OPERATIONS = {
       template: empreintes.template, element: empreintes.element, font: empreintes.font ?? null,
       values: structuredClone(valeurs), by: par.trim(), at: instant,
     };
+  },
+
+  // ---- Reprise de données (docs/conception-reprise.md, section 13 ; étape 5) : dix-neuf opérations, liste fermée.
+  // Une reprise naît avec une première colonne (columns a au moins une entrée, imports.schema.json) ; la dernière ne se
+  // délie pas (derniere-colonne), comme la dernière étape d'un circuit.
+  ajouterReprise(espace, { module, reprise: nom, label, description, entite: ref, source, colonne, membre }) {
+    exigerImport(espace, 'Une reprise');
+    if (typeof nom !== 'string' || !NOM_DE_REPRISE.test(nom)) echec(`le nom de reprise « ${nom} » doit être en minuscules, chiffres et tirets (ex. demandes)`, 'parametres-invalides');
+    if (typeof label !== 'string' || !label.trim()) echec('le libellé d\'une reprise est un texte non vide', 'parametres-invalides');
+    if (description !== undefined && typeof description !== 'string') echec('la description d\'une reprise est un texte', 'parametres-invalides');
+    const visee = entiteDeReprise(espace, module, ref);
+    verifierObjet(source, 'la source', 'parametres-invalides');
+    verifierFragment('source', source, 'la source');
+    verifierEntete(colonne, 'la première colonne');
+    membreReprenable(visee, membre);
+    const [, doc] = importsDuModule(espace, module, { creer: true });
+    if (doc.imports[nom]) echec(`le module « ${module} » a déjà une reprise « ${nom} »`, 'reprise-existante');
+    doc.imports[nom] = { label, ...(description ? { description } : {}), entity: ref, source: structuredClone(source), columns: { [colonne]: { member: membre } } };
+  },
+  modifierReprise(espace, { module, reprise: nom, changements }) {
+    const { r } = repriseDe(espace, module, nom);
+    verifierChangements(changements, ['label', 'description', 'source', 'match', 'onExisting'], 'd\'une reprise', {
+      entity: 'une reprise ne change pas d\'entité : supprimez-la puis ajoutez-en une autre',
+      columns: 'une colonne se lie par lierColonne et se délie par delierColonne',
+      constants: 'une valeur fixe se pose par fixerValeur et se retire par retirerValeurFixe',
+      states: 'un état s\'admet par admettreEtat et se retire par retirerEtat',
+      openCircuits: 'les circuits s\'ouvrent par ouvrirCircuitsALaReprise',
+      exempt: 'une exemption se déclare par exempterDeControle et se lève par leverExemption',
+      lines: 'une composition se lie par lierLignesDeComposition',
+    });
+    const c = changements;
+    if (c.label === null || (c.label !== undefined && (typeof c.label !== 'string' || !c.label.trim()))) echec('le libellé d\'une reprise est un texte non vide', 'parametres-invalides');
+    if (c.description !== undefined && c.description !== null && typeof c.description !== 'string') echec('la description d\'une reprise est un texte (null la retire)', 'parametres-invalides');
+    if (c.source === null) echec('une reprise a toujours une source (csv ou xlsx)', 'parametres-invalides');
+    if (c.source !== undefined) {
+      verifierObjet(c.source, 'la source', 'parametres-invalides');
+      verifierFragment('source', c.source, 'la source');
+      if (r.lines && c.source.format !== 'xlsx') echec('la reprise lit ses lignes de composition d\'une seconde feuille : sa source reste un xlsx (délier d\'abord la composition, delierLignesDeComposition)', 'lignes-sur-csv');
+    }
+    if (c.onExisting !== undefined && c.onExisting !== null && !['reject', 'update'].includes(c.onExisting)) echec('onExisting vaut reject (refuser une ligne qui existe déjà, par défaut) ou update (la modifier)', 'parametres-invalides');
+    if (c.match !== undefined && c.match !== null) {
+      if (!Array.isArray(c.match) || !c.match.length || new Set(c.match).size !== c.match.length) echec('l\'identité est une liste de membres distincts (null revient à la clé métier)', 'parametres-invalides');
+      const visee = entiteDeReprise(espace, module, r.entity);
+      for (const m of c.match) if (!Object.hasOwn(visee.entite.attributes ?? {}, m) && !Object.hasOwn(visee.entite.relations ?? {}, m)) echec(`« ${visee.nom} » n'a pas d'attribut ni de relation « ${m} »`, 'membre-inconnu');
+    }
+    if (c.match === null && r.lines && !entiteDeReprise(espace, module, r.entity).entite.key) echec('la composition désigne son parent par l\'identité : elle reste déclarée tant que des lignes sont liées', 'parametres-invalides');
+    fusionner(r, structuredClone(c));
+  },
+  supprimerReprise(espace, { module, reprise: nom }) {
+    const { chemin, doc } = repriseDe(espace, module, nom);
+    const usages = usagesDeLaReprise(espace, module, nom);
+    if (usages.length) echec(`la reprise « ${nom} » est encore utilisée par ${usages.join(', ')} : retirez d'abord ces usages`, 'reprise-utilisee');
+    delete doc.imports[nom];
+    if (!Object.keys(doc.imports).length) espace.fichiers.delete(chemin);
+    // Ce qui n'existe que pour elle part avec elle : la rubrique imports des rôles du module.
+    for (const role of Object.values(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {})) {
+      if (!Array.isArray(role.imports)) continue;
+      role.imports = role.imports.filter((x) => x !== nom);
+      if (!role.imports.length) delete role.imports;
+    }
+  },
+  lierColonne(espace, { module, reprise: nom, colonne, membre, formats }) {
+    exigerImport(espace, 'Une colonne de reprise');
+    const { r } = repriseDe(espace, module, nom);
+    verifierEntete(colonne);
+    const visee = entiteDeReprise(espace, module, r.entity);
+    const t = membreReprenable(visee, membre);
+    const deja = reprisPar(r, membre);
+    if (deja?.ou === 'colonne' && deja.entete !== colonne) echec(`« ${membre} » est déjà repris par la colonne « ${deja.entete} »`, 'membre-deja-repris');
+    if (deja?.ou === 'constante') echec(`« ${membre} » a une valeur fixe : retirez-la d'abord (retirerValeurFixe)`, 'membre-deja-repris');
+    const options = verifierFormatsDeColonne(t, formats, r.source?.format === 'csv' ? (r.source.separator ?? ';') : null);
+    const avant = r.columns?.[colonne];
+    // La table des valeurs reste quand la colonne garde son membre ; elle se refait par definirCorrespondanceDeValeurs.
+    const values = avant?.member === membre && avant.values ? { values: avant.values } : {};
+    (r.columns ??= {})[colonne] = { member: membre, ...options, ...values };
+  },
+  delierColonne(espace, { module, reprise: nom, colonne }) {
+    const { r } = repriseDe(espace, module, nom);
+    verifierEntete(colonne);
+    const c = r.columns?.[colonne];
+    if (!c) echec(`la reprise « ${nom} » n'a pas de colonne « ${colonne} »`, 'colonne-inconnue');
+    if (Object.keys(r.columns).length === 1) echec(`« ${colonne} » est la dernière colonne de la reprise « ${nom} » : une reprise lit au moins une colonne (supprimez plutôt la reprise)`, 'derniere-colonne');
+    const lieux = citationsDuMembre(r, c.member);
+    if (r.lines?.parent === colonne) lieux.push('la colonne parent des lignes de composition');
+    if (lieux.length) echec(`la colonne « ${colonne} » (« ${c.member} ») est citée par ${lieux.join(', ')} : retirez d'abord ces citations`, 'colonne-citee');
+    delete r.columns[colonne];
+  },
+  definirCorrespondanceDeValeurs(espace, { module, reprise: nom, colonne, valeurs }) {
+    const { r } = repriseDe(espace, module, nom);
+    verifierEntete(colonne);
+    const c = r.columns?.[colonne];
+    if (!c) echec(`la reprise « ${nom} » n'a pas de colonne « ${colonne} »`, 'colonne-inconnue');
+    if (valeurs === null) {
+      if (!c.values) echec(`la colonne « ${colonne} » n'a pas de table des valeurs`, 'parametres-invalides');
+      delete c.values;
+      return;
+    }
+    exigerImport(espace, 'Une table des valeurs');
+    verifierObjet(valeurs, 'la table des valeurs (texte du fichier → code)', 'parametres-invalides');
+    if (!Object.keys(valeurs).length) echec('la table des valeurs a au moins une entrée (null la retire)', 'parametres-invalides');
+    const t = membreReprenable(entiteDeReprise(espace, module, r.entity), c.member);
+    if (t.type !== 'enum' && t.type !== 'state') echec(`« ${c.member} » n'est ni une énumération ni un état : une table des valeurs ne vaut que pour eux`, 'membre-incompatible');
+    for (const [texte, code] of Object.entries(valeurs)) {
+      if (!texte) echec('un texte du fichier est non vide', 'parametres-invalides');
+      if (!t.codes.includes(code)) echec(`« ${code} » (pour « ${texte} ») n'est pas une valeur de « ${c.member} » (${t.codes.join(', ')})`, 'code-inconnu');
+    }
+    c.values = structuredClone(valeurs);
+  },
+  fixerValeur(espace, { module, reprise: nom, membre, valeur }) {
+    exigerImport(espace, 'Une valeur fixe');
+    const { r } = repriseDe(espace, module, nom);
+    const t = membreReprenable(entiteDeReprise(espace, module, r.entity), membre);
+    const deja = reprisPar(r, membre);
+    if (deja?.ou === 'colonne') echec(`« ${membre} » est repris par la colonne « ${deja.entete} » : déliez-la d'abord (delierColonne)`, 'membre-deja-repris');
+    if (!['string', 'number', 'boolean'].includes(typeof valeur)) echec('une valeur fixe est un texte, un nombre ou un booléen', 'parametres-invalides');
+    const probleme = problemeDeValeurFixe(t, valeur);
+    if (probleme) echec(`« ${membre} » : ${probleme}`, t.type === 'enum' || t.type === 'state' ? 'code-inconnu' : 'valeur-invalide');
+    (r.constants ??= {})[membre] = valeur;
+  },
+  retirerValeurFixe(espace, { module, reprise: nom, membre }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!Object.hasOwn(r.constants ?? {}, membre)) echec(`la reprise « ${nom} » ne fixe pas « ${membre} »`, 'valeur-fixe-inconnue');
+    const lieux = citationsDuMembre(r, membre);
+    if (lieux.length) echec(`« ${membre} » est cité par ${lieux.join(', ')} : retirez d'abord ces citations`, 'valeur-fixe-citee');
+    delete r.constants[membre];
+    if (!Object.keys(r.constants).length) delete r.constants;
+  },
+  admettreEtat(espace, { module, reprise: nom, membre, etat }) {
+    exigerImport(espace, 'Un état admis');
+    const { r } = repriseDe(espace, module, nom);
+    const visee = entiteDeReprise(espace, module, r.entity);
+    const etats = etatsDeLEntite(visee);
+    if (!etats.has(membre)) echec(`« ${membre} » n'est pas le membre d'état d'un cycle de vie de « ${visee.nom} »`, 'membre-incompatible');
+    if (!reprisPar(r, membre)) echec(`« ${membre} » n'est repris ni en colonne ni en constante : liez d'abord sa colonne (lierColonne)`, 'membre-non-repris');
+    const { codes, attente } = etats.get(membre);
+    if (!codes.has(etat)) echec(`« ${etat} » n'est pas un état du cycle de vie (${[...codes].join(', ')})`, 'etat-inconnu');
+    if ((r.states?.[membre] ?? []).includes(etat)) echec(`« ${etat} » est déjà admis`, 'deja-admis');
+    if (attente.has(etat) && !r.openCircuits) echec(`« ${etat} » est l'état de départ d'une transition à approbation : ouvrez d'abord les circuits à la reprise, avec leur auteur (ouvrirCircuitsALaReprise)`, 'etat-d-attente');
+    ((r.states ??= {})[membre] ??= []).push(etat);
+  },
+  retirerEtat(espace, { module, reprise: nom, membre, etat }) {
+    const { r } = repriseDe(espace, module, nom);
+    const admis = r.states?.[membre] ?? [];
+    if (!admis.includes(etat)) echec(`« ${etat} » n'est pas admis pour « ${membre} »`, 'etat-non-admis');
+    if (admis.length === 1 && reprisPar(r, membre)) echec(`« ${etat} » est le dernier état admis de « ${membre} », encore repris : déliez d'abord sa colonne ou sa valeur fixe`, 'dernier-etat');
+    r.states[membre] = admis.filter((x) => x !== etat);
+    if (!r.states[membre].length) delete r.states[membre];
+    if (!Object.keys(r.states).length) delete r.states;
+  },
+  ouvrirCircuitsALaReprise(espace, { module, reprise: nom, auteur }) {
+    exigerImport(espace, 'Ouvrir les circuits à la reprise');
+    const { r } = repriseDe(espace, module, nom);
+    const visee = entiteDeReprise(espace, module, r.entity);
+    const relation = visee.entite.relations?.[auteur];
+    const utilisateurs = manifeste(espace).auth?.user?.entity ?? null;
+    const cible = relation ? (String(relation.target).includes(':') ? relation.target : `${visee.moduleEntite}:${relation.target}`) : null;
+    if (!relation) echec(`« ${auteur} » n'est pas une relation de « ${visee.nom} »`, 'auteur-invalide');
+    if (!A_UN.has(relation.kind) || !utilisateurs || cible !== utilisateurs) echec(`« ${auteur} » ne mène pas à un enregistrement de l'entité des utilisateurs (${utilisateurs ?? 'auth.user absent'})`, 'auteur-invalide');
+    if (relation.required !== true) echec(`« ${auteur} » est facultative dans « ${visee.nom} » : l'auteur d'un circuit ouvert, écarté de ses approbateurs, est une relation obligatoire`, 'auteur-invalide');
+    if (!reprisPar(r, auteur)) echec(`« ${auteur} » n'est repris ni en colonne ni en constante : l'auteur d'un circuit ouvert vient du fichier`, 'membre-non-repris');
+    if (r.openCircuits?.author === auteur) echec(`les circuits s'ouvrent déjà avec « ${auteur} » pour auteur`, 'deja-ouvert');
+    r.openCircuits = { author: auteur };
+  },
+  nePasOuvrirCircuitsALaReprise(espace, { module, reprise: nom }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!r.openCircuits) echec(`la reprise « ${nom} » n'ouvre pas de circuits`, 'circuits-non-ouverts');
+    const visee = entiteDeReprise(espace, module, r.entity);
+    const attente = [...etatsDeLEntite(visee)].flatMap(([membre, { attente: a }]) => (r.states?.[membre] ?? []).filter((c) => a.has(c)));
+    if (attente.length) echec(`${attente.map((c) => `« ${c} »`).join(', ')} : état d'attente admis, dont les circuits s'ouvrent à la reprise ; retirez-le d'abord (retirerEtat)`, 'etat-d-attente');
+    delete r.openCircuits;
+  },
+  exempterDeControle(espace, { module, reprise: nom, membre, regle }) {
+    exigerImport(espace, 'Une exemption');
+    if ((membre === undefined) === (regle === undefined)) echec('une exemption porte sur un membre (notInPast) ou sur une règle validation, l\'un ou l\'autre', 'parametres-invalides');
+    const { r } = repriseDe(espace, module, nom);
+    const visee = entiteDeReprise(espace, module, r.entity);
+    if (!visee.locale) echec(`« ${r.entity} » est l'entité d'une dépendance : aucune exemption n'est admise, tous les contrôles du module fournisseur s'appliquent`, 'exemption-sur-dependance');
+    if (membre !== undefined) {
+      const a = visee.entite.attributes?.[membre];
+      if (!a && !visee.entite.relations?.[membre]) echec(`« ${visee.nom} » n'a pas d'attribut ni de relation « ${membre} »`, 'membre-inconnu');
+      if (!a?.notInPast) echec(`« ${membre} » ne porte pas notInPast : l'exemption est sans objet`, 'exemption-sans-objet');
+      if (!reprisPar(r, membre)) echec(`« ${membre} » n'est repris ni en colonne ni en constante : l'exemption est sans objet`, 'membre-non-repris');
+      if ((r.exempt?.notInPast ?? []).includes(membre)) echec(`« ${membre} » est déjà exempté de notInPast`, 'deja-exempte');
+      ((r.exempt ??= {}).notInPast ??= []).push(membre);
+      return;
+    }
+    regleDe(espace, module, regle);
+    if (!reglesDeValidation(espace, module, visee.nom).includes(regle)) echec(`« ${regle} » n'est pas une règle validation de « ${visee.nom} »`, 'exemption-sans-objet');
+    if ((r.exempt?.rules ?? []).includes(regle)) echec(`la règle « ${regle} » est déjà exemptée`, 'deja-exempte');
+    ((r.exempt ??= {}).rules ??= []).push(regle);
+  },
+  leverExemption(espace, { module, reprise: nom, membre, regle }) {
+    if ((membre === undefined) === (regle === undefined)) echec('une exemption se désigne par son membre ou par sa règle, l\'un ou l\'autre', 'parametres-invalides');
+    const { r } = repriseDe(espace, module, nom);
+    const [cle, valeur] = membre !== undefined ? ['notInPast', membre] : ['rules', regle];
+    if (!(r.exempt?.[cle] ?? []).includes(valeur)) echec(`la reprise « ${nom} » n'exempte pas « ${valeur} »`, 'exemption-inconnue');
+    retirerDeLExemption(r, cle, valeur);
+  },
+  lierLignesDeComposition(espace, { module, reprise: nom, relation, feuille, parent, colonnes, ligneDEntete }) {
+    exigerImport(espace, 'Des lignes de composition');
+    const { r } = repriseDe(espace, module, nom);
+    if (r.source?.format !== 'xlsx') echec('une composition se reprend d\'une seconde feuille : seule une source xlsx a des lignes de composition', 'lignes-sur-csv');
+    const visee = entiteDeReprise(espace, module, r.entity);
+    const rel = visee.entite.relations?.[relation];
+    if (!rel) echec(`« ${visee.nom} » n'a pas de relation « ${relation} »`, 'membre-inconnu');
+    if (!rel.composition) echec(`« ${relation} » n'est pas une composition de « ${visee.nom} »`, 'membre-incompatible');
+    if (typeof feuille !== 'string' || !feuille) echec('précisez la feuille des lignes (son nom dans le classeur)', 'parametres-invalides');
+    if (ligneDEntete !== undefined && (!Number.isInteger(ligneDEntete) || ligneDEntete < 1 || ligneDEntete > 1000)) echec('la ligne d\'en-tête est un numéro de 1 à 1000', 'parametres-invalides');
+    verifierEntete(parent, 'la colonne parent');
+    if (!r.columns?.[parent]) echec(`la colonne parent « ${parent} » n'est pas une colonne de la première feuille : elle porte l'identité du parent`, 'colonne-inconnue');
+    verifierObjet(colonnes, 'colonnes (en-tête → membre de la ligne)', 'parametres-invalides');
+    if (!Object.keys(colonnes).length) echec('les lignes lisent au moins une colonne', 'parametres-invalides');
+    const enfant = cibleDeLaComposition(visee, rel);
+    const etats = etatsDeLEntite(enfant);
+    const vus = new Set();
+    const lues = {};
+    for (const [entete, m] of Object.entries(colonnes)) {
+      verifierEntete(entete);
+      if (entete === parent) echec(`« ${entete} » est la colonne parent : elle ne se lie à aucun membre de la ligne`, 'parametres-invalides');
+      membreReprenable(enfant, m, etats);
+      if (m === rel.inverse) echec(`« ${m} » est la relation vers le parent : la ligne de la première feuille la remplit`, 'membre-non-reprenable');
+      if (vus.has(m)) echec(`« ${m} » est repris par deux colonnes`, 'membre-deja-repris');
+      vus.add(m);
+      lues[entete] = { member: m };
+    }
+    r.lines = { relation, entity: rel.target, sheet: feuille, ...(ligneDEntete !== undefined ? { headerRow: ligneDEntete } : {}), parent, columns: lues };
+  },
+  delierLignesDeComposition(espace, { module, reprise: nom }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!r.lines) echec(`la reprise « ${nom} » ne lie pas de lignes de composition`, 'lignes-non-liees');
+    delete r.lines;
+  },
+  autoriserReprise(espace, { module, role, reprise: nom }) {
+    exigerImport(espace, 'Autoriser une reprise');
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    const { r: reprise } = repriseDe(espace, module, nom);
+    const raisons = restrictionsDuRole(r, entiteDeReprise(espace, module, reprise.entity));
+    if (raisons.length) echec(`le rôle « ${role} » ne peut pas lancer une reprise : ${raisons.join(', ')} (un rôle de reprise est sans for, de portée all et sans filtre sur l'entité visée)`, 'role-restreint');
+    if ((r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » lance déjà « ${nom} »`, 'deja-autorise');
+    (r.imports ??= []).push(nom);
+  },
+  retirerAutorisationDeReprise(espace, { module, role, reprise: nom }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!(r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » ne lance pas « ${nom} »`, 'autorisation-inconnue');
+    r.imports = r.imports.filter((x) => x !== nom);
+    if (!r.imports.length) delete r.imports;
+  },
+  deposerFichierDImport(espace, { module, depot, nom }) {
+    exigerImport(espace, 'Un fichier d\'import d\'essai');
+    mettreEnPlace(espace, { depot, sorte: 'fichier-d-import', nom, module });
   },
 
   // ---- Migration des éléments d'un type vers sa version courante (section 15) : tracée, comme un renommage.

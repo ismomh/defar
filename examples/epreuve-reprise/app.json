@@ -1,0 +1,89 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-reprise",
+  "label": "Demandes de fournitures",
+  "description": "Application d'épreuve de la reprise de données (projet fictif) : un ancien registre de demandes de fournitures, tenu dans un tableur, est repris dans une application neuve. La personne chargée de la reprise reprend d'abord les catégories (CSV en Windows-1252), puis l'organigramme et les fiches du personnel (entités de rh-socle exportées en écriture), enfin les demandes et leurs lignes (classeur à deux feuilles). Les demandes closes arrivent closes, sans transition ni effet ; celles en attente arrivent dans la corbeille du chef de leur site. Une demande saisie ensuite reçoit le numéro qui suit le plus grand numéro repris.",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "Europe/Paris"
+  },
+  "activations": {
+    "import": true,
+    "organization": true
+  },
+  "modules": {
+    "local": [
+      "fournitures"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.6"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.5"
+      }
+    ]
+  },
+  "customizations": {
+    "rh-socle": {
+      "hide": [
+        "screens.agent-carriere"
+      ]
+    }
+  },
+  "roles": {
+    "repreneur": {
+      "label": "Chargé de la reprise",
+      "description": "Reprend les données de l'ancien registre pendant la fenêtre ouverte par l'exploitant : catégories, organigramme, fiches du personnel et demandes.",
+      "includes": [
+        "fournitures:repreneur",
+        "rh-socle:administrateur"
+      ]
+    },
+    "agent": {
+      "label": "Agent",
+      "description": "Demande des fournitures pour lui-même ; voit les demandes de sa structure.",
+      "includes": [
+        "fournitures:demandeur"
+      ]
+    },
+    "chef": {
+      "label": "Chef de site",
+      "description": "Vise les demandes de fournitures de son site, les refuse ou les livre.",
+      "includes": [
+        "fournitures:chef"
+      ]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  },
+  "menu": [
+    {
+      "group": "Fournitures",
+      "items": [
+        "fournitures:demandes",
+        "fournitures:a-viser",
+        "fournitures:categories"
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        "rh-socle:agents",
+        "rh-socle:structures"
+      ]
+    }
+  ]
+}

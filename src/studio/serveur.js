@@ -243,9 +243,11 @@ function resumerPourLaPage(espace, session, analyse, empreinte) {
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     empreinte,
     compteurs: analyse.compteurs,
-    // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) : la
-    // carte ne les lit pas, et la taille de la réponse a sa cible (tests/studio-echelle/cibles.js, api.projet.octets).
-    capacites: analyse.capacites.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null))),
+    // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) ni leur
+    // description : la carte ne les lit pas, et la taille de la réponse a sa cible (tests/studio-echelle/cibles.js,
+    // api.projet.octets ; la capacité import de la reprise de données l'aurait dépassée). L'assistant les lit par
+    // projet_resume.
+    capacites: analyse.capacites.map((c) => Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== null && k !== 'description'))),
     differees: analyse.differees,
     porteesSansEffet: analyse.porteesSansEffet,
     vues: analyse.vues,

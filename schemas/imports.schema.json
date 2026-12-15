@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/imports/v1.json",
+  "title": "Reprises de données d'un module",
+  "description": "Reprises de données (fichier imports.json, à la racine du module ; docs/conception-reprise.md, section 5) : pour chaque reprise, nommée module:nom, l'entité visée (du module, ou d'une dépendance qui l'exporte en write), la source (CSV ou xlsx), l'identité des lignes (match), la correspondance de chaque colonne, désignée par le texte de son en-tête, avec un membre, les valeurs fixes, les états admis (écrits sans transition), l'ouverture des circuits avec leur auteur, les exemptions et, pour une composition, une seconde feuille. Une reprise se lance par un rôle qui la cite dans la rubrique imports de roles.json, dans la fenêtre fixée par l'exploitant. Demande la capacité « import ».",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "imports": {
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
+      "additionalProperties": { "$ref": "#/$defs/import" },
+      "minProperties": 1
+    }
+  },
+  "required": ["imports"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "header": {
+      "description": "Texte de l'en-tête d'une colonne du fichier, tel que l'ancien outil l'écrit. C'est une donnée : il ne se renomme pas.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "import": {
+      "type": "object",
+      "properties": {
+        "label": { "description": "Libellé de la reprise (page « Reprise de données », journal, marque d'un enregistrement repris).", "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "entity": { "description": "Entité visée : une entité du module, ou une entité d'une dépendance déclarée qui l'exporte en write (« rh-socle:Agent »).", "$ref": "../domain/v1.json#/$defs/entityRef" },
+        "source": { "$ref": "#/$defs/source" },
+        "match": {
+          "description": "Identité d'une ligne : la clé métier de l'entité (par défaut), un attribut unique, ou exactement les champs d'une contrainte unique de l'entité.",
+          "type": "array",
+          "items": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "onExisting": {
+          "description": "Ligne dont l'enregistrement existe avec d'autres valeurs : refusée (reject, par défaut) ou, pour un enregistrement que cette reprise a écrit et que rien n'a touché depuis, modifiée (update).",
+          "enum": ["reject", "update"],
+          "message": "onExisting vaut reject ou update"
+        },
+        "columns": {
+          "description": "Correspondance : pour chaque en-tête lu, le membre qu'il remplit et ses formats.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/header" },
+          "additionalProperties": { "$ref": "#/$defs/column" },
+          "minProperties": 1
+        },
+        "constants": {
+          "description": "Valeur fixe d'un membre pour toutes les lignes : un code d'énumération, un état, un booléen, un nombre, un texte, ou la clé de la cible d'une relation.",
+          "type": "object",
+          "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "additionalProperties": { "type": ["string", "number", "boolean"] },
+          "minProperties": 1
+        },
+        "states": {
+          "description": "Par membre d'état repris (en colonne ou en constante), les états admis, écrits sans transition. Obligatoire dès qu'un membre d'état est repris.",
+          "type": "object",
+          "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "../domain/v1.json#/$defs/enumCode" },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "minProperties": 1
+        },
+        "openCircuits": {
+          "description": "Ouverture des circuits d'un état d'attente repris, sans notification, avec l'auteur à écarter des approbateurs : une relation reprise vers l'entité des utilisateurs.",
+          "type": "object",
+          "properties": {
+            "author": { "$ref": "../domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["author"],
+          "additionalProperties": false
+        },
+        "exempt": {
+          "description": "Exemptions déclarées, chacune une réserve au bon : notInPast sur des membres repris, règles validation nommées de l'entité. Aucune sur l'entité d'une dépendance.",
+          "type": "object",
+          "properties": {
+            "notInPast": {
+              "type": "array",
+              "items": { "$ref": "../domain/v1.json#/$defs/memberName" },
+              "uniqueItems": true
+            },
+            "rules": {
+              "type": "array",
+              "items": { "$ref": "../rules/v1.json#/$defs/ruleName" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "lines": { "$ref": "#/$defs/lines" }
+      },
+      "required": ["label", "entity", "source", "columns"],
+      "additionalProperties": false
+    },
+    "source": {
+      "description": "Source déclarée, jamais devinée : CSV (encodage, séparateur) ou xlsx (une feuille nommée).",
+      "type": "object",
+      "properties": {
+        "format": { "enum": ["csv", "xlsx"], "message": "le format d'une source est csv ou xlsx" },
+        "encoding": { "description": "CSV : utf-8 (avec ou sans marque d'ordre des octets, par défaut) ou windows-1252.", "enum": ["utf-8", "windows-1252"], "message": "l'encodage d'un CSV est utf-8 ou windows-1252" },
+        "separator": { "description": "CSV : « ; » (par défaut), « , » ou une tabulation.", "enum": [";", ",", "\t"], "message": "le séparateur d'un CSV est « ; », « , » ou une tabulation" },
+        "sheet": { "description": "xlsx : nom de la feuille lue.", "type": "string", "minLength": 1 },
+        "headerRow": { "description": "Numéro de la ligne d'en-tête (1 par défaut) : la ligne physique d'un CSV, la rangée d'une feuille.", "type": "integer", "minimum": 1, "maximum": 1000 }
+      },
+      "required": ["format"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "format": { "const": "xlsx" } } },
+          "then": {
+            "required": ["sheet"],
+            "not": { "anyOf": [{ "required": ["encoding"] }, { "required": ["separator"] }] },
+            "message": "une source xlsx nomme sa feuille (sheet) et ne déclare ni encodage ni séparateur"
+          }
+        },
+        {
+          "if": { "properties": { "format": { "const": "csv" } } },
+          "then": {
+            "not": { "required": ["sheet"] },
+            "message": "une source csv n'a pas de feuille"
+          }
+        }
+      ]
+    },
+    "column": {
+      "description": "Correspondance d'une colonne : le membre qu'elle remplit (attribut non calculé, ou relation) et les formats de sa lecture.",
+      "type": "object",
+      "properties": {
+        "member": { "$ref": "../domain/v1.json#/$defs/memberName" },
+        "dateFormat": { "description": "Date et date-heure : YYYY-MM-DD (par défaut), DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY ou MM/DD/YYYY ; une date-heure y ajoute HH:mm ou HH:mm:ss.", "type": "string", "minLength": 1 },
+        "decimal": { "description": "Séparateur décimal (« . » par défaut, ou « , »).", "type": "string", "minLength": 1, "maxLength": 1 },
+        "thousands": { "description": "Séparateur de milliers (aucun par défaut ; espace, espace insécable, espace fine insécable, « . » ou « , »).", "type": "string", "minLength": 1, "maxLength": 1 },
+        "true": { "description": "Textes du vrai (par défaut « true »).", "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "minItems": 1 },
+        "false": { "description": "Textes du faux (par défaut « false »).", "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "minItems": 1 },
+        "values": {
+          "description": "Énumération ou état : texte du fichier → code. Déclarée, elle fait seule foi.",
+          "type": "object",
+          "propertyNames": { "type": "string", "minLength": 1 },
+          "additionalProperties": { "$ref": "../domain/v1.json#/$defs/enumCode" },
+          "minProperties": 1
+        },
+        "split": { "description": "Relation vers plusieurs : séparateur des clés dans la cellule.", "type": "string", "minLength": 1, "maxLength": 3 }
+      },
+      "required": ["member"],
+      "additionalProperties": false
+    },
+    "lines": {
+      "description": "Composition reprise d'une seconde feuille (xlsx seulement) : la relation de composition, sa cible, la feuille, et la colonne qui porte l'identité du parent.",
+      "type": "object",
+      "properties": {
+        "relation": { "$ref": "../domain/v1.json#/$defs/memberName" },
+        "entity": { "description": "Entité des lignes : la cible de la composition (préfixée par son module si l'entité visée est celle d'une dépendance).", "$ref": "../domain/v1.json#/$defs/entityRef" },
+        "sheet": { "type": "string", "minLength": 1 },
+        "headerRow": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "parent": { "$ref": "#/$defs/header" },
+        "columns": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/header" },
+          "additionalProperties": { "$ref": "#/$defs/column" },
+          "minProperties": 1
+        }
+      },
+      "required": ["relation", "entity", "sheet", "parent", "columns"],
+      "additionalProperties": false
+    }
+  }
+}

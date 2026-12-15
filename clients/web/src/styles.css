@@ -60,6 +60,8 @@ body { font-family: var(--df-police, -apple-system, BlinkMacSystemFont, 'Segoe U
 .df-ecran > * + * { margin-top: var(--df-espace); }
 .df-texte { line-height: 1.55; }
 .df-audit { color: var(--df-texte-discret); font-size: 12px; margin-top: 24px; }
+.df-marque-reprise { color: var(--df-texte-discret); font-size: 12px; margin: 24px 0 0; }
+.df-marque-reprise + .df-audit { margin-top: 4px; }
 
 .df-titre { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .df-titre h1, .df-titre h2, .df-titre h3, .df-titre h4 { margin: 0; font-weight: 600; line-height: 1.25; }
@@ -184,6 +186,13 @@ body { font-family: var(--df-police, -apple-system, BlinkMacSystemFont, 'Segoe U
 
 /* ---------- paramètres applicatifs */
 .df-parametres { max-width: 880px; }
+.df-reprise { max-width: 980px; }
+.df-reprise > * + * { margin-top: var(--df-espace); }
+.df-reprise-carte .ant-card-body > * + * { margin-top: 12px; }
+.df-reprise-envoi { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--df-bord); padding-top: 12px; }
+.df-reprise-envoi label { font-weight: 600; }
+.df-reprise-compte-rendu > * + * { margin-top: 8px; }
+.df-reprise-erreurs { margin: 0; padding-left: 16px; }
 .df-parametres-module > * + * { margin-top: var(--df-espace); }
 .df-parametre-description { margin: 0; color: #3d4752; }
 .df-parametre-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 24px; margin: 0; }

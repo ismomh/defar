@@ -814,7 +814,7 @@ Les fichiers d'essai et d'import ne sont cités que par `essai.json` : ils n'ent
 | logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo` |
 | police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font` |
 | fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne de `data/*.json` |
-| fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio (à confirmer par le 3) | chantier 3 |
+| fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio (à confirmer par le 3) ; fixé depuis à 1 Mio et 2 000 lignes non vides par [`conception-reprise.md`](conception-reprise.md), décision 11 (étape 1, 15 décembre 2026) | chantier 3 |
 
 - **SVG refusé** (scripts possibles). Un PDF contenant du JavaScript ou des actions est refusé. Pour les xlsx, la taille décompressée est bornée (chantier 3).
 - **Validation.** Une ressource citée et absente est une erreur (`ressource-introuvable`). Une ressource non citée donne un avertissement (`ressource-orpheline`). Une ressource illisible, hors format ou trop grande est une erreur (`ressource-invalide`).

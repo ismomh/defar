@@ -20,6 +20,7 @@ import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
+import { decrireReprise, AVERTISSEMENTS_REPRIS } from './bon-reprise.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
@@ -114,7 +115,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   };
 
   let projet; let modele; let essai; let ressources; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
-  let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null;
+  let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null; let avertissementsDuProjet = [];
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
   const catalogue_ = new Map();
   const duCatalogue = (module) => projet?.modules.get(module)?.origine !== 'local';
@@ -130,6 +131,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     releveDuProjet = releve;
     const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
     const avertissements = anomalies.filter((a) => a.gravite !== 'erreur');
+    avertissementsDuProjet = avertissements;
     bon.application = projet.app ? { name: projet.app.name, label: projet.app.label, version: projet.app.version } : null;
     // Une exigence sans scénario est reprise, avec son verdict, dans la section « Exigences » du bon.
     for (const a of avertissements.filter((x) => x.code !== 'exigence-sans-scenario')) bon.reserves.push(`Avertissement du validateur (${a.code}) — ${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message}`);
@@ -168,7 +170,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     implementationsDeReference = implementations;
     const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
-    const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
+    const bilan = await jouerScenarios({ modele, essai, ressources, transport: transportLocal(creerApi(moteur)) });
     bilanReference = bilan;
     const echecs = echecsDeScenarios(bilan);
     for (const element of absentes) echecs.push(`partie à implémenter sans implémentation de référence : ${element}`);
@@ -223,7 +225,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   try {
     // Rang 3 — les mêmes scénarios, en boîte noire, par l'API de l'application.
     await rang(3, async () => {
-      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true });
+      bilanCible = await jouerScenarios({ modele, essai, ressources, transport: transportHttp(application.url), historique: cible.historique === true });
       if (bilanCible.historiqueNonRejoue) {
         bon.reserves.push(`Historique : ${bilanCible.historiqueNonRejoue} constat(s) history des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas servir l'historique des actes du cycle de vie (contrat \`historique\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
       }
@@ -239,7 +241,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         moteur.reinitialiser();
         oracle = transportLocal(creerApi(moteur));
       }
-      const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle });
+      const bilan = await jouerControles({ modele, essai, ressources, transport: transportHttp(application.url), oracle });
       return {
         ok: bilan.ok,
         resume: `${bilan.reussis} contrôle(s) sur ${bilan.total}`,
@@ -344,6 +346,17 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       bon.documents = documents.section;
       bon.reserves.push(...documents.reserves);
       bon.horsChamp.push(...documents.horsChamp);
+    }
+    // Reprise de données (docs/conception-reprise.md, section 12) : section, réserves (dont les avertissements
+    // reprise-sans-fichier-d-essai et reprise-sans-droit, redits par la section plutôt que répétés), lignes fixes, hors
+    // du champ. Pas d'approbation au bon.
+    const reprise = decrireReprise({ modele, essai, avertissements: avertissementsDuProjet });
+    if (reprise) {
+      bon.reprise = reprise.section;
+      const redits = AVERTISSEMENTS_REPRIS.map((code) => `Avertissement du validateur (${code}) — `);
+      bon.reserves = bon.reserves.filter((x) => !redits.some((debut) => x.startsWith(debut)));
+      bon.reserves.push(...reprise.reserves);
+      bon.horsChamp.push(...reprise.horsChamp);
     }
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');

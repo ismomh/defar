@@ -28,6 +28,8 @@ export class ErreurApi extends Error {
   readonly code: string;
   readonly titre: string;
   readonly erreurs: ErreurDeChamp[];
+  /** Problème tel que rendu, pour ses membres propres (run d'une reprise refusée). */
+  readonly probleme: ProblemeJson;
 
   constructor(status: number, probleme: ProblemeJson = {}) {
     super(probleme.detail || DETAILS_PAR_STATUT[status] || probleme.title || `Le serveur a répondu ${status}.`);
@@ -36,6 +38,7 @@ export class ErreurApi extends Error {
     this.code = probleme.code ?? (status === 0 ? 'network' : `http-${status}`);
     this.titre = probleme.title ?? TITRES_PAR_STATUT[status] ?? 'Erreur';
     this.erreurs = Array.isArray(probleme.errors) ? probleme.errors : [];
+    this.probleme = probleme;
   }
 
   /** Message en français, affichable tel quel. */

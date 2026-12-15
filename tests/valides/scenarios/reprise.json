@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    {
+      "id": "reprise-appliquee", "label": "La reprise s'applique sans effet", "covers": ["imports.demandes"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "expect": { "import": { "status": "checked", "created": 4, "warnings": 1, "ignoredColumns": ["Observations"], "errors": [{ "line": 4, "column": "Référence", "code": "reference-absente", "warning": true }, { "line": 3, "sheet": "Lignes", "code": "parent" }] } } },
+        { "as": "zoe", "import": "fournitures:demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "2": "r101" }, "expect": { "import": { "status": "applied", "created": 4 }, "emitted": [], "notified": [] } },
+        { "as": "zoe", "read": "r101", "expect": { "imported": { "import": "demandes", "outcome": "created", "by": { "persona": "zoe" } }, "history": [{ "kind": "created", "source": "import", "import": "demandes", "importLabel": "Demandes de l'ancien registre" }] } }
+      ]
+    },
+    { "id": "fenetre-fermee", "label": "Fenêtre fermée", "importClosed": true, "steps": [{ "as": "zoe", "import": "categories", "file": "categories.csv", "expect": { "refused": "import-closed" } }] },
+    { "id": "jamais-reprise", "label": "Saisie, pas reprise", "steps": [{ "as": "zoe", "read": { "entity": "CategorieFourniture", "key": "BUR" }, "expect": { "imported": null } }] }
+  ]
+}

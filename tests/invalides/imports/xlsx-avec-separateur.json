@@ -1,0 +1,1 @@
+{ "imports": { "categories": { "label": "Catégories", "entity": "CategorieFourniture", "source": { "format": "xlsx", "sheet": "Feuil1", "separator": ";" }, "columns": { "Code": { "member": "code" } } } } }

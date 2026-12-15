@@ -21,6 +21,7 @@ import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
+import * as reprise from './reprise.js';
 import { dansLaPortee } from '../portee.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
@@ -36,7 +37,7 @@ const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'enti
   'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
-  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents']),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents', 'imports']),
 };
 
 /**
@@ -97,6 +98,15 @@ export function controlerModele(modele) {
       const { probleme } = analyserFormat(m.sequence?.format);
       if (probleme) throw new Error(`référence séquentielle ${ref}.${nom} : ${probleme}`);
     }
+  }
+  // Reprises de données (docs/conception-reprise.md, décision 19) : rubrique imports et rubrique imports des rôles
+  // refusées sans la capacité import/1 (un socle qui l'ignore servirait une application sans reprise).
+  if (!(modele.capabilities ?? []).includes('import/1')) {
+    const usages = [
+      ...Object.keys(modele.imports ?? {}).length ? ['rubrique imports'] : [],
+      ...Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.imports !== undefined).map(([ref]) => `imports du rôle ${ref}`),
+    ];
+    if (usages.length) throw new Error(`reprises de données sans la capacité import/1 : ${usages.join(', ')}`);
   }
   const refuses = motifsRefuses(modele.services);
   if (refuses.length) throw new Error(`motif hors du sous-ensemble sans retour arrière : ${refuses.join(' ; ')}`);
@@ -190,6 +200,7 @@ export class Moteur {
     this.profondeur = 0; // profondeur de ce qu'émet la réaction en cours (0 hors réaction)
     this.simulations = structuredClone(essai?.services ?? {}); // réponses simulées des services (essai)
     this.SYSTEME = SYSTEME;
+    this.repriseFermee = false; // fenêtre de reprise fermée à l'essai (reinitialiser importClosed)
     // Rôles de module réservés à une structure (for), filtrés à chaque requête (organisation.js).
     this.rolesReserves = organisation.rolesReserves(modele);
     // Entités cloisonnées (dataScope, capacité dataScope/1) : sans elles, rien du cloisonnement des données ne joue.
@@ -985,8 +996,11 @@ export class Moteur {
    * Contrôles d'un enregistrement déjà écrit dans le magasin : options des attributs, contraintes du
    * domaine et règles de validation de l'entité. Un contrôle n'est évalué qu'à la création ou quand un
    * membre qu'il cite a changé ; une règle à implémenter l'est toujours.
+   * Options de la reprise de données (docs/conception-reprise.md, décisions 5 et 15) : unicite, juge d'unicité
+   * ({ prise(ref, champs, valeurs, id) }) qui remplace le parcours autres() pour les attributs et les contraintes
+   * unique ; exemptions ({ notInPast: Set, rules: Set }) : contrôles levés. Sans elles, la validation est inchangée.
    */
-  valider(ref, avant, apres, session = SYSTEME, { ecrites = [], auteur = null } = {}) {
+  valider(ref, avant, apres, session = SYSTEME, { ecrites = [], auteur = null, unicite = null, exemptions = null } = {}) {
     const e = this.modele.entities[ref];
     // Ont changé : les membres enregistrés qui diffèrent, et les compositions reçues avec la modification.
     const change = new Set([...this.changements(ref, avant, apres), ...ecrites]);
@@ -1035,8 +1049,8 @@ export class Moteur {
       }
       if (m.min !== undefined && compare('<', v, m.type === 'datetime' ? isoDe(lireInstant(m.min, this.fuseau)) : m.min)) refus(nom, 'min', `${L} doit être au moins ${m.min}`);
       if (m.max !== undefined && compare('>', v, m.type === 'datetime' ? isoDe(lireInstant(m.max, this.fuseau)) : m.max)) refus(nom, 'max', `${L} doit être au plus ${m.max}`);
-      if (m.notInPast && compare('<', v, m.type === 'date' ? this.aujourdhui() : this.instant())) refus(nom, 'notInPast', `${L} ne peut pas être dans le passé`);
-      if (m.unique && autres().some((x) => x[nom] === v)) refus(nom, 'unique', `${L} : la valeur « ${v} » est déjà utilisée`);
+      if (m.notInPast && !exemptions?.notInPast?.has(nom) && compare('<', v, m.type === 'date' ? this.aujourdhui() : this.instant())) refus(nom, 'notInPast', `${L} ne peut pas être dans le passé`);
+      if (m.unique && (unicite ? unicite.prise(ref, [nom], [v], apres.id) : autres().some((x) => x[nom] === v))) refus(nom, 'unique', `${L} : la valeur « ${v} » est déjà utilisée`);
     }
 
     // Organisation (décision 5) : une structure ne dépend pas d'elle-même, de proche en proche.
@@ -1069,7 +1083,8 @@ export class Moteur {
           return;
         case 'unique': {
           const cle = (x) => JSON.stringify(c.fields.map((n) => x[n] ?? null));
-          if (c.fields.every((n) => !vide(apres[n])) && autres().some((x) => cle(x) === cle(apres))) refus(c.fields[0], 'unique', c.message, undefined, citer(cites));
+          const prise = () => (unicite ? unicite.prise(ref, c.fields, c.fields.map((n) => apres[n] ?? null), apres.id) : autres().some((x) => cle(x) === cle(apres)));
+          if (c.fields.every((n) => !vide(apres[n])) && prise()) refus(c.fields[0], 'unique', c.message, undefined, citer(cites));
           return;
         }
         default:
@@ -1078,6 +1093,7 @@ export class Moteur {
     });
 
     for (const refRegle of e.validations) {
+      if (exemptions?.rules?.has(refRegle)) continue;
       const regle = this.modele.rules[refRegle];
       if (regle.kind === 'expr' && !touche([...variablesDe(regle.expr)])) continue;
       if (!estVrai(this.appelerRegle(refRegle, {}, vue, session))) refus('', 'rule', regle.message ?? `la règle « ${regle.label} » n'est pas respectée`, { rule: refRegle }, regle.kind === 'expr' ? citer([...variablesDe(regle.expr)]) : null);
@@ -1373,11 +1389,11 @@ export class Moteur {
 
   lire(session, ref, id) {
     const { enr, acces } = this.visible(session, ref, id);
-    return this.presenter(session, ref, enr, acces);
+    return this.presenter(session, ref, enr, acces, { marque: true });
   }
 
   /** Enregistrement tel que le voit la session (docs/contrat-api.md, « Enregistrement »). */
-  presenter(session, ref, enr, acces = this.acces(session, ref, enr), { champs = null, enfant = false } = {}) {
+  presenter(session, ref, enr, acces = this.acces(session, ref, enr), { champs = null, enfant = false, marque = false } = {}) {
     const e = this.modele.entities[ref];
     const vue = this.vue(ref, enr, session);
     const sortie = { id: enr.id, _display: this.affichage(ref, enr) };
@@ -1393,6 +1409,9 @@ export class Moteur {
       // Documents à la demande (docs/contrat-api.md, « Documents ») : seulement pour une entité qui en a.
       if (documents.documentsDeLEntite(this, ref).length) sortie._allowed.documents = documents.documentsPermis(this, session, ref, acces);
       sortie._approval = flux.approbationEnCours(this, session, ref, enr.id);
+      // Marque de reprise (docs/contrat-api.md, « Reprise de données ») : à la lecture d'un enregistrement seulement,
+      // pour une entité visée par une reprise.
+      if (marque && reprise.entiteVisee(this, ref)) sortie._import = reprise.marqueDe(this, ref, enr.id);
     }
     const lien = (cible, x) => (x ? { id: x.id, _display: this.affichage(cible, x) } : null);
     const voulus = champs ? new Set(champs.map((c) => c.split('.')[0])) : null;
@@ -1992,10 +2011,12 @@ Object.assign(Moteur.prototype, {
    * les minuteurs. services : simulations propres au scénario ({ service qualifié: { opération:
    * simulation } }), qui remplacent celles du jeu d'essai pour les opérations citées ; settings : valeurs
    * des paramètres applicatifs ({ "module:nom": valeur }), posées après les données (les autres gardent
-   * leur défaut). Rend la table des noms (_ref) → { entity, id }.
+   * leur défaut) ; importClosed : fenêtre de reprise fermée. Rend la table des noms (_ref) → { entity, id }.
    */
-  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [], services = {}, settings = null } = {}) {
+  reinitialiser({ horloge = this.essai?.clock ?? null, donnees = [], services = {}, settings = null, importClosed = false } = {}) {
     if (!this.modeEssai) refuser(404, 'not-found', "le mode essai n'est pas actif");
+    // Fenêtre de reprise (docs/conception-reprise.md, section 9) : ouverte à l'essai, sauf importClosed.
+    this.repriseFermee = importClosed === true;
     parametres.controlerValeursDEssai(this, settings);
     this.magasin = new Magasin();
     this.nonImplementes.clear();

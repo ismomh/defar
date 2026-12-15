@@ -58,7 +58,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(entities|roles|rules|screens|features|api|events|subscriptions|settings)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$",
+            "pattern": "^(entities|roles|rules|screens|features|api|events|subscriptions|settings|imports)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$",
             "message": "élément attendu sous la forme catégorie.nom (ex. rules.pasDeChevauchement, subscriptions.preparer-salle, entities.Reservation.attributes.duree)"
           },
           "minItems": 1,
@@ -80,6 +80,10 @@
           "type": "object",
           "propertyNames": { "$ref": "../settings/v1.json#/$defs/settingRef", "message": "paramètre attendu sous la forme nom ou module:nom (ex. seuilValidationDrh)" },
           "minProperties": 1
+        },
+        "importClosed": {
+          "description": "Fenêtre de la reprise de données fermée pendant le scénario (docs/conception-reprise.md, section 9) : à l'essai, elle est ouverte sauf ici. Une étape import est alors refusée (import-closed) ; le journal des lots reste lisible.",
+          "type": "boolean"
         },
         "given": {
           "description": "Données ajoutées au jeu d'essai avant la première étape.",
@@ -122,6 +126,21 @@
         "value": { "description": "Avec setting : la nouvelle valeur." },
         "version": { "description": "Avec setting : la version (_version) envoyée ; par défaut, celle que lit le persona juste avant (GET /api/settings). Une version périmée fait refuser l'étape (conflict).", "type": "integer", "minimum": 0 },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
+        "import": { "description": "Contrôle à blanc d'un fichier d'import d'essai par cette reprise de données (nom court, ou « module:nom ») : POST /api/imports/{module}/{nom}/check ; avec apply, contrôle puis application du lot (…/runs/{id}/apply), et le constat porte sur l'application.", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "file": {
+          "description": "Avec import : fichier d'import d'essai du module de la reprise (modules/<module>/imports/<fichier>), envoyé tel quel.",
+          "type": "string",
+          "pattern": "^[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.([cC][sS][vV]|[xX][lL][sS][xX])$",
+          "message": "fichier d'import d'essai attendu par son nom dans imports/ du module, sans sous-dossier, en .csv ou .xlsx (ex. demandes-essai.xlsx)"
+        },
+        "apply": { "description": "Avec import : applique le lot après un contrôle sans refus (tout ou rien).", "type": "boolean" },
+        "names": {
+          "description": "Avec import et apply : noms donnés aux enregistrements écrits par le lot, par numéro de ligne du fichier (première feuille), pour les désigner dans les étapes suivantes (une entité sans clé métier ne se désigne pas autrement).",
+          "type": "object",
+          "propertyNames": { "pattern": "^[1-9][0-9]*$", "message": "numéro de ligne attendu (ex. 2)" },
+          "additionalProperties": { "$ref": "#/$defs/name" },
+          "minProperties": 1
+        },
         "on": { "description": "Instance concernée par la transition, l'événement, ou la validation d'une étape en modification.", "$ref": "#/$defs/target" },
         "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
         "name": { "description": "Nom donné à l'instance créée, pour la désigner dans les étapes suivantes.", "$ref": "#/$defs/name" },
@@ -183,10 +202,11 @@
         { "required": ["validate"] },
         { "required": ["wait"] },
         { "required": ["emit"] },
-        { "required": ["setting", "value"] }
+        { "required": ["setting", "value"] },
+        { "required": ["import", "file"] }
       ],
-      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value)",
-      "dependentRequired": { "value": ["setting"], "version": ["setting"] },
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value), import (avec file)",
+      "dependentRequired": { "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"], "names": ["apply"] },
       "additionalProperties": false
     },
     "expect": {
@@ -235,6 +255,52 @@
           },
           "required": ["name"],
           "additionalProperties": false
+        },
+        "import": {
+          "description": "Avec import : compte rendu attendu du lot (contrôle, ou application avec apply). Les comptes cités sont comparés ; errors, s'il est donné, est la liste entière des erreurs de ligne, dans l'ordre des lignes (line, code, et column s'il est donné). Les messages et l'empreinte ne sont jamais comparés.",
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["checked", "applied", "rejected"] },
+            "created": { "type": "integer", "minimum": 0 },
+            "updated": { "type": "integer", "minimum": 0 },
+            "unchanged": { "type": "integer", "minimum": 0 },
+            "rejected": { "type": "integer", "minimum": 0 },
+            "warnings": { "type": "integer", "minimum": 0 },
+            "ignoredColumns": { "type": "array", "items": { "type": "string" } },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": { "type": "integer", "minimum": 1 },
+                  "sheet": { "description": "Feuille de la ligne, pour une ligne de la seconde feuille (lignes d'une composition) ; absente : la feuille principale.", "type": "string", "minLength": 1 },
+                  "column": { "type": "string", "minLength": 1 },
+                  "path": { "type": "string", "minLength": 1 },
+                  "code": { "type": "string", "minLength": 1 },
+                  "warning": { "description": "Avertissement de ligne (la ligne est reprise) plutôt qu'erreur.", "type": "boolean" }
+                },
+                "required": ["line", "code"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "imported": {
+          "description": "Avec read : marque de reprise de l'instance (_import), null si aucune reprise ne l'a écrite ; seuls les champs cités sont comparés (import : nom court ou « module:nom », outcome : created ou updated, by : persona).",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "properties": {
+                "import": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+                "outcome": { "enum": ["created", "updated"] },
+                "by": { "type": "object", "properties": { "persona": { "$ref": "../module/v1.json#/$defs/kebabName" } }, "required": ["persona"], "additionalProperties": false }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "contains": { "description": "Avec list ou calendar : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "excludes": { "description": "Avec list ou calendar : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
@@ -316,7 +382,9 @@
             { "type": "object", "properties": { "system": { "const": true } }, "required": ["system"], "additionalProperties": false }
           ]
         },
-        "source": { "enum": ["engine"] }
+        "source": { "enum": ["engine", "import"] },
+        "import": { "description": "Entrée de source import : la reprise (nom court ou « module:nom »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "importLabel": { "type": "string" }
       },
       "required": ["kind"],
       "additionalProperties": false

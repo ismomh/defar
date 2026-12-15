@@ -4,8 +4,8 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd';
-import { CarryOutOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
-import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, Reference } from '../api/types';
+import { CarryOutOutlined, ImportOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
+import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, MetaSession, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { cles, initiales, ressourceDuTheme } from '../outils';
 import { icone } from '../rendu/icones';
@@ -43,6 +43,17 @@ export function avecEntreeParametres(meta: Pick<MetaApplication, 'settings'>): b
   return (meta.settings?.length ?? 0) > 0;
 }
 
+/** Clé de l'entrée « Reprise de données » du menu, dans le même groupe. */
+export const ENTREE_REPRISE = 'df-reprise';
+
+/**
+ * L'entrée « Reprise de données » ne figure qu'au menu d'un utilisateur à qui au moins une reprise est permise
+ * (imports de /api/meta/session, docs/conception-reprise.md, décision 12).
+ */
+export function avecEntreeReprise(session: Pick<MetaSession, 'imports'>): boolean {
+  return session.imports === true;
+}
+
 /** Première entrée du menu : la page d'accueil. */
 export function premiereEntree(meta: MetaApplication): EntreeDeMenu | null {
   for (const groupe of meta.menu) if (groupe.items[0]) return groupe.items[0];
@@ -74,6 +85,7 @@ function FilDAriane() {
   if (pathname === adresses.taches) elements.push({ key: 'taches', title: 'Mes tâches' });
   else if (pathname === adresses.notifications) elements.push({ key: 'notifications', title: 'Notifications' });
   else if (pathname === adresses.parametres) elements.push({ key: 'parametres', title: 'Paramètres' });
+  else if (pathname === adresses.reprise) elements.push({ key: 'reprise', title: 'Reprise de données' });
   else if (ecran && ref) {
     // Un écran qui dessine son propre fil d'Ariane le garde.
     let propre = false;
@@ -105,7 +117,7 @@ export function Coquille() {
   const [etroit, setEtroit] = useState(false);
 
   const taches = useQuery({ queryKey: cles.nombreDeTaches(cle), queryFn: ({ signal }) => api.nombreDeTaches(signal), refetchInterval: RAFRAICHISSEMENT });
-  const courante = pathname === adresses.parametres ? ENTREE_PARAMETRES : entreeDeMenu(meta, ref)?.entree.id;
+  const courante = pathname === adresses.parametres ? ENTREE_PARAMETRES : pathname === adresses.reprise ? ENTREE_REPRISE : entreeDeMenu(meta, ref)?.entree.id;
   const entrees = useMemo(() => {
     const groupes = meta.menu.map((groupe, i) => ({
       type: 'group' as const,
@@ -117,15 +129,19 @@ export function Coquille() {
         label: <Link to={adresses.ecran(entree.screen)}>{entree.label}</Link>,
       })),
     }));
-    if (avecEntreeParametres(meta)) {
-      // « Paramètres » rejoint le groupe « Administration » du modèle s'il en a un, sinon il le crée en dernier.
-      const parametres = { key: ENTREE_PARAMETRES, icon: <SettingOutlined />, label: <Link to={adresses.parametres}>Paramètres</Link> };
+    // « Paramètres » et « Reprise de données » rejoignent le groupe « Administration » du modèle s'il en a un,
+    // sinon ils le créent en dernier.
+    const ajoutees = [
+      ...(avecEntreeParametres(meta) ? [{ key: ENTREE_PARAMETRES, icon: <SettingOutlined />, label: <Link to={adresses.parametres}>Paramètres</Link> }] : []),
+      ...(avecEntreeReprise(session) ? [{ key: ENTREE_REPRISE, icon: <ImportOutlined />, label: <Link to={adresses.reprise}>Reprise de données</Link> }] : []),
+    ];
+    if (ajoutees.length) {
       const administration = groupes.find((g) => g.label.trim().toLowerCase() === GROUPE_ADMINISTRATION.toLowerCase());
-      if (administration) administration.children.push(parametres);
-      else groupes.push({ type: 'group', key: 'groupe-administration', label: GROUPE_ADMINISTRATION, children: [parametres] });
+      if (administration) administration.children.push(...ajoutees);
+      else groupes.push({ type: 'group', key: 'groupe-administration', label: GROUPE_ADMINISTRATION, children: ajoutees });
     }
     return groupes;
-  }, [meta]);
+  }, [meta, session]);
 
   const nom = meta.app.label ?? meta.app.name;
   const logo = ressourceDuTheme(meta.app.designSystem?.logo);

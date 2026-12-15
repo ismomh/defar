@@ -20,6 +20,9 @@ import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
 import { contexteDesSources, phraseAvecArticle } from './phrases-documents.js';
+import { phraseDEtats, phraseDExistant, phraseDIdentite, phraseDeCircuits, phraseDeColonne, phraseDeLignes, phraseDeSource, phraseDeValeurFixe, phrasesDExemptions } from './phrases-reprise.js';
+import { comparerInventaires } from './tableur/inventaire.js';
+import { inventaireDuFichierDImport } from './inventaires-reprise.js';
 import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
@@ -37,7 +40,7 @@ const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plu
 const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
-const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document' };
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document', reprise: 'de la reprise' };
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
 const COMMUNES = { label: ['libellé', 'm'], description: ['description', 'f'], title: ['titre', 'm'], name: ['nom', 'm'], version: ['version', 'f'] };
@@ -448,6 +451,12 @@ function elementEnClair(L, ref) {
   return `${def[0]} ${guillemets(def[1](L, m, n) ?? n)} (${m})`;
 }
 
+/** Libellé d'une reprise du module, lu dans l'espace (son nom à défaut). */
+function libelleReprise(espace, module, nom, espaceAvant = null) {
+  const lire = (e) => e?.fichiers.get(`modules/${module}/imports.json`)?.imports?.[nom]?.label;
+  return lire(espace) ?? lire(espaceAvant) ?? nom;
+}
+
 /** Libellé d'un document du module, lu dans l'espace (son nom à défaut). */
 function libelleDocument(espace, module, nom) {
   return espace?.fichiers.get(`modules/${module}/documents.json`)?.documents?.[nom]?.label ?? nom;
@@ -584,6 +593,7 @@ const COMPARATEURS = {
         // Cloisonnement : condition de rattachement et portée (docs/conception-cloisonnement.md, section 9).
         if (r.for !== undefined) enPlus += `, réservé aux personnes rattachées à ${texteCondition(r.for)}`;
         if (r.scope !== undefined) enPlus += `, voit les enregistrements cloisonnés de ${textePortee(r.scope, lireCat)}`;
+        if ((r.imports ?? []).length) enPlus += `, peut lancer ${pluriel(r.imports.length, 'reprise', 'reprises')}`;
         emettre({ nature: 'ajout', chemin: pointeur('roles', nom), resume: `Ajout du rôle ${guillemets(r.label ?? nom)}, accès à ${pluriel((r.features ?? []).length, 'fonctionnalité')}${enPlus}.` });
       },
       suppression: (nom, r) => emettre({ nature: 'suppression', chemin: pointeur('roles', nom), resume: `Suppression du rôle ${guillemets(r.label ?? nom)}.` }),
@@ -622,9 +632,16 @@ const COMPARATEURS = {
         for (const d of (a.documents ?? []).filter((x) => !(b.documents ?? []).includes(x))) {
           emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'documents', a.documents.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} n'obtient plus le document ${guillemets(libelleDocument(ctx.espace, module, d))} à la demande.` });
         }
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents'] });
+        // Reprises que le rôle peut lancer (rubrique imports, docs/conception-reprise.md, décision 8).
+        for (const n of (b.imports ?? []).filter((x) => !(a.imports ?? []).includes(x))) {
+          emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'imports', b.imports.indexOf(n)), resume: `Le rôle ${guillemets(libelle)} peut désormais lancer la reprise ${guillemets(libelleReprise(ctx.espace, module, n, ctx.espaceAvant))}.` });
+        }
+        for (const n of (a.imports ?? []).filter((x) => !(b.imports ?? []).includes(x))) {
+          emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'imports', a.imports.indexOf(n)), resume: `Le rôle ${guillemets(libelle)} ne peut plus lancer la reprise ${guillemets(libelleReprise(ctx.espace, module, n, ctx.espaceAvant))}.` });
+        }
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents', 'imports'] });
         if (proprietes.length) {
-          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined });
+          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined, imports: undefined });
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
             technique: technique(sans(a), sans(b), 'roles', nom) });
         }
@@ -690,6 +707,59 @@ const COMPARATEURS = {
       ajout: (ref, x) => emettre({ nature: 'ajout', chemin: pointeur('documents', ref), resume: `Approbation du rendu du document ${D(ref)} par ${x.by}, ${sur(x)}.` }),
       suppression: (ref) => emettre({ nature: 'suppression', chemin: pointeur('documents', ref), resume: `Le rendu du document ${D(ref)} n'est plus approuvé.` }),
       modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
+    });
+  },
+  // Reprises de données (imports.json ; docs/conception-reprise.md, section 13) : par reprise, sa définition, puis
+  // chaque colonne, valeur fixe, état admis, exemption et composition, en phrases (src/phrases-reprise.js).
+  imports(L, module, fichier, avant, apres, sortie) {
+    const bloc = 'reprises';
+    const emettre = (c) => sortie({ bloc, fichier, ...c });
+    parCle(avant.imports, apres.imports, {
+      ajout: (nom, r) => {
+        const colonnes = Object.keys(r.columns ?? {}).length;
+        emettre({ nature: 'ajout', chemin: pointeur('imports', nom),
+          resume: `Ajout de la reprise ${guillemets(r.label ?? nom)} vers ${guillemets(L.entite(module, r.entity))} (${phraseDeSource(r.source)}), ${pluriel(colonnes, 'colonne liée', 'colonnes liées')}.`,
+          details: Object.entries(r.columns ?? {}).map(([h, c]) => phraseDeColonne(L, module, r.entity, h, c)) });
+      },
+      suppression: (nom, r) => emettre({ nature: 'suppression', chemin: pointeur('imports', nom), resume: `Suppression de la reprise ${guillemets(r.label ?? nom)}.` }),
+      modification: (nom, a, b) => {
+        const R = guillemets(b.label ?? nom);
+        const E = b.entity;
+        const dire = (chemin, nature, resume) => emettre({ nature, chemin: pointeur('imports', nom, ...chemin), resume: `Reprise ${R} : ${resume}.` });
+        if (!egal(a.label, b.label)) emettre({ nature: 'modification', chemin: pointeur('imports', nom, 'label'), resume: `La reprise ${guillemets(a.label ?? nom)} s'appelle désormais ${R}.` });
+        if (!egal(a.description, b.description)) dire(['description'], 'modification', `description ${b.description === undefined ? 'retirée' : a.description === undefined ? 'ajoutée' : 'modifiée'}`);
+        if (!egal(a.entity, b.entity)) dire(['entity'], 'modification', `entité ${guillemets(L.entite(module, a.entity))} → ${guillemets(L.entite(module, b.entity))}`);
+        if (!egal(a.source, b.source)) dire(['source'], 'modification', `source ${phraseDeSource(a.source)} → ${phraseDeSource(b.source)}`);
+        if (!egal(a.match, b.match)) dire(['match'], 'modification', phraseDIdentite(L, module, E, b.match).replace(/^Identité/, 'identité'));
+        if (!egal(a.onExisting ?? 'reject', b.onExisting ?? 'reject')) dire(['onExisting'], 'modification', phraseDExistant(b.onExisting));
+        parCle(a.columns, b.columns, {
+          ajout: (h, c) => dire(['columns', h], 'ajout', phraseDeColonne(L, module, E, h, c).replace(/^Colonne/, 'colonne')),
+          suppression: (h, c) => dire(['columns', h], 'suppression', `colonne ${guillemets(h)} déliée (elle remplissait ${guillemets(L.membre(module, E, c.member))})`),
+          modification: (h, x, y) => dire(['columns', h], 'modification', `${phraseDeColonne(L, module, E, h, y).replace(/^Colonne/, 'colonne')}${x.member !== y.member ? ` (au lieu de ${guillemets(L.membre(module, E, x.member))})` : ''}`),
+        });
+        parCle(a.constants, b.constants, {
+          ajout: (m, v) => dire(['constants', m], 'ajout', phraseDeValeurFixe(L, module, E, m, v)),
+          suppression: (m) => dire(['constants', m], 'suppression', `${guillemets(L.membre(module, E, m))} n'a plus de valeur fixe`),
+          modification: (m, x, y) => dire(['constants', m], 'modification', phraseDeValeurFixe(L, module, E, m, y)),
+        });
+        parCle(a.states, b.states, {
+          ajout: (m, codes) => dire(['states', m], 'ajout', phraseDEtats(L, module, E, m, codes).replace(/^États/, 'états')),
+          suppression: (m) => dire(['states', m], 'suppression', `plus d'états admis pour ${guillemets(L.membre(module, E, m))}`),
+          modification: (m, x, y) => dire(['states', m], 'modification', phraseDEtats(L, module, E, m, y).replace(/^États/, 'états')),
+        });
+        if (!egal(a.openCircuits, b.openCircuits)) dire(['openCircuits'], 'modification', phraseDeCircuits(L, module, E, b.openCircuits).replace(/^./, (x) => x.toLowerCase()));
+        for (const cle of ['notInPast', 'rules']) {
+          const xa = a.exempt?.[cle] ?? [];
+          const xb = b.exempt?.[cle] ?? [];
+          for (const x of xb.filter((v) => !xa.includes(v))) dire(['exempt', cle], 'ajout', phrasesDExemptions(L, module, E, { [cle]: [x] })[0]);
+          for (const x of xa.filter((v) => !xb.includes(v))) {
+            dire(['exempt', cle], 'suppression', cle === 'rules' ? `règle ${guillemets(L.regle(module, x))} de nouveau appliquée` : `${guillemets(L.membre(module, E, x))} de nouveau soumis au contrôle « pas dans le passé »`);
+          }
+        }
+        if (!egal(a.lines, b.lines)) {
+          dire(['lines'], b.lines ? (a.lines ? 'modification' : 'ajout') : 'suppression', b.lines ? phraseDeLignes(L, module, E, b.lines).replace(/^Lignes/, 'lignes') : 'plus de lignes de composition');
+        }
+      },
     });
   },
   // Paramètres applicatifs (settings.json ; docs/conception-parametres.md, section 10) : défaut livré, bornes, type.
@@ -1591,7 +1661,11 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         const libelle = libelleDocument(avant, operation.module, operation.ancien);
         quoi = `du document ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
       }
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents' }[operation.genre], fichier: '', chemin: '',
+      if (operation.genre === 'reprise') {
+        const libelle = libelleReprise(avant, operation.module, operation.ancien);
+        quoi = `de la reprise ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
+      }
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents', reprise: 'reprises' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });
@@ -1632,7 +1706,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     const noeud = fichier ? noeudAuPointeur(reference.fichiers.get(fichier), o.composant) : undefined;
     if (noeud !== undefined) deplacements.set(fichier, [...(deplacements.get(fichier) ?? []), noeud]);
   }
-  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, espacePhrases: phrasesSur ?? apres, table, annexes, deplacements };
+  const ctx = { titresEnDouble: titresEnDouble(reference, apres), espace: apres, espaceAvant: reference, espacePhrases: phrasesSur ?? apres, table, annexes, deplacements };
   const fichiers = [...new Set([...reference.fichiers.keys(), ...apres.fichiers.keys()])].sort();
   for (const fichier of fichiers) {
     const a = reference.fichiers.get(fichier);
@@ -1686,7 +1760,10 @@ export function comparerRessources(avant, apres) {
     } else {
       const ta = decrireExtraction(xa);
       const tb = decrireExtraction(xb);
-      sortie.push({ ...commun, nature: 'modification', resume: `Remplacement ${quoi} : ${ta === tb ? `${tb}, contenu différent` : `${ta} → ${tb}`}.`,
+      // Fichier d'import d'essai remplacé : dit par son inventaire (docs/conception-reprise.md, section 13).
+      const inventaire = nomSorte === 'fichier-d-import' ? comparerInventaires(inventaireDuFichierDImport(avant, rel), inventaireDuFichierDImport(apres, rel)) : [];
+      const dit = inventaire.length ? inventaire.join(' ; ') : ta === tb ? `${tb}, contenu différent` : `${ta} → ${tb}`;
+      sortie.push({ ...commun, nature: 'modification', resume: `Remplacement ${quoi} : ${dit}.`,
         details: [`empreinte avant : ${a.empreinte}`, `empreinte après : ${b.empreinte}`], technique: [`${rel} remplacé (sha256 ${a.empreinte} → ${b.empreinte})`] });
     }
   }

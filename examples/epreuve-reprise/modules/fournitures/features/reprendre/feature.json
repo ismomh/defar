@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "reprendre",
+  "label": "Reprendre l'ancien registre",
+  "description": "Reprise, une fois, de l'ancien registre de demandes tenu dans un tableur : catégories, organigramme, fiches du personnel, puis demandes et leurs lignes, par la page générique « Reprise de données »."
+}

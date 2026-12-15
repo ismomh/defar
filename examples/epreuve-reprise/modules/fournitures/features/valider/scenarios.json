@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "refus-par-le-chef",
+      "label": "Le chef du site Nord refuse une demande soumise, motif à l'appui ; la cheffe du site Sud ne la voit pas",
+      "covers": ["features.valider", "roles.chef", "screens.demandes-a-viser"],
+      "steps": [
+        { "as": "leo", "transition": "soumettre", "on": "demande-leo", "expect": { "awaiting": ["hugo", "ines"] } },
+        { "as": "sarah", "read": "demande-leo", "expect": { "refused": "not-found" } },
+        { "as": "hugo", "transition": "refuser", "on": "demande-leo", "with": { "motifRefus": "Stock suffisant" }, "expect": { "values": { "statut": "REFUSEE" } } }
+      ]
+    }
+  ]
+}

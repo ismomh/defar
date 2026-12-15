@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "montantPlafonne": {
+      "label": "Montant estimé plafonné",
+      "usage": "validation",
+      "entity": "Demande",
+      "description": "Une demande saisie dans l'application ne dépasse pas 1 000 ; l'ancien registre en compte de plus élevées, reprises telles quelles par une exemption de la reprise.",
+      "expr": { "or": [{ "==": [{ "var": "montant" }, null] }, { "<=": [{ "var": "montant" }, 1000] }] },
+      "message": "Le montant estimé d'une demande ne dépasse pas 1 000"
+    }
+  }
+}

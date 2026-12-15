@@ -45,6 +45,8 @@ export function elementDuLieu(espace, fichier, chemin = []) {
     case 'roles': return c0 === 'roles' && c1 !== undefined ? { sorte: 'role', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'settings': return c1 !== undefined ? { sorte: 'parametre', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'documents': return c1 !== undefined ? { sorte: 'document', module, nom: c1 } : { sorte: 'module', module, nom: module };
+    // Reprise de données (imports.json, docs/conception-reprise.md) : la reprise elle-même.
+    case 'imports': return c1 !== undefined ? { sorte: 'reprise', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'events': return c1 !== undefined ? { sorte: 'evenement', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'notifications': return c1 !== undefined ? { sorte: 'notification', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'feature': return { sorte: 'fonctionnalite', module, nom: f };
@@ -262,6 +264,12 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
               noter({ sorte: 'document', module: m, nom: n });
             }
             break;
+          case 'reprise':
+            // Reprise citée par un rôle (rubrique imports) ou par une étape import d'un scénario.
+            if (typeof v === 'string') { const r = resoudre(v, moduleFichier); noter({ sorte: 'reprise', module: r.module, nom: r.nom }); }
+            break;
+          case 'cle-reprise':
+            break; // définition (clé de imports.json)
           case 'membre-qualifie':
             if (typeof v === 'string' && v.includes('.')) {
               const [nomEntite, nomMembre] = v.split('.');
@@ -432,6 +440,7 @@ function ciblesDUnCheminDElement(texte, module) {
   if (p[0] === 'roles' && p[1]) return [{ sorte: 'role', module, nom: p[1] }, ...(p.length === 3 ? [{ sorte: 'entite', module, nom: p[2] }] : [])];
   if (p[0] === 'settings' && p[1]) return [{ sorte: 'parametre', module, nom: p[1] }];
   if (p[0] === 'documents' && p[1]) return [{ sorte: 'document', module, nom: p[1] }];
+  if (p[0] === 'imports' && p[1]) return [{ sorte: 'reprise', module, nom: p[1] }];
   return [];
 }
 

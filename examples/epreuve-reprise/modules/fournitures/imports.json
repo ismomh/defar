@@ -1,0 +1,65 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "categories": {
+      "label": "Catégories de l'ancien registre",
+      "description": "Liste des catégories, exportée de l'ancien tableur en CSV Windows-1252.",
+      "entity": "CategorieFourniture",
+      "source": { "format": "csv", "encoding": "windows-1252", "separator": ";", "headerRow": 1 },
+      "columns": {
+        "Code": { "member": "code" },
+        "Libellé": { "member": "libelle" }
+      }
+    },
+    "structures": {
+      "label": "Organigramme de l'ancien registre",
+      "entity": "rh-socle:Structure",
+      "source": { "format": "xlsx", "sheet": "Structures" },
+      "columns": {
+        "Code": { "member": "code" },
+        "Libellé": { "member": "libelle" },
+        "Niveau": { "member": "niveau", "values": { "Site": "SITE", "Antenne": "ANTENNE", "Service": "SERVICE" } },
+        "Rattachée à": { "member": "parent" }
+      }
+    },
+    "agents": {
+      "label": "Personnel de l'ancien registre",
+      "entity": "rh-socle:Agent",
+      "source": { "format": "xlsx", "sheet": "Agents" },
+      "columns": {
+        "Matricule": { "member": "matricule" },
+        "Nom": { "member": "nomComplet" },
+        "Courriel": { "member": "email" },
+        "Structure": { "member": "structure" }
+      }
+    },
+    "demandes": {
+      "label": "Demandes de l'ancien registre",
+      "entity": "Demande",
+      "source": { "format": "xlsx", "sheet": "Demandes", "headerRow": 1 },
+      "match": ["numeroAncien"],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": { "member": "numeroAncien" },
+        "Référence": { "member": "reference" },
+        "Objet": { "member": "objet" },
+        "Date de la demande": { "member": "dateOrigine", "dateFormat": "DD/MM/YYYY" },
+        "Date du besoin": { "member": "dateBesoin", "dateFormat": "DD/MM/YYYY" },
+        "Demandeur (matricule)": { "member": "demandeur" },
+        "Catégorie": { "member": "categorie" },
+        "Montant estimé": { "member": "montant", "decimal": ",", "thousands": " " },
+        "Urgent": { "member": "urgent", "true": ["Oui"], "false": ["Non"] },
+        "Statut": { "member": "statut", "values": { "Validée": "VALIDEE", "Refusée": "REFUSEE", "En attente": "SOUMISE", "Livrée": "LIVREE" } },
+        "Motif du refus": { "member": "motifRefus" }
+      },
+      "constants": { "origine": "ANCIEN_REGISTRE" },
+      "states": { "statut": ["VALIDEE", "REFUSEE", "SOUMISE"] },
+      "openCircuits": { "author": "demandeur" },
+      "exempt": { "notInPast": ["dateBesoin"], "rules": ["montantPlafonne"] },
+      "lines": {
+        "relation": "lignes", "entity": "LigneDemande", "sheet": "Lignes", "headerRow": 1, "parent": "N° registre",
+        "columns": { "Article": { "member": "article" }, "Quantité": { "member": "quantite" } }
+      }
+    }
+  }
+}

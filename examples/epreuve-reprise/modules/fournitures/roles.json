@@ -1,0 +1,52 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "repreneur": {
+      "label": "Reprise des données",
+      "description": "Contrôle et applique les reprises de l'ancien registre ; sans réserve de structure, de portée all et sans filtre.",
+      "scope": "all",
+      "features": [
+        "demander",
+        "valider",
+        "reprendre"
+      ],
+      "entities": {
+        "CategorieFourniture": "write",
+        "Demande": "write"
+      },
+      "imports": [
+        "categories",
+        "structures",
+        "agents",
+        "demandes"
+      ]
+    },
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui demande des fournitures ; voit les demandes de sa structure.",
+      "scope": "structure",
+      "features": [
+        "demander"
+      ],
+      "entities": {
+        "CategorieFourniture": "read",
+        "Demande": "write"
+      }
+    },
+    "chef": {
+      "label": "Chef de site",
+      "description": "Vise les demandes de son site, les refuse ou les livre.",
+      "scope": {
+        "level": "SITE"
+      },
+      "features": [
+        "demander",
+        "valider"
+      ],
+      "entities": {
+        "CategorieFourniture": "read",
+        "Demande": "read"
+      }
+    }
+  }
+}

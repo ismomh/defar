@@ -62,6 +62,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
+| `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` et la rubrique `imports` des rôles de module (moteur de référence depuis l'étape 2 de [`conception-reprise.md`](conception-reprise.md) ; `spring-react` depuis l'étape 3, `defar.socle.moteur.Reprises`) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -113,6 +114,7 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 | `services` | `{ "module:nom": … }` | `/2` seulement : services externes appelés (type `service` de `integrations`) |
 | `settings` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : paramètres applicatifs |
 | `documents` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : documents d'un enregistrement, gabarit et inventaire compris |
+| `imports` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : reprises de données |
 | `notifications` | `{ réf: … }` | modèles de notification (intégrés et des modules) |
 | `elements` | tableau | éléments typés sans traducteur, recopiés tels quels (chacun requiert sa capacité) |
 | `seed` | tableau | données de référence (`kind: "seed"`) |
@@ -316,6 +318,7 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 - `settings` (seulement si le rôle en a) : droits sur les paramètres applicatifs du module, `{ "module:nom": "write" }`.
 - `for` (seulement si le rôle en porte une) : condition de rattachement, `{ "structure": "<clé>", "includeDescendants": false }`, `includeDescendants` toujours écrit (`false` par défaut) ; elle requiert la capacité `organization/1` et la rubrique `organization`. Un chargeur refuse un rôle qui porte `for` sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Rôles réservés à une structure ».
 - `documents` (seulement si le rôle en cite) : documents obtenus à la demande, qualifiés (`["materiel:bon-de-sortie"]`) ; requiert `documents/1`.
+- `imports` (seulement si le rôle en cite) : reprises de données que le rôle peut lancer, qualifiées (`["fournitures:demandes"]`) ; requiert `import/1`.
 - `scope` (seulement si le rôle en porte une, après `for`) : portée du rôle, `"structure"`, `"descendants"`, `"all"` ou `{ "level": "<code>" }` ; elle requiert `dataScope/1`, et un chargeur refuse un rôle qui la porte sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Cloisonnement par structure ».
 
 ### `organization`
@@ -520,6 +523,39 @@ Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'
 - `template.resource` : empreinte du gabarit, qui voyage dans `ressources/` (« Ressources » ci-dessus) ; `template.name` : son nom de fichier ; `template.inventory` : l'inventaire lu à la résolution (pages, et pour chaque champ son nom complet, sa sorte `text`, `checkbox`, `radio`, `dropdown`, `list` ou `button`, sa page, son rectangle `[x, y, largeur, hauteur]`, et selon le cas `maxLength`, `multiline`, `options`). Une cible n'a pas à relire le PDF pour savoir quoi remplir.
 - `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
 - Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
+
+### `imports`
+
+Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données »), rubrique présente seulement si le projet en déclare au moins une (capacité `import/1`), placée après `documents` (ou après la dernière rubrique des primitives présente).
+
+```json
+"imports": {
+  "fournitures:categories": {
+    "module": "fournitures", "name": "categories", "label": "Catégories de l'ancien registre", "description": "…",
+    "entity": "fournitures:CategorieFourniture",
+    "source": { "format": "csv", "encoding": "windows-1252", "separator": ";", "headerRow": 1 },
+    "match": ["code"], "onExisting": "reject",
+    "columns": { "Code": { "member": "code" }, "Libellé": { "member": "libelle" } }
+  },
+  "fournitures:demandes": {
+    "module": "fournitures", "name": "demandes", "label": "Demandes de l'ancien registre",
+    "entity": "fournitures:Demande",
+    "source": { "format": "xlsx", "sheet": "Demandes", "headerRow": 1 },
+    "match": ["numeroAncien"], "onExisting": "update",
+    "columns": { "N° registre": { "member": "numeroAncien" }, "Statut": { "member": "statut", "values": { "Validée": "VALIDEE" } }, … },
+    "constants": { "origine": "ANCIEN_REGISTRE" },
+    "states": { "statut": ["VALIDEE", "REFUSEE", "SOUMISE"] },
+    "openCircuits": { "author": "demandeur" },
+    "exempt": { "notInPast": ["dateBesoin"], "rules": ["fournitures:montantPlafonne"] },
+    "lines": { "relation": "lignes", "entity": "fournitures:LigneDemande", "sheet": "Lignes", "headerRow": 1, "parent": "N° registre", "columns": { … } }
+  }
+}
+```
+
+- Clés `module:nom`, dans l'ordre des modules puis de `imports.json`. `entity` et `lines.entity` sont qualifiées ; les règles exemptées aussi.
+- `source` porte ses valeurs par défaut (`encoding` `utf-8`, `separator` `;`, `headerRow` 1 pour un CSV ; `headerRow` 1 pour un classeur, et pour `lines`). `match` est toujours écrit (la clé métier par défaut), `onExisting` aussi (`reject` par défaut). `columns`, `constants`, `states`, `openCircuits`, `exempt` et `lines` sont recopiés tels quels (noms de membres relatifs à l'entité visée) ; `description` et les blocs non déclarés sont absents.
+- Les fichiers d'import d'essai ne sont pas cités par le modèle : une étape `import` de `essai.json` cite le sien par `file: { resource, name, mediaType }` (« Ressources » ci-dessus), une ressource du seul jeu d'essai.
+- Les droits de lancer une reprise vivent dans `moduleRoles[…].imports`.
 
 ### `events`
 

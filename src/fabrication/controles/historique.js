@@ -23,7 +23,7 @@ const A_UN = new Set(['manyToOne', 'oneToOne']);
  * Valeurs exigées par une transition, remplies par le contrôle : un texte, une date, ou pour une relation le
  * premier enregistrement de la cible que voit le persona ; null si l'une ne se remplit pas sans connaître les données.
  */
-async function valeursExigees(modele, e, t, persona, lister) {
+export async function valeursExigees(modele, e, t, persona, lister) {
   const valeurs = {};
   for (const nom of t.requires ?? []) {
     const m = e.members[nom];

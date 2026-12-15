@@ -36,6 +36,9 @@ jobs:
           # Projet d'épreuve des documents (documents/1 : rendu à la demande, document figé par produce, spécimens) ;
           # aussi fabriqué sur spring-react par le job spring-react.
           npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --sortie sortie/reference/epreuve-documents
+          # Projet d'épreuve de la reprise de données (import/1 : contrôle à blanc, application tout ou rien, reprise répétable) ;
+          # aussi fabriqué sur spring-react par le job spring-react.
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --sortie sortie/reference/epreuve-reprise
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4
@@ -159,8 +162,16 @@ jobs:
           cache: maven
       - run: sudo apt-get install -y postgresql-client
       - run: npm ci
+      # Banc de la reprise de données (docs/conception-reprise.md, section 10) : lots fictifs de 1 000 et 10 000 demandes,
+      # produits hors du projet et rejoués par BancDeLaRepriseTest (ignoré sans DEFAR_BANC_REPRISE).
+      - name: Lots du banc de la reprise
+        run: |
+          node scripts/fichiers-d-import-d-essai.mjs --banc "$RUNNER_TEMP/banc-reprise" 1000
+          node scripts/fichiers-d-import-d-essai.mjs --banc "$RUNNER_TEMP/banc-reprise" 10000
       - name: Socle (mvn verify)
         run: mvn -B -f cibles/spring-react/pom.xml install
+        env:
+          DEFAR_BANC_REPRISE: ${{ runner.temp }}/banc-reprise
       - name: Fabriquer les applications d'exemple (cible « spring-react »)
         run: |
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles
@@ -169,6 +180,7 @@ jobs:
           npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-primitives
           npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement
           npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-documents
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-reprise
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

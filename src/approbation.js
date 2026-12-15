@@ -80,7 +80,7 @@ export async function jouerPuisLire({ modele, essai, ressources, implementations
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
   const bilan = await jouerScenarios({
-    modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: [sc],
+    modele, essai, ressources, transport: transportLocal(creerApi(moteur)), scenarios: [sc],
     apres: async (_s, { noms, appel }) => {
       const instance = noms.get(enregistrement);
       if (!instance) throw new Error(`le scénario ne nomme aucun enregistrement « ${enregistrement} »`);

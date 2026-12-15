@@ -78,6 +78,8 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
     case 'parametre': return lire(`modules/${module}/settings.json`)?.settings?.[nom];
     // Document d'un enregistrement (docs/conception-documents.md, étape 7) : sa définition dans documents.json.
     case 'document': return lire(`modules/${module}/documents.json`)?.documents?.[nom];
+    // Reprise de données (docs/conception-reprise.md, étape 5) : sa définition dans imports.json.
+    case 'reprise': return lire(`modules/${module}/imports.json`)?.imports?.[nom];
     // Le besoin (page Besoin, saisies des exigences et des hypothèses, conception-edition-directe.md, section 15).
     case 'besoin': return lire('requirements.json');
     default: return undefined;

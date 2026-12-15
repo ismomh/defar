@@ -73,6 +73,11 @@ export function elementsDuModele(espace) {
       if (!estObjet(d)) continue;
       elements.push({ sorte: 'document', module, nom, label: typeof d.label === 'string' ? d.label : nom, empreinte: court(d) });
     }
+    // Reprises de données (docs/conception-reprise.md, étape 5) : seulement s'il en déclare.
+    for (const [nom, d] of Object.entries(lire(`modules/${module}/imports.json`)?.imports ?? {})) {
+      if (!estObjet(d)) continue;
+      elements.push({ sorte: 'reprise', module, nom, label: typeof d.label === 'string' ? d.label : nom, empreinte: court(d) });
+    }
   }
   for (const [nom, d] of Object.entries(lire('app.json')?.roles ?? {})) {
     if (!estObjet(d)) continue;
@@ -90,7 +95,7 @@ export function elementsDuModele(espace) {
  * répétitions. Chaque élément garde son nom, son libellé et son empreinte courte ; elementsDeLIndex le remet à plat.
  *   modules: [{ nom, label, enumerations?, entites: [{ nom, label, empreinte }],
  *     roles: [{ nom, label, empreinte, fonctionnalites: [rangs dans fonctionnalites] }], parametres?: [{ nom, label, empreinte }],
- *     documents?: [{ nom, label, empreinte }],
+ *     documents?: [{ nom, label, empreinte }], reprises?: [{ nom, label, empreinte }],
  *     fonctionnalites: [{ nom, label, cycles?: [{ nom, label, empreinte, etats }],
  *       automatismes?: [{ nom, label, empreinte, type }], ecrans: [{ nom, label, empreinte }] }] }]
  */
@@ -107,6 +112,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
     else if (e.sorte === 'role') m.roles.push(sans(e));
     else if (e.sorte === 'parametre') (m.parametres ??= []).push(sans(e));
     else if (e.sorte === 'document') (m.documents ??= []).push(sans(e));
+    else if (e.sorte === 'reprise') (m.reprises ??= []).push(sans(e));
     else {
       const f = m.fonctionnalites.find((x) => x.nom === e.fonctionnalite);
       const liste = { cycle: 'cycles', automatisme: 'automatismes', ecran: 'ecrans' }[e.sorte];
@@ -126,7 +132,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
 /** Éléments à plat d'un index (inverse de indexDuModele) : [{ sorte, module?, fonctionnalite?, nom, label, … }]. */
 export function elementsDeLIndex(index) {
   const sortie = [];
-  for (const { entites, roles, parametres, documents, fonctionnalites, ...m } of index?.modules ?? []) {
+  for (const { entites, roles, parametres, documents, reprises, fonctionnalites, ...m } of index?.modules ?? []) {
     const module = m.nom;
     sortie.push({ sorte: 'module', module, ...m });
     for (const { cycles, automatismes, ecrans, ...f } of fonctionnalites) sortie.push({ sorte: 'fonctionnalite', module, ...f });
@@ -137,6 +143,7 @@ export function elementsDeLIndex(index) {
     for (const f of fonctionnalites) for (const e of f.ecrans ?? []) sortie.push({ sorte: 'ecran', module, fonctionnalite: f.nom, ...e });
     for (const e of parametres ?? []) sortie.push({ sorte: 'parametre', module, ...e });
     for (const e of documents ?? []) sortie.push({ sorte: 'document', module, ...e });
+    for (const e of reprises ?? []) sortie.push({ sorte: 'reprise', module, ...e });
   }
   for (const e of index?.rolesApplicatifs ?? []) sortie.push({ sorte: 'roleApplicatif', ...e });
   return sortie;
@@ -163,7 +170,7 @@ export function compteursParModule(elements) {
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
   ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'],
-  ['parametre', 'Paramètres'], ['document', 'Documents'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
+  ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */
 export const PAR_SORTE = 6;

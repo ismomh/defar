@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "demande-validee": {
+      "label": "Demande validée",
+      "entity": "Demande",
+      "subject": "Votre demande de fournitures est validée",
+      "body": "{{objet}}",
+      "screen": "demande-detail"
+    }
+  }
+}

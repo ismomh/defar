@@ -56,6 +56,23 @@
       <artifactId>pdfbox</artifactId>
       <version>3.0.8</version>
     </dependency>
+    <!-- Reprise de données (docs/conception-reprise.md, section 13 ; docs/conception-documents.md, décision 16) : lecture
+         des CSV (commons-csv) et des classeurs xlsx (POI, API événementielle seulement : XSSFReader, chaînes partagées
+         en lecture seule, analyseur SAX). Versions exactes, hors de la gestion de Spring Boot ; licence Apache 2.0.
+         POI : dernière version corrective de la branche 6.0 au début de l'étape 3 ; ses dépendances de signature, de
+         chiffrement et de rendu (xmlsec, Bouncy Castle, Batik) sont facultatives et n'entrent pas ; commons-io,
+         commons-codec et commons-lang3 suivent la gestion de Spring Boot. Avis de sécurité : docs/cibles/spring-react.md,
+         « Reprise de données ». -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-csv</artifactId>
+      <version>1.14.1</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+      <version>6.0.1</version>
+    </dependency>
     <!-- Le socle parle le SQL de PostgreSQL : le pilote vient avec lui. -->
     <dependency>
       <groupId>org.postgresql</groupId>

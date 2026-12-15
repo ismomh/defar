@@ -1,0 +1,1477 @@
+{
+  "cas": [
+    {
+      "nom": "csv : UTF-8 sans marque, point-virgule, LF ; montant, date, booléen, table d'états, caractère hors Latin-1, colonne ignorée",
+      "fichier": "import-utf8.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Montant": {
+          "member": "montant",
+          "type": "amount",
+          "decimal": ",",
+          "thousands": " "
+        },
+        "Date du besoin": {
+          "member": "dateBesoin",
+          "type": "date",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Urgent": {
+          "member": "urgent",
+          "type": "boolean",
+          "true": [
+            "Oui"
+          ],
+          "false": [
+            "Non"
+          ]
+        },
+        "Statut": {
+          "member": "statut",
+          "type": "state",
+          "values": {
+            "Validée": "VALIDEE",
+            "Refusée": "REFUSEE",
+            "En attente": "SOUMISE"
+          }
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [
+          "Observations"
+        ],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "FOU-01",
+              "libelle": "Ramette de papier œuvre",
+              "montant": 1250.5,
+              "dateBesoin": "2027-02-03",
+              "urgent": true,
+              "statut": "VALIDEE"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "FOU-02",
+              "libelle": "Stylos « bille » Ğ",
+              "montant": 12,
+              "dateBesoin": "2027-02-28",
+              "urgent": false,
+              "statut": "SOUMISE"
+            }
+          },
+          {
+            "line": 4,
+            "values": {
+              "code": "FOU-03",
+              "libelle": "Agrafes",
+              "montant": 0.30000000000000004,
+              "dateBesoin": "2028-02-29",
+              "urgent": true,
+              "statut": "REFUSEE"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : UTF-8 avec marque d'ordre des octets, virgule, CRLF, guillemets doublés, retour à la ligne dans un champ",
+      "fichier": "import-utf8-bom.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ",",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Note": {
+          "member": "note",
+          "type": "text"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "CAT-A",
+              "libelle": "Papeterie, fournitures",
+              "note": "Dite \"courante\""
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "CAT-B",
+              "libelle": "Mobilier\r\nde bureau",
+              "note": "Sur deux lignes"
+            }
+          },
+          {
+            "line": 5,
+            "values": {
+              "code": "CAT-C",
+              "libelle": "Informatique",
+              "note": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : Windows-1252, tabulation, « É », « € », « Œ » sur un octet",
+      "fichier": "import-windows-1252.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": "\t",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Prix": {
+          "member": "prix",
+          "type": "text"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "CAT-E",
+              "libelle": "Écritoire légère",
+              "prix": "3,50 €"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "CAT-O",
+              "libelle": "Œillets et agrafes",
+              "prix": "1,20 €"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : séquence UTF-8 invalide → encodage",
+      "fichier": "import-utf8-invalide.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "csv : fichier Windows-1252 déclaré en UTF-8 → encodage",
+      "fichier": "import-windows-1252.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": "\t",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "csv : octet 0x81, non défini en Windows-1252 → encodage",
+      "fichier": "import-1252-octet-non-defini.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "csv : marque d'ordre des octets UTF-8 dans un fichier déclaré en Windows-1252 → encodage",
+      "fichier": "import-utf8-bom.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ",",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "csv : UTF-16 (« texte Unicode ») → encodage",
+      "fichier": "import-utf16.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "csv : lignes vides ignorées (vide, séparateurs seuls, blancs), nombre de cellules différent, conversions refusées, milliers",
+      "fichier": "import-lignes.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Quantité": {
+          "member": "quantite",
+          "type": "integer",
+          "thousands": " "
+        },
+        "Date": {
+          "member": "date",
+          "type": "date"
+        },
+        "Catégorie": {
+          "member": "categorie",
+          "type": "enum",
+          "enum": [
+            {
+              "code": "PAP",
+              "label": "Papeterie"
+            },
+            {
+              "code": "MOB",
+              "label": "Mobilier"
+            }
+          ]
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "L-01",
+              "quantite": 3,
+              "date": "2027-01-15",
+              "categorie": "PAP"
+            }
+          },
+          {
+            "line": 6,
+            "errors": [
+              {
+                "code": "colonnes"
+              }
+            ]
+          },
+          {
+            "line": 7,
+            "errors": [
+              {
+                "column": "Quantité",
+                "path": "quantite",
+                "code": "conversion"
+              },
+              {
+                "column": "Date",
+                "path": "date",
+                "code": "conversion"
+              },
+              {
+                "column": "Catégorie",
+                "path": "categorie",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 8,
+            "values": {
+              "code": "L-04",
+              "quantite": 1000,
+              "date": "2027-01-17",
+              "categorie": "PAP"
+            }
+          },
+          {
+            "line": 9,
+            "errors": [
+              {
+                "code": "colonnes"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : ligne d'en-tête déclarée à la ligne 3, champ sur deux lignes, numéros des lignes physiques",
+      "fichier": "import-en-tete-decale.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 3
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 4,
+            "values": {
+              "code": "R-01",
+              "libelle": "Première ligne\nsuite du libellé"
+            }
+          },
+          {
+            "line": 6,
+            "values": {
+              "code": "R-02",
+              "libelle": "Seconde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : ligne d'en-tête absente du fichier → colonne-absente",
+      "fichier": "import-en-tete-decale.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 40
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "colonne-absente"
+    },
+    {
+      "nom": "csv : colonne déclarée absente de l'en-tête → colonne-absente",
+      "fichier": "import-utf8.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Fournisseur": {
+          "member": "fournisseur",
+          "type": "text"
+        }
+      },
+      "erreur": "colonne-absente"
+    },
+    {
+      "nom": "csv : deux en-têtes identiques après retrait des blancs → colonne-en-double",
+      "fichier": "import-colonne-en-double.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "colonne-en-double"
+    },
+    {
+      "nom": "csv : guillemet jamais fermé → fichier-illisible",
+      "fichier": "import-guillemet-ouvert.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    },
+    {
+      "nom": "csv : texte après le guillemet fermant → fichier-illisible",
+      "fichier": "import-texte-apres-guillemet.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    },
+    {
+      "nom": "csv : fins de ligne par CR seul",
+      "fichier": "import-cr.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "CR-1",
+              "libelle": "Un"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "CR-2",
+              "libelle": "Deux"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : formats de date, date et heure dans le fuseau (heure d'été, heure qui n'existe pas), heures, entiers et décimaux, booléens, énumération, clés canoniques, liste de clés",
+      "fichier": "import-formats.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Iso": {
+          "member": "iso",
+          "type": "date"
+        },
+        "Jour": {
+          "member": "jour",
+          "type": "date",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Tirets": {
+          "member": "tirets",
+          "type": "date",
+          "dateFormat": "DD-MM-YYYY"
+        },
+        "Points": {
+          "member": "points",
+          "type": "date",
+          "dateFormat": "DD.MM.YYYY"
+        },
+        "Américain": {
+          "member": "americain",
+          "type": "date",
+          "dateFormat": "MM/DD/YYYY"
+        },
+        "Instant": {
+          "member": "instant",
+          "type": "datetime",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Heure": {
+          "member": "heure",
+          "type": "time"
+        },
+        "Entier": {
+          "member": "entier",
+          "type": "integer",
+          "thousands": "."
+        },
+        "Décimal": {
+          "member": "decimal",
+          "type": "decimal",
+          "decimal": ",",
+          "thousands": "."
+        },
+        "Booléen": {
+          "member": "booleen",
+          "type": "boolean",
+          "true": [
+            "O"
+          ],
+          "false": [
+            "N"
+          ]
+        },
+        "Catégorie": {
+          "member": "categorie",
+          "type": "enum",
+          "enum": [
+            {
+              "code": "PAP",
+              "label": "Papeterie"
+            },
+            {
+              "code": "MOB",
+              "label": "Mobilier de bureau"
+            }
+          ]
+        },
+        "Responsable": {
+          "member": "responsable",
+          "type": "relation",
+          "key": "integer"
+        },
+        "Jour clé": {
+          "member": "jour_cle",
+          "type": "relation",
+          "key": "date",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Articles": {
+          "member": "articles",
+          "type": "relations",
+          "split": ","
+        }
+      },
+      "fuseau": "Europe/Paris",
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "iso": "2027-03-01",
+              "jour": "2027-03-01",
+              "tirets": "2027-03-01",
+              "points": "2027-03-01",
+              "americain": "2027-03-01",
+              "instant": "2027-03-01T08:30:00Z",
+              "heure": "08:05:00",
+              "entier": 1234567,
+              "decimal": 1234.5,
+              "booleen": true,
+              "categorie": "PAP",
+              "responsable": "7",
+              "jour_cle": "2027-03-01",
+              "articles": [
+                "A-1",
+                "A-2"
+              ]
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "iso": "2027-12-31",
+              "jour": "2027-12-31",
+              "tirets": "2027-12-31",
+              "points": "2027-12-31",
+              "americain": "2027-12-31",
+              "instant": "2027-03-28T01:30:15Z",
+              "heure": "23:59:59",
+              "entier": -12,
+              "decimal": -0.25,
+              "booleen": false,
+              "categorie": "MOB",
+              "responsable": "42",
+              "jour_cle": "2027-12-31",
+              "articles": null
+            }
+          },
+          {
+            "line": 4,
+            "errors": [
+              {
+                "column": "Iso",
+                "path": "iso",
+                "code": "conversion"
+              },
+              {
+                "column": "Jour",
+                "path": "jour",
+                "code": "conversion"
+              },
+              {
+                "column": "Tirets",
+                "path": "tirets",
+                "code": "conversion"
+              },
+              {
+                "column": "Points",
+                "path": "points",
+                "code": "conversion"
+              },
+              {
+                "column": "Américain",
+                "path": "americain",
+                "code": "conversion"
+              },
+              {
+                "column": "Instant",
+                "path": "instant",
+                "code": "conversion"
+              },
+              {
+                "column": "Heure",
+                "path": "heure",
+                "code": "conversion"
+              },
+              {
+                "column": "Entier",
+                "path": "entier",
+                "code": "conversion"
+              },
+              {
+                "column": "Décimal",
+                "path": "decimal",
+                "code": "conversion"
+              },
+              {
+                "column": "Booléen",
+                "path": "booleen",
+                "code": "conversion"
+              },
+              {
+                "column": "Catégorie",
+                "path": "categorie",
+                "code": "conversion"
+              },
+              {
+                "column": "Responsable",
+                "path": "responsable",
+                "code": "conversion"
+              },
+              {
+                "column": "Jour clé",
+                "path": "jour_cle",
+                "code": "conversion"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : textes en NFC (en-tête décomposé), blancs Unicode retirés aux bords (U+00A0, U+202F, U+FEFF, tabulation) et gardés au milieu, ligne d'espaces insécables ignorée, milliers U+202F et U+00A0, bornes des entiers sûrs, heure qui existe deux fois (premier décalage)",
+      "fichier": "import-textes.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Montant": {
+          "member": "montant",
+          "type": "amount",
+          "decimal": ",",
+          "thousands": "\u202f"
+        },
+        "Quantité": {
+          "member": "quantite",
+          "type": "integer",
+          "thousands": "\u00a0"
+        },
+        "Entier": {
+          "member": "entier",
+          "type": "integer"
+        },
+        "Instant": {
+          "member": "instant",
+          "type": "datetime",
+          "dateFormat": "DD/MM/YYYY"
+        }
+      },
+      "fuseau": "Europe/Paris",
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "T-1",
+              "libelle": "Café au\u00a0lait",
+              "montant": 1250.5,
+              "quantite": 1000,
+              "entier": 9007199254740991,
+              "instant": "2027-10-31T00:30:00Z"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "T-2",
+              "libelle": "Z\ufeffwj",
+              "montant": 0.5,
+              "quantite": 12,
+              "entier": -9007199254740991,
+              "instant": "2027-10-31T02:30:00Z"
+            }
+          },
+          {
+            "line": 5,
+            "errors": [
+              {
+                "column": "Montant",
+                "path": "montant",
+                "code": "conversion"
+              },
+              {
+                "column": "Entier",
+                "path": "entier",
+                "code": "conversion"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : plus de 10 000 lignes de données → lot-trop-grand",
+      "fichier": "import-trop-de-lignes.csv",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "N": {
+          "member": "n",
+          "type": "text"
+        }
+      },
+      "erreur": "lot-trop-grand"
+    },
+    {
+      "nom": "csv : un classeur déclaré en CSV → fichier-illisible",
+      "fichier": "import-types.xlsx",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    },
+    {
+      "nom": "xlsx : chaînes partagées et en ligne, formule texte (échappements _x000D_ et _x005F_ décodés), valeur en cache, flottant non arrondi, dates du système 1900 (dont le 29 février 1900 refusé), erreurs, formule sans valeur, fusions, rangée masquée, nombres lus en texte (exposant compris), clé date d'une relation lue d'un numéro de série",
+      "fichier": "import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Demandes",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "N° registre": {
+          "member": "numeroAncien",
+          "type": "integer"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Montant": {
+          "member": "montant",
+          "type": "amount"
+        },
+        "Date du besoin": {
+          "member": "dateBesoin",
+          "type": "date"
+        },
+        "Créée le": {
+          "member": "dateOrigine",
+          "type": "datetime"
+        },
+        "Heure": {
+          "member": "heure",
+          "type": "time"
+        },
+        "Urgent": {
+          "member": "urgent",
+          "type": "boolean",
+          "true": [
+            "Oui"
+          ]
+        },
+        "Catégorie": {
+          "member": "categorie",
+          "type": "enum",
+          "enum": [
+            {
+              "code": "PAP",
+              "label": "Papeterie"
+            },
+            {
+              "code": "MOB",
+              "label": "Mobilier"
+            }
+          ]
+        },
+        "Matricule": {
+          "member": "demandeur",
+          "type": "relation"
+        },
+        "Jour clé": {
+          "member": "jourCle",
+          "type": "relation",
+          "key": "date"
+        },
+        "Formule": {
+          "member": "formule",
+          "type": "text"
+        }
+      },
+      "fuseau": "Europe/Paris",
+      "attendu": {
+        "ignoredColumns": [
+          "Observations"
+        ],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "numeroAncien": 1001,
+              "libelle": "Ramette œuvre",
+              "montant": 0.30000000000000004,
+              "dateBesoin": "2027-02-01",
+              "dateOrigine": "2027-02-01T08:00:00Z",
+              "heure": "12:00:00",
+              "urgent": true,
+              "categorie": "PAP",
+              "demandeur": "A001",
+              "jourCle": "2027-03-01",
+              "formule": "a\rb"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "numeroAncien": 1002,
+              "libelle": "Stylos \r bille",
+              "montant": 1250.5,
+              "dateBesoin": "1900-03-01",
+              "dateOrigine": "2027-02-01T22:59:59.999Z",
+              "heure": "08:15:00",
+              "urgent": true,
+              "categorie": "MOB",
+              "demandeur": "1000000000000000000000",
+              "jourCle": "2027-03-01",
+              "formule": "_x0041_"
+            }
+          },
+          {
+            "line": 4,
+            "errors": [
+              {
+                "column": "Montant",
+                "path": "montant",
+                "code": "conversion"
+              },
+              {
+                "column": "Date du besoin",
+                "path": "dateBesoin",
+                "code": "conversion"
+              },
+              {
+                "column": "Créée le",
+                "path": "dateOrigine",
+                "code": "conversion"
+              },
+              {
+                "column": "Heure",
+                "path": "heure",
+                "code": "conversion"
+              },
+              {
+                "column": "Urgent",
+                "path": "urgent",
+                "code": "conversion"
+              },
+              {
+                "column": "Catégorie",
+                "path": "categorie",
+                "code": "conversion"
+              },
+              {
+                "column": "Matricule",
+                "path": "demandeur",
+                "code": "conversion"
+              },
+              {
+                "column": "Jour clé",
+                "path": "jourCle",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 5,
+            "errors": [
+              {
+                "column": "Montant",
+                "path": "montant",
+                "code": "conversion"
+              },
+              {
+                "column": "Date du besoin",
+                "path": "dateBesoin",
+                "code": "conversion"
+              },
+              {
+                "column": "Créée le",
+                "path": "dateOrigine",
+                "code": "conversion"
+              },
+              {
+                "column": "Heure",
+                "path": "heure",
+                "code": "conversion"
+              },
+              {
+                "column": "Urgent",
+                "path": "urgent",
+                "code": "conversion"
+              },
+              {
+                "column": "Jour clé",
+                "path": "jourCle",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 6,
+            "values": {
+              "numeroAncien": 1005,
+              "libelle": "Fusionnée",
+              "montant": 10,
+              "dateBesoin": null,
+              "dateOrigine": null,
+              "heure": "00:00:00",
+              "urgent": false,
+              "categorie": "PAP",
+              "demandeur": "0.00000015",
+              "jourCle": null,
+              "formule": "1000000000000000000000"
+            }
+          },
+          {
+            "line": 7,
+            "values": {
+              "numeroAncien": 1006,
+              "libelle": null,
+              "montant": 20,
+              "dateBesoin": null,
+              "dateOrigine": null,
+              "heure": null,
+              "urgent": null,
+              "categorie": null,
+              "demandeur": null,
+              "jourCle": null,
+              "formule": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : feuille masquée lue comme les autres",
+      "fichier": "import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Lignes",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "N° registre": {
+          "member": "parent",
+          "type": "integer"
+        },
+        "Article": {
+          "member": "article",
+          "type": "text"
+        },
+        "Quantité": {
+          "member": "quantite",
+          "type": "integer"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "parent": 1001,
+              "article": "Ramette",
+              "quantite": 5
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "parent": 1001,
+              "article": "Agrafes",
+              "quantite": 2
+            }
+          },
+          {
+            "line": 4,
+            "values": {
+              "parent": 1002,
+              "article": "Stylo",
+              "quantite": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : feuille absente → feuille-absente",
+      "fichier": "import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Inconnue",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "feuille-absente"
+    },
+    {
+      "nom": "xlsx : système de dates 1904",
+      "fichier": "import-1904.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Date": {
+          "member": "date",
+          "type": "date"
+        },
+        "Instant": {
+          "member": "instant",
+          "type": "datetime"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "date": "1904-01-01",
+              "instant": "1904-01-01T06:00:00Z"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "date": "2027-02-01",
+              "instant": "2027-02-01T18:00:00Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : mêmes textes et bornes en chaînes partagées et en ligne, entiers bruts 2^53 − 1 et 2^53, numéro de série d'une heure qui existe deux fois",
+      "fichier": "import-textes.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Textes",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Montant": {
+          "member": "montant",
+          "type": "amount",
+          "decimal": ",",
+          "thousands": "\u202f"
+        },
+        "Quantité": {
+          "member": "quantite",
+          "type": "integer",
+          "thousands": "\u00a0"
+        },
+        "Entier": {
+          "member": "entier",
+          "type": "integer"
+        },
+        "Instant": {
+          "member": "instant",
+          "type": "datetime",
+          "dateFormat": "DD/MM/YYYY"
+        }
+      },
+      "fuseau": "Europe/Paris",
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "values": {
+              "code": "T-1",
+              "libelle": "Café au\u00a0lait",
+              "montant": 1250.5,
+              "quantite": 1000,
+              "entier": 9007199254740991,
+              "instant": "2027-10-31T00:30:00Z"
+            }
+          },
+          {
+            "line": 3,
+            "values": {
+              "code": "T-2",
+              "libelle": "Z\ufeffwj",
+              "montant": 0.5,
+              "quantite": 12,
+              "entier": -9007199254740991,
+              "instant": "2027-10-31T02:30:00Z"
+            }
+          },
+          {
+            "line": 5,
+            "errors": [
+              {
+                "column": "Montant",
+                "path": "montant",
+                "code": "conversion"
+              },
+              {
+                "column": "Entier",
+                "path": "entier",
+                "code": "conversion"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : chaînes en ligne, en-tête en ligne 2, colonne sans en-tête ignorée sans être nommée, rangée de blancs ignorée",
+      "fichier": "import-en-ligne.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Export",
+        "headerRow": 2
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [
+          "Note"
+        ],
+        "rows": [
+          {
+            "line": 3,
+            "values": {
+              "code": "E-1",
+              "libelle": "Un"
+            }
+          },
+          {
+            "line": 6,
+            "values": {
+              "code": "E-2",
+              "libelle": "Deux"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : caractère nul (« _x0000_ ») refusé dans une cellule, partagée ou en ligne, seule ou entourée, d'un texte comme d'une énumération (aucune base ne le range)",
+      "fichier": "import-caractere-nul.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Valeurs",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        },
+        "Libellé": {
+          "member": "libelle",
+          "type": "text"
+        },
+        "Catégorie": {
+          "member": "categorie",
+          "type": "enum",
+          "enum": [
+            {
+              "code": "PAP",
+              "label": "Papeterie"
+            },
+            {
+              "code": "MOB",
+              "label": "Mobilier"
+            }
+          ]
+        }
+      },
+      "attendu": {
+        "ignoredColumns": [],
+        "rows": [
+          {
+            "line": 2,
+            "errors": [
+              {
+                "column": "Libellé",
+                "path": "libelle",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 3,
+            "errors": [
+              {
+                "column": "Libellé",
+                "path": "libelle",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 4,
+            "errors": [
+              {
+                "column": "Catégorie",
+                "path": "categorie",
+                "code": "conversion"
+              }
+            ]
+          },
+          {
+            "line": 5,
+            "values": {
+              "code": "N-4",
+              "libelle": "Sans nul",
+              "categorie": "MOB"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : en-tête qui contient le caractère nul (« _x0000_ »), même d'une colonne ignorée : fichier illisible",
+      "fichier": "import-caractere-nul.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "En-tête",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "encodage"
+    },
+    {
+      "nom": "xlsx : archive qui se décompresse au-delà de 100 Mio → decompression",
+      "fichier": "import-bombe.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "decompression"
+    },
+    {
+      "nom": "xlsx : déclaration de type de document → fichier-illisible",
+      "fichier": "import-doctype.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    },
+    {
+      "nom": "xlsx : archive ZIP qui n'est pas un classeur → fichier-illisible",
+      "fichier": "import-pas-un-classeur.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    },
+    {
+      "nom": "xlsx : un CSV déclaré en xlsx → fichier-illisible",
+      "fichier": "import-utf8.csv",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "colonnes": {
+        "Code": {
+          "member": "code",
+          "type": "text"
+        }
+      },
+      "erreur": "fichier-illisible"
+    }
+  ]
+}

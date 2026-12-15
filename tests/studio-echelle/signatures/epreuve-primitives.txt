@@ -1,4 +1,4 @@
-== accueil 940b67d5a719d074 (270 éléments)
+== accueil 04cbf42489a88d21 (279 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -239,6 +239,15 @@ body [class="studio-app"]
              td
               wf-badge
                span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « — »
+            tr
+             td « Reprise de données »
+              span [class="studio-petit"] « import »
+             td « au besoin »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
              td « — »
             tr
              td « Cycle de vie et approbations »

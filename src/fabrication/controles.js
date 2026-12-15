@@ -26,6 +26,7 @@ import { controlerTransitions } from './controles/transitions.js';
 import { controlerHistorique } from './controles/historique.js';
 import { controlerDocuments } from './controles/documents.js';
 import { controlerNumerotation } from './controles/numerotation.js';
+import { controlerReprise } from './controles/reprise.js';
 import { controlerValidation } from './controles/validation.js';
 import { controlerAgregats } from './controles/agregats.js';
 import { controlerCalendriers } from './controles/calendriers.js';
@@ -43,10 +44,11 @@ const FAMILLES_JOUEES = [
   { nom: 'droits', titre: 'Matrice des droits : chaque persona, chaque entité, chaque attribut, refus compris', jouer: controlerDroits },
   { nom: 'cloisonnement', titre: 'Accès direct refusé à ce qu\'une liste ne montre pas', jouer: controlerCloisonnement },
   { nom: 'portee', titre: 'Cloisonnement par structure : rôles réservés (for) valant pour les seules personnes rattachées, portée des rôles sur les entités cloisonnées (listes, fiche, agrégats, écritures, canaux 9a à 9d), écriture de l\'organisation par un rôle transverse', jouer: controlerPortee },
-  { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition', jouer: controlerTransitions },
+  { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition, hors reprise de données', jouer: controlerTransitions },
   { nom: 'historique', titre: 'Historique des actes : une entrée au nom de qui agit, nom figé à l\'acte, motif copié, servi comme la fiche (refus et portée compris), valeurs filtrées et liens, lu par l\'ancien approbateur', jouer: controlerHistorique },
   { nom: 'documents', titre: 'Documents d\'un enregistrement : rendu à la demande selon la rubrique documents, la lecture et la portée du rôle qui le cite (403, 404), mention « non définitif », valeurs canoniques égales à celles de la référence (à la demande et figées, PDF compris), document figé attaché et son code de vérification résolu, spécimens jamais servis', jouer: controlerDocuments },
   { nom: 'numerotation', titre: 'Références séquentielles : une ligne chargée numérotée avance le compteur, deux attributions donnent n et n + 1, une validation à blanc ne consomme rien, un numéro attribué par une transition est gardé à la nouvelle soumission, le compteur repart à chaque période', jouer: controlerNumerotation },
+  { nom: 'reprise', titre: 'Reprise de données : réservée aux rôles qui la citent et à la fenêtre de l\'exploitant, décrite dans l\'OpenAPI de qui la lance, contrôle à blanc sans écriture, application tout ou rien et sans effet (marque, audit et historique à l\'opérateur, états admis, circuit sans son auteur), second passage inchangé, enregistrement modifié depuis refusé, compteur porté au rang repris, comptes rendus et valeurs égaux à ceux de la référence', jouer: controlerReprise },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },
   { nom: 'calendriers', titre: 'Calendriers : servis selon les droits, la fenêtre d\'une période retient exactement les éléments qui la touchent', jouer: controlerCalendriers },
@@ -62,14 +64,15 @@ export const FAMILLES = Object.fromEntries(FAMILLES_JOUEES.map((f) => [f.nom, f.
 
 /**
  * Joue les contrôles dérivés du modèle.
- * @param {{ modele: object, essai: object, transport: Function, oracle?: Function, familles?: string[] }} options
+ * @param {{ modele: object, essai: object, transport: Function, oracle?: Function, familles?: string[], ressources?: Map }} options
  *   transport : celui de l'exécuteur de scénarios ((méthode, chemin, { requete, corps, persona }) → { status, corps }) ;
  *   oracle : le même transport vers l'exécution de référence du même modèle (famille « reference ») ;
- *   familles : les familles à jouer (toutes par défaut).
+ *   familles : les familles à jouer (toutes par défaut) ; ressources : celles du modèle résolu (fichiers d'import d'essai
+ *   de la famille « reprise », qui ne joue ses parcours qu'avec elles).
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, familles: object, controles: object[] }>}
  */
-export async function jouerControles({ modele, essai, transport, oracle = null, familles = null }) {
-  const { controles, noter, ...commun } = creerContexte({ modele, essai, transport, oracle });
+export async function jouerControles({ modele, essai, transport, oracle = null, familles = null, ressources = null }) {
+  const { controles, noter, ...commun } = creerContexte({ modele, essai, transport, oracle, ressources });
   for (const famille of FAMILLES_JOUEES) {
     // Le nom de la famille ne s'écrit qu'ici : ses contrôles sont notés sous le nom de sa ligne du registre.
     const noterIci = (description, ok, detail) => noter(famille.nom, description, ok, detail);

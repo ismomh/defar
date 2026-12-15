@@ -1,0 +1,1 @@
+{ "roles": { "repreneur": { "label": "Reprise", "features": ["reprendre"], "imports": ["demandes", "demandes"] } } }

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "VALIDEE", "label": "Validée" },
+        { "code": "REFUSEE", "label": "Refusée" },
+        { "code": "LIVREE", "label": "Livrée" }
+      ]
+    },
+    "OrigineDemande": {
+      "label": "Origine d'une demande",
+      "values": [
+        { "code": "SAISIE", "label": "Saisie dans l'application" },
+        { "code": "ANCIEN_REGISTRE", "label": "Ancien registre" }
+      ]
+    }
+  },
+  "entities": {
+    "CategorieFourniture": {
+      "label": { "singular": "Catégorie de fourniture", "plural": "Catégories de fournitures" },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "attributes": {
+        "code": { "label": "Code", "type": "text", "required": true, "unique": true, "maxLength": 10 },
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 100 }
+      }
+    },
+    "Demande": {
+      "label": { "singular": "Demande de fournitures", "plural": "Demandes de fournitures" },
+      "description": "Une demande de fournitures d'un agent, visée par le chef de son site ; cloisonnée par la structure du demandeur.",
+      "display": "objet",
+      "attributes": {
+        "reference": { "label": "Référence", "type": "text", "readOnly": true, "description": "Attribuée à la soumission.", "sequence": { "format": "DF-{year}-{n:4}" } },
+        "numeroAncien": { "label": "N° dans l'ancien registre", "type": "text", "unique": true, "maxLength": 20 },
+        "objet": { "label": "Objet", "type": "text", "required": true, "maxLength": 200 },
+        "dateOrigine": { "label": "Date de la demande d'origine", "type": "date" },
+        "dateBesoin": { "label": "Date du besoin", "type": "date", "required": true, "notInPast": true },
+        "montant": { "label": "Montant estimé", "type": "amount", "scale": 2 },
+        "urgent": { "label": "Urgent", "type": "boolean", "default": false },
+        "statut": { "label": "Statut", "type": "enum", "enum": "StatutDemande", "default": "BROUILLON", "readOnly": true },
+        "motifRefus": { "label": "Motif du refus", "type": "text", "maxLength": 500 },
+        "origine": { "label": "Origine", "type": "enum", "enum": "OrigineDemande", "default": "SAISIE", "readOnly": true }
+      },
+      "relations": {
+        "demandeur": { "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Demandeur", "required": true, "readOnly": true, "default": { "expr": { "currentUser": [] } } },
+        "categorie": { "kind": "manyToOne", "target": "CategorieFourniture", "label": "Catégorie", "required": true },
+        "lignes": { "kind": "oneToMany", "target": "LigneDemande", "composition": true, "inverse": "demande", "label": "Lignes" }
+      },
+      "behaviors": { "audit": true, "dataScope": "demandeur.structure" }
+    },
+    "LigneDemande": {
+      "label": { "singular": "Ligne de demande", "plural": "Lignes de demande" },
+      "display": "article",
+      "attributes": {
+        "article": { "label": "Article", "type": "text", "required": true, "maxLength": 120 },
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1 }
+      },
+      "relations": {
+        "demande": { "kind": "manyToOne", "target": "Demande", "label": "Demande", "required": true }
+      }
+    }
+  }
+}

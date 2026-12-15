@@ -18,8 +18,8 @@ const MOTIF = 'Contrôle de la numérotation';
 const A_UN = new Set(['manyToOne', 'oneToOne']);
 const JOUR = 86_400_000;
 
-/** Attributs numérotés du modèle : [{ ref, nom, format, transitions (ids des actions assign, par workflow) }]. */
-function attributsNumerotes(modele) {
+/** Attributs numérotés du modèle : [{ ref, nom, format, assign (actions assign, par workflow : { w, t }) }]. */
+export function attributsNumerotes(modele) {
   const liste = [];
   for (const [ref, e] of Object.entries(modele.entities ?? {})) {
     for (const [nom, m] of Object.entries(e.members ?? {})) {
@@ -43,6 +43,109 @@ function periodeSuivante(periode) {
 /** Instant (UTC) au milieu de la période : le 15 à midi, dans la période quel que soit le fuseau. */
 const milieuDe = (periode) => (periode.length === 4 ? `${periode}-01-15T12:00:00Z` : `${periode}-15T12:00:00Z`);
 
+/**
+ * Attribution d'un numéro à un attribut numéroté, jouée par l'API (création remplie d'office, puis la transition qui
+ * l'attribue, assign) : { createur, attribuer, fiche, franchir, observer }, ou null si aucun persona ne crée l'entité.
+ * attribuer({ blanc }) rend { id, valeur, avant, transition } (avant : valeur entre la création et la transition), ou
+ * null si l'attribution ne se joue pas ainsi. Partagée avec la famille « reprise » (compteur porté au rang repris).
+ */
+export function preparerAttribution({ modele, personas, appel, lister }, a) {
+  const e = modele.entities[a.ref];
+  const createur = personas.find((p) => droitsSur(modele, p.module, a.ref).some((d) => d.create));
+  if (!createur) return null;
+  const droits = droitsSur(modele, createur.module, a.ref);
+  const saisissable = (nom, m) => !m.hidden && !m.readOnly && !m.state && !(m.kind === 'attribute' && m.computed) && niveauMaximal(droits, nom) === 'write';
+  const directe = e.behaviors?.dataScope?.length === 1 ? e.behaviors.dataScope[0] : null;
+  const horloge = async () => Date.parse((await appel('GET', '/api/essai/horloge', {})).corps?.instant ?? '');
+  let cree = 0;
+
+  /** Valeurs d'une création remplies d'office : membres obligatoires saisissables, sans défaut. */
+  async function valeursDeCreation(maintenant) {
+    const valeurs = {};
+    for (const [nom, m] of Object.entries(e.members)) {
+      if (!(m.required || nom === e.key) || m.default !== undefined || nom === directe || !saisissable(nom, m)) continue;
+      if (m.kind === 'relation') {
+        if (m.composition || !modele.entities[m.target]) return null;
+        const cible = ((await lister(createur, m.target)) ?? [])[0];
+        if (!cible) return null;
+        valeurs[nom] = A_UN.has(m.relation) ? cible.id : [cible.id];
+      } else if (nom === e.key && ['text', 'string'].includes(m.type)) valeurs[nom] = `CTRL-NUM-${++cree}`;
+      else if (['text', 'string', 'longText'].includes(m.type)) valeurs[nom] = MOTIF.slice(0, m.maxLength ?? MOTIF.length);
+      else if (m.type === 'date') valeurs[nom] = new Date(maintenant + 30 * JOUR).toISOString().slice(0, 10);
+      else if (m.type === 'datetime') valeurs[nom] = new Date(maintenant + 30 * JOUR).toISOString().slice(0, 16);
+      else if (['integer', 'decimal', 'amount', 'percent'].includes(m.type)) valeurs[nom] = typeof m.min === 'number' ? m.min : 1;
+      else if (m.type === 'boolean') valeurs[nom] = false;
+      else if (m.type === 'enum' && Array.isArray(m.values) && m.values.length) valeurs[nom] = m.values[0];
+      else return null;
+    }
+    return valeurs;
+  }
+
+  /** Valeurs exigées par une transition, remplies d'office ; null si l'une ne se remplit pas. */
+  async function valeursExigees(t, persona) {
+    const valeurs = {};
+    for (const nom of t.requires ?? []) {
+      const m = e.members[nom];
+      if (m?.kind === 'attribute' && ['text', 'string', 'longText'].includes(m.type)) valeurs[nom] = MOTIF;
+      else if (m?.kind === 'attribute' && m.type === 'date') valeurs[nom] = '2027-06-15';
+      else if (m?.kind === 'relation' && !m.composition && modele.entities[m.target]) {
+        const cible = ((await lister(persona, m.target)) ?? [])[0];
+        if (!cible) return null;
+        valeurs[nom] = A_UN.has(m.relation) ? cible.id : [cible.id];
+      } else return null;
+    }
+    return valeurs;
+  }
+
+  const fiche = async (persona, id) => {
+    const r = await appel('GET', `${cheminDe(a.ref)}/${id}`, { persona: persona.id });
+    return r.status === 200 ? r.corps : null;
+  };
+  const observer = async (id) => (await appel('POST', '/api/essai/observer', { corps: { entity: a.ref, id, paths: [a.nom] } })).corps?.values?.[a.nom] ?? null;
+
+  /** Franchit la transition t sur id par le premier persona à qui elle est annoncée ; rend la réponse, ou null. */
+  async function franchir(id, t, { valider = false } = {}) {
+    for (const persona of [createur, ...personas.filter((p) => p !== createur)]) {
+      const x = await fiche(persona, id);
+      if (!x?._allowed?.transitions?.includes(t.id)) continue;
+      const valeurs = await valeursExigees(t, persona);
+      if (valeurs === null) return null;
+      const corps = { _version: x._version, ...(Object.keys(valeurs).length ? { values: valeurs } : {}) };
+      return appel('POST', `${cheminDe(a.ref)}/${id}/transitions/${t.id}${valider ? '/validate' : ''}`, { persona: persona.id, corps });
+    }
+    return null;
+  }
+
+  /**
+   * Une attribution : création, puis (assign) la première transition qui attribue l'attribut et que le créateur ou
+   * un autre persona peut franchir sur l'enregistrement créé. Rend { id, valeur, avant } ou null si elle ne se joue pas.
+   * avant : valeur observée entre la création et la transition (assign).
+   */
+  async function attribuer({ blanc = false } = {}) {
+    const valeurs = await valeursDeCreation(await horloge());
+    if (valeurs === null) return null;
+    if (blanc && !a.assign.length) {
+      const r = await appel('POST', `${cheminDe(a.ref)}/validate`, { persona: createur.id, corps: valeurs });
+      return r.status === 200 ? { blanc: true } : null;
+    }
+    const c = await appel('POST', cheminDe(a.ref), { persona: createur.id, corps: valeurs });
+    if (c.status < 200 || c.status >= 300 || !c.corps?.id) return null;
+    if (!a.assign.length) return { id: c.corps.id, valeur: await observer(c.corps.id) };
+    const avant = await observer(c.corps.id);
+    for (const { t } of a.assign) {
+      if (blanc) {
+        const v = await franchir(c.corps.id, t, { valider: true });
+        if (v?.status === 200) return { blanc: true, id: c.corps.id };
+        continue;
+      }
+      const r = await franchir(c.corps.id, t);
+      if (r && r.status >= 200 && r.status < 300) return { id: c.corps.id, valeur: await observer(c.corps.id), avant, transition: t };
+    }
+    return null;
+  }
+  return { createur, attribuer, fiche, franchir, observer };
+}
+
 export async function controlerNumerotation({ modele, essai, personas, appel, noter, reinitialiser, lister }) {
   const fuseau = modele.app?.locale?.timezone ?? 'UTC';
   const lignesDe = (ref) => (essai.data ?? []).filter((b) => b.entity === ref).flatMap((b) => b.rows ?? []);
@@ -50,104 +153,15 @@ export async function controlerNumerotation({ modele, essai, personas, appel, no
 
   for (const a of attributsNumerotes(modele)) {
     const e = modele.entities[a.ref];
-    const createur = personas.find((p) => droitsSur(modele, p.module, a.ref).some((d) => d.create));
-    if (!createur) continue;
-    const droits = droitsSur(modele, createur.module, a.ref);
-    const saisissable = (nom, m) => !m.hidden && !m.readOnly && !m.state && !(m.kind === 'attribute' && m.computed) && niveauMaximal(droits, nom) === 'write';
-    const directe = e.behaviors?.dataScope?.length === 1 ? e.behaviors.dataScope[0] : null;
+    const preparee = preparerAttribution({ modele, personas, appel, lister }, a);
+    if (!preparee) continue;
+    const { attribuer, fiche, franchir, observer } = preparee;
     const rangs = new Map(); // période → plus grand rang lu dans les lignes chargées
     const lire = (valeur) => {
       const lu = relireNumero(a.format, valeur);
       if (lu) rangs.set(lu.periode, Math.max(rangs.get(lu.periode) ?? 0, lu.n));
     };
     for (const ligne of lignesDe(a.ref)) lire(ligne[a.nom]);
-    let cree = 0;
-
-    /** Valeurs d'une création remplies d'office : membres obligatoires saisissables, sans défaut. */
-    async function valeursDeCreation(maintenant) {
-      const valeurs = {};
-      for (const [nom, m] of Object.entries(e.members)) {
-        if (!(m.required || nom === e.key) || m.default !== undefined || nom === directe || !saisissable(nom, m)) continue;
-        if (m.kind === 'relation') {
-          if (m.composition || !modele.entities[m.target]) return null;
-          const cible = ((await lister(createur, m.target)) ?? [])[0];
-          if (!cible) return null;
-          valeurs[nom] = A_UN.has(m.relation) ? cible.id : [cible.id];
-        } else if (nom === e.key && ['text', 'string'].includes(m.type)) valeurs[nom] = `CTRL-NUM-${++cree}`;
-        else if (['text', 'string', 'longText'].includes(m.type)) valeurs[nom] = MOTIF.slice(0, m.maxLength ?? MOTIF.length);
-        else if (m.type === 'date') valeurs[nom] = new Date(maintenant + 30 * JOUR).toISOString().slice(0, 10);
-        else if (m.type === 'datetime') valeurs[nom] = new Date(maintenant + 30 * JOUR).toISOString().slice(0, 16);
-        else if (['integer', 'decimal', 'amount', 'percent'].includes(m.type)) valeurs[nom] = typeof m.min === 'number' ? m.min : 1;
-        else if (m.type === 'boolean') valeurs[nom] = false;
-        else if (m.type === 'enum' && Array.isArray(m.values) && m.values.length) valeurs[nom] = m.values[0];
-        else return null;
-      }
-      return valeurs;
-    }
-
-    /** Valeurs exigées par une transition, remplies d'office ; null si l'une ne se remplit pas. */
-    async function valeursExigees(t, persona) {
-      const valeurs = {};
-      for (const nom of t.requires ?? []) {
-        const m = e.members[nom];
-        if (m?.kind === 'attribute' && ['text', 'string', 'longText'].includes(m.type)) valeurs[nom] = MOTIF;
-        else if (m?.kind === 'attribute' && m.type === 'date') valeurs[nom] = '2027-06-15';
-        else if (m?.kind === 'relation' && !m.composition && modele.entities[m.target]) {
-          const cible = ((await lister(persona, m.target)) ?? [])[0];
-          if (!cible) return null;
-          valeurs[nom] = A_UN.has(m.relation) ? cible.id : [cible.id];
-        } else return null;
-      }
-      return valeurs;
-    }
-
-    const fiche = async (persona, id) => {
-      const r = await appel('GET', `${cheminDe(a.ref)}/${id}`, { persona: persona.id });
-      return r.status === 200 ? r.corps : null;
-    };
-    const observer = async (id) => (await appel('POST', '/api/essai/observer', { corps: { entity: a.ref, id, paths: [a.nom] } })).corps?.values?.[a.nom] ?? null;
-
-    /** Franchit la transition t sur id par le premier persona à qui elle est annoncée ; rend la réponse, ou null. */
-    async function franchir(id, t, { valider = false } = {}) {
-      for (const persona of [createur, ...personas.filter((p) => p !== createur)]) {
-        const x = await fiche(persona, id);
-        if (!x?._allowed?.transitions?.includes(t.id)) continue;
-        const valeurs = await valeursExigees(t, persona);
-        if (valeurs === null) return null;
-        const corps = { _version: x._version, ...(Object.keys(valeurs).length ? { values: valeurs } : {}) };
-        return appel('POST', `${cheminDe(a.ref)}/${id}/transitions/${t.id}${valider ? '/validate' : ''}`, { persona: persona.id, corps });
-      }
-      return null;
-    }
-
-    /**
-     * Une attribution : création, puis (assign) la première transition qui attribue l'attribut et que le créateur ou
-     * un autre persona peut franchir sur l'enregistrement créé. Rend { id, valeur, avant } ou null si elle ne se joue pas.
-     * avant : valeur observée entre la création et la transition (assign).
-     */
-    async function attribuer({ blanc = false } = {}) {
-      const valeurs = await valeursDeCreation(await horloge());
-      if (valeurs === null) return null;
-      if (blanc && !a.assign.length) {
-        const r = await appel('POST', `${cheminDe(a.ref)}/validate`, { persona: createur.id, corps: valeurs });
-        return r.status === 200 ? { blanc: true } : null;
-      }
-      const c = await appel('POST', cheminDe(a.ref), { persona: createur.id, corps: valeurs });
-      if (c.status < 200 || c.status >= 300 || !c.corps?.id) return null;
-      if (!a.assign.length) return { id: c.corps.id, valeur: await observer(c.corps.id) };
-      const avant = await observer(c.corps.id);
-      for (const { t } of a.assign) {
-        if (blanc) {
-          const v = await franchir(c.corps.id, t, { valider: true });
-          if (v?.status === 200) return { blanc: true, id: c.corps.id };
-          continue;
-        }
-        const r = await franchir(c.corps.id, t);
-        if (r && r.status >= 200 && r.status < 300) return { id: c.corps.id, valeur: await observer(c.corps.id), avant, transition: t };
-      }
-      return null;
-    }
-
     // Ligne chargée : un enregistrement déjà numéroté (rang du jeu d'essai + 40) dans la période de l'horloge.
     await reinitialiser();
     const instant = await horloge();

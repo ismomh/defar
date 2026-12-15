@@ -147,6 +147,28 @@ describe('opérations du contrat', () => {
     expect((formulaire.get('file') as File).name).toBe('devis.pdf');
   });
 
+  it('contrôle puis applique une reprise de données, le fichier dans le champ file, et lit le journal et un lot', async () => {
+    const { api, appels } = apiSimulee([{ window: { open: true, until: null }, items: [] }, { id: 'l1' }, { id: 'l1' }, { items: [] }, { id: 'l1' }]);
+    const fichier = new File(['Code;Libellé'], 'categories.csv', { type: 'text/csv' });
+    await api.reprises();
+    await api.controlerReprise('fournitures:categories', fichier);
+    await api.appliquerReprise('fournitures:categories', 'l1', fichier);
+    await api.lotsDeReprise('fournitures:categories', { page: 2, size: 10 });
+    await api.lotDeReprise('fournitures:categories', 'l1', { outcome: 'warnings', page: 1, size: 50 });
+    expect(appels.map((a) => `${a.methode} ${a.adresse}`)).toEqual([
+      'GET /api/imports',
+      'POST /api/imports/fournitures/categories/check',
+      'POST /api/imports/fournitures/categories/runs/l1/apply',
+      'GET /api/imports/fournitures/categories/runs?page=2&size=10',
+      'GET /api/imports/fournitures/categories/runs/l1?outcome=warnings&page=1&size=50',
+    ]);
+    for (const appel of appels.slice(1, 3)) {
+      const formulaire = appel.corps as FormData;
+      expect([...formulaire.keys()]).toEqual(['file']);
+      expect((formulaire.get('file') as File).name).toBe('categories.csv');
+    }
+  });
+
   it("pilote le mode essai sans en-tête d'authentification", async () => {
     const { api, appels } = apiSimulee([{ personas: { awa: { label: 'Awa', login: 'A001', roles: ['agent'] } } }, { instant: '2027-01-04T09:00:00Z' }, { instant: '2027-01-04T08:00:00Z' }, { items: [] }]);
     await expect(api.personas()).resolves.toHaveProperty('awa.login', 'A001');

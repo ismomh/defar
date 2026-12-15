@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "affectations": {
+      "label": "Affectations de l'ancien registre",
+      "description": "Identité composée : une affectation par agent et par période, champs d'une contrainte unique de l'entité.",
+      "entity": "Affectation",
+      "source": { "format": "csv", "separator": ";" },
+      "match": ["agent", "periode"],
+      "onExisting": "update",
+      "columns": {
+        "Matricule": { "member": "agent" },
+        "Période": { "member": "periode" },
+        "Poste": { "member": "poste" }
+      }
+    }
+  }
+}

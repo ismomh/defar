@@ -1,0 +1,19 @@
+{
+  "id": "hugo",
+  "login": "N002",
+  "label": "Hugo Martin",
+  "description": "Hugo Martin, chef du site Nord",
+  "roles": [
+    "chef",
+    "agent"
+  ],
+  "moduleRoles": [
+    "fournitures:chef",
+    "fournitures:demandeur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "feb8eccc-d5ab-5eca-808c-c6d551ee6c55",
+    "_display": "Hugo Martin"
+  }
+}

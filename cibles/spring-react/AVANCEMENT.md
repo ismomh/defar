@@ -2309,3 +2309,73 @@ La table des compteurs et ses deux instructions, l'attribution à la création e
 compteurs au chargement et au démarrage, le refus d'une écriture interne d'un attribut numéroté, la borne du rang,
 le renommage des compteurs et les remarques de période et d'attribut devenu numéroté à la migration, les vecteurs
 `numerotation.json`.
+
+## Reprise de données (chantier 3, étape 3, 15 décembre 2026)
+
+Portage de `src/execution/reprise.js` et de `src/tableur/` ([`conception-reprise.md`](../../docs/conception-reprise.md),
+section 15, étape 3) ; spécification : [`docs/cibles/spring-react.md`](../../docs/cibles/spring-react.md), « Reprise de
+données ». La cible déclare `import/1`.
+
+### Fait et vérifié
+
+- **Modèle** : rubrique `imports` du modèle résolu et des rôles de module (`Modele.imports`, `RoleModule.imports`),
+  refusées sans la capacité ; empreinte du modèle (`Modele.empreinte`, SHA-256 du document relu).
+- **Lecteurs** (`defar.socle.tableur`) : commons-csv 1.14.1 derrière un décodage strict, POI 6.0.1 en lecture
+  événementielle, borne de décompression contrôlée avant POI (`Archive`), conversions ; `VecteursImportTest`.
+- **Jugement et journal** (`moteur.Reprises`) : contrôle à blanc dans `Magasin.essayer`, application tout ou rien
+  dans `Magasin.pointDeReprise`, un point de reprise par ligne ; unicité jugée par la base, valeur prise par une
+  écriture concurrente refusée sur la ligne (`unique`) ; index des clés, dernières écritures et nombres d'entrées
+  d'historique lus une fois par lot ; marque `_import` de la lecture d'une fiche ; entrée d'historique de source
+  `import` et circuits ouverts avec auteur (`Processus.consignerReprise`, `ouvrirCircuitsALaReprise`,
+  `nombresDEntrees`) ; `Probleme` porte des propriétés en plus (`run` du `422 import-rejected`).
+- **Tables** `defar_reprise` et `defar_reprise_ligne`, version 9 des tables du système, migration 8 → 9 ; la colonne
+  `entite` suit un renommage d'entité.
+- **Routes** `/api/imports…`, verrou consultatif sans attente (`pg_try_advisory_xact_lock`, clé faite du schéma et
+  du nom qualifié de la reprise, `409 import-busy`),
+  fenêtre `DEFAR_REPRISE_DE_DONNEES_JUSQUA` (`ReglagesDuSocle.FENETRE_DE_REPRISE`, lue au démarrage par
+  `SocleMoteurAutoConfiguration` et journalisée ; valeur sans fuseau refusée), `importClosed` de l'essai, corps de
+  10 Mio (limite du conteneur au plus grand des deux, `413 bad-request` dans la forme du contrat par
+  `spring.servlet.multipart.resolve-lazily=true`), OpenAPI et `/api/meta/session` (`imports: true`) identiques à
+  la référence. Gabarit : propriété et README.
+- **Fabrication** : `epreuve-reprise` conforme sur `spring-react` (16 scénarios sur 16 au rang 3, 707 contrôles
+  dérivés), fabriqué par le job `spring-react` de la CI.
+- **Mesures** (section 10) : 10 000 lignes, 14 à 21 s par contrôle ou application (cible 60 s) ; 1 000 lignes, 0,7
+  à 5,4 s contrôle et application (cible 10 s) ; lecture concurrente pendant 10 000 SAVEPOINT : médiane 0,35 ms
+  (0,32 à vide), au plus 19 ms. Pas de repli nécessaire. Chiffres dans la spécification.
+
+### Tests
+
+`tableur.VecteursImportTest` (32), `api.RepriseALEssaiTest` (11), `securite.DepotDUnLotParHttpTest` (2, vrai
+conteneur), `migrations.MigrationDeLaRepriseTest` (2), `configuration.SocleAutoConfigurationTest` (fenêtre lue au
+démarrage par le bean `moteur`, de sa propriété ou de sa variable d'environnement), `api.BancDeLaRepriseTest`
+(ignoré sans `DEFAR_BANC_REPRISE`). Attendus mis à jour pour les tables nouvelles : `SchemaSqlTest`, `MigrationTest`,
+`MigrationDeLHistoriqueTest`, `MigrationDesParametresTest`, `MigrationDesCompteursTest`. `outils/modeles-de-test.sh`
+résout `epreuve-reprise` et produit ses OpenAPI et sessions par persona.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+Lecteurs et vecteurs `import.json`, routes et ordre des refus, jugement par point de reprise, unicité par la base,
+verrou sans attente, journal et ses deux tables, marque `_import`, historique de source `import`, fenêtre par la
+configuration avec fuseau obligatoire, taille du corps, OpenAPI et session.
+
+### Non fait
+
+- Le second passage d'un lot inchangé coûte autant qu'une création (14 s pour 10 000 lignes) : chaque ligne
+  existante relit son enregistrement et ses lignes de composition, là où la référence les lit une fois par lot.
+  Dans la cible ; à grouper si un pilote le demande.
+- Renommage d'une reprise (nom qualifié) dans les migrations : avec l'outillage, étape 5 du chantier.
+
+### Corrections après relecture (15 décembre 2026)
+
+Dix remarques retenues (détail dans la note de réalisation de l'étape 3 de `conception-reprise.md`) : seule la
+violation d'unicité (`DuplicateKeyException`) devient une ligne `unique` ; le caractère nul d'une cellule est refusé
+à la conversion (`conversion`), d'un en-tête à la lecture (`encodage`), comme dans la référence (vecteurs
+`import-caractere-nul.xlsx`) ; la clé du verrou contient le schéma ; l'application est éprouvée contre le verrou ;
+`import-busy` est au contrat ; la fenêtre est éprouvée au démarrage du contexte ; un envoi au-delà de la limite du
+conteneur rend `413 bad-request` dans la forme du contrat (`resolve-lazily`, `DepotDUnLotParHttpTest`) ; commentaires
+de `Schema` et documents corrigés.
+
+
+### Étape 4 du chantier : famille de contrôles `reprise` (15 décembre 2026)
+
+Rien ne change dans le socle. La chaîne joue la famille `reprise` au rang 4 (`src/fabrication/controles/reprise.js`), avec les fichiers d'import d'essai du modèle résolu et la référence comme oracle. Sur `spring-react`, `epreuve-reprise` passe ses 350 contrôles du premier coup (rang 4 : 1057 contrôles sur 1057, contre 707 avant la famille) : droits et refus, fenêtre fermée, OpenAPI et session, contrôle à blanc sans écriture, application sans effet, marque `_import`, `_audit`, historique, états, circuits avec leur auteur écarté, second passage, `modifie-depuis`, compteur, tout ou rien, comptes rendus et valeurs égaux à ceux de la référence. Après la relecture de l'étape 4, la famille exige `_audit` de toute entité auditée (création et modification), contrôle l'auteur, le lot et l'état de l'entrée d'historique de la reprise et la compare à celle de la référence, et vérifie qu'un circuit est ouvert dans un état d'attente : `spring-react` passe encore tout, sans changement du socle (rang 4 : 1077 contrôles sur 1077, dont 370 de la famille).

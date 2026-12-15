@@ -1,0 +1,2 @@
+{ "imports": { "demandes": { "label": "Demandes", "entity": "Demande", "source": { "format": "xlsx", "sheet": "Demandes" }, "columns": { "N°": { "member": "numeroAncien" } },
+  "lines": { "relation": "lignes", "entity": "LigneDemande", "sheet": "Lignes", "columns": { "Article": { "member": "article" } } } } } }

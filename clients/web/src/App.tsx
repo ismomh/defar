@@ -30,6 +30,7 @@ dayjs.locale('fr');
 const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
 const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
 const PageParametres = lazy(() => import('./coquille/Parametres').then((m) => ({ default: m.PageParametres })));
+const PageReprise = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageReprise })));
 const differee = (page: ReactNode) => <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} className="df-attente-de-page" />}>{page}</Suspense>;
 
 /** Langue, fuseau et devise de l'application, avec des replis sûrs. */
@@ -190,6 +191,8 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'taches', element: differee(<PageTaches />) },
         // Paramètres applicatifs : lisibles par tout utilisateur connecté ; l'entrée de menu suit meta.settings.
         { path: 'parametres', element: differee(<PageParametres />) },
+        // Reprise de données : ouverte à qui a une reprise permise ; l'entrée de menu suit imports de /api/meta/session.
+        { path: 'reprise', element: differee(<PageReprise />) },
         { path: 'notifications', element: <PageNotifications /> },
         { path: '*', element: <PageDErreur sorte="introuvable" /> },
       ],
@@ -220,9 +223,10 @@ function ApplicationDe({ cle }: { cle: string }) {
 
 /** Page d'accueil : la première entrée du menu. */
 function Accueil() {
-  const { meta } = useApplication();
+  const { meta, session } = useApplication();
   const premiere = premiereEntree(meta);
   if (premiere) return <Navigate to={adresses.ecran(premiere.screen)} replace />;
   if (meta.settings?.length) return <Navigate to={adresses.parametres} replace />;
+  if (session.imports) return <Navigate to={adresses.reprise} replace />;
   return <Empty className="df-vide-bloc" description="Votre profil ne donne accès à aucun écran de cette application." />;
 }

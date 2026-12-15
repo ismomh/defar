@@ -1,0 +1,1265 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "zoe": {
+      "label": "Zoé Exemple, chargée de la reprise, rattachée au site Nord",
+      "login": "N001",
+      "roles": [
+        "repreneur"
+      ]
+    },
+    "hugo": {
+      "label": "Hugo Martin, chef du site Nord",
+      "login": "N002",
+      "roles": [
+        "chef",
+        "agent"
+      ]
+    },
+    "sarah": {
+      "label": "Sarah Petit, cheffe du site Sud",
+      "login": "S001",
+      "roles": [
+        "chef"
+      ]
+    },
+    "leo": {
+      "label": "Léo Bernard, agent du site Nord",
+      "login": "N003",
+      "roles": [
+        "agent"
+      ]
+    },
+    "clara": {
+      "label": "Clara Roux, agente du site Sud",
+      "login": "S002",
+      "roles": [
+        "agent"
+      ]
+    },
+    "ines": {
+      "label": "Inès Exemple, cheffe adjointe du site Nord, rattachée à l'antenne A",
+      "login": "N005",
+      "roles": [
+        "chef"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "site-nord",
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "site-sud",
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-a-nord",
+          "code": "ANT-NA",
+          "libelle": "Antenne A du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "antenne-b-nord",
+          "code": "ANT-NB",
+          "libelle": "Antenne B du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "N001",
+          "nomComplet": "Zoé Exemple",
+          "email": "zoe.exemple@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "N002",
+          "nomComplet": "Hugo Martin",
+          "email": "hugo.martin@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "S001",
+          "nomComplet": "Sarah Petit",
+          "email": "sarah.petit@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "N003",
+          "nomComplet": "Léo Bernard",
+          "email": "leo.bernard@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "S002",
+          "nomComplet": "Clara Roux",
+          "email": "clara.roux@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "N005",
+          "nomComplet": "Inès Exemple",
+          "email": "ines.exemple@exemple.org",
+          "structure": "ANT-NA"
+        },
+        {
+          "matricule": "N006",
+          "nomComplet": "Paul Exemple",
+          "email": "paul.exemple@exemple.org",
+          "structure": "ANT-NB"
+        }
+      ]
+    },
+    {
+      "entity": "fournitures:CategorieFourniture",
+      "rows": [
+        {
+          "code": "BUR",
+          "libelle": "Bureautique"
+        },
+        {
+          "code": "INF",
+          "libelle": "Informatique"
+        }
+      ]
+    },
+    {
+      "entity": "fournitures:Demande",
+      "rows": [
+        {
+          "_ref": "demande-leo",
+          "objet": "Ramettes de papier",
+          "dateBesoin": "2027-01-29",
+          "demandeur": "N003",
+          "categorie": "BUR",
+          "montant": 24
+        },
+        {
+          "_ref": "demande-clara",
+          "objet": "Câble réseau",
+          "dateBesoin": "2027-02-05",
+          "demandeur": "S002",
+          "categorie": "INF",
+          "montant": 8.5
+        },
+        {
+          "_ref": "demande-paul",
+          "objet": "Surligneurs",
+          "dateBesoin": "2027-01-22",
+          "demandeur": "N006",
+          "categorie": "BUR",
+          "montant": 6
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "fournitures:demande-saisie",
+      "label": "Léo saisit et soumet une demande : elle reçoit sa référence et attend le visa d'un chef du site Nord",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.demandeur",
+        "fournitures:screens.demande-list",
+        "fournitures:screens.demande-detail",
+        "fournitures:screens.categorie-list"
+      ],
+      "steps": [
+        {
+          "as": "leo",
+          "create": "fournitures:Demande",
+          "name": "ramettes",
+          "with": {
+            "objet": "Ramettes de papier",
+            "dateBesoin": "2027-01-15",
+            "categorie": "BUR",
+            "lignes": [
+              {
+                "article": "Ramette A4",
+                "quantite": 10
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "origine": "SAISIE",
+              "demandeur": "N003",
+              "reference": null
+            },
+            "can": [
+              "update",
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "leo",
+          "transition": "soumettre",
+          "on": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "reference": "DF-2027-0001"
+            },
+            "awaiting": [
+              "hugo",
+              "ines"
+            ]
+          }
+        },
+        {
+          "as": "clara",
+          "read": "ramettes",
+          "expect": {
+            "refused": "not-found"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:refus-par-le-chef",
+      "label": "Le chef du site Nord refuse une demande soumise, motif à l'appui ; la cheffe du site Sud ne la voit pas",
+      "covers": [
+        "fournitures:features.valider",
+        "fournitures:roles.chef",
+        "fournitures:screens.demandes-a-viser"
+      ],
+      "steps": [
+        {
+          "as": "leo",
+          "transition": "soumettre",
+          "on": "demande-leo",
+          "expect": {
+            "awaiting": [
+              "hugo",
+              "ines"
+            ]
+          }
+        },
+        {
+          "as": "sarah",
+          "read": "demande-leo",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "hugo",
+          "transition": "refuser",
+          "on": "demande-leo",
+          "with": {
+            "motifRefus": "Stock suffisant"
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:valider"
+    },
+    {
+      "id": "fournitures:categories-en-windows-1252",
+      "label": "Zoé reprend les catégories d'un CSV en Windows-1252 : la catégorie déjà saisie est reconnue, la colonne inconnue ignorée",
+      "covers": [
+        "fournitures:features.reprendre",
+        "fournitures:imports.categories",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "label": "Le contrôle à blanc dit ce qui serait fait, sans rien écrire",
+          "as": "zoe",
+          "import": "fournitures:categories",
+          "file": {
+            "resource": "66ae72555c69b0be66822c2634c917c477ecc332f6850e6ec56153d4d910d223",
+            "name": "categories.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "import": {
+              "status": "checked",
+              "created": 2,
+              "unchanged": 1,
+              "rejected": 0,
+              "ignoredColumns": [
+                "Ancienne note"
+              ],
+              "errors": []
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "fournitures:CategorieFourniture",
+          "expect": {
+            "count": 2
+          }
+        },
+        {
+          "label": "L'application écrit les deux catégories nouvelles",
+          "as": "zoe",
+          "import": "fournitures:categories",
+          "file": {
+            "resource": "66ae72555c69b0be66822c2634c917c477ecc332f6850e6ec56153d4d910d223",
+            "name": "categories.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 2,
+              "unchanged": 1
+            }
+          }
+        },
+        {
+          "label": "Les libellés accentués du fichier Windows-1252 arrivent intacts",
+          "as": "zoe",
+          "read": {
+            "entity": "fournitures:CategorieFourniture",
+            "key": "PAP"
+          },
+          "expect": {
+            "values": {
+              "libelle": "Papeterie et écriture"
+            },
+            "imported": {
+              "import": "fournitures:categories",
+              "outcome": "created",
+              "by": {
+                "persona": "zoe"
+              }
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "read": {
+            "entity": "fournitures:CategorieFourniture",
+            "key": "BUR"
+          },
+          "expect": {
+            "imported": null
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:personnel-avant-l-organigramme",
+      "label": "Le personnel repris avant l'organigramme est refusé ligne à ligne : ses structures n'existent pas encore",
+      "covers": [
+        "fournitures:imports.agents"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "ea3628a9139d25277a087d0143d450c95e2e4b7802494fe4d4fe7137655df530",
+            "name": "agents.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "import": {
+              "created": 0,
+              "rejected": 2,
+              "errors": [
+                {
+                  "line": 2,
+                  "column": "Structure",
+                  "code": "reference"
+                },
+                {
+                  "line": 3,
+                  "column": "Structure",
+                  "code": "reference"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "ea3628a9139d25277a087d0143d450c95e2e4b7802494fe4d4fe7137655df530",
+            "name": "agents.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "refused": "import-has-rejections"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:organigramme-puis-personnel",
+      "label": "L'organigramme, dont une antenne précède son site dans le fichier, puis les fiches du personnel, entités de rh-socle exportées en écriture",
+      "covers": [
+        "fournitures:imports.structures",
+        "fournitures:imports.agents"
+      ],
+      "steps": [
+        {
+          "label": "L'antenne est écrite après le site qu'elle cite, plus bas dans le fichier",
+          "as": "zoe",
+          "import": "fournitures:structures",
+          "file": {
+            "resource": "cc51f2a5e43e4aff1cd47daeebe443eb71709e6ae86cd38ca367d4d44493a0ff",
+            "name": "structures.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 3,
+              "rejected": 0
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "as": "zoe",
+          "read": {
+            "entity": "rh-socle:Structure",
+            "key": "ANT-O1"
+          },
+          "expect": {
+            "values": {
+              "parent": "SITE-OUEST",
+              "niveau": "ANTENNE"
+            },
+            "imported": {
+              "import": "fournitures:structures",
+              "outcome": "created"
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "ea3628a9139d25277a087d0143d450c95e2e4b7802494fe4d4fe7137655df530",
+            "name": "agents.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 2
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "read": {
+            "entity": "rh-socle:Agent",
+            "key": "O001"
+          },
+          "expect": {
+            "values": {
+              "nomComplet": "Olivier Exemple",
+              "structure": "ANT-O1"
+            },
+            "imported": {
+              "import": "fournitures:agents",
+              "outcome": "created",
+              "by": {
+                "persona": "zoe"
+              }
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:demandes-a-blanc",
+      "label": "Le contrôle à blanc des demandes annonce quatre créations et un avertissement, et n'écrit rien",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "label": "La demande en attente n'a pas de référence : l'avertissement le dit, la ligne est reprise",
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "import": {
+              "status": "checked",
+              "created": 4,
+              "rejected": 0,
+              "warnings": 1,
+              "ignoredColumns": [
+                "Observations"
+              ],
+              "errors": [
+                {
+                  "line": 4,
+                  "column": "Référence",
+                  "code": "reference-absente",
+                  "warning": true
+                }
+              ]
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "fournitures:Demande",
+          "expect": {
+            "count": 3
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:demandes-reprises-sans-effet",
+      "label": "Les demandes reprises arrivent dans leur état, sans transition, sans événement ni notification, marquées et inscrites à l'historique",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "names": {
+            "2": "r101",
+            "3": "r102",
+            "4": "r103",
+            "5": "r104"
+          },
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 4,
+              "rejected": 0,
+              "warnings": 1
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "La demande validée garde sa référence, son origine, son demandeur et ses dates d'origine",
+          "as": "zoe",
+          "read": "r101",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE",
+              "reference": "DF-2026-0041",
+              "origine": "ANCIEN_REGISTRE",
+              "demandeur": "N003",
+              "categorie": "BUR",
+              "dateBesoin": "2026-03-30",
+              "montant": 1250.5
+            },
+            "imported": {
+              "import": "fournitures:demandes",
+              "outcome": "created",
+              "by": {
+                "persona": "zoe"
+              }
+            },
+            "history": [
+              {
+                "kind": "created",
+                "source": "import",
+                "import": "fournitures:demandes",
+                "to": "VALIDEE",
+                "by": {
+                  "persona": "zoe"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "label": "La demande refusée du site Sud reste au site Sud, avec son motif",
+          "as": "sarah",
+          "read": "r102",
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Budget épuisé"
+            }
+          }
+        },
+        {
+          "as": "hugo",
+          "read": "r102",
+          "expect": {
+            "refused": "not-found"
+          }
+        },
+        {
+          "as": "leo",
+          "list": "fournitures:Demande",
+          "expect": {
+            "contains": [
+              "r101",
+              "r103"
+            ],
+            "excludes": [
+              "r102",
+              "r104"
+            ]
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:numero-apres-la-reprise",
+      "label": "Une demande saisie après la reprise reçoit le numéro qui suit le plus grand numéro repris de l'année",
+      "covers": [
+        "fournitures:imports.demandes",
+        "fournitures:features.demander"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "as": "leo",
+          "create": "fournitures:Demande",
+          "transition": "soumettre",
+          "name": "neuve",
+          "with": {
+            "objet": "Agrafes",
+            "dateBesoin": "2027-01-20",
+            "categorie": "BUR",
+            "montant": 3
+          },
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "reference": "DF-2027-0008",
+              "origine": "SAISIE"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:circuit-ouvert-a-la-reprise",
+      "label": "La demande reprise en attente arrive dans la corbeille des chefs du site Nord ; son visa suit le circuit ordinaire",
+      "covers": [
+        "fournitures:imports.demandes",
+        "fournitures:features.valider"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "names": {
+            "4": "r103"
+          },
+          "expect": {
+            "notified": []
+          }
+        },
+        {
+          "as": "hugo",
+          "read": "r103",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "reference": null
+            },
+            "awaiting": [
+              "hugo",
+              "ines"
+            ],
+            "can": [
+              "valider",
+              "refuser"
+            ]
+          }
+        },
+        {
+          "as": "leo",
+          "read": "r103",
+          "expect": {
+            "cannot": [
+              "valider",
+              "update"
+            ]
+          }
+        },
+        {
+          "as": "hugo",
+          "transition": "valider",
+          "on": "r103",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": [],
+            "notified": [
+              {
+                "to": "leo",
+                "template": "fournitures:demande-validee"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:fichier-en-erreurs",
+      "label": "Un fichier fautif : chaque refus dit sa ligne, sa colonne et sa raison, et rien ne s'applique",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0b7fff08ad2913be07b5289d9231eee85c3dba36b14419d3c36a9cfdfa184d94",
+            "name": "demandes-erreurs.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "import": {
+              "created": 1,
+              "rejected": 7,
+              "warnings": 1,
+              "errors": [
+                {
+                  "line": 2,
+                  "column": "Catégorie",
+                  "code": "reference"
+                },
+                {
+                  "line": 3,
+                  "column": "N° registre",
+                  "code": "doublon"
+                },
+                {
+                  "line": 4,
+                  "column": "N° registre",
+                  "code": "doublon"
+                },
+                {
+                  "line": 5,
+                  "column": "Date du besoin",
+                  "code": "conversion"
+                },
+                {
+                  "line": 6,
+                  "column": "Statut",
+                  "code": "etat-non-admis"
+                },
+                {
+                  "line": 7,
+                  "column": "Statut",
+                  "code": "circuit-franchi"
+                },
+                {
+                  "line": 7,
+                  "column": "Référence",
+                  "code": "reference-absente",
+                  "warning": true
+                },
+                {
+                  "line": 8,
+                  "column": "Référence",
+                  "code": "reference-absente",
+                  "warning": true
+                },
+                {
+                  "line": 3,
+                  "sheet": "Lignes",
+                  "column": "N° registre",
+                  "code": "parent"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Tout ou rien : un lot qui a un refus ne s'applique pas",
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0b7fff08ad2913be07b5289d9231eee85c3dba36b14419d3c36a9cfdfa184d94",
+            "name": "demandes-erreurs.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "refused": "import-has-rejections"
+          }
+        },
+        {
+          "as": "zoe",
+          "list": "fournitures:Demande",
+          "expect": {
+            "count": 3
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:second-passage",
+      "label": "Le même fichier repris deux fois : le second passage ne change rien",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "names": {
+            "2": "r101"
+          },
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 0,
+              "updated": 0,
+              "unchanged": 4,
+              "rejected": 0
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "as": "zoe",
+          "read": "r101",
+          "expect": {
+            "history": [
+              {
+                "kind": "created",
+                "source": "import"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:correction-du-fichier",
+      "label": "Le fichier corrigé, repris de nouveau, met à jour les demandes que la reprise a écrites et ajoute la nouvelle",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "names": {
+            "3": "r102"
+          },
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "1c69e15e9f09efd000a270b1a60c9c07fb704aa3be0250887aadacfca6480ab2",
+            "name": "demandes-corrige.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "status": "applied",
+              "created": 1,
+              "updated": 2,
+              "unchanged": 2,
+              "rejected": 0
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "La correction ne laisse qu'une entrée à l'historique : celle de la reprise",
+          "as": "zoe",
+          "read": "r102",
+          "expect": {
+            "values": {
+              "objet": "Écran 27 pouces",
+              "statut": "REFUSEE"
+            },
+            "imported": {
+              "import": "fournitures:demandes",
+              "outcome": "updated"
+            },
+            "history": [
+              {
+                "kind": "created",
+                "source": "import",
+                "to": "REFUSEE"
+              }
+            ]
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:demande-modifiee-depuis-la-reprise",
+      "label": "Une demande visée dans l'application depuis la reprise ne se corrige plus par le fichier",
+      "holdout": true,
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "apply": true,
+          "names": {
+            "4": "r103"
+          },
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "as": "ines",
+          "transition": "valider",
+          "on": "r103",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "1c69e15e9f09efd000a270b1a60c9c07fb704aa3be0250887aadacfca6480ab2",
+            "name": "demandes-corrige.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "import": {
+              "created": 1,
+              "updated": 2,
+              "unchanged": 1,
+              "rejected": 2,
+              "errors": [
+                {
+                  "line": 4,
+                  "column": "N° registre",
+                  "code": "modifie-depuis"
+                },
+                {
+                  "line": 6,
+                  "column": "Référence",
+                  "code": "reference-absente",
+                  "warning": true
+                },
+                {
+                  "line": 5,
+                  "sheet": "Lignes",
+                  "column": "N° registre",
+                  "code": "parent"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:demande-saisie-avant-la-reprise",
+      "label": "Une demande saisie dans l'application sous un numéro de l'ancien registre n'est pas écrasée par la reprise",
+      "covers": [
+        "fournitures:imports.demandes"
+      ],
+      "steps": [
+        {
+          "as": "leo",
+          "create": "fournitures:Demande",
+          "with": {
+            "numeroAncien": "R-105",
+            "objet": "Agrafeuse",
+            "dateBesoin": "2027-01-20",
+            "categorie": "BUR"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "zoe",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "1c69e15e9f09efd000a270b1a60c9c07fb704aa3be0250887aadacfca6480ab2",
+            "name": "demandes-corrige.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "import": {
+              "created": 4,
+              "rejected": 2,
+              "errors": [
+                {
+                  "line": 4,
+                  "column": "Référence",
+                  "code": "reference-absente",
+                  "warning": true
+                },
+                {
+                  "line": 6,
+                  "column": "N° registre",
+                  "code": "existe"
+                },
+                {
+                  "line": 6,
+                  "sheet": "Lignes",
+                  "column": "N° registre",
+                  "code": "parent"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:reprise-reservee",
+      "label": "La reprise est réservée au rôle qui la cite : ni un agent ni un chef de site ne la lancent",
+      "covers": [
+        "fournitures:roles.demandeur",
+        "fournitures:roles.chef"
+      ],
+      "steps": [
+        {
+          "as": "leo",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0983589764cd79bfb0efbe76fe5439fa671877a1f944aec1009734ccc301fff8",
+            "name": "demandes-essai.xlsx",
+            "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "hugo",
+          "import": "fournitures:categories",
+          "file": {
+            "resource": "66ae72555c69b0be66822c2634c917c477ecc332f6850e6ec56153d4d910d223",
+            "name": "categories.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    },
+    {
+      "id": "fournitures:fenetre-fermee",
+      "label": "Fenêtre de reprise fermée par l'exploitant : plus aucun lot",
+      "importClosed": true,
+      "covers": [
+        "fournitures:imports.categories"
+      ],
+      "steps": [
+        {
+          "as": "zoe",
+          "import": "fournitures:categories",
+          "file": {
+            "resource": "66ae72555c69b0be66822c2634c917c477ecc332f6850e6ec56153d4d910d223",
+            "name": "categories.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "refused": "import-closed"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:reprendre"
+    }
+  ]
+}

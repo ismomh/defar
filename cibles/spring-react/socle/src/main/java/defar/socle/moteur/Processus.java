@@ -69,6 +69,22 @@ public interface Processus {
     void consignerCreation(String entite, String id, Session session);
 
     /**
+     * Historique d'une création par une reprise de données (docs/conception-reprise.md, section 8) : entrée
+     * {@code created} de source {@code import}, avec la reprise, son libellé, le lot et l'état écrit ; rien pour une
+     * entité sans cycle de vie.
+     */
+    void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot);
+
+    /**
+     * Ouvre sans bruit les circuits d'un enregistrement repris ({@code openCircuits}) : au nom du système, son auteur
+     * imposé ({@code auteur}, écarté des approbateurs), sans notification.
+     */
+    void ouvrirCircuitsALaReprise(String entite, String id, String auteur);
+
+    /** Nombre d'entrées d'historique par enregistrement d'une entité (identifiant → nombre), dans la transaction en cours. */
+    Map<String, Integer> nombresDEntrees(String entite);
+
+    /**
      * Déclenche une transition sur l'enregistrement qui vient d'être créé, dans la transaction de la
      * création, sans livrer les événements ({@code POST …?transition=t}).
      */

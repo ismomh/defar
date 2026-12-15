@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander",
+  "label": "Demander des fournitures",
+  "description": "Un agent demande des fournitures ; la demande, soumise, reçoit sa référence et part au visa du chef de son site.",
+  "menu": [
+    { "id": "demandes", "label": "Demandes de fournitures", "icon": "file", "category": "Fournitures", "screen": "demande-list" },
+    { "id": "categories", "label": "Catégories", "icon": "folder", "category": "Fournitures", "screen": "categorie-list" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "categories": {
+      "label": "Catégories de l'ancien registre",
+      "entity": "CategorieFourniture",
+      "source": { "format": "csv" },
+      "columns": { "Code": { "member": "code" }, "Libellé": { "member": "libelle" } }
+    }
+  }
+}

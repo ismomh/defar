@@ -25,6 +25,7 @@ import { verifierEssaiDuCloisonnement } from './validateur-essai-cloisonnement.j
 import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressources.js';
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
 import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
+import { verifierReprises } from './validateur-reprise.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -134,6 +135,9 @@ class Verification {
     verifierRolesReserves(this);
     verifierCloisonnement(this);
     verifierDocumentsApresModules(this);
+    // Reprises de données (docs/conception-reprise.md, section 5) : avant verifierRessources, qui relève les fichiers
+    // d'import d'essai cités par les étapes import.
+    verifierReprises(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
     verifierSystemeDeDesign(this);

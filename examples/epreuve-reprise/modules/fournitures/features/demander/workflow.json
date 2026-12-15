@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de fournitures",
+  "entity": "Demande",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["REFUSEE", "LIVREE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"], "onComplete": [{ "assign": "reference" }] },
+    {
+      "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "visa",
+      "onComplete": [{ "notify": { "to": { "var": "demandeur" }, "template": "demande-validee" } }]
+    },
+    { "id": "refuser", "label": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "roles": ["chef"], "requires": ["motifRefus"] },
+    { "id": "livrer", "label": "Livrer", "from": "VALIDEE", "to": "LIVREE", "roles": ["chef"] }
+  ],
+  "approvals": {
+    "visa": {
+      "label": "Visa du chef de site",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "onNoApprover": "skip",
+      "steps": [
+        { "name": "chef", "label": "Visa du chef du site du demandeur", "approver": { "role": "chef" } }
+      ]
+    }
+  }
+}

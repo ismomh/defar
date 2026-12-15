@@ -339,7 +339,7 @@ export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, opt
     const attribut = entite.attributes?.[cle];
     const cible = cibleDuMembre(m, entite, cle);
     if (cible) {
-      verifierValeurLiee(v, m, cible, valeur, fichier, [...base, cle], { kind, noms, donnees, fichiers: options.fichiers });
+      verifierValeurLiee(v, m, cible, valeur, fichier, [...base, cle], { kind, noms, donnees, fichiers: options.fichiers, reprises: options.reprises });
       continue;
     }
     // Fichier d'essai (ressource) d'un attribut file ou image : docs/conception-documents.md, section 6 (« Fichiers d'essai »).
@@ -379,7 +379,7 @@ export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, opt
 }
 
 /** Valeur d'une relation : clé métier de la cible, { ref: nom }, ou liste (relation vers plusieurs éléments). */
-function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, donnees, fichiers }) {
+function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, donnees, fichiers, reprises }) {
   const chemin = pointeur(...base);
   const plusieurs = !A_UN.has(cible.kind);
   if (plusieurs !== Array.isArray(valeur)) {
@@ -389,7 +389,7 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
   const resolue = entiteQualifiee(v, cible.ref);
   const verifierUne = (une, cheminUne) => {
     if (cible.composition && estObjet(une) && !Object.hasOwn(une, 'ref')) {
-      if (resolue) verifierLigne(v, resolue.m, resolue.nom, resolue.entite, une, fichier, cheminUne, { kind, noms, fichiers });
+      if (resolue) verifierLigne(v, resolue.m, resolue.nom, resolue.entite, une, fichier, cheminUne, { kind, noms, fichiers, reprises });
       return;
     }
     if (estObjet(une)) {
@@ -413,7 +413,9 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
     }
     const trouvee = donnees?.parCle.get(cible.ref)?.get(cleCanonique(resolue.entite.attributes?.[resolue.entite.key]?.type, une) ?? String(une));
     if (!trouvee) {
-      if (donnees?.complet !== false) v.erreur('instance-inconnue', fichier, pointeur(...cheminUne), `aucune ligne de « ${cible.ref} » n'a la clé « ${une} » dans les jeux de données`);
+      // Une clé que pourrait porter un enregistrement écrit par une reprise appliquée plus tôt dans le scénario
+      // n'est pas jugée : le validateur ne lit pas les fichiers d'import (docs/scenarios.md, « Reprise de données »).
+      if (donnees?.complet !== false && !reprises?.has(cible.ref)) v.erreur('instance-inconnue', fichier, pointeur(...cheminUne), `aucune ligne de « ${cible.ref} » n'a la clé « ${une} » dans les jeux de données`);
     } else if (kind === 'seed' && trouvee.kind !== 'seed') {
       v.erreur('donnee-de-reference-incoherente', fichier, pointeur(...cheminUne),
         `une donnée de référence (seed) ne peut pas citer une ligne du jeu d'essai (« ${une} », ${trouvee.fichier})`);
@@ -522,7 +524,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit', 'setting'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit', 'setting', 'import'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -552,8 +554,10 @@ export function verifierScenarios(v, m) {
       // Paramètres applicatifs : valeurs du scénario et étapes setting (validateur-parametres.js).
       verifierParametresDuScenario(v, m, scenario, fichier, base);
 
-      // Instances connues du scénario : celles du jeu d'essai, de given, puis des étapes create.
+      // Instances connues du scénario : celles du jeu d'essai, de given, puis des étapes create et import (names).
       const noms = new Map([...(v.donnees?.refs ?? [])].map(([nom, r]) => [nom, r.entite]));
+      // Entités écrites par une étape import appliquée : leurs clés métier ne se jugent plus sur les seuls jeux de données.
+      const reprises = new Set();
       const nommer = (nom, entite, chemin) => {
         if (noms.has(nom)) v.erreur('nom-en-double', fichier, chemin, `le nom « ${nom} » désigne déjà une autre instance`);
         else noms.set(nom, entite);
@@ -585,7 +589,7 @@ export function verifierScenarios(v, m) {
           ref = qualifier(m, cible.entity);
           if (!resolue.entite.key) {
             v.erreur('cle-absente', fichier, chemin, `« ${cible.entity} » n'a pas de clé métier (key)`);
-          } else if (v.donnees?.complet && !v.donnees.parCle.get(ref)?.has(cleCanonique(resolue.entite.attributes?.[resolue.entite.key]?.type, cible.key) ?? String(cible.key))) {
+          } else if (v.donnees?.complet && !reprises.has(ref) && !v.donnees.parCle.get(ref)?.has(cleCanonique(resolue.entite.attributes?.[resolue.entite.key]?.type, cible.key) ?? String(cible.key))) {
             v.erreur('instance-inconnue', fichier, chemin, `aucune ligne de « ${cible.entity} » n'a la clé « ${cible.key} » dans les jeux de données`);
           }
         }
@@ -606,7 +610,7 @@ export function verifierScenarios(v, m) {
         const attendu = etape.expect ?? {};
         let visee = null; // instance sur laquelle portent with et expect
         const verifierValeurs = (valeurs, chemin, options) => {
-          if (valeurs && visee) verifierLigne(v, visee.m, visee.nom, visee.entite, valeurs, fichier, chemin, { noms, ...options });
+          if (valeurs && visee) verifierLigne(v, visee.m, visee.nom, visee.entite, valeurs, fichier, chemin, { noms, reprises, ...options });
         };
 
         if (action === 'create' || action === 'list') {
@@ -636,8 +640,16 @@ export function verifierScenarios(v, m) {
             }
           }
           if (etape.on !== undefined) cibler(etape.on, pointeur(...cheminEtape, 'on'));
+        } else if (action === 'import') {
+          // Reprise de données (docs/conception-reprise.md, section 12) : la reprise et le fichier sont contrôlés par
+          // validateur-reprise.js ; ici, les noms donnés aux enregistrements écrits (names), de l'entité de la reprise.
+          const [mod, nom] = etape.import.includes(':') ? etape.import.split(':') : [m.nom, etape.import];
+          const entite = v.examinable(mod)?.imports?.imports?.[nom]?.entity;
+          const ref = typeof entite === 'string' ? (entite.includes(':') ? entite : `${mod}:${entite}`) : null;
+          for (const nomInstance of Object.values(etape.names ?? {})) if (ref) nommer(nomInstance, ref, pointeur(...cheminEtape, 'names'));
+          if (ref && etape.apply === true) reprises.add(ref);
         }
-        if (action !== 'emit' && action !== 'validate') verifierValeurs(etape.with, [...cheminEtape, 'with']);
+        if (action !== 'emit' && action !== 'validate' && action !== 'import') verifierValeurs(etape.with, [...cheminEtape, 'with']);
 
         if (action === 'aggregate') verifierEtapeAgregat(v, m, etape.aggregate, fichier, [...cheminEtape, 'aggregate']);
         if (action === 'calendar') verifierEtapeCalendrier(v, m, etape.calendar, fichier, [...cheminEtape, 'calendar']);
@@ -671,6 +683,8 @@ export function verifierScenarios(v, m) {
             v.erreur('reference-inconnue', fichier, pointeur(...cheminAttendu, 'hidden', k), `« ${nom} » n'est ni un attribut ni une relation de « ${visee.nom} »`);
           }
         });
+        const reprisPar = attendu.imported?.by?.persona;
+        if (reprisPar !== undefined && personas && !personas[reprisPar]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'imported', 'by', 'persona'), `« ${reprisPar} » n'est pas un persona du jeu d'essai`);
         (attendu.awaiting ?? []).forEach((nom, k) => {
           if (personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'awaiting', k), `« ${nom} » n'est pas un persona du jeu d'essai`);
         });
@@ -823,6 +837,10 @@ export function elementInconnu(v, m, element) {
   if (categorie === 'documents') {
     if (m.documentsPresents && !m.documents) return null; // documents.json invalide : déjà signalé
     return Object.hasOwn(m.documents?.documents ?? {}, nom) ? null : `le document « ${nom} » n'est pas déclaré dans documents.json du module`;
+  }
+  if (categorie === 'imports') {
+    if (m.importsPresents && !m.imports) return null; // imports.json invalide : déjà signalé
+    return Object.hasOwn(m.imports?.imports ?? {}, nom) ? null : `la reprise « ${nom} » n'est pas déclarée dans imports.json du module`;
   }
   return null;
 }

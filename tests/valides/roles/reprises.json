@@ -1,0 +1,11 @@
+{
+  "roles": {
+    "repreneur": {
+      "label": "Reprise des données",
+      "scope": "all",
+      "features": ["reprendre"],
+      "entities": { "Demande": "write" },
+      "imports": ["demandes", "agents"]
+    }
+  }
+}

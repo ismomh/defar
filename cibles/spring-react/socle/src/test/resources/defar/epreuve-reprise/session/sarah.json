@@ -1,0 +1,17 @@
+{
+  "id": "sarah",
+  "login": "S001",
+  "label": "Sarah Petit",
+  "description": "Sarah Petit, cheffe du site Sud",
+  "roles": [
+    "chef"
+  ],
+  "moduleRoles": [
+    "fournitures:chef"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "5f5b8572-f915-5cf6-861e-09ed1a8ff595",
+    "_display": "Sarah Petit"
+  }
+}

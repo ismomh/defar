@@ -9,18 +9,19 @@
 //
 // Retenu : les lignes « renommer » (genres entite, membre, parametre : la valeur en service d'un paramètre
 // applicatif, docs/conception-parametres.md, section 12 ; et document : la marque des documents déjà figés,
-// docs/conception-documents.md, décision 20 ; les rôles et règles ne touchent pas la base) des
+// docs/conception-documents.md, décision 20 ; et reprise : le nom qualifié des lots et de leurs lignes au journal des
+// reprises, docs/conception-reprise.md, section 13 ; les rôles et règles ne touchent pas la base) des
 // propositions acceptées, sauf celles d'un brouillon abandonné ou encore ouvert (le projet ne les a pas). La cible
 // rapporte la trace au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
 import { readFileSync } from 'node:fs';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre', 'parametre', 'document']);
+const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'reprise']);
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
- * Renommages d'entités, de membres, de paramètres applicatifs et de documents faits sur le projet par l'outillage (propositions
+ * Renommages d'entités, de membres, de paramètres applicatifs, de documents et de reprises faits sur le projet par l'outillage (propositions
  * acceptées), dans l'ordre.
  * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date }[] }}
  */

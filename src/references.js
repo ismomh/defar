@@ -31,7 +31,9 @@
 // module) et fonctionnalite (nom d'une fonctionnalité du module), plus etape (« circuit.nom » d'une étape nommée,
 // docs/conception-documents.md, décision 3). Documents (docs/conception-documents.md, section 9) : document (nom
 // d'un document du module, ou « module:nom ») et cle-document (sa clé dans documents.json, ou « module:nom » dans signoffs.json) ; membre-qualifie
-// (« Entité.membre » du module du fichier : registre des spécimens d'un document).
+// (« Entité.membre » du module du fichier : registre des spécimens d'un document). Reprises de données
+// (docs/conception-reprise.md, section 13) : reprise (nom d'une reprise du module, ou « module:nom ») et cle-reprise (sa
+// clé dans imports.json).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -97,6 +99,8 @@ export const REFERENCES_NOYAU = {
     ref('/roles/*/settings/*', 'cle-parametre'),
     // Documents que le rôle obtient à la demande (docs/conception-documents.md, décision 7).
     ref('/roles/*/documents/*', 'document'),
+    // Reprises de données que le rôle peut lancer (docs/conception-reprise.md, décision 8).
+    ref('/roles/*/imports/*', 'reprise'),
     // Fonctionnalités accordées au rôle (index « où est utilisé », docs/conception-studio-echelle.md, section 8) :
     // lues par l'index, ignorées par le renommage (une fonctionnalité ne se renomme pas encore).
     ref('/roles/*/features/*', 'fonctionnalite'),
@@ -113,6 +117,23 @@ export const REFERENCES_NOYAU = {
     ref('/documents/*/specimens', 'membre-qualifie'),
     ref('/documents/{d}/fields/*/step', 'etape', { entite: '@/documents/{d}/entity' }),
     ref('/documents/{d}/fields/*/transition', 'transition', { entite: '@/documents/{d}/entity' }),
+  ],
+  // Reprises de données (docs/conception-reprise.md, section 13). Les en-têtes de colonnes, les valeurs sources de
+  // values et le fichier d'essai ne se renomment pas ; les codes d'énumération et les états cités non plus, pas encore
+  // (chantier 8).
+  imports: [
+    ref('/imports/*', 'cle-reprise'),
+    ref('/imports/*/entity', 'entite'),
+    ref('/imports/*/lines/entity', 'entite'),
+    ref('/imports/{i}/match/*', 'membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/columns/*/member', 'membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/openCircuits/author', 'membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/exempt/notInPast/*', 'membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/lines/relation', 'membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/constants/*', 'cle-membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/states/*', 'cle-membre', { entite: '@/imports/{i}/entity' }),
+    ref('/imports/{i}/lines/columns/*/member', 'membre', { entite: '@/imports/{i}/lines/entity' }),
+    ref('/imports/*/exempt/rules/*', 'regle'),
   ],
   events: [
     ref('/events/*/entity', 'entite'),
@@ -200,6 +221,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/settings/*', 'cle-parametre'),
     ref('/scenarios/*/steps/*/setting', 'parametre'),
     ref('/scenarios/*/steps/*/expect/document/name', 'document'),
+    ref('/scenarios/*/steps/*/import', 'reprise'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [
@@ -228,7 +250,7 @@ export function sorteDeFichier(chemin) {
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
-  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications', 'settings.json': 'settings', 'documents.json': 'documents' };
+  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications', 'settings.json': 'settings', 'documents.json': 'documents', 'imports.json': 'imports' };
   if (directs[reste]) return { sorte: directs[reste], module };
   if (/^data\/[^/]+\.json$/.test(reste)) return { sorte: 'data', module };
   if (/^implementations\/[^/]+\/provenance\.json$/.test(reste)) return { sorte: 'provenance', module };
@@ -404,6 +426,7 @@ export function reecrireElement(texte, cible) {
   if (cible.genre === 'role' && categorie === 'roles' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'parametre' && categorie === 'settings' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'document' && categorie === 'documents' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'reprise' && categorie === 'imports' && parties[1] === cible.ancien) i = 1;
   if (i < 0) return null;
   parties[i] = cible.nouveau;
   return parties.join('.');
@@ -791,6 +814,13 @@ export function renommerDansEspace(espace, cible) {
             if (moduleCle === cible.module && nomCle === cible.ancien) noter(fichier, c.chemin, cle, qualifiee ? `${cible.module}:${cible.nouveau}` : cible.nouveau, true);
             break;
           }
+          case 'reprise':
+            // Reprise du module du fichier (« nom ») ou « module:nom » (étape import d'un scénario d'un autre module).
+            if (cible.genre === 'reprise' && typeof v === 'string' && estCible(resoudre(v, moduleFichier))) noter(fichier, c.chemin, v, nouvelleRef(v));
+            break;
+          case 'cle-reprise':
+            if (cible.genre === 'reprise' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
+            break;
           case 'membre-qualifie': {
             // « Entité.membre » du module du fichier (registre des spécimens d'un document).
             if (typeof v !== 'string' || !v.includes('.')) break;

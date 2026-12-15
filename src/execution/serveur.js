@@ -101,7 +101,11 @@ export function creerServeur(api, { statique = null } = {}) {
       if (requete.method !== 'GET') {
         const brut = await lireCorps(requete);
         const type = requete.headers['content-type'] ?? '';
-        if (type.startsWith('multipart/form-data')) corps = lireMultipart(brut, type);
+        if (type.startsWith('multipart/form-data')) {
+          corps = lireMultipart(brut, type);
+          // Marque d'un envoi multipart (reprise de données : le fichier ne se reçoit que sous cette forme).
+          if (corps) corps[Symbol.for('defar.multipart')] = true;
+        }
         else if (brut.length) {
           try {
             corps = JSON.parse(brut.toString('utf8'));

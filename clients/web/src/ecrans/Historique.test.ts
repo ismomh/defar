@@ -16,6 +16,12 @@ describe("entrées de l'historique d'un enregistrement", () => {
       .toBe('Étape « Directeur » passée (non requise)');
   });
 
+  it("dit une création par reprise de données : la reprise et l'état écrit, sans transition", () => {
+    const reprise: EntreeDHistorique = { ...commun, source: 'import', kind: 'created', import: 'fournitures:demandes', importLabel: "Demandes de l'ancien registre", run: 'l1', to: 'VALIDEE', toLabel: 'Validée' };
+    expect(phraseDeLEntree(reprise)).toBe("Création par la reprise « Demandes de l'ancien registre », à l'état Validée");
+    expect(phraseDeLEntree({ ...reprise, to: undefined, toLabel: undefined })).toBe("Création par la reprise « Demandes de l'ancien registre »");
+  });
+
   it("nomme le circuit d'une clôture par son libellé figé, même sans étape du même tour", () => {
     const close: EntreeDHistorique = { ...commun, kind: 'closed', circuit: 'visa', circuitLabel: 'Visa', run: 'r1', outcome: 'rejected', closedBy: 'refuser' };
     expect(phraseDeLEntree(close, [close])).toBe('Circuit « Visa » clos : rejeté');

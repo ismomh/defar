@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demandes-a-viser",
+  "title": "Demandes à viser",
+  "template": "list",
+  "entity": "Demande",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes à viser"] } },
+    { "heading": { "title": "Demandes à viser" } },
+    { "table": { "bind": ["reference", "objet", "demandeur", "dateBesoin", "statut"], "sort": ["dateBesoin"], "filters": ["statut"], "screen": "demande-detail", "paged": true, "empty": "Aucune demande à viser" } }
+  ]
+}

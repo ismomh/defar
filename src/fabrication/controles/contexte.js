@@ -136,8 +136,10 @@ const vers = (t) => async (methode, chemin, options) => {
 export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''}${r.corps?.detail ? ` — ${r.corps.detail}` : ''}`;
 
 /**
- * Contexte commun des familles : { modele, essai, personas, entites, organigramme, controles, noter, appel,
+ * Contexte commun des familles : { modele, essai, ressources, personas, entites, organigramme, controles, noter, appel,
  * reference, reinitialiser, reinitialiserReference, lister }.
+ *  - ressources : Map empreinte → { octets } des ressources du modèle résolu (resoudreProjet), d'où la famille
+ *    « reprise » prend les fichiers d'import d'essai qu'elle envoie ; null si la chaîne ne les fournit pas ;
  *  - personas : [{ id, label, login, roles, inclus, module }], inclus les rôles de module de ses rôles
  *    applicatifs, module ceux qui valent pour lui au départ du jeu d'essai (for, rattachements.js) ;
  *  - organigramme : celui du jeu d'essai (rattachements.js), null sans organisation dans le modèle ;
@@ -154,7 +156,7 @@ export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''
  *  - lister(persona, entité[, transport]) rend tous les enregistrements que voit le persona (null s'il n'y a pas
  *    accès), chez l'application par défaut, ou par le transport donné (reference).
  */
-export function creerContexte({ modele, essai, transport, oracle = null }) {
+export function creerContexte({ modele, essai, transport, oracle = null, ressources = null }) {
   const controles = [];
   // Rôles de module d'un persona : inclus, ceux de ses rôles applicatifs ; module, ceux qui valent pour lui au
   // départ du jeu d'essai (un rôle réservé à une structure, for, ne vaut que pour une personne qui y est
@@ -175,8 +177,9 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
   // Corps de la réinitialisation : chaque clé nommée n'est envoyée que si elle est donnée (docs/fabrication.md,
   // « Ajouter une famille ») ; services : simulations propres au contrôle ; settings : valeurs des paramètres
   // applicatifs ({ "module:nom": valeur }, famille « parametres-applicatifs ») ; given : lignes chargées en plus du jeu
-  // d'essai, comme le given d'un scénario ([{ entity, rows }], famille « numerotation »).
-  const corpsDeReinitialisation = ({ services = null, settings = null, given = null } = {}) => ({ ...(services ? { services } : {}), ...(settings ? { settings } : {}), ...(given ? { given } : {}) });
+  // d'essai, comme le given d'un scénario ([{ entity, rows }], famille « numerotation ») ; importClosed : fenêtre de reprise
+  // fermée par l'exploitant (famille « reprise »).
+  const corpsDeReinitialisation = ({ services = null, settings = null, given = null, importClosed = false } = {}) => ({ ...(services ? { services } : {}), ...(settings ? { settings } : {}), ...(given ? { given } : {}), ...(importClosed ? { importClosed: true } : {}) });
   const reinitialiser = async (options = {}) => {
     const r = await appel('POST', '/api/essai/reinitialiser', { corps: corpsDeReinitialisation(options) });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
@@ -196,5 +199,5 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
     return items;
   };
 
-  return { modele, essai, personas, entites, organigramme, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
+  return { modele, essai, ressources, personas, entites, organigramme, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
 }

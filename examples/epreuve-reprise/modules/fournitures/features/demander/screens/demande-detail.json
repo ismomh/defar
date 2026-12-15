@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande de fournitures",
+  "template": "form",
+  "entity": "Demande",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes", "Demande"] } },
+    { "heading": { "title": "Demande de fournitures", "content": [{ "field": { "bind": "statut" } }] } },
+    { "row": { "content": [{ "field": { "bind": "reference" } }, { "field": { "bind": "numeroAncien" } }] } },
+    { "field": { "bind": "objet" } },
+    { "row": { "content": [{ "field": { "bind": "demandeur" } }, { "field": { "bind": "categorie" } }] } },
+    { "row": { "content": [{ "field": { "bind": "dateOrigine" } }, { "field": { "bind": "dateBesoin" } }] } },
+    { "row": { "content": [{ "field": { "bind": "montant" } }, { "field": { "bind": "urgent" } }, { "field": { "bind": "origine" } }] } },
+    { "field": { "bind": "motifRefus" } },
+    { "table": { "relation": "lignes", "bind": ["article", "quantite"], "empty": "Aucune ligne" } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } },
+          { "button": { "content": "Valider", "transition": "valider" } },
+          { "button": { "content": "Refuser", "transition": "refuser" } },
+          { "button": { "content": "Livrer", "transition": "livrer" } }
+        ]
+      }
+    }
+  ]
+}

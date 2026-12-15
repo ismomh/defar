@@ -18,8 +18,9 @@ const TITRES = {
 
 export class Probleme extends Error {
   /** @param {number} status @param {string} code @param {string} detail @param {Array<{path, code, message, rule?}>} errors */
-  constructor(status, code, detail, errors = []) {
+  constructor(status, code, detail, errors = [], plus = {}) {
     super(detail);
+    this.plus = plus;
     this.name = 'Probleme';
     this.status = status;
     this.code = code;
@@ -34,6 +35,7 @@ export class Probleme extends Error {
       code: this.code,
       detail: this.message,
       errors: this.errors,
+      ...this.plus,
     };
   }
 }

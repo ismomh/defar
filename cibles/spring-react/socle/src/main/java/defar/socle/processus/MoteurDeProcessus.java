@@ -168,6 +168,21 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
+    public void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot) {
+        historique.reprise(entite, id, session, reprise, libelle, lot);
+    }
+
+    @Override
+    public void ouvrirCircuitsALaReprise(String entite, String id, String auteur) {
+        workflow.ouvrirCircuits(entite, id, Session.SYSTEME, true, 0, true, auteur);
+    }
+
+    @Override
+    public Map<String, Integer> nombresDEntrees(String entite) {
+        return historique.nombresDEntrees(entite);
+    }
+
+    @Override
     public void declencherALaCreation(Session session, String entite, Map<String, Object> enr, String transition) {
         workflow.declencherALaCreation(session, entite, enr, transition);
     }

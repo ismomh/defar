@@ -1,0 +1,17 @@
+{
+  "id": "leo",
+  "login": "N003",
+  "label": "Léo Bernard",
+  "description": "Léo Bernard, agent du site Nord",
+  "roles": [
+    "agent"
+  ],
+  "moduleRoles": [
+    "fournitures:demandeur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "feb8edcc-d5ab-507d-808c-c5d551ee6aa2",
+    "_display": "Léo Bernard"
+  }
+}

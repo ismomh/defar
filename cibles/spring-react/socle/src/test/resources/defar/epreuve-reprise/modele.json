@@ -1,0 +1,1707 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "dataScope/1",
+    "import/1",
+    "organization/1",
+    "sequences/1"
+  ],
+  "app": {
+    "name": "epreuve-reprise",
+    "label": "Demandes de fournitures",
+    "description": "Application d'épreuve de la reprise de données (projet fictif) : un ancien registre de demandes de fournitures, tenu dans un tableur, est repris dans une application neuve. La personne chargée de la reprise reprend d'abord les catégories (CSV en Windows-1252), puis l'organigramme et les fiches du personnel (entités de rh-socle exportées en écriture), enfin les demandes et leurs lignes (classeur à deux feuilles). Les demandes closes arrivent closes, sans transition ni effet ; celles en attente arrivent dans la corbeille du chef de leur site. Une demande saisie ensuite reçoit le numéro qui suit le plus grand numéro repris.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Europe/Paris"
+    },
+    "designSystem": {},
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "fournitures": {
+      "name": "fournitures",
+      "label": "Fournitures",
+      "description": "Demandes de fournitures, visées par le chef du site du demandeur, et reprise de l'ancien registre de demandes.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.6.0",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.5.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "repreneur": {
+      "name": "repreneur",
+      "label": "Chargé de la reprise",
+      "description": "Reprend les données de l'ancien registre pendant la fenêtre ouverte par l'exploitant : catégories, organigramme, fiches du personnel et demandes.",
+      "includes": [
+        "fournitures:repreneur",
+        "rh-socle:administrateur"
+      ]
+    },
+    "agent": {
+      "name": "agent",
+      "label": "Agent",
+      "description": "Demande des fournitures pour lui-même ; voit les demandes de sa structure.",
+      "includes": [
+        "fournitures:demandeur"
+      ]
+    },
+    "chef": {
+      "name": "chef",
+      "label": "Chef de site",
+      "description": "Vise les demandes de fournitures de son site, les refuse ou les livre.",
+      "includes": [
+        "fournitures:chef"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Fournitures",
+      "items": [
+        {
+          "id": "fournitures:demandes",
+          "label": "Demandes de fournitures",
+          "icon": "file",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-list",
+          "feature": "fournitures:demander"
+        },
+        {
+          "id": "fournitures:a-viser",
+          "label": "Demandes à viser",
+          "icon": "check",
+          "category": "Fournitures",
+          "screen": "fournitures:demandes-a-viser",
+          "feature": "fournitures:valider"
+        },
+        {
+          "id": "fournitures:categories",
+          "label": "Catégories",
+          "icon": "folder",
+          "category": "Fournitures",
+          "screen": "fournitures:categorie-list",
+          "feature": "fournitures:demander"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "fournitures:StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "LIVREE",
+          "label": "Livrée"
+        }
+      ]
+    },
+    "fournitures:OrigineDemande": {
+      "label": "Origine d'une demande",
+      "values": [
+        {
+          "code": "SAISIE",
+          "label": "Saisie dans l'application"
+        },
+        {
+          "code": "ANCIEN_REGISTRE",
+          "label": "Ancien registre"
+        }
+      ]
+    },
+    "rh-socle:NiveauStructure": {
+      "label": "Niveau d'une structure",
+      "values": [
+        {
+          "code": "DIRECTION",
+          "label": "Direction"
+        },
+        {
+          "code": "SERVICE",
+          "label": "Service"
+        },
+        {
+          "code": "SITE",
+          "label": "Site"
+        },
+        {
+          "code": "ANTENNE",
+          "label": "Antenne"
+        },
+        {
+          "code": "UNITE",
+          "label": "Unité"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "fournitures:CategorieFourniture": {
+      "module": "fournitures",
+      "name": "CategorieFourniture",
+      "label": {
+        "singular": "Catégorie de fourniture",
+        "plural": "Catégories de fournitures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 10
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 100
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "fournitures:Demande": {
+      "module": "fournitures",
+      "name": "Demande",
+      "label": {
+        "singular": "Demande de fournitures",
+        "plural": "Demandes de fournitures"
+      },
+      "description": "Une demande de fournitures d'un agent, visée par le chef de son site ; cloisonnée par la structure du demandeur.",
+      "display": "objet",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false,
+        "dataScope": [
+          "demandeur",
+          "structure"
+        ]
+      },
+      "members": {
+        "reference": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "reference",
+          "label": "Référence",
+          "description": "Attribuée à la soumission.",
+          "readOnly": true,
+          "sequence": {
+            "format": "DF-{year}-{n:4}"
+          },
+          "unique": true
+        },
+        "numeroAncien": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "numeroAncien",
+          "label": "N° dans l'ancien registre",
+          "unique": true,
+          "maxLength": 20
+        },
+        "objet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "objet",
+          "label": "Objet",
+          "required": true,
+          "maxLength": 200
+        },
+        "dateOrigine": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateOrigine",
+          "label": "Date de la demande d'origine"
+        },
+        "dateBesoin": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateBesoin",
+          "label": "Date du besoin",
+          "required": true,
+          "notInPast": true
+        },
+        "montant": {
+          "kind": "attribute",
+          "type": "amount",
+          "name": "montant",
+          "label": "Montant estimé",
+          "scale": 2
+        },
+        "urgent": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "urgent",
+          "label": "Urgent",
+          "default": false
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "fournitures:StatutDemande",
+          "state": true
+        },
+        "motifRefus": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motifRefus",
+          "label": "Motif du refus",
+          "maxLength": 500
+        },
+        "origine": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "origine",
+          "label": "Origine",
+          "readOnly": true,
+          "default": "SAISIE",
+          "enum": "fournitures:OrigineDemande"
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "categorie": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "fournitures:CategorieFourniture",
+          "name": "categorie",
+          "label": "Catégorie",
+          "required": true
+        },
+        "lignes": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "fournitures:LigneDemande",
+          "name": "lignes",
+          "label": "Lignes",
+          "composition": true,
+          "inverse": "demande"
+        }
+      },
+      "constraints": [],
+      "validations": [
+        "fournitures:montantPlafonne"
+      ],
+      "workflows": [
+        "fournitures:demander/workflow"
+      ]
+    },
+    "fournitures:LigneDemande": {
+      "module": "fournitures",
+      "name": "LigneDemande",
+      "label": {
+        "singular": "Ligne de demande",
+        "plural": "Lignes de demande"
+      },
+      "display": "article",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false,
+        "dataScope": [
+          "demande",
+          "demandeur",
+          "structure"
+        ]
+      },
+      "members": {
+        "article": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "article",
+          "label": "Article",
+          "required": true,
+          "maxLength": 120
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "min": 1
+        },
+        "demande": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "fournitures:Demande",
+          "name": "demande",
+          "label": "Demande",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "niveau": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "niveau",
+          "label": "Niveau",
+          "enum": "rh-socle:NiveauStructure"
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "fournitures:montantPlafonne": {
+      "module": "fournitures",
+      "name": "montantPlafonne",
+      "feature": "fournitures:demander",
+      "usage": "validation",
+      "entity": "fournitures:Demande",
+      "label": "Montant estimé plafonné",
+      "description": "Une demande saisie dans l'application ne dépasse pas 1 000 ; l'ancien registre en compte de plus élevées, reprises telles quelles par une exemption de la reprise.",
+      "message": "Le montant estimé d'une demande ne dépasse pas 1 000",
+      "kind": "expr",
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "montant"
+              },
+              null
+            ]
+          },
+          {
+            "<=": [
+              {
+                "var": "montant"
+              },
+              1000
+            ]
+          }
+        ]
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "fournitures:repreneur": {
+      "module": "fournitures",
+      "name": "repreneur",
+      "label": "Reprise des données",
+      "description": "Contrôle et applique les reprises de l'ancien registre ; sans réserve de structure, de portée all et sans filtre.",
+      "scope": "all",
+      "features": [
+        "fournitures:demander",
+        "fournitures:valider",
+        "fournitures:reprendre"
+      ],
+      "entities": {
+        "fournitures:CategorieFourniture": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "fournitures:Demande": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      },
+      "imports": [
+        "fournitures:categories",
+        "fournitures:structures",
+        "fournitures:agents",
+        "fournitures:demandes"
+      ]
+    },
+    "fournitures:demandeur": {
+      "module": "fournitures",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui demande des fournitures ; voit les demandes de sa structure.",
+      "scope": "structure",
+      "features": [
+        "fournitures:demander"
+      ],
+      "entities": {
+        "fournitures:CategorieFourniture": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "fournitures:Demande": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "fournitures:chef": {
+      "module": "fournitures",
+      "name": "chef",
+      "label": "Chef de site",
+      "description": "Vise les demandes de son site, les refuse ou les livre.",
+      "scope": {
+        "level": "SITE"
+      },
+      "features": [
+        "fournitures:demander",
+        "fournitures:valider"
+      ],
+      "entities": {
+        "fournitures:CategorieFourniture": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "fournitures:Demande": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "organization": {
+    "module": "rh-socle",
+    "entity": "rh-socle:Structure",
+    "parent": "parent",
+    "level": "niveau",
+    "members": {
+      "entity": "rh-socle:Agent",
+      "structure": "structure"
+    }
+  },
+  "features": {
+    "fournitures:demander": {
+      "module": "fournitures",
+      "name": "demander",
+      "label": "Demander des fournitures",
+      "description": "Un agent demande des fournitures ; la demande, soumise, reçoit sa référence et part au visa du chef de son site.",
+      "screens": [
+        "fournitures:categorie-list",
+        "fournitures:demande-detail",
+        "fournitures:demande-list"
+      ],
+      "menu": [
+        {
+          "id": "fournitures:demandes",
+          "label": "Demandes de fournitures",
+          "icon": "file",
+          "category": "Fournitures",
+          "screen": "fournitures:demande-list",
+          "feature": "fournitures:demander"
+        },
+        {
+          "id": "fournitures:categories",
+          "label": "Catégories",
+          "icon": "folder",
+          "category": "Fournitures",
+          "screen": "fournitures:categorie-list",
+          "feature": "fournitures:demander"
+        }
+      ],
+      "api": []
+    },
+    "fournitures:valider": {
+      "module": "fournitures",
+      "name": "valider",
+      "label": "Viser les demandes",
+      "description": "Le chef d'un site vise les demandes de fournitures des agents de son site.",
+      "screens": [
+        "fournitures:demandes-a-viser"
+      ],
+      "menu": [
+        {
+          "id": "fournitures:a-viser",
+          "label": "Demandes à viser",
+          "icon": "check",
+          "category": "Fournitures",
+          "screen": "fournitures:demandes-a-viser",
+          "feature": "fournitures:valider"
+        }
+      ],
+      "api": []
+    },
+    "fournitures:reprendre": {
+      "module": "fournitures",
+      "name": "reprendre",
+      "label": "Reprendre l'ancien registre",
+      "description": "Reprise, une fois, de l'ancien registre de demandes tenu dans un tableur : catégories, organigramme, fiches du personnel, puis demandes et leurs lignes, par la page générique « Reprise de données ».",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "fournitures:categorie-list": {
+      "module": "fournitures",
+      "feature": "fournitures:demander",
+      "id": "categorie-list",
+      "title": "Catégories de fournitures",
+      "template": "list",
+      "entity": "fournitures:CategorieFourniture",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Catégories"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Catégories de fournitures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle"
+            ],
+            "sort": [
+              "code"
+            ],
+            "search": [
+              "libelle"
+            ],
+            "paged": true,
+            "empty": "Aucune catégorie"
+          }
+        }
+      ]
+    },
+    "fournitures:demande-detail": {
+      "module": "fournitures",
+      "feature": "fournitures:demander",
+      "id": "demande-detail",
+      "title": "Demande de fournitures",
+      "template": "form",
+      "entity": "fournitures:Demande",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de fournitures",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "reference"
+                }
+              },
+              {
+                "field": {
+                  "bind": "numeroAncien"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "objet"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "demandeur"
+                }
+              },
+              {
+                "field": {
+                  "bind": "categorie"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "dateOrigine"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateBesoin"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "montant"
+                }
+              },
+              {
+                "field": {
+                  "bind": "urgent"
+                }
+              },
+              {
+                "field": {
+                  "bind": "origine"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "motifRefus"
+          }
+        },
+        {
+          "table": {
+            "relation": "lignes",
+            "bind": [
+              "article",
+              "quantite"
+            ],
+            "empty": "Aucune ligne"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "content": "Valider",
+                  "transition": "valider"
+                }
+              },
+              {
+                "button": {
+                  "content": "Refuser",
+                  "transition": "refuser"
+                }
+              },
+              {
+                "button": {
+                  "content": "Livrer",
+                  "transition": "livrer"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fournitures:demande-list": {
+      "module": "fournitures",
+      "feature": "fournitures:demander",
+      "id": "demande-list",
+      "title": "Demandes de fournitures",
+      "template": "list",
+      "entity": "fournitures:Demande",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes de fournitures",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "fournitures:demande-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "reference",
+              "numeroAncien",
+              "objet",
+              "demandeur",
+              "categorie",
+              "statut"
+            ],
+            "sort": [
+              "objet"
+            ],
+            "search": [
+              "objet",
+              "numeroAncien"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "fournitures:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "fournitures:demandes-a-viser": {
+      "module": "fournitures",
+      "feature": "fournitures:valider",
+      "id": "demandes-a-viser",
+      "title": "Demandes à viser",
+      "template": "list",
+      "entity": "fournitures:Demande",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Fournitures",
+              "Demandes à viser"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes à viser"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "reference",
+              "objet",
+              "demandeur",
+              "dateBesoin",
+              "statut"
+            ],
+            "sort": [
+              "dateBesoin"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "fournitures:demande-detail",
+            "paged": true,
+            "empty": "Aucune demande à viser"
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "fournitures:demander/workflow",
+      "module": "fournitures",
+      "feature": "fournitures:demander",
+      "label": "Cycle de vie d'une demande de fournitures",
+      "entity": "fournitures:Demande",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "REFUSEE",
+        "LIVREE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "fournitures:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": [
+            {
+              "assign": "reference"
+            }
+          ]
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "visa",
+          "onComplete": [
+            {
+              "notify": {
+                "to": {
+                  "var": "demandeur"
+                },
+                "template": "fournitures:demande-validee"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "fournitures:chef"
+          ],
+          "requires": [
+            "motifRefus"
+          ],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "livrer",
+          "label": "Livrer",
+          "from": [
+            "VALIDEE"
+          ],
+          "to": "LIVREE",
+          "roles": [
+            "fournitures:chef"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {
+        "visa": {
+          "id": "visa",
+          "label": "Visa du chef de site",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "skip",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "name": "chef",
+              "label": "Visa du chef du site du demandeur",
+              "approver": {
+                "role": "fournitures:chef"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [],
+  "timers": [],
+  "services": {},
+  "imports": {
+    "fournitures:categories": {
+      "module": "fournitures",
+      "name": "categories",
+      "label": "Catégories de l'ancien registre",
+      "description": "Liste des catégories, exportée de l'ancien tableur en CSV Windows-1252.",
+      "entity": "fournitures:CategorieFourniture",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "match": [
+        "code"
+      ],
+      "onExisting": "reject",
+      "columns": {
+        "Code": {
+          "member": "code"
+        },
+        "Libellé": {
+          "member": "libelle"
+        }
+      }
+    },
+    "fournitures:structures": {
+      "module": "fournitures",
+      "name": "structures",
+      "label": "Organigramme de l'ancien registre",
+      "entity": "rh-socle:Structure",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Structures",
+        "headerRow": 1
+      },
+      "match": [
+        "code"
+      ],
+      "onExisting": "reject",
+      "columns": {
+        "Code": {
+          "member": "code"
+        },
+        "Libellé": {
+          "member": "libelle"
+        },
+        "Niveau": {
+          "member": "niveau",
+          "values": {
+            "Site": "SITE",
+            "Antenne": "ANTENNE",
+            "Service": "SERVICE"
+          }
+        },
+        "Rattachée à": {
+          "member": "parent"
+        }
+      }
+    },
+    "fournitures:agents": {
+      "module": "fournitures",
+      "name": "agents",
+      "label": "Personnel de l'ancien registre",
+      "entity": "rh-socle:Agent",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Agents",
+        "headerRow": 1
+      },
+      "match": [
+        "matricule"
+      ],
+      "onExisting": "reject",
+      "columns": {
+        "Matricule": {
+          "member": "matricule"
+        },
+        "Nom": {
+          "member": "nomComplet"
+        },
+        "Courriel": {
+          "member": "email"
+        },
+        "Structure": {
+          "member": "structure"
+        }
+      }
+    },
+    "fournitures:demandes": {
+      "module": "fournitures",
+      "name": "demandes",
+      "label": "Demandes de l'ancien registre",
+      "entity": "fournitures:Demande",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Demandes",
+        "headerRow": 1
+      },
+      "match": [
+        "numeroAncien"
+      ],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": {
+          "member": "numeroAncien"
+        },
+        "Référence": {
+          "member": "reference"
+        },
+        "Objet": {
+          "member": "objet"
+        },
+        "Date de la demande": {
+          "member": "dateOrigine",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Date du besoin": {
+          "member": "dateBesoin",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Demandeur (matricule)": {
+          "member": "demandeur"
+        },
+        "Catégorie": {
+          "member": "categorie"
+        },
+        "Montant estimé": {
+          "member": "montant",
+          "decimal": ",",
+          "thousands": " "
+        },
+        "Urgent": {
+          "member": "urgent",
+          "true": [
+            "Oui"
+          ],
+          "false": [
+            "Non"
+          ]
+        },
+        "Statut": {
+          "member": "statut",
+          "values": {
+            "Validée": "VALIDEE",
+            "Refusée": "REFUSEE",
+            "En attente": "SOUMISE",
+            "Livrée": "LIVREE"
+          }
+        },
+        "Motif du refus": {
+          "member": "motifRefus"
+        }
+      },
+      "constants": {
+        "origine": "ANCIEN_REGISTRE"
+      },
+      "states": {
+        "statut": [
+          "VALIDEE",
+          "REFUSEE",
+          "SOUMISE"
+        ]
+      },
+      "openCircuits": {
+        "author": "demandeur"
+      },
+      "exempt": {
+        "notInPast": [
+          "dateBesoin"
+        ],
+        "rules": [
+          "fournitures:montantPlafonne"
+        ]
+      },
+      "lines": {
+        "relation": "lignes",
+        "entity": "fournitures:LigneDemande",
+        "sheet": "Lignes",
+        "headerRow": 1,
+        "parent": "N° registre",
+        "columns": {
+          "Article": {
+            "member": "article"
+          },
+          "Quantité": {
+            "member": "quantite"
+          }
+        }
+      }
+    }
+  },
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "fournitures:demande-validee": {
+      "module": "fournitures",
+      "id": "demande-validee",
+      "label": "Demande validée",
+      "entity": "fournitures:Demande",
+      "event": null,
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande de fournitures est validée",
+      "body": "{{objet}}",
+      "screen": "fournitures:demande-detail"
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": [
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

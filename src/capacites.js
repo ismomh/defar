@@ -157,6 +157,23 @@ export const CAPACITES_DU_NOYAU = {
       { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/assign', lieu: 'parent' },
     ],
   },
+  import: {
+    label: 'Reprise de données',
+    level: 'onDemand',
+    description: 'Reprendre, une fois, les enregistrements d\'un ancien outil depuis un export CSV ou xlsx : contrôle à blanc, puis application tout ou rien, par un rôle qui la cite et dans une fenêtre fixée par l\'exploitant.',
+    // import/1 : rubrique imports du modèle résolu et rubrique imports des rôles (docs/conception-reprise.md, décision 19).
+    execution: ['import/1'],
+    exploitation: [
+      'La reprise de données n\'est possible que jusqu\'à l\'instant fixé par l\'exploitant (DEFAR_REPRISE_DE_DONNEES_JUSQUA), par un rôle qui la cite ; chaque lot est journalisé.',
+      'Le fichier repris n\'est pas conservé ; l\'application garde de chaque lot son empreinte, ses comptes et son compte rendu, dont les messages peuvent citer des valeurs du fichier.',
+    ],
+    requires: [],
+    usages: [
+      // imports.json non vide ; rubrique imports d'un rôle (décision 19).
+      { fichier: 'reprises', motif: '/imports/*' },
+      { fichier: 'roles', motif: '/roles/*/imports' },
+    ],
+  },
 };
 
 /**
@@ -270,7 +287,7 @@ const fonctionnalitesGardees = (m, masques) => [...m.features].filter(([nom]) =>
 /**
  * Fichiers d'un module chargé, par sorte : [{ sorte, document, fichier, type? }] (documents invalides
  * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, roles, notifications,
- * evenements, parametres, documents, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
+ * evenements, parametres, documents, reprises, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
  */
 function fichiersDuModule(m, masques) {
   const fichiers = [];
@@ -280,6 +297,7 @@ function fichiersDuModule(m, masques) {
   if (m.events) fichiers.push({ sorte: 'evenements', document: m.events, fichier: m.fichiers.events });
   if (m.settings) fichiers.push({ sorte: 'parametres', document: m.settings, fichier: m.fichiers.settings });
   if (m.documents) fichiers.push({ sorte: 'documents', document: m.documents, fichier: m.fichiers.documents });
+  if (m.imports) fichiers.push({ sorte: 'reprises', document: m.imports, fichier: m.fichiers.imports });
   for (const [, f] of fonctionnalitesGardees(m, masques)) {
     if (f.document) fichiers.push({ sorte: 'fonctionnalite', document: f.document, fichier: f.fichier });
     if (f.rules?.document) fichiers.push({ sorte: 'regles', document: f.rules.document, fichier: f.rules.fichier });

@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "s", "steps": [{ "as": "zoe", "import": "demandes", "file": "demandes.xlsx", "names": { "2": "r101" } }] }] }

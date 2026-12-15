@@ -56,10 +56,13 @@ describe('index « où est utilisé » (décision 9, section 8)', () => {
     const vus = new Set(PROJETS.flatMap((p) => [...causes(p)]));
     // Les documents (document, etape, membre-qualifie) ne paraissent que dans le projet d'épreuve des documents.
     for (const l of indexDesUtilisations(ouvrir('epreuve-documents')).utilisations.values()) for (const u of l) vus.add(u.cause);
-    // cle-role et cle-regle désignent la définition même d'un rôle ou d'une règle : pas une utilisation. cle-document
+    // Les reprises de données (reprise : rubrique imports d'un rôle) ne paraissent que dans le projet d'épreuve de la reprise.
+    for (const l of indexDesUtilisations(ouvrir('epreuve-reprise')).utilisations.values()) for (const u of l) vus.add(u.cause);
+    // cle-role, cle-regle et cle-reprise désignent la définition même d'un rôle, d'une règle ou d'une reprise : pas une
+    // utilisation. cle-document
     // aussi dans documents.json, mais la clé « module:nom » de signoffs.json est l'approbation du document (étape 7).
     // expression-regles n'apparaît dans aucun projet d'exemple : éprouvé ci-dessous sur une variante.
-    assert.deepEqual([...genres].filter((g) => !vus.has(g)).sort(), ['cle-regle', 'cle-role', 'expression-regles']);
+    assert.deepEqual([...genres].filter((g) => !vus.has(g)).sort(), ['cle-regle', 'cle-reprise', 'cle-role', 'expression-regles']);
     const e = ouvrir('gestion-salles');
     clonerEspace(e);
     e.fichiers.get('modules/reservations/domain.json').entities.Reservation.attributes.objet.default = { expr: { rule: 'aTraiter' } };

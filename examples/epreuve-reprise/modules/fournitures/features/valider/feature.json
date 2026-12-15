@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "valider",
+  "label": "Viser les demandes",
+  "description": "Le chef d'un site vise les demandes de fournitures des agents de son site.",
+  "menu": [
+    { "id": "a-viser", "label": "Demandes à viser", "icon": "check", "category": "Fournitures", "screen": "demandes-a-viser" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "agents": {
+      "label": "Personnel de l'ancien registre",
+      "entity": "rh-socle:Agent",
+      "source": { "format": "csv", "encoding": "windows-1252", "separator": "\t", "headerRow": 3 },
+      "match": ["matricule"],
+      "onExisting": "reject",
+      "columns": { "Matricule": { "member": "matricule" }, "Structure": { "member": "structure" } }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
+  Agregat, ChangementDeParametre, CompteRenduDeLot, Enregistrement, FenetreDeReprise, FiltreDuCompteRendu, LotDeReprise, Reprise, EntreeDHistorique, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
   Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
@@ -32,6 +32,19 @@ export function cheminDesDonnees(entite: Reference): string {
 export function cheminDuParametre(ref: Reference): string {
   const { module, nom } = decouperReference(ref);
   return `/settings/${segment(module)}/${segment(nom)}`;
+}
+
+/** Chemin d'une reprise de données : /imports/{module}/{nom}. */
+export function cheminDeLaReprise(ref: Reference): string {
+  const { module, nom } = decouperReference(ref);
+  return `/imports/${segment(module)}/${segment(nom)}`;
+}
+
+/** Corps multipart d'un contrôle ou d'une application de reprise : le fichier dans le champ file. */
+function corpsDeReprise(fichier: File): FormData {
+  const formulaire = new FormData();
+  formulaire.append('file', fichier, fichier.name);
+  return formulaire;
 }
 
 /** Paramètres d'une liste, tels qu'ils s'écrivent dans l'URL. */
@@ -192,6 +205,32 @@ export class Api {
   /** Journal du paramètre, le plus récent d'abord ; réservé au droit write (403 sinon). */
   journalDuParametre(ref: Reference, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<ChangementDeParametre>> {
     return this.http.get(`${cheminDuParametre(ref)}/history`, parametres, signal);
+  }
+
+  // ---- reprise de données (routes servies seulement si le modèle déclare une reprise)
+  /** Reprises que l'utilisateur peut lancer, et la fenêtre fixée par l'exploitant. */
+  reprises(signal?: AbortSignal): Promise<{ window: FenetreDeReprise; items: Reprise[] }> {
+    return this.http.get('/imports', undefined, signal);
+  }
+
+  /** Contrôle à blanc du fichier : rien n'est écrit ; le lot porte la première page des lignes refusées. */
+  controlerReprise(ref: Reference, fichier: File): Promise<CompteRenduDeLot> {
+    return this.http.appeler('POST', `${cheminDeLaReprise(ref)}/check`, { formulaire: corpsDeReprise(fichier) });
+  }
+
+  /** Application, tout ou rien, du lot contrôlé, avec le même fichier ; 422 import-rejected porte le compte rendu (run). */
+  appliquerReprise(ref: Reference, lot: string, fichier: File): Promise<CompteRenduDeLot> {
+    return this.http.appeler('POST', `${cheminDeLaReprise(ref)}/runs/${segment(lot)}/apply`, { formulaire: corpsDeReprise(fichier) });
+  }
+
+  /** Journal des lots de la reprise, le plus récent d'abord (lisible fenêtre fermée). */
+  lotsDeReprise(ref: Reference, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<LotDeReprise>> {
+    return this.http.get(`${cheminDeLaReprise(ref)}/runs`, parametres, signal);
+  }
+
+  /** Un lot et une page de son compte rendu, filtré par issue (rejected par défaut). */
+  lotDeReprise(ref: Reference, lot: string, parametres: { outcome?: FiltreDuCompteRendu; page?: number; size?: number } = {}, signal?: AbortSignal): Promise<CompteRenduDeLot> {
+    return this.http.get(`${cheminDeLaReprise(ref)}/runs/${segment(lot)}`, parametres, signal);
   }
 
   // ---- notifications

@@ -68,7 +68,8 @@ class MigrationDesCompteursTest {
     void uneBaseEnVersion7RecoitLaTableDesCompteurs() {
         Modele v1 = documents().charger();
         jdbc.execute(Migration.initiale(Schema.de(v1, 7), "v1, socle des documents").sql());
-        assertEquals(List.of("table « defar_compteur » absente"), VerificationDeLaBase.verifier(jdbc, Schema.de(v1)).ecarts());
+        assertEquals(List.of("table « defar_compteur » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente"),
+                VerificationDeLaBase.verifier(jdbc, Schema.de(v1)).ecarts());
         Migration suivante = Migration.suivante(v1, 7, v1, Renommages.AUCUN, "v1, socle de la numérotation");
         assertEquals(List.of(), suivante.aDecider());
         assertTrue(suivante.sql().contains("CREATE TABLE \"defar_compteur\""), suivante.sql());

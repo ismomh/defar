@@ -78,7 +78,7 @@ Types candidats à prévoir :
 - Appels de services externes : type `service` du module `integrations` (appels sortants) ; la synchronisation vers une table locale reste hors champ
 - Notifications (mails, alertes)
 - Rapports et exports (PDF, Excel)
-- Imports de données
+- Imports de données : reprise de données (`imports.json`, « Reprise de données »)
 - Audit et historique
 - Paramètres de l'application
 - Données de référence initiales
@@ -612,6 +612,83 @@ Décidé le 14 décembre 2026 ([`conception-documents.md`](conception-documents.
 - **Renommage** : l'attribut est un membre ; `assign` est une référence de genre `membre` des `references` du type `workflow`. Changer le format ne change que le rendu des numéros futurs ; changer de période fait partir de nouveaux compteurs (la migration le dit).
 - **Capacité** : `sequences`, du noyau, par défaut (`activations.sequences`) ; son usage (un `sequence`) requiert la capacité d'exécution `sequences/1`. Exécution : [`execution.md`](execution.md), « Références séquentielles ».
 
+### Reprise de données
+
+Décidé le 14 décembre 2026 ([`conception-reprise.md`](conception-reprise.md), chantier 3 ; retenu par délégation, à revoir par Ismaël). Une **reprise de données** fait entrer, une fois, par lots contrôlés, dans une application en service, des enregistrements exportés d'un ancien outil en CSV ou en xlsx. Cette section fixe **la déclaration** (`imports.json` à la racine du module, rubrique `imports` des rôles ; étape 2, 15 décembre 2026), **la lecture d'un fichier** et **les conversions** (étape 1), faites par des lecteurs maison (`src/tableur/`) et fixées par les vecteurs `tests/vecteurs/import.json`, que toute cible rejoue. Le contrôle à blanc, l'application et le compte rendu sont dans [`execution.md`](execution.md) (« Reprise de données ») et [`contrat-api.md`](contrat-api.md) ; la capacité `import` (au besoin) doit être activée (`capacite-non-activee` sinon).
+
+**Déclaration** (`imports.json`, schéma `schemas/imports.schema.json` ; fictif) :
+
+```json
+{
+  "imports": {
+    "demandes": {
+      "label": "Demandes de l'ancien registre",
+      "entity": "Demande",
+      "source": { "format": "xlsx", "sheet": "Demandes", "headerRow": 1 },
+      "match": ["numeroAncien"],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": { "member": "numeroAncien" },
+        "Date du besoin": { "member": "dateBesoin", "dateFormat": "DD/MM/YYYY" },
+        "Demandeur (matricule)": { "member": "demandeur" },
+        "Montant estimé": { "member": "montant", "decimal": ",", "thousands": " " },
+        "Statut": { "member": "statut", "values": { "Validée": "VALIDEE", "En attente": "SOUMISE" } }
+      },
+      "constants": { "origine": "ANCIEN_REGISTRE" },
+      "states": { "statut": ["VALIDEE", "SOUMISE"] },
+      "openCircuits": { "author": "demandeur" },
+      "exempt": { "notInPast": ["dateBesoin"], "rules": ["montantPlafonne"] },
+      "lines": { "relation": "lignes", "entity": "LigneDemande", "sheet": "Lignes", "parent": "N° registre", "columns": { "Article": { "member": "article" } } }
+    }
+  }
+}
+```
+
+- `entity` : une entité du module, ou `module:Entité` d'une dépendance déclarée qui l'**exporte en `write`** (premier effet du niveau d'export ; `rh-socle` 1.6.0 exporte `Structure` et `Agent` en `write`).
+- `source` : `csv` (`encoding` `utf-8` par défaut ou `windows-1252`, `separator` `;` par défaut, `,` ou tabulation) ou `xlsx` (`sheet` obligatoire) ; `headerRow` (1 par défaut).
+- `match` : l'identité d'une ligne ; par défaut la clé métier ; un seul membre (la clé, ou un attribut `unique`) ou exactement les champs d'une contrainte `unique`. `onExisting` : `reject` (défaut ; un enregistrement de même identité refuse la ligne, sauf mêmes valeurs : `unchanged`) ou `update` (ne corrige qu'un enregistrement que cette reprise a écrit et que personne n'a modifié depuis).
+- `columns` : la clé est le texte de l'en-tête (une donnée, jamais renommée) ; `member`, un attribut non calculé ou une relation (par la clé métier de la cible ; `split` pour une relation vers plusieurs) ; options de conversion `dateFormat`, `decimal`, `thousands`, `true`, `false`, `values`.
+- `constants` : valeur fixe d'un membre pour toutes les lignes. `states` : états admis par membre d'état repris, obligatoire dès qu'un état est repris ; l'état est écrit tel quel, **sans transition et sans effet** (ni événement, ni notification, ni appel sortant).
+- `openCircuits.author` : une relation reprise vers l'entité des utilisateurs, obligatoire ; un enregistrement repris dans l'état de départ d'une transition à approbation y ouvre le circuit, au nom de cet auteur, écarté de ses approbateurs (une ligne sans auteur, ou dont l'auteur n'a pas d'identifiant de connexion, est refusée).
+- `exempt` : contrôles retirés à la reprise, en réserve au bon : `notInPast` par membre, règles `validation` de l'entité par nom (ce qui déroge à l'application d'office des règles `validation`) ; jamais sur l'entité d'une dépendance.
+- `lines` : xlsx seulement ; une composition de l'entité, reprise depuis une seconde feuille dont la colonne `parent` porte l'identité du parent (un seul membre de `match`).
+
+**Rubrique `imports` de `roles.json`** : liste de noms de reprises du module (`"imports": ["categories", "demandes"]`). Un rôle qui cite une reprise n'a ni `for`, ni portée autre que `all`, ni `filter` sur l'entité visée (`reprise-role-restreint`) ; le droit d'écrire l'entité (`write`, `create`, et `update` avec `onExisting: update`) vient d'un rôle de la même personne, sans `for`, de portée `all` et sans `filter`. La rubrique n'ouvre que les membres d'état cités par `states` et les membres `readOnly` du domaine ; tout autre membre repris doit être en `write`.
+
+**Marque et historique.** Un enregistrement écrit par une reprise porte, à sa lecture, la marque `_import` du dernier lot qui l'a écrit ; une entité à cycle de vie reçoit à sa création une entrée `created` de source `import` à son historique.
+
+**Fenêtre.** Hors de l'essai, la reprise n'est ouverte que jusqu'à l'instant fixé par l'exploitant (`DEFAR_REPRISE_DE_DONNEES_JUSQUA`, date-heure ISO 8601 avec fuseau ; sans fuseau, la fenêtre reste fermée) ; à l'essai, elle est ouverte, sauf `importClosed`.
+
+**Sources, en liste fermée.** Rien n'est deviné : ni l'encodage, ni le séparateur, ni le format d'une date.
+
+- **CSV** : encodage déclaré, `utf-8` (avec ou sans marque d'ordre des octets, retirée) ou `windows-1252` ; séparateur déclaré, `;`, `,` ou tabulation ; champs entre guillemets à guillemets doublés, fin de ligne dans un champ entre guillemets admise ; fins de ligne CRLF, LF ou CR seul. Décodage strict : une séquence UTF-8 invalide, l'un des cinq octets que Windows-1252 ne définit pas (0x81, 0x8D, 0x8F, 0x90, 0x9D), un caractère nul, une marque UTF-16, ou la marque UTF-8 dans un fichier déclaré en Windows-1252 rendent le fichier illisible (`encodage`). Un guillemet au milieu d'un champ non entouré de guillemets est un caractère comme un autre ; du texte entre un guillemet fermant et le séparateur, ou un guillemet jamais fermé, rendent le fichier illisible (`fichier-illisible`). Une ligne qui n'a pas autant de cellules que l'en-tête est refusée (`colonnes`).
+- **xlsx** : une feuille nommée (nom exact). On lit les **valeurs en cache**, jamais une formule (une formule sans valeur en cache est une cellule en erreur) ; chaîne partagée, chaîne en ligne et résultat texte d'une formule (`t="str"`) sont du texte, échappements `_xHHHH_` décodés dans les trois (`_x000D_` est un retour chariot, `_x005F_` un « _ » littéral, comme POI ; `_x0000_` donne le caractère nul, qu'aucune base ne range dans un texte : une cellule lue qui en contient est refusée (`conversion`, sans citer le texte) et un en-tête qui en contient rend le fichier illisible (`encodage`), comme l'octet nul d'un CSV, sur les deux moteurs), une date ISO (`t="d"`) est lue en texte telle quelle ; un nombre est lu **brut** (`0.30000000000000004` reste tel quel), jamais par un format d'affichage ; booléen ; cellule en erreur (`#N/A`…) ; une cellule fusionnée ne garde sa valeur que dans sa première cellule ; une feuille ou une rangée masquée se lit comme les autres ; une feuille qui n'est pas une feuille de calcul (graphique, dialogue, macros) ne peut pas être la source (`fichier-illisible`). L'archive est bornée : 100 Mio décompressés au plus, toutes parties confondues, y compris quand elle ment sur ses tailles (`decompression`) ; une archive chiffrée, ZIP64, à méthode autre que « stockée » ou « deflate », à somme de contrôle fausse, ou une partie XML qui porte une déclaration de type de document (`<!DOCTYPE …>`) ou un encodage autre qu'UTF-8 rendent le fichier illisible.
+- **Colonnes.** Elles se désignent par le **texte de leur en-tête** (forme NFC, blancs retirés, casse comprise), sur une ligne d'en-tête déclarée (`headerRow`, 1 par défaut ; les lignes qui la précèdent sont ignorées). Une colonne déclarée absente, ou une ligne d'en-tête vide ou absente, rend le fichier illisible (`colonne-absente`), comme deux en-têtes identiques (`colonne-en-double`) ; une colonne non déclarée est ignorée et nommée au compte rendu (`ignoredColumns`, dans l'ordre du fichier) ; une colonne sans en-tête est ignorée sans être nommée.
+- **Lignes.** Le numéro d'une ligne est celui que voit l'opérateur : la ligne physique où commence l'enregistrement d'un CSV, le numéro de rangée d'une feuille. Une ligne entièrement vide (toutes ses cellules vides ou faites de blancs, telles que le fichier les porte : une fusion ne vide pas une ligne, elle vide seulement les cellules qu'elle couvre) est ignorée. Un lot compte au plus **10 000 lignes de données** par feuille lue (`lot-trop-grand` ; la feuille des lignes de composition a la même borne) et pèse au plus 10 Mio (contrôlé par la route de la reprise : `413`).
+- **Lecture bornée.** Le fichier se lit au fil du texte, ligne à ligne : après la ligne d'en-tête, seules les cellules des colonnes déclarées sont gardées (toutes les cellules sont pourtant analysées et contrôlées), et la lecture s'arrête dès la 10 001e ligne de données non vide (`lot-trop-grand`), sans lire la suite. Les erreurs de lot se constatent donc dans l'ordre de lecture : décodage du CSV ou ouverture de l'archive et décodage de la feuille d'abord, puis la ligne d'en-tête (jugée dès qu'elle est lue, ou dès qu'une ligne la dépasse si elle est vide ou absente), puis le nombre de lignes ; une ligne illisible n'est vue que si la lecture l'atteint. Une cible lit un classeur de la même façon (par événements, jamais en montant la feuille entière).
+- **Texte** : forme NFC, blancs de début et de fin retirés (ceux de `String.prototype.trim` : espace, tabulation, fins de ligne, espaces insécables U+00A0 et U+202F, tout séparateur d'espace Unicode, U+2028, U+2029 et U+FEFF ; un blanc au milieu du texte reste) ; une cellule vide vaut `null`. Ni le `trim()` ni le `strip()` de Java ne retirent cet ensemble : une cible le reproduit, et les vecteurs (`import-textes.csv` et `.xlsx`) le fixent.
+
+**Conversions** (règles fermées ; une cellule non convertible refuse la ligne, code `conversion`, avec la colonne et le membre) :
+
+| Type du membre | Texte (CSV, ou cellule texte d'un classeur) | Nombre d'un classeur |
+|---|---|---|
+| `text`, `email`, `phone`, `url` | le texte | écrit sans exposant ni séparateur, au plus court (`1e21` → `1000000000000000000000`) |
+| `integer` | chiffres, signe, séparateur de milliers déclaré (groupes de trois) ; entier sûr, comme à droite | entier sûr (valeur absolue au plus 2^53 − 1, comme `numerotation.json` : 9007199254740991 admis, 9007199254740992 refusé) |
+| `decimal`, `amount` | séparateur décimal déclaré (`.` par défaut, ou `,`), milliers déclarés (aucun par défaut ; espace, espace insécable, espace fine insécable, `.` ou `,`) ; ni exposant, ni séparateur décimal sans chiffre de part et d'autre | le nombre brut |
+| `date` | `dateFormat` : `YYYY-MM-DD` (défaut), `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `MM/DD/YYYY`, deux chiffres pour le jour et le mois ; date du calendrier | numéro de série entier : système 1900 (le 1 est le 1er janvier 1900 ; le 60, 29 février 1900 qui n'a pas existé, est refusé) ou 1904 (`date1904` du classeur ; le 0 est le 1er janvier 1904) |
+| `datetime` | `dateFormat`, une espace, `HH:mm` ou `HH:mm:ss`, lu dans le fuseau de l'application (`locale.timezone` ; une heure qui n'existe pas est décalée de la durée du saut ; une heure qui existe deux fois prend le premier décalage, celui de l'heure d'été : le 31/10/2027 02:30 à Paris est 2027-10-31T00:30:00Z) | numéro de série avec sa fraction, arrondie à la milliseconde, dans le fuseau de l'application (mêmes règles du saut et du recul) |
+| `time` | `HH:mm` ou `HH:mm:ss` | fraction de jour (0 inclus, 1 exclu), arrondie à la seconde |
+| `boolean` | textes déclarés du vrai et du faux (`true` et `false` par défaut), comparés exactement | booléen du classeur ; un nombre est refusé |
+| `enum`, membre d'état | table `values` déclarée (elle seule fait foi) ; sans table, le code, puis le libellé exact s'il ne désigne qu'une valeur | écrit en texte, puis comme à gauche |
+| relation vers un, attribut `reference` | clé métier de la cible sous sa forme canonique (`src/cles.js` ; une clé entière ou date se lit avec les séparateurs et le format déclarés) | pour une clé date, numéro de série comme une `date` (entier, systèmes 1900 et 1904, le 60 refusé) ; sinon écrit en texte, puis comme à gauche |
+| relation vers plusieurs | clés séparées par `split`, morceaux vides et doublons retirés | une seule clé, lue comme pour une relation vers un |
+
+Une cellule en erreur d'un classeur est refusée pour tout type ; un booléen ne convient qu'à un `boolean`. Le contrôle des états admis, l'identité, l'existence des cibles et les contrôles d'une création viennent avec le jugement d'une ligne ([`execution.md`](execution.md), « Reprise de données »).
+
+**Erreurs de lot** (aucune ligne jugée ; code garanti, message non) : `fichier-illisible`, `encodage`, `feuille-absente`, `colonne-absente`, `colonne-en-double`, `lot-trop-grand`, `decompression`.
+
+**Fichiers d'import d'essai.** Un fichier d'essai fictif, aux en-têtes de l'export réel, est une ressource du projet (`modules/<m>/imports/`, « Ressources ») : 1 Mio et 2 000 lignes non vides au plus (un CSV par ses lignes physiques ; un classeur par les rangées non vides de ses feuilles de calcul, en-têtes comprises, une feuille de graphique n'étant ni lue ni comptée ; le compte s'arrête à la 2 001e). Le fichier réel de l'ancien outil n'entre jamais dans le projet.
+
 ## 9. Manifeste et descripteur de module
 
 ### Arborescence d'un projet
@@ -625,6 +702,7 @@ gestion-salles/
         ├── domain.json           # entités, énumérations
         ├── roles.json            # rôles du module et leurs droits
         ├── settings.json         # paramètres applicatifs (facultatif)
+        ├── imports.json          # reprises de données (facultatif, capacité import)
         ├── data/                 # jeux de données ; data/files/ : fichiers d'essai (ressources)
         ├── templates/            # gabarits PDF des documents (ressources)
         ├── imports/              # fichiers d'import d'essai (ressources, chantier 3)
@@ -654,7 +732,7 @@ Les métadonnées sont en JSON ; quelques fichiers d'un projet ne le sont pas : 
 | logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo` (« Système de design ») |
 | police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font` (« Système de design ») |
 | fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne d'un jeu de données (ci-dessous) |
-| fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio | `imports.json` (chantier 3) |
+| fichier d'import d'essai | `modules/<m>/imports/` | CSV (UTF-8 ou Windows-1252), xlsx lisible ; 2 000 lignes non vides au plus | 1 Mio | une étape `import` d'un scénario (reprise de données, chantier 3 ; « Reprise de données ») |
 
 - **Rien d'autre.** Hors de ces emplacements, un fichier non JSON est ignoré, comme aujourd'hui ; dans l'un d'eux, son format est contrôlé : le SVG est refusé (il peut porter des scripts), un PDF qui contient du JavaScript ou des actions aussi (toute action, liens `URI` et `GoTo` compris, noms écrits avec l'échappement `#xx` compris), l'extension doit répondre au format reconnu (`ressource-invalide`). Une ressource rangée par module l'est sous un module local déclaré par `app.json`, sinon `ressource-invalide`. Un fichier dont le nom commence par un point est ignoré, comme partout dans le projet : il n'est ni lu, ni cité, ni transporté. Une ressource ne se renomme pas : on la remplace.
 - **Empreinte.** Une ressource est désignée hors du projet par l'empreinte SHA-256 de ses octets : c'est sous ce nom qu'elle voyage à côté du modèle résolu (`ressources/<empreinte>.<extension>`, [modele-resolu.md](modele-resolu.md), « Ressources ») et qu'elle entre dans les empreintes de l'outillage.

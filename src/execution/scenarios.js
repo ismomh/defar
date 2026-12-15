@@ -7,18 +7,34 @@ import { composantParId } from '../agregats.js';
 import { lirePeriode, requeteCalendrier, ordonnerLignes, valeurDuChemin } from '../calendrier.js';
 
 /** Transport direct : appelle le routeur du moteur de référence. */
-export const transportLocal = (api) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => (
-  api.traiter({ methode, chemin, requete, corps, identifiant: persona })
+export const transportLocal = (api) => async (methode, chemin, { requete = {}, corps = null, persona = null, fichier = null } = {}) => (
+  api.traiter({ methode, chemin, requete, corps: fichier ? corpsMultipart(fichier) : corps, identifiant: persona })
 );
 
+/**
+ * Fichier déposé en multipart/form-data (champ file), tel que le serveur d'essai le rend au routeur : ses octets en
+ * base64, sous la marque d'un envoi multipart (reprise de données, docs/contrat-api.md).
+ */
+const corpsMultipart = ({ name, mediaType, octets }) => ({
+  [Symbol.for('defar.multipart')]: true, name, contentType: mediaType ?? 'application/octet-stream', content: Buffer.from(octets).toString('base64'),
+});
+
 /** Transport HTTP : une application en mode essai, authentification Basic au nom du persona. */
-export const transportHttp = (base) => async (methode, chemin, { requete = {}, corps = null, persona = null } = {}) => {
+export const transportHttp = (base) => async (methode, chemin, { requete = {}, corps = null, persona = null, fichier = null } = {}) => {
   const url = new URL(chemin, base);
   for (const [nom, valeur] of Object.entries(requete)) if (valeur !== undefined && valeur !== null) url.searchParams.set(nom, String(valeur));
   const entetes = { accept: 'application/json' };
   if (persona) entetes.authorization = `Basic ${Buffer.from(`${persona}:${persona}`).toString('base64')}`;
-  if (corps !== null) entetes['content-type'] = 'application/json';
-  const reponse = await fetch(url, { method: methode, headers: entetes, body: corps === null ? undefined : JSON.stringify(corps) });
+  let envoi;
+  if (fichier) {
+    // Dépôt d'un fichier (reprise de données) : multipart/form-data, champ file ; fetch pose la frontière.
+    envoi = new FormData();
+    envoi.append('file', new Blob([fichier.octets], { type: fichier.mediaType ?? 'application/octet-stream' }), fichier.name);
+  } else if (corps !== null) {
+    entetes['content-type'] = 'application/json';
+    envoi = JSON.stringify(corps);
+  }
+  const reponse = await fetch(url, { method: methode, headers: entetes, body: envoi });
   // Un contenu binaire servi (PDF d'un document, fichier déposé) est rendu comme par transportLocal : ses octets en
   // base64 et son type (famille « documents » des contrôles dérivés).
   const type = (reponse.headers.get('content-type') ?? '').split(';')[0].trim();
@@ -108,10 +124,11 @@ function memesElements(a, b) {
  *   et le bilan les compte (historiqueNonRejoue) ; apres : (scenario, { noms, appel }) → valeur, appelée à la fin d'un
  *   scénario réussi, avant le suivant (instances nommées par ses étapes, transport) : sa valeur est rendue dans
  *   le résultat du scénario (apres). L'approbation d'un document y lit le rendu de l'enregistrement nommé
- *   (docs/conception-documents.md, décision 9).
+ *   (docs/conception-documents.md, décision 9) ; ressources : Map empreinte → { octets } des ressources du modèle
+ *   résolu (resoudreProjet), d'où l'étape import prend les octets du fichier d'import d'essai qu'elle envoie.
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null }) {
   let historiqueNonRejoue = 0;
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
@@ -344,6 +361,60 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       return [`erreurs attendues : ${decrire(attendues)} ; obtenues : ${decrire(obtenues)}`];
     };
 
+    /** Toutes les lignes du compte rendu d'un lot (outcome=all), page après page. */
+    const toutesLesLignes = async (base, id, persona) => {
+      const lignes = [];
+      for (let page = 1; ; page += 1) {
+        const lu = await exiger('GET', `${base}/runs/${id}`, { persona, requete: { outcome: 'all', page, size: 1000 } }, 'compte rendu du lot');
+        lignes.push(...(lu.items ?? []));
+        if (!lu.items?.length || lignes.length >= lu.total) return lignes;
+      }
+    };
+
+    /**
+     * Constat import (docs/scenarios.md, « Reprise de données ») : comptes et statut cités, colonnes ignorées, et la
+     * liste entière des erreurs de ligne dans l'ordre du compte rendu (line, code, et sheet, column, path, warning s'ils
+     * sont donnés). Les messages et l'empreinte ne sont jamais comparés.
+     */
+    const comparerLot = (attendu, corps, lignes) => {
+      const ecarts = [];
+      if (attendu.status !== undefined && corps.status !== attendu.status) ecarts.push(`import, statut du lot : attendu ${attendu.status}, obtenu ${corps.status}`);
+      for (const compte of ['created', 'updated', 'unchanged', 'rejected', 'warnings']) {
+        if (attendu[compte] !== undefined && corps.counts?.[compte] !== attendu[compte]) ecarts.push(`import, ${compte} : attendu ${attendu[compte]}, obtenu ${corps.counts?.[compte]}`);
+      }
+      if (attendu.ignoredColumns && ecrire(attendu.ignoredColumns) !== ecrire(corps.ignoredColumns ?? [])) {
+        ecarts.push(`import, colonnes ignorées : attendu ${ecrire(attendu.ignoredColumns)}, obtenu ${ecrire(corps.ignoredColumns ?? [])}`);
+      }
+      if (attendu.errors) {
+        const obtenues = lignes.flatMap((l) => (l.errors ?? []).map((e) => ({ line: l.line, ...(l.sheet ? { sheet: l.sheet } : {}), ...e })));
+        const decrire = (l) => l.map((e) => `${e.sheet ? `${e.sheet} ` : ''}ligne ${e.line}${e.column ? ` « ${e.column} »` : ''} ${e.code}${e.warning ? ' (avertissement)' : ''}`).join(', ') || 'aucune';
+        const convient = (a, o) => a.line === o.line && a.code === o.code && (a.sheet ?? null) === (o.sheet ?? null)
+          && (a.column === undefined || a.column === o.column) && (a.path === undefined || a.path === o.path)
+          && (a.warning === undefined || a.warning === (o.warning === true));
+        if (attendu.errors.length !== obtenues.length || attendu.errors.some((a, i) => !convient(a, obtenues[i]))) {
+          ecarts.push(`import, erreurs attendues : ${decrire(attendu.errors)} ; obtenues : ${decrire(obtenues)}`);
+        }
+      }
+      return ecarts;
+    };
+
+    /** Constat imported : marque de reprise (_import) d'une instance lue ; null si aucune reprise ne l'a écrite. */
+    const comparerMarque = (attendu, marque) => {
+      if (attendu === null) return marque === null ? [] : [`imported : aucune marque attendue, obtenu ${ecrire(marque)}`];
+      if (!estObjet(marque)) return ["imported : l'instance ne porte aucune marque de reprise"];
+      const ecarts = [];
+      if (attendu.import !== undefined) {
+        const ref = attendu.import.includes(':') ? attendu.import : `${scenario.module}:${attendu.import}`;
+        if (marque.import !== ref) ecarts.push(`imported, import : attendu ${ref}, obtenu ${marque.import}`);
+      }
+      if (attendu.outcome !== undefined && marque.outcome !== attendu.outcome) ecarts.push(`imported, outcome : attendu ${attendu.outcome}, obtenu ${marque.outcome}`);
+      if (attendu.by !== undefined) {
+        const persona = marque.by?.login === null || marque.by?.login === undefined ? null : personaDe.get(marque.by.login) ?? marque.by.login;
+        if (persona !== attendu.by.persona) ecarts.push(`imported, by : attendu ${attendu.by.persona}, obtenu ${persona ?? 'le système'}`);
+      }
+      return ecarts;
+    };
+
     async function jouerEtape(etape) {
       const erreurs = [];
       const x = etape.expect ?? {};
@@ -352,6 +423,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       let observee = null; // instance sur laquelle portent values et awaiting
       let action;
       let calendrier = null; // calendrier lu : { ref, corps } (lignes du planning)
+      let lot = null; // lot de reprise : { base, id, corps } (constat import)
 
       if (etape.create) {
         action = `create ${etape.create}${etape.transition ? ` puis ${etape.transition}` : ''}`;
@@ -453,6 +525,35 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           version = liste.status < 300 ? liste.corps.items?.find((p) => p.id === ref)?._version : undefined;
         }
         reponse = await appel('PUT', `/api/settings/${ref.replace(':', '/')}`, { persona, corps: { value: etape.value, ...(version === undefined ? {} : { _version: version }) } });
+      } else if (etape.import !== undefined) {
+        // Reprise de données (docs/scenarios.md, « Étapes », import) : contrôle à blanc du fichier d'import d'essai,
+        // puis, avec apply, application du lot contrôlé (même fichier) ; le constat porte sur la dernière réponse.
+        const ref = etape.import.includes(':') ? etape.import : `${scenario.module}:${etape.import}`;
+        const base = `/api/imports/${ref.replace(':', '/')}`;
+        const citation = etape.file;
+        const octets = ressources?.get(citation?.resource)?.octets;
+        if (!octets) throw new Error(`fichier d'import d'essai « ${citation?.name ?? citation} » : ressource absente (les ressources du modèle résolu ne sont pas fournies à l'exécuteur)`);
+        const fichier = { name: citation.name, mediaType: citation.mediaType, octets };
+        action = `import ${ref} (${citation.name})${etape.apply ? ' puis application' : ''}`;
+        reponse = await appel('POST', `${base}/check`, { persona, fichier });
+        if (etape.apply && reponse.status < 300) {
+          const controle = reponse;
+          reponse = await appel('POST', `${base}/runs/${controle.corps.id}/apply`, { persona, fichier });
+        }
+        // Une application refusée (422 import-rejected) porte le lot entier, compte rendu compris, sous run.
+        const refuse = reponse.status >= 300 && estObjet(reponse.corps?.run) ? reponse.corps.run : null;
+        if (reponse.status < 300 || refuse) {
+          lot = { base, id: reponse.status < 300 ? reponse.corps?.id : refuse.id, corps: reponse.status < 300 ? reponse.corps : refuse };
+        }
+        if (etape.names && reponse.status < 300) {
+          const entity = modele.imports?.[ref]?.entity;
+          const lignes = await toutesLesLignes(base, lot.id, persona);
+          for (const [ligne, nom] of Object.entries(etape.names)) {
+            const trouvee = lignes.find((l) => !l.sheet && l.line === Number(ligne) && l.record);
+            if (!trouvee) throw new Error(`names : la ligne ${ligne} n'a écrit aucun enregistrement`);
+            noms.set(nom, { entity, id: trouvee.record });
+          }
+        }
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -564,6 +665,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         if (!Array.isArray(vu?.errors)) erreurs.push('errors : la réponse n\'est pas une validation');
         else erreurs.push(...comparerErreurs(x.errors, vu.errors));
       }
+      if (x.import) {
+        if (!lot) erreurs.push('import : aucun lot de reprise à observer');
+        else erreurs.push(...comparerLot(x.import, lot.corps ?? (await exiger('GET', `${lot.base}/runs/${lot.id}`, { persona }, 'lecture du lot')), await toutesLesLignes(lot.base, lot.id, persona)));
+      }
+      if (x.imported !== undefined) {
+        if (!estObjet(vu) || !Object.hasOwn(vu, '_import')) erreurs.push("imported : la réponse ne porte pas la marque de reprise (_import) d'une instance");
+        else erreurs.push(...comparerMarque(x.imported, vu._import));
+      }
       if (x.notified && !memesElements(x.notified, notifies)) {
         const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
         erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
@@ -579,6 +688,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       const corps = { clock: scenario.at ?? essai.clock ?? undefined, given: scenario.given ?? [] };
       if (scenario.services) corps.services = scenario.services;
       if (scenario.settings) corps.settings = scenario.settings;
+      if (scenario.importClosed) corps.importClosed = true;
       const depart = await exiger('POST', '/api/essai/reinitialiser', { corps }, 'mise en place du jeu d\'essai');
       for (const [nom, c] of Object.entries(depart.refs ?? {})) noms.set(nom, c);
       for (const journal of Object.keys(reperes)) await nouveaux(journal);
@@ -590,7 +700,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'setting', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.

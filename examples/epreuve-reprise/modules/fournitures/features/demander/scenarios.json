@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-saisie",
+      "label": "Léo saisit et soumet une demande : elle reçoit sa référence et attend le visa d'un chef du site Nord",
+      "covers": ["features.demander", "roles.demandeur", "screens.demande-list", "screens.demande-detail", "screens.categorie-list"],
+      "steps": [
+        {
+          "as": "leo", "create": "Demande", "name": "ramettes",
+          "with": { "objet": "Ramettes de papier", "dateBesoin": "2027-01-15", "categorie": "BUR", "lignes": [{ "article": "Ramette A4", "quantite": 10 }] },
+          "expect": { "values": { "statut": "BROUILLON", "origine": "SAISIE", "demandeur": "N003", "reference": null }, "can": ["update", "soumettre"] }
+        },
+        {
+          "as": "leo", "transition": "soumettre", "on": "ramettes",
+          "expect": { "values": { "statut": "SOUMISE", "reference": "DF-2027-0001" }, "awaiting": ["hugo", "ines"] }
+        },
+        { "as": "clara", "read": "ramettes", "expect": { "refused": "not-found" } }
+      ]
+    }
+  ]
+}

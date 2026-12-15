@@ -50,6 +50,8 @@ export interface MetaSession {
   moduleRoles: string[];
   userEntity: Reference | null;
   record: Lien | null;
+  /** Au moins une reprise de données est permise à l'utilisateur (docs/contrat-api.md, « Reprise de données ») : entrée de menu. */
+  imports?: boolean;
 }
 
 export type TypeAttribut =
@@ -255,6 +257,9 @@ export interface EntreeDHistorique {
   at: string;
   by: Acteur;
   source: string;
+  /** Création par une reprise de données (source import) : la reprise qualifiée et son libellé figé. */
+  import?: Reference;
+  importLabel?: string;
 }
 
 /**
@@ -302,6 +307,8 @@ export interface Enregistrement {
   _audit?: { createdBy: Acteur; createdAt: string; updatedBy: Acteur; updatedAt: string };
   _allowed?: Permis;
   _approval?: Approbation | null;
+  /** Dernier lot de reprise de données qui a écrit l'enregistrement (lu avec l'enregistrement, jamais dans les listes). */
+  _import?: MarqueDeReprise | null;
   [membre: string]: unknown;
 }
 
@@ -402,6 +409,83 @@ export interface ChangementDeParametre {
   reset: boolean;
 }
 
+// ---------------------------------------------------------------- reprise de données
+
+/** Marque d'un enregistrement écrit par une reprise (_import). */
+export interface MarqueDeReprise {
+  import: Reference;
+  label: string;
+  run: string;
+  outcome: 'created' | 'updated';
+  at: string;
+  by: Acteur;
+}
+
+/** Reprise que l'utilisateur peut lancer (GET /api/imports). */
+export interface Reprise {
+  /** Référence qualifiée « module:nom ». */
+  id: Reference;
+  label: string;
+  description?: string;
+  entity: Reference;
+  source: { format: 'csv' | 'xlsx'; [option: string]: unknown };
+}
+
+export interface FenetreDeReprise {
+  open: boolean;
+  /** Instant de fermeture fixé par l'exploitant ; null à l'essai. */
+  until: string | null;
+}
+
+export type IssueDeLigne = 'created' | 'updated' | 'unchanged' | 'rejected';
+
+/** Erreur (ou avertissement, warning) d'une ligne du fichier. */
+export interface ErreurDeLigne {
+  column?: string;
+  path: string;
+  code: string;
+  message: string;
+  warning?: boolean;
+}
+
+/** Ligne du compte rendu : la ligne du fichier, et la feuille des lignes de composition (sheet). */
+export interface LigneDeLot {
+  line: number;
+  sheet?: string;
+  outcome: IssueDeLigne;
+  record?: string;
+  errors: ErreurDeLigne[];
+}
+
+export interface ComptesDuLot {
+  created: number;
+  updated: number;
+  unchanged: number;
+  rejected: number;
+  warnings: number;
+}
+
+/** Lot de reprise : contrôle à blanc (checked), appliqué (applied) ou refusé à l'application (rejected). */
+export interface LotDeReprise {
+  id: string;
+  import: Reference;
+  label: string;
+  status: 'checked' | 'applied' | 'rejected';
+  by: Acteur;
+  checkedAt: string;
+  appliedAt: string | null;
+  windowUntil: string | null;
+  file: { sha256: string; size: number; lines: number };
+  counts: ComptesDuLot;
+  ignoredColumns: string[];
+}
+
+/** Lot et une page de son compte rendu. */
+export interface CompteRenduDeLot extends LotDeReprise, Page<LigneDeLot> {}
+
+/** Filtre du compte rendu (?outcome). */
+export type FiltreDuCompteRendu = 'rejected' | 'warnings' | 'created' | 'updated' | 'unchanged' | 'all';
+
 // ---------------------------------------------------------------- workflow, notifications
 
 export interface Tache {
@@ -449,6 +533,8 @@ export interface ProblemeJson {
   code?: string;
   detail?: string;
   errors?: ErreurDeChamp[];
+  /** Application refusée (422 import-rejected) : le compte rendu du lot rejugé. */
+  run?: CompteRenduDeLot;
 }
 
 // ---------------------------------------------------------------- mode essai

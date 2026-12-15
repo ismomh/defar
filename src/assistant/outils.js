@@ -18,6 +18,7 @@ import { cloreSaisiesEnCours, defaireOuRefaire, enregistrerSaisie, etapeDeSaisie
 import { jouerScenariosEspace, ressourcesMasquees } from './scenarios.js';
 import { extraireRessource, sorteDeRessource } from '../ressources.js';
 import { inventaireDe } from '../documents.js';
+import { inventaireDuFichierDImport } from '../inventaires-reprise.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
@@ -53,7 +54,7 @@ const PARAMETRES = {
   ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
@@ -160,6 +161,27 @@ const PARAMETRES = {
   retirerRessource: { chemin: texte('Emplacement de la ressource (ex. modules/materiel/templates/ancien.pdf), qu\'aucun élément ne cite plus') },
   modifierSystemeDeDesign: { changements: objet('primaryColor, secondaryColor (#RRGGBB) ; null retire. logo: null retire le logo, font: null revient à la police par défaut (le fichier reste, à retirer par retirerRessource) ; un logo ou une police se déposent par deposerLogo, deposerPolice') },
   approuverDocument: { document: texte('Document « module:nom »'), scenario: texte('Scénario « module:id », non tenu à l\'écart'), enregistrement: texte('Enregistrement nommé par le scénario (name d\'une étape create)'), persona: texte('Persona pour qui le rendu est fait'), valeurs: objet('Valeurs canoniques du rendu'), empreintes: objet('Empreintes du gabarit, de l\'élément document et de la police'), par: texte('Analyste qui approuve'), instant: texte('Instant ISO 8601') },
+  // Reprise de données (docs/conception-reprise.md, section 13) : la correspondance se propose depuis l'inventaire des
+  // fichiers d'import d'essai (projet_fichiers) et les libellés des membres ; le dépôt d'un fichier reste à l'analyste.
+  ajouterReprise: { module: texte('Module local'), reprise: texte('Nom de la reprise (minuscules, tirets)'), label: texte('Libellé de la reprise'), description: texte('Description'), entite: texte('Entité visée : du module, ou « module:Entité » d\'une dépendance qui l\'exporte en write'), source: objet('Source déclarée, jamais devinée : { format: "csv", encoding?: "utf-8"|"windows-1252", separator?: ";"|","|"\\t", headerRow? } ou { format: "xlsx", sheet, headerRow? }'), colonne: texte('En-tête de la première colonne lue, tel que le fichier l\'écrit (souvent celle de l\'identité)'), membre: texte('Membre de l\'entité que remplit cette première colonne') },
+  modifierReprise: { module: texte('Module local'), reprise: texte('Reprise'), changements: objet('label, description, source, match (liste de membres : clé métier, attribut unique ou champs d\'une contrainte unique), onExisting (reject|update) ; null retire description, match ou onExisting') },
+  supprimerReprise: { module: texte('Module local'), reprise: texte('Reprise, qu\'aucun scénario ni exigence ne cite plus ; la rubrique imports des rôles suit') },
+  lierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête de la colonne, tel que l\'inventaire le lit'), membre: texte('Membre de l\'entité (attribut non calculé ou relation, lue par la clé de sa cible)'), formats: objet('Options de lecture : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal, thousands, true et false (listes de textes), split (relation vers plusieurs)') },
+  delierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête de la colonne') },
+  definirCorrespondanceDeValeurs: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête d\'une colonne liée à une énumération ou à un état'), valeurs: { type: ['object', 'null'], description: 'Texte du fichier → code ; déclarée, la table fait seule foi ; null la retire' } },
+  fixerValeur: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre fixé pour toutes les lignes'), valeur: { type: ['string', 'number', 'boolean'], description: 'Code, état, booléen, nombre, texte ou clé de la cible d\'une relation' } },
+  retirerValeurFixe: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre') },
+  admettreEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état repris'), etat: texte('État du cycle de vie admis, écrit sans transition') },
+  retirerEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état'), etat: texte('État admis') },
+  ouvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise'), auteur: texte('Relation reprise et obligatoire vers l\'entité des utilisateurs, écartée des approbateurs') },
+  nePasOuvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise') },
+  exempterDeControle: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre repris qui porte notInPast'), regle: texte('Ou règle validation de l\'entité') },
+  leverExemption: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre exempté'), regle: texte('Ou règle exemptée') },
+  lierLignesDeComposition: { module: texte('Module local'), reprise: texte('Reprise (source xlsx)'), relation: texte('Composition de l\'entité'), feuille: texte('Feuille des lignes'), parent: texte('Colonne de la première feuille qui porte l\'identité du parent'), colonnes: objet('En-tête de la seconde feuille → membre de la ligne'), ligneDEntete: { type: 'integer', minimum: 1, maximum: 1000, description: 'Ligne d\'en-tête de la seconde feuille (1 par défaut)' } },
+  delierLignesDeComposition: { module: texte('Module local'), reprise: texte('Reprise') },
+  autoriserReprise: { module: texte('Module local'), role: texte('Rôle du module, sans for, de portée all et sans filtre sur l\'entité'), reprise: texte('Reprise') },
+  retirerAutorisationDeReprise: { module: texte('Module local'), role: texte('Rôle'), reprise: texte('Reprise') },
+  deposerFichierDImport: { module: texte('Module local'), depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous imports/') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
   supprimer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON ; vide = fichier entier') },
@@ -214,6 +236,15 @@ const OBLIGATOIRES = {
   deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
   modifierSystemeDeDesign: ['changements'],
   approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
+  ajouterReprise: ['module', 'reprise', 'label', 'entite', 'source', 'colonne', 'membre'], modifierReprise: ['module', 'reprise', 'changements'], supprimerReprise: ['module', 'reprise'],
+  lierColonne: ['module', 'reprise', 'colonne', 'membre'], delierColonne: ['module', 'reprise', 'colonne'], definirCorrespondanceDeValeurs: ['module', 'reprise', 'colonne', 'valeurs'],
+  fixerValeur: ['module', 'reprise', 'membre', 'valeur'], retirerValeurFixe: ['module', 'reprise', 'membre'],
+  admettreEtat: ['module', 'reprise', 'membre', 'etat'], retirerEtat: ['module', 'reprise', 'membre', 'etat'],
+  ouvrirCircuitsALaReprise: ['module', 'reprise', 'auteur'], nePasOuvrirCircuitsALaReprise: ['module', 'reprise'],
+  exempterDeControle: ['module', 'reprise'], leverExemption: ['module', 'reprise'],
+  lierLignesDeComposition: ['module', 'reprise', 'relation', 'feuille', 'parent', 'colonnes'], delierLignesDeComposition: ['module', 'reprise'],
+  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'],
+  deposerFichierDImport: ['module', 'depot', 'nom'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
 for (const nom of NOMS_OPERATIONS) if (!PARAMETRES[nom]) throw new Error(`opération sans schéma d'outil : ${nom}`);
@@ -273,6 +304,8 @@ const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'aj
 
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
+const OPERATIONS_REPRISE_FICHIER = new Set(['ajouterReprise', 'modifierReprise', 'supprimerReprise', 'lierColonne', 'delierColonne', 'definirCorrespondanceDeValeurs', 'fixerValeur', 'retirerValeurFixe',
+  'admettreEtat', 'retirerEtat', 'ouvrirCircuitsALaReprise', 'nePasOuvrirCircuitsALaReprise', 'exempterDeControle', 'leverExemption', 'lierLignesDeComposition', 'delierLignesDeComposition']);
 const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
 
@@ -320,6 +353,9 @@ export function cibleDe(op, espace = null) {
   }
   // Documents (fichier documents.json du module), ressources (leur emplacement) et jetons (app.json).
   if (OPERATIONS_DOCUMENTS_FICHIER.has(op.op)) return { module: op.module, fichier: 'documents.json' };
+  // Reprises (imports.json du module) ; une autorisation touche le rôle (toucher aux droits est un changement à part).
+  if (OPERATIONS_REPRISE_FICHIER.has(op.op)) return { module: op.module, fichier: 'imports.json' };
+  if (op.op === 'deposerFichierDImport') return { module: op.module, fichier: 'imports' };
   if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
   if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign'].includes(op.op)) return { module: null, fichier: 'app.json' };
   if (op.op === 'retirerRessource') {
@@ -347,6 +383,7 @@ export function cibleDe(op, espace = null) {
     else if (op.genre === 'role') c.role = op.ancien;
     else if (op.genre === 'parametre') c.fichier = 'settings.json';
     else if (op.genre === 'document') c.fichier = 'documents.json';
+    else if (op.genre === 'reprise') c.fichier = 'imports.json';
     else c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
@@ -391,9 +428,12 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   // Documents et ressources (docs/conception-documents.md, section 11).
   'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
   // Références séquentielles (étape 8).
-  'retirerReferenceSequentielle', 'retirerAttributionDeReference']);
+  'retirerReferenceSequentielle', 'retirerAttributionDeReference',
+  // Reprise de données (docs/conception-reprise.md, section 13).
+  'supprimerReprise', 'delierColonne', 'retirerValeurFixe', 'retirerEtat', 'nePasOuvrirCircuitsALaReprise', 'leverExemption', 'delierLignesDeComposition', 'retirerAutorisationDeReprise']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
 const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
+  || (op.op === 'definirCorrespondanceDeValeurs' && op.valeurs === null)
   // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
   || (op.op === 'modifierRoleApplication' && Array.isArray(op.retirer) && op.retirer.length > 0);
 
@@ -457,7 +497,7 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
 /**
  * Ressources du projet telles que l'assistant les lit (outil projet_fichiers ; docs/conception-documents.md, section 9) :
  * chemin, sorte et extraction (format, taille, empreinte abrégée, dimensions d'une image, famille d'une police, lignes
- * d'un CSV) et, pour un gabarit, l'inventaire de ses champs (nom, type, options) ; jamais les octets. Une ressource que
+ * non vides d'un CSV ou d'un classeur et noms des feuilles d'un classeur) et, pour un gabarit, l'inventaire de ses champs (nom, type, options) ; jamais les octets. Une ressource que
  * seuls des scénarios tenus à l'écart citent est masquée, comme eux.
  */
 export function ressourcesPourAssistant(espace) {
@@ -474,6 +514,12 @@ export function ressourcesPourAssistant(espace) {
       } catch {
         entree.champs = null; // gabarit illisible : le validateur le signale (ressource-*)
       }
+    }
+    // Fichier d'import d'essai (docs/conception-reprise.md, section 13) : son inventaire, lu avec la source d'une reprise
+    // qui le joue (en-têtes, type deviné, cellules vides, valeurs distinctes, vingt au plus), jamais ses octets.
+    if (sorte === 'fichier-d-import') {
+      const { format: _f, ...inventaire } = inventaireDuFichierDImport(espace, chemin) ?? {};
+      entree.inventaire = inventaire;
     }
     return entree;
   });
@@ -811,6 +857,8 @@ export function operationDansElement(op, element, espace = null) {
     case 'regle': return c.regle === element.nom;
     // Fiche d'un document : les opérations qui le désignent, et le dépôt d'un gabarit du module (remplacement).
     case 'document': return op.document === element.nom || op.op === 'deposerGabarit' || (op.op === 'renommer' && op.genre === 'document' && op.ancien === element.nom);
+    // Fiche d'une reprise : les opérations qui la désignent (autorisations comprises), et le dépôt d'un fichier d'import du module.
+    case 'reprise': return op.reprise === element.nom || op.op === 'deposerFichierDImport' || (op.op === 'renommer' && op.genre === 'reprise' && op.ancien === element.nom);
     default: return false;
   }
 }

@@ -1,6 +1,6 @@
 // Projet d'essai des rôles réservés à une structure (for, docs/conception-cloisonnement.md, décisions 5 et 8),
 // construit en mémoire depuis gestion-salles, qui reste inchangé sur le disque, et ses paramètres applicatifs
-// (tests/projets/parametres.js), avec le catalogue d'exemple (rh-socle 1.5.0 déclare l'organisation).
+// (tests/projets/parametres.js), avec le catalogue d'exemple (rh-socle déclare l'organisation depuis 1.5.0).
 //
 // - la capacité organization est activée ;
 // - le rôle de module reservations:gestionnaire est réservé à la structure LOG (service logistique), avec ou

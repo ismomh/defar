@@ -1,0 +1,273 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "categories-en-windows-1252",
+      "label": "Zoé reprend les catégories d'un CSV en Windows-1252 : la catégorie déjà saisie est reconnue, la colonne inconnue ignorée",
+      "covers": ["features.reprendre", "imports.categories", "roles.repreneur"],
+      "steps": [
+        {
+          "label": "Le contrôle à blanc dit ce qui serait fait, sans rien écrire",
+          "as": "zoe", "import": "categories", "file": "categories.csv",
+          "expect": { "import": { "status": "checked", "created": 2, "unchanged": 1, "rejected": 0, "ignoredColumns": ["Ancienne note"], "errors": [] } }
+        },
+        { "as": "zoe", "list": "CategorieFourniture", "expect": { "count": 2 } },
+        {
+          "label": "L'application écrit les deux catégories nouvelles",
+          "as": "zoe", "import": "categories", "file": "categories.csv", "apply": true,
+          "expect": { "import": { "status": "applied", "created": 2, "unchanged": 1 } }
+        },
+        {
+          "label": "Les libellés accentués du fichier Windows-1252 arrivent intacts",
+          "as": "zoe", "read": { "entity": "CategorieFourniture", "key": "PAP" },
+          "expect": { "values": { "libelle": "Papeterie et écriture" }, "imported": { "import": "categories", "outcome": "created", "by": { "persona": "zoe" } } }
+        },
+        { "as": "zoe", "read": { "entity": "CategorieFourniture", "key": "BUR" }, "expect": { "imported": null } }
+      ]
+    },
+    {
+      "id": "personnel-avant-l-organigramme",
+      "label": "Le personnel repris avant l'organigramme est refusé ligne à ligne : ses structures n'existent pas encore",
+      "covers": ["imports.agents"],
+      "steps": [
+        {
+          "as": "zoe", "import": "agents", "file": "agents.xlsx",
+          "expect": {
+            "import": {
+              "created": 0, "rejected": 2,
+              "errors": [{ "line": 2, "column": "Structure", "code": "reference" }, { "line": 3, "column": "Structure", "code": "reference" }]
+            }
+          }
+        },
+        { "as": "zoe", "import": "agents", "file": "agents.xlsx", "apply": true, "expect": { "refused": "import-has-rejections" } }
+      ]
+    },
+    {
+      "id": "organigramme-puis-personnel",
+      "label": "L'organigramme, dont une antenne précède son site dans le fichier, puis les fiches du personnel, entités de rh-socle exportées en écriture",
+      "covers": ["imports.structures", "imports.agents"],
+      "steps": [
+        {
+          "label": "L'antenne est écrite après le site qu'elle cite, plus bas dans le fichier",
+          "as": "zoe", "import": "structures", "file": "structures.xlsx", "apply": true,
+          "expect": { "import": { "status": "applied", "created": 3, "rejected": 0 }, "emitted": [], "notified": [] }
+        },
+        {
+          "as": "zoe", "read": { "entity": "rh-socle:Structure", "key": "ANT-O1" },
+          "expect": { "values": { "parent": "SITE-OUEST", "niveau": "ANTENNE" }, "imported": { "import": "structures", "outcome": "created" } }
+        },
+        {
+          "as": "zoe", "import": "agents", "file": "agents.xlsx", "apply": true,
+          "expect": { "import": { "status": "applied", "created": 2 } }
+        },
+        {
+          "as": "zoe", "read": { "entity": "rh-socle:Agent", "key": "O001" },
+          "expect": { "values": { "nomComplet": "Olivier Exemple", "structure": "ANT-O1" }, "imported": { "import": "agents", "outcome": "created", "by": { "persona": "zoe" } } }
+        }
+      ]
+    },
+    {
+      "id": "demandes-a-blanc",
+      "label": "Le contrôle à blanc des demandes annonce quatre créations et un avertissement, et n'écrit rien",
+      "covers": ["imports.demandes"],
+      "steps": [
+        {
+          "label": "La demande en attente n'a pas de référence : l'avertissement le dit, la ligne est reprise",
+          "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx",
+          "expect": {
+            "import": {
+              "status": "checked", "created": 4, "rejected": 0, "warnings": 1, "ignoredColumns": ["Observations"],
+              "errors": [{ "line": 4, "column": "Référence", "code": "reference-absente", "warning": true }]
+            },
+            "emitted": [], "notified": []
+          }
+        },
+        { "as": "zoe", "list": "Demande", "expect": { "count": 3 } }
+      ]
+    },
+    {
+      "id": "demandes-reprises-sans-effet",
+      "label": "Les demandes reprises arrivent dans leur état, sans transition, sans événement ni notification, marquées et inscrites à l'historique",
+      "covers": ["imports.demandes"],
+      "steps": [
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "2": "r101", "3": "r102", "4": "r103", "5": "r104" },
+          "expect": { "import": { "status": "applied", "created": 4, "rejected": 0, "warnings": 1 }, "emitted": [], "notified": [] }
+        },
+        {
+          "label": "La demande validée garde sa référence, son origine, son demandeur et ses dates d'origine",
+          "as": "zoe", "read": "r101",
+          "expect": {
+            "values": { "statut": "VALIDEE", "reference": "DF-2026-0041", "origine": "ANCIEN_REGISTRE", "demandeur": "N003", "categorie": "BUR", "dateBesoin": "2026-03-30", "montant": 1250.5 },
+            "imported": { "import": "demandes", "outcome": "created", "by": { "persona": "zoe" } },
+            "history": [{ "kind": "created", "source": "import", "import": "demandes", "to": "VALIDEE", "by": { "persona": "zoe" } }]
+          }
+        },
+        {
+          "label": "La demande refusée du site Sud reste au site Sud, avec son motif",
+          "as": "sarah", "read": "r102", "expect": { "values": { "statut": "REFUSEE", "motifRefus": "Budget épuisé" } }
+        },
+        { "as": "hugo", "read": "r102", "expect": { "refused": "not-found" } },
+        { "as": "leo", "list": "Demande", "expect": { "contains": ["r101", "r103"], "excludes": ["r102", "r104"] } }
+      ]
+    },
+    {
+      "id": "numero-apres-la-reprise",
+      "label": "Une demande saisie après la reprise reçoit le numéro qui suit le plus grand numéro repris de l'année",
+      "covers": ["imports.demandes", "features.demander"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "expect": { "import": { "created": 4 } } },
+        {
+          "as": "leo", "create": "Demande", "transition": "soumettre", "name": "neuve",
+          "with": { "objet": "Agrafes", "dateBesoin": "2027-01-20", "categorie": "BUR", "montant": 3 },
+          "expect": { "values": { "statut": "SOUMISE", "reference": "DF-2027-0008", "origine": "SAISIE" } }
+        }
+      ]
+    },
+    {
+      "id": "circuit-ouvert-a-la-reprise",
+      "label": "La demande reprise en attente arrive dans la corbeille des chefs du site Nord ; son visa suit le circuit ordinaire",
+      "covers": ["imports.demandes", "features.valider"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "4": "r103" }, "expect": { "notified": [] } },
+        { "as": "hugo", "read": "r103", "expect": { "values": { "statut": "SOUMISE", "reference": null }, "awaiting": ["hugo", "ines"], "can": ["valider", "refuser"] } },
+        { "as": "leo", "read": "r103", "expect": { "cannot": ["valider", "update"] } },
+        {
+          "as": "hugo", "transition": "valider", "on": "r103",
+          "expect": { "values": { "statut": "VALIDEE" }, "awaiting": [], "notified": [{ "to": "leo", "template": "demande-validee" }] }
+        }
+      ]
+    },
+    {
+      "id": "fichier-en-erreurs",
+      "label": "Un fichier fautif : chaque refus dit sa ligne, sa colonne et sa raison, et rien ne s'applique",
+      "covers": ["imports.demandes"],
+      "steps": [
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-erreurs.xlsx",
+          "expect": {
+            "import": {
+              "created": 1, "rejected": 7, "warnings": 1,
+              "errors": [
+                { "line": 2, "column": "Catégorie", "code": "reference" },
+                { "line": 3, "column": "N° registre", "code": "doublon" },
+                { "line": 4, "column": "N° registre", "code": "doublon" },
+                { "line": 5, "column": "Date du besoin", "code": "conversion" },
+                { "line": 6, "column": "Statut", "code": "etat-non-admis" },
+                { "line": 7, "column": "Statut", "code": "circuit-franchi" },
+                { "line": 7, "column": "Référence", "code": "reference-absente", "warning": true },
+                { "line": 8, "column": "Référence", "code": "reference-absente", "warning": true },
+                { "line": 3, "sheet": "Lignes", "column": "N° registre", "code": "parent" }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Tout ou rien : un lot qui a un refus ne s'applique pas",
+          "as": "zoe", "import": "demandes", "file": "demandes-erreurs.xlsx", "apply": true, "expect": { "refused": "import-has-rejections" }
+        },
+        { "as": "zoe", "list": "Demande", "expect": { "count": 3 } }
+      ]
+    },
+    {
+      "id": "second-passage",
+      "label": "Le même fichier repris deux fois : le second passage ne change rien",
+      "covers": ["imports.demandes"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "2": "r101" }, "expect": { "import": { "created": 4 } } },
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true,
+          "expect": { "import": { "status": "applied", "created": 0, "updated": 0, "unchanged": 4, "rejected": 0 }, "emitted": [], "notified": [] }
+        },
+        { "as": "zoe", "read": "r101", "expect": { "history": [{ "kind": "created", "source": "import" }] } }
+      ]
+    },
+    {
+      "id": "correction-du-fichier",
+      "label": "Le fichier corrigé, repris de nouveau, met à jour les demandes que la reprise a écrites et ajoute la nouvelle",
+      "covers": ["imports.demandes"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "3": "r102" }, "expect": { "import": { "created": 4 } } },
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-corrige.xlsx", "apply": true,
+          "expect": { "import": { "status": "applied", "created": 1, "updated": 2, "unchanged": 2, "rejected": 0 }, "emitted": [], "notified": [] }
+        },
+        {
+          "label": "La correction ne laisse qu'une entrée à l'historique : celle de la reprise",
+          "as": "zoe", "read": "r102",
+          "expect": {
+            "values": { "objet": "Écran 27 pouces", "statut": "REFUSEE" },
+            "imported": { "import": "demandes", "outcome": "updated" },
+            "history": [{ "kind": "created", "source": "import", "to": "REFUSEE" }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-modifiee-depuis-la-reprise",
+      "label": "Une demande visée dans l'application depuis la reprise ne se corrige plus par le fichier",
+      "holdout": true,
+      "covers": ["imports.demandes"],
+      "steps": [
+        { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "4": "r103" }, "expect": { "import": { "created": 4 } } },
+        { "as": "ines", "transition": "valider", "on": "r103", "expect": { "values": { "statut": "VALIDEE" } } },
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-corrige.xlsx",
+          "expect": {
+            "import": {
+              "created": 1, "updated": 2, "unchanged": 1, "rejected": 2,
+              "errors": [
+                { "line": 4, "column": "N° registre", "code": "modifie-depuis" },
+                { "line": 6, "column": "Référence", "code": "reference-absente", "warning": true },
+                { "line": 5, "sheet": "Lignes", "column": "N° registre", "code": "parent" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-saisie-avant-la-reprise",
+      "label": "Une demande saisie dans l'application sous un numéro de l'ancien registre n'est pas écrasée par la reprise",
+      "covers": ["imports.demandes"],
+      "steps": [
+        {
+          "as": "leo", "create": "Demande",
+          "with": { "numeroAncien": "R-105", "objet": "Agrafeuse", "dateBesoin": "2027-01-20", "categorie": "BUR" },
+          "expect": { "values": { "statut": "BROUILLON" } }
+        },
+        {
+          "as": "zoe", "import": "demandes", "file": "demandes-corrige.xlsx",
+          "expect": {
+            "import": {
+              "created": 4, "rejected": 2,
+              "errors": [
+                { "line": 4, "column": "Référence", "code": "reference-absente", "warning": true },
+                { "line": 6, "column": "N° registre", "code": "existe" },
+                { "line": 6, "sheet": "Lignes", "column": "N° registre", "code": "parent" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprise-reservee",
+      "label": "La reprise est réservée au rôle qui la cite : ni un agent ni un chef de site ne la lancent",
+      "covers": ["roles.demandeur", "roles.chef"],
+      "steps": [
+        { "as": "leo", "import": "demandes", "file": "demandes-essai.xlsx", "expect": { "refused": "forbidden" } },
+        { "as": "hugo", "import": "categories", "file": "categories.csv", "expect": { "refused": "forbidden" } }
+      ]
+    },
+    {
+      "id": "fenetre-fermee",
+      "label": "Fenêtre de reprise fermée par l'exploitant : plus aucun lot",
+      "importClosed": true,
+      "covers": ["imports.categories"],
+      "steps": [
+        { "as": "zoe", "import": "categories", "file": "categories.csv", "expect": { "refused": "import-closed" } }
+      ]
+    }
+  ]
+}

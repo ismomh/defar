@@ -24,6 +24,11 @@ const ISSUES_DE_CIRCUIT: Record<string, string> = { approved: 'approuvé', rejec
 export function phraseDeLEntree(entree: EntreeDHistorique, voisines: readonly EntreeDHistorique[] = []): string {
   switch (entree.kind) {
     case 'created':
+      // Création par une reprise de données : la reprise (libellé figé) et l'état écrit, sans transition.
+      if (entree.source === 'import') {
+        const etat = entree.toLabel ?? entree.to;
+        return `Création par la reprise « ${entree.importLabel ?? entree.import ?? ''} »${etat ? `, à l'état ${etat}` : ''}`;
+      }
       return 'Création';
     case 'transition':
       return `« ${entree.transitionLabel ?? entree.transition} » : ${entree.fromLabel ?? entree.from} → ${entree.toLabel ?? entree.to}`;
@@ -90,7 +95,7 @@ function JournalDeLEnregistrement({ entite, id, version }: { entite: Reference; 
         {items.map((entree, i) => {
           const valeurs = valeursDeLEntree(meta, entite, entree, region);
           return (
-            <li key={`${page}-${i}`} className="df-historique-entree" data-kind={entree.kind} data-outcome={entree.outcome}>
+            <li key={`${page}-${i}`} className="df-historique-entree" data-kind={entree.kind} data-outcome={entree.outcome} data-source={entree.source}>
               <span className="df-historique-phrase">{phraseDeLEntree(entree, items)}</span>
               <span className="df-discret"> — {entree.by.label}, le {formaterInstant(entree.at, region.fuseau)}</span>
               {valeurs.length ? <ul className="df-historique-valeurs">{valeurs.map((v) => <li key={v}>{v}</li>)}</ul> : null}

@@ -54,10 +54,10 @@ if (values.cible && values.cible !== cibleDeReference.nom) {
   }
 }
 try {
-  const { modele, essai, api, absentes } = await demarrer(positionals[0], { catalogue: values.catalogue });
+  const { modele, essai, ressources, api, absentes } = await demarrer(positionals[0], { catalogue: values.catalogue });
   const scenarios = essai.scenarios.filter(garder);
   const transport = values.url ? transportHttp(values.url) : transportLocal(api);
-  const bilan = await jouerScenarios({ modele, essai, transport, scenarios, historique: !(values.url && values['sans-historique']) });
+  const bilan = await jouerScenarios({ modele, essai, ressources, transport, scenarios, historique: !(values.url && values['sans-historique']) });
   if (values.json) console.log(JSON.stringify({ ...bilan, absentes }, null, 2));
   else {
     console.log(rapportTexte(bilan));

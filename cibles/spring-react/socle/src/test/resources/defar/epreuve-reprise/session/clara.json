@@ -1,0 +1,17 @@
+{
+  "id": "clara",
+  "login": "S002",
+  "label": "Clara Roux",
+  "description": "Clara Roux, agente du site Sud",
+  "roles": [
+    "agent"
+  ],
+  "moduleRoles": [
+    "fournitures:demandeur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "5f5b8472-f915-5b43-861e-06ed1a8ff07c",
+    "_display": "Clara Roux"
+  }
+}

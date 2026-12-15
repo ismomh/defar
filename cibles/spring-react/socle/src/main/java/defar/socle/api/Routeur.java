@@ -201,6 +201,19 @@ public final class Routeur {
                     c -> Reponse.ok(paginer(moteur.parametres().historique(c.session(), c.p().get("module"), c.p().get("nom")), c.requete())));
         }
 
+        // Reprise de données (docs/contrat-api.md, « Reprise de données ») : routes servies seulement si le modèle déclare
+        // une reprise ; sinon le chemin est inconnu (404).
+        if (moteur.reprises().presentes()) {
+            route("GET", "imports", c -> Reponse.ok(moteur.reprises().lister(c.session())));
+            route("POST", "imports/:module/:nom/check",
+                    c -> Reponse.de(201, moteur.reprises().controler(c.session(), c.p().get("module"), c.p().get("nom"), fichierDeReprise(c.corps()))));
+            route("GET", "imports/:module/:nom/runs", c -> Reponse.ok(moteur.reprises().lots(c.session(), c.p().get("module"), c.p().get("nom"), c.requete())));
+            route("GET", "imports/:module/:nom/runs/:lot",
+                    c -> Reponse.ok(moteur.reprises().lot(c.session(), c.p().get("module"), c.p().get("nom"), c.p().get("lot"), c.requete())));
+            route("POST", "imports/:module/:nom/runs/:lot/apply", c -> Reponse.ok(moteur.reprises().appliquer(c.session(), c.p().get("module"), c.p().get("nom"),
+                    c.p().get("lot"), fichierDeReprise(c.corps()))));
+        }
+
         route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete())));
         route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().taches(c.session()).size())));
         route("GET", "notifications", c -> Reponse.ok(paginer(moteur.processus().notifications(c.session(), "true".equals(c.requete().get("unread"))), c.requete())));
@@ -330,6 +343,17 @@ public final class Routeur {
         return sortie;
     }
 
+    /**
+     * Octets du fichier d'un lot de reprise : le champ {@code file} d'un envoi {@code multipart/form-data}, ou {@code null}
+     * (corps JSON, champ absent), que la reprise refuse en {@code 400} à son rang dans l'ordre des contrôles.
+     */
+    private static byte[] fichierDeReprise(Object corps) {
+        if (corps instanceof ControleurApi.Depot depot && depot.get("content") instanceof String contenu && depot.get("name") instanceof String) {
+            return java.util.Base64.getDecoder().decode(contenu);
+        }
+        return null;
+    }
+
     private static Map<String, Object> paginer(List<Map<String, Object>> items, Map<String, String> requete) {
         int taille = Math.min(Math.max(nombre(requete.get("size"), 20), 1), 200);
         int page = Math.max(nombre(requete.get("page"), 1), 1);
@@ -352,7 +376,13 @@ public final class Routeur {
                 declarees.forEach(api -> apis.add((Map<String, Object>) api));
             }
         });
-        return OpenApi.document(sansTransitionsSysteme(meta.application(session)), apis, moteur.modeEssai());
+        Map<String, Object> reprises = null;
+        if (moteur.reprises().presentes()) {
+            reprises = new LinkedHashMap<>();
+            reprises.put("permises", !moteur.reprises().permises(session).isEmpty());
+            reprises.put("entites", moteur.reprises().entitesVisees());
+        }
+        return OpenApi.document(sansTransitionsSysteme(meta.application(session)), apis, moteur.modeEssai(), reprises);
     }
 
     /**
@@ -485,6 +515,11 @@ public final class Routeur {
             if (!simulationsInvalides.isEmpty()) {
                 throw Probleme.mauvaiseRequete(String.join(" ; ", simulationsInvalides));
             }
+            if (corps.containsKey("importClosed") && !(corps.get("importClosed") instanceof Boolean)) {
+                throw Probleme.mauvaiseRequete("importClosed : un booléen est attendu");
+            }
+            // Fenêtre de reprise (docs/conception-reprise.md, section 9) : ouverte à l'essai, sauf importClosed.
+            moteur.reprises().fermerALEssai(Boolean.TRUE.equals(corps.get("importClosed")));
             Map<String, Map<String, Object>> noms = moteur.chargement().reinitialiser(corps.get("clock"), jeux(corps.get("given")),
                     simulations(corps.get("services")), corps.get("settings"));
             Map<String, Object> sortie = new LinkedHashMap<>();

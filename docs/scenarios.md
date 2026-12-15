@@ -101,6 +101,7 @@ Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sor
 | `at` | instant de départ, à la place de l'horloge du jeu d'essai |
 | `given` | données ajoutées au jeu d'essai avant la première étape : `[{ "entity", "rows" }]`, lignes comme dans un jeu de données (`_ref` compris) |
 | `covers` | éléments du module que le scénario vérifie : `rules.<nom>`, `subscriptions.<id>`, `roles.<nom>`, `screens.<id>`, `features.<nom>`, `api.<id>`, `events.<Nom>`, `settings.<nom>`, `entities.<Entité>.attributes.<attribut>` |
+| `importClosed` | `true` : la fenêtre de reprise de données est fermée pendant tout le scénario (réinitialisation avec `importClosed`) ; une étape `import` est alors refusée (`import-closed`), le journal reste lisible |
 | `settings` | valeurs des paramètres applicatifs au départ du scénario : `{ nom ou module:nom : valeur }`, posées à la réinitialisation (les autres gardent leur défaut ; le jeu d'essai part des défauts) |
 | `holdout` | scénario **tenu à l'écart** : jamais montré à qui écrit une partie à implémenter, joué ensuite pour la vérifier |
 | `steps` | étapes, dans l'ordre |
@@ -131,6 +132,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
 | `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
+| `import: <reprise>` | `file`, `apply`, `names` | `POST /api/imports/{module}/{nom}/check` (multipart, le fichier d'import d'essai), puis, avec `apply: true`, `POST …/runs/{lot}/apply` avec le même fichier | aucune ; `names` nomme les enregistrements repris |
 | `setting: <paramètre>` | `value`, `version` | `GET /api/settings` (pour lire la `_version` courante, sauf si l'étape donne `version`) puis `PUT /api/settings/{module}/{nom}` `{ "value", "_version" }` | aucune |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
@@ -160,6 +162,14 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
   { "as": "agent", "setting": "seuilValidationDrh", "value": 8, "expect": { "refused": "forbidden" } }
   ```
 
+- `import` : joue une reprise de données (nom court, qualifié par le module du scénario, ou `module:nom`) au nom du persona. `file` est le nom d'un fichier d'import d'essai de `modules/<module de la reprise>/imports/` (`.csv` ou `.xlsx`, du format de la reprise), transporté avec le modèle comme une ressource du seul jeu d'essai (l'exécuteur reçoit ses octets par `ressources`). Sans `apply`, seul le contrôle à blanc est fait ; avec `apply: true`, le contrôle puis l'application, et le constat porte sur le lot appliqué (une application refusée, `422` `import-rejected`, se constate par `refused` ou par `import` sur le lot refusé que porte la réponse, `run`, dont les lignes sont relues par `outcome=all` ; une étape seule ne l'atteint guère, contrôle et application s'enchaînant sans rien entre eux : le cas ne se voit que si l'application rejuge autrement que le contrôle, ce que `tests/epreuve-reprise.test.js` provoque par son transport). `names` (`{ "<ligne>": "<nom>" }`, avec `apply` seulement) nomme les enregistrements écrits par ces lignes de la feuille principale, désignables ensuite comme tout nom de scénario ; le validateur ne signale pas `instance-inconnue` pour l'entité reprise dans ce scénario.
+
+  ```json
+  { "as": "zoe", "import": "demandes", "file": "demandes-essai.xlsx", "apply": true, "names": { "2": "r101" },
+    "expect": { "import": { "status": "applied", "created": 4, "rejected": 0, "warnings": 1 }, "emitted": [], "notified": [] } },
+  { "as": "zoe", "read": "r101", "expect": { "imported": { "import": "demandes", "outcome": "created", "by": { "persona": "zoe" } } } }
+  ```
+
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -171,6 +181,8 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
 | `history` | historique de l'instance observée (actes du cycle de vie, [`execution.md`](execution.md), « Historique »), lu sans contrôle de droits (`POST /api/essai/observer` avec `history: true`, même pour une instance supprimée) : une liste d'entrées attendues **dans l'ordre et en même nombre**, ou `{ "last": [...] }` pour les dernières seulement (suffixe). Chaque entrée ne compare que les champs qu'elle cite (`kind`, `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `circuit`, `circuitLabel`, `step`, `rank`, `stepLabel`, `openedAt`, `outcome`, `closedBy`, `values`, `at`, `source`) ; `by` s'écrit par persona, `{ "persona": "moussa" }`, ou `{ "system": true }` pour le système ; `values` ne compare que les membres qu'il cite, une relation par sa clé métier ou `{ "ref": nom }` |
 | `document` | document de l'instance observée ([`execution.md`](execution.md), « Documents »), lu sans contrôle de droits (`POST /api/essai/observer` avec `document: { name, produced }`) : `{ "name", "produced"?, "fields" }`. `name` est le nom du document (du module de l'entité, ou `module:nom`) ; sans `produced`, les valeurs du document à la demande calculées comme le système ; avec `"produced": true`, celles jointes au dernier document figé (`valeurs.json`), et le constat échoue s'il n'y en a pas. `definitive` est comparé d'office (vrai seulement avec `produced`). Seuls les champs cités sont comparés, sur les **valeurs canoniques**, jamais sur les octets : un texte, un booléen, `null` tels quels ; le `by` d'une étape ou d'une transition par persona, `{ "persona": "moussa" }` (son nom, tel que le sert `/api/meta/session`) ; une signature `{ "image": "<sha256>" \| null, "by": { "persona": … } }` (le login du persona ; `image` comparée si elle est citée) ; un code de vérification `{ "resolves": true }` (la route de vérification le résout vers ce document) |
+| `import` | avec une étape `import` : le lot rendu. `status` (`checked`, `applied`, `rejected`), comptes (`created`, `updated`, `unchanged`, `rejected`, `warnings`), `ignoredColumns` (liste exacte, dans l'ordre), `errors` : **liste exacte et ordonnée** des erreurs et avertissements de toutes les lignes (lues par `outcome=all`), chacune `{ line, code, sheet?, column?, path?, warning? }`, ne comparant que ce qu'elle cite ; seuls les champs cités sont comparés |
+| `imported` | avec `read` : la marque `_import` de la réponse ; `null` (jamais repris) ou `{ import, outcome, by }`, `import` court ou qualifié, `by` par persona ; seuls les champs cités sont comparés |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
 | `count` | avec `list` ou `calendar` : `total` de la liste |

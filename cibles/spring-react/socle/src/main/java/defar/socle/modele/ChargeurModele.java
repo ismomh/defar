@@ -119,6 +119,7 @@ public final class ChargeurModele {
         }
         verifierDocuments((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
+        verifierImports((Map<String, Object>) document, capacites, origine);
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -143,7 +144,18 @@ public final class ChargeurModele {
                 racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
-                avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"));
+                avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"),
+                racine.tableBrute("imports"), empreinte(document));
+    }
+
+    /** Empreinte SHA-256 du document lu (ordre des clés du fichier), en hexadécimal minuscule. */
+    private static String empreinte(Object document) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(Json.ecrire(document).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -241,11 +253,36 @@ public final class ChargeurModele {
         }
     }
 
+    /**
+     * Reprises de données (docs/conception-reprise.md, décision 19) : rubrique {@code imports} et rubrique {@code imports}
+     * des rôles refusées sans la capacité {@code import/1}, y compris dans un modèle /1 (un socle qui les ignorerait
+     * servirait une application sans reprise). Même message que le moteur de référence.
+     */
+    private static void verifierImports(Map<String, Object> document, List<String> capacites, String origine) {
+        if (capacites.contains("import/1")) {
+            return;
+        }
+        List<String> usages = new ArrayList<>();
+        if (document.get("imports") instanceof Map<?, ?> imports && !imports.isEmpty()) {
+            usages.add("rubrique imports");
+        }
+        if (document.get("moduleRoles") instanceof Map<?, ?> roles) {
+            roles.forEach((ref, r) -> {
+                if (r instanceof Map<?, ?> role && role.containsKey("imports")) {
+                    usages.add("imports du rôle " + ref);
+                }
+            });
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : reprises de données sans la capacité import/1 : " + String.join(", ", usages));
+        }
+    }
+
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports");
 
     /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
     private static Organisation organisation(Lecture o) {
@@ -365,7 +402,8 @@ public final class ChargeurModele {
     private static RoleModule roleDeModule(String ref, Lecture r) {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
                 r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")),
-                r.a("scope") ? portee(r) : null, r.a("documents") ? List.copyOf(r.textes("documents")) : List.of());
+                r.a("scope") ? portee(r) : null, r.a("documents") ? List.copyOf(r.textes("documents")) : List.of(),
+                r.a("imports") ? List.copyOf(r.textes("imports")) : List.of());
     }
 
     /** Chemin de cloisonnement ({@code behaviors.dataScope} : tableau non vide de noms de relations). */

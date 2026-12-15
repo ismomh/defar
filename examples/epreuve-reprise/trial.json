@@ -1,0 +1,173 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "zoe": {
+      "label": "Zoé Exemple, chargée de la reprise, rattachée au site Nord",
+      "login": "N001",
+      "roles": [
+        "repreneur"
+      ]
+    },
+    "hugo": {
+      "label": "Hugo Martin, chef du site Nord",
+      "login": "N002",
+      "roles": [
+        "chef",
+        "agent"
+      ]
+    },
+    "sarah": {
+      "label": "Sarah Petit, cheffe du site Sud",
+      "login": "S001",
+      "roles": [
+        "chef"
+      ]
+    },
+    "leo": {
+      "label": "Léo Bernard, agent du site Nord",
+      "login": "N003",
+      "roles": [
+        "agent"
+      ]
+    },
+    "clara": {
+      "label": "Clara Roux, agente du site Sud",
+      "login": "S002",
+      "roles": [
+        "agent"
+      ]
+    },
+    "ines": {
+      "label": "Inès Exemple, cheffe adjointe du site Nord, rattachée à l'antenne A",
+      "login": "N005",
+      "roles": [
+        "chef"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "site-nord",
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "site-sud",
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "niveau": "SITE",
+          "parent": "DG"
+        },
+        {
+          "_ref": "antenne-a-nord",
+          "code": "ANT-NA",
+          "libelle": "Antenne A du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        },
+        {
+          "_ref": "antenne-b-nord",
+          "code": "ANT-NB",
+          "libelle": "Antenne B du site Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "N001",
+          "nomComplet": "Zoé Exemple",
+          "email": "zoe.exemple@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "N002",
+          "nomComplet": "Hugo Martin",
+          "email": "hugo.martin@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "S001",
+          "nomComplet": "Sarah Petit",
+          "email": "sarah.petit@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "N003",
+          "nomComplet": "Léo Bernard",
+          "email": "leo.bernard@exemple.org",
+          "structure": "SITE-NORD"
+        },
+        {
+          "matricule": "S002",
+          "nomComplet": "Clara Roux",
+          "email": "clara.roux@exemple.org",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "N005",
+          "nomComplet": "Inès Exemple",
+          "email": "ines.exemple@exemple.org",
+          "structure": "ANT-NA"
+        },
+        {
+          "matricule": "N006",
+          "nomComplet": "Paul Exemple",
+          "email": "paul.exemple@exemple.org",
+          "structure": "ANT-NB"
+        }
+      ]
+    },
+    {
+      "entity": "fournitures:CategorieFourniture",
+      "rows": [
+        {
+          "code": "BUR",
+          "libelle": "Bureautique"
+        },
+        {
+          "code": "INF",
+          "libelle": "Informatique"
+        }
+      ]
+    },
+    {
+      "entity": "fournitures:Demande",
+      "rows": [
+        {
+          "_ref": "demande-leo",
+          "objet": "Ramettes de papier",
+          "dateBesoin": "2027-01-29",
+          "demandeur": "N003",
+          "categorie": "BUR",
+          "montant": 24
+        },
+        {
+          "_ref": "demande-clara",
+          "objet": "Câble réseau",
+          "dateBesoin": "2027-02-05",
+          "demandeur": "S002",
+          "categorie": "INF",
+          "montant": 8.5
+        },
+        {
+          "_ref": "demande-paul",
+          "objet": "Surligneurs",
+          "dateBesoin": "2027-01-22",
+          "demandeur": "N006",
+          "categorie": "BUR",
+          "montant": 6
+        }
+      ]
+    }
+  ]
+}

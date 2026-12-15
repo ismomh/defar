@@ -29,6 +29,9 @@ export const ROUTES_GARDEES = {
   // Aucune : une référence séquentielle est un attribut servi comme un texte, sans route propre
   // (docs/conception-documents.md, section 5) ; rien n'en reste.
   sequences: [],
+  // Aucune : /api/imports… ne sont servies que si le modèle déclare une reprise, ce qu'une capacité désactivée
+  // interdit (docs/conception-reprise.md, section 7) ; rien n'en reste.
+  import: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

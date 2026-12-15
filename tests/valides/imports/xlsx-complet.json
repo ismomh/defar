@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "demandes": {
+      "label": "Demandes de l'ancien registre",
+      "description": "Classeur à deux feuilles, fictif.",
+      "entity": "Demande",
+      "source": { "format": "xlsx", "sheet": "Demandes", "headerRow": 2 },
+      "match": ["numeroAncien"],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": { "member": "numeroAncien" },
+        "Date du besoin": { "member": "dateBesoin", "dateFormat": "DD/MM/YYYY" },
+        "Montant": { "member": "montant", "decimal": ",", "thousands": " " },
+        "Urgent": { "member": "urgent", "true": ["Oui"], "false": ["Non"] },
+        "Statut": { "member": "statut", "values": { "Validée": "VALIDEE", "En attente": "SOUMISE" } },
+        "Étiquettes": { "member": "etiquettes", "split": "|" }
+      },
+      "constants": { "origine": "ANCIEN_REGISTRE", "urgent": false },
+      "states": { "statut": ["VALIDEE", "SOUMISE"] },
+      "openCircuits": { "author": "demandeur" },
+      "exempt": { "notInPast": ["dateBesoin"], "rules": ["montantPlafonne"] },
+      "lines": {
+        "relation": "lignes", "entity": "LigneDemande", "sheet": "Lignes", "headerRow": 1, "parent": "N° registre",
+        "columns": { "Article": { "member": "article" }, "Quantité": { "member": "quantite" } }
+      }
+    }
+  }
+}

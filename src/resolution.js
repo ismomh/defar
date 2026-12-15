@@ -112,6 +112,7 @@ export function resoudreProjet(projet) {
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
   const documents = {}; // rubrique documents de defar-modele/2 (docs/conception-documents.md, section 8)
+  const reprises = {}; // rubrique imports de defar-modele/2 (docs/conception-reprise.md, section 11)
   // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits,
   // logo et police du système de design) ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du
   // modèle (ressources/<empreinte>.<extension>).
@@ -230,6 +231,12 @@ export function resoudreProjet(projet) {
       });
     }
 
+    // ---- reprises de données (imports.json) : entité qualifiée, identité et onExisting toujours écrits, source
+    // avec ses valeurs par défaut (docs/conception-reprise.md, section 11)
+    for (const [nom, r] of Object.entries(m.imports?.imports ?? {})) {
+      reprises[`${M}:${nom}`] = repriseResolue(modules, M, nom, r);
+    }
+
     // ---- rôles du module
     for (const [nom, role] of Object.entries(m.roles?.roles ?? {})) {
       const entites = {};
@@ -269,6 +276,8 @@ export function resoudreProjet(projet) {
         settings: role.settings ? Object.fromEntries(Object.entries(role.settings).map(([p, droit]) => [`${M}:${p}`, droit])) : undefined,
         // Documents que le rôle obtient à la demande (seulement s'il en cite).
         documents: role.documents ? role.documents.map((d) => `${M}:${d}`) : undefined,
+        // Reprises de données que le rôle peut contrôler et appliquer (seulement s'il en cite).
+        imports: role.imports ? role.imports.map((d) => `${M}:${d}`) : undefined,
       });
     }
 
@@ -498,7 +507,39 @@ export function resoudreProjet(projet) {
   }
 
   const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
-  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents), essai, ressources };
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents, reprises), essai, ressources };
+}
+
+/**
+ * Reprise résolue (docs/conception-reprise.md, section 11) : entité qualifiée (celle du module, ou celle d'une
+ * dépendance qui l'exporte en write), identité (`match`, la clé métier par défaut) et `onExisting` toujours écrits,
+ * source avec ses valeurs par défaut (encodage, séparateur, ligne d'en-tête), règles exemptées et entité des lignes
+ * d'une composition qualifiées. Les en-têtes, les valeurs sources et
+ * les codes sont recopiés tels quels.
+ */
+function repriseResolue(modules, M, nom, r) {
+  const entite = r.entity.includes(':') ? r.entity : `${M}:${r.entity}`;
+  const [moduleEntite, nomEntite] = entite.split(':');
+  const definition = modules.find((x) => x.nom === moduleEntite)?.domain?.entities?.[nomEntite];
+  const source = r.source.format === 'csv'
+    ? { format: 'csv', encoding: r.source.encoding ?? 'utf-8', separator: r.source.separator ?? ';', headerRow: r.source.headerRow ?? 1 }
+    : { format: 'xlsx', sheet: r.source.sheet, headerRow: r.source.headerRow ?? 1 };
+  return sansVide({
+    module: M, name: nom, label: r.label, description: r.description,
+    entity: entite,
+    source,
+    match: r.match ? [...r.match] : (definition?.key ? [definition.key] : []),
+    onExisting: r.onExisting ?? 'reject',
+    columns: structuredClone(r.columns),
+    constants: r.constants ? structuredClone(r.constants) : undefined,
+    states: r.states ? structuredClone(r.states) : undefined,
+    openCircuits: r.openCircuits ? { author: r.openCircuits.author } : undefined,
+    exempt: r.exempt ? { notInPast: [...(r.exempt.notInPast ?? [])], rules: (r.exempt.rules ?? []).map((x) => `${M}:${x}`) } : undefined,
+    lines: r.lines ? {
+      relation: r.lines.relation, entity: r.lines.entity.includes(':') ? r.lines.entity : `${M}:${r.lines.entity}`, sheet: r.lines.sheet,
+      headerRow: r.lines.headerRow ?? 1, parent: r.lines.parent, columns: structuredClone(r.lines.columns),
+    } : undefined,
+  });
 }
 
 /**
@@ -542,11 +583,13 @@ function organisation(modules) {
  * sinon defar-modele/2, avec capabilities (triées) après format, la rubrique organization après moduleRoles
  * si organization/1 est requise (un rôle porte for), et les rubriques timers et services après
  * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1), puis documents s'il déclare un
- * document (documents/1, docs/conception-documents.md, section 8).
+ * document (documents/1, docs/conception-documents.md, section 8), puis imports s'il déclare une reprise (import/1,
+ * docs/conception-reprise.md, section 11).
  */
-function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}) {
+function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}, reprises = {}) {
   const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
   if (Object.keys(documents).length) settings.documents = documents;
+  if (Object.keys(reprises).length) settings.imports = reprises;
   const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
   if (capacites.includes('organization/1') && !organization) {
@@ -703,12 +746,24 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
             }
             for (const cle of ['calendar', 'validate']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
             if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
+            // Étape import (docs/conception-reprise.md, section 12) : reprise qualifiée ; le fichier d'import d'essai
+            // (modules/<module de la reprise>/imports/) devient une ressource du seul jeu d'essai.
+            if (etape.import !== undefined) {
+              etape.import = q(etape.import);
+              if (typeof etape.file === 'string') etape.file = citerFichierDImport(projet, ressources, `modules/${etape.import.split(':')[0]}/imports/${etape.file}`);
+            }
             if (etape.expect) {
               const x = { ...etape.expect };
               for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);
               if (x.emitted) x.emitted = x.emitted.map(q);
               if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
               if (x.notified) x.notified = x.notified.map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
+              // Reprise de données : la reprise d'une marque attendue et d'une entrée d'historique de source import.
+              if (x.imported?.import) x.imported = { ...x.imported, import: q(x.imported.import) };
+              if (x.history) {
+                const qualifier = (entrees) => entrees.map((e) => (e.import ? { ...e, import: q(e.import) } : e));
+                x.history = Array.isArray(x.history) ? qualifier(x.history) : { ...x.history, last: qualifier(x.history.last) };
+              }
               etape.expect = x;
             }
             return etape;
@@ -720,6 +775,17 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
   // Annuaire et données propres au projet (trial.json), après ceux des modules : ils peuvent les citer.
   for (const jeu of projet.trial?.document?.data ?? []) essai.data.push({ entity: jeu.entity, rows: citer(jeu.entity, jeu.rows, '') });
   return essai;
+}
+
+/**
+ * Fichier d'import d'essai cité par une étape import : { resource: <empreinte>, name, mediaType }, la ressource étant
+ * ajoutée à `ressources` comme ressource du seul jeu d'essai (essaiSeulement).
+ */
+function citerFichierDImport(projet, ressources, rel) {
+  const r = projet.ressources?.get(rel);
+  if (!r) throw new ErreurResolution(`fichier d'import d'essai introuvable : ${rel}`);
+  if (!ressources.has(r.empreinte)) ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type), essaiSeulement: true });
+  return { resource: r.empreinte, name: rel.split('/').at(-1), mediaType: r.type };
 }
 
 /**

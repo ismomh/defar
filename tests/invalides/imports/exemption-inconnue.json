@@ -1,0 +1,1 @@
+{ "imports": { "demandes": { "label": "Demandes", "entity": "Demande", "source": { "format": "csv" }, "columns": { "N°": { "member": "numeroAncien" } }, "exempt": { "required": ["objet"] } } } }

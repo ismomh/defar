@@ -59,6 +59,13 @@
           "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
           "uniqueItems": true,
           "minItems": 1
+        },
+        "imports": {
+          "description": "Reprises de données du module (imports.json) que le rôle peut contrôler et appliquer (docs/conception-reprise.md, décision 8), dans la fenêtre fixée par l'exploitant. Le rôle est sans for et, s'il porte une portée, de portée all ; l'écriture de l'entité visée reste accordée par un rôle de la session qui a write sur elle. La rubrique n'ouvre que les membres d'état cités par states et les membres readOnly du domaine.",
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
+          "uniqueItems": true,
+          "minItems": 1
         }
       },
       "required": ["label"],

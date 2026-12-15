@@ -1,0 +1,17 @@
+{
+  "id": "ines",
+  "login": "N005",
+  "label": "Inès Exemple",
+  "description": "Inès Exemple, cheffe adjointe du site Nord, rattachée à l'antenne A",
+  "roles": [
+    "chef"
+  ],
+  "moduleRoles": [
+    "fournitures:chef"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "feb8e7cc-d5ab-564b-808c-bfd551ee6070",
+    "_display": "Inès Exemple"
+  }
+}

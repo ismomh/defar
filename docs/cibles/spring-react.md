@@ -260,6 +260,112 @@ section 5 ; comportement : [`execution.md`](../execution.md), « Références s�
   `MigrationDesCompteursTest` (table créée depuis la version 7, renommage d'attribut et d'entité, sans trace,
   changement de période, attribut existant devenu numéroté porté au démarrage).
 
+## Reprise de données
+
+Étape 3 de [`conception-reprise.md`](../conception-reprise.md) (15 décembre 2026), portage de
+`src/execution/reprise.js` et de `src/tableur/` ; comportement : [`execution.md`](../execution.md), « Reprise de
+données », et [`contrat-api.md`](../contrat-api.md). La cible déclare `import/1` (`cible.js`) ; sans cette capacité,
+le chargeur du modèle refuse la rubrique `imports` et la rubrique `imports` d'un rôle.
+
+- **Lecture** (`defar.socle.tableur`) : `Csv` (Apache Commons CSV 1.14.1, derrière un décodage strict de l'encodage
+  déclaré : une séquence UTF-8 invalide, un octet non défini en Windows-1252 — 0x81, 0x8D, 0x8F, 0x90, 0x9D —, une
+  marque d'ordre des octets d'un autre encodage ou un fichier UTF-16 rendent l'erreur de lot `encodage`) ;
+  `Classeur` (Apache POI 6.0.1, API événementielle seulement : `XSSFReader`, chaînes partagées en lecture seule,
+  analyseur SAX de `XMLHelper` qui refuse une déclaration de type de document) ; `Archive` contrôle l'archive avant
+  POI (100 Mio décompressés au plus, toutes entrées comprises : tailles annoncées, entrée qui se décompresse
+  au-delà de sa taille annoncée, total ; erreur `decompression`), et les gardes de `ZipSecureFile` sont réglées pour
+  ne refuser aucun classeur que cette borne admet ; `Conversions` (section 6 de la conception, fuseau de
+  l'application) ; `LectureDuLot` (10 Mio, 10 000 lignes de données par feuille, `lot-trop-grand`). Les vecteurs
+  `tests/vecteurs/import.json` sont rejoués par `VecteursImportTest` (30 cas, sur les fichiers de
+  `tests/vecteurs/fichiers/`).
+- **Jugement** (`defar.socle.moteur.Reprises`) : même ordre et mêmes codes que la référence. Le contrôle à blanc juge
+  le lot dans `Magasin.essayer` (transaction annulée) ; l'application le rejuge dans `Magasin.pointDeReprise`, et
+  un lot dont une ligne est refusée est annulé en entier (`422 import-rejected`, le lot refusé sous `run`). Chaque
+  ligne est jugée derrière son propre point de reprise (un SAVEPOINT) : une ligne refusée n'annule pas les autres
+  pendant le contrôle. L'unicité est jugée par la base (index et requête de `Validation`, qui voit les lignes déjà
+  écrites dans la transaction du lot) ; une valeur unique prise par une autre transaction entre le jugement et
+  l'écriture fait échouer l'insertion sur l'index : la ligne est refusée (`unique`), jamais une erreur 500. Seule
+  cette violation (`DuplicateKeyException`, SQLSTATE 23505) devient `unique` : toute autre erreur de la base remonte
+  et annule le lot. Le caractère nul (U+0000, `_x0000_` d'un classeur), que PostgreSQL refuse dans un texte, est
+  refusé avant, à la conversion de la cellule (`conversion`), comme par la référence ; un en-tête qui en contient
+  rend le fichier illisible (`encodage`). Les clés
+  des relations se résolvent par un index de toutes les clés vivantes de chaque entité cible, lu une fois par lot ;
+  les dernières écritures par une reprise et le nombre d'entrées d'historique des enregistrements existants
+  (garde `modifie-depuis`) aussi. Valeurs par défaut, audit, numérotation (`numerotesALaCreation`, compteurs portés
+  au début du jugement comme dans la référence), ouverture des circuits avec auteur
+  (`Processus.ouvrirCircuitsALaReprise`) et entrée d'historique `created` de source `import`
+  (`Processus.consignerReprise`) suivent la référence. La marque `_import` d'un enregistrement (dernière ligne
+  appliquée qui l'a créé ou mis à jour, jointe à son lot) est servie par la lecture d'une fiche, juste après
+  `_approval`.
+- **Verrou** : le lot prend, en tête de sa transaction, `pg_try_advisory_xact_lock(hashtext('defar_reprise'),
+  hashtext(current_schema() || '/' || '<module:nom>'))` ; s'il est tenu (un autre lot de la même reprise, sur cette
+  instance ou une autre), le contrôle à blanc comme l'application sont refusés sans attendre : `409 import-busy`.
+  Deux reprises différentes ne se gênent pas, ni deux applications rangées dans deux schémas d'une même base (la
+  clé contient le schéma, comme celle des autres verrous du socle).
+- **Journal** : tables `defar_reprise` (un lot : reprise, libellé, entité, statut `checked`, `applied` ou
+  `rejected`, auteur et son libellé, instants du contrôle et de l'application, fin de fenêtre, empreinte, taille et
+  nombre de lignes du fichier, empreinte du modèle, comptes, colonnes ignorées) et `defar_reprise_ligne` (une ligne
+  du compte rendu : lot, numéro de ligne, feuille, issue, enregistrement, version et nombre d'entrées d'historique
+  au moment de l'écriture, erreurs en `jsonb`, appliquée ou non), tables du système en version 9, sans clé
+  étrangère vers les entités : le journal survit à la suppression d'un enregistrement. Le journal est écrit dans la
+  transaction du lot, hors de ses points de reprise : un lot refusé à l'application y reste. Le fichier repris n'est
+  pas conservé. L'empreinte du modèle est le SHA-256 du modèle résolu tel que le socle le relit (`Modele.empreinte`)
+  : un lot contrôlé avant une mise à jour de l'application est refusé à l'application (`409 import-stale`).
+- **Fenêtre** : `DEFAR_REPRISE_DE_DONNEES_JUSQUA` (propriété `defar.reprise-de-donnees.jusqua`,
+  `ReglagesDuSocle.FENETRE_DE_REPRISE`), lue une fois au démarrage et journalisée (« Reprise de données ouverte
+  jusqu'au … », « fermée (… absente) » ou « fermée : « … » n'est pas une date-heure ISO 8601 avec fuseau »). Seule
+  une date-heure ISO 8601 avec fuseau (`Z` ou `±hh:mm`) l'ouvre ; une valeur sans fuseau est refusée, son instant
+  dépendant de l'horloge de la machine. Fenêtre fermée : `409 import-closed`, après les droits ; les lots restent
+  lisibles. À l'essai, la fenêtre est ouverte, sauf `importClosed: true` de `POST /api/essai/reinitialiser`
+  (un booléen, sinon `400`).
+- **Taille du corps** : un lot pèse au plus 10 Mio (`413 bad-request` au-delà, par la route), quelle que soit la
+  taille admise d'un fichier déposé (`DEFAR_FICHIERS_TAILLE_MAXIMALE`) : la limite du conteneur pour une requête
+  multipart est le plus grand des deux, et chaque route garde la sienne. Un dépôt plus gros que la limite du
+  conteneur rend aussi `413 bad-request`, dans la forme du contrat : `ReglagesDuSocle` pose
+  `spring.servlet.multipart.resolve-lazily=true`, pour que l'envoi soit analysé par `ControleurApi` et non par le
+  `DispatcherServlet`, qui rendrait un `413` sans corps (`DepotDUnLotParHttpTest`, Tomcat sur un port aléatoire).
+  Le fichier n'est lu que d'un envoi `multipart/form-data` (champ `file`) ; un corps
+  JSON de même forme est refusé (`400`).
+- **Contrat** : routes `GET /api/imports`, `POST /api/imports/<module>/<nom>/check` (201),
+  `GET …/runs`, `GET …/runs/<lot>` (filtre `outcome`, pages de 200 au plus), `POST …/runs/<lot>/apply`, servies
+  seulement si le modèle déclare une reprise ; OpenAPI (schémas `Reprise`, `LotDeReprise`, `LigneDeLot`,
+  `MarqueDeReprise`, `_import` des entités visées) et `/api/meta/session` (`imports: true` pour qui en cite une)
+  identiques à ceux de la référence (`RepriseALEssaiTest`, documents produits par `outils/modeles-de-test.sh`).
+- **Migrations** : la migration vers la version 9 crée les deux tables ; un renommage tracé d'une entité réécrit
+  leur colonne `entite`, comme pour les autres tables du système. Le renommage d'une reprise (nom qualifié) est
+  livré avec l'opération `renommer` de sorte `reprise` (étape 5 du chantier).
+- **Volumes** (mesurés le 15 décembre 2026, PostgreSQL 16 local, conteneur de la session ; `BancDeLaRepriseTest`,
+  lots de `node scripts/fichiers-d-import-d-essai.mjs --banc <dossier> <n>` désignés par `DEFAR_BANC_REPRISE`,
+  rejoué par le job `spring-react` de la CI) : 10 000 demandes avec leurs lignes, contrôle puis application, 19,3 s
+  et 17,4 s à la création, 14,2 s et 14,9 s au second passage (tout inchangé), 21,2 s et 10,5 s pour le lot corrigé
+  (cible 60 s chacun) ; 1 000 demandes, 5,4 s à la création, 0,7 s inchangées, 2 s corrigées (cible 10 s). Pendant
+  l'application des 10 000 créations (10 000 SAVEPOINT dans une transaction), une session de lecture concurrente
+  qui compte sans relâche les demandes de la table écrite a fait 37 402 lectures : médiane 0,35 ms (0,32 ms à vide),
+  95e centile 1,1 ms (0,7 ms), au plus 19 ms. Le débordement du cache des sous-transactions ne gêne donc pas les
+  lectures à ces volumes : le repli de la section 18 de la conception (jugement sans écriture puis écriture d'un
+  bloc) n'est pas nécessaire. Le banc ne bloque qu'au-delà de trois fois la cible.
+- **Avis de sécurité** (consultation du 15 décembre 2026 ; les bases d'avis en ligne, OSV et GitHub Advisory
+  Database, n'étaient pas joignables depuis la session : avis vérifiés d'après les annonces connues des projets,
+  à reconfirmer en ligne avant la première mise en production) : commons-csv 1.14.1, aucun avis ; POI 6.0.1
+  (CVE-2025-31672, entrées en double d'une archive OOXML, corrigée en 5.4.0 ; CVE-2019-12415, entités externes,
+  corrigée en 4.1.1), xmlbeans 5.4.1 (CVE-2021-23926, corrigée en 3.0.0), commons-compress 1.28.0
+  (CVE-2024-25710 et CVE-2024-26308, corrigées en 1.26.0), commons-io 2.20.0 (CVE-2024-47554, corrigée en
+  2.14.0), commons-lang3 3.21.0 (CVE-2025-48924, corrigée en 3.18.0), commons-collections4 4.6.0, commons-math3
+  3.6.1, SparseBitSet 1.3, curvesapi 1.08, log4j-api 2.26.1 : aucun avis ouvert sur ces versions. Les dépendances
+  facultatives de POI (signature, chiffrement, rendu : xmlsec, Bouncy Castle, Batik) n'entrent pas. Les versions
+  de commons-csv et de POI sont exactes dans `socle/pom.xml`, hors de la gestion de Spring Boot.
+- **Tests** : `VecteursImportTest`, `RepriseALEssaiTest` (contrat de la référence par persona, contrôle,
+  application et marque, ordre des refus, verrou tenu par une autre connexion dans le même schéma, contrôle à blanc
+  et application, et dans un autre schéma, contrôles simultanés, octet non défini en Windows-1252, classeur piégé,
+  caractère nul d'une cellule, corps de plus de 10 Mio par la route, valeur unique prise par une écriture
+  concurrente, fenêtre hors de l'essai par la route), `DepotDUnLotParHttpTest` (vrai conteneur : lot plus gros que
+  la taille des fichiers déposés, envoi au-delà de la limite du conteneur), `MigrationDeLaRepriseTest` (version 8
+  vers 9, renommage d'entité), `SocleAutoConfigurationTest` (fenêtre lue au démarrage par le bean `moteur`, de sa
+  propriété ou de sa variable d'environnement, ouverte, passée, sans fuseau ou absente, puis `409 import-closed`
+  par la route), `BancDeLaRepriseTest` ; les
+  16 scénarios d'`epreuve-reprise` au rang 3 (`npm run fabriquer -- examples/epreuve-reprise --catalogue
+  examples/catalogue --cible spring-react`).
+
 ## Minuteurs et appels sortants
 
 Portage de `src/execution/minuteurs.js`, `appels.js` et de la partie primitives d'`evenements.js`
@@ -491,7 +597,7 @@ Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colo
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
 `defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
 `defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`,
-`defar_historique`).
+`defar_historique`, `defar_compteur`, `defar_reprise`, `defar_reprise_ligne`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -913,8 +1019,9 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **8** depuis le 15 décembre 2026 :
-  table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **9** depuis le 15 décembre 2026 :
+  tables `defar_reprise` et `defar_reprise_ligne` du journal de la reprise de données, créées pour toute
+  application, qu'elle déclare une reprise ou non ; 8 depuis le 15 décembre 2026 : table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
   colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
   sur le code) et `specimen` (`boolean NOT NULL DEFAULT false`) de `defar_fichier`, ajoutées d'office par
   `ALTER TABLE … ADD COLUMN` à une base plus ancienne, un fichier existant n'étant pas produit, et marqué spécimen
@@ -927,7 +1034,7 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 8.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 9.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1027,6 +1134,7 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_OIDC_TOLERANCE` | écart d'horloge toléré sur `exp` et `nbf` | `60s` |
 | `DEFAR_CORS_ORIGINES` | origines admises (liste séparée par des virgules) | aucune |
 | `DEFAR_FICHIERS_STOCKAGE`, `DEFAR_FICHIERS_DOSSIER`, `DEFAR_FICHIERS_TAILLE_MAXIMALE` | fichiers en base ou sur disque, dossier partagé, taille admise | `base`, —, `12MB` |
+| `DEFAR_REPRISE_DE_DONNEES_JUSQUA` | fin de la fenêtre de la reprise de données, date-heure ISO 8601 avec fuseau (voir « Reprise de données ») | fermée |
 | `DEFAR_REPRISE` | période du traitement des échéances, des minuteurs et des événements en attente | `PT1M` |
 | `DEFAR_APPELS_PARALLELES` | fils de l'expéditeur des appels sortants, par instance | `4` |
 | `DEFAR_APPELS_CONSERVATION` | conservation des appels sortants réussis | `P30D` |
@@ -1100,6 +1208,12 @@ fermée), aucune violation de la politique de contenu.
   des requêtes multipart est réglée sur la même limite. Téléchargement (`Lecture.lireFichier`) : le déposant,
   ou qui lit un enregistrement vivant portant le fichier dans un attribut qu'il lit, selon la règle de
   `Lecture.visible`, donc approbateur sans rôle sur l'entité compris ; sinon `404` comme un fichier absent.
+- **Reprise de données** : l'exploitant ouvre la fenêtre par `DEFAR_REPRISE_DE_DONNEES_JUSQUA` (avec son fuseau)
+  et redémarre l'application ; le journal de démarrage dit si elle est ouverte et jusqu'à quand. Un lot tient une
+  transaction jusqu'à une minute pour 10 000 lignes : les lignes qu'il crée restent invisibles aux autres jusqu'à
+  sa fin, et une saisie concurrente d'une même valeur unique attend puis échoue d'un côté ; mieux vaut reprendre
+  hors des heures de saisie. Le journal (`defar_reprise`, `defar_reprise_ligne`) n'est jamais purgé : ses messages
+  peuvent citer des valeurs du fichier. Une fois la reprise finie, retirer la variable et redémarrer.
 - **Conteneurs** : image OCI produite par Jib sans démon Docker, `compose.yaml` de référence (PostgreSQL 16,
   l'application, Keycloak en mode dev pour l'essai d'intégration) ; `Dockerfile` pour qui a un démon Docker
   (JRE 21, même utilisateur ; Tomcat 11 pour un `war`). Voir « Déployer ».

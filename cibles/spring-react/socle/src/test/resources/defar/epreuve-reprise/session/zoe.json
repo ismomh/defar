@@ -1,0 +1,19 @@
+{
+  "id": "zoe",
+  "login": "N001",
+  "label": "Zoé Exemple",
+  "description": "Zoé Exemple, chargée de la reprise, rattachée au site Nord",
+  "roles": [
+    "repreneur"
+  ],
+  "moduleRoles": [
+    "fournitures:repreneur",
+    "rh-socle:administrateur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "feb8ebcc-d5ab-5d17-808c-c3d551ee673c",
+    "_display": "Zoé Exemple"
+  },
+  "imports": true
+}

@@ -309,8 +309,11 @@ const cible = {
    * Documents d'un enregistrement (docs/conception-documents.md, étape 5) : gabarits PDF à champs remplis par PDFBox
    * dans la police par défaut embarquée (DejaVu Sans), à la demande (GET …/{id}/_documents/{nom}) ou figés par
    * l'action produce (defar_fichier, tables du système version 7), code de vérification, spécimens rendus seulement.
+   * Reprise de données (docs/conception-reprise.md, étape 3) : lecteurs commons-csv et Apache POI (lecture SAX),
+   * contrôle à blanc puis application tout ou rien sous verrou consultatif, lots journalisés (defar_reprise,
+   * defar_reprise_ligne, tables du système version 9), fenêtre fixée par DEFAR_REPRISE_DE_DONNEES_JUSQUA.
    */
-  capacites: ['dataScope/1', 'documents/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de
