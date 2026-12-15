@@ -1,6 +1,6 @@
 # CLAUDE.md — defar
 
-**defar** (« faire » en wolof) est une fabrique applicative : une plateforme pour créer rapidement des applications de gestion interne à partir de métadonnées, puis les exécuter sur une stack cible (`spring-react` en premier, `dotnet-react` ensuite ; voir `docs/orientation.md`).
+**defar** (« faire » en wolof) est une fabrique applicative : une plateforme pour créer rapidement des applications de gestion interne à partir de métadonnées, puis les exécuter sur une stack cible (`spring-react` en premier ; `dotnet-react`, conforme puis en pause depuis le 8 décembre 2026 ; voir `docs/orientation.md`).
 
 ## Référence
 
@@ -23,7 +23,7 @@ Charte, vision et gouvernance (consolidation du 15 décembre 2026, **proposée, 
 - Modules partagés dans un **catalogue** versionné, personnalisables seulement via leurs **points d'extension**.
 - Règles à trois niveaux : prédéfinie, **JSON Logic**, ou `toImplement` (langage naturel, implémentée par un développeur). Règles nommées dans `rules.json` avec un **usage** déclaré ; appel `{ "rule": …, <paramètres> }`, et opérateur JSON Logic `rule` dans les expressions. La plateforme ne fournit que les règles sans source (`currentUser`, `roleMembers`) ; les règles qui interrogent une source viennent de modules du catalogue (`rh-socle:managerOf`). Amendé par le cloisonnement (9 décembre 2026) : le noyau sait restreindre par un arbre de structures déclaré par un module du catalogue (bloc `organization`), sans connaître aucune source ; `roleMembers` dépend désormais des données : elle ne rend que les porteurs pour qui le rôle vaut (condition `for`, rattachement de la personne) et, pour un enregistrement d'une entité cloisonnée, ceux dont la portée le couvre.
 - Écrans : vocabulaire repris du format JSON de la librairie de wireframes `ismomh/wf`.
-- Le modèle reste **indépendant de la stack** : rien de spécifique à Jmix dans les schémas ; la correspondance vit dans les générateurs.
+- Le modèle reste **indépendant de la stack** : rien de spécifique à une pile (Spring, .NET, et Jmix au départ) dans les schémas ; la correspondance vit dans le socle de chaque cible.
 - L'utilisateur final de la plateforme est un **analyste**, pas un développeur.
 - Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain).
 - Le préfixe d'une référence inter-modules est le **nom du module** (`rh-socle:Agent`), sans alias.

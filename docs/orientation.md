@@ -96,7 +96,8 @@ Deux étages, comme pour un compilateur et les programmes qu'il compile.
 | 3 | Scénarios rejoués en boîte noire par l'API de l'application réelle |
 | 4 | Contrôles dérivés du modèle : matrice des droits (deux utilisateurs par rôle, cases refusées comprises), contraintes, transitions permises et interdites |
 | 5 | Parties « à implémenter » : scénarios tenus à l'écart de l'agent qui les a écrites |
-| 6 | Bon de livraison |
+
+Le bon de livraison (`defar-bon/1`) n'est pas un rang : il consigne le résultat des rangs 0 à 5 (`RANGS` de `src/fabrication/chaine.js`), les réserves et le hors champ.
 
 Garde-fous : l'agent qui écrit une implémentation n'a accès ni aux scénarios tenus à l'écart ni à la chaîne ; un contrôle non exécuté compte comme non vérifié ; la chaîne ne modifie jamais un scénario pour le faire passer.
 
@@ -145,7 +146,7 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 
 ## Feuille de route
 
-État au 9 décembre 2026.
+État au 15 décembre 2026. Une feuille de route consolidée en lots est proposée dans [`feuille-de-route.md`](feuille-de-route.md), à valider par Ismaël ; d'ici là, l'ordre ci-dessous fait foi.
 
 | Étape | État |
 |---|---|
@@ -163,6 +164,7 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 | 12. Cloisonnement par structure : bloc `organization`, rôles réservés (`for`), portée (`scope`) et `behaviors.dataScope` | Fait : conception validée le 9 décembre 2026 ([`conception-cloisonnement.md`](conception-cloisonnement.md)), étapes 1 à 8 réalisées le 9 décembre 2026 (organisation de `rh-socle` 1.5.0 et vecteurs `portee.json`, `for` puis `dataScope` dans la référence et `spring-react`, famille de contrôles `portee` et section du bon, outillage) ; projet d'épreuve fictif `examples/epreuve-cloisonnement`, fabriqué en CI sur les deux cibles ; les modèles résolus des projets sans organisation ne changent que par la version 1.5.0 de `rh-socle` |
 | 13. Studio à l'échelle : liste et fiche, adresses, recherche, droits par rôle applicatif, revue d'un brouillon, assistant au grain de l'élément | Fait : conception validée le 9 décembre 2026 ([`conception-studio-echelle.md`](conception-studio-echelle.md)), étapes 1 à 9 réalisées le 9 décembre 2026 (banc et cibles rejoués en CI sur `examples/guichet-epreuve`, API découpée, client en modules ES dessiné par zone, groupe « Modèle » en liste et fiche, matrice des rôles applicatifs, vues « Paramètres » et « Structures », « voir en tant que », écrans touchés indirectement et étiquettes `when` et rôles, relecture d'un brouillon entier, assistant au grain de l'élément) ; aucune notion du métamodèle ni format de fichier ne change |
 | 14. Édition directe : saisies de l'analyste par opérations typées, sur les fiches du groupe « Modèle », sans JSON | Fait : conception retenue par délégation le 9 décembre 2026, à revoir par Ismaël ([`conception-edition-directe.md`](conception-edition-directe.md)), étapes 1 à 9 réalisées le 14 décembre 2026 (verrou entre processus et journal d'intention, étape « Saisies directes » et son journal, péremption par fichiers écrits et recalcul sans IA, 29 opérations typées de plus, `POST /api/saisies`, formulaires sur les fiches des objets, cycles, circuits, droits, paramètres, écrans, règles, fonctionnalités et besoin, suppressions confirmées avec « Utilisé par » ; « Saisir une proposition » quitte le menu) ; aucune notion du métamodèle ni format de fichier ne change |
+| 15. Documents, historique et référence séquentielle | Fait : conception retenue par délégation le 14 décembre 2026, à revoir par Ismaël ([`conception-documents.md`](conception-documents.md)), étapes 1 à 9 réalisées les 14 et 15 décembre 2026 (historique en ajout seul des actes, ressources non JSON, document d'un enregistrement depuis un gabarit PDF à champs, jetons minimaux du thème, approbation du rendu, référence séquentielle ; référence et `spring-react` ; projet d'épreuve fictif `examples/epreuve-documents`) |
 
 ### Vers une première version utilisable
 
@@ -177,7 +179,7 @@ Le premier pilote (`conges`) a montré que la chaîne fonctionne, mais aussi que
 4. Découpage de `src/fabrication/controles.js` en un module par famille, préalable aux familles nouvelles : fait le 8 décembre 2026 (`src/fabrication/controles/`, [`fabrication.md`](fabrication.md)).
 5. Paramètres applicatifs (5) : faits (conception validée le 8 décembre 2026, réalisée les 8 et 9 décembre 2026, [`conception-parametres.md`](conception-parametres.md), étapes 1 à 6) ; la vue du studio est faite au 14.
 6. Cloisonnement par structure (4) : fait (conception validée et réalisée le 9 décembre 2026, [`conception-cloisonnement.md`](conception-cloisonnement.md), étapes 1 à 8) : organisation déclarée par `rh-socle` 1.5.0, où le site est un niveau de la hiérarchie ; rôles réservés à une structure (`for`, d'où un F3 réservé à un site) ; cloisonnement des enregistrements (`dataScope` et `scope`) par la référence et `spring-react` ; famille de contrôles `portee` et section du bon ; opérations typées et matrice des rôles du studio. Le renommage des codes de niveau et la reprise des structures d'une entité nouvellement cloisonnée vont au chantier 8 ; la vue complète du studio est faite au 14, la vue du bon dans le studio renvoyée au rang 10.
-7. Historique des circuits clos (18), puis rapports (2, amendé par le second pilote) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16) ; référence séquentielle (19) avec le 2.
+7. Historique des circuits clos (18), puis rapports (2, amendé par le second pilote) et reprise de données (3), conçus ensemble, avec les jetons minimaux du thème (16) ; référence séquentielle (19) avec le 2. Documents, historique, jetons et référence séquentielle faits les 14 et 15 décembre 2026 ([`conception-documents.md`](conception-documents.md)) ; reste la reprise de données ([`conception-reprise.md`](conception-reprise.md)), puis `conception-rapports.md`.
 8. Second essai pilote, un guichet de formulaires ([`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), validée le 8 décembre 2026), en deux temps : formulaires sans document après le 13, documents et signatures après le 2 ; conception des interfaces d'entités (22).
 9. Migration des données (8), avant la première mise à jour d'une application en service.
 10. Contrôles dérivés plus larges (9), rang de charge (10), HTTPS et Compose, avant la première mise en production réelle ; la vue du bon de livraison dans le studio y est inscrite (décision 15 de [`conception-studio-echelle.md`](conception-studio-echelle.md)).

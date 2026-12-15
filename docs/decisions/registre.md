@@ -107,6 +107,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Options :** (a) déclencher ce job seulement à la main ou quand `cibles/dotnet-react/` change ; (b) mettre à jour la dépendance (touche une cible en pause) ; (c) laisser rouge.
 - **Recommandation :** (a), avec une ligne dans `docs/cibles/seconde-cible.md` ; (b) à la reprise de la cible.
 - **Principes :** P-16 (un rouge permanent masque un vrai échec). **Lot :** L0.
+- **Statut :** appliquée le 15 décembre 2026 dans le lot L0, choisi par Ismaël comme premier lot : job déplacé dans `.github/workflows/ci-dotnet-react.yml`, déclenché à la main ou par un changement de `cibles/dotnet-react/`. Réversible : remettre le job dans `ci.yml`.
 
 ### DA-08 — Base des contrats publics
 - **Contexte :** INT-01, INT-07.

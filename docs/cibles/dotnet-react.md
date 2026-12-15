@@ -246,7 +246,7 @@ Chiffres du 7 décembre 2026 (détail et commandes : `AVANCEMENT.md`) :
 - OIDC contre un vrai fournisseur (seulement des jetons signés par des clés de test, JWKS en fichier) ;
   `spring-react` a été éprouvé contre Keycloak, pas cette cible.
 - Image de conteneur et `compose.yaml`, hébergement IIS ou Windows, performances sous charge réelle.
-- Le job `dotnet-react` de l'intégration continue (`.github/workflows/ci.yml`) n'a pas encore tourné sur GitHub.
+- Le job `dotnet-react` de l'intégration continue vit depuis le 15 décembre 2026 dans `.github/workflows/ci-dotnet-react.yml` (décision DA-07 proposée, lot L0) : il ne tourne qu'à la main ou quand `cibles/dotnet-react/` change, puisque la cible est en pause et que l'alerte NU1903 (`Microsoft.Bcl.Cryptography` 10.0.2) le laisserait rouge ; il revient dans `ci.yml` à la reprise, avec la mise à jour de la dépendance.
 - Îlots de `rh-socle` (`ManagerOf`, `SameStructureAs`) et l'aide `Outils.cs` de `conges` : portés à la main,
   déclarés comme tels dans `provenance.json` ; à reprendre par l'atelier à la publication du catalogue.
 
