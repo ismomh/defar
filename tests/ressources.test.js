@@ -104,6 +104,28 @@ describe('contrôles et extraction', () => {
     assert.match(controlerRessource('modules/m/imports/x.csv', Buffer.alloc(0))[0], /vide/);
   });
 
+  // Fichiers d'import d'essai (docs/conception-reprise.md, décisions 10, 11 et 18 ; étape 1 de la reprise).
+  test('fichier d\'import d\'essai : 1 Mio, 2 000 lignes, windows-1252, classeur lisible', () => {
+    const vecteur = (nom) => readFileSync(fileURLToPath(new URL(`./vecteurs/fichiers/${nom}`, import.meta.url)));
+    const csv1252 = Buffer.from([...Buffer.from('Libell'), 0xe9, ...Buffer.from(';Prix\r\n'), 0x8c, ...Buffer.from('uvre;12 '), 0x80, 0x0d, 0x0a]);
+    assert.equal(detecterFormat(csv1252), 'csv');
+    assert.deepEqual(controlerRessource('modules/m/imports/a.csv', csv1252), []);
+    assert.equal(extraireRessource(csv1252).lignes, 2);
+    // Un octet que windows-1252 ne définit pas, ou un caractère de contrôle : ce n'est plus un texte.
+    assert.equal(detecterFormat(Buffer.from([0x41, 0x81, 0x0a])), null);
+    assert.equal(detecterFormat(Buffer.from([0x41, 0xe9, 0x01, 0x0a])), null);
+    assert.deepEqual(controlerRessource('modules/m/imports/a.csv', Buffer.from(`N\n${'x\n'.repeat(1999)}`)), []);
+    assert.match(controlerRessource('modules/m/imports/a.csv', Buffer.from(`N\n${'x\n'.repeat(2000)}`))[0], /2001 lignes, au plus 2000/);
+    assert.match(controlerRessource('modules/m/imports/a.csv', Buffer.from(`N\n${'x'.repeat(1024 * 1024)}`))[0], /trop grand.*1 Mio/);
+    assert.deepEqual(controlerRessource('modules/m/imports/a.xlsx', vecteur('import-types.xlsx')), []);
+    const x = extraireRessource(vecteur('import-types.xlsx'));
+    assert.deepEqual(x.feuilles, [{ nom: 'Demandes', lignes: 8 }, { nom: 'Lignes', lignes: 3 }, { nom: 'Cachée', lignes: 2 }]);
+    assert.equal(x.lignes, 13);
+    assert.match(controlerRessource('modules/m/imports/a.xlsx', vecteur('import-pas-un-classeur.xlsx'))[0], /^classeur xlsx illisible : pas de classeur/);
+    // L'archive piégée pèse 100 Kio : c'est la borne de décompression qui la refuse, pas la taille.
+    assert.match(controlerRessource('modules/m/imports/a.xlsx', vecteur('import-piege.xlsx'))[0], /^classeur xlsx illisible : le classeur décompressé dépasse 100 Mio/);
+  });
+
   // Contournements relevés à la relecture de l'étape 3 : chacun rendait [] avant la lecture en jetons.
   const latin1 = (t) => Buffer.from(t, 'latin1');
   const fluxDObjets = (contenu, filtre = '/FlateDecode') => {

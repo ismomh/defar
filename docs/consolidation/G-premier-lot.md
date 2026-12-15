@@ -29,7 +29,7 @@ Aucun changement d'exécution dans L0, hormis le fichier de CI (L0.3), qui ne to
 
 ### Préalable
 
-- Ismaël confirme ou amende les **21 décisions** de `conception-reprise.md`, retenues par délégation le 14 décembre 2026 (DA-13). En particulier : l'exemption nommée qui déroge à l'application d'office des règles `validation` (décision qui amende une décision de `CLAUDE.md`), le tout ou rien d'un lot, la fenêtre fixée par l'exploitant, `rh-socle` 1.6.0 avec export en `write`.
+- Ismaël confirme ou amende les **21 décisions** de `conception-reprise.md`, retenues par délégation le 14 décembre 2026 (DA-13). En particulier : l'exemption nommée qui déroge à l'application d'office des règles `validation` (décision qui amende une décision de `CLAUDE.md`), le tout ou rien d'un lot, la fenêtre fixée par l'exploitant, `rh-socle` 1.6.0 avec export en `write`. *Fait le 15 décembre 2026 : validées avec amendements (`conception-reprise.md`, section 0).*
 - Le brief **UX-R1** (page « Reprise de données ») est validé dans Claude Design **avant** la partie client de l'étape 2 ; le brief **UX-R2** (vue « Reprises » du Studio) **avant** l'étape 5. Les étapes 1, 3 et 4 n'ont pas d'interface et peuvent avancer pendant ce temps.
 
 ### Étapes et critères d'acceptation

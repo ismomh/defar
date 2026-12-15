@@ -1,6 +1,6 @@
 # Conception : reprise de données depuis un ancien outil
 
-Document de conception du 14 décembre 2026. **Statut : retenue par délégation le 14 décembre 2026 (« carte blanche » du porteur), à revoir par Ismaël.** Chaque recommandation de la section 1 est écrite pour être retenue telle quelle. Révisé le même jour après relecture : niveau d'export, mise à jour bornée, droits de la rubrique, cloisonnement, OpenAPI, ordre sans différé.
+Document de conception du 14 décembre 2026. **Statut : retenue par délégation le 14 décembre 2026, puis validée avec amendements par Ismaël le 15 décembre 2026 (section 0, qui l'emporte sur la suite là où elles diffèrent).** Chaque recommandation de la section 1 est écrite pour être retenue telle quelle. Révisé le même jour après relecture : niveau d'export, mise à jour bornée, droits de la rubrique, cloisonnement, OpenAPI, ordre sans différé.
 
 Il traite le **chantier 3**, reprise de données, au rang 7 de l'ordre validé le 8 décembre 2026 ([`programme-version-utilisable.md`](programme-version-utilisable.md), l. 19 : « chantiers 2 et 3, rapports et reprise, conçus ensemble et réalisés dans cet ordre »). Il est le second des deux documents de la décision 3 du programme (l. 69-70). Le premier, [`conception-documents.md`](conception-documents.md), a tranché les décisions communes : ressources non JSON et leurs emplacements (décision 15), bibliothèques (décision 16), noyau ou catalogue (décision 18), capacités (décision 19), outillage (décision 20), et ce qu'il laisse au 3 (section 15). **Ce document ne les rouvre pas** ; il les applique et tranche ce qui lui revient.
 
@@ -21,6 +21,171 @@ Une seconde passe de relecture a reproduit les mêmes ordres de grandeur (71 ms,
 **Projets.** Les sept projets d'exemple (dont `epreuve-documents`, ajouté par le premier document) restent valides, et ce chantier ne change pas leurs scénarios. Aucun fichier de modèle de `guichet-epreuve` ne change. Un projet d'épreuve fictif s'ajoute (section 14). `cibles/dotnet-react` n'est pas touchée : tout ce qui suit y est **à reprendre à sa reprise**.
 
 **Confidentialité.** Tous les exemples sont fictifs. Aucun fichier réel d'un ancien outil n'entre dans le dépôt, ni dans un projet, ni dans le studio (décision 11). Les fichiers d'import d'essai du dépôt sont écrits à la main ou produits par script, avec des valeurs fictives. La décision 1 du pilote n'est pas abordée.
+
+## 0. Arbitrages d'Ismaël du 15 décembre 2026
+
+Ismaël a relu les 21 décisions le 15 décembre 2026. Cette section les intègre ; **elle l'emporte sur les sections 1 à 18 là où elles diffèrent**, et chaque endroit amendé y renvoie. Le cadre reste celui d'une première version simple, sécurisée, vérifiable et évolutive : ces arbitrages ne demandent pas d'étendre le périmètre immédiat aux capacités futures qu'ils évoquent (section 0.6).
+
+**Orientation.** Le chantier 3 est une **reprise ponctuelle** d'un ancien outil à la mise en service. L'import régulier, la synchronisation avec un ERP et les migrations entre versions sont d'autres besoins, à concevoir à part ; la reprise ne devient pas un ETL généraliste.
+
+### 0.1 Statut de chaque décision
+
+| Décision | Statut | Ce qui change |
+|---|---|---|
+| 1. Entité visée, niveau d'export | validée sans changement | Précisé : l'export en `write` est une autorisation contractuelle du fournisseur, pas un droit des utilisateurs ; il n'exempte d'aucune règle du module fournisseur. |
+| 2. Formats et correspondance déclarés | validée sans changement | Rien n'est deviné ; aucune formule n'est recalculée ; une formule sans valeur en cache est signalée (`formule-sans-valeur`, déjà réalisé à l'étape 1) ; macros, contrôles ActiveX, DOCTYPE et entités XML refusés (réalisé). |
+| 3. Identité et références | validée sans changement | Aucune identité par numéro de ligne, rien de créé implicitement, deux passes (références indépendantes de l'ordre du fichier), boucles signalées (`cycle`), supprimé jamais ranimé : déjà dans la conception. |
+| 4. Contrôle à blanc, application tout ou rien | **amendée** | Le lot contrôlé est lié à l'opérateur et au plan d'effets ; l'application rejoue tout et refuse un plan qui a changé (0.2). |
+| 5. Règles et exemptions | **amendée** | Une structure vide sur une entité cloisonnée devient un refus de la ligne, sauf autorisation déclarée ; liste des contrôles jamais exemptables ; exemptions visibles partout (0.2). |
+| 6. États et circuits | renforcée | L'auteur d'origine n'est jamais présenté comme auteur authentifié ; circuit marqué « issu d'une reprise » ; circuit sans approbateur éligible refusé ; aucun passage automatique (0.2). |
+| 7. Audit, historique, référence séquentielle | validée sans changement | Les compteurs restent transactionnels et sûrs en concurrence (`INSERT … ON CONFLICT … RETURNING`, avancés en dernier) ; la marque `_import` et le journal des lots restent consultables pendant toute la conservation. |
+| 8. Droit et fenêtre | renforcée | Fenêtre fermée par défaut (déjà) ; autorisation sur toutes les routes, lecture comprise ; ouverture et fermeture journalisées avec leur motif (0.2). Console d'administration à chaud : plus tard. |
+| 9. Répétable et idempotente | **amendée** | Les états modifiables (`editableStates`) ne sont plus levés par défaut ; correction d'un enregistrement clos par une option distincte, déclarée, motivée et visible ; compositions limitées aux cas sûrs (0.2). |
+| 10. Volumes | renforcée | Les limites comptent les lignes de composition ; les cibles de temps sont des cibles de qualification mesurées sur une configuration documentée, avec de la concurrence ; pas de fausse barre de progression (0.2). |
+| 11. Fichiers d'essai fictifs, fichier réel hors du projet | validée sans changement | Précisé : le fichier réel n'est jamais écrit sur disque par l'application, ni dans une trace technique (0.2). |
+| 12. Page générique du client | validée, maquettes d'abord | Parcours complet du brief UX-R1 (prérequis et ordre, compte rendu téléchargeable, confirmation) ; maquettes Claude Design validées avant la page définitive (0.4, 0.5). |
+| 13. Vérification, pas d'approbation au bon | validée sans changement | Le bon distingue conformité de la déclaration, vérification sur données fictives et validation d'exploitation du fichier réel ; jamais « fichier réel vérifié ». La confirmation humaine avant application devient un élément du contrat (0.2, décision 4). |
+| 14. Outillage du studio | validée, maquettes d'abord | Brief UX-R2 ; l'assistant ne propose une correspondance que depuis l'inventaire fictif autorisé, et l'analyste la valide (0.5). |
+| 15. Chemin propre à la reprise | renforcée | Validations communes mutualisées ; aucun effet externe, extensions comprises ; écriture métier et preuve durable dans la même transaction ; SAVEPOINT mesurés (0.2). |
+| 16. Identifiants ordinaires | validée sans changement | Ancien identifiant dans un attribut dédié ; jamais de réactivation ni de remplacement silencieux. |
+| 17. Stockage | **amendée** | Aucune valeur brute de cellule dans les erreurs ; détails d'erreur séparés des preuves durables ; numéro de version des tables fixé à la réalisation (0.2). |
+| 18. Lecteurs | validée, réserve levée par l'étude | Étude des bibliothèques faite (0.3) : le lecteur borné fait maison est gardé, ses garanties étant démontrées par les vecteurs. |
+| 19. Capacité `import` | validée sans changement | Routes, métadonnées et écrans exposés seulement si une reprise est déclarée et permise ; une cible qui ne sait pas l'exécuter ne l'accepte jamais en silence (rang 0 de la fabrication). |
+| 20. `upsert/1` hors du chantier | validée sans changement | La résolution de l'identité, des références, la comparaison des valeurs, la détection de l'inchangé et la mise à jour ciblée vivent dans un module commun que `upsert/1` reprendra (0.2). |
+| 21. Ordre de réalisation | validée, jalons ajoutés | Référence avant `spring-react` ; jalons de maquettes et de qualification (0.4). |
+
+### 0.2 Ce qui change dans les contrats
+
+**Lot contrôlé lié à l'opérateur, au fichier, au modèle et au plan (décision 4).**
+
+- Le lot `checked` garde : l'empreinte du fichier (`file.sha256`), l'empreinte du modèle résolu (`model`), l'empreinte canonique de la déclaration de la reprise (`declaration`), l'opérateur (`by`) et l'**empreinte du plan** (`plan.sha256`).
+- Le **plan** est la liste ordonnée, ligne par ligne, de l'issue prévue et de sa cible : `{ line, outcome, entity, record, version }`, où `record` et `version` désignent l'enregistrement existant pour `updated` et `unchanged` et valent `null` pour `created`. Son empreinte est celle de sa forme canonique (`jsonCanonique`).
+- `POST …/runs/{id}/apply` porte, en plus du fichier, le champ `plan` : l'empreinte du plan que l'opérateur a lu et confirmé. C'est la forme contractuelle de la confirmation humaine (décision 13) : sans lui, `400` ; différent de celui du lot, `409 import-plan-changed`.
+- Nouveaux refus de l'application, dans cet ordre, après les contrôles 1 à 5 de la section 7 : lot inconnu (`404`) ; lot d'un autre opérateur (`403`, `import-not-yours`) ; lot déjà appliqué (`409`, `import-applied`) ; empreinte du fichier (`409`, `import-file-changed`) ; empreinte du modèle ou de la déclaration (`409`, `import-stale`) ; lot avec refus (`409`, `import-has-rejections`) ; plan confirmé différent (`409`, `import-plan-changed`).
+- Puis **tout est rejugé** dans la transaction : droits, fenêtre, conversions, identité, unicité, règles, portée. Si une ligne est refusée : `422 import-rejected`. Si aucune ne l'est mais que le plan rejugé diffère du plan contrôlé (une création devenue mise à jour, un inchangé devenu modifié, une version cible qui a bougé) : la transaction est annulée, `409 import-plan-changed` avec les lignes concernées (numéro, issue prévue, issue rejugée, sans valeur), et l'opérateur doit refaire un contrôle. Tout écart compte : la règle « significatif » la plus simple et la plus sûre est « différent ».
+- Le contrôle à blanc n'a aucun effet métier ni externe ; il n'écrit que le journal d'administration (le lot et ses lignes).
+- Aucun import partiel : inchangé.
+
+**Exemptions et contrôles jamais exemptables (décision 5).**
+
+- Seuls restent exemptables `notInPast` d'un membre repris et les règles `validation` nommées de l'entité du module (décision 5 inchangée sur ce point). Ne sont **jamais** exemptables, par construction (ce sont des contrôles du noyau, pas des règles nommées) : les droits et l'autorisation, l'intégrité référentielle (relations et compositions), l'unicité (attributs, contraintes composées, identité), le type et les bornes du domaine, les gardes de l'organisation (`execution.md`:112-116), et les règles du module fournisseur d'une entité de dépendance (`reprise-exemption`).
+- Les exemptions sont visibles dans la fiche de la reprise du studio, dans le lot (`exemptions`, liste des membres et règles exemptés, reprise dans le compte rendu téléchargeable) et dans la section « Reprise de données » du bon (réserve nommée).
+- **Cloisonnement** : une ligne d'une entité cloisonnée dont la structure est vide est **refusée** (`hors-de-toute-portee`, erreur de ligne), sauf si la reprise déclare `"unscoped": "allow"`. Cette autorisation est une réserve au bon et un avertissement de ligne au compte rendu. La structure n'est jamais déduite de l'opérateur (inchangé).
+- Les validations propres à l'application, y compris une règle `toImplement`, sont appelées au contrôle à blanc et à l'application. Leur contrat est la lecture seule : elles reçoivent un contexte sans écriture ni appel sortant (`docs/execution.md`, parties à implémenter), et la transaction du contrôle est annulée. La famille `reprise` vérifie qu'un contrôle à blanc ne laisse aucune trace.
+
+**Circuits ouverts par une reprise (décision 6).**
+
+- `openCircuits.author` devient l'**auteur d'origine déclaré** : il sert à écarter cette personne des approbateurs (séparation des tâches) et s'affiche comme « auteur d'origine (déclaré par la reprise) ». L'ouvreur authentifié du circuit est l'opérateur : `openedBy` = opérateur, `declaredAuthor` = personne du fichier, `source: "import"` sur l'ouverture. L'entrée d'historique `created` reste au nom de l'opérateur.
+- Les approbateurs sont désignés par les règles en vigueur à l'instant de la reprise (inchangé).
+- Une ligne dont une étape à ouvrir n'a aucun approbateur éligible est refusée (`circuit-sans-approbateur`), quel que soit `onNoApprover` : `skip` passerait l'étape automatiquement, `block` laisserait un circuit en attente sans personne. Une ligne dont une étape se passerait dès l'ouverture (`when` fausse) est refusée comme avant (`circuit-franchi`). Aucun passage automatique d'étape à l'ouverture.
+- L'état d'un enregistrement existant n'est jamais changé (`etat-modifie`, inchangé).
+
+**Fenêtre (décision 8).**
+
+- Toutes les routes `/api/imports…`, lecture du journal et du compte rendu comprises, exigent un rôle de la session qui cite la reprise ; l'OpenAPI ne les décrit qu'à ce rôle (inchangé).
+- Fermée par défaut. Fenêtre fermée : le journal et les comptes rendus restent lisibles.
+- `spring-react` lit, à côté de `DEFAR_REPRISE_DE_DONNEES_JUSQUA`, un motif obligatoire pour ouvrir (`DEFAR_REPRISE_DE_DONNEES_MOTIF`, par exemple la référence de la décision d'exploitation). Sans motif, la fenêtre reste fermée et le démarrage le dit. À chaque démarrage où la fenêtre ou son motif changent, une ligne est écrite dans `defar_reprise_fenetre` (instant, jusqu'à, motif, hôte) ; chaque lot recopie la fin et le motif de la fenêtre. L'ouverture et la fermeture sont ainsi auditables et rattachées à une décision. Une console d'administration à chaud reste hors du chantier (0.6).
+
+**Existant, états clos et compositions (décision 9).**
+
+- Identique : `unchanged` (inchangé). Différent : refusé `existe` par défaut ; `onExisting: "update"` explicite pour modifier, seulement un enregistrement écrit par la même reprise et intact depuis (`modifie-depuis`) ; jamais une donnée saisie dans l'application ; l'état ne change jamais.
+- **États clos** : la mise à jour respecte désormais `editableStates`. Un enregistrement repris dans un état non modifiable est refusé (`etat-clos`).
+- **Correction historique exceptionnelle**, forme proposée : `"correctClosed": { "reason": "Erreurs de saisie de l'ancien registre, ticket EXPL-12" }` dans la déclaration, admis seulement avec `onExisting: "update"` (sinon `reprise-correction`), motif obligatoire et non vide. Elle lève `editableStates` pour les seuls enregistrements que cette reprise a écrits et que rien n'a touchés depuis. Elle est visible : réserve nommée au bon (avec le motif), issue `updated` marquée `closedCorrection: true` au compte rendu, `_import.outcome` à `corrected` sur l'enregistrement. L'état ne change toujours pas.
+- **Compositions, en V1 les seuls cas sûrs** : création d'un parent avec ses lignes ; parent et lignes égaux → `unchanged` ; mise à jour des membres du parent si ses lignes sont égales. Des lignes différentes sur un existant sont **refusées** (`composition-differente`), même avec `onExisting: "update"`. Le remplacement en bloc est différé (0.6) : vérifier que chaque ligne enfant est intacte demande de suivre la version de chaque enfant, ce qui n'est pas simple en V1.
+
+**Volumes et traitement (décision 10).**
+
+- 10 000 lignes par lot, **lignes de composition comprises** (somme des lignes des deux feuilles) ; 10 Mio ; 100 Mio décompressés.
+- 10 s (référence) et 60 s (`spring-react`) sont des **cibles de qualification** : mesurées par le banc de la reprise sur une configuration documentée dans le compte rendu de mesure (processeur, mémoire, version de PostgreSQL), avec une session de lecture et une session d'écriture concurrentes pour `spring-react`.
+- Pendant le traitement, la page montre l'étape en cours sans pourcentage inventé ; pas d'infrastructure asynchrone.
+
+**Fichier réel et confidentialité (décisions 11 et 17).**
+
+- Le fichier reçu est lu en mémoire (au plus 10 Mio) et n'est jamais écrit sur disque : dans `spring-react`, le seuil d'écriture du multipart sur disque est porté au-dessus de la taille maximale, et le tableau d'octets est effacé après usage, succès, échec ou interruption compris. L'application en rejoint le fichier à l'application (il est renvoyé et comparé par empreinte), jamais conservé entre les deux. Le nom du fichier n'est pas gardé.
+- Aucun message d'erreur, de compte rendu ou de trace technique ne cite une valeur de cellule : numéro de ligne, colonne, chemin, code et message fixe seulement (réalisé pour les lecteurs et conversions à l'étape 1 ; à tenir pour toutes les erreurs de ligne, dont celles de la validation commune, rendues par un message sans valeur sur le chemin de la reprise).
+- Séparation logique : les **preuves durables** (`defar_reprise` : lot, empreintes, plan, comptes ; `defar_reprise_ligne` : ligne, issue, entité, enregistrement, version) ne contiennent aucune donnée métier ; les **détails d'erreur** (colonne, chemin, code, message) vont dans `defar_reprise_erreur`, que la purge du chantier 23 pourra vider sans toucher la provenance ni l'idempotence.
+- Le compte rendu téléchargeable (CSV, `GET …/runs/{id}/report`) suit les mêmes droits que le journal et ne contient que ces informations.
+- Numéro de version des tables du système : la version qui suit celle de `Schema.VERSION_SYSTEME` au moment de l'étape 3 (9 si aucune autre migration n'est venue d'ici là).
+
+**Effets externes et cohérence (décision 15).**
+
+- Sur le chemin de la reprise, aucun événement, notification, abonnement, minuteur armé ni appel sortant, y compris par une partie à implémenter : le contexte de reprise retire ces capacités (dans `spring-react`, un appel sortant ou une émission sous ce contexte lève une erreur qui refuse la ligne, jamais en silence).
+- Le lot `applied`, ses lignes et la marque `_import` s'écrivent **dans la même transaction** que les écritures métier : pas d'écriture métier sans preuve, ni de preuve sans écriture. Le lot `checked` et le lot `rejected` gardent leur propre journal, hors de la transaction annulée (inchangé).
+- La validation commune (types, bornes, unicité, règles) est appelée telle quelle, avec le seul juge d'unicité par index en option (inchangé) ; le coût des SAVEPOINT est mesuré à l'étape 3, repli en section 18.
+
+**Ordre des reprises (décision 12).** `GET /api/imports` donne, pour chaque reprise, `after` : les reprises du même module dont elle cite l'entité par une relation reprise (déduit du modèle, sans clé nouvelle), et `lastApplied` (instant et comptes du dernier lot appliqué). C'est une indication : rien n'empêche d'appliquer dans un autre ordre si les données de référence existent déjà ; une référence manquante reste refusée ligne par ligne (`reference`).
+
+**Mutualisation avec `upsert/1` (décision 20).** L'identité par clé métier, la résolution des références par index, la comparaison des valeurs, la détection de l'inchangé et la mise à jour ciblée vivent dans `src/execution/identite.js` (et sa correspondance Java), sans rien de propre à la reprise ; les droits et les événements d'une synchronisation se concevront à part.
+
+### 0.3 Étude des bibliothèques xlsx (décision 18)
+
+Faite le 15 décembre 2026 sur les six classeurs fictifs de `tests/vecteurs/fichiers/`, dont le classeur piégé (101 Mio décompressés), le classeur à macros et celui à DOCTYPE :
+
+| Bibliothèque | Licence, dépendances | `npm audit` | Constats |
+|---|---|---|---|
+| exceljs 4.4.0 | MIT, 193 paquets | 2 avis « high » (unzipper, Zip Slip ; archiver), 6 modérés | ferait échouer `npm audit --audit-level=high` en CI |
+| xlsx (SheetJS) 0.18.5 sur npm | Apache-2.0 | 1 « high » (pollution de prototype, ReDoS) | les versions corrigées ne sont plus publiées sur npm |
+| @e965/xlsx 0.20.3 | copie non officielle | 0 | dernière publication en juillet 2024, mainteneur tiers |
+| xlsx-populate 1.21.0 | MIT, 19 paquets (jszip, sax, lodash) | 0 | peu maintenue, sans borne de décompression |
+| read-excel-file 9.3.28 | MIT, 7 paquets | 0 | lit le classeur piégé sans aucune borne ; formule sans cache et cellule `#N/A` rendues `null` en silence ; classeur à macros accepté ; DOCTYPE non refusé ; dates devinées d'après le style |
+
+Aucune ne donne les garanties demandées sans couche à nous : borne de décompression, refus explicite des formules sans valeur, des macros et du DOCTYPE, nombres lus bruts, aucune date devinée. **Recommandation retenue : garder le lecteur borné fait maison** (`src/tableur/`, environ 330 lignes pour le zip et le classeur), parce que son périmètre est étroit (lecture seule de valeurs en cache, pas de styles, pas d'écriture), que ses garanties sont démontrées par les vecteurs et les classeurs piégés, et qu'il n'ajoute aucune dépendance. Côté Java, POI (`ZipSecureFile`, analyseur XML durci) rejouera les mêmes vecteurs à l'étape 3 ; tout écart est un défaut d'un des deux moteurs. Aucune exception d'audit n'est demandée. Repli si un défaut grave apparaissait : reprise en CSV d'abord, le xlsx (et donc les compositions) ensuite.
+
+### 0.4 Jalons
+
+L'ordre de la section 15 est gardé (référence avant `spring-react`) ; aucune notion n'entre dans un schéma avant sa sémantique, sa validation, son exécution par la référence et ses tests. Trois jalons s'ajoutent :
+
+1. **Maquettes de la page « Reprise de données »** (brief UX-R1) validées par Ismaël avant la page définitive du client : l'étape 2 livre la déclaration, le validateur, l'exécution et l'API dans la référence ; la page du client suit la validation des maquettes.
+2. **Maquettes de l'éditeur de reprises du studio** (brief UX-R2) validées avant l'étape 5.
+3. **Qualification** avant de déclarer le chantier réalisé : performance (cibles de 0.2), sécurité (classeurs piégés, fichiers malformés, droits et fenêtre sur toutes les routes), concurrence (deux lots, saisie concurrente, lecture pendant un lot), confidentialité (aucune valeur dans les messages, journaux techniques et comptes rendus ; aucun fichier sur disque).
+
+Les projets d'exemple, leurs scénarios et le banc du studio restent inchangés ; `dotnet-react` reste en pause.
+
+### 0.5 Critères d'acceptation et tests ajoutés
+
+En plus de la section 17 :
+
+- application par un autre opérateur → `403 import-not-yours` ; application sans `plan` → `400` ; avec un plan différent → `409 import-plan-changed` ;
+- une création devenue mise à jour entre le contrôle et l'application (enregistrement saisi entre-temps) → `409 import-plan-changed`, rien d'écrit, lot `rejected` journalisé ; une version cible qui bouge → idem ;
+- déclaration de la reprise modifiée entre le contrôle et l'application → `409 import-stale` ;
+- entité cloisonnée, structure vide → ligne refusée `hors-de-toute-portee` ; avec `"unscoped": "allow"` → ligne reprise, avertissement, réserve au bon ;
+- circuit dont une étape n'a pas d'approbateur, avec `onNoApprover: "skip"` puis `"block"` → ligne refusée `circuit-sans-approbateur` ; `openedBy` vaut l'opérateur, `declaredAuthor` la personne du fichier ; l'historique ne présente jamais la personne du fichier comme auteur ;
+- mise à jour d'un enregistrement repris clos → `etat-clos` ; avec `correctClosed` → `updated`, `closedCorrection: true`, `_import.outcome` à `corrected`, réserve au bon avec le motif ; `correctClosed` sans `onExisting: "update"` ou sans motif → `reprise-correction` au validateur ;
+- composition différente sur un existant, avec ou sans `update` → `composition-differente` ;
+- lot de 6 000 parents et 4 001 lignes enfants → `lot-trop-grand` ;
+- partie à implémenter qui tente un appel sortant ou une émission pendant une reprise → ligne refusée, rien d'émis ;
+- lot `applied` absent si la transaction métier est annulée, et inversement (panne simulée entre les deux écritures dans `spring-react`) ;
+- aucun message de `defar_reprise_erreur`, du compte rendu téléchargeable ni des journaux techniques ne contient une valeur de cellule du fichier d'essai (recherche de chaque valeur de plus de deux caractères) ; aucun fichier temporaire créé pendant une requête de reprise (`spring-react`) ;
+- `defar_reprise_fenetre` reçoit une ligne quand la fenêtre change, aucune sinon ; fenêtre sans motif → fermée ;
+- famille `reprise`, modèles altérés en plus : moteur qui applique un plan changé ; qui laisse appliquer un autre opérateur ; qui reprend une structure vide sans `unscoped` ; qui ouvre un circuit sans approbateur ; qui corrige un enregistrement clos sans `correctClosed` ; qui met un message avec une valeur de cellule.
+
+Nouveaux codes : de ligne `formule-sans-valeur` (réalisé), `circuit-sans-approbateur`, `etat-clos`, `composition-differente`, et `hors-de-toute-portee` qui passe d'avertissement à erreur ; de lot `import-not-yours`, `import-plan-changed` ; du validateur `reprise-correction`. Nouvelles clés de la déclaration : `unscoped`, `correctClosed`.
+
+### 0.6 Capacités explicitement différées
+
+Hors de la première version, sans qu'aucune ne soit refermée par elle :
+
+- import régulier, synchronisation avec un ERP, `upsert/1`, migrations entre versions (chantier 8), tout traitement de type ETL ;
+- console d'administration pour ouvrir la fenêtre à chaud ;
+- traitement asynchrone, lots au-delà des limites ;
+- remplacement des lignes d'une composition existante ;
+- recalcul de formules, exécution de macros ou de références externes ;
+- création implicite de références, structures ou personnes ;
+- approbation de la correspondance dans `signoffs.json` ;
+- `.xls`, ODS, autres encodages, pièces jointes, historique et documents de l'ancien outil ;
+- purge des comptes rendus (chantier 23) ;
+- `dotnet-react`.
+
+### 0.7 Précisions incompatibles ou disproportionnées, et alternatives
+
+- **Revérifier, pour un remplacement de composition, que chaque ligne enfant est intacte** : les lignes enfants n'ont pas d'identité déclarée dans le fichier ; il faudrait garder la version de chaque enfant écrit et la relire. Alternative retenue : refuser toute composition différente en V1 (0.2), ce qui couvre le seul cas sûr.
+- **Suppression sûre d'un stockage temporaire** : un effacement sûr d'un fichier sur disque n'est pas garanti (journal du système de fichiers, SSD). Alternative retenue : ne jamais écrire le fichier sur disque (lecture en mémoire bornée à 10 Mio, tableau effacé après usage).
+- **Aucune exemption de règles de confidentialité obligatoires** : le modèle n'a pas encore de notion de confidentialité (étude du chantier 23). Rien n'est donc exemptable à ce titre aujourd'hui ; la liste des contrôles jamais exemptables (0.2) l'accueillera.
+- **Validations `toImplement` sans effet au contrôle à blanc** : la référence en JavaScript ne peut pas isoler complètement une implémentation. Alternative : contrat de lecture seule, contexte sans écriture ni appel, transaction annulée, et vérification par la famille `reprise` ; dans `spring-react`, le contexte de reprise lève une erreur sur tout appel sortant ou émission.
+- **Ouverture de la fenêtre liée à une décision d'exploitation** : une variable de configuration ne prouve pas la décision. Alternative : motif obligatoire, journal `defar_reprise_fenetre`, motif recopié dans chaque lot.
+- **Cibles mesurées avec concurrence** : la référence traite une requête à la fois ; la concurrence ne se mesure que dans `spring-react`.
+
+Aucune autre précision n'est incompatible avec l'architecture actuelle.
 
 ## 1. Décisions qui reviennent à Ismaël
 
@@ -82,7 +247,7 @@ Les décisions de produit (1 à 14) disent d'abord ce que voient l'opérateur de
 
    Écartés : une identité par le rang de la ligne ; la résolution d'une relation par un autre attribut que la clé ; la création implicite des valeurs manquantes.
 
-4. **Un contrôle à blanc obligatoire, puis une application tout ou rien.**
+4. **Un contrôle à blanc obligatoire, puis une application tout ou rien.** *Amendée le 15 décembre 2026 (section 0.2) : lot lié à l'opérateur et au plan d'effets confirmé, rejeu complet.*
    - **Un lot est un fichier. Le contrôle juge toutes ses lignes et rend un compte rendu ligne par ligne : issue (`created`, `updated`, `unchanged`, `rejected`), et pour une ligne refusée, la colonne, le membre et le code de chaque erreur, avec les codes de l'API (`required`, `format`, `unique`, `reference`…) et quelques codes propres (section 7).**
    - **On n'applique qu'un lot contrôlé sans aucun refus, en renvoyant le même fichier (même empreinte), sur le même modèle. L'application rejuge tout dans sa transaction : au moindre refus, rien n'est écrit.**
    - **Le fichier source n'est pas conservé ; le lot garde son empreinte, ses comptes et son compte rendu.**
@@ -97,11 +262,11 @@ Les décisions de produit (1 à 14) disent d'abord ce que voient l'opérateur de
 
    Écartés : une application ligne à ligne qui garde les lignes valides ; une application sans contrôle préalable ; la conservation du fichier.
 
-5. **Contrôles : ceux d'une création, plus l'unicité dans le fichier.**
+5. **Contrôles : ceux d'une création, plus l'unicité dans le fichier.** *Amendée le 15 décembre 2026 (section 0.2) : structure vide refusée, contrôles jamais exemptables, exemptions visibles.*
    - **Chaque ligne est jugée comme une création ou une modification : formes des valeurs, obligatoires, options des attributs, contraintes du domaine, unicité (en base et entre les lignes du fichier), règles `validation` de l'entité (parties à implémenter comprises), existence des cibles, gardes de l'écriture de l'organisation.**
    - **Deux exemptions seulement, déclarées par la reprise : `notInPast` sur des membres nommés, repris en colonne ou en constante, et des règles `validation` nommées de l'entité. Chaque exemption est une réserve au bon. Aucune exemption sur l'entité d'une dépendance (décision 1).**
    - **Un membre calculé ne se reprend pas. Les valeurs par défaut s'appliquent aux membres non repris, évaluées comme par le système (`currentUser` vaut `null`).**
-   - **La structure de rattachement d'une entité cloisonnée n'est jamais prise de l'opérateur : la reprise d'une entité cloisonnée doit reprendre, en colonne ou en constante, le premier membre de son chemin vers l'organisation (`behaviors.dataScope`), sinon le validateur la refuse (`reprise-sans-structure`). Une valeur vide laisse l'enregistrement hors de toute portée restreinte (avertissement `hors-de-toute-portee`).**
+   - **La structure de rattachement d'une entité cloisonnée n'est jamais prise de l'opérateur : la reprise d'une entité cloisonnée doit reprendre, en colonne ou en constante, le premier membre de son chemin vers l'organisation (`behaviors.dataScope`), sinon le validateur la refuse (`reprise-sans-structure`). Une valeur vide laisse l'enregistrement hors de toute portée restreinte (avertissement `hors-de-toute-portee`).** *Amendé le 15 décembre 2026 : refus de la ligne, sauf `"unscoped": "allow"` (section 0.2).*
 
    *Ce qu'on voit.* Une demande close l'an dernier se reprend malgré « la date de besoin ne peut pas être dans le passé », parce que l'analyste l'a exemptée et que le bon le dit ; un doublon dans le fichier est signalé sur ses deux lignes ; une demande du site Sud reprise par une opératrice rattachée au site Nord reste au site Sud.
 
@@ -119,7 +284,7 @@ Les décisions de produit (1 à 14) disent d'abord ce que voient l'opérateur de
    - **La reprise déclare, pour chaque membre d'état repris, la liste des états admis ; tout autre état refuse la ligne (`etat-non-admis`).**
    - **Aucune transition n'est franchie : pas d'`onComplete` (`set`, `notify`, `emit`, `produce`, `assign`), pas d'événement de cycle de vie, pas de notification, pas d'appel sortant.**
    - **Un état de départ d'une transition à approbation est refusé, sauf si la reprise déclare `openCircuits` avec l'auteur à retenir (`{ "author": "demandeur" }`, une relation vers l'entité des utilisateurs). Le circuit s'ouvre alors à l'instant de la reprise, comme si cette personne avait soumis, sans notification. Une ligne dont le circuit se franchirait dès son ouverture (toutes les étapes passées) est refusée (`circuit-franchi`).**
-   - **L'état d'un enregistrement existant n'est jamais changé par une reprise (`etat-modifie`).**
+   - **L'état d'un enregistrement existant n'est jamais changé par une reprise (`etat-modifie`).** *Renforcé le 15 décembre 2026 : auteur d'origine déclaré, jamais authentifié ; `circuit-sans-approbateur` (section 0.2).*
 
    *Ce qu'on voit.* Les demandes validées ou refusées dans l'ancien outil arrivent closes ; celles en attente arrivent dans la corbeille du chef comme s'il venait de les recevoir, sans courriel ni alerte.
 
@@ -173,7 +338,7 @@ Les décisions de produit (1 à 14) disent d'abord ce que voient l'opérateur de
    - une fenêtre ouverte et fermée dans l'application par un rôle ;
    - une commande d'exploitation sur base vide (précédent : `OutilMigrations`), qui ne sait pas reprendre formulaire par formulaire pendant la vie de l'application et contourne les contrôles de l'API.
 
-9. **Répétable et idempotente.**
+9. **Répétable et idempotente.** *Amendée le 15 décembre 2026 (section 0.2) : `editableStates` respecté sauf `correctClosed`, compositions différentes refusées.*
    - **Une ligne dont l'enregistrement existe avec les mêmes valeurs pour tous les membres repris est « inchangée » : rien n'est écrit, la version ne bouge pas.**
    - **Avec des valeurs différentes, la ligne est refusée (`existe`), sauf si la reprise déclare `"onExisting": "update"`.**
    - **`update` ne corrige que ce qu'une reprise a écrit : l'enregistrement doit porter une marque `_import` de la même reprise, et sa version être celle qu'a écrite le dernier lot qui l'a repris (gardée dans la ligne du journal). Un enregistrement saisi dans l'application est refusé (`existe`) ; un enregistrement repris puis modifié depuis, par une saisie, une transition ou une approbation, est refusé (`modifie-depuis`).**
@@ -288,7 +453,7 @@ Les décisions de produit (1 à 14) disent d'abord ce que voient l'opérateur de
 
     Écarté : l'identifiant v5 des jeux de données.
 
-17. **Stockage : deux tables du système dans `spring-react`, version 9.**
+17. **Stockage : deux tables du système dans `spring-react`, version 9.** *Amendée le 15 décembre 2026 (section 0.2) : `defar_reprise_erreur` et `defar_reprise_fenetre`, aucune valeur de cellule, version fixée à la réalisation.*
     - **`defar_reprise` : un lot par ligne (identifiant, reprise, statut `checked`, `applied` ou `rejected`, personne, instants, empreinte du fichier, empreinte du modèle, comptes, fin de la fenêtre).**
     - **`defar_reprise_ligne` : une ligne par ligne de fichier jugée (lot, numéro, issue, entité, enregistrement, version écrite, erreurs en jsonb), avec un index sur l'enregistrement.**
     - **La marque `_import` se lit par cet index à la lecture d'un enregistrement, pas dans les listes. Aucune colonne n'est ajoutée aux tables des entités.**
@@ -541,7 +706,7 @@ Ces règles sont du code de defar, identique sur les deux moteurs, au-dessus des
 
 Avertissements de ligne (la ligne est reprise) : `hors-de-toute-portee` (entité cloisonnée dont le chemin vers l'organisation est vide : seule une portée `all` la verra, `execution.md`:98) ; `reference-absente` (attribut de référence séquentielle vide, attribué par une transition que la reprise ne franchit pas).
 
-**Application.** Contrôles 1 à 5, puis : lot inconnu (`404`) ; lot déjà appliqué (`409`, `import-applied`) ; empreinte du fichier différente (`409`, `import-file-changed`) ; empreinte du modèle résolu différente (`409`, `import-stale`) ; lot avec au moins un refus (`409`, `import-has-rejections`). Puis tout est rejugé dans une transaction ; au moindre refus, elle est annulée et la réponse est `422` avec le nouveau compte rendu, et ce lot refusé est journalisé (`status: "rejected"`) dans une transaction à lui, hors de celle qui a été annulée. Les compteurs sont avancés en dernier (décision 15).
+**Application.** *Amendée le 15 décembre 2026 : opérateur, plan confirmé et rejeu, section 0.2.* Contrôles 1 à 5, puis : lot inconnu (`404`) ; lot déjà appliqué (`409`, `import-applied`) ; empreinte du fichier différente (`409`, `import-file-changed`) ; empreinte du modèle résolu différente (`409`, `import-stale`) ; lot avec au moins un refus (`409`, `import-has-rejections`). Puis tout est rejugé dans une transaction ; au moindre refus, elle est annulée et la réponse est `422` avec le nouveau compte rendu, et ce lot refusé est journalisé (`status: "rejected"`) dans une transaction à lui, hors de celle qui a été annulée. Les compteurs sont avancés en dernier (décision 15).
 
 **Journal hors de la transaction du lot.** Le contrôle à blanc s'exécute dans une transaction annulée ; le lot `checked` et ses lignes s'écrivent ensuite dans une transaction à eux (dans la référence, hors de `magasin.transaction`, qui restaure tout à l'annulation), puisque l'application les relit par `runs/{id}`.
 
@@ -577,7 +742,7 @@ Les codes et les chemins sont garantis, les messages non (comme pour les erreurs
   "to": "VALIDEE", "toLabel": "Validée", "at": "…", "by": { "login": "A009", "label": "Zoé Exemple" } }
 ```
 
-Une modification par reprise n'écrit pas d'entrée : le journal du 18 ne garde que les actes du cycle de vie (`conception-documents.md`, décision 1), et l'état ne change pas (décision 6). Avec `openCircuits`, l'ouverture du circuit suit l'entrée de création, comme dans tout circuit ; l'auteur retenu figure comme ouvreur du circuit (`openedBy`), jamais comme auteur de l'entrée.
+Une modification par reprise n'écrit pas d'entrée : le journal du 18 ne garde que les actes du cycle de vie (`conception-documents.md`, décision 1), et l'état ne change pas (décision 6). Avec `openCircuits`, l'ouverture du circuit suit l'entrée de création, comme dans tout circuit ; l'opérateur figure comme ouvreur du circuit (`openedBy`) et l'auteur retenu comme auteur d'origine déclaré (`declaredAuthor`), jamais comme auteur de l'entrée ni comme auteur authentifié (section 0.2).
 
 **Documents.** Un enregistrement repris dans un état clos n'a pas de document figé : `produce` n'a pas été franchi. Son document à la demande a des emplacements d'étape et de transition vides, comme un enregistrement chargé (`conception-documents.md`, section 4, « Enregistrement chargé »). Les documents de l'ancien outil ne sont pas repris (section 16).
 
@@ -819,6 +984,8 @@ Chaque étape garde `npm test` vert, ainsi que le job « Studio dans un navigate
 
 ## 17. Tests attendus
 
+Compléter par les critères de la section 0.5.
+
 - **Schémas.** Un cas valide et un cas invalide par forme nouvelle dans `tests/valides/` et `tests/invalides/`, attendus dans `attendus.json` : `imports` (CSV, xlsx, `lines`, `match` composé), rubrique `imports`, étape et constat `import` du schéma des scénarios, `importClosed`.
 - **Validateur** (mutations de `epreuve-reprise`, une anomalie par cas) : chaque code de la section 5, dont `reprise-entite-en-lecture` (la même reprise sur `rh-socle` 1.5.0), `reprise-exemption` (exemption sur une entité de `rh-socle` ; exemption d'un membre non repris), `reprise-sans-structure` (colonne « Demandeur » retirée), `reprise-etat-d-attente`, `reprise-auteur`, `reprise-role-restreint` (avec `for` ; avec une portée `structure` ; avec un `filter`), `reprise-membre-masque` (membre en `read` ; membre à `none`), `reprise-sans-identite` (`match` qui n'est pas une contrainte `unique`), `reprise-lignes` (CSV), `capacite-non-activee`.
 - **Vecteurs** : `import.json`, rejoué par la référence et par `spring-react` (`VecteursImportTest`), et par `dotnet-react` à sa reprise.
@@ -852,6 +1019,8 @@ Chaque étape garde `npm test` vert, ainsi que le job « Studio dans un navigate
 
 ## 18. Points douteux
 
+Tranchés par la section 0 : la mise à jour d'un enregistrement repris clos (0.2, `correctClosed`), les messages du compte rendu (0.2, sans valeur), le lecteur xlsx (0.3).
+
 - **Cibles de `spring-react`** non mesurées : PostgreSQL n'a pas été lancé pour ce document. 60 s pour 10 000 lignes est une estimation ; la résolution groupée des clés est le repli (section 10).
 - **Transaction d'un lot** : jusqu'à une minute de transaction dans `spring-react`. Les lignes créées restent invisibles aux autres jusqu'à la fin, et une saisie concurrente d'une même valeur unique attend puis échoue d'un côté. Le bon recommande de reprendre hors des heures de saisie ; à revoir si le pilote montre une gêne.
 - **Points de reprise dans PostgreSQL** : `Magasin.pointDeReprise` (`Magasin.java`:190) ouvre une transaction imbriquée, donc un SAVEPOINT ; un lot de 10 000 lignes en ouvrirait jusqu'à 10 000 dans une transaction d'une minute. Au-delà de 64 sous-transactions qui écrivent, PostgreSQL déborde le cache des sous-transactions de la session (`PGPROC_MAX_CACHED_SUBXIDS`), ce qui ralentit les lectures concurrentes (`pg_subtrans`). C'est un comportement connu de PostgreSQL, non mesuré ici, et la cible de 60 s ne l'intègre pas. Il se mesure à l'étape 3 avec une session de lecture concurrente pendant le lot. Repli : juger toutes les lignes sans écrire (contrôles seuls, unicité par les index du lot et de la base), puis, si aucune n'est refusée, écrire le lot d'un bloc, sans point de reprise ; à défaut, un point de reprise par paquet de lignes, une ligne refusée faisant rejuger son paquet ligne à ligne.
@@ -864,3 +1033,20 @@ Chaque étape garde `npm test` vert, ainsi que le job « Studio dans un navigate
 - **Reprise sur une entité du catalogue** : le droit vient de deux modules (la rubrique d'un rôle local, `write` d'un rôle du catalogue) et suppose que le fournisseur exporte l'entité en `write`. Si le `rh-socle` réel du second pilote garde ses entités en lecture, l'organigramme et les fiches se chargent comme données de référence (analyse, décision 17), sans reprise. La matrice des droits du studio doit montrer les deux droits ; à vérifier à l'étape 5.
 - **Mise à jour d'un enregistrement repris clos** : la décision 9 lève les états modifiables pour un enregistrement que seule la reprise a écrit. Si le porteur juge que même cette correction doit passer par une transition ou une migration, la règle devient : contrôle 2 appliqué, ligne refusée `not-editable`.
 - **Numéro de version des tables** (9) : il suppose les versions 6 à 8 du premier document réalisées avant.
+
+## Notes de réalisation
+
+**Étape 1, réalisée le 15 décembre 2026** (lecteurs et conversions dans la référence ; décisions encore à relire par Ismaël, qui a demandé de lancer cette étape pendant sa relecture). Aucune notion du modèle n'entre : `src/tableur/` (`zip.js`, `csv.js`, `xlsx.js`, `conversions.js`, `commun.js`, point d'entrée `index.js`), vecteurs `tests/vecteurs/import.json` rejoués par `tests/vecteurs-import.test.js`, classeurs fictifs `tests/vecteurs/fichiers/import-*.xlsx` produits par `scripts/fichiers-d-import-d-essai.mjs`, contrôle des fichiers d'import d'essai dans `src/ressources.js` (1 Mio, 2 000 lignes, classeur lisible), spécification dans `metamodele.md` (« Reprise de données ») et `validateur.md` (`ressource-invalide`).
+
+Précisions prises en réalisant, que la conception ne tranchait pas (toutes fixées par les vecteurs, donc à reproduire dans `spring-react`) :
+
+- **Numéro d'une ligne CSV** : la ligne physique où elle commence, 1 étant la première ligne du fichier (la ligne d'en-tête comprise), comme le numéro de rangée d'une feuille ; `headerRow` désigne aussi une ligne physique.
+- **Lignes vides** : une ligne CSV de blancs ou de séparateurs seuls est ignorée, comme une rangée vide d'une feuille (la conception ne parlait que d'une ligne « entièrement vide » ; les exports de tableur ajoutent souvent des lignes « ;;; »).
+- **Guillemets** : un guillemet au milieu d'un champ sans guillemets est un caractère ordinaire (comportement de commons-csv) ; un caractère après un guillemet fermant, ou un guillemet jamais fermé, rendent le fichier illisible (`fichier-illisible`). CR seul compte comme une fin de ligne.
+- **En-tête** : une cellule d'en-tête vide ne nomme aucune colonne (ses cellules ne sont jamais lues) ; une ligne d'en-tête vide ou absente rend le fichier illisible ; un nom de feuille se compare exactement, casse comprise.
+- **Classeur** : une cellule `t="d"` (dates ISO du format strict) est lue comme texte ; une archive chiffrée, ZIP64 ou sur plusieurs volumes est illisible.
+- **Arrondis** : une fraction de jour (heure, ou date et heure d'un classeur) s'arrondit à la seconde la plus proche, la moitié vers le haut ; une heure qui s'arrondit à 24:00 est refusée. Un numéro de série non entier est refusé pour un membre `date`.
+- **Énumération** : la table `values` d'abord, puis le code exact, puis le libellé exact (un libellé porté par deux valeurs est refusé).
+- **Relation vers plusieurs** : `split` vaut `,` par défaut dans le lecteur (le validateur de l'étape 2 dira s'il est obligatoire) ; une clé vide refuse la cellule ; les doublons sont retirés.
+- **Fichier d'import d'essai** : « 2 000 lignes » compte les lignes non vides, en-tête compris, par feuille d'un classeur ; un CSV en windows-1252 est reconnu comme CSV s'il ne contient ni octet non défini ni caractère de contrôle autre que tabulation et fins de ligne (l'encodage, lui, est déclaré par la reprise).
+- **Séparateur de milliers** : seuls ceux de la liste fermée ; l'espace fine insécable (U+202F) de certains tableurs récents n'en fait pas partie. À revoir si le pilote en rencontre.

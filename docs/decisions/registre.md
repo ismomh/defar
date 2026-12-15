@@ -48,6 +48,7 @@ Avant d'ajouter un concept, un opérateur, un type ou une propriété, la concep
 | Cloisonnement par structure | 9 déc. 2026 | `docs/conception-cloisonnement.md` | P-13 |
 | Studio à l'échelle | 9 déc. 2026 | `docs/conception-studio-echelle.md` | P-07 |
 | Charte des principes P-01 à P-20 | 15 déc. 2026 | `ARCHITECTURE-PRINCIPLES.md` | — |
+| Reprise de données, 21 décisions arbitrées (9 sans changement, 8 renforcées ou précisées, 4 amendées : 4, 5, 9, 17) | 15 déc. 2026 | `docs/conception-reprise.md`, section 0 | P-05, P-13, P-14 |
 
 ### 3.2 Par délégation, à revoir par Ismaël (DA-13)
 
@@ -58,7 +59,7 @@ Avant d'ajouter un concept, un opérateur, un type ou une propriété, la concep
 | Antennes sous leur site (décision 3) | 9 déc. 2026 | `docs/conception-cloisonnement.md` | à confirmer sur l'organigramme réel du pilote |
 | Documents, historique, référence séquentielle, 21 décisions | 14 déc. 2026 (réalisées le 15) | `docs/conception-documents.md` | confirmer, en particulier la décision 15 (ressources non JSON, qui amende « métadonnées en JSON ») |
 | Décision 8 amendée (spécimen déposé par un `field` d'un écran `form`) | 15 déc. 2026 | `docs/conception-documents.md` | confirmer |
-| Reprise de données, 21 décisions | 14 déc. 2026 (non réalisée) | `docs/conception-reprise.md` | **à confirmer avant L1** |
+| Reprise de données, 21 décisions | 14 déc. 2026, **validées avec amendements par Ismaël le 15 déc. 2026** | `docs/conception-reprise.md`, section 0 | tranché (voir 3.1) ; restent à valider les maquettes UX-R1 et UX-R2 |
 
 ## 4. Décisions proposées par cette mission
 

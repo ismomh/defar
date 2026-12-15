@@ -40,9 +40,9 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
-- **Dépendances :** revue par Ismaël des 21 décisions de la reprise, retenues par délégation (DA-13).
+- **Dépendances :** revue par Ismaël des 21 décisions de la reprise, faite le 15 décembre 2026 (validées avec amendements, `conception-reprise.md`, section 0).
 - **Sortie :** voir [`consolidation/G-premier-lot.md`](consolidation/G-premier-lot.md).
-- **Arbitrages :** confirmation de la conception de la reprise ; maquettes de `/reprise`.
+- **Arbitrages :** maquettes Claude Design de la page `/reprise` (UX-R1, avant la page définitive) et de l'éditeur de reprises du studio (UX-R2, avant l'étape 5).
 
 ### L2 — Second pilote (rang 8)
 

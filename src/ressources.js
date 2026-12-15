@@ -5,7 +5,8 @@
 //   logo                     assets/<nom>                    PNG, JPEG      512 Kio cité par designSystem.logo
 //   police                   assets/polices/<nom>            TTF, OTF       2 Mio   cité par designSystem.font
 //   fichier d'essai          modules/<m>/data/files/<nom>    PNG, JPEG, PDF 1 Mio   cité par une ligne d'un jeu de données
-//   fichier d'import d'essai modules/<m>/imports/<nom>       CSV, xlsx      5 Mio   chantier 3
+//   fichier d'import d'essai modules/<m>/imports/<nom>       CSV, xlsx      1 Mio   cité par un scénario (reprise)
+//                            2 000 lignes non vides au plus (par feuille d'un xlsx), xlsx lisible (décompressé : 100 Mio)
 //
 // Le type se reconnaît aux octets de tête, jamais au seul nom ; l'extension doit lui correspondre (le transport
 // range une ressource sous ressources/<empreinte>.<extension>). Un SVG est refusé (scripts possibles), comme un PDF
@@ -21,6 +22,8 @@ import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import * as disque from 'node:fs';
 import { join } from 'node:path';
+import { feuillesDuClasseur } from './tableur/xlsx.js';
+import { OCTETS_NON_DEFINIS_1252 } from './tableur/csv.js';
 
 const KIO = 1024;
 const MIO = 1024 * 1024;
@@ -42,7 +45,7 @@ export const SORTES_DE_RESSOURCES = {
   logo: { libelle: 'logo', motif: /^assets\/[^/]+$/, dossier: () => 'assets', parModule: false, formats: ['png', 'jpeg'], tailleMax: 512 * KIO },
   police: { libelle: 'police', motif: /^assets\/polices\/[^/]+$/, dossier: () => 'assets/polices', parModule: false, formats: ['ttf', 'otf'], tailleMax: 2 * MIO },
   'fichier-d-essai': { libelle: 'fichier d\'essai', motif: /^modules\/[^/]+\/data\/files\/[^/]+$/, dossier: (m) => `modules/${m}/data/files`, parModule: true, formats: ['png', 'jpeg', 'pdf'], tailleMax: 1 * MIO },
-  'fichier-d-import': { libelle: 'fichier d\'import d\'essai', motif: /^modules\/[^/]+\/imports\/[^/]+$/, dossier: (m) => `modules/${m}/imports`, parModule: true, formats: ['csv', 'xlsx'], tailleMax: 5 * MIO },
+  'fichier-d-import': { libelle: 'fichier d\'import d\'essai', motif: /^modules\/[^/]+\/imports\/[^/]+$/, dossier: (m) => `modules/${m}/imports`, parModule: true, formats: ['csv', 'xlsx'], tailleMax: 1 * MIO, lignesMax: 2000 },
 };
 
 /** Racines des ressources : tout fichier qui vit dessous est une ressource (jamais une métadonnée JSON). */
@@ -96,9 +99,24 @@ export function detecterFormat(octets) {
   if (commencePar(o, 0x50, 0x4b, 0x03, 0x04)) return 'xlsx'; // archive ZIP (le contenu est lu au chantier 3)
   const tete = o.subarray(0, 512).toString('utf8').replace(/^﻿/, '').trimStart().toLowerCase();
   if (tete.startsWith('<svg') || (tete.startsWith('<?xml') && tete.includes('<svg'))) return 'svg';
-  if (texteUtf8(o) !== null) return 'csv';
+  if (texteCsv(o) !== null) return 'csv';
   return null;
 }
+
+/**
+ * Texte d'un fichier CSV : UTF-8 valide, ou à défaut windows-1252 sans aucun des cinq octets que ce jeu ne définit pas
+ * ni caractère de contrôle autre que tabulation et fins de ligne (l'encodage d'un fichier d'import est déclaré par sa
+ * reprise ; ici, on reconnaît seulement un texte). null sinon.
+ */
+function texteCsv(o) {
+  const utf8 = texteUtf8(o);
+  if (utf8 !== null) return utf8;
+  if (o.some((x) => (x < 0x20 && x !== 0x09 && x !== 0x0a && x !== 0x0d) || x === 0x7f || OCTETS_NON_DEFINIS_1252.includes(x))) return null;
+  return new TextDecoder('windows-1252').decode(o);
+}
+
+/** Lignes non vides d'un texte. */
+const lignesNonVides = (texte) => texte.split(/\r\n|\n|\r/).filter((l) => l.trim() !== '').length;
 
 /** Texte UTF-8 d'octets, ou null s'ils n'en sont pas (ou contiennent un caractère nul). */
 function texteUtf8(o) {
@@ -307,7 +325,20 @@ export function controlerPourSorte(sorte, nom, octets) {
     return [`l'extension « .${extension || '(aucune)'} » ne correspond pas au contenu (${FORMATS_DE_RESSOURCES[format].libelle}) : .${FORMATS_DE_RESSOURCES[format].extensions.join(' ou .')} attendu`];
   }
   if (format === 'pdf') return problemesPdf(o, sorte);
+  if (sorte === 'fichier-d-import') return problemesImport(o, format, s.lignesMax);
   return [];
+}
+
+/** Fichier d'import d'essai : 2 000 lignes non vides au plus (par feuille d'un classeur), classeur lisible. */
+function problemesImport(o, format, lignesMax) {
+  if (format === 'csv') {
+    const n = lignesNonVides(texteCsv(o) ?? '');
+    return n > lignesMax ? [`fichier trop long : ${n} lignes, au plus ${lignesMax} pour un fichier d'import d'essai`] : [];
+  }
+  let feuilles;
+  try { feuilles = feuillesDuClasseur(o); } catch (e) { return [`classeur xlsx illisible : ${e.message.replace(/^(classeur|archive) illisible : /, '')}`]; }
+  if (!feuilles.length) return ['classeur xlsx sans feuille'];
+  return feuilles.filter((f) => f.lignes > lignesMax).map((f) => `feuille « ${f.nom} » trop longue : ${f.lignes} lignes, au plus ${lignesMax} pour un fichier d'import d'essai`);
 }
 
 /** Taille lisible : « 812 o », « 14 Kio », « 1,2 Mio ». */
@@ -401,7 +432,8 @@ export const sousEnsembleInterdit = (octets) => Boolean((fsTypeDePolice(octets) 
 /**
  * Extraction d'une ressource : { format, mediaType, taille, empreinte } plus, selon le format, les dimensions d'une
  * image, la famille d'une police, la version d'un PDF, le nombre de lignes d'un CSV. L'inventaire des champs d'un
- * gabarit s'y ajoute avec les documents (étape 4) ; les colonnes d'un fichier d'import avec la reprise (chantier 3).
+ * gabarit s'y ajoute avec les documents (étape 4) ; les feuilles et le nombre de lignes d'un classeur xlsx avec l'étape 1
+ * de la reprise (chantier 3) ; ses colonnes avec l'étape 5.
  */
 export function extraireRessource(octets) {
   const o = Buffer.isBuffer(octets) ? octets : Buffer.from(octets ?? []);
@@ -416,8 +448,13 @@ export function extraireRessource(octets) {
     const version = /^%PDF-(\d\.\d)/.exec(o.subarray(0, 16).toString('latin1'))?.[1];
     if (version) sortie.version = version;
   } else if (format === 'csv') {
-    const texte = texteUtf8(o) ?? '';
-    sortie.lignes = texte.split(/\r\n|\n|\r/).filter((l) => l.trim() !== '').length;
+    sortie.lignes = lignesNonVides(texteCsv(o) ?? '');
+  } else if (format === 'xlsx') {
+    try {
+      const feuilles = feuillesDuClasseur(o);
+      sortie.feuilles = feuilles.map((f) => ({ nom: f.nom, lignes: f.lignes }));
+      sortie.lignes = feuilles.reduce((t, f) => t + f.lignes, 0);
+    } catch { /* classeur illisible : signalé par le contrôle */ }
   }
   return sortie;
 }
@@ -428,6 +465,7 @@ export function decrireExtraction(x) {
   const morceaux = [FORMATS_DE_RESSOURCES[x.format]?.libelle ?? 'format inconnu'];
   if (x.largeur && x.hauteur) morceaux.push(`${x.largeur} × ${x.hauteur}`);
   if (x.famille) morceaux.push(`police « ${x.famille} »`);
+  if (x.feuilles) morceaux.push(`${x.feuilles.length} feuille${x.feuilles.length > 1 ? 's' : ''}`);
   if (x.lignes !== undefined) morceaux.push(`${x.lignes} ligne${x.lignes > 1 ? 's' : ''}`);
   morceaux.push(tailleLisible(x.taille));
   return morceaux.join(', ');

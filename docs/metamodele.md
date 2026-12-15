@@ -612,6 +612,35 @@ Décidé le 14 décembre 2026 ([`conception-documents.md`](conception-documents.
 - **Renommage** : l'attribut est un membre ; `assign` est une référence de genre `membre` des `references` du type `workflow`. Changer le format ne change que le rendu des numéros futurs ; changer de période fait partir de nouveaux compteurs (la migration le dit).
 - **Capacité** : `sequences`, du noyau, par défaut (`activations.sequences`) ; son usage (un `sequence`) requiert la capacité d'exécution `sequences/1`. Exécution : [`execution.md`](execution.md), « Références séquentielles ».
 
+### Reprise de données
+
+Une **reprise** fait entrer une fois, dans une application en service, des enregistrements venus d'un ancien outil, depuis un fichier CSV ou xlsx déposé par un opérateur ([`conception-reprise.md`](conception-reprise.md), retenue par délégation le 14 décembre 2026, à revoir par Ismaël). Sa déclaration (`imports.json` à la racine du module, rubrique `imports` de `roles.json`), son contrôle à blanc et son application viennent à l'étape 2 du chantier ; l'étape 1 fixe la **lecture des fichiers** et les **conversions**, sans aucune notion nouvelle du modèle. Elles sont du code de defar, identique dans les deux moteurs (`src/tableur/` dans la référence), fixé par les vecteurs [`tests/vecteurs/import.json`](../tests/vecteurs/import.json).
+
+**Lecture.** Le format, l'encodage, le séparateur, la feuille et la ligne d'en-tête sont déclarés, jamais devinés ; le fichier est lu en entier, en mémoire.
+
+- **CSV** : encodage `utf-8` (marque d'ordre des octets retirée) ou `windows-1252` ; décodage strict, et en `windows-1252` les cinq octets que ce jeu ne définit pas (0x81, 0x8D, 0x8F, 0x90, 0x9D) rendent eux aussi le fichier illisible ; séparateur `;`, `,` ou tabulation ; guillemets doublés, un champ entre guillemets pouvant porter séparateurs et fins de ligne ; un guillemet au milieu d'un champ sans guillemets est un caractère ordinaire ; un caractère après un guillemet fermant, ou un guillemet jamais fermé, rendent le fichier illisible ; fins de ligne CRLF, LF ou CR seul. Une ligne entièrement vide (rien, des blancs ou des séparateurs seuls) est ignorée ; une ligne dont le nombre de cellules diffère de l'en-tête est refusée (code de ligne `colonnes`).
+- **xlsx** : une feuille nommée (nom comparé exactement) ; chaîne partagée (texte enrichi compris, lecture phonétique ignorée), chaîne en ligne et formule texte (`t="str"`) lues comme texte, échappements `_xHHHH_` décodés ; nombre lu brut, jamais par un format d'affichage ; booléen ; cellule en erreur (`#N/A`…), refusée à la conversion ; formule : la valeur en cache seule, rien sans valeur en cache ; cellule fusionnée : la valeur de sa première cellule seule ; feuille ou rangée masquée : lue comme les autres ; système de dates 1900 ou 1904 du classeur. L'archive décompressée ne dépasse pas 100 Mio.
+- **Lignes** : le numéro d'une ligne est celui que voit l'opérateur, la ligne physique où elle commence dans un CSV (1 pour la première ligne du fichier), le numéro de rangée dans une feuille. Les lignes qui précèdent la ligne d'en-tête déclarée sont ignorées, comme une rangée dont toutes les cellules sont vides. Un lot compte au plus 10 000 lignes de données.
+- **Texte** : forme NFC, blancs de début et de fin retirés ; une cellule vide vaut `null`.
+- **Colonnes** : désignées par le texte de leur en-tête. Deux en-têtes identiques rendent le fichier illisible ; une colonne déclarée absente aussi ; une colonne non déclarée est ignorée et nommée au compte rendu.
+
+Erreurs de lot (aucune ligne n'est jugée) : `fichier-illisible`, `encodage`, `feuille-absente`, `colonne-absente`, `colonne-en-double`, `lot-trop-grand`, `decompression`.
+
+**Conversions** d'une cellule vers la valeur du membre qu'elle remplit (une cellule vide vaut `null` ; une cellule non convertible refuse la ligne, code `conversion`, avec la colonne) :
+
+| Type du membre | Cellule texte (CSV, ou texte d'un classeur) | Cellule d'un classeur |
+|---|---|---|
+| `text`, `email`, `phone`, `url` | le texte | un nombre, écrit sans exposant ni séparateur (1E+21 → `1000000000000000000000`) |
+| `integer` | chiffres, signe, séparateur de milliers déclaré (`thousands`), groupes de trois chiffres | nombre entier, au plus 2^53 - 1 |
+| `decimal`, `amount` | séparateur décimal (`decimal`, `.` par défaut) et de milliers (`thousands` : rien par défaut, `" "`, espace insécable, `.` ou `,`) ; pas d'exposant | nombre brut, sans arrondi |
+| `date` | `dateFormat` : `YYYY-MM-DD` (défaut), `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `MM/DD/YYYY`, deux chiffres pour le jour et le mois ; date du calendrier | numéro de série entier (système 1900 : 1 est le 1er janvier 1900, 60 le 29 février 1900, refusé ; système 1904 : 0 est le 1er janvier 1904) |
+| `datetime` | `dateFormat`, une espace, puis `HH:mm` ou `HH:mm:ss`, lu dans le fuseau de l'application (`locale.timezone`), une heure qui existe deux fois désignant son premier passage et une heure qui n'existe pas étant décalée de la durée du saut (comme partout dans defar) | numéro de série avec fraction, arrondi à la seconde la plus proche, dans le fuseau de l'application |
+| `time` | `HH:mm` ou `HH:mm:ss` (00 à 23) | fraction de jour dans [0, 1[, arrondie à la seconde la plus proche |
+| `boolean` | textes de vrai et de faux déclarés (`true`, `false`), comparés exactement ; par défaut `true` et `false` | booléen |
+| `enum`, membre d'état | table `values` de la colonne, puis le code exact, puis le libellé exact | idem, un nombre lu comme texte |
+| relation vers un | clé métier de la cible en forme canonique ([`src/cles.js`](../src/cles.js)) | idem |
+| relation vers plusieurs | clés séparées par `split`, blancs retirés, clé vide refusée, doublons retirés | idem |
+
 ## 9. Manifeste et descripteur de module
 
 ### Arborescence d'un projet
@@ -654,7 +683,7 @@ Les métadonnées sont en JSON ; quelques fichiers d'un projet ne le sont pas : 
 | logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo` (« Système de design ») |
 | police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font` (« Système de design ») |
 | fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne d'un jeu de données (ci-dessous) |
-| fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio | `imports.json` (chantier 3) |
+| fichier d'import d'essai | `modules/<m>/imports/` | CSV (UTF-8 ou windows-1252), xlsx lisible ; 2 000 lignes non vides au plus, par feuille d'un classeur | 1 Mio | `imports.json` (« Reprise de données », chantier 3) |
 
 - **Rien d'autre.** Hors de ces emplacements, un fichier non JSON est ignoré, comme aujourd'hui ; dans l'un d'eux, son format est contrôlé : le SVG est refusé (il peut porter des scripts), un PDF qui contient du JavaScript ou des actions aussi (toute action, liens `URI` et `GoTo` compris, noms écrits avec l'échappement `#xx` compris), l'extension doit répondre au format reconnu (`ressource-invalide`). Une ressource rangée par module l'est sous un module local déclaré par `app.json`, sinon `ressource-invalide`. Un fichier dont le nom commence par un point est ignoré, comme partout dans le projet : il n'est ni lu, ni cité, ni transporté. Une ressource ne se renomme pas : on la remplace.
 - **Empreinte.** Une ressource est désignée hors du projet par l'empreinte SHA-256 de ses octets : c'est sous ce nom qu'elle voyage à côté du modèle résolu (`ressources/<empreinte>.<extension>`, [modele-resolu.md](modele-resolu.md), « Ressources ») et qu'elle entre dans les empreintes de l'outillage.
