@@ -112,6 +112,7 @@ export function resoudreProjet(projet) {
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
   const documents = {}; // rubrique documents de defar-modele/2 (docs/conception-documents.md, section 8)
+  const reprises = {}; // rubrique imports de defar-modele/2 (docs/conception-reprise.md, section 11)
   // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits,
   // logo et police du système de design) ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du
   // modèle (ressources/<empreinte>.<extension>).
@@ -230,6 +231,27 @@ export function resoudreProjet(projet) {
       });
     }
 
+    // ---- reprises de données (imports.json ; docs/conception-reprise.md, sections 0 et 11) : valeurs par défaut
+    // explicites (encodage, séparateur, ligne d'en-tête, identité, onExisting), pour qu'une cible n'ait rien à supposer.
+    for (const [nom, r] of Object.entries(m.imports?.imports ?? {})) {
+      const entite = qualifier(M, r.entity);
+      const [Me, Ne] = entite.split(':');
+      const definition = projet.modules.get(Me)?.domain?.entities?.[Ne];
+      reprises[`${M}:${nom}`] = sansVide({
+        module: M, name: nom, label: r.label, description: r.description, entity: entite,
+        source: { format: r.source.format, encoding: r.source.encoding ?? 'utf-8', separator: r.source.separator ?? ',', headerRow: r.source.headerRow ?? 1 },
+        match: r.match ? [...r.match] : [definition?.key],
+        onExisting: r.onExisting ?? 'reject',
+        columns: structuredClone(r.columns),
+        constants: r.constants ? structuredClone(r.constants) : undefined,
+        states: r.states ? structuredClone(r.states) : undefined,
+        openCircuits: r.openCircuits ? { author: r.openCircuits.author } : undefined,
+        exempt: r.exempt ? sansVide({ notInPast: r.exempt.notInPast ? [...r.exempt.notInPast] : undefined, rules: r.exempt.rules ? r.exempt.rules.map((x) => qualifierRegle(M, x)) : undefined }) : undefined,
+        unscoped: r.unscoped,
+        correctClosed: r.correctClosed ? { reason: r.correctClosed.reason } : undefined,
+      });
+    }
+
     // ---- rôles du module
     for (const [nom, role] of Object.entries(m.roles?.roles ?? {})) {
       const entites = {};
@@ -269,6 +291,8 @@ export function resoudreProjet(projet) {
         settings: role.settings ? Object.fromEntries(Object.entries(role.settings).map(([p, droit]) => [`${M}:${p}`, droit])) : undefined,
         // Documents que le rôle obtient à la demande (seulement s'il en cite).
         documents: role.documents ? role.documents.map((d) => `${M}:${d}`) : undefined,
+        // Reprises que le rôle peut contrôler et appliquer (seulement s'il en cite).
+        imports: role.imports ? role.imports.map((r) => `${M}:${r}`) : undefined,
       });
     }
 
@@ -498,7 +522,7 @@ export function resoudreProjet(projet) {
   }
 
   const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
-  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents), essai, ressources };
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents, reprises), essai, ressources };
 }
 
 /**
@@ -542,11 +566,13 @@ function organisation(modules) {
  * sinon defar-modele/2, avec capabilities (triées) après format, la rubrique organization après moduleRoles
  * si organization/1 est requise (un rôle porte for), et les rubriques timers et services après
  * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1), puis documents s'il déclare un
- * document (documents/1, docs/conception-documents.md, section 8).
+ * document (documents/1, docs/conception-documents.md, section 8), puis imports s'il déclare une reprise (import/1,
+ * docs/conception-reprise.md, section 11).
  */
-function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}) {
+function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}, reprises = {}) {
   const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
   if (Object.keys(documents).length) settings.documents = documents;
+  if (Object.keys(reprises).length) settings.imports = reprises;
   const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
   if (capacites.includes('organization/1') && !organization) {
