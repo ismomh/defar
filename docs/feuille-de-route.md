@@ -1,5 +1,7 @@
 # Feuille de route consolidée
 
+> Compléments proposés le 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)), à valider par Ismaël.
+
 > **Statut :** proposition du 15 décembre 2026, **à valider par Ismaël**. Tant qu'elle ne l'est pas, l'ordre qui fait foi reste celui de `CLAUDE.md` (« État des travaux et suite ») et de [`programme-version-utilisable.md`](programme-version-utilisable.md), validé le 8 décembre 2026.
 > **Principe :** cette feuille de route **prolonge** l'ordre validé ; elle n'en crée pas une autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification.
 > **Une fois validée**, elle devient la seule feuille de route : `CLAUDE.md` et `docs/orientation.md` y renverront au lieu de la répéter.
@@ -31,7 +33,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L0 — Gouvernance et hygiène (quelques jours)
 
 - **Objectif :** que les documents de référence, la CI et les décisions soient à jour avant d'engager la suite.
-- **Contenu :** livrables A à G de cette mission ; registre des décisions ; renvois de `CLAUDE.md` ; CI `dotnet-react` (DA-07) ; corrections documentaires (rang 6 de `orientation.md`, mention de Jmix et de « `dotnet-react` ensuite » dans `CLAUDE.md`) ; écrire la garantie de livraison des événements dans `docs/execution.md`.
+- **Contenu :** livrables A à G de cette mission ; registre des décisions ; renvois de `CLAUDE.md` ; CI `dotnet-react` (DA-07) ; corrections documentaires (rang 6 de `orientation.md`, mention de Jmix et de « `dotnet-react` ensuite » dans `CLAUDE.md`) ; écrire la garantie de livraison des événements dans `docs/execution.md`, telle que le code la donne (boîte d'envoi transactionnelle ; réaction en échec consignée sans nouvel essai ; « au moins une fois » seulement après les tests de panne de L4, DA-11 amendée) ; statut « non qualifiée, vulnérabilité NU1903 connue » de `dotnet-react` (DA-07).
 - **Dépendances :** aucune.
 - **Sortie :** documents validés ou amendés par Ismaël ; CI verte ou explicitement non bloquante pour la cible en pause.
 - **Arbitrages :** DA-07, DA-13, organisation documentaire.
@@ -47,7 +49,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L2 — Second pilote (rang 8)
 
 - **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
-- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA avant d'y travailler avec des données réelles (DA-10).
+- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA, **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
 - **Dépendances :** L1 si le pilote doit reprendre des données.
 - **Sortie :** trois formulaires de la saisie au document signé sur `spring-react`, bon sans réserve cachée ; bilan classant les difficultés (modèle, studio, runtime, modules, documentation) ; matrice de couverture (POS-05) mise à jour.
 - **Arbitrages :** DA-04, DA-10 ; ce qu'on généralise du pilote.
@@ -55,7 +57,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L3 — Évolution d'une application en service (rang 9, chantier 8)
 
 - **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
-- **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
+- **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
 - **Dépendances :** L2 (un cas réel de mise à jour) ; peut commencer en conception pendant L2.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
 - **Arbitrages :** politique des instances en cours (versionner le cycle de vie ou migrer les instances).
@@ -67,7 +69,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
   - charge : profil par couche, N+1, plans de la portée, banc reproductible et seuils fixés avant exécution (chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
-  - livraison : socle et client versionnés, bon lié à l'image (DA-03), SBOM ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
+  - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
   - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
   - studio : vue du bon (décision 15 du chantier 14), explication des droits, revue des nouveaux scénarios (briefs UX-A, UX-B, UX-C).
 - **Dépendances :** L3 pour les migrations.

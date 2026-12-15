@@ -3,7 +3,7 @@
 > **Statut :** créé le 15 décembre 2026. Il **indexe** les décisions ; il ne les recopie pas. La décision complète reste dans sa conception (`docs/conception-*.md`) ou dans `CLAUDE.md`.
 > **Règle (charte, section 9) :** une décision structurante cite les principes concernés, les options étudiées, ses conséquences et ses preuves. Un agent ne modifie pas un principe ; il ne prend pas seul une décision qui engage fortement l'avenir.
 
-> **Revue externe à examiner :** [recommandations de ChatGPT sur DA-01 à DA-14 et les décisions par délégation](revue-chatgpt-registre.md), 15 décembre 2026. Propositions à arbitrer par Ismaël ; les statuts ci-dessous restent inchangés.
+> **Revue externe à examiner :** [recommandations de ChatGPT sur DA-01 à DA-14 et les décisions par délégation](revue-chatgpt-registre.md), 15 décembre 2026. Propositions à arbitrer par Ismaël ; les statuts ci-dessous restent inchangés. Synthèse et arbitrages proposés par Claude Code : [arbitrage-revue-registre.md](arbitrage-revue-registre.md) (même date, à valider).
 
 ## 1. Statuts
 
@@ -57,11 +57,11 @@ Avant d'ajouter un concept, un opérateur, un type ou une propriété, la concep
 | Décision | Date | Source | Ce qu'Ismaël doit trancher |
 |---|---|---|---|
 | Édition directe, seize décisions | 9 déc. 2026 (réalisée le 14) | `docs/conception-edition-directe.md` | confirmer ; points douteux de la section 20 à éprouver au pilote |
-| Défaut `includeDescendants: false` | 9 déc. 2026 | `docs/conception-cloisonnement.md` | confirmé par délégation, à confronter à l'organigramme réel |
-| Antennes sous leur site (décision 3) | 9 déc. 2026 | `docs/conception-cloisonnement.md` | à confirmer sur l'organigramme réel du pilote |
+| Défaut `includeDescendants: false` | 9 déc. 2026 | `docs/conception-cloisonnement.md` | confirmé par délégation, à confronter à l'organigramme réel. *Correction proposée (revue du 15 déc.) : la clé `includeDescendants` (décision 8) est validée le 9 déc. ; seule sa valeur par défaut, écart de réalisation (remarque 6), reste à confirmer.* |
+| Antennes sous leur site (décision 3) | 9 déc. 2026 | `docs/conception-cloisonnement.md` | à confirmer sur l'organigramme réel du pilote. *Correction proposée : décision validée le 9 déc. avec les quatorze autres ; à classer en 3.1 avec sa réserve (organigramme réel).* |
 | Documents, historique, référence séquentielle, 21 décisions | 14 déc. 2026 (réalisées le 15) | `docs/conception-documents.md` | confirmer, en particulier la décision 15 (ressources non JSON, qui amende « métadonnées en JSON ») |
 | Décision 8 amendée (spécimen déposé par un `field` d'un écran `form`) | 15 déc. 2026 | `docs/conception-documents.md` | confirmer |
-| Reprise de données, 21 décisions | 14 déc. 2026, **validées avec amendements par Ismaël le 15 déc. 2026** | `docs/conception-reprise.md`, section 0 | tranché (voir 3.1) ; restent à valider les maquettes UX-R1 et UX-R2 |
+| Reprise de données, 21 décisions | 14 déc. 2026, **validées avec amendements par Ismaël le 15 déc. 2026** | `docs/conception-reprise.md`, section 0 | tranché (voir 3.1) ; restent à valider les maquettes UX-R1 et UX-R2. *Correction proposée : retirer cette ligne au profit du renvoi vers 3.1.* |
 
 ## 4. Décisions proposées par cette mission
 
