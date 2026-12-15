@@ -1,0 +1,23 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de fournitures",
+  "entity": "Demande",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["VALIDEE", "REFUSEE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
+    { "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "chef" },
+    { "id": "refuser", "label": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "roles": ["valideur"], "requires": ["motifRefus"] }
+  ],
+  "approvals": {
+    "chef": {
+      "label": "Validation du chef de structure",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "steps": [{ "name": "chef", "label": "Validation du chef", "approver": { "role": "valideur" } }]
+    }
+  }
+}

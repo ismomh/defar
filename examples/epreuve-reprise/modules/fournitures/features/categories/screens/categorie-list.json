@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "categorie-list",
+  "title": "Catégories de fournitures",
+  "template": "list",
+  "entity": "CategorieFourniture",
+  "content": [
+    { "heading": { "title": "Catégories de fournitures" } },
+    { "table": { "bind": ["code", "libelle"], "sort": ["code"], "search": ["libelle"] } }
+  ]
+}

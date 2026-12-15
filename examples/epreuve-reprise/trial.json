@@ -1,0 +1,68 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "chef"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, cheffe du service logistique",
+      "login": "A003",
+      "roles": [
+        "chef",
+        "agent"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général",
+      "login": "A004",
+      "roles": [
+        "chef",
+        "administrateur"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, opératrice de la reprise, au service logistique",
+      "login": "A005",
+      "roles": [
+        "operateur-reprise"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "magasin",
+          "code": "MAG",
+          "libelle": "Magasin central",
+          "parent": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "_ref": "agent-oumar",
+          "matricule": "M001",
+          "nomComplet": "Oumar Kane",
+          "email": "oumar.kane@exemple.org",
+          "structure": "MAG"
+        }
+      ]
+    }
+  ]
+}

@@ -23,9 +23,10 @@ import { lireRessources } from './ressources.js';
  *   ressources : Map chemin relatif → { octets, empreinte, type, format, taille } des fichiers non JSON du projet
  *   (src/ressources.js), contrôlés par le validateur (codes ressource-*).
  *
- * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, documents, notifications, data, features, fichiers, valide }
+ * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, documents, imports, notifications, data, features, fichiers, valide }
  *   settings : contenu de settings.json (paramètres applicatifs), de même (parametresPresents) ;
  *   documents : contenu de documents.json (documents d'un enregistrement), de même (documentsPresents) ;
+ *   imports : contenu de imports.json (reprises de données), de même (reprisesPresentes) ;
  *   notifications : contenu de notifications.json, de même (notificationsPresentes) ;
  *   data : Map nom → { document (null si invalide), fichier } pour chaque jeu de données de data/ ;
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
@@ -99,8 +100,9 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     fichiers.notifications = `${affiche}/notifications.json`;
     fichiers.settings = `${affiche}/settings.json`;
     fichiers.documents = `${affiche}/documents.json`;
+    fichiers.imports = `${affiche}/imports.json`;
     const charge = {
-      nom, origine, module: null, domain: null, roles: null, events: null, settings: null, documents: null, notifications: null, data: new Map(),
+      nom, origine, module: null, domain: null, roles: null, events: null, settings: null, documents: null, imports: null, notifications: null, data: new Map(),
       features: new Map(), fichiers, valide: false, dossier: null, affiche,
     };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
@@ -152,6 +154,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       charge.documents = documents.valide ? documents.document : null;
       charge.documentsPresents = true;
     }
+    // Reprises de données (docs/conception-reprise.md, section 5) : facultatif.
+    const cheminReprises = join(dossierModule, 'imports.json');
+    if (existsSync(cheminReprises)) {
+      const reprises = lire(cheminReprises, 'imports', fichiers.imports);
+      charge.imports = reprises.valide ? reprises.document : null;
+      charge.reprisesPresentes = true;
+    }
 
     const cheminNotifications = join(dossierModule, 'notifications.json');
     if (existsSync(cheminNotifications)) {
@@ -174,7 +183,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
     // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
     // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
-    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'documents.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'documents.json', 'imports.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
     const lireAnnexes = (rep, prefixe) => {
       let noms;
       try {

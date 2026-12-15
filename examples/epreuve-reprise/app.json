@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-reprise",
+  "label": "Demandes de fournitures",
+  "description": "Application d'épreuve de la reprise de données (projet fictif) : à la mise en service, l'opérateur de reprise fait entrer, depuis des exports CSV de l'ancien registre, les catégories de fournitures puis les demandes, avec leur état, leur numéro d'origine et leur demandeur. Les demandes en attente ouvrent leur circuit d'approbation au nom de l'opérateur, l'auteur d'origine étant déclaré. Ensuite, les agents demandent des fournitures et leur chef de structure les valide. Les demandes sont cloisonnées par la structure du demandeur.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Europe/Paris" },
+  "activations": { "organization": true, "import": true },
+  "modules": {
+    "local": ["fournitures"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.5" },
+      { "name": "business-lifecycle", "version": "^2.5" }
+    ]
+  },
+  "roles": {
+    "agent": { "label": "Agent", "description": "Demande des fournitures pour sa structure.", "includes": ["fournitures:demandeur"] },
+    "chef": { "label": "Chef de structure", "description": "Valide ou refuse les demandes de sa structure et de celles qui en dépendent.", "includes": ["fournitures:valideur"] },
+    "operateur-reprise": { "label": "Opérateur de reprise", "description": "Reprend, à la mise en service, les catégories et les demandes de l'ancien registre.", "includes": ["fournitures:repreneur"] },
+    "administrateur": { "label": "Administrateur", "description": "Tient les catégories et l'organigramme.", "includes": ["fournitures:administrateur", "rh-socle:administrateur"] }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
+  "menu": [
+    { "group": "Fournitures", "items": ["fournitures:demandes", "fournitures:categories"] },
+    { "group": "Administration", "items": ["rh-socle:agents", "rh-socle:structures"] }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Demande",
+  "kind": "sample",
+  "rows": [
+    {
+      "numero": "DF-2027-0001",
+      "objet": "Ramettes de papier",
+      "dateBesoin": "2027-01-20",
+      "demandeur": "A001",
+      "categorie": "BUREAU"
+    },
+    {
+      "numero": "DF-2027-0002",
+      "objet": "Clavier",
+      "dateBesoin": "2027-01-25",
+      "demandeur": "A003",
+      "categorie": "INFO"
+    },
+    {
+      "numero": "DF-2027-0003",
+      "objet": "Cartons d'archives",
+      "dateBesoin": "2027-01-28",
+      "demandeur": "M001",
+      "categorie": "BUREAU"
+    }
+  ]
+}

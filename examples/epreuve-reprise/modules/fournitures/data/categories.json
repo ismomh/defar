@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "CategorieFourniture",
+  "kind": "sample",
+  "rows": [
+    { "code": "BUREAU", "libelle": "Fournitures de bureau" },
+    { "code": "INFO", "libelle": "Informatique" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander",
+  "label": "Demander des fournitures",
+  "description": "Un agent saisit sa demande et la soumet ; le chef de sa structure la valide ou la refuse.",
+  "menu": [
+    { "id": "demandes", "label": "Demandes de fournitures", "icon": "file", "category": "Fournitures", "screen": "demande-list" }
+  ]
+}

@@ -26,6 +26,9 @@ export const ROUTES_GARDEES = {
   // Aucune : …/_documents/{nom} et /api/documents/verification/{code} ne sont servies que si le modèle déclare un
   // document, ce qu'une capacité désactivée interdit (docs/conception-documents.md, section 6) ; rien n'en reste.
   documents: [],
+  // Aucune : /api/imports… et la page « Reprise de données » ne sont servies que si le modèle déclare une reprise, ce
+  // qu'une capacité désactivée interdit (docs/conception-reprise.md, décision 19) ; le journal des lots reste en base.
+  import: [],
   // Aucune : une référence séquentielle est un attribut servi comme un texte, sans route propre
   // (docs/conception-documents.md, section 5) ; rien n'en reste.
   sequences: [],

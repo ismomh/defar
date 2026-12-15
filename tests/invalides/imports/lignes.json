@@ -1,0 +1,10 @@
+{
+  "imports": {
+    "demandes": {
+      "label": "Demandes", "entity": "Demande",
+      "source": { "format": "csv" },
+      "columns": { "Objet": { "member": "objet" } },
+      "lines": { "relation": "lignes" }
+    }
+  }
+}

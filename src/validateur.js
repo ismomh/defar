@@ -24,6 +24,7 @@ import { verifierOrganisation, verifierRolesReserves, verifierCloisonnement } fr
 import { verifierEssaiDuCloisonnement } from './validateur-essai-cloisonnement.js';
 import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressources.js';
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
+import { verifierReprises } from './validateur-reprises.js';
 import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
@@ -118,6 +119,7 @@ class Verification {
       this.verifierFonctionnalites(m);
       this.verifierRoles(m);
       verifierDocuments(this, m);
+      verifierReprises(this, m);
       verifierNumerotation(this, m);
       verifierParametres(this, m);
       this.verifierEcrans(m);
