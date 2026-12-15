@@ -325,6 +325,27 @@ export async function agir(action, element) {
       await envoyer({ element: { sorte: 'module', module }, operation: { op: 'deposerGabarit', module, depot: depot.depot, nom: depot.chemin.split('/').at(-1) } });
       return;
     }
+    if (action === 'deposer-fichier-import') {
+      // Dépôt d'un fichier d'import d'essai (docs/conception-reprise.md, section 13) : comme un gabarit, par
+      // POST /api/ressources, puis une saisie deposerFichierDImport le met en place sous imports/.
+      const module = element.dataset.module;
+      const entree = element.closest('[data-depot-import]')?.querySelector('input[type="file"]');
+      const fichier = entree?.files?.[0];
+      if (!fichier) throw new Error('choisissez d\'abord un fichier CSV ou xlsx');
+      const corps = new FormData();
+      corps.append('fichier', fichier);
+      corps.append('sorte', 'fichier-d-import');
+      corps.append('module', module);
+      const reponse = await fetch('/api/ressources', { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const depot = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) {
+        etat.message = { variant: 'error', titre: 'Fichier refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
+        dessiner();
+        return;
+      }
+      await envoyer({ element: { sorte: 'module', module }, operation: { op: 'deposerFichierDImport', module, depot: depot.depot, nom: depot.chemin.split('/').at(-1) } });
+      return;
+    }
     if (action === 'exemple') { exemple(); dessiner(); return; }
     if (action === 'accepter' || action === 'accepter-brouillon') {
       // Une version relue par le flux mais pas encore dessinée (redessin reporté sous une saisie) : rien n'est envoyé,

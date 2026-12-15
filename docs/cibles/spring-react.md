@@ -1007,6 +1007,22 @@ existe encore, ou dont le nouveau existait déjà, est écarté et le dit ; sans
 l'ancien nom, et c'est le cas d'essai `sansTraceLaMarqueResteEtUnRenommageAmbiguEstEcarte`. Une base dont les tables du système sont plus anciennes que la version 7
 n'a pas de documents figés : rien n'est écrit. Tests : `MigrationDesDocumentsTest`.
 
+### Reprises renommées
+
+Un lot de reprise déjà contrôlé ou appliqué garde dans `defar_reprise` et `defar_reprise_ligne` le nom de sa
+reprise (`reprise`, `module:nom`) et de son entité (`entite`), tables du système en version 9 ou plus. Un
+renommage tracé du genre `reprise` (`{ "genre": "reprise", "module": …, "ancien": …, "nouveau": … }`, recueilli
+dans les propositions depuis l'étape 5 de la reprise de données, ou passé par `--renommages`) l'emporte :
+`UPDATE "defar_reprise" SET "reprise" = '<nouveau>' WHERE "reprise" = '<ancien>'` et de même pour
+`defar_reprise_ligne` ; un renommage d'entité réécrit de même la colonne `entite` des deux tables. Ces
+instructions sont écrites telles quelles dans la section « Reprises de données » de la migration et comptées
+parmi les instructions automatiques (`Migration.reprisesRenommees`, composant `reprises` de
+`Correspondance`, `Renommages.Operation.surReprise`). Mêmes règles d'ambiguïté que les documents : un renommage
+dont l'ancien nom existe encore, ou dont le nouveau existait déjà, est écarté et le dit (« renommage tracé de la
+reprise … écarté ») ; sans trace, les lots restent sous l'ancien nom. L'historique des actes, en ajout seul, garde le nom d'alors. Une base dont les
+tables du système sont plus anciennes que la version 9 n'a pas de lots : rien n'est écrit. Tests :
+`MigrationDesReprisesTest`.
+
 ### Données de référence
 
 Les jeux de données du modèle (`seed`, listes de référence) sont installés en production **au démarrage**,

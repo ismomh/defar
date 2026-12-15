@@ -21,6 +21,7 @@ import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
+import { choisirFichierDeReprise } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
@@ -151,6 +152,9 @@ document.addEventListener('change', (ev) => {
   // Aperçu d'un document : scénario ou persona choisi (vue « Documents »).
   const choixDocument = ev.target.closest('wf-select[data-document-choix]');
   if (choixDocument) { choisirDansLApercu(choixDocument.dataset.documentChoix, ev.target.selectedIndex); return; }
+  // Fiche d'une reprise : un autre fichier d'import d'essai (inventaire et compte rendu suivent).
+  const fichierReprise = ev.target.closest('wf-select[data-reprise-fichier]');
+  if (fichierReprise) { choisirFichierDeReprise(fichierReprise.dataset.repriseFichier, ev.target.selectedIndex); charger({ garderMessage: true }); return; }
   const personaModele = ev.target.closest('wf-select[data-persona-modele]');
   if (personaModele) {
     const choisi = etat.modeleApercu?.personas?.[ev.target.selectedIndex];

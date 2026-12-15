@@ -189,10 +189,13 @@ function droits(d) {
     : `<strong>${echapper(l.portee.apres ?? 'aucune')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.portee.avant ?? 'aucune')}</span>`);
   const parametres = (l) => (!l.parametres?.marque ? echapper(l.parametres?.apres ?? l.parametres?.avant ?? '—')
     : `<strong>${echapper(l.parametres.apres ?? 'aucun')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.parametres.avant ?? 'aucun')}</span>`);
-  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
+  const reprises = (l) => (!l.reprises?.marque ? echapper(l.reprises?.apres ?? l.reprises?.avant ?? '—')
+    : `<strong>${echapper(l.reprises.apres ?? 'aucune')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.reprises.avant ?? 'aucune')}</span>`);
+  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
     `${roleLigne(l, true)}${m.avecPortee ? reserve(l) : ''}`,
     ...(m.avecPortee ? [portee(l)] : []),
     ...(m.avecParametres ? [parametres(l)] : []),
+    ...(m.avecReprises ? [reprises(l)] : []),
     ...l.cases.map((c) => (c.marque ? `<strong>${c.apres ? 'Oui' : 'Non'}</strong> ${pastille(c.marque === 'accorde' ? 'success' : 'error', c.marque === 'accorde' ? 'accordé' : 'retiré')}` : c.apres ? 'Oui' : '—')),
   ]))}` : '';
   const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)], e.lignes.map((l) => [

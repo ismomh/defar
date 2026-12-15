@@ -618,6 +618,16 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-depot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); margin: var(--atelier-space-3) 0; }
 .studio-depot-libelle { font: var(--atelier-body-strong); flex: 1 0 100%; }
 .studio-depot input[type="file"] { font: var(--atelier-body); color: var(--atelier-ink); max-width: 100%; }
+/* Fiche d'une reprise (docs/conception-reprise.md, section 13) : inventaire, table des valeurs, compte rendu. */
+.studio-feuille + .studio-feuille { margin-top: var(--atelier-space-3); }
+.studio-feuille h4 { margin: 0 0 4px; }
+.studio-distinctes { display: block; overflow-wrap: anywhere; }
+.studio-table-valeurs { width: 100%; border-collapse: collapse; margin: var(--atelier-space-2) 0; font: var(--atelier-caption); }
+.studio-table-valeurs caption { text-align: left; margin-bottom: 4px; }
+.studio-table-valeurs th, .studio-table-valeurs td { padding: 4px 6px; border-bottom: 1px solid var(--atelier-hairline); text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.studio-table-valeurs wf-select { min-width: 0; width: 100%; margin: 0; }
+.studio-comptes-reprise { display: grid; grid-template-columns: auto auto; gap: 2px var(--atelier-space-3); margin: var(--atelier-space-3) 0; font: var(--atelier-caption); }
+.studio-comptes-reprise dd { margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 1280px) {
   .studio-document-trois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .studio-document-trois > [data-colonne-apercu] { grid-column: 1 / -1; }

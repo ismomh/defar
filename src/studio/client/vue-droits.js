@@ -16,7 +16,7 @@ import {
   listeLiens, modulesIndex,
 } from './modele.js';
 import { surfacesDroits, surfacesRole, surfacesRoleApplicatif, surfacesRolesApplicatifs } from './surfaces-droits.js';
-import { badgeReserve, caseParametres, casePortee, COLONNES_DROITS } from './vues-metier.js';
+import { badgeReserve, caseParametres, casePortee, caseReprises, COLONNES_DROITS } from './vues-metier.js';
 
 const applicatifs = () => etat.index?.rolesApplicatifs ?? [];
 
@@ -139,10 +139,10 @@ function carteDroits(d) {
   const s = surfacesDroits(d);
   // Portée : une liste par rôle quand le cloisonnement est activé (sinon, la phrase de la portée écrite).
   const avecPortee = m.avecPortee || Boolean(s?.casePortee);
-  const colonnes = ['Rôle', ...(avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => c.label), ''];
+  const colonnes = ['Rôle', ...(avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...m.colonnes.map((c) => c.label), ''];
   const portee = (l) => (s?.casePortee ? s.casePortee(l) : casePortee(l));
   const cases = (l) => l.cases.map((c, i) => (s ? s.caseFonctionnalite(l, c, i) : (c.apres ? 'Oui' : '—'))).join(' | ');
-  const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${avecPortee ? `${l.reserve ? badgeReserve(l) : ''} | ${portee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''} | ${cases(l)} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
+  const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${avecPortee ? `${l.reserve ? badgeReserve(l) : ''} | ${portee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''} | ${cases(l)} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
   const entites = d.entites.map((e) => `<div class="studio-droits-entite" data-modele-droits-entite="${echapper(`${d.module}:${e.entite}`)}">
   <div class="studio-detail-modele-tete"><wf-heading level="3" title="${echapper(`Accès à ${e.label}`)}" subtitle="${echapper(`${d.module}:${e.entite} · par rôle`)}"></wf-heading>${boutonProposer({ sorte: 'droits', module: d.module, nom: e.entite, libelle: `Droits sur ${e.label}` })}</div>
   <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t), ...(s ? [''] : [])].join('|'))}">

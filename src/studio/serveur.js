@@ -49,6 +49,7 @@ import { ErreurDepot, deposer } from '../depots.js';
 import { SORTES_DE_RESSOURCES, tailleLisible } from '../ressources.js';
 import { champsDifferents, empreintesDuDocument, lecteurDEspace, rendreALaFinDuScenario } from '../approbation.js';
 import { choixDeLApercu } from './fiche-document.js';
+import { controleALaReference, fichierChoisi, fichiersDImportDuModule } from './fiche-reprise.js';
 
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -206,7 +207,7 @@ async function analyser(espace) {
     // activée ou si un rôle porte for ou scope ; « Paramètres » se compte dans l'index (un paramètre au moins).
     // « Documents » (docs/conception-documents.md, étape 7) : présente si la capacité documents est activée ou si le
     // modèle déclare un document (compté dans l'index).
-    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}), ...(capaciteActive(app, 'documents') ? { documents: true } : {}) },
+    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}), ...(capaciteActive(app, 'documents') ? { documents: true } : {}), ...(capaciteActive(app, 'import') ? { reprises: true } : {}) },
     operationsTypes,
     compteurs: compteursParModule(elements),
     anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
@@ -829,6 +830,31 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * GET /api/reprises/controle?module=&nom=[&fichier=] : compte rendu du contrôle à blanc d'un fichier d'import
+   * d'essai par la référence, sur l'état courant (le brouillon s'il est ouvert), comme l'aperçu : par l'empreinte de
+   * l'espace, ressources comprises (docs/conception-reprise.md, section 13, « Studio »). Rend { fichier, controle }.
+   */
+  async function controleDeLaReprise(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const module = q.get('module') ?? '';
+    const nom = q.get('nom') ?? '';
+    if ([module, nom].some((v) => !/^[A-Za-z0-9_-]{1,120}$/.test(v))) throw new ErreurHttp(400, 'reprise attendue : module et nom');
+    const espace = session.actualiser();
+    const def = espace.fichiers.get(`modules/${module}/imports.json`)?.imports?.[nom];
+    if (!def) throw new ErreurHttp(404, `la reprise « ${nom} » n'existe pas dans le module « ${module} »`);
+    const fichiers = fichiersDImportDuModule(espace, module, nom);
+    const demande = q.get('fichier') || null;
+    if (demande && !fichiers.some((f) => f.nom === demande)) throw new ErreurHttp(404, `le fichier d'import d'essai « ${demande} » n'est pas déposé dans le module « ${module} »`);
+    const fichier = fichierChoisi(fichiers, def, demande);
+    if (!fichier) return { fichier: null, controle: { ok: false, raison: 'aucun fichier d\'import d\'essai n\'est déposé dans le module : déposez-en un pour voir ce que la reprise en ferait' } };
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { fichier, controle: { ok: false, raison: `le modèle a ${contexte.erreurs} erreur${contexte.erreurs > 1 ? 's' : ''} : il ne peut pas être exécuté` } };
+    if (!contexte.implementations) return { fichier, controle: { ok: false, raison: 'le jeu d\'essai (trial.json) ne déclare aucun persona' } };
+    const empreinte = espace.ressources.get(`modules/${module}/imports/${fichier}`).empreinte;
+    return { fichier, controle: await controleALaReference(contexte, { module, nom, fichier, empreinte }) };
+  }
+
+  /**
    * GET /api/apercu/historique?entite=<module:Entité>&persona=[&scenario=&enregistrement=][&proposition=<id>&indices=…]
    * Panneau d'historique de l'aperçu « Ce que verra l'utilisateur » (docs/conception-documents.md, section 11 et
    * étape 9 ; src/studio/apercu-historique.js) : le journal d'un enregistrement de l'entité à la fin d'un scénario
@@ -1117,6 +1143,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
+    if (methode === 'GET' && chemin === '/api/reprises/controle') return controleDeLaReprise(req);
     if (methode === 'POST' && chemin === '/api/documents/approuver') return approuverRendu(await lireCorps(req));
     // ---- Conversation avec l'assistant (moteur d'IA)
     if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, modes: MODES.map((mode) => ({ mode, libelle: LIBELLES_MODES[mode], aide: AIDES_MODES[mode] })), ...(await conversations.disponibilite()) };

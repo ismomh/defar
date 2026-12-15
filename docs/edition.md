@@ -284,7 +284,7 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `etape` | `<circuit>.<nom>` d'une étape nommée, rattachée à l'entité de référence (source `step` d'un champ de document). **Index seulement** : les étapes, comme les circuits, ne se renomment pas encore |
 | `document`, `cle-document` | Document du module, ou `module:nom` (clé de `documents.json`, rubrique `documents` d'un rôle, action `produce` d'un workflow, constat `document` d'un scénario, clé de `signoffs.json`) ; renommé par `renommer` (sorte `document`, étape 7 du chantier des documents) |
 | `membre-qualifie` | `Entité.membre` du module du fichier (`specimens` d'un document) : suit le renommage de l'entité et du membre |
-| `reprise`, `cle-reprise` | Reprise de données du module, ou `module:nom` (rubrique `imports` d'un rôle, étape `import` d'un scénario ; clé de `imports.json`). Le renommage les suit dès qu'une cible les nomme ; aucune opération typée ne renomme encore une reprise (outillage de la reprise, étape 5 de [`conception-reprise.md`](conception-reprise.md)). « Où est utilisé » d'une reprise liste ses rôles et ses scénarios |
+| `reprise`, `cle-reprise` | Reprise de données du module, ou `module:nom` (rubrique `imports` d'un rôle, étape `import` d'un scénario ; clé de `imports.json`). Renommés par `renommer` (sorte `reprise`, étape 5 de [`conception-reprise.md`](conception-reprise.md)). « Où est utilisé » d'une reprise liste ses rôles et ses scénarios |
 
 - **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document), `^cle` (clé sœur du nœud trouvé) ou `~composant` (écrans : entité du composant qui porte l'attribut, c'est-à-dire son `entity`, la cible de sa `relation`, sinon l'entité de l'écran).
 - **Module visé** (option `module`) : pour un chemin d'élément, `^cle` ou `@/pointeur/{x}` (`uses` d'une dépendance : `@/dependsOn/{d}/module`).
@@ -416,6 +416,61 @@ appliquerOperations(espace, [
   - « Modification de l'attribut « Numéro de sortie » de « Demande de sortie » : format de la référence séquentielle : « DS-{year}-{n:4} » → « DS-{year}{month}-{n:3} » (les numéros déjà attribués restent tels quels). » ;
   - « La transition « Soumettre » déclenche désormais l'attribution d'un numéro à « Numéro de sortie » (s'il est vide). », « … ne déclenche plus … ».
 - **Vérification** (`tests/edition-numerotation.test.js`, 10 tests) : chaque opération, son résumé et ses refus, l'aller-retour qui rend les fichiers d'origine, la garde d'activation et le lien à `activerCapacite`.
+
+## Reprises de données
+
+Dix-neuf opérations typées de l'étape 5 de la reprise de données ([`conception-reprise.md`](conception-reprise.md), section 13 ; forme source : [`metamodele.md`](metamodele.md), « Reprise de données ») :
+
+```js
+appliquerOperations(espace, [
+  { op: 'activerCapacite', capacite: 'import' },
+  { op: 'deposerFichierDImport', module: 'fournitures', depot: '<empreinte rendue par le dépôt>', nom: 'demandes.xlsx' },
+  { op: 'ajouterReprise', module: 'fournitures', reprise: 'demandes', label: 'Demandes de l\'ancien registre', entite: 'Demande',
+    source: { format: 'xlsx', sheet: 'Demandes' }, colonne: 'N° registre', membre: 'numeroAncien' },
+  { op: 'lierColonne', module: 'fournitures', reprise: 'demandes', colonne: 'Date de besoin', membre: 'dateBesoin', formats: { dateFormat: 'DD/MM/YYYY' } },
+  { op: 'definirCorrespondanceDeValeurs', module: 'fournitures', reprise: 'demandes', colonne: 'Statut', valeurs: { 'Validée': 'VALIDEE' } },
+  { op: 'autoriserReprise', module: 'fournitures', role: 'repreneur', reprise: 'demandes' },
+]);
+```
+
+Toutes prennent `module` (module local) et, sauf `deposerFichierDImport`, `reprise` (clé de `imports.json`). Refus communs : `reprise-inconnue` ; `capacite-non-activee` sans `import` pour toute opération qui écrit (la ligne d'activation se place d'abord dans la même proposition) ; `colonne-inconnue` pour une colonne que la reprise ne lit pas ; `membre-inconnu` et `membre-non-reprenable` (attribut calculé, fichier ou image, composition) pour un membre de l'entité visée ; `entite-inconnue` et `entite-en-lecture` (entité d'une dépendance non exportée, ou exportée en lecture seule) ; `parametres-invalides` pour une forme hors de la liste fermée (source, formats, nom).
+
+| Opération | Paramètres | Refus propres |
+|---|---|---|
+| `ajouterReprise` | `reprise` (minuscules, chiffres, tirets), `label`, `description`, `entite` (du module, ou `module:Entité` exportée en `write`), `source` (`{ format: "csv", encoding, separator, headerRow }` ou `{ format: "xlsx", sheet, headerRow }`, déclarée, jamais devinée), `colonne` et `membre` (la première colonne lue, souvent l'identité) | `reprise-existante`. La première colonne est exigée : une reprise sans colonne n'est pas valide |
+| `modifierReprise` | `changements` : `label`, `description`, `source`, `match` (membres de l'identité), `onExisting` (`reject`, `update`) ; `null` retire `description`, `match` ou `onExisting` | `lignes-sur-csv` (une source CSV pour une reprise qui lit des lignes de composition) ; `parametres-invalides` (`match` sans membre ou en double, retiré alors qu'une composition s'appuie sur l'identité sans clé métier) |
+| `supprimerReprise` | — | `reprise-utilisee` (scénario, besoin) ; emporte la rubrique `imports` des rôles. Confirmée avec « Utilisé par » dans le studio |
+| `lierColonne` | `colonne` (en-tête tel que l'inventaire le lit), `membre`, `formats` (`dateFormat`, `decimal`, `thousands`, `true`, `false`, `split`) | `membre-deja-repris` (par une autre colonne, ou par une valeur fixe). Une colonne déjà liée change de membre |
+| `delierColonne` | `colonne` | `derniere-colonne` ; `colonne-citee` (son membre est l'identité, l'auteur des circuits, la colonne parent des lignes, un état admis ou une exemption) |
+| `definirCorrespondanceDeValeurs` | `colonne`, `valeurs` (texte du fichier → code ; `null` retire la table) | `membre-incompatible` (ni énumération ni état) ; `code-inconnu`. Déclarée, la table fait seule foi |
+| `fixerValeur` | `membre`, `valeur` (code, état, booléen, nombre, texte, clé de la cible d'une relation) | `membre-deja-repris` (par une colonne) ; `valeur-invalide`, `code-inconnu` (lus comme le moteur lit une cellule) |
+| `retirerValeurFixe` | `membre` | `valeur-fixe-inconnue` ; `valeur-fixe-citee` (identité, auteur des circuits, état admis, exemption) |
+| `admettreEtat` | `membre` (d'état, repris), `etat` | `membre-incompatible`, `membre-non-repris`, `etat-inconnu`, `deja-admis` ; `etat-d-attente` (état de départ d'une transition à approbation, sans circuits ouverts) |
+| `retirerEtat` | `membre`, `etat` | `etat-non-admis` ; `dernier-etat` (le membre reste repris : déliez-le d'abord) |
+| `ouvrirCircuitsALaReprise` | `auteur` (relation obligatoire et reprise vers l'entité des utilisateurs) | `auteur-invalide`, `membre-non-repris`, `deja-ouvert`. Un autre auteur remplace le premier |
+| `nePasOuvrirCircuitsALaReprise` | — | `circuits-non-ouverts` ; `etat-d-attente` (un état d'attente est encore admis) |
+| `exempterDeControle` | `membre` (porte `notInPast`, repris) ou `regle` (règle `validation` de l'entité), l'un ou l'autre | `exemption-sur-dependance` (entité d'une dépendance : tous ses contrôles s'appliquent) ; `exemption-sans-objet`, `membre-non-repris`, `deja-exempte`. Chaque exemption est dite en réserve au bon de livraison |
+| `leverExemption` | `membre` ou `regle` | `exemption-inconnue` |
+| `lierLignesDeComposition` | `relation` (composition), `feuille`, `parent` (colonne de la première feuille qui porte l'identité du parent), `colonnes` (en-tête → membre de la ligne), `ligneDEntete` | `lignes-sur-csv` ; `membre-incompatible` (pas une composition) ; `colonne-inconnue` (parent) ; `membre-non-reprenable` (la relation vers le parent) ; `membre-deja-repris` (deux colonnes pour un membre). Un second appel remplace la déclaration |
+| `delierLignesDeComposition` | — | `lignes-non-liees` |
+| `autoriserReprise` | `role`, `reprise` | `role-inconnu` ; `role-restreint` (rôle avec `for`, de portée autre que `all`, ou avec un filtre sur l'entité) ; `deja-autorise` |
+| `retirerAutorisationDeReprise` | `role`, `reprise` | `role-inconnu`, `autorisation-inconnue` |
+| `deposerFichierDImport` | `depot`, `nom` (fichier sous `imports/`) | refus du dépôt, même code (`depot-introuvable`, `depot-refuse`, `emplacement-non-admis`) ; réservée à l'analyste (`reserve-a-l-analyste` pour l'assistant). Le retrait passe par `retirerRessource` |
+
+- **Activation.** Les liens de capacité de l'assistant (`src/assistant/liens-capacites.js`) rattachent à la ligne `activerCapacite` de `import` les opérations qui échouent sans elle. Les retraits (`supprimerReprise`, `delierColonne`, `retirerValeurFixe`, `retirerEtat`, `nePasOuvrirCircuitsALaReprise`, `leverExemption`, `delierLignesDeComposition`, `retirerAutorisationDeReprise`) passent sans la capacité, ne sont pas liés, et figurent parmi les suppressions de l'assistant (`SUPPRESSIONS`).
+- **Choix offerts** : `choixDeLaReprise(espace, module, reprise)` rend l'entité visée et ses membres reprenables (type, codes d'une énumération ou d'un état ; un membre non reprenable avec sa raison), les états de chaque cycle de vie et ceux d'attente, les compositions, les règles `validation` et les formats de date. Le studio en tire ses listes ; l'assistant le lit dans la fiche (`choix`).
+- **Renommage** (`renommer`, genre `reprise`, admis par le schéma d'outil de l'assistant, `verifierEntree` et la saisie) : clé de `imports.json`, rubrique `imports` des rôles, étape `import` des scénarios, `realizedBy` du besoin. Résumé : « Renommage de la reprise « Demandes de l'ancien registre » (demandes) en « demandes-anciennes » (5 références mises à jour). », bloc `reprises`. Le renommage entre dans la trace des migrations (`src/fabrication/renommages.js`, genre `reprise`) : `spring-react` réécrit le nom de la reprise des lots déjà contrôlés ou appliqués et de leurs lignes (`defar_reprise`, `defar_reprise_ligne`), comme le nom de leur entité quand elle est renommée ; l'historique des actes, en ajout seul, garde le nom d'alors ([`cibles/spring-react.md`](cibles/spring-react.md)).
+- **Comparaison** (`COMPARATEURS.imports` de `src/comparaison.js`, phrases partagées avec la fiche du studio dans `src/phrases-reprise.js`) : une reprise par son libellé, ses colonnes par leur en-tête et le libellé du membre, ses codes par leur libellé. Phrases produites (vérifiées mot pour mot par `tests/edition-reprise.test.js`) :
+  - « Ajout de la reprise « Autres catégories » vers « Catégorie de fourniture » (CSV en utf-8, séparateur « virgule »), 2 colonnes liées. » ;
+  - « Reprise « Demandes reprises » : source classeur xlsx, feuille « Demandes » → classeur xlsx, feuille « Demandes », en-tête ligne 2. » ;
+  - « Reprise « … » : colonne « Motif du refus » déliée (elle remplissait « Motif du refus »). », « … : « Urgent » vaut toujours « faux ». », « … : « Origine » n'a plus de valeur fixe. » ;
+  - « Reprise « … » : états admis pour « Statut » : « Validée », « Refusée », « Soumise », « Livrée ». », « … : aucun circuit ne s'ouvre à la reprise. », « … : plus de lignes de composition. » ;
+  - « Le rôle « Reprise des données » ne peut plus lancer la reprise « Autres catégories ». » ;
+  - aux ressources : « Dépôt du fichier d'import d'essai « categories-2.csv » du module « fournitures » (CSV, 4 lignes, 123 o). » ; un fichier remplacé se dit par son inventaire (`comparerInventaires` de `src/tableur/inventaire.js`) : colonnes ajoutées ou retirées, nombre de lignes, feuilles.
+
+  Reprises et rubriques `imports` des rôles sont rangées dans le bloc `reprises`.
+- **Inventaire d'un fichier d'import d'essai** (`inventaireDuFichier` de `src/tableur/inventaire.js`, par feuille : en-tête, type deviné, cellules vides, vingt valeurs distinctes au plus) : lu avec la source de la reprise qui joue le fichier quand il y en a une, sinon avec l'encodage et le séparateur devinés **pour l'affichage seul** (`devine: true`) ; la reprise, elle, ne devine jamais rien. Servi par `projet_fichiers` (sans octets) et par la fiche du studio.
+- **Vérification** (`tests/edition-reprise.test.js`, 45 tests) : chaque opération, son résumé et ses refus, la garde d'activation et les liens de capacité, le dépôt réservé à l'analyste et masqué à l'assistant quand seuls des scénarios tenus à l'écart le jouent, le renommage par `verifierEntree`, `proposer` (résumé, sans anomalie) et la trace des migrations, les phrases.
 
 ## Comparaison et résumés
 

@@ -1066,6 +1066,47 @@ function cibleDeLaComposition(visee, rel) {
   return { nom, entite: e, moduleEntite: mod, locale: visee.locale, lire: visee.lire };
 }
 
+/**
+ * Choix des surfaces de saisie d'une reprise (fiche du studio, src/studio/fiche-reprise.js), sans refus : l'entité
+ * visée vue du module, ses membres avec leur nature pour la reprise (ou la raison qui les écarte), ses membres d'état
+ * (codes et états d'attente), ses compositions et ses règles validation. Rend null si l'entité ne se lit pas.
+ */
+export function choixDeLaReprise(espace, module, ref) {
+  let visee;
+  try { visee = entiteDeReprise(espace, module, ref); } catch (e) { if (e instanceof ErreurEdition) return null; throw e; }
+  const etats = etatsDeLEntite(visee);
+  const membres = [];
+  for (const [nom, d] of [...Object.entries(visee.entite.attributes ?? {}), ...Object.entries(visee.entite.relations ?? {})]) {
+    const label = typeof d?.label === 'string' ? d.label : null;
+    try {
+      const t = membreReprenable(visee, nom, etats);
+      membres.push({ nom, label, type: t.type, ...(t.codes ? { codes: t.codes } : {}) });
+    } catch (e) {
+      if (!(e instanceof ErreurEdition)) throw e;
+      membres.push({ nom, label, reprenable: false, raison: e.message });
+    }
+  }
+  const compositions = Object.entries(visee.entite.relations ?? {}).filter(([, r]) => r?.composition).map(([nom, r]) => {
+    let membresDesLignes = [];
+    try {
+      const cible = cibleDeLaComposition(visee, r);
+      const etatsCible = etatsDeLEntite(cible);
+      membresDesLignes = [...Object.keys(cible.entite.attributes ?? {}), ...Object.keys(cible.entite.relations ?? {})].flatMap((m) => {
+        try { const t = membreReprenable(cible, m, etatsCible); return [{ nom: m, type: t.type }]; } catch (e) { if (e instanceof ErreurEdition) return []; throw e; }
+      });
+    } catch (e) { if (!(e instanceof ErreurEdition)) throw e; }
+    return { nom, cible: r.target, membres: membresDesLignes };
+  });
+  return {
+    entite: { nom: visee.nom, module: visee.moduleEntite, locale: visee.locale },
+    membres,
+    etats: [...etats].map(([m, d]) => ({ membre: m, codes: [...d.codes], attente: [...d.attente] })),
+    compositions,
+    regles: visee.locale ? reglesDeValidation(espace, module, visee.nom) : [],
+    formats: [...FORMATS_DE_COLONNE],
+  };
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);

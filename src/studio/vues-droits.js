@@ -108,6 +108,9 @@ function matrice(avant, apres, module, La, Lb) {
   // un rôle du module, avant ou après, en a.
   const reglages = (x) => Object.keys(x?.settings && typeof x.settings === 'object' ? x.settings : {});
   const avecParametres = [...Object.values(ra), ...Object.values(rb)].some((x) => reglages(x).length);
+  // Reprises de données : la colonne « Reprises » dit celles que chaque rôle peut lancer, à côté du droit write d'un
+  // rôle du module de l'entité, seulement quand un rôle du module, avant ou après, porte la rubrique imports.
+  const avecReprises = [...Object.values(ra), ...Object.values(rb)].some((x) => Array.isArray(x?.imports) && x.imports.length);
   const [lireA, lireB] = avecPortee ? [lecteurAvecCatalogue(avant), lecteurAvecCatalogue(apres)] : [];
   // Libellés des structures du jeu d'essai : « réservé à « Site Nord » » plutôt que la clé (la clé reste en info-bulle).
   const [structA, structB] = avecPortee ? [libellesDesStructures(avant), libellesDesStructures(apres)] : [];
@@ -133,9 +136,36 @@ function matrice(avant, apres, module, La, Lb) {
       const texte = (x, Lx) => (x ? reglages(x).map((p) => Lx.parametre(module, p)).join(', ') || null : null);
       ligne.parametres = { avant: texte(a, La), apres: texte(b, Lb), marque: a === undefined || b === undefined || egal(reglages(a).sort(), reglages(b).sort()) ? null : 'modification' };
     }
+    if (avecReprises) {
+      const x = a ? texteReprises(avant, module, a) : null;
+      const y = b ? texteReprises(apres, module, b) : null;
+      ligne.reprises = { avant: x, apres: y, marque: a === undefined || b === undefined || egal([...(a.imports ?? [])].sort(), [...(b.imports ?? [])].sort()) ? null : 'modification' };
+    }
     return ligne;
   });
-  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}) };
+  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}), ...(avecReprises ? { avecReprises } : {}) };
+}
+
+/**
+ * Reprises qu'un rôle peut lancer (rubrique imports de roles.json, docs/conception-reprise.md, étape 5), chacune avec
+ * les rôles du module de son entité qui l'écrivent (droit write et création) : il en faut un aussi dans la session de
+ * qui lance la reprise. Texte de la colonne « Reprises », ou null.
+ */
+function texteReprises(espace, module, role) {
+  const noms = Array.isArray(role?.imports) ? role.imports : [];
+  if (!noms.length) return null;
+  const lire = lecteurAvecCatalogue(espace);
+  const L = libelles(lire);
+  const imports = lire(`modules/${module}/imports.json`)?.imports ?? {};
+  return noms.map((n) => {
+    const r = imports[n];
+    const ref = typeof r?.entity === 'string' ? r.entity : null;
+    if (!ref) return `« ${r?.label ?? n} »`;
+    const [m, e] = ref.includes(':') ? ref.split(':') : [module, ref];
+    const ecrivains = Object.entries(lire(`modules/${m}/roles.json`)?.roles ?? {})
+      .filter(([, x]) => { const d = normaliser(x?.entities?.[e]); return d.access === 'write' && d.create !== false && x.for === undefined; }).map(([nom, x]) => x?.label ?? L.role(m, nom));
+    return `« ${r.label ?? n} » (${ecrivains.length ? `écriture de « ${L.entite(m, e)} » : ${ecrivains.join(', ')}` : `aucun rôle n'écrit « ${L.entite(m, e)} »`})`;
+  }).join(' ; ');
 }
 
 /** Lignes rôle × entité, avant et après, pour une entité dont les droits changent. */
@@ -198,7 +228,7 @@ export function vuesDroits(avant, apres, { tout = false, filtre = null } = {}) {
       .filter((e) => tout || union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
-    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque || l.parametres?.marque);
+    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque || l.parametres?.marque || l.reprises?.marque);
     if (!tout && !matriceChange && !entites.length) continue;
     resultats.push({
       module,

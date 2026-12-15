@@ -8,7 +8,8 @@ import { ElementInconnu } from '../studio/modele.js';
 import { elementDeLAdresse } from '../studio/adresses.js';
 import { indexDesUtilisations } from '../utilisations.js';
 import { empreinteEspace } from './propositions.js';
-import { idsTenusAEcart } from './scenarios.js';
+import { idsTenusAEcart, ressourcesMasquees } from './scenarios.js';
+import { fichierChoisi } from '../studio/fiche-reprise.js';
 
 /** Sortes dont la fiche dit ses expressions en phrase, sur le modèle résolu (comme le studio). */
 const AVEC_MODELE = new Set(['cycle', 'transition', 'regle']);
@@ -51,7 +52,27 @@ export function lecteurDElements() {
       modele = await modeleResolu(espace, espace.catalogue);
     }
     try {
-      const { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });
+      let { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });
+      // Fichiers d'import d'essai que seuls des scénarios tenus à l'écart jouent : ni listés, ni inventoriés (comme
+      // projet_fichiers ; docs/conception-reprise.md, section 13). Une fiche de reprise qui en montrait un est refaite
+      // sur le premier fichier visible.
+      if (fiche.sorte === 'reprise' || fiche.fichiersDImport) {
+        const masquees = ressourcesMasquees(espace);
+        const visible = (f) => !masquees.has(f.chemin);
+        if (fiche.fichiersDImport) fiche.fichiersDImport = fiche.fichiersDImport.filter(visible);
+        if (fiche.sorte === 'reprise') {
+          const visibles = fiche.fichiers.filter(visible);
+          if (fiche.fichier && !visibles.some((f) => f.nom === fiche.fichier)) {
+            const autre = fichierChoisi(visibles, fiche.definition);
+            ({ html, ...fiche } = ficheElement(espace, { ...element, fichier: autre ?? undefined }, { index: indexDe(espace), modele }));
+            if (!autre) {
+              const { feuilleAbsente: _f, ...reste } = fiche;
+              fiche = { ...reste, fichier: null, inventaire: null, sansCorrespondance: [], correspondance: reste.correspondance.map(({ absenteDuFichier: _a, ...c }) => c) };
+            }
+          }
+          fiche.fichiers = visibles;
+        }
+      }
       // Une approbation faite sur un scénario tenu à l'écart ne dit pas son nom (comme projet_lire de signoffs.json).
       if (fiche.approbation?.scenario && idsTenusAEcart(espace).has(fiche.approbation.scenario)) {
         fiche.approbation = { ...fiche.approbation, scenario: '(tenu à l\'écart)', enregistrement: null };
