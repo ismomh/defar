@@ -284,10 +284,40 @@ function resoudreApprobateurs(moteur, approbateur, vue) {
   return [...new Set([].concat(designes ?? []).map((v) => moteur.loginDe(v)).filter(Boolean))].sort();
 }
 
+/**
+ * Personnes écartées des approbateurs d'un circuit (séparation des tâches) : l'auteur de la demande (openedBy) et,
+ * pour un circuit ouvert par une reprise de données, l'auteur d'origine déclaré par le fichier (declaredAuthor ;
+ * docs/conception-reprise.md, section 0.2, décision 6). Aucune avec allowSelfApproval.
+ */
+const ecarte = (circuit, a, login) => !circuit.allowSelfApproval && Boolean(login) && (login === a.openedBy || login === a.declaredAuthor);
+
 /** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf allowSelfApproval). */
 function approbateursDe(moteur, circuit, etape, a, vue) {
-  const designes = resoudreApprobateurs(moteur, etape.approver, vue);
-  return circuit.allowSelfApproval || !a.openedBy ? designes : designes.filter((login) => login !== a.openedBy);
+  return resoudreApprobateurs(moteur, etape.approver, vue).filter((login) => !ecarte(circuit, a, login));
+}
+
+/**
+ * Reprise de données (docs/conception-reprise.md, section 0.2, décision 6) : les circuits que l'ouverture d'une
+ * reprise ouvrirait sur l'enregistrement enr peuvent-ils s'ouvrir sans passage automatique ? Rend null, ou le code du
+ * refus de la ligne : circuit-franchi (une étape ouverte d'emblée se passerait, sa condition when étant fausse) ou
+ * circuit-sans-approbateur (une étape ouverte d'emblée n'aurait aucun approbateur, quel que soit onNoApprover).
+ * Étapes ouvertes d'emblée : la première d'un circuit séquentiel, toutes d'un circuit parallèle.
+ */
+export function previsionDesCircuits(moteur, ref, enr, { openedBy = null, declaredAuthor = null } = {}) {
+  const vue = moteur.vue(ref, enr);
+  for (const w of moteur.workflowsDe.get(ref) ?? []) {
+    for (const t of w.transitions) {
+      if (!t.approval || !t.from.includes(enr[w.stateField])) continue;
+      const circuit = w.approvals[t.approval];
+      const a = { openedBy, declaredAuthor };
+      const ouvertes = circuit.mode === 'parallel' ? circuit.steps : circuit.steps.slice(0, 1);
+      for (const def of ouvertes) {
+        if (def.when !== undefined && !estVrai(moteur.evaluer(def.when, vue))) return 'circuit-franchi';
+        if (!approbateursDe(moteur, circuit, def, a, vue).length) return 'circuit-sans-approbateur';
+      }
+    }
+  }
+  return null;
 }
 
 function demander(moteur, a, etape, enr, logins, modele = 'approval-requested') {
@@ -309,7 +339,7 @@ function demander(moteur, a, etape, enr, logins, modele = 'approval-requested') 
  * session : l'utilisateur dont l'action a fait entrer l'enregistrement dans cet état (l'auteur de la
  * demande, écarté des approbateurs) ; le système ou un chargement de données n'écartent personne.
  */
-export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, profondeur = 0, auteur = undefined } = {}) {
+export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, profondeur = 0, auteur = undefined, reprise = null } = {}) {
   for (const w of moteur.workflowsDe.get(ref) ?? []) {
     for (const t of w.transitions) {
       const enr = moteur.magasin.lire(ref, id);
@@ -326,6 +356,9 @@ export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, p
         circuit: circuit.id,
         status: 'open',
         openedBy: auteur !== undefined ? auteur : session.systeme ? null : session.login,
+        // Circuit ouvert par une reprise (reprise : { declaredAuthor }) : l'auteur d'origine déclaré par le fichier,
+        // écarté des approbateurs ; l'ouvreur reste l'opérateur (décision 6).
+        ...(reprise ? { declaredAuthor: reprise.declaredAuthor ?? null, source: 'import' } : {}),
         openedAt: moteur.instant(),
         closedBy: null,
         closedAt: null,
@@ -578,7 +611,7 @@ export function echeances(moteur, { livrer = true } = {}) {
         } else if (def.onTimeout === 'escalate' && ecoulees >= 1 && !etape.escalated) {
           // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
           const ajoutes = resoudreApprobateurs(moteur, def.escalateTo, vue)
-            .filter((login) => !etape.approvers.includes(login) && (circuit.allowSelfApproval || login !== a.openedBy));
+            .filter((login) => !etape.approvers.includes(login) && !ecarte(circuit, a, login));
           etape.escalated = true;
           etape.approvers.push(...ajoutes);
           change = true;

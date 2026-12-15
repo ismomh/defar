@@ -37,7 +37,7 @@ function valeursExigees(t, enr) {
  * champs propres ; at, by et source sont ajoutés ici. Rien n'est écrit pendant un chargement de données, ni
  * pour une entité sans cycle de vie.
  */
-function consigner(moteur, ref, id, session, entree) {
+function consigner(moteur, ref, id, session, entree, source = 'engine') {
   if (moteur.chargementEnCours || !aUnCycleDeVie(moteur, ref)) return;
   const magasin = moteur.magasin;
   // L'identifiant suit l'ordre d'insertion du magasin (restauré à l'annulation) : il ne consomme pas le
@@ -49,13 +49,29 @@ function consigner(moteur, ref, id, session, entree) {
     ...Object.fromEntries(Object.entries(entree).filter(([, v]) => v !== undefined)),
     at: moteur.instant(),
     by: personne(moteur, session),
-    source: 'engine',
+    source,
   });
 }
 
 /** Création d'un enregistrement, par une personne ou le système. */
 export function creation(moteur, ref, enr, session) {
   consigner(moteur, ref, enr.id, session, { kind: 'created' });
+}
+
+/**
+ * Création par une reprise de données (docs/conception-reprise.md, section 8) : au nom de l'opérateur, source
+ * import, avec la reprise, son libellé, le lot et l'état écrit (sans transition).
+ */
+export function creationParReprise(moteur, ref, enr, session, { reprise, lot }) {
+  const w = (moteur.workflowsDe.get(ref) ?? [])[0];
+  consigner(moteur, ref, enr.id, session, {
+    kind: 'created',
+    import: reprise.id,
+    importLabel: reprise.label,
+    run: lot,
+    to: w ? enr[w.stateField] ?? undefined : undefined,
+    toLabel: w && enr[w.stateField] ? libelleEtat(moteur, ref, w, enr[w.stateField]) : undefined,
+  }, 'import');
 }
 
 /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
