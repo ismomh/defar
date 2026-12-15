@@ -2,6 +2,7 @@
 // les mêmes droits, règles, workflow et erreurs que toute application fabriquée (docs/execution.md,
 // docs/contrat-api.md). Il sert à essayer une application tout de suite, à jouer ses scénarios, et de
 // référence pour qualifier chaque cible.
+import { createHash } from 'node:crypto';
 import { evaluer, estVrai, ErreurEvaluation, operateursNonTraduisibles } from '../evaluation.js';
 import { lireDate, lireHeure, lireInstant, dateDansFuseau } from '../operateurs.js';
 import { Magasin, identifiantDe } from './magasin.js';
@@ -11,6 +12,7 @@ import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js'
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as documents from './documents.js';
 import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
@@ -32,7 +34,7 @@ const RUBRIQUES_1 = ['format', 'app', 'modules', 'roles', 'menu', 'enums', 'enti
   'workflows', 'events', 'subscriptions', 'notifications', 'elements', 'seed', 'toImplement'];
 const RUBRIQUES = {
   'defar-modele/1': new Set(RUBRIQUES_1),
-  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings']),
+  'defar-modele/2': new Set([...RUBRIQUES_1, 'capabilities', 'organization', 'timers', 'services', 'settings', 'documents']),
 };
 
 /**
@@ -66,6 +68,18 @@ export function controlerModele(modele) {
   if (!avecCloisonnement && cloisonnees.length) throw new Error(`entité${cloisonnees.length > 1 ? 's' : ''} cloisonnée${cloisonnees.length > 1 ? 's' : ''} (dataScope) sans la capacité dataScope/1 : ${cloisonnees.join(', ')}`);
   if (!avecCloisonnement && portees.length) throw new Error(`rôle${portees.length > 1 ? 's' : ''} avec une portée (scope) sans la capacité dataScope/1 : ${portees.join(', ')}`);
   if (avecCloisonnement && !avecOrganisation) throw new Error('la capacité dataScope/1 requiert organization/1');
+  // Documents (docs/conception-documents.md, décision 19) : rubrique documents, rubrique documents des rôles,
+  // spécimens renderOnly et action produce refusés sans la capacité documents/1 (un socle qui l'ignore servirait le
+  // spécimen ou ne produirait rien).
+  if (!(modele.capabilities ?? []).includes('documents/1')) {
+    const usages = [
+      ...Object.keys(modele.documents ?? {}).length ? ['rubrique documents'] : [],
+      ...Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.documents !== undefined).map(([ref]) => `documents du rôle ${ref}`),
+      ...Object.entries(modele.entities ?? {}).flatMap(([ref, e]) => Object.entries(e?.members ?? {}).filter(([, m]) => m?.renderOnly).map(([nom]) => `spécimen ${ref}.${nom}`)),
+      ...(modele.workflows ?? []).flatMap((w) => (w.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a.produce)).map((t) => `action produce de ${w.id}/${t.id}`)),
+    ];
+    if (usages.length) throw new Error(`documents sans la capacité documents/1 : ${usages.join(', ')}`);
+  }
   const refuses = motifsRefuses(modele.services);
   if (refuses.length) throw new Error(`motif hors du sous-ensemble sans retour arrière : ${refuses.join(' ; ')}`);
 }
@@ -132,9 +146,12 @@ export class Moteur {
    *   les personas sont ses utilisateurs, l'horloge est figée, et une partie à implémenter absente prend
    *   le comportement par défaut de son usage au lieu d'échouer.
    */
-  constructor(modele, { implementations = new Map(), essai = null } = {}) {
+  constructor(modele, { implementations = new Map(), essai = null, ressources = new Map() } = {}) {
     controlerModele(modele);
     this.modele = modele;
+    // Ressources qui voyagent à côté du modèle (docs/modele-resolu.md, « Ressources ») : empreinte → { octets,
+    // mediaType }. À cette étape, seuls les fichiers d'essai cités par les jeux de données en font partie.
+    this.ressources = ressources;
     this.fuseau = modele.app.locale?.timezone ?? 'UTC';
     this.implementations = new Map([...flux.ILOTS_INTEGRES, ...implementations]);
     this.essai = essai;
@@ -805,8 +822,13 @@ export class Moteur {
 
   // ---------------------------------------------------------------- valeurs reçues
 
-  /** Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées. */
-  convertir(ref, nom, m, valeur, erreurs) {
+  /**
+   * Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées. attache :
+   * qui écrit, et dans quel enregistrement ({ session, id }, id absent pour un enregistrement nouveau), dont dépend
+   * la garde d'un spécimen de signature ; null pour un brouillon (conditions d'affichage), où un spécimen n'est
+   * jamais reçu ni marqué.
+   */
+  convertir(ref, nom, m, valeur, erreurs, attache = null) {
     const erreur = (message) => { erreurs.push({ path: nom, code: 'format', message: `« ${m.label} » : ${message}` }); return undefined; };
     if (valeur === undefined) return undefined;
     if (m.kind === 'relation') {
@@ -840,9 +862,39 @@ export class Moteur {
     if (m.type === 'file' || m.type === 'image') {
       const id = estObjet(valeur) ? valeur.id : valeur;
       const fichier = typeof id === 'string' ? this.magasin.lire('_files', id) : null;
-      return fichier ? { id: fichier.id, name: fichier.name, size: fichier.size, contentType: fichier.contentType } : erreur('fichier inconnu');
+      if (!fichier) return erreur('fichier inconnu');
+      // Spécimen de signature (docs/execution.md, « Spécimens de signature ») : la marque specimen, posée dès que le
+      // fichier devient la valeur d'un attribut renderOnly (dans la transaction de l'écriture ou du chargement), ne
+      // s'enlève jamais : remplacé, l'ancien spécimen reste caché à tous, et il ne peut pas devenir la valeur d'un
+      // attribut ordinaire, qui le servirait à ses lecteurs ou le placerait dans un bouton de document. Seul un fichier
+      // que la personne vient de déposer pour cela devient un spécimen (specimenAdmis).
+      if (m.renderOnly) {
+        if (!attache || !this.specimenAdmis(fichier, ref, nom, attache)) return erreur('fichier inconnu');
+        if (!fichier.specimen) this.magasin.remplacer('_files', { ...fichier, specimen: true });
+      } else if (fichier.specimen) return erreur('fichier inconnu');
+      return { id: fichier.id, name: fichier.name, size: fichier.size, contentType: fichier.contentType };
     }
     return valeur;
+  }
+
+  /**
+   * Un fichier peut-il devenir la valeur de l'attribut renderOnly nom de ref ? Non s'il est un document figé (marque
+   * produced), s'il n'a pas été déposé par la personne qui écrit (sauf pour le système : chargement du jeu d'essai
+   * ou des données), ou s'il est déjà la valeur d'un autre attribut fichier ou image d'un enregistrement vivant
+   * (d'un autre enregistrement, ou d'un autre attribut) : sans quoi quiconque écrit dans le registre cacherait pour
+   * toujours un fichier qu'il lit (docs/execution.md, « Spécimens de signature »).
+   */
+  specimenAdmis(fichier, ref, nom, { session, id }) {
+    if (fichier.produced) return false;
+    if (!session.systeme && (!session.login || fichier.by !== session.login)) return false;
+    for (const [refX, e] of Object.entries(this.modele.entities)) {
+      for (const [nomX, x] of Object.entries(e.members)) {
+        if (x.kind !== 'attribute' || x.computed || (x.type !== 'file' && x.type !== 'image')) continue;
+        const ici = refX === ref && nomX === nom;
+        if (this.magasin.tous(refX).some((enr) => !enr._deleted && enr[nomX]?.id === fichier.id && !(ici && id !== null && enr.id === id))) return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -852,7 +904,7 @@ export class Moteur {
    * l'appelant fournit la liste formats : l'erreur y est alors ajoutée et la valeur omise, pour être
    * rendue avec les autres erreurs de validation (docs/contrat-api.md, « Ordre des contrôles en écriture »).
    */
-  normaliser(ref, entree, { technique = false, formats = null } = {}) {
+  normaliser(ref, entree, { technique = false, formats = null, session = SYSTEME, id = null } = {}) {
     if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
     const e = this.entite(ref);
     const erreurs = formats ?? [];
@@ -862,7 +914,7 @@ export class Moteur {
       if (technique && m?.hidden) { valeurs[nom] = brut; continue; }
       if (nom === 'id' || nom.startsWith('_')) continue;
       if (!m || m.hidden) mauvaiseRequete(`« ${nom} » n'est ni un attribut ni une relation de « ${e.name} »`);
-      const valeur = this.convertir(ref, nom, m, brut, erreurs);
+      const valeur = this.convertir(ref, nom, m, brut, erreurs, { session, id });
       if (valeur !== undefined) valeurs[nom] = valeur;
     }
     if (!formats && erreurs.length) invalide(erreurs);
@@ -1046,7 +1098,7 @@ export class Moteur {
       // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
       // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
       const formats = options.sansControle ? null : [];
-      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { technique: Boolean(options.technique), formats }));
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { technique: Boolean(options.technique), formats, session: options.auteur ?? session, id: options.id ?? null }));
       const malformes = new Set((formats ?? []).map((x) => x.path));
       const enr = { id: options.id ?? this.magasin.nouvelIdentifiant(), _version: 1, _deleted: false };
       // Valeurs par défaut d'abord : un membre en lecture seule ne peut recevoir que sa valeur par défaut.
@@ -1170,7 +1222,7 @@ export class Moteur {
         refuser(409, 'conflict', 'cet enregistrement a été modifié entre-temps : rechargez-le');
       }
       const formats = [];
-      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { formats }));
+      const { enfants, ...valeurs } = this.separerCompositions(ref, this.normaliser(ref, entree, { formats, session: options.auteur ?? session, id }));
       const malformes = new Set(formats.map((x) => x.path));
       // Une valeur mal formée change toujours : elle passe le contrôle des attributs non modifiables, puis
       // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.
@@ -1303,14 +1355,21 @@ export class Moteur {
       const modifiable = flux.modifiable(this, ref, enr);
       const { transitions, unavailable } = flux.transitionsPermises(this, session, ref, enr, acces);
       sortie._allowed = { update: acces.update && modifiable, delete: acces.delete && modifiable, transitions, unavailable };
+      // Documents à la demande (docs/contrat-api.md, « Documents ») : seulement pour une entité qui en a.
+      if (documents.documentsDeLEntite(this, ref).length) sortie._allowed.documents = documents.documentsPermis(this, session, ref, acces);
       sortie._approval = flux.approbationEnCours(this, session, ref, enr.id);
     }
     const lien = (cible, x) => (x ? { id: x.id, _display: this.affichage(cible, x) } : null);
     const voulus = champs ? new Set(champs.map((c) => c.split('.')[0])) : null;
     for (const [nom, m] of Object.entries(e.members)) {
       if (m.hidden || (voulus && !voulus.has(nom)) || (!enfant && acces.niveau(nom) === 'none')) continue;
-      if (m.kind === 'attribute') sortie[nom] = vue[nom] ?? null;
-      else if (A_UN.has(m.relation)) {
+      if (m.kind === 'attribute') {
+        // Spécimen de signature (renderOnly) : le nom du fichier, jamais son identifiant (il n'est servi à personne).
+        if (m.renderOnly && estObjet(vue[nom])) {
+          const { name, size, contentType } = vue[nom];
+          sortie[nom] = { name, size, contentType };
+        } else sortie[nom] = vue[nom] ?? null;
+      } else if (A_UN.has(m.relation)) {
         const cible = vue[nom];
         sortie[nom] = cible ? { id: cible.id, _display: cible._display } : null;
       } else if (m.composition) {
@@ -1536,7 +1595,8 @@ export class Moteur {
     const lignes = {};
     for (const [nom, brut] of Object.entries(entree)) {
       const m = e.members[nom];
-      if (!m || m.hidden || nom.startsWith('_') || (m.kind === 'attribute' && m.computed)) continue;
+      // Un spécimen de signature (renderOnly) n'est lu par aucune condition (specimen-lu-hors-rendu) : il est ignoré.
+      if (!m || m.hidden || nom.startsWith('_') || (m.kind === 'attribute' && m.computed) || m.renderOnly) continue;
       if (m.composition) { if (Array.isArray(brut)) lignes[nom] = brut.filter(estObjet); continue; }
       if (m.kind === 'relation' && !this.porteLaRelation(ref, nom, m)) continue;
       const valeur = this.convertir(ref, nom, m, brut, []);
@@ -1665,6 +1725,7 @@ export class Moteur {
     };
     // Valeur d'un membre dans une ligne : relation résolue ; composition : lignes des enfants, résolues de même.
     const valeurDeLigne = (m, v) => {
+      if (m.kind === 'attribute' && (m.type === 'file' || m.type === 'image') && estObjet(v) && typeof v.resource === 'string') return this.chargerFichierDEssai(v);
       if (m.kind !== 'relation') return v;
       if (!m.composition) return Array.isArray(v) ? v.map((x) => resoudre(m, x)) : resoudre(m, v);
       const enfant = this.modele.entities[m.target];
@@ -1688,7 +1749,7 @@ export class Moteur {
           }
           // Une ligne déjà chargée (même clé métier) est mise à jour : c'est ainsi que se rechargent les données de référence.
           const existant = this.magasin.lire(entity, id);
-          if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs), _deleted: false, _version: existant._version + 1 });
+          if (existant) this.magasin.remplacer(entity, { ...existant, ...this.normaliser(entity, valeurs, { id }), _deleted: false, _version: existant._version + 1 });
           else this.creer(SYSTEME, entity, valeurs, { id, interne: true, sansControle: true });
         }
         // Les enregistrements chargés dans un état en attente d'approbation ouvrent leur circuit, sans notification.
@@ -1842,9 +1903,14 @@ Object.assign(Moteur.prototype, {
   lireFichier(session, id) {
     const fichier = this.magasin.lire('_files', id);
     if (!fichier) introuvable('fichier inconnu');
+    // Spécimen de signature, attaché ou l'ayant été (marque specimen, posée par convertir et jamais retirée) : servi à
+    // personne, déposant et titulaire compris (docs/execution.md, « Spécimens de signature ») ; seul le rendu d'un
+    // document le lit.
+    if (fichier.specimen) introuvable('fichier inconnu');
     if (fichier.by === session.login) return fichier;
     for (const [ref, e] of Object.entries(this.modele.entities)) {
-      const attributs = Object.entries(e.members).filter(([, m]) => m.type === 'file' || m.type === 'image').map(([nom]) => nom);
+      // Un attribut renderOnly ne fait jamais lire un fichier à ses lecteurs, même s'il n'est pas (encore) marqué.
+      const attributs = Object.entries(e.members).filter(([, m]) => (m.type === 'file' || m.type === 'image') && !m.renderOnly).map(([nom]) => nom);
       if (!attributs.length) continue;
       for (const enr of this.magasin.tous(ref)) {
         const porteurs = enr._deleted ? [] : attributs.filter((nom) => enr[nom]?.id === id);
@@ -1854,6 +1920,25 @@ Object.assign(Moteur.prototype, {
       }
     }
     return introuvable('fichier inconnu');
+  },
+
+  /**
+   * Fichier d'essai cité par une ligne d'un jeu de données ({ resource: <empreinte>, name, mediaType }, docs/scenarios.md,
+   * « Fichiers d'essai ») : ses octets, reçus avec le modèle, sont déposés dans _files au nom du système, comme un
+   * fichier déposé par l'API. Rend l'identifiant du fichier. Une ressource absente ou altérée est refusée.
+   */
+  chargerFichierDEssai({ resource, name, mediaType }) {
+    const r = this.ressources.get(resource);
+    const octets = r?.octets ?? r;
+    if (!octets || createHash('sha256').update(octets).digest('hex') !== resource) {
+      mauvaiseRequete(`jeu de données : le fichier d'essai « ${name ?? resource} » (${resource}) manque aux ressources reçues avec le modèle, ou il a été altéré`);
+    }
+    // Identifiant déduit du contenu et du nom, comme sur toute cible : un fichier cité deux fois n'est déposé qu'une fois.
+    const id = identifiantDe(`fichier-d-essai:${resource}:${name ?? resource}`);
+    if (this.magasin.lire('_files', id)) return id;
+    const fichier = { id, name: name ?? resource, contentType: mediaType ?? r?.mediaType ?? 'application/octet-stream', size: octets.length, content: Buffer.from(octets).toString('base64'), by: null, at: this.instant() };
+    this.magasin.inserer('_files', fichier);
+    return id;
   },
 
   /** Mise en service : charge les données de référence (seed) du modèle et initialise les minuteurs. */

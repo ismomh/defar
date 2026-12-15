@@ -1,0 +1,141 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "visa-du-chef-dans-l-apercu",
+      "label": "Moussa vise la demande : l'aperçu porte son visa, l'heure et sa signature ; le visa du magasin reste vide tant qu'il n'est pas donné",
+      "covers": ["features.viser-sorties", "roles.chef", "screens.sortie-a-viser"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0011", "equipement": "VID-01", "dateSortie": "2027-01-15", "motif": "Réunion fictive" } },
+        {
+          "as": "moussa", "transition": "valider", "on": "sortie",
+          "expect": {
+            "values": { "statut": "SOUMISE" },
+            "awaiting": ["fatou"],
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": { "persona": "moussa" }, "visa_chef_date": "11/01/2027 08:00", "visa_chef_signature": { "by": { "persona": "moussa" } },
+                "visa_magasin": null, "issue_magasin": null, "visa_magasin_signature": null, "statut_document": "Document non définitif", "code": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bon-produit-a-la-validation",
+      "label": "Au visa du magasin, la demande est validée et son bon de sortie est produit, définitif, attaché à la demande, avec un code qui se vérifie",
+      "covers": ["features.viser-sorties", "roles.chef", "roles.magasinier", "screens.sorties-a-viser"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0012", "equipement": "ECH-03", "quantite": 3, "dateSortie": "2027-01-19", "motif": "Inventaire fictif" } },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        {
+          "label": "Fatou vise à son tour : le bon est produit dans la transaction",
+          "as": "fatou", "transition": "valider", "on": "sortie",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "document": {
+              "name": "bon-de-sortie", "produced": true,
+              "fields": {
+                "reference": "DS-2027-0012", "quantite": "3", "signature_demandeur": { "by": { "persona": "awa" } },
+                "visa_chef": { "persona": "moussa" }, "visa_magasin": { "persona": "fatou" }, "issue_magasin": "Accord",
+                "visa_magasin_signature": { "image": null, "by": { "persona": "fatou" } },
+                "statut_document": "Document définitif", "code": { "resolves": true }, "cadre_reserve_magasin": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "apercu-apres-validation",
+      "label": "Après la validation, l'aperçu s'obtient toujours, dans tout état : il reste « non définitif » et sans code",
+      "covers": ["features.viser-sorties", "roles.demandeur"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0013", "equipement": "VID-01", "dateSortie": "2027-01-15", "motif": "Atelier fictif" } },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        { "as": "fatou", "transition": "valider", "on": "sortie" },
+        {
+          "as": "awa", "read": "sortie",
+          "expect": { "document": { "name": "bon-de-sortie", "fields": { "statut_document": "Document non définitif", "code": null, "issue_magasin": "Accord" } } }
+        }
+      ]
+    },
+    {
+      "id": "refus-par-le-chef",
+      "label": "Moussa refuse la demande avec un motif : son visa paraît dans l'aperçu, le magasin n'a rien décidé",
+      "covers": ["features.viser-sorties", "roles.chef"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0014", "equipement": "PER-02", "dateSortie": "2027-01-15", "motif": "Chantier fictif" } },
+        {
+          "as": "moussa", "transition": "refuser", "on": "sortie", "with": { "motifRefus": "Matériel réservé ailleurs (fictif)" },
+          "expect": {
+            "values": { "statut": "REFUSEE" },
+            "document": { "name": "bon-de-sortie", "fields": { "visa_chef": { "persona": "moussa" }, "visa_magasin": null, "issue_magasin": null } }
+          }
+        }
+      ]
+    },
+    {
+      "id": "refus-sans-motif",
+      "label": "Un refus sans motif est rejeté : la demande reste soumise",
+      "covers": ["features.viser-sorties", "roles.chef"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0015", "equipement": "PER-02", "dateSortie": "2027-01-15", "motif": "Chantier fictif" } },
+        { "as": "moussa", "transition": "refuser", "on": "sortie", "expect": { "refused": "required" } },
+        { "as": "moussa", "read": "sortie", "expect": { "values": { "statut": "SOUMISE" } } }
+      ]
+    },
+    {
+      "id": "dernier-tour-apres-un-refus",
+      "label": "Refusée par le magasin puis reprise et soumise à nouveau un jour plus tard : l'aperçu ne montre que le nouveau tour, et le bon produit aussi",
+      "covers": ["features.viser-sorties", "roles.magasinier", "roles.demandeur"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0016", "equipement": "VID-01", "dateSortie": "2027-01-25", "motif": "Séminaire fictif" } },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        {
+          "as": "fatou", "transition": "refuser", "on": "sortie", "with": { "motifRefus": "Stock insuffisant (fictif)" },
+          "expect": { "document": { "name": "bon-de-sortie", "fields": { "visa_chef": { "persona": "moussa" }, "visa_magasin": { "persona": "fatou" }, "issue_magasin": "Refus" } } }
+        },
+        { "as": "awa", "transition": "reprendre", "on": "sortie" },
+        { "as": "awa", "wait": "P1D" },
+        {
+          "label": "Nouveau tour : les étapes ne sont pas encore décidées, la soumission est celle du jour",
+          "as": "awa", "transition": "soumettre", "on": "sortie",
+          "expect": { "document": { "name": "bon-de-sortie", "fields": { "visa_chef": null, "visa_magasin": null, "issue_magasin": null, "date_soumission": "12/01/2027 08:00" } } }
+        },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        {
+          "as": "fatou", "transition": "valider", "on": "sortie",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "document": { "name": "bon-de-sortie", "produced": true, "fields": { "issue_magasin": "Accord", "visa_chef_date": "12/01/2027 08:00", "date_soumission": "12/01/2027 08:00" } }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bon-de-mariama-sans-specimen",
+      "label": "Bon produit pour une demandeuse sans spécimen : sa signature reste vide, celle du chef est rendue",
+      "holdout": true,
+      "covers": ["features.viser-sorties", "roles.magasinier"],
+      "steps": [
+        { "as": "mariama", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0017", "equipement": "ECH-03", "dateSortie": "2027-01-21", "motif": "Rangement fictif" } },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        {
+          "as": "fatou", "transition": "valider", "on": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie", "produced": true,
+              "fields": {
+                "demandeur": "Mariama Ba", "service": "Service logistique", "signature_demandeur": { "image": null, "by": { "persona": "mariama" } },
+                "visa_chef_signature": { "by": { "persona": "moussa" } }, "statut_document": "Document définitif", "code": { "resolves": true }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

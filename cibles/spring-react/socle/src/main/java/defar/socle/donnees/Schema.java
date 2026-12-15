@@ -94,9 +94,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * <li>6 : historique des actes du cycle de vie (14 décembre 2026, docs/conception-documents.md, chantier 18) :
      * plus {@code defar_historique} (une ligne par acte, en ajout seul, jamais purgée) ; la migration qui la crée
      * reconstitue les circuits déjà clos de {@code defar_approbation} ({@code source} « reconstitue »).</li>
+     * <li>7 : documents d'un enregistrement (15 décembre 2026, docs/conception-documents.md, étape 5) : colonnes de
+     * {@code defar_fichier} pour la marque d'un document figé ({@code produit_document}, {@code produit_enregistrement},
+     * {@code produit_sha256}, {@code produit_code}, cherché par un index) et pour celle d'un spécimen de signature
+     * ({@code specimen}, faux par défaut, jamais remis à faux).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 6;
+    public static final int VERSION_SYSTEME = 7;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -223,12 +227,22 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
         void systeme(int version) {
             Colonne id = new Colonne(Nommage.ID, "uuid", true, null, null);
             Colonne rang = new Colonne("rang", "bigint", true, "nextval('" + Nommage.SEQUENCE_ORDRE + "')", null);
-            ajouter(new Table(Nommage.TABLE_FICHIERS, List.of(id,
+            List<Colonne> fichiers = new java.util.ArrayList<>(List.of(id,
                     requis("nom", "text"), requis("type_contenu", "text"), requis("taille", "bigint"),
                     // contenu vide quand le fichier est rangé hors de la base (stockage « disque »)
                     facultatif("contenu", "bytea"),
-                    facultatif("depose_par", "text"), requis("depose_le", "timestamptz")),
-                    List.of(Nommage.ID), List.of(), List.of()));
+                    facultatif("depose_par", "text"), requis("depose_le", "timestamptz")));
+            List<Index> indexDesFichiers = new java.util.ArrayList<>();
+            if (version >= 7) {
+                // Document figé (action produce) : document, enregistrement, empreinte du PDF et code de vérification,
+                // vides pour un fichier déposé. Spécimen de signature : marque posée quand le fichier devient la valeur
+                // d'un attribut renderOnly, jamais retirée (le fichier n'est alors servi à personne).
+                fichiers.addAll(List.of(facultatif("produit_document", "text"), facultatif("produit_enregistrement", "text"),
+                        facultatif("produit_sha256", "text"), facultatif("produit_code", "text"),
+                        new Colonne("specimen", "boolean", true, "false", null)));
+                indexDesFichiers.add(index(Nommage.TABLE_FICHIERS, "produit_code", false, ""));
+            }
+            ajouter(new Table(Nommage.TABLE_FICHIERS, fichiers, List.of(Nommage.ID), indexDesFichiers, List.of()));
             List<Colonne> evenements = new java.util.ArrayList<>(List.of(id, rang,
                     requis("evenement", "text"), requis("version", "integer"), facultatif("entite", "text"), facultatif("enregistrement", "text"),
                     requis("charge", "json"), requis("emis_le", "timestamptz"), new Colonne("livre", "boolean", true, "false", null)));

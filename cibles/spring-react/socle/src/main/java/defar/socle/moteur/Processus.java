@@ -108,6 +108,39 @@ public interface Processus {
     /** Mode essai : toutes les entrées de l'historique, sans contrôle de droits, même d'un enregistrement supprimé. */
     List<Map<String, Object>> observerHistorique(String entite, String id);
 
+    // ---------------------------------------------------------------- documents d'un enregistrement
+
+    /**
+     * Document rendu à la demande.
+     *
+     * @param valeurs valeurs canoniques ({@code defar-document-valeurs/1})
+     * @param pdf     octets du PDF, ou {@code null} quand seules les valeurs sont demandées ({@code format=values})
+     * @param nom     nom du fichier ({@code <nom>.pdf})
+     */
+    record Document(Map<String, Object> valeurs, byte[] pdf, String nom) {
+    }
+
+    /** Le modèle déclare-t-il au moins un document ? */
+    boolean avecDocuments();
+
+    /** Noms courts des documents que la session obtient à la demande sur un enregistrement ({@code _allowed.documents}). */
+    List<String> documentsPermis(Session session, String entite, Acces acces);
+
+    /**
+     * Document à la demande ({@code GET …/{id}/_documents/{nom}}) : 404 si l'enregistrement n'est pas visible, 403 si
+     * aucun rôle qui cite le document ne le voit lui-même ; rien n'est conservé.
+     */
+    Document documentALaDemande(Session session, String entite, String id, String nom, boolean seulementLesValeurs);
+
+    /** Vérification d'un document figé par son code ({@code GET /api/documents/verification/{code}}). */
+    Map<String, Object> verifierDocument(Session session, String code);
+
+    /**
+     * Mode essai : valeurs canoniques d'un document, sans contrôle de droits ({@code { valeurs }} ou {@code { erreur }}) ;
+     * {@code produit} lit celles jointes au document figé.
+     */
+    Map<String, Object> observerDocument(String entite, String id, String nom, boolean produit);
+
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);
 

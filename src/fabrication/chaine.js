@@ -40,7 +40,7 @@ const HORS_CHAMP = [
   'Sécurité de l\'infrastructure et configuration réelle du fournisseur d\'identité (les contrôles se font en mode essai).',
   'Rendu des écrans dans le navigateur : il est vérifié par les tests de l\'interface générique, une fois pour toutes les applications.',
   'Envoi réel des notifications hors de l\'application (courriel).',
-  'Reprise des données d\'une version antérieure de l\'application.',
+  'Migration des données d\'une version antérieure de l\'application (chantier 8).',
   'Contraintes que ni un scénario ni un contrôle dérivé n\'exerce (formes de texte, bornes de dates, contraintes entre attributs).',
 ];
 
@@ -111,7 +111,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     return resultat.ok;
   };
 
-  let projet; let modele; let essai; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
+  let projet; let modele; let essai; let ressources; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
   let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null;
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
   const catalogue_ = new Map();
@@ -141,7 +141,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       bon.horsChamp.push(...capacites.horsChamp);
     }
     if (!ok) return { ok: false, resume: `${erreurs.length} erreur(s)`, echecs: erreurs.map((a) => `${a.fichier}${a.chemin ? ` ${a.chemin}` : ''} : ${a.message} (${a.code})`) };
-    ({ modele, essai } = resoudreProjet(projet));
+    ({ modele, essai, ressources } = resoudreProjet(projet));
     const texte = JSON.stringify(modele);
     bon.modele = {
       format: modele.format,
@@ -164,7 +164,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (!essai.scenarios.length) return { ok: false, resume: 'aucun scénario', echecs: ['le projet ne décrit aucun scénario : rien ne dit ce que l\'application doit faire'] };
     const { implementations, absentes } = await chargerImplementations(projet, modele);
     implementationsDeReference = implementations;
-    const moteur = creerMoteur(modele, { implementations, essai });
+    const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
     const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
     bilanReference = bilan;
@@ -233,7 +233,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       // Pour une vraie cible, l'exécution de référence du même modèle sert en plus d'oracle (famille « reference »).
       let oracle = null;
       if (cible.nom !== cibleDeReference.nom) {
-        const moteur = creerMoteur(modele, { implementations: implementationsDeReference, essai });
+        const moteur = creerMoteur(modele, { implementations: implementationsDeReference, essai, ressources });
         moteur.reinitialiser();
         oracle = transportLocal(creerApi(moteur));
       }

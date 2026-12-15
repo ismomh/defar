@@ -44,6 +44,8 @@ import { decrireLieu, lecteurEspace } from '../lieux.js';
 import { etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { tableDesTypes } from '../operations-types.js';
+import { ErreurDepot, deposer } from '../depots.js';
+import { SORTES_DE_RESSOURCES, tailleLisible } from '../ressources.js';
 
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -291,6 +293,46 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const texte = Buffer.concat(morceaux).toString('utf8');
     if (!texte.trim()) return {};
     try { return JSON.parse(texte); } catch { throw new ErreurHttp(400, 'corps illisible : du JSON est attendu'); }
+  }
+
+  /**
+   * Dépôt d'une ressource (POST /api/ressources, docs/conception-documents.md, section 9, « Dépôt ») : un corps
+   * multipart/form-data avec le fichier (`fichier`), sa sorte (`sorte` : gabarit, logo, police, fichier-d-essai,
+   * fichier-d-import), son module pour une sorte rangée par module (`module`) et, à défaut du nom du fichier envoyé,
+   * son nom (`nom`). Le corps est borné par la plus grande taille admise (plus l'enveloppe) ; la sorte borne ensuite
+   * le fichier. Les octets sont contrôlés puis gardés sous .defar/depots/<empreinte>, sous le verrou commun ; rien
+   * n'entre dans le modèle : une opération typée citera { depot } (étape 7). Rend { depot, sorte, chemin, extraction },
+   * jamais les octets. 422 (code depot-refuse, emplacement-non-admis ou module-inconnu) si le dépôt est refusé.
+   */
+  async function deposerRessource(req) {
+    const type = req.headers['content-type'] ?? '';
+    if (!/^multipart\/form-data\b/i.test(type)) throw new ErreurHttp(415, 'dépôt d\'une ressource : corps multipart/form-data attendu (champs fichier, sorte, module, nom)');
+    const plafond = Math.max(...Object.values(SORTES_DE_RESSOURCES).map((x) => x.tailleMax)) + 64 * 1024;
+    const morceaux = [];
+    let taille = 0;
+    for await (const m of req) {
+      taille += m.length;
+      if (taille > plafond) throw new ErreurHttp(413, `fichier trop volumineux : au plus ${tailleLisible(plafond - 64 * 1024)}`);
+      morceaux.push(m);
+    }
+    let formulaire;
+    try { formulaire = await new Response(Buffer.concat(morceaux), { headers: { 'content-type': type } }).formData(); } catch { throw new ErreurHttp(400, 'corps multipart illisible'); }
+    const fichier = formulaire.get('fichier');
+    if (!fichier || typeof fichier === 'string') throw new ErreurHttp(400, 'dépôt d\'une ressource : le champ « fichier » (un fichier) est attendu');
+    const sorte = formulaire.get('sorte');
+    const module = formulaire.get('module') || null;
+    const nom = formulaire.get('nom') || fichier.name;
+    if (typeof sorte !== 'string' || !SORTES_DE_RESSOURCES[sorte]) throw new ErreurHttp(422, `sorte de ressource inconnue : « ${sorte ?? ''} » (${Object.keys(SORTES_DE_RESSOURCES).join(', ')})`, { code: 'depot-refuse' });
+    if (SORTES_DE_RESSOURCES[sorte].parModule && !session.espace.fichiers.has(`modules/${module}/module.json`)) {
+      throw new ErreurHttp(422, `module inconnu : « ${module ?? ''} » (un ${SORTES_DE_RESSOURCES[sorte].libelle} se dépose dans un module du projet)`, { code: 'module-inconnu' });
+    }
+    const octets = Buffer.from(await fichier.arrayBuffer());
+    try {
+      return await session.section(() => deposer(session.dossier, octets, { sorte, nom, module, ecrivain: 'studio' }));
+    } catch (e) {
+      if (e instanceof ErreurDepot) throw new ErreurHttp(422, e.message, { code: e.code, problemes: e.problemes });
+      throw e;
+    }
   }
 
   /** Génère les maquettes wf du projet tel qu'il est, dans un dossier temporaire servi sous /m/<jeton>/. */
@@ -936,6 +978,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     }
     // ---- Saisies directes de l'analyste
     if (methode === 'POST' && chemin === '/api/saisies') return saisir(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/ressources') return deposerRessource(req);
     m = /^\/api\/saisies\/(annuler|refaire)$/.exec(chemin);
     if (methode === 'POST' && m) return defaire(m[1], await lireCorps(req));
     if (methode === 'GET' && chemin === '/api/saisies') return session.journalDesSaisies();
@@ -1082,7 +1125,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         // Opérations, migrations et résumés des types du catalogue : chargés une fois, avant toute requête.
         await session.types();
         if (!jetonValide(req.headers['x-defar-jeton'] ?? url.searchParams.get('jeton'))) throw new ErreurHttp(401, 'jeton absent ou invalide : ouvrez le studio par l\'adresse affichée à son lancement');
-        if (req.method === 'POST' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ErreurHttp(415, 'corps JSON attendu (content-type: application/json)');
+        // Seul le dépôt d'une ressource reçoit un corps multipart (il le contrôle lui-même) ; toute autre écriture, du JSON.
+        if (req.method === 'POST' && chemin !== '/api/ressources' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ErreurHttp(415, 'corps JSON attendu (content-type: application/json)');
         let r;
         try { r = await api(req.method, chemin, req); } finally {
           // Une écriture du studio (même refusée en partie) : les pages abonnées en sont averties sans attendre.

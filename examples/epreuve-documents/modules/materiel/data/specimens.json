@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Specimen",
+  "kind": "sample",
+  "rows": [
+    { "titulaire": "A001", "image": { "resource": "data/files/specimen-a001.png" } },
+    { "titulaire": "A002", "image": { "resource": "data/files/specimen-a002.png" } }
+  ]
+}

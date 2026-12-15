@@ -67,8 +67,14 @@ export function lireDepot(dossierProjet, empreinte) {
  * Place un dépôt dans la table des ressources d'un espace, à `chemin` (emplacement admis d'une ressource), après les
  * contrôles de sa sorte ; remplace la ressource qui y était. Rend l'entrée posée. ErreurDepot si le dépôt manque
  * ou que la ressource serait refusée à cet emplacement.
+ *
+ * `dossierProjet` est obligatoire : les dépôts vivent sous <projet>/.defar/depots/, alors que l'espace est d'ordinaire
+ * ouvert sur la copie de travail du brouillon (.defar/brouillon/…), où ils ne sont pas.
  */
-export function placerDepot(espace, { depot, chemin, dossierProjet = espace.dossier }) {
+export function placerDepot(espace, { depot, chemin, dossierProjet } = {}) {
+  if (typeof dossierProjet !== 'string' || !dossierProjet) {
+    throw new ErreurDepot('mise en place d\'un dépôt : le dossier du projet (dossierProjet), où vivent les dépôts, est obligatoire', { code: 'depot-introuvable' });
+  }
   if (!cheminDeRessourceValide(chemin)) throw new ErreurDepot(`emplacement non admis pour une ressource : « ${chemin} »`, { code: 'emplacement-non-admis' });
   const o = lireDepot(dossierProjet, depot);
   if (!o) throw new ErreurDepot(`dépôt introuvable : « ${depot} » (déposez d'abord le fichier)`, { code: 'depot-introuvable' });

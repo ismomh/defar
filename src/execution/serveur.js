@@ -122,7 +122,11 @@ export function creerServeur(api, { statique = null } = {}) {
       if (resultat.status === 401) cors['www-authenticate'] = 'Basic realm="essai", charset="UTF-8"';
       if (typeof resultat.corps === 'string' && resultat.type && resultat.type !== 'application/problem+json') {
         // Fichier : contenu en base64 dans le magasin.
-        reponse.writeHead(200, { ...cors, 'content-type': resultat.type, 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(resultat.nom ?? 'fichier')}` });
+        reponse.writeHead(200, {
+          ...cors, 'content-type': resultat.type, 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(resultat.nom ?? 'fichier')}`,
+          // Document à la demande (docs/contrat-api.md, « Documents ») : jamais gardé en cache.
+          ...(resultat.cache ? { 'cache-control': resultat.cache } : {}),
+        });
         reponse.end(Buffer.from(resultat.corps, 'base64'));
         return;
       }

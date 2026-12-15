@@ -22,8 +22,9 @@ import { lireRessources } from './ressources.js';
  *   ressources : Map chemin relatif → { octets, empreinte, type, format, taille } des fichiers non JSON du projet
  *   (src/ressources.js), contrôlés par le validateur (codes ressource-*).
  *
- * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, notifications, data, features, fichiers, valide }
+ * ModuleCharge = { nom, origine: 'local' | 'catalogue', module, domain, roles, events, settings, documents, notifications, data, features, fichiers, valide }
  *   settings : contenu de settings.json (paramètres applicatifs), de même (parametresPresents) ;
+ *   documents : contenu de documents.json (documents d'un enregistrement), de même (documentsPresents) ;
  *   notifications : contenu de notifications.json, de même (notificationsPresentes) ;
  *   data : Map nom → { document (null si invalide), fichier } pour chaque jeu de données de data/ ;
  *   roles : contenu de roles.json, ou null s'il est absent ou invalide (rolesPresents indique sa présence) ;
@@ -41,12 +42,14 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
   const lstatSync = fs.lstatSync ?? statSync; // sans lstatSync (espace en mémoire) : aucun lien possible
   const ajv = ajvPartage();
   const anomalies = [];
-  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies, ressources: new Map() };
+  // lus : chaque fichier JSON lu, par son chemin affiché (index « où est utilisé » du validateur : spécimens lus hors du rendu).
+  const projet = { dossier, app: null, trial: null, requirements: null, modules: new Map(), catalogueFourni: Boolean(catalogue), catalogueDisponible: {}, anomalies, ressources: new Map(), lus: new Map(), catalogue };
 
   const lire = (chemin, schema, affiche) => {
     let document;
     try {
       document = JSON.parse(readFileSync(chemin, 'utf8'));
+      projet.lus.set(affiche, document);
     } catch (e) {
       anomalies.push({ gravite: 'erreur', code: 'json-illisible', fichier: affiche, chemin: '', message: `JSON illisible : ${e.message}` });
       return { document: null, valide: false };
@@ -87,8 +90,9 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
     fichiers.notifications = `${affiche}/notifications.json`;
     fichiers.settings = `${affiche}/settings.json`;
+    fichiers.documents = `${affiche}/documents.json`;
     const charge = {
-      nom, origine, module: null, domain: null, roles: null, events: null, settings: null, notifications: null, data: new Map(),
+      nom, origine, module: null, domain: null, roles: null, events: null, settings: null, documents: null, notifications: null, data: new Map(),
       features: new Map(), fichiers, valide: false, dossier: null, affiche,
     };
     if (!projet.modules.has(nom)) projet.modules.set(nom, charge);
@@ -133,6 +137,13 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       charge.settings = parametres.valide ? parametres.document : null;
       charge.parametresPresents = true;
     }
+    // Documents d'un enregistrement (docs/conception-documents.md, section 6) : facultatif.
+    const cheminDocuments = join(dossierModule, 'documents.json');
+    if (existsSync(cheminDocuments)) {
+      const documents = lire(cheminDocuments, 'documents', fichiers.documents);
+      charge.documents = documents.valide ? documents.document : null;
+      charge.documentsPresents = true;
+    }
 
     const cheminNotifications = join(dossierModule, 'notifications.json');
     if (existsSync(cheminNotifications)) {
@@ -155,7 +166,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
     // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
     // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
-    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'documents.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
     const lireAnnexes = (rep, prefixe) => {
       let noms;
       try {
@@ -234,7 +245,11 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       for (const nomFichier of readdirSync(join(dossierModule, 'features', feature)).filter((n) => n.endsWith('.json') && !FICHIERS_DU_NOYAU.has(n)).sort()) {
         const fichierElement = `${affiche}/features/${feature}/${nomFichier}`;
         try {
-          elements.set(nomFichier, { document: JSON.parse(readFileSync(join(dossierModule, 'features', feature, nomFichier), 'utf8')), fichier: fichierElement });
+          const document = JSON.parse(readFileSync(join(dossierModule, 'features', feature, nomFichier), 'utf8'));
+          // Lu comme les autres fichiers : l'index « où est utilisé » du validateur voit les citations d'un élément typé
+          // (set, garde when, emit d'une transition…), dont celles d'un spécimen (specimen-lu-hors-rendu).
+          projet.lus.set(fichierElement, document);
+          elements.set(nomFichier, { document, fichier: fichierElement });
         } catch (e) {
           anomalies.push({ gravite: 'erreur', code: 'json-illisible', fichier: fichierElement, chemin: '', message: `JSON illisible : ${e.message}` });
           elements.set(nomFichier, { document: null, fichier: fichierElement });

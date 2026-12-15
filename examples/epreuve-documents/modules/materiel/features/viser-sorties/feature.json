@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "viser-sorties",
+  "label": "Viser les sorties de matériel",
+  "description": "Le chef de service puis le magasin visent les demandes de sortie soumises, ou les refusent avec un motif ; le contrôleur lit toutes les demandes et télécharge les bons produits.",
+  "menu": [
+    { "id": "sorties-a-viser", "label": "Sorties à viser", "icon": "check", "category": "Magasin", "screen": "sorties-a-viser" }
+  ]
+}

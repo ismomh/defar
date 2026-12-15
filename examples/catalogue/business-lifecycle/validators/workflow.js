@@ -88,6 +88,12 @@ export default function verifierWorkflow(workflow, ctx) {
       ctx.verifierMembre(workflow.entity, action.set.field, [...chemin, 'set', 'field']);
       ctx.verifierExpression(workflow.entity, action.set.value, [...chemin, 'set', 'value']);
     }
+    // Document figé (2.4.0) : document du module sur l'entité du workflow, attaché à un attribut file en lecture seule.
+    // Le contrôle est fait par defar (verifierProduction), qui connaît documents.json et le gabarit.
+    if (action.produce) {
+      if (ctx.verifierProduction) ctx.verifierProduction(action.produce, [...chemin, 'produce'], { entity: workflow.entity });
+      else ctx.erreur('type-non-supporte', [...chemin, 'produce'], 'cette version de defar ne sait pas produire de document (action produce)');
+    }
   }
 
   function verifierApprobateur(approbateur, chemin) {

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent : saisit et soumet ses demandes de sortie, obtient l'aperçu de leur bon.",
+      "features": ["demander-sortie"],
+      "entities": {
+        "DemandeSortie": { "access": "write", "filter": { "rule": "mesDemandes", "description": "Un agent ne voit que ses demandes" } },
+        "Equipement": "read"
+      },
+      "documents": ["bon-de-sortie"]
+    },
+    "chef": {
+      "label": "Chef de service",
+      "description": "Vise les demandes de sortie soumises et obtient l'aperçu de leur bon.",
+      "features": ["viser-sorties"],
+      "entities": { "DemandeSortie": "read", "Equipement": "read" },
+      "documents": ["bon-de-sortie"]
+    },
+    "magasinier": {
+      "label": "Magasinier",
+      "description": "Vise les demandes de sortie après le chef de service et obtient l'aperçu de leur bon.",
+      "features": ["viser-sorties"],
+      "entities": { "DemandeSortie": "read", "Equipement": "read" },
+      "documents": ["bon-de-sortie"]
+    },
+    "controleur": {
+      "label": "Contrôleur",
+      "description": "Lit toutes les demandes et télécharge les bons produits ; la rubrique documents ne le cite pas : il n'obtient pas d'aperçu à la demande.",
+      "features": ["viser-sorties"],
+      "entities": { "DemandeSortie": "read", "Equipement": "read" }
+    },
+    "administrateur": {
+      "label": "Administrateur",
+      "description": "Tient les équipements et dépose les spécimens de signature, qu'il ne peut plus télécharger ensuite.",
+      "features": ["gerer-specimens"],
+      "entities": { "Equipement": "write", "Specimen": "write" }
+    }
+  }
+}

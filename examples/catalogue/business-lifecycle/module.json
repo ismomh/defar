@@ -3,7 +3,7 @@
   "name": "business-lifecycle",
   "label": "Cycle de vie métier",
   "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "activation": {
     "label": "Cycle de vie et approbations",
     "level": "default",
@@ -45,6 +45,15 @@
         },
         {
           "motif": "/transitions/*/onComplete/*/set/field",
+          "genre": "membre",
+          "entite": "@/entity"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/produce/document",
+          "genre": "document"
+        },
+        {
+          "motif": "/transitions/*/onComplete/*/produce/attachTo",
           "genre": "membre",
           "entite": "@/entity"
         },

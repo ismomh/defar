@@ -103,6 +103,8 @@ export function systemeDeFichiers(espace) {
   const present = (rel) => espace.fichiers.has(rel) || illisibles.has(rel) || ressources.has(rel);
   const sousDossier = (rel) => [...espace.fichiers.keys(), ...illisibles.keys(), ...ressources.keys()].filter((f) => rel === '' || f.startsWith(`${rel}/`));
   return {
+    // Table des ressources de l'espace, déjà lues et hachées : le chargeur la reprend telle quelle (lireRessources).
+    ressourcesDeLEspace: ressources,
     existsSync: (p) => {
       const rel = dansProjet(p);
       if (rel === null) return disque.existsSync(p);

@@ -88,6 +88,11 @@ export class Api {
     return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}`, undefined, signal);
   }
 
+  /** Document d'un enregistrement, à la demande (PDF « Document non définitif »), lu comme un fichier. */
+  document(entite: Reference, id: string, nom: string, signal?: AbortSignal): Promise<Blob> {
+    return this.http.appeler('GET', `${cheminDesDonnees(entite)}/${segment(id)}/_documents/${segment(nom)}`, { brut: true, signal });
+  }
+
   /** Historique des actes du cycle de vie d'un enregistrement, le plus ancien d'abord (permis à qui lit l'enregistrement). */
   historique(entite: Reference, id: string, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<EntreeDHistorique>> {
     return this.http.get(`${cheminDesDonnees(entite)}/${segment(id)}/_history`, parametres, signal);

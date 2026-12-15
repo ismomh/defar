@@ -38,6 +38,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chargerProjet } from '../projet.js';
 import { verifierProjet } from '../validateur.js';
 import { resoudreProjet } from '../resolution.js';
+import { ecrireRessourcesDuTransport } from '../ressources.js';
 import { demarrer as demarrerMoteur } from '../execution/demarrage.js';
 import { creerServeur, ecouter } from '../execution/serveur.js';
 import { ILOTS_INTEGRES } from '../execution/workflow.js';
@@ -80,6 +81,7 @@ export const cibleDeReference = {
     mkdirSync(sortie, { recursive: true });
     writeFileSync(join(sortie, 'modele.json'), `${JSON.stringify(resolu.modele, null, 2)}\n`);
     if (essai) writeFileSync(join(sortie, 'essai.json'), `${JSON.stringify(resolu.essai, null, 2)}\n`);
+    ecrireRessourcesDuTransport(join(sortie, 'ressources'), resolu.ressources, { avecEssai: essai });
     return { dossier: sortie };
   },
 

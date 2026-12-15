@@ -235,7 +235,7 @@
             "type": "object",
             "properties": {
               "motif": { "description": "Pointeur JSON avec jokers : *, ** et {nom}.", "type": "string", "pattern": "^(/[^/]+)+$" },
-              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "element", "cle-element"] },
+              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "element", "cle-element", "document"] },
               "entite": { "description": "Entité de référence : {x}, @/pointeur ou ^cle.", "type": "string", "pattern": "^(\\{\\w+\\}|@(/[^/]+)+|\\^\\w+)$" },
               "module": { "description": "Module visé par un chemin d'élément : ^cle.", "type": "string", "pattern": "^\\^\\w+$" }
             },

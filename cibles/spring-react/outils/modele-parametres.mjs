@@ -18,6 +18,7 @@ import { creerMoteur } from '../../../src/execution/moteur.js';
 import { creerApi } from '../../../src/execution/api.js';
 import { chargerImplementations } from '../../../src/execution/implementations.js';
 import { avecParametresDuSocle } from '../../../tests/projets/parametres.js';
+import { ecrireRessourcesDuTransport } from '../../../src/ressources.js';
 
 const depot = fileURLToPath(new URL('../../..', import.meta.url));
 const sortie = process.argv[2];
@@ -32,14 +33,16 @@ if (!valide) {
   console.error(formaterAnomalies(anomalies));
   process.exit(1);
 }
-const { modele, essai } = resoudreProjet(projet);
+const { modele, essai, ressources } = resoudreProjet(projet);
 const ecrire = (v) => `${JSON.stringify(v, null, 2)}\n`;
 mkdirSync(join(sortie, 'openapi'), { recursive: true });
 mkdirSync(join(sortie, 'meta'), { recursive: true });
 writeFileSync(join(sortie, 'modele.json'), ecrire(modele));
 writeFileSync(join(sortie, 'essai.json'), ecrire(essai));
+// Ressources transportées (docs/modele-resolu.md, « Ressources ») : aucune tant que le jeu ne cite pas de fichier d'essai.
+ecrireRessourcesDuTransport(join(sortie, 'ressources'), ressources);
 const { implementations } = await chargerImplementations(projet, modele);
-const moteur = creerMoteur(modele, { implementations, essai });
+const moteur = creerMoteur(modele, { implementations, essai, ressources });
 moteur.reinitialiser();
 const api = creerApi(moteur);
 for (const persona of Object.keys(api.traiter({ methode: 'GET', chemin: '/api/essai/personas' }).corps.personas)) {

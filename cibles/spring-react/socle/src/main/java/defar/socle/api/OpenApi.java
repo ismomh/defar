@@ -120,8 +120,9 @@ final class OpenApi {
             case "datetime" -> s = o("type", "string", "format", "date-time");
             case "time" -> s = o("type", "string", "pattern", "^\\d{2}:\\d{2}(:\\d{2})?$");
             case "file", "image" -> {
-                // En écriture, un fichier déposé se désigne par son identifiant (ou { id }), comme un lien.
-                return nullable(ref(ecriture ? "LienEcrit" : "Fichier"));
+                // En écriture, un fichier déposé se désigne par son identifiant (ou { id }), comme un lien. Un spécimen de
+                // signature (renderOnly) est servi sans identifiant : il n'est servi à personne (FichierRenduSeul).
+                return nullable(ref(ecriture ? "LienEcrit" : m.get("renderOnly") != null ? "FichierRenduSeul" : "Fichier"));
             }
             default -> s = o();
         }
@@ -366,6 +367,22 @@ final class OpenApi {
                     })));
         }
 
+        // Documents à la demande de l'entité (docs/contrat-api.md, « Documents ») : le PDF, ou ses valeurs canoniques.
+        if (e.get("documents") instanceof List<?> documents) {
+            for (Object document : documents) {
+                Map<?, ?> d = table(document);
+                chemins.put(base + "/{id}/_documents/" + d.get("name"), o("parameters", List.of(id),
+                        "get", operation("document." + n + "." + d.get("name"), "Document à la demande : " + d.get("label"), module, op -> {
+                            op.put("parameters", List.of(o("name", "format", "in", "query", "required", false, "schema", o("type", "string", "enum", List.of("values")),
+                                    "description", "values : les valeurs canoniques au lieu du PDF")));
+                            Map<String, Object> contenu = o("application/pdf", o("schema", o("type", "string", "format", "binary")));
+                            contenu.putAll(json(ref("ValeursDeDocument")));
+                            op.put("responses", o("200", o("description", "Le PDF marqué « Document non définitif », ou ses valeurs canoniques", "content", contenu),
+                                    "default", PROBLEME));
+                        })));
+            }
+        }
+
         if (meta.get("workflows") instanceof List<?> workflows) {
             for (Object workflow : workflows) {
                 Map<?, ?> w = table(workflow);
@@ -429,6 +446,41 @@ final class OpenApi {
                 "required", List.of("at", "by", "before", "after", "reset"),
                 "properties", o("at", o("type", "string", "format", "date-time"), "by", ref("Utilisateur"), "before", o(), "after", o(),
                         "reset", o("type", "boolean"))));
+    }
+
+    /**
+     * Valeurs canoniques d'un document ({@code defar-document-valeurs/1}) et réponse de la vérification d'un code ;
+     * {@code _allowed.documents}, décrit seulement ici (un modèle sans document garde le schéma Permissions qu'il avait).
+     */
+    @SuppressWarnings("unchecked")
+    private static void composantsDocuments(Map<String, Object> schemas) {
+        Map<String, Object> chaine = o("type", "string");
+        Map<String, Object> instant = o("type", "string", "format", "date-time");
+        schemas.put("ValeursDeDocument", o("type", "object",
+                "required", List.of("format", "document", "template", "record", "definitive", "producedAt", "fields"),
+                "properties", o("format", o("const", "defar-document-valeurs/1"), "document", chaine,
+                        "template", o("type", "string", "description", "Empreinte sha256 du gabarit"), "record", chaine,
+                        "definitive", o("type", "boolean"), "producedAt", instant, "fields", o("type", "object", "additionalProperties", true))));
+        schemas.put("VerificationDeDocument", o("type", "object",
+                "required", List.of("document", "label", "producedAt", "sha256"),
+                "properties", o("document", chaine, "label", o("type", "string", "description", "Libellé du document"), "producedAt", instant,
+                        "sha256", chaine, "record", o("type", "object", "required", List.of("id", "label"), "properties", o("id", chaine, "label", chaine),
+                                "description", "Présent si l'utilisateur lit l'enregistrement"))));
+        Map<String, Object> permissions = new LinkedHashMap<>((Map<String, Object>) schemas.get("Permissions"));
+        Map<String, Object> proprietes = new LinkedHashMap<>((Map<String, Object>) permissions.get("properties"));
+        proprietes.put("documents", o("type", "array", "items", chaine, "description",
+                "Documents que l'utilisateur peut obtenir à la demande sur cet enregistrement (noms courts) ; seulement sur une entité qui a des documents."));
+        permissions.put("properties", proprietes);
+        schemas.put("Permissions", permissions);
+    }
+
+    /** Vérification d'un document figé par son code (docs/contrat-api.md, « Documents »). */
+    private static void cheminsDocuments(Map<String, Object> chemins) {
+        chemins.put("/api/documents/verification/{code}", o(
+                "parameters", List.of(o("name", "code", "in", "path", "required", true, "schema", o("type", "string"),
+                        "description", "Code de vérification (douze caractères, groupés par quatre)")),
+                "get", operation("verifierDocument", "Vérifie un document produit par son code (ouvert à tout utilisateur connecté)", "application",
+                        op -> op.put("responses", reponses(200, reponse("Le document, et son enregistrement si vous le lisez", ref("VerificationDeDocument")))))));
     }
 
     /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
@@ -716,6 +768,18 @@ final class OpenApi {
         });
         cheminsApis(meta, apis, chemins);
         cheminsAssistants(meta, chemins);
+        // Documents : schémas des valeurs canoniques et route de vérification, si une entité servie a des documents.
+        if (table(meta.get("entities")).values().stream().anyMatch(e -> table(e).get("documents") instanceof List<?> l && !l.isEmpty())) {
+            composantsDocuments(schemas);
+            cheminsDocuments(chemins);
+        }
+        // Spécimens de signature servis (attribut renderOnly) : leur forme sans identifiant.
+        if (table(meta.get("entities")).values().stream().anyMatch(e -> table(table(e).get("members")).values().stream().anyMatch(m -> table(m).get("renderOnly") != null))) {
+            schemas.put("FichierRenduSeul", o("type", "object",
+                    "description", "Spécimen de signature (attribut image renderOnly) : son nom, sa taille et son type, jamais son identifiant ; seul le rendu d'un document le lit.",
+                    "required", List.of("name", "size", "contentType"),
+                    "properties", o("name", o("type", "string"), "size", o("type", "integer"), "contentType", o("type", "string"))));
+        }
         // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
         if (meta.containsKey("settings")) {
             composantsParametres(schemas);

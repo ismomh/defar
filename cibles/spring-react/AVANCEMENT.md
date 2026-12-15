@@ -2054,3 +2054,119 @@ et l'OpenAPI, la reconstitution des circuits clos à la migration, `historique: 
   sont gardées dans `defar_approbation`), et l'`openedAt` d'une étape passée dès son ouverture est déduit.
 - Le panneau « Historique » du client n'est pas rejoué contre le socle par Playwright (les parcours tournent sur la
   référence).
+
+## Ressources transportées et fichiers d'essai (chantier des documents, étape 3, 15 décembre 2026)
+
+Ressources non JSON d'un projet (`docs/conception-documents.md`, sections 8 et 9 ; `docs/modele-resolu.md`,
+« Ressources »).
+
+- `cible.js` copie les ressources du modèle résolu sous `src/main/resources/defar/ressources/<empreinte>.<extension>`
+  (`ecrireRessourcesDuTransport` de `src/ressources.js` ; les fichiers d'essai avec `--essai` seulement) ; la fiche
+  de l'application compte les ressources (`ressources`).
+- `defar.socle.modele.Ressources` : vérifie, au démarrage, le nom (`<sha256>.<pdf|png|jpg|ttf|otf|csv|xlsx>`) et
+  l'empreinte de chaque fichier ; bean de `SocleAutoConfiguration` (lecture `classpath*:defar/ressources/*` par le
+  chargeur du contexte, `ResourcePatternUtils.getResourcePatternResolver`) : un fichier mal nommé ou altéré empêche
+  l'application de démarrer (`ErreurModele`).
+- `JeuDEssai` porte les ressources ; `JeuDEssai.charger(flux, ressources)` refuse un jeu d'essai qui cite un fichier
+  d'essai absent (`charger(flux)` garde le comportement d'avant, sans ressource).
+- `Chargement` dépose un fichier d'essai cité (`{ resource, name, mediaType }` d'un attribut `file` ou `image`) dans
+  `defar_fichier`, sous l'identifiant `Identifiants.deTexte("fichier-d-essai:<empreinte>:<nom>")`, le même que la
+  référence, une seule fois par fichier et par nom.
+
+Tests : `essai.FichiersDEssaiTest` (4, dont 1 en base : deux salles citent la même photo, un seul dépôt, octets et
+type servis, identifiant épinglé sur celui que calcule la référence) ; `configuration.SocleAutoConfigurationTest`
+(`uneRessourceAltereeEmpecheLeDemarrage`, ajouté à la relecture : un contexte démarré par `ApplicationContextRunner`
+sur un chargeur qui porte `defar/modele.json` et `defar/ressources/<empreinte>.png` refuse de démarrer, `ErreurModele`
+« altérée », puis démarre avec le bon fichier, une ressource vérifiée ; la lecture par le chargeur de la classe, celle
+d'avant, ne voyait pas les ressources de ce chargeur et fait échouer le test).
+
+| Vérification | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | sortie 0 ; 1391 + 2 tests, 0 échec, 0 ignoré |
+| Cinq projets de la CI | `npm run fabriquer -- examples/<projet> --catalogue examples/catalogue --cible spring-react --sortie …` | conformes avec réserves (5, 4, 29, 5, 4) ; rang 3 entier (23, 45, 35, 11, 19) ; rang 4 entier (646, 1491, 1103, 177, 2275) ; aucune ressource (aucun exemple n'en cite) |
+| Copie de gestion-salles avec une photo d'essai | même commande sur la copie | conforme avec réserves (5) ; « Ressources du modèle vérifiées : 1 » au démarrage ; 23/23 au rang 3 ; `GET /api/files/<id>` rend les octets du fichier (même SHA-256) sous l'identifiant que donne la référence |
+
+Les modèles de test (`outils/modeles-de-test.sh`) ne changent pas : aucun projet d'exemple ne cite de fichier d'essai.
+
+Après la relecture (15 décembre 2026) : bean `ressources` lu par le chargeur du contexte, test de contexte
+`uneRessourceAltereeEmpecheLeDemarrage` ; `outils/modele-parametres.mjs` passe et écrit les ressources (sorties inchangées).
+`DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` : sortie 0, 1392 + 2 tests, 0 échec, 0 ignoré ;
+les cinq projets de la CI fabriqués comme ci-dessus, mêmes verdicts et mêmes comptes.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+La copie des ressources, leur vérification au démarrage et le chargement des fichiers d'essai.
+
+## Documents d'un enregistrement (chantier des documents, étape 5, 15 décembre 2026)
+
+Portage de `src/execution/documents.js` et de `src/pdf/pdf.js` (`docs/conception-documents.md`, décisions 6 à 10 et
+17, section 12, étape 5 ; spécification : `docs/cibles/spring-react.md`, « Documents d'un enregistrement »). La
+cible déclare `documents/1` (`cible.js`).
+
+- **PDF** : `defar.socle.documents.Pdf` sur Apache PDFBox 3.0.8 (licence Apache 2.0, version exacte hors de la
+  gestion de Spring Boot) : inventaire d'un gabarit (forme de la référence), remplissage (texte, cases, boutons radio,
+  listes, image d'un bouton), champs en lecture seule sans aplatissement, mention en bas de chaque page, valeurs
+  canoniques jointes `valeurs.json`. L'image d'un bouton posée par PDFBox, le marquage en lecture seule sans
+  aplatissement et la relecture par la référence (`valeursJointes` de `src/pdf/pdf.js`) sont vérifiés, ce que la
+  conception laissait à cette étape (« Image dans un bouton avec PDFBox »).
+- **Police par défaut** : DejaVu Sans, copiée de `src/pdf/polices/` dans le jar par le `pom.xml` (`defar/socle/polices/`,
+  avec `LICENCE-DejaVu.txt`), embarquée **entière** dans chaque PDF (environ 435 Ko) : PDFBox régénère l'apparence
+  des champs avec la police de `/DR`, qu'un sous-ensemble laisserait sans glyphes.
+- **Valeurs canoniques** : `defar.socle.processus.Documents` (sources `value`, `step`, `transition`, `show`,
+  `status`, `verification`, `blank` ; dernier tour d'un circuit dans `defar_approbation`, entrées dans
+  `defar_historique`) ; mise en forme des textes par `defar.socle.moteur.MiseEnForme`, tirée de `Notifications`
+  (même rendu des notifications, `Notifications` n'en garde plus de copie).
+- **Routes** : `…/{id}/_documents/{nom}` (PDF ou `?format=values`), `/api/documents/verification/{code}`,
+  `_allowed.documents`, `documents` d'une entité dans `/api/meta/app`, OpenAPI, `document` de `POST /api/essai/observer`.
+- **Production figée** : action `produce` dans la transaction de la transition (`MoteurDeWorkflow`), fichier déposé
+  au nom du système, code `defar.socle.documents.CodeDeVerification`, échec de rendu en `422` sans rien écrire.
+- **`defar_fichier`, version 7 des tables du système** : colonnes `produit_document`, `produit_enregistrement`,
+  `produit_sha256`, `produit_code` (index `ix_defar_fichier_produit_code`) et `specimen` (`boolean NOT NULL DEFAULT
+  false`) ; une base en version 6 les reçoit par `ALTER TABLE … ADD COLUMN`, sans décision à prendre.
+- **Spécimens** : marque `specimen` posée par `Ecriture` (écriture et chargement du jeu d'essai, qui passe par elle),
+  jamais retirée ; `Lecture.lireFichier` la teste avant toute autre règle (`404`) et ne compte jamais un attribut
+  `renderOnly` parmi les porteurs ; un spécimen cité par un attribut ordinaire est refusé (`422`, « fichier
+  inconnu ») ; seul un fichier que la personne vient de déposer devient spécimen (refusés : document figé, fichier
+  d'une autre personne, fichier déjà porté par un autre attribut, `Ecriture.specimenAdmis`) ; le brouillon des
+  conditions ignore `renderOnly` et s'évalue dans `Magasin.essayer` ; un dépôt pendant un essai ne touche pas au
+  disque ; un attribut devenu `renderOnly` : `Migration.specimens` marque les fichiers qu'il porte déjà.
+- **Chargement du modèle** : sans `documents/1`, `ChargeurModele` refuse la rubrique `documents`, la rubrique d'un rôle,
+  `renderOnly` et `produce` ; un document dont le gabarit n'est pas parmi les ressources vérifiées empêche le
+  démarrage.
+
+Tests : `processus.VecteursDocumentsTest` (23 : les 19 vecteurs de `tests/vecteurs/documents.json` rejoués **en
+base** — modèle du vecteur écrit par `outils/modeles-de-test.sh` sous `defar/documents/NN.json`, lignes, fichiers,
+tours et entrées d'historique insérés en SQL, puis le calcul de `Documents` —, l'inventaire de `gabarits.json`, le
+remplissage du gabarit fictif relu, la police et sa licence, le code de vérification) ;
+`migrations.MigrationTest.uneBaseEnVersion6RecoitLesColonnesDesDocuments` ; écarts attendus de la version 7 dans
+`MigrationTest`, `MigrationDeLHistoriqueTest` et `MigrationDesParametresTest` ;
+`MigrationTest.unAttributImageDevenuRenderOnlyMarqueSesFichiersCommeSpecimens` ; `api.DocumentsALEssaiTest` (9, sur
+`epreuve-documents` et ses variantes : rendu qui échoue sans rien écrire, validation à blanc et dépôt pendant un essai
+sans fichier laissé, spécimen jamais servi même remplacé et refusé à un attribut ordinaire, spécimen réservé au
+fichier que la personne vient de déposer, conditions d'affichage sans marque, gabarit absent qui empêche le démarrage,
+persona à deux rôles, équipement hors de la portée vide dans l'aperçu). Le comportement de l'API est aussi vérifié de
+bout en bout par le rang 3 (15 scénarios de `epreuve-documents`, constats `document`) et par la famille de contrôles
+`documents` au rang 4, comparée à l'exécution de référence.
+
+| Vérification | Commande | Résultat |
+|---|---|---|
+| Tests du socle, base comprise | `DEFAR_TEST_JDBC_URL=… mvn -B -o -f cibles/spring-react/pom.xml install` | sortie 0 ; 1426 + 2 tests, 0 échec, 0 ignoré (après la relecture ; 1416 à la réalisation) |
+| Six projets de la CI | `npm run fabriquer -- examples/<projet> --catalogue examples/catalogue --cible spring-react --sortie …` | conformes avec réserves (5, 4, 29, 5, 4 et 2) ; rang 3 entier (23, 45, 35, 11, 19 et 15) ; rang 4 entier (646, 1491, 1103, 177, 2275 et 740) |
+| `epreuve-documents`, famille `documents` | même commande | 302 contrôles sur 302 (177 sur la cible `reference`, sans oracle à comparer) |
+
+`epreuve-documents` est fabriqué en CI sur `spring-react` (job `spring-react`, `.github/workflows/ci.yml`).
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+Tout : la couche PDF (une bibliothèque PDF .NET, police embarquée, valeurs jointes relues par la référence), les
+valeurs canoniques et leurs vecteurs, les routes, `produce` dans la transaction, le code de vérification, les
+colonnes de `defar_fichier` (version 7 des tables du système de la cible) et la marque `specimen`,
+`documents/1` dans son contrat.
+
+### Non fait
+
+- Le PDF de `spring-react` n'est pas comparé octet à octet à celui de la référence (décision : seules les valeurs
+  canoniques se comparent) ; sa mise en page (place de la mention, rendu des champs) n'est vérifiée que par la
+  relecture des champs et des valeurs jointes.
+- Le menu « Documents » du client n'est pas rejoué contre le socle par Playwright (les parcours tournent sur la
+  référence).

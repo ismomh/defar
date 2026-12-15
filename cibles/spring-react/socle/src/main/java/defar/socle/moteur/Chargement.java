@@ -13,6 +13,7 @@ import defar.socle.json.Json;
 import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDeDonnees;
 import defar.socle.modele.Membre;
+import defar.socle.modele.Ressources;
 import defar.socle.moteur.Ecriture.Options;
 
 /**
@@ -217,7 +218,7 @@ public final class Chargement {
             Map<String, Object> existant = moteur.magasin.lire(a.entite(), a.id());
             if (existant != null) {
                 Map<String, Object> remplace = new LinkedHashMap<>(existant);
-                remplace.putAll(ecriture.normaliser(a.entite(), valeurs, false));
+                remplace.putAll(ecriture.normaliser(a.entite(), valeurs, false, new Ecriture.Attache(Session.SYSTEME, a.entite(), a.id())));
                 remplace.put(Magasin.SUPPRIME, false);
                 remplace.put(Magasin.VERSION, ((Number) existant.get(Magasin.VERSION)).intValue() + 1);
                 moteur.magasin.remplacer(a.entite(), remplace);
@@ -268,6 +269,9 @@ public final class Chargement {
 
     @SuppressWarnings("unchecked")
     private Object valeurDeLigne(Membre m, Object v, String parent, List<EnAttente> attente, Map<String, Map<String, Object>> noms) {
+        if (m.estAttribut() && m.type().estFichier() && v instanceof Map<?, ?> citation && citation.get("resource") instanceof String) {
+            return fichierDEssai(citation);
+        }
         if (!m.estRelation()) {
             return v;
         }
@@ -286,6 +290,27 @@ public final class Chargement {
             enfants.add(valeurs);
         }
         return enfants;
+    }
+
+    /**
+     * Fichier d'essai cité par une ligne ({@code { "resource": <empreinte>, "name", "mediaType" }}) : déposé
+     * depuis les ressources transportées, sous un identifiant déduit de l'empreinte et du nom (le même que
+     * sur le moteur de référence), une seule fois s'il est cité plusieurs fois. Rend son identifiant.
+     */
+    private String fichierDEssai(Map<?, ?> citation) {
+        String empreinte = (String) citation.get("resource");
+        String nom = citation.get("name") instanceof String n ? n : empreinte;
+        Ressources.Ressource ressource = moteur.essai() == null ? null : moteur.essai().ressources().ressource(empreinte);
+        if (ressource == null || !Ressources.empreinte(ressource.octets()).equals(empreinte)) {
+            throw Probleme.mauvaiseRequete("jeu de données : le fichier d'essai « " + nom + " » (" + empreinte
+                    + ") manque aux ressources reçues avec le modèle, ou il a été altéré");
+        }
+        String id = Identifiants.deTexte("fichier-d-essai:" + empreinte + ":" + nom);
+        if (moteur.magasin.fichier(id) == null) {
+            String type = citation.get("mediaType") instanceof String t ? t : ressource.typeDeContenu();
+            moteur.magasin.deposerFichier(new Magasin.Fichier(id, nom, type, ressource.octets().length, ressource.octets(), null), moteur.maintenant());
+        }
+        return id;
     }
 
     /** Identifiant de l'enregistrement que désigne une valeur de relation d'un jeu de données. */

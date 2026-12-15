@@ -18,6 +18,9 @@ node bin/resoudre.js examples/epreuve-primitives -c examples/catalogue -o "$CIBL
 # Projet d'épreuve du cloisonnement (defar-modele/2, organization/1 et dataScope/1 : rôles réservés à une structure,
 # écriture de l'organisation, portées des rôles sur les entités cloisonnées ; docs/conception-cloisonnement.md).
 node bin/resoudre.js examples/epreuve-cloisonnement -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-cloisonnement"
+# Projet d'épreuve des documents (defar-modele/2, documents/1 : document à la demande et figé, spécimens de signature,
+# code de vérification ; docs/conception-documents.md), avec ses ressources (gabarit, fichiers d'essai).
+node bin/resoudre.js examples/epreuve-documents -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-documents"
 # Paramètres applicatifs (defar-modele/2, settings/1) : gestion-salles et neuf paramètres, avec l'OpenAPI et
 # /api/meta/app du moteur de référence par persona (ParametresApplicatifsTest).
 node "$CIBLE/outils/modele-parametres.mjs" "$CIBLE/socle/src/test/resources/defar/parametres"
@@ -47,3 +50,14 @@ mkdirSync(sortie, { recursive: true });
 const doc = JSON.parse(readFileSync('tests/vecteurs/agregats.json', 'utf8'));
 writeFileSync(sortie + '/modele.json', JSON.stringify(modeleDesVecteurs(doc), null, 2) + '\\n');
 " "$CIBLE/socle/src/test/resources/defar/agregats"
+# Modèles des vecteurs de documents (tests/vecteurs/documents.json), un par vecteur, rejoués par VecteursDocumentsTest :
+# même modèle résolu que le test du moteur de référence (tests/vecteurs/modele-documents.js).
+node --input-type=module -e "
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fichiersDesVecteurs, modeleDuVecteur } from './tests/vecteurs/modele-documents.js';
+const sortie = process.argv[1];
+mkdirSync(sortie, { recursive: true });
+const doc = JSON.parse(readFileSync('tests/vecteurs/documents.json', 'utf8'));
+const fichiers = fichiersDesVecteurs(doc, 'tests/vecteurs');
+doc.vecteurs.forEach((v, i) => writeFileSync(sortie + '/' + String(i + 1).padStart(2, '0') + '.json', JSON.stringify(modeleDuVecteur(doc, v, fichiers), null, 2) + '\\n'));
+" "$CIBLE/socle/src/test/resources/defar/documents"

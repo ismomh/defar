@@ -7,6 +7,7 @@ import { ENTITE, estObjet, dureeEnMs, auChemin, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as documents from './documents.js';
 import { metaPublique, metaSession, metaApplication } from './meta.js';
 import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
@@ -159,6 +160,15 @@ export function creerApi(moteur) {
       if (!historique.aUnCycleDeVie(moteur, ref)) introuvable(`« ${p.entite} » n'a pas de cycle de vie, donc pas d'historique`);
       return ok(historique.lire(moteur, session, ref, p.id, requete));
     }],
+    // Document à la demande (docs/contrat-api.md, « Documents ») : le PDF marqué « Document non définitif », ou ses
+    // valeurs canoniques avec format=values. Le segment _documents ne peut pas être un nom de membre.
+    ['GET', 'data/:module/:entite/:id/_documents/:nom', ({ p, session, requete }) => {
+      // Format contrôlé d'abord : un format inconnu est un 400, quels que soient les droits, et rien n'est rendu.
+      if (requete.format !== undefined && requete.format !== 'values') mauvaiseRequete('format admis : values');
+      const rendu = documents.aLaDemande(moteur, session, entiteDe(p), p.id, p.nom, { format: requete.format });
+      if (requete.format === 'values') return ok(rendu.valeurs);
+      return { status: 200, corps: Buffer.from(rendu.pdf).toString('base64'), type: 'application/pdf', nom: rendu.nom, cache: 'no-store' };
+    }],
     ['GET', 'data/:module/:entite/:id/:relation', ({ p, session, requete }) => {
       const ref = entiteDe(p);
       const { enr, acces } = moteur.visible(session, ref, p.id);
@@ -180,6 +190,11 @@ export function creerApi(moteur) {
     ['POST', 'notifications/:id/read', ({ p, session }) => { faits.marquerLue(moteur, session, p.id); return ok(null, 204); }],
 
     ['POST', 'files', ({ session, corps }) => ok(moteur.deposerFichier(session, objet(corps)), 201)],
+    // Vérification d'un document figé par son code, ouverte à tout utilisateur connecté (servie si le modèle a des documents).
+    ...(documents.avecDocuments(moteur) ? [
+      // Le code arrive décodé par traiter (un code mal encodé y est un chemin inconnu : 404, comme un code inconnu).
+      ['GET', 'documents/verification/:code', ({ p, session }) => ok(documents.verifier(moteur, session, p.code))],
+    ] : []),
     ['GET', 'files/:id', ({ p, session }) => {
       const f = moteur.lireFichier(session, p.id);
       return { status: 200, corps: f.content, type: f.contentType, nom: f.name };
@@ -246,10 +261,18 @@ export function creerApi(moteur) {
       return ok({ id: ev.id }, 202);
     }), { anonyme: true }],
     ['POST', 'essai/observer', essai(({ corps }) => {
-      const { entity, id, paths = [], history = false } = objet(corps);
+      const { entity, id, paths = [], history = false, document = null } = objet(corps);
       if (!modele.entities[entity]) introuvable(`entité inconnue : ${entity}`);
       // history : le journal de l'enregistrement, sans contrôle de droits, même supprimé (constat history d'un scénario).
       const journal = history ? { history: historique.observer(moteur, entity, id) } : {};
+      // document : { name, produced } : valeurs canoniques du document (figé : celles jointes au fichier produit), sans
+      // contrôle de droits (constat document d'un scénario).
+      if (document !== null) {
+        if (!estObjet(document) || typeof document.name !== 'string') mauvaiseRequete('document : { name, produced }');
+        const lu = documents.observer(moteur, entity, id, document.name, { produced: document.produced === true });
+        if (lu.erreur) mauvaiseRequete(lu.erreur);
+        journal.document = lu.valeurs;
+      }
       const enr = moteur.magasin.lire(entity, id);
       if (!enr || enr._deleted) return ok({ exists: false, values: {}, awaiting: [], ...journal });
       const vue = moteur.vue(entity, enr);
@@ -282,7 +305,15 @@ export function creerApi(moteur) {
    */
   function traiter({ methode, chemin, requete = {}, corps = null, identifiant = null }) {
     try {
-      const segments = chemin.replace(/^\/+|\/+$/g, '').split('/').map((s) => decodeURIComponent(s));
+      // Un segment mal encodé (« %E0%A4%A ») ne désigne rien : 404, et non une erreur inattendue.
+      const decoder = (s) => {
+        try {
+          return decodeURIComponent(s);
+        } catch {
+          return introuvable(`chemin inconnu : ${chemin}`);
+        }
+      };
+      const segments = chemin.replace(/^\/+|\/+$/g, '').split('/').map(decoder);
       if (segments[0] !== 'api') introuvable(`chemin inconnu : ${chemin}`);
       const { route, cheminConnu } = trouver(methode.toUpperCase(), segments.slice(1));
       if (!route) refuser(cheminConnu ? 405 : 404, cheminConnu ? 'bad-request' : 'not-found', cheminConnu ? `méthode ${methode} non admise sur ${chemin}` : `chemin inconnu : ${chemin}`);

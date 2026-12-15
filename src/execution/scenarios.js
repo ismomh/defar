@@ -19,6 +19,12 @@ export const transportHttp = (base) => async (methode, chemin, { requete = {}, c
   if (persona) entetes.authorization = `Basic ${Buffer.from(`${persona}:${persona}`).toString('base64')}`;
   if (corps !== null) entetes['content-type'] = 'application/json';
   const reponse = await fetch(url, { method: methode, headers: entetes, body: corps === null ? undefined : JSON.stringify(corps) });
+  // Un contenu binaire servi (PDF d'un document, fichier déposé) est rendu comme par transportLocal : ses octets en
+  // base64 et son type (famille « documents » des contrôles dérivés).
+  const type = (reponse.headers.get('content-type') ?? '').split(';')[0].trim();
+  if (reponse.ok && type && !/json$/.test(type) && !type.startsWith('text/')) {
+    return { status: reponse.status, corps: Buffer.from(await reponse.arrayBuffer()).toString('base64'), type };
+  }
   const texte = await reponse.text();
   let lu = null;
   try {
@@ -83,6 +89,9 @@ function couplage(attendues, observees) {
 }
 
 const decrireTentative = (t) => `${t.service ?? '?'} ${t.operation ?? '?'}${t.status !== undefined ? ` ${t.status}` : ''}${t.timeout ? ' délai dépassé' : ''}${t.outcome ? ` (${t.outcome})` : ''}`;
+
+/** Texte JSON aux clés triées : égalité profonde de deux valeurs. */
+const ecrireTrie = (v) => JSON.stringify(v ?? null, (_, x) => (estObjet(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 
 /** Multiensembles égaux ? (comparaison de listes sans tenir compte de l'ordre) */
 function memesElements(a, b) {
@@ -204,6 +213,41 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         }
       });
       return erreursHistorique;
+    };
+
+    /**
+     * Constat document (docs/scenarios.md, « Documents ») : valeurs canoniques du document observé, figé (produced) ou
+     * à la demande. Seuls les champs cités sont comparés, plus definitive (déduit de produced). Un champ montré en by
+     * s'écrit { persona } (traduit en son nom par GET /api/meta/session) ; une signature { image, by } compare by au
+     * login du persona ; { resolves: true } vérifie que le code se résout vers ce document.
+     */
+    const comparerDocument = async (attendu, valeurs, persona) => {
+      const nom = attendu.name;
+      if (!estObjet(valeurs)) return [`document « ${nom} » : ${attendu.produced ? 'aucun document produit' : 'aucune valeur observée'}`];
+      const erreursDocument = [];
+      const definitif = attendu.produced === true;
+      if (valeurs.definitive !== definitif) erreursDocument.push(`document « ${nom} » : definitive attendu ${definitif}, obtenu ${ecrire(valeurs.definitive)}`);
+      const loginDe = (id) => essai.personas?.[id]?.login ?? id;
+      const nomDuPersona = async (id) => (await exiger('GET', '/api/meta/session', { persona: id }, `session de ${id}`)).label;
+      for (const [champ, v] of Object.entries(attendu.fields ?? {})) {
+        if (!Object.hasOwn(valeurs.fields ?? {}, champ)) { erreursDocument.push(`document « ${nom} », ${champ} : champ absent des valeurs`); continue; }
+        const o = valeurs.fields[champ];
+        let egal;
+        if (estObjet(v) && v.resolves === true) {
+          if (typeof o !== 'string') egal = false;
+          else {
+            const r = await appel('GET', `/api/documents/verification/${encodeURIComponent(o)}`, { persona: persona ?? Object.keys(essai.personas ?? {})[0] });
+            egal = r.status === 200 && r.corps?.document === valeurs.document;
+          }
+        } else if (estObjet(v) && typeof v.persona === 'string' && Object.keys(v).length === 1) {
+          egal = estObjet(o) ? o.by === loginDe(v.persona) : o === await nomDuPersona(v.persona);
+        } else if (estObjet(v) && estObjet(o) && typeof v.by === 'object' && v.by !== null) {
+          // signature écrite { image, by: { persona } }
+          egal = o.by === loginDe(v.by.persona) && (!Object.hasOwn(v, 'image') || ecrire(v.image) === ecrire(o.image));
+        } else egal = ecrireTrie(v) === ecrireTrie(o);
+        if (!egal) erreursDocument.push(`document « ${nom} », ${champ} : attendu ${ecrire(v)}, obtenu ${ecrire(o)}`);
+      }
+      return erreursDocument;
     };
 
     /**
@@ -473,6 +517,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         else {
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], history: true } }, 'observation');
           erreurs.push(...comparerHistorique(x.history, etat.history));
+        }
+      }
+      if (x.document) {
+        if (!observee) erreurs.push('document : aucune instance à observer');
+        else {
+          const demande = { name: x.document.name, produced: x.document.produced === true };
+          const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], document: demande } }, 'observation');
+          erreurs.push(...await comparerDocument(x.document, etat.document, persona));
         }
       }
       if (x.can || x.cannot || x.hidden) {

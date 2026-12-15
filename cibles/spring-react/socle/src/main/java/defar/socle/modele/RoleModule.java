@@ -21,13 +21,21 @@ import defar.socle.expressions.Expression;
  *                       à cette structure ; {@code null} pour un rôle sans condition
  * @param portee         portée du rôle sur les entités cloisonnées ({@code scope}, capacité {@code dataScope/1}), ou
  *                       {@code null} : un rôle sans portée ne voit rien d'une entité cloisonnée
+ * @param documents      documents que le rôle obtient à la demande ({@code documents}, capacité {@code documents/1} :
+ *                       références qualifiées), vide s'il n'en cite pas
  */
 public record RoleModule(String ref, String module, String nom, String libelle, String description,
-        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee) {
+        List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee,
+        List<String> documents) {
+
+    public RoleModule(String ref, String module, String nom, String libelle, String description,
+            List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee) {
+        this(ref, module, nom, libelle, description, fonctionnalites, entites, parametres, pour, portee, List.of());
+    }
 
     public RoleModule(String ref, String module, String nom, String libelle, String description,
             List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour) {
-        this(ref, module, nom, libelle, description, fonctionnalites, entites, parametres, pour, null);
+        this(ref, module, nom, libelle, description, fonctionnalites, entites, parametres, pour, null, List.of());
     }
 
     /**

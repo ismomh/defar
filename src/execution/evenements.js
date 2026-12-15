@@ -236,7 +236,7 @@ export function destinataires(moteur, to, donnees, session = moteur.SYSTEME, ref
 }
 
 /** Définition du membre au bout d'un chemin depuis une entité, ou null. */
-function membreAuChemin(moteur, ref, chemin) {
+export function membreAuChemin(moteur, ref, chemin) {
   let entite = moteur.modele.entities[ref];
   let membre = null;
   for (const segment of chemin.split('.')) {
@@ -247,16 +247,21 @@ function membreAuChemin(moteur, ref, chemin) {
   return membre;
 }
 
-/** Écrit une valeur dans un message : dates et heures dans le fuseau et la langue de l'application. */
-function formater(moteur, v, membre = null) {
+/**
+ * Écrit une valeur dans un message : dates et heures dans le fuseau et la langue de l'application. Avec selonLeType
+ * (valeurs canoniques d'un document, que toute cible reproduit), la mise en forme suit le type du membre quand il est
+ * connu : un texte qui ressemble à une date reste tel quel ; sans membre, la valeur est reconnue à sa forme.
+ */
+export function formater(moteur, v, membre = null, { selonLeType = false } = {}) {
   const langue = moteur.modele.app.locale?.language ?? 'fr';
   if (v === null || v === undefined) return '';
-  if (Array.isArray(v)) return v.map((x) => formater(moteur, x, membre)).join(', ');
+  if (Array.isArray(v)) return v.map((x) => formater(moteur, x, membre, { selonLeType })).join(', ');
   if (typeof v === 'boolean') return v ? 'oui' : 'non';
   if (typeof v === 'number') return new Intl.NumberFormat(langue).format(v);
   if (estObjet(v)) return String(v._display ?? v.name ?? v.id ?? '');
   if (membre?.type === 'enum') return moteur.modele.enums[membre.enum]?.values.find((x) => x.code === v)?.label ?? v;
-  if (lireDate(v) !== null) {
+  if (selonLeType && membre?.kind === 'attribute' && membre.type !== 'date' && membre.type !== 'datetime') return String(v);
+  if (lireDate(v) !== null && !(selonLeType && membre?.type === 'datetime')) {
     const [annee, mois, jour] = v.split('-').map(Number);
     return new Intl.DateTimeFormat(langue, { timeZone: 'UTC', dateStyle: 'short' }).format(new Date(Date.UTC(annee, mois - 1, jour)));
   }

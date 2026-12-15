@@ -88,20 +88,24 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             reconstitution = List.of(ReconstitutionDesCircuits.instruction(nouveau));
             remarques.add(new Remarque(ReconstitutionDesCircuits.REMARQUE, ReconstitutionDesCircuits.COMPTE));
         }
-        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, parametres.instructions(), reconstitution,
+        List<String> valeurs = new ArrayList<>(parametres.instructions());
+        int instructionsDesParametres = valeurs.size();
+        valeurs.addAll(specimens(ancien, systemeAncien, nouveau, correspondance));
+        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, valeurs, instructionsDesParametres, reconstitution,
                 entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
-        return suivante(ancien, nouveau, correspondance, remarques, List.of(), List.of(), entete);
+        return suivante(ancien, nouveau, correspondance, remarques, List.of(), 0, List.of(), entete);
     }
 
     /**
-     * {@code valeurs} : instructions sur les valeurs des paramètres applicatifs, écrites après celles du schéma ;
+     * {@code valeurs} : instructions sur les valeurs, écrites après celles du schéma : d'abord celles des paramètres
+     * applicatifs (les {@code parametres} premières), puis la marque des spécimens de signature ;
      * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
      */
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
-            List<String> reconstitution, String entete) {
+            int parametres, List<String> reconstitution, String entete) {
         Renommage renommage = new Renommage(ancien, correspondance);
         Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
         comparaison.comparer();
@@ -130,11 +134,16 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             sql.append('\n').append(SchemaSql.script(renommage.instructions));
         }
         sql.append('\n').append(SchemaSql.script(comparaison.automatiques));
-        if (!valeurs.isEmpty()) {
+        if (parametres > 0) {
             sql.append("\n-- Paramètres applicatifs : renommages tracés, et valeurs en service devenues invalides ou laissées par un paramètre retiré ramenées au défaut\n")
                     .append("-- (journalisé « Système », voir « À SAVOIR »).\n");
             correspondance.appliques().stream().filter(r -> r.startsWith("paramètre applicatif ")).forEach(r -> sql.append("--   ").append(r).append('\n'));
-            sql.append(SchemaSql.script(valeurs));
+            sql.append(SchemaSql.script(valeurs.subList(0, parametres)));
+        }
+        if (valeurs.size() > parametres) {
+            sql.append("\n-- Spécimens de signature : les fichiers déjà attachés à un attribut devenu renderOnly reçoivent la marque specimen,\n")
+                    .append("-- qui ne s'enlève jamais : ils ne sont plus servis à personne, déposant compris (docs/execution.md, « Spécimens de signature »).\n");
+            sql.append(SchemaSql.script(valeurs.subList(parametres, valeurs.size())));
         }
         if (!reconstitution.isEmpty()) {
             sql.append("\n-- Historique des actes (tables du système, version 6) : circuits déjà clos reconstitués, une fois (voir « À SAVOIR »).\n")
@@ -286,6 +295,38 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             entite = m == null ? null : ancien.entites().get(m.cible());
         }
         return renomme;
+    }
+
+    /**
+     * Spécimens de signature (docs/execution.md, « Spécimens de signature ») : un attribut fichier ou image d'une entité
+     * qui existait, devenu {@code renderOnly} (ou déjà {@code renderOnly} quand la base passe en version 7 des tables du
+     * système, où la marque naît), peut porter des fichiers déjà servis à leur déposant et à ses lecteurs ; ils reçoivent
+     * la marque {@code specimen}, qui ne s'enlève jamais. Instruction idempotente, écrite d'après le modèle migré.
+     */
+    static List<String> specimens(Modele ancien, int systemeAncien, Modele nouveau, Correspondance c) {
+        Map<String, String> anciennes = new HashMap<>();
+        c.entites().forEach((avant, apres) -> anciennes.put(apres, avant));
+        List<String> instructions = new ArrayList<>();
+        for (Entite e : nouveau.entites().values()) {
+            Entite avant = ancien.entites().get(anciennes.getOrDefault(e.ref(), e.ref()));
+            if (avant == null) {
+                continue;
+            }
+            for (Membre m : e.membres().values()) {
+                if (!m.estAttribut() || m.estCalcule() || !m.type().estFichier() || m.option("renderOnly") == null) {
+                    continue;
+                }
+                Membre precedent = avant.membres().values().stream().filter(x -> c.membre(avant.ref(), x.nom()).equals(m.nom())).findFirst().orElse(null);
+                if (precedent == null || !precedent.estAttribut() || precedent.estCalcule() || !precedent.type().estFichier()
+                        || (systemeAncien >= 7 && precedent.option("renderOnly") != null)) {
+                    continue;
+                }
+                String colonne = citer(Nommage.colonne(m));
+                instructions.add("UPDATE " + citer(Nommage.TABLE_FICHIERS) + " SET \"specimen\" = true WHERE " + citer(Nommage.ID) + " IN (SELECT " + colonne
+                        + " FROM " + citer(Nommage.table(e)) + " WHERE " + colonne + " IS NOT NULL) AND NOT \"specimen\"");
+            }
+        }
+        return instructions;
     }
 
     /**

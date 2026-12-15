@@ -27,11 +27,11 @@ export async function preparer(dossierProjet, catalogue) {
  *   sortie : dossier où assembler l'application (un dossier temporaire, supprimé ensuite, par défaut)
  */
 export async function jouerSur({ cible, dossierProjet, catalogue, sortie = null, garder = () => true }) {
-  const { projet, modele, essai } = await preparer(dossierProjet, catalogue);
+  const { projet, modele, essai, ressources } = await preparer(dossierProjet, catalogue);
   const scenarios = essai.scenarios.filter(garder);
   if (cible.nom === cibleDeReference.nom) {
     const { implementations } = await chargerImplementations(projet, modele);
-    const moteur = creerMoteur(modele, { implementations, essai });
+    const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
     return jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios });
   }

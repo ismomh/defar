@@ -279,6 +279,22 @@
           }
         },
         {
+          "if": { "properties": { "type": { "const": "image" } } },
+          "then": {
+            "properties": {
+              "renderOnly": {
+                "description": "Spécimen de signature (docs/conception-documents.md, décision 8) : une fois attachée à son enregistrement, l'image n'est servie à personne, déposant et titulaire compris ; seul le rendu d'un document la lit, pour la placer dans un emplacement « signature » d'après la personne consignée à l'historique. holder : relation oneToOne, ou manyToOne couverte par une contrainte unique, vers l'entité des utilisateurs. Ce n'est ni une signature électronique ni une preuve. Demande la capacité « documents ».",
+                "type": "object",
+                "properties": {
+                  "holder": { "description": "Relation vers le titulaire du spécimen (un titulaire, un spécimen).", "$ref": "#/$defs/memberName" }
+                },
+                "required": ["holder"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
           "if": { "properties": { "type": { "const": "enum" } } },
           "then": {
             "properties": {

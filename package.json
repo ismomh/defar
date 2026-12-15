@@ -15,15 +15,18 @@
     "assistant": "node bin/assistant-mcp.js",
     "maquettes": "node bin/maquettes.js",
     "ecrans-wf": "node bin/ecrans-wf.js",
+    "deposer": "node bin/deposer.js",
     "studio": "node bin/studio.js"
   },
   "engines": {
     "node": ">=20"
   },
-  "devDependencies": {
+  "dependencies": {
+    "@pdfme/pdf-lib": "6.2.8",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
-    "ajv-i18n": "4.2.0"
+    "ajv-i18n": "4.2.0",
+    "fontkit": "3.0.0"
   },
   "bin": {
     "defar-valider": "bin/valider.js",
@@ -35,6 +38,7 @@
     "defar-assistant": "bin/assistant-mcp.js",
     "defar-maquettes": "bin/maquettes.js",
     "defar-ecrans-wf": "bin/ecrans-wf.js",
+    "defar-deposer": "bin/deposer.js",
     "defar-studio": "bin/studio.js"
   }
 }

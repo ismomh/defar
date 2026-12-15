@@ -109,6 +109,8 @@ export interface Entite {
   delete: boolean;
   members: Record<string, Membre>;
   workflows?: string[];
+  /** Documents de l'entité (documents.json ; capacité documents) : nom court et libellé, menu « Documents ». */
+  documents?: { name: string; label: string }[];
 }
 
 export interface Enumeration {
@@ -265,6 +267,8 @@ export interface Permis {
   transitions: string[];
   /** Pour chaque transition du workflow non permise, son motif. */
   unavailable?: Record<string, MotifIndisponible>;
+  /** Documents que l'utilisateur peut obtenir à la demande sur cet enregistrement (entité qui a des documents). */
+  documents?: string[];
 }
 
 /** Permissions d'un enregistrement neuf, à l'état initial (`_allowed` de GET …/defaults). */

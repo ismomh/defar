@@ -28,7 +28,10 @@
 // ({ "setting": … }) et un rôle écrit en clair dans hasRole suivent aussi le renommage. Trois genres ne servent
 // qu'à l'index « où est utilisé » (src/utilisations.js), le renommage les traverse sans rien écrire : transition
 // (identifiant d'une transition du cycle de vie de la fonctionnalité de l'écran), ecran (identifiant d'un écran du
-// module) et fonctionnalite (nom d'une fonctionnalité du module).
+// module) et fonctionnalite (nom d'une fonctionnalité du module), plus etape (« circuit.nom » d'une étape nommée,
+// docs/conception-documents.md, décision 3). Documents (docs/conception-documents.md, section 9) : document (nom
+// d'un document du module, ou « module:nom ») et cle-document (sa clé dans documents.json) ; membre-qualifie
+// (« Entité.membre » du module du fichier : registre des spécimens d'un document).
 //
 // Les chemins à travers les relations suivent aussi les attributs de type reference (categorie.code).
 import * as disque from 'node:fs';
@@ -81,6 +84,8 @@ export const REFERENCES_NOYAU = {
     ref('/entities/{e}/constraints/*/fields/*', 'membre', { entite: '{e}' }),
     ref('/entities/*/attributes/*/default/expr', 'expression-regles'),
     ref('/entities/*/relations/*/default/expr', 'expression-regles'),
+    // Titulaire d'un spécimen de signature (docs/conception-documents.md, décision 8).
+    ref('/entities/{e}/attributes/*/renderOnly/holder', 'membre', { entite: '{e}' }),
   ],
   roles: [
     ref('/roles/*', 'cle-role'),
@@ -90,12 +95,24 @@ export const REFERENCES_NOYAU = {
     ref('/roles/*/entities/{e}/filter', 'appel-regle', { entite: '{e}' }),
     ref('/roles/*/entities/*/filter/rule', 'regle'),
     ref('/roles/*/settings/*', 'cle-parametre'),
+    // Documents que le rôle obtient à la demande (docs/conception-documents.md, décision 7).
+    ref('/roles/*/documents/*', 'document'),
     // Fonctionnalités accordées au rôle (index « où est utilisé », docs/conception-studio-echelle.md, section 8) :
     // lues par l'index, ignorées par le renommage (une fonctionnalité ne se renomme pas encore).
     ref('/roles/*/features/*', 'fonctionnalite'),
   ],
   settings: [
     ref('/settings/*', 'cle-parametre'),
+  ],
+  // Documents d'un enregistrement (docs/conception-documents.md, section 9). Le gabarit (template) est une
+  // ressource, qui ne se renomme pas ; les noms des champs du gabarit ne sont pas des noms du modèle.
+  documents: [
+    ref('/documents/*', 'cle-document'),
+    ref('/documents/*/entity', 'entite'),
+    ref('/documents/{d}/fields/*/value', 'chemin', { entite: '@/documents/{d}/entity' }),
+    ref('/documents/*/specimens', 'membre-qualifie'),
+    ref('/documents/{d}/fields/*/step', 'etape', { entite: '@/documents/{d}/entity' }),
+    ref('/documents/{d}/fields/*/transition', 'transition', { entite: '@/documents/{d}/entity' }),
   ],
   events: [
     ref('/events/*/entity', 'entite'),
@@ -182,6 +199,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/covers/*', 'element'),
     ref('/scenarios/*/settings/*', 'cle-parametre'),
     ref('/scenarios/*/steps/*/setting', 'parametre'),
+    ref('/scenarios/*/steps/*/expect/document/name', 'document'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [
@@ -205,7 +223,7 @@ export function sorteDeFichier(chemin) {
   const m = /^modules\/([^/]+)\/(.+)$/.exec(chemin);
   if (!m) return { sorte: null, module: null };
   const [, module, reste] = m;
-  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications', 'settings.json': 'settings' };
+  const directs = { 'module.json': 'module', 'domain.json': 'domain', 'roles.json': 'roles', 'events.json': 'events', 'notifications.json': 'notifications', 'settings.json': 'settings', 'documents.json': 'documents' };
   if (directs[reste]) return { sorte: directs[reste], module };
   if (/^data\/[^/]+\.json$/.test(reste)) return { sorte: 'data', module };
   if (/^implementations\/[^/]+\/provenance\.json$/.test(reste)) return { sorte: 'provenance', module };
@@ -380,6 +398,7 @@ export function reecrireElement(texte, cible) {
   if (cible.genre === 'regle' && categorie === 'rules' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'role' && categorie === 'roles' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'parametre' && categorie === 'settings' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'document' && categorie === 'documents' && parties[1] === cible.ancien) i = 1;
   if (i < 0) return null;
   parties[i] = cible.nouveau;
   return parties.join('.');
@@ -755,10 +774,27 @@ export function renommerDansEspace(espace, cible) {
             if (nouveau) noter(fichier, c.chemin, prefixe + texte, prefixe + nouveau, d.genre.startsWith('cle-'));
             break;
           }
+          case 'document':
+            // Document du module du fichier (« nom »), ou « module:nom » (scénario d'un autre module, signoffs.json).
+            if (cible.genre === 'document' && typeof v === 'string' && estCible(resoudre(v, moduleFichier))) noter(fichier, c.chemin, v, nouvelleRef(v));
+            break;
+          case 'cle-document':
+            if (cible.genre === 'document' && moduleFichier === cible.module && cle === cible.ancien) noter(fichier, c.chemin, cle, cible.nouveau, true);
+            break;
+          case 'membre-qualifie': {
+            // « Entité.membre » du module du fichier (registre des spécimens d'un document).
+            if (typeof v !== 'string' || !v.includes('.')) break;
+            const [nomEntite, nomMembre] = v.split('.');
+            if (cible.genre === 'entite' && moduleFichier === cible.module && nomEntite === cible.ancien) noter(fichier, c.chemin, v, `${cible.nouveau}.${nomMembre}`);
+            if (entiteCible({ module: moduleFichier, nom: nomEntite }) && nomMembre === cible.ancien) noter(fichier, c.chemin, v, `${nomEntite}.${cible.nouveau}`);
+            break;
+          }
           case 'transition':
           case 'ecran':
           case 'fonctionnalite':
-            // Lus par l'index « où est utilisé » seulement : ces éléments ne se renomment pas encore.
+          case 'etape':
+            // Lus par l'index « où est utilisé » seulement : ces éléments ne se renomment pas encore (les étapes,
+            // comme les circuits et les transitions, attendent le chantier 8).
             break;
           default:
             throw new Error(`genre de référence inconnu : ${d.genre}`);

@@ -143,6 +143,7 @@ const titreEtape = (e) => (e?.saisies
 const SORTES = {
   domaine: 'Objets', ecrans: 'Écran', roles: 'Droits', regles: 'Règle', besoin: 'Besoin', evenements: 'Événement', notifications: 'Notification',
   fonctionnalites: 'Fonctionnalité', donnees: 'Données', scenarios: 'Scénario', projet: 'Projet', elements: 'Élément', parametres: 'Paramètre',
+  ressources: 'Fichier',
 };
 
 

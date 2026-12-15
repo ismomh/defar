@@ -137,6 +137,10 @@ public final class Lecture {
             permis.put("update", acces.modification() && modifiable);
             permis.put("delete", acces.suppression() && modifiable);
             permis.putAll(moteur.processus().transitionsPermises(session, ref, enr, acces));
+            // Documents à la demande (docs/contrat-api.md, « Documents ») : seulement pour une entité qui en a.
+            if (!moteur.modele.documentsDe(ref).isEmpty()) {
+                permis.put("documents", moteur.processus().documentsPermis(session, ref, acces));
+            }
             sortie.put("_allowed", permis);
             sortie.put("_approval", moteur.processus().approbationEnCours(session, ref, (String) enr.get(Magasin.ID)));
         }
@@ -147,7 +151,16 @@ public final class Lecture {
                 continue;
             }
             if (m.estAttribut()) {
-                sortie.put(nom, vue.get(nom));
+                Object valeur = vue.get(nom);
+                if (m.option("renderOnly") != null && valeur instanceof Map<?, ?> fichier) {
+                    // Spécimen de signature (renderOnly) : le nom du fichier, jamais son identifiant (il n'est servi à personne).
+                    Map<String, Object> specimen = new LinkedHashMap<>();
+                    specimen.put("name", fichier.get("name"));
+                    specimen.put("size", fichier.get("size"));
+                    specimen.put("contentType", fichier.get("contentType"));
+                    valeur = specimen;
+                }
+                sortie.put(nom, valeur);
             } else if (m.versUn()) {
                 sortie.put(nom, vue.get(nom) instanceof Map<?, ?> cible ? lien(cible) : null);
             } else if (m.composition()) {
@@ -999,7 +1012,9 @@ public final class Lecture {
             }
             return false;
         });
-        return moteur.transaction(() -> {
+        // Le brouillon est évalué derrière un point de reprise, annulé à la fin, comme le fait la référence : rien de
+        // ce qu'une évaluation pourrait écrire ne survit à la lecture.
+        return moteur.transaction(() -> moteur.magasin().essayer(() -> {
             Object donnees = Map.of();
             if (ecran.get("entity") instanceof String refEntite && !regles.isEmpty()) {
                 Entite e = moteur.entite(refEntite);
@@ -1014,7 +1029,7 @@ public final class Lecture {
             Map<String, Object> sortie = new LinkedHashMap<>();
             sortie.put("conditions", conditions);
             return sortie;
-        });
+        }));
     }
 
     /**
@@ -1039,7 +1054,8 @@ public final class Lecture {
         for (Map.Entry<?, ?> recue : saisie.entrySet()) {
             String nom = String.valueOf(recue.getKey());
             Membre m = e.membre(nom);
-            if (m == null || m.cache() || nom.startsWith("_") || m.estCalcule()) {
+            // Un spécimen de signature (renderOnly) n'est lu par aucune condition (specimen-lu-hors-rendu) : il est ignoré.
+            if (m == null || m.cache() || nom.startsWith("_") || m.estCalcule() || m.option("renderOnly") != null) {
                 continue;
             }
             if (m.estRelation() && m.composition()) {
@@ -1103,14 +1119,20 @@ public final class Lecture {
     public Magasin.Fichier lireFichier(Session session, String id) {
         return moteur.transaction(() -> {
             Magasin.Fichier fichier = moteur.magasin.contenuDuFichier(id);
-            if (fichier == null) {
+            // Spécimen de signature, attaché ou l'ayant été (marque specimen, posée par convertir et jamais retirée) :
+            // servi à personne, déposant et titulaire compris (docs/execution.md, « Spécimens de signature ») ; seul le
+            // rendu d'un document le lit.
+            if (fichier == null || fichier.specimen()) {
                 throw Probleme.introuvable("fichier inconnu");
             }
             if (session.login() != null && session.login().equals(fichier.deposePar())) {
                 return fichier;
             }
+            // Un attribut renderOnly ne rend jamais son fichier lisible : sa valeur porte la marque specimen ; par prudence
+            // (une base où la marque manquerait), il n'est pas compté parmi les porteurs.
             for (Entite e : moteur.modele.entites().values()) {
-                List<Membre> attributs = e.membres().values().stream().filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier()).toList();
+                List<Membre> attributs = e.membres().values().stream()
+                        .filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier() && m.option("renderOnly") == null).toList();
                 if (attributs.isEmpty()) {
                     continue;
                 }

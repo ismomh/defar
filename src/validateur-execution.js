@@ -9,6 +9,7 @@ import { accesProjet, composantParId } from './validateur-agregats.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
 import { parcourirEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametresDuScenario } from './validateur-parametres.js';
+import { verifierFichierDEssai } from './validateur-ressources.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
 export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
@@ -338,7 +339,12 @@ export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, opt
     const attribut = entite.attributes?.[cle];
     const cible = cibleDuMembre(m, entite, cle);
     if (cible) {
-      verifierValeurLiee(v, m, cible, valeur, fichier, [...base, cle], { kind, noms, donnees });
+      verifierValeurLiee(v, m, cible, valeur, fichier, [...base, cle], { kind, noms, donnees, fichiers: options.fichiers });
+      continue;
+    }
+    // Fichier d'essai (ressource) d'un attribut file ou image : docs/conception-documents.md, section 6 (« Fichiers d'essai »).
+    if ((attribut.type === 'file' || attribut.type === 'image') && options.fichiers) {
+      verifierFichierDEssai(v, attribut, cle, valeur, fichier, chemin, options.fichiers);
       continue;
     }
     if (attribut.type === 'enum') {
@@ -373,7 +379,7 @@ export function verifierLigne(v, m, nomEntite, entite, ligne, fichier, base, opt
 }
 
 /** Valeur d'une relation : clé métier de la cible, { ref: nom }, ou liste (relation vers plusieurs éléments). */
-function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, donnees }) {
+function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, donnees, fichiers }) {
   const chemin = pointeur(...base);
   const plusieurs = !A_UN.has(cible.kind);
   if (plusieurs !== Array.isArray(valeur)) {
@@ -383,7 +389,7 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
   const resolue = entiteQualifiee(v, cible.ref);
   const verifierUne = (une, cheminUne) => {
     if (cible.composition && estObjet(une) && !Object.hasOwn(une, 'ref')) {
-      if (resolue) verifierLigne(v, resolue.m, resolue.nom, resolue.entite, une, fichier, cheminUne, { kind, noms });
+      if (resolue) verifierLigne(v, resolue.m, resolue.nom, resolue.entite, une, fichier, cheminUne, { kind, noms, fichiers });
       return;
     }
     if (estObjet(une)) {
@@ -431,7 +437,10 @@ export function verifierDonnees(v, m) {
       v.erreur('cle-absente', fichier, '/entity', `« ${document.entity} » n'a pas de clé métier (key) : ses données de référence ne pourraient pas être mises à jour`);
     }
     document.rows.forEach((ligne, i) => {
-      verifierLigne(v, m, document.entity, entite, ligne, fichier, ['rows', i], { complet: true, kind: document.kind, etat: etats.get(document.entity) });
+      // Fichiers d'essai : une ligne d'essai (sample) les cite par un chemin relatif au module ; une donnée de
+      // référence (seed), qui entre dans le modèle livré, n'en cite jamais.
+      const fichiers = document.kind === 'seed' ? { refus: 'une donnée de référence (seed) entre dans l\'application livrée : elle ne cite pas de fichier d\'essai' } : { base: `modules/${m.nom}/`, origine: m.origine };
+      verifierLigne(v, m, document.entity, entite, ligne, fichier, ['rows', i], { complet: true, kind: document.kind, etat: etats.get(document.entity), fichiers });
     });
   }
 }
@@ -506,7 +515,7 @@ function verifierDonneesDEssai(v, essai) {
     }
     const etat = champsEtat(v, m).get(nomEntite);
     jeu.rows.forEach((ligne, i) => {
-      verifierLigne(v, m, nomEntite, entite, ligne, fichier, ['data', j, 'rows', i], { complet: true, kind: 'sample', etat });
+      verifierLigne(v, m, nomEntite, entite, ligne, fichier, ['data', j, 'rows', i], { complet: true, kind: 'sample', etat, fichiers: { base: '', origine: 'local' } });
     });
   });
 }
@@ -557,7 +566,7 @@ export function verifierScenarios(v, m) {
           if (ligne._ref) nommer(ligne._ref, qualifier(m, jeu.entity), pointeur(...base, 'given', j, 'rows', k, '_ref'));
         });
         jeu.rows.forEach((ligne, k) => {
-          verifierLigne(v, proprietaire, resolue.nom, resolue.entite, ligne, fichier, [...base, 'given', j, 'rows', k], { noms });
+          verifierLigne(v, proprietaire, resolue.nom, resolue.entite, ligne, fichier, [...base, 'given', j, 'rows', k], { noms, fichiers: { refus: 'la situation de départ d\'un scénario (given) ne cite pas de fichier d\'essai : citez-le dans un jeu de données du module (data/*.json) ou de trial.json' } });
         });
       });
 
@@ -668,6 +677,15 @@ export function verifierScenarios(v, m) {
         // Constat history : personas, transitions, circuits, étapes et états de l'entité observée, valeurs comme
         // celles d'une étape.
         if (attendu.history !== undefined) verifierConstatHistorique(v, m, attendu.history, visee, { fichier, personas, cheminAttendu, verifierValeurs });
+        if (attendu.document !== undefined) verifierConstatDocument(v, attendu.document, visee, { fichier, personas, cheminAttendu });
+        // Spécimen de signature (renderOnly) : jamais écrit ni lu par une étape, sauf par les constats de l'observation.
+        if (visee?.entite && etape.with) {
+          for (const nom of Object.keys(etape.with)) {
+            if (visee.entite.attributes?.[nom]?.renderOnly) {
+              v.erreur('specimen-lu-hors-rendu', fichier, pointeur(...cheminEtape, 'with', nom), `« ${nom} » est un spécimen de signature (renderOnly) : une étape de scénario ne le cite pas (citez l'image dans un jeu de données)`);
+            }
+          }
+        }
         for (const cle of ['contains', 'excludes']) {
           (attendu[cle] ?? []).forEach((cible, k) => cibler(cible, pointeur(...cheminAttendu, cle, k)));
         }
@@ -682,6 +700,41 @@ export function verifierScenarios(v, m) {
       });
     });
     void transitions;
+  }
+}
+
+/**
+ * Constat document d'une étape (docs/scenarios.md, « Documents ») : name désigne un document de l'entité observée
+ * (« nom » de son module, ou « module:nom ») ; chaque champ cité est un champ lié ou laissé vide du document ; une
+ * valeur { persona } (ou { by: { persona } } d'une signature) cite un persona du jeu d'essai.
+ */
+function verifierConstatDocument(v, constat, visee, { fichier, personas, cheminAttendu }) {
+  const base = [...cheminAttendu, 'document'];
+  if (!visee) {
+    v.erreur('cible-manquante', fichier, pointeur(...base), 'un constat document porte sur une instance observée');
+    return;
+  }
+  const [nomModule, nom] = constat.name.includes(':') ? constat.name.split(':') : [visee.m.nom, constat.name];
+  const mDoc = v.examinable(nomModule);
+  const d = mDoc?.documents?.documents?.[nom];
+  // Entité du document inconnue : déjà signalée sur documents.json, pas de cascade dans les scénarios.
+  if (d && !mDoc.domain?.entities?.[d.entity]) return;
+  if (!d || nomModule !== visee.m.nom || d.entity !== visee.nom) {
+    v.erreur('reference-inconnue', fichier, pointeur(...base, 'name'), `« ${constat.name} » n'est pas un document de « ${visee.nom} »`);
+    return;
+  }
+  for (const [champ, valeur] of Object.entries(constat.fields ?? {})) {
+    if (!Object.hasOwn(d.fields ?? {}, champ) && !(d.blank ?? []).includes(champ)) {
+      v.erreur('reference-inconnue', fichier, pointeur(...base, 'fields', champ), `« ${champ} » n'est ni un champ lié ni un champ laissé vide du document « ${nom} »`);
+      continue;
+    }
+    const persona = valeur?.persona ?? valeur?.by?.persona;
+    if (typeof persona === 'string' && personas && !personas[persona]) {
+      v.erreur('persona-inconnu', fichier, pointeur(...base, 'fields', champ), `« ${persona} » n'est pas un persona du jeu d'essai`);
+    }
+    if (valeur?.resolves !== undefined && !d.fields?.[champ]?.verification) {
+      v.erreur('valeur-invalide', fichier, pointeur(...base, 'fields', champ), `{ "resolves": true } ne vaut que pour un champ de source verification`);
+    }
   }
 }
 
@@ -766,6 +819,10 @@ export function elementInconnu(v, m, element) {
   if (categorie === 'settings') {
     if (m.parametresPresents && !m.settings) return null; // settings.json invalide : déjà signalé
     return Object.hasOwn(m.settings?.settings ?? {}, nom) ? null : `le paramètre applicatif « ${nom} » n'est pas déclaré dans settings.json du module`;
+  }
+  if (categorie === 'documents') {
+    if (m.documentsPresents && !m.documents) return null; // documents.json invalide : déjà signalé
+    return Object.hasOwn(m.documents?.documents ?? {}, nom) ? null : `le document « ${nom} » n'est pas déclaré dans documents.json du module`;
   }
   return null;
 }

@@ -2,11 +2,20 @@ package defar.socle.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -20,6 +29,7 @@ import defar.socle.json.Json;
 import defar.socle.modele.JeuDEssai;
 import defar.socle.modele.Modele;
 import defar.socle.modele.Modeles;
+import defar.socle.modele.Ressources;
 import defar.socle.moteur.Moteur;
 import defar.socle.processus.MoteurDeProcessus;
 
@@ -55,21 +65,30 @@ final class SocleDeTest implements AutoCloseable {
 
     /** Socle d'un projet dont le modèle a été retouché (même jeu d'essai). */
     static SocleDeTest de(String projet, Modele modele, Ilots ilots) {
+        return de(projet, modele, ilots, essai -> {
+        });
+    }
+
+    /**
+     * Socle d'un projet dont le modèle et le jeu d'essai ont été retouchés : {@code retoucheDeLEssai} reçoit le JSON du
+     * jeu d'essai ({@code defar/<projet>/essai.json}) avant qu'il soit chargé.
+     */
+    static SocleDeTest de(String projet, Modele modele, Ilots ilots, Consumer<Map<String, Object>> retoucheDeLEssai) {
         String adresse = BaseDeTest.adresseOuIgnorer();
         String schema = BaseDeTest.nouveauSchema();
         JdbcTemplate administration = new JdbcTemplate(new DriverManagerDataSource(adresse));
         administration.execute("CREATE SCHEMA " + Nommage.citer(schema));
-        Moteur moteur = moteur(projet, modele, ilots, schema);
+        Moteur moteur = moteur(modele, ilots, schema, jeuDEssai(projet, retoucheDeLEssai));
         moteur.magasin().recreerSchema();
         moteur.chargement().reinitialiser(null, List.of());
         return new SocleDeTest(administration, schema, projet, moteur);
     }
 
-    private static Moteur moteur(String projet, Modele modele, Ilots ilots, String schema) {
+    private static Moteur moteur(Modele modele, Ilots ilots, String schema, JeuDEssai essai) {
         String adresse = BaseDeTest.adresseOuIgnorer();
         DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
         Magasin magasin = new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), modele);
-        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, jeuDEssai(projet));
+        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai);
     }
 
     /**
@@ -77,15 +96,62 @@ final class SocleDeTest implements AutoCloseable {
      * un autre routeur ; rien n'est recréé ni rechargé. Rend son routeur.
      */
     Routeur autreInstance(Ilots ilots) {
-        return new Routeur(moteur(projet, moteur.modele(), ilots, schema), Map.of("mode", "oidc"));
+        return new Routeur(moteur(moteur.modele(), ilots, schema, moteur.essai()), Map.of("mode", "oidc"));
     }
 
-    private static JeuDEssai jeuDEssai(String projet) {
+    /**
+     * Jeu d'essai du projet, retouché, avec les ressources transportées que {@code outils/modeles-de-test.sh} range à
+     * côté ({@code defar/<projet>/ressources/} : gabarits des documents, fichiers d'essai), s'il y en a.
+     */
+    private static JeuDEssai jeuDEssai(String projet, Consumer<Map<String, Object>> retouche) {
         try (InputStream flux = SocleDeTest.class.getResourceAsStream("/defar/" + projet + "/essai.json")) {
-            return JeuDEssai.charger(flux);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> essai = (Map<String, Object>) modifiable(Json.lire(new String(flux.readAllBytes(), StandardCharsets.UTF_8)));
+            retouche.accept(essai);
+            return JeuDEssai.charger(new ByteArrayInputStream(Json.ecrire(essai).getBytes(StandardCharsets.UTF_8)), ressources(projet));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Ressources transportées du projet ({@code defar/<projet>/ressources/}), vérifiées ; aucune s'il n'y en a pas. */
+    static Ressources ressources(String projet) {
+        URL dossier = SocleDeTest.class.getResource("/defar/" + projet + "/ressources");
+        if (dossier == null) {
+            return Ressources.AUCUNE;
+        }
+        try (Stream<Path> fichiers = Files.list(Path.of(dossier.toURI()))) {
+            Map<String, byte[]> octets = new TreeMap<>();
+            for (Path f : fichiers.toList()) {
+                octets.put(f.getFileName().toString(), Files.readAllBytes(f));
+            }
+            return Ressources.verifier(octets);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Copie profonde et modifiable d'une valeur JSON lue (tables et listes). */
+    static Object modifiable(Object valeur) {
+        if (valeur instanceof Map<?, ?> objet) {
+            Map<String, Object> c = new java.util.LinkedHashMap<>();
+            objet.forEach((k, v) -> c.put((String) k, modifiable(v)));
+            return c;
+        }
+        if (valeur instanceof List<?> liste) {
+            List<Object> c = new java.util.ArrayList<>();
+            liste.forEach(v -> c.add(modifiable(v)));
+            return c;
+        }
+        return valeur;
+    }
+
+    /** Nombre de lignes d'une table du socle (tables du système comprises). */
+    long lignes(String table) {
+        Long n = administration.queryForObject("SELECT count(*) FROM " + Nommage.citer(schema) + "." + Nommage.citer(table), Long.class);
+        return n == null ? 0 : n;
     }
 
     /** Schéma PostgreSQL du socle (pour une connexion directe, hors du moteur : une autre instance, une écriture en cours). */

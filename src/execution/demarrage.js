@@ -32,10 +32,10 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
   const projet = await chargerProjet(dossier, { catalogue });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) throw new ProjetInvalide(anomalies);
-  const { modele, essai } = resoudreProjet(projet);
+  const { modele, essai, ressources } = resoudreProjet(projet);
   if (modeEssai) refuserAdressesDeServices(modele, environnement);
   const { implementations, absentes } = await chargerImplementations(projet, modele);
-  const moteur = creerMoteur(modele, { implementations, essai: modeEssai ? essai : null });
+  const moteur = creerMoteur(modele, { implementations, essai: modeEssai ? essai : null, ressources });
   if (modeEssai) {
     moteur.reinitialiser();
     if (horlogeReelle) moteur.libererHorloge();

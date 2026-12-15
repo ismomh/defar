@@ -1,0 +1,119 @@
+{
+ "description": "Vecteurs de conformité de l'inventaire d'un gabarit PDF à champs (docs/conception-documents.md, section 6 et décision 11) : le gabarit fictif produit par scripts/gabarits-d-essai.mjs, versé dans fichiers/, et l'inventaire attendu (pages ; champs dans l'ordre du formulaire, sorte, page, rectangle [x, y, largeur, hauteur] en points, longueur maximale, multiligne, options d'export), avec un nom de champ hors WinAnsi. Toute bibliothèque PDF d'une cible doit le relire à l'identique.",
+ "vecteurs": [
+  {
+   "nom": "gabarit fictif des vecteurs : huit champs de toutes les sortes admises, un nom hors WinAnsi (ŋ)",
+   "gabarit": "fichiers/gabarit-fictif.pdf",
+   "empreinte": "e1b8d934355f09713a8e56472ead91fc7d331414ae01fe736b8643dece1da854",
+   "attendu": {
+    "pages": 1,
+    "champs": [
+     {
+      "name": "texte",
+      "type": "text",
+      "page": 1,
+      "rect": [
+       209.5,
+       741.5,
+       301,
+       19
+      ],
+      "maxLength": 12
+     },
+     {
+      "name": "multiligne",
+      "type": "text",
+      "page": 1,
+      "rect": [
+       209.5,
+       681.5,
+       301,
+       51
+      ],
+      "multiline": true
+     },
+     {
+      "name": "case",
+      "type": "checkbox",
+      "page": 1,
+      "rect": [
+       209.5,
+       653.5,
+       15,
+       15
+      ]
+     },
+     {
+      "name": "radio",
+      "type": "radio",
+      "page": 1,
+      "rect": [
+       209.5,
+       625.5,
+       15,
+       15
+      ],
+      "options": [
+       "Un",
+       "Deux"
+      ]
+     },
+     {
+      "name": "deroulante",
+      "type": "dropdown",
+      "page": 1,
+      "rect": [
+       209.5,
+       597.5,
+       301,
+       19
+      ],
+      "options": [
+       "Alpha",
+       "Bêta"
+      ]
+     },
+     {
+      "name": "liste",
+      "type": "list",
+      "page": 1,
+      "rect": [
+       209.5,
+       569.5,
+       301,
+       41
+      ],
+      "options": [
+       "Nord",
+       "Sud"
+      ]
+     },
+     {
+      "name": "image",
+      "type": "button",
+      "page": 1,
+      "rect": [
+       210,
+       520,
+       120,
+       40
+      ]
+     },
+     {
+      "name": "nom_ŋ",
+      "type": "text",
+      "page": 1,
+      "rect": [
+       209.5,
+       491.5,
+       301,
+       19
+      ]
+     }
+    ],
+    "problemes": [],
+    "actions": []
+   }
+  }
+ ]
+}

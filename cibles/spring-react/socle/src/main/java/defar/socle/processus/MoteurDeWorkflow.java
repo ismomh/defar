@@ -54,11 +54,13 @@ final class MoteurDeWorkflow {
     private final Approbations approbations;
     private final Evenements evenements;
     private final Notifications notifications;
+    private final Documents documents;
     private final Historique historique;
 
     MoteurDeWorkflow(Moteur moteur, Workflows workflows, Approbations approbations, Evenements evenements, Notifications notifications,
-            Historique historique) {
+            Historique historique, Documents documents) {
         this.moteur = moteur;
+        this.documents = documents;
         this.workflows = workflows;
         this.approbations = approbations;
         this.evenements = evenements;
@@ -659,7 +661,7 @@ final class MoteurDeWorkflow {
                 Object valeur = moteur.evaluer(Expression.de(set.get("value")), moteur.vue(e, courant, session), session, null);
                 Map<String, Object> champ = new LinkedHashMap<>();
                 champ.put((String) set.get("field"), valeur);
-                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, moteur.ecriture().normaliser(e, champ));
+                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, moteur.ecriture().normaliser(e, champ, session, id));
             } else if (action.get("notify") instanceof Map<?, ?> notify) {
                 Vue vue = moteur.vue(e, courant, session);
                 for (String login : notifications.destinataires(notify.get("to"), vue, session)) {
@@ -667,6 +669,14 @@ final class MoteurDeWorkflow {
                 }
             } else if (action.get("emit") instanceof String evenement) {
                 evenements.emettreDepuis(evenement, e, courant);
+            } else if (action.get("produce") instanceof Map<?, ?> produce) {
+                // Document figé (docs/execution.md, « Documents ») : produit dans la transaction, après les actions qui le
+                // précèdent, attaché à l'attribut attachTo ; un échec de rendu fait échouer la transition.
+                @SuppressWarnings("unchecked")
+                Map<String, Object> p = (Map<String, Object>) produce;
+                Map<String, Object> champ = new LinkedHashMap<>();
+                champ.put((String) p.get("attachTo"), documents.produire(e, courant, p));
+                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, champ);
             }
         }
         // Cloisonnement (section 6) : une transition ordinaire ne sort pas l'enregistrement de la portée des rôles qui la
@@ -720,7 +730,8 @@ final class MoteurDeWorkflow {
         if (refus != null) {
             throw refus;
         }
-        Map<String, Object> valeurs = moteur.ecriture().normaliser(e, corps.get("values") == null ? Map.of() : corps.get("values"));
+        Map<String, Object> valeurs = moteur.ecriture().normaliser(e, corps.get("values") == null ? Map.of() : corps.get("values"), session,
+                (String) enr.get(Magasin.ID));
         for (String nom : valeurs.keySet()) {
             if (!t.exige().contains(nom)) {
                 throw Probleme.mauvaiseRequete("« " + nom + " » n'est pas attendu par la transition « " + t.libelle() + " »");

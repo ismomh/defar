@@ -59,6 +59,15 @@ public final class Ecriture {
         }
     }
 
+    /**
+     * Qui écrit une valeur, et dans quel enregistrement (docs/execution.md, « Spécimens de signature ») : la garde
+     * d'un spécimen en dépend. {@code session} est la personne qui écrit vraiment (l'auteur d'un enfant de
+     * composition, écrit au nom du système), ou le système (chargement, réaction) ; {@code enregistrement} est
+     * {@code null} pour un enregistrement nouveau.
+     */
+    record Attache(Session session, Entite entite, String enregistrement) {
+    }
+
     Ecriture(Moteur moteur, Validation validation) {
         this.moteur = moteur;
         this.validation = validation;
@@ -66,8 +75,12 @@ public final class Ecriture {
 
     // ---------------------------------------------------------------- valeurs reçues
 
-    /** Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées ({@link #ABSENT}). */
-    Object convertir(Membre m, Object valeur, List<Map<String, Object>> erreurs) {
+    /**
+     * Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées ({@link #ABSENT}).
+     * {@code attache} : qui écrit, et où ; {@code null} pour un brouillon (conditions d'affichage), où un spécimen de
+     * signature n'est jamais reçu ni marqué.
+     */
+    Object convertir(Membre m, Object valeur, List<Map<String, Object>> erreurs, Attache attache) {
         if (m.estRelation()) {
             if (m.versUn()) {
                 if (valeur == null || "".equals(valeur)) {
@@ -116,16 +129,55 @@ public final class Ecriture {
                 yield heure.length() == 5 ? heure + ":00" : heure;
             }
             case FILE, IMAGE -> {
-                Map<String, Object> fichier = moteur.magasin.fichier(valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur);
-                yield fichier != null ? fichier : erreur(m, "fichier inconnu", erreurs);
+                Object id = valeur instanceof Map<?, ?> objet ? objet.get(Magasin.ID) : valeur;
+                Magasin.Fichier fichier = moteur.magasin.descriptionDuFichier(id);
+                if (fichier == null) {
+                    yield erreur(m, "fichier inconnu", erreurs);
+                }
+                // Spécimen de signature (docs/execution.md, « Spécimens de signature ») : la marque specimen, posée dès que
+                // le fichier devient la valeur d'un attribut renderOnly (dans la transaction de l'écriture ou du
+                // chargement), ne s'enlève jamais : remplacé, l'ancien spécimen reste caché à tous, et il ne peut pas
+                // devenir la valeur d'un attribut ordinaire, qui le servirait à ses lecteurs ou le placerait dans un
+                // bouton de document. Seul un fichier que la personne vient de déposer pour cela devient un spécimen.
+                if (m.option("renderOnly") != null) {
+                    if (attache == null || !specimenAdmis(fichier, m, attache)) {
+                        yield erreur(m, "fichier inconnu", erreurs);
+                    }
+                    if (!fichier.specimen()) {
+                        moteur.magasin.marquerSpecimen(fichier.id());
+                    }
+                } else if (fichier.specimen()) {
+                    yield erreur(m, "fichier inconnu", erreurs);
+                }
+                yield Magasin.valeurDeFichier(fichier);
             }
         };
     }
 
-    /** Valeur convertie, ou {@code null} si elle est mal formée : une saisie en cours est tenue pour vide. */
+    /**
+     * Valeur convertie, ou {@code null} si elle est mal formée : une saisie en cours est tenue pour vide. Brouillon :
+     * rien n'est marqué, et un spécimen de signature n'est pas reçu.
+     */
     Object convertirOuVide(Membre m, Object valeur) {
-        Object convertie = convertir(m, valeur, new ArrayList<>());
+        Object convertie = convertir(m, valeur, new ArrayList<>(), null);
         return convertie == ABSENT ? null : convertie;
+    }
+
+    /**
+     * Un fichier peut-il devenir la valeur de l'attribut renderOnly {@code m} ? Non s'il est un document figé (marque
+     * produced), s'il n'a pas été déposé par la personne qui écrit (sauf pour le système : chargement du jeu d'essai
+     * ou des données), ou s'il est déjà la valeur d'un autre attribut fichier ou image (d'un autre enregistrement, ou
+     * d'un autre attribut) : sans quoi quiconque écrit dans le registre cacherait pour toujours un fichier qu'il lit.
+     */
+    private boolean specimenAdmis(Magasin.Fichier fichier, Membre m, Attache attache) {
+        if (fichier.production() != null) {
+            return false;
+        }
+        Session session = attache.session();
+        if (!session.systeme() && (session.login() == null || !session.login().equals(fichier.deposePar()))) {
+            return false;
+        }
+        return !moteur.magasin.fichierPorteAilleurs(fichier.id(), attache.entite(), m, attache.enregistrement());
     }
 
     private static Object erreur(Membre m, String message, List<Map<String, Object>> erreurs) {
@@ -140,11 +192,11 @@ public final class Ecriture {
      * si l'appelant fournit la liste {@code formats} : l'erreur y est alors ajoutée et la valeur omise, pour
      * être rendue avec les autres erreurs de validation (docs/contrat-api.md, « Ordre des contrôles en écriture »).
      */
-    Map<String, Object> normaliser(Entite e, Object entree, boolean technique) {
-        return normaliser(e, entree, technique, null);
+    Map<String, Object> normaliser(Entite e, Object entree, boolean technique, Attache attache) {
+        return normaliser(e, entree, technique, null, attache);
     }
 
-    private Map<String, Object> normaliser(Entite e, Object entree, boolean technique, List<Map<String, Object>> formats) {
+    private Map<String, Object> normaliser(Entite e, Object entree, boolean technique, List<Map<String, Object>> formats, Attache attache) {
         if (!(entree instanceof Map<?, ?> objet)) {
             throw Probleme.mauvaiseRequete("un objet est attendu");
         }
@@ -163,7 +215,7 @@ public final class Ecriture {
             if (m == null || m.cache()) {
                 throw Probleme.mauvaiseRequete("« " + nom + " » n'est ni un attribut ni une relation de « " + e.nom() + " »");
             }
-            Object valeur = convertir(m, recue.getValue(), erreurs);
+            Object valeur = convertir(m, recue.getValue(), erreurs, attache);
             if (valeur != ABSENT) {
                 valeurs.put(nom, valeur);
             }
@@ -193,9 +245,13 @@ public final class Ecriture {
         return toutes;
     }
 
-    /** Valeurs reçues (ou calculées par le workflow) → valeurs enregistrées ; refus {@code 400} ou {@code 422} si elles sont mal formées. */
-    public Map<String, Object> normaliser(Entite e, Object entree) {
-        return normaliser(e, entree, false);
+    /**
+     * Valeurs reçues (ou calculées par le workflow) → valeurs enregistrées ; refus {@code 400} ou {@code 422} si elles
+     * sont mal formées. {@code session} et {@code enregistrement} : qui écrit, et dans quel enregistrement (garde
+     * d'un spécimen de signature).
+     */
+    public Map<String, Object> normaliser(Entite e, Object entree, Session session, String enregistrement) {
+        return normaliser(e, entree, false, new Attache(session, e, enregistrement));
     }
 
     /** Sépare les compositions reçues (nom → lignes des enfants) des autres valeurs, qu'elle laisse dans la table donnée. */
@@ -324,7 +380,8 @@ public final class Ecriture {
         // Les valeurs mal formées sont rendues avec les autres erreurs de validation, après le contrôle
         // des attributs non modifiables (sauf au chargement de données, qui ne valide pas).
         List<Map<String, Object>> formats = options.sansControle() ? null : new ArrayList<>();
-        Map<String, Object> valeurs = normaliser(e, entree, options.technique(), formats);
+        Map<String, Object> valeurs = normaliser(e, entree, options.technique(), formats,
+                new Attache(options.auteur() != null ? options.auteur() : session, e, options.id()));
         Set<String> malformes = formats == null ? Set.of() : malformes(formats);
         Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
         Map<String, Object> enr = new LinkedHashMap<>();
@@ -490,7 +547,7 @@ public final class Ecriture {
             throw new Probleme(409, "conflict", "cet enregistrement a été modifié entre-temps : rechargez-le");
         }
         List<Map<String, Object>> formats = new ArrayList<>();
-        Map<String, Object> valeurs = normaliser(e, entree, false, formats);
+        Map<String, Object> valeurs = normaliser(e, entree, false, formats, new Attache(auteur != null ? auteur : session, e, id));
         Map<String, List<Map<String, Object>>> enfants = separerCompositions(e, valeurs);
         // Une valeur mal formée change toujours : elle passe le contrôle des attributs non modifiables, puis
         // le membre garde sa valeur et l'erreur est rendue avec les autres erreurs de validation.

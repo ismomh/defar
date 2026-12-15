@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "specimen-list",
+  "title": "Spécimens de signature",
+  "template": "list",
+  "entity": "Specimen",
+  "content": [
+    { "breadcrumb": { "items": ["Administration", "Spécimens de signature"] } },
+    { "heading": { "title": "Spécimens de signature" } },
+    { "table": { "bind": ["titulaire"], "sort": ["titulaire"], "paged": true, "empty": "Aucun spécimen" } }
+  ]
+}

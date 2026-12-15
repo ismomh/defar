@@ -1,0 +1,1 @@
+{ "documents": { "ficheSalle": { "label": "Fiche", "entity": "Salle", "template": "templates/fiche.pdf" } } }

@@ -102,6 +102,10 @@ public class ControleurApi {
         if (resultat.fichier() != null) {
             reponse.setStatus(resultat.statut());
             reponse.setContentType(resultat.type());
+            if (resultat.cache() != null) {
+                // Document à la demande (docs/contrat-api.md, « Documents ») : jamais gardé en cache.
+                reponse.setHeader(HttpHeaders.CACHE_CONTROL, resultat.cache());
+            }
             String nom = resultat.nom() == null ? "fichier" : resultat.nom();
             reponse.setHeader(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + URLEncoder.encode(nom, StandardCharsets.UTF_8).replace("+", "%20"));
             reponse.getOutputStream().write(resultat.fichier());

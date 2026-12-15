@@ -1,4 +1,4 @@
-== accueil 43e8e8cc5d17cdee (306 éléments)
+== accueil dab2c4449c134429 (315 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -270,6 +270,15 @@ body [class="studio-app"]
             tr
              td « Organisation et cloisonnement »
               span [class="studio-petit"] « organization »
+             td « au besoin »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
+             td « — »
+            tr
+             td « Documents »
+              span [class="studio-petit"] « documents »
              td « au besoin »
              td « plateforme »
              td

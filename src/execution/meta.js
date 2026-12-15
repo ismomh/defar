@@ -4,6 +4,7 @@
 import { estObjet, sansVide } from './commun.js';
 import { calculable, premierIllisible } from './agregats.js';
 import { avecParametres, modifiables } from './parametres.js';
+import { documentsDeLEntite } from './documents.js';
 
 /** Réglages d'apparence de l'application, absents des métadonnées s'ils sont vides (comme sur toute cible). */
 const apparence = (app) => (app.designSystem && Object.keys(app.designSystem).length ? app.designSystem : undefined);
@@ -125,6 +126,9 @@ export function metaApplication(moteur, session) {
       delete: droits.some((d) => d.delete),
       members: membres,
       workflows: e.workflows,
+      // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
+      // sur un enregistrement se lit dans son _allowed.documents.
+      documents: documentsDeLEntite(moteur, ref).length ? documentsDeLEntite(moteur, ref).map(([, d]) => ({ name: d.name, label: d.label })) : undefined,
     });
   }
 

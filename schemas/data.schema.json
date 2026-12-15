@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/data/v1.json",
   "title": "Jeu de données",
-  "description": "Lignes d'une entité du module (fichier data/<nom>.json). seed : données de référence, chargées à l'installation et mises à jour par leur clé métier ; sample : jeu d'essai pour l'aperçu, les maquettes et les scénarios, jamais chargé en production.",
+  "description": "Lignes d'une entité du module (fichier data/<nom>.json). seed : données de référence, chargées à l'installation et mises à jour par leur clé métier ; sample : jeu d'essai pour l'aperçu, les maquettes et les scénarios, jamais chargé en production. Dans une ligne sample, un attribut file ou image cite un fichier d'essai rangé sous data/files/ du module : { \"resource\": \"data/files/<nom>\" } (docs/metamodele.md, « Ressources »).",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },

@@ -60,7 +60,13 @@ Les données d'essai (`kind: "sample"`) suivent la forme des jeux de données : 
   "debut": "2027-01-05T10:00", "fin": "2027-01-05T11:00", "participants": 6, "statut": "SOUMISE" }
 ```
 
-Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sortie`) contient `clock`, `personas`, `data` (jeux d'essai des modules puis données propres de `trial.json`, entités qualifiées) et `scenarios` (voir « Résolution »).
+**Fichiers d'essai.** Un attribut `file` ou `image` d'une ligne d'essai cite un fichier rangé sous `data/files/` de son module ([`metamodele.md`](metamodele.md), « Ressources ») : `{ "resource": "data/files/baobab.png" }` dans `data/*.json` (chemin relatif au module), `{ "resource": "modules/reservations/data/files/baobab.png" }` dans les `data` de `trial.json` (chemin depuis la racine du projet). PNG, JPEG ou PDF, 1 Mio au plus, et les règles de l'attribut (`accept`, `maxSize`, pas de PDF pour une `image`) : sinon `valeur-invalide` ; absent, `ressource-introuvable`. Le fichier est chargé avec le jeu d'essai comme s'il avait été déposé (nom : celui du fichier ; déposant vide ; identifiant déduit de son empreinte et de son nom, le même sur toutes les cibles : [`modele-resolu.md`](modele-resolu.md), « Ressources »). Un scénario le lit donc comme tout fichier déposé ; la situation de départ d'un scénario (`given`) et les données de référence (`seed`) ne citent pas de fichier d'essai.
+
+```json
+{ "nom": "Baobab", "type": "REUNION", "capacite": 12, "photo": { "resource": "data/files/baobab.png" } }
+```
+
+Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sortie`) contient `clock`, `personas`, `data` (jeux d'essai des modules puis données propres de `trial.json`, entités qualifiées ; un fichier d'essai y est cité par `{ "resource": <empreinte>, "name", "mediaType" }`, ses octets à côté, dans `ressources/`) et `scenarios` (voir « Résolution »).
 
 ## Format d'un scénario
 
@@ -164,6 +170,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `values` | valeurs de l'instance observée **après** l'action, lues sans contrôle de droits (`POST /api/essai/observer`) |
 | `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
 | `history` | historique de l'instance observée (actes du cycle de vie, [`execution.md`](execution.md), « Historique »), lu sans contrôle de droits (`POST /api/essai/observer` avec `history: true`, même pour une instance supprimée) : une liste d'entrées attendues **dans l'ordre et en même nombre**, ou `{ "last": [...] }` pour les dernières seulement (suffixe). Chaque entrée ne compare que les champs qu'elle cite (`kind`, `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `circuit`, `circuitLabel`, `step`, `rank`, `stepLabel`, `openedAt`, `outcome`, `closedBy`, `values`, `at`, `source`) ; `by` s'écrit par persona, `{ "persona": "moussa" }`, ou `{ "system": true }` pour le système ; `values` ne compare que les membres qu'il cite, une relation par sa clé métier ou `{ "ref": nom }` |
+| `document` | document de l'instance observée ([`execution.md`](execution.md), « Documents »), lu sans contrôle de droits (`POST /api/essai/observer` avec `document: { name, produced }`) : `{ "name", "produced"?, "fields" }`. `name` est le nom du document (du module de l'entité, ou `module:nom`) ; sans `produced`, les valeurs du document à la demande calculées comme le système ; avec `"produced": true`, celles jointes au dernier document figé (`valeurs.json`), et le constat échoue s'il n'y en a pas. `definitive` est comparé d'office (vrai seulement avec `produced`). Seuls les champs cités sont comparés, sur les **valeurs canoniques**, jamais sur les octets : un texte, un booléen, `null` tels quels ; le `by` d'une étape ou d'une transition par persona, `{ "persona": "moussa" }` (son nom, tel que le sert `/api/meta/session`) ; une signature `{ "image": "<sha256>" \| null, "by": { "persona": … } }` (le login du persona ; `image` comparée si elle est citée) ; un code de vérification `{ "resolves": true }` (la route de vérification le résout vers ce document) |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
 | `count` | avec `list` ou `calendar` : `total` de la liste |
@@ -183,7 +190,7 @@ Règles communes :
 - **Une tentative d'appel `failed`** faite pendant l'étape fait échouer l'étape, **sauf si l'étape porte `called`** (qui doit alors la citer, l'ensemble étant exact). Une tentative `retrying` ne fait rien échouer.
 - `notified`, `emitted` et `called` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances, minuteurs, tentatives d'appel). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
-- `values`, `awaiting`, `history` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
+- `values`, `awaiting`, `history`, `document` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
 
 ### Comparaison des valeurs
 
@@ -269,7 +276,7 @@ $ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
 20 scénario(s) : 20 réussi(s), 0 en échec
 ```
 
-En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue`), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps }`.
+En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue`), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps, type? }` ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
 
 ## Ce qu'une cible doit fournir pour passer les scénarios
 
@@ -289,6 +296,7 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | `emit` | `POST /api/essai/evenement`, événement livré avant la réponse |
 | `values`, `awaiting` | `POST /api/essai/observer` (sans droits ; relation → `{ id, key, _display }` ; `awaiting` : logins) |
 | `history` | `POST /api/essai/observer` avec `history: true` → `history` : les entrées du journal, dans l'ordre (sans droits ; `by.login` ramené au persona). Une cible dont le contrat ne déclare pas `historique` ne le sert pas encore : la chaîne de fabrication ne rejoue alors pas ce constat et le dit en réserve (`jouerScenarios({ …, historique: false })`, bilan `historiqueNonRejoue`) |
+| `document` | `POST /api/essai/observer` avec `document: { name, produced }` → `document` : les valeurs canoniques (`defar-document-valeurs/1`), ou `null` sans document figé ; `GET /api/documents/verification/{code}` pour `{ "resolves": true }`. Une cible dont le modèle requiert `documents/1` doit les servir |
 | `emitted`, `notified`, réactions et minuteurs en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
 | `called`, tentatives `failed` | `GET /api/essai/appels` avec `depuis` → `{ items, total }` (lu seulement si le modèle déclare des services : une cible sans appels sortants n'a pas à le servir) |
 

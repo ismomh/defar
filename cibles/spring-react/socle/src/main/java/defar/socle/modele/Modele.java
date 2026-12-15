@@ -37,6 +37,8 @@ import java.util.Map;
  * @param parametres      paramètres applicatifs ({@code settings}, /2 : référence qualifiée → définition, dans
  *                        l'ordre du modèle ; vide si le modèle n'en déclare pas)
  * @param organisation    organisation ({@code organization}, /2, capacité {@code organization/1}), ou {@code null}
+ * @param documents       documents d'un enregistrement ({@code documents}, /2, capacité {@code documents/1} : référence
+ *                        qualifiée → définition telle que l'écrit le modèle résolu, dans l'ordre du modèle ; vide sinon)
  */
 public record Modele(Application app, Map<String, Map<String, Object>> modules, Map<String, Map<String, Object>> roles,
         List<Map<String, Object>> menu, Map<String, Enumeration> enumerations, Map<String, Entite> entites,
@@ -46,14 +48,26 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
         Map<String, Map<String, Object>> notifications, List<Map<String, Object>> elements,
         List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer,
         String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services,
-        Map<String, Map<String, Object>> parametres, Organisation organisation) {
+        Map<String, Map<String, Object>> parametres, Organisation organisation, Map<String, Map<String, Object>> documents) {
 
     /** Format du modèle résolu sans capacité requise. */
     public static final String FORMAT = "defar-modele/1";
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("dataScope/1", "organization/1", "services/1", "settings/1", "systemTransitions/1", "timers/1");
+    public static final List<String> CAPACITES = List.of("dataScope/1", "documents/1", "organization/1", "services/1", "settings/1", "systemTransitions/1",
+            "timers/1");
+
+    /** Documents d'une entité (référence qualifiée du document → définition), dans l'ordre du modèle. */
+    public Map<String, Map<String, Object>> documentsDe(String entite) {
+        Map<String, Map<String, Object>> trouves = new java.util.LinkedHashMap<>();
+        documents.forEach((ref, d) -> {
+            if (entite.equals(d.get("entity"))) {
+                trouves.put(ref, d);
+            }
+        });
+        return trouves;
+    }
 
     /** Entité d'une référence qualifiée ; erreur si elle n'existe pas. */
     public Entite entite(String ref) {

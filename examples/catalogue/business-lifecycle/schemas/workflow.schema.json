@@ -121,6 +121,16 @@
           "required": ["field", "value"],
           "additionalProperties": false
         },
+        "produce": {
+          "description": "Document figé (business-lifecycle 2.4.0 ; docs/conception-documents.md, décision 7) : le document du module (documents.json) est produit par le système dans la transaction, après les actions qui le précèdent, et attaché à un attribut file en lecture seule de l'entité ; il porte son empreinte et un code de vérification ; un échec de rendu fait échouer la transition. Demande la capacité « documents ».",
+          "type": "object",
+          "properties": {
+            "document": { "description": "Document du module (clé de documents.json), sur l'entité du workflow.", "$ref": "#/$defs/id" },
+            "attachTo": { "description": "Attribut file en lecture seule de l'entité qui reçoit le document.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["document", "attachTo"],
+          "additionalProperties": false
+        },
         "emit": {
           "description": "Événement publié (nom au passé, ex. ReservationValidee).",
           "type": "string",
@@ -174,7 +184,7 @@
     "step": {
       "type": "object",
       "properties": {
-        "name": { "description": "Nom de l'étape, unique dans le circuit (business-lifecycle 2.3.0) : l'étape se désigne par <circuit>.<nom>, stable si l'on réordonne les étapes ou change leur libellé ; l'historique le garde. Facultatif.", "$ref": "#/$defs/id" },
+        "name": { "description": "Nom de l'étape, unique dans le circuit (business-lifecycle 2.3.0) : l'étape se désigne par <circuit>.<nom>, stable si l'on réordonne les étapes ou change leur libellé ; l'historique le garde. Facultatif, mais obligatoire dès qu'un document cite l'étape.", "$ref": "#/$defs/id" },
         "label": { "type": "string", "minLength": 1 },
         "approver": { "$ref": "#/$defs/approver" },
         "when": { "description": "Étape conditionnelle (JSON Logic).", "$ref": "#/$defs/jsonLogic" },

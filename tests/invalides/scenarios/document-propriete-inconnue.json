@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Document", "steps": [{ "as": "awa", "read": "demande", "expect": { "document": { "name": "bon", "definitive": true } } }] }] }

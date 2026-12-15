@@ -109,6 +109,18 @@ final class Meta {
         sortie.put("update", droits.stream().anyMatch(Droits::modifier));
         sortie.put("delete", droits.stream().anyMatch(Droits::supprimer));
         sortie.put("workflows", e.workflows());
+        // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
+        // sur un enregistrement se lit dans son _allowed.documents.
+        List<Map<String, Object>> documents = new java.util.ArrayList<>();
+        moteur.modele().documentsDe(e.ref()).values().forEach(d -> {
+            Map<String, Object> document = new LinkedHashMap<>();
+            document.put("name", d.get("name"));
+            document.put("label", d.get("label"));
+            documents.add(document);
+        });
+        if (!documents.isEmpty()) {
+            sortie.put("documents", documents);
+        }
         return sortie;
     }
 

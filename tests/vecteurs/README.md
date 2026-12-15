@@ -12,6 +12,8 @@ Ces fichiers fixent, par l'exemple, le sens des expressions décrit dans [`docs/
 | `parametres.json` | l'opérateur `setting` (paramètres applicatifs, capacité `settings/1`) : lecture, seuils, passage en paramètre de règle, nom absent, argument non littéral, filtres avec la valeur liée ([`docs/conception-parametres.md`](../../docs/conception-parametres.md), section 6) |
 | `portee.json` | la portée d'un rôle sur l'arbre des structures (cloisonnement par structure) : ensemble de chaque forme (`structure`, `descendants`, `{ level }`, `all`), appartenance d'un enregistrement, rattachement absent, enregistrement sans structure, chemin, boucle, orpheline, profondeur 4 ([`docs/execution.md`](../../docs/execution.md), « Portée d'un rôle ») |
 | `services.json` | les appels sortants : sous-ensemble de JSON Schema, motifs, contrats, issues, délais, requête sortante, simulateur, conversion de la réponse, noms des variables ([`docs/execution.md`](../../docs/execution.md), « Appels sortants ») |
+| `documents.json` | les valeurs canoniques d'un document (`defar-document-valeurs/1`) depuis un modèle, un enregistrement et un journal : mise en forme des textes, nombres, dates, instants, énumérations et relations, cases, options d'export, images, dernier tour d'un circuit, transition rejouée, spécimen absent, mention « non définitif », code de vérification ; modèle et chargement dans `modele-documents.js` ([`docs/execution.md`](../../docs/execution.md), « Documents ») |
+| `gabarits.json` | l'inventaire du gabarit PDF fictif `fichiers/gabarit-fictif.pdf` (produit par `scripts/gabarits-d-essai.mjs`) : champs, sortes, pages, rectangles, options, un nom hors WinAnsi ([`docs/conception-documents.md`](../../docs/conception-documents.md), section 6) |
 
 ## Règle du jeu
 

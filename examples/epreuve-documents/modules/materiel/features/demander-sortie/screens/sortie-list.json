@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "sortie-list",
+  "title": "Demandes de sortie",
+  "template": "list",
+  "entity": "DemandeSortie",
+  "content": [
+    { "breadcrumb": { "items": ["Magasin", "Demandes de sortie"] } },
+    {
+      "heading": {
+        "title": "Demandes de sortie",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "sortie-detail" } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["reference", "equipement", "quantite", "dateSortie", "demandeur", "statut"],
+        "sort": ["-reference"],
+        "search": ["reference"],
+        "filters": ["statut"],
+        "screen": "sortie-detail",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

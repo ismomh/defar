@@ -6,6 +6,7 @@ import { estObjet, vide, sansVide, dureeEnMs, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as documents from './documents.js';
 
 const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
@@ -458,7 +459,7 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   for (const action of t.onComplete) {
     if (action.set) {
       const valeur = moteur.evaluer(action.set.value, moteur.vue(ref, courant, session), session);
-      courant = ecrire(courant, moteur.normaliser(ref, { [action.set.field]: valeur }));
+      courant = ecrire(courant, moteur.normaliser(ref, { [action.set.field]: valeur }, { session, id: enr.id }));
     } else if (action.notify) {
       const vue = moteur.vue(ref, courant, session);
       for (const login of faits.destinataires(moteur, action.notify.to, vue, session)) {
@@ -466,6 +467,10 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
       }
     } else if (action.emit) {
       faits.emettreDepuis(moteur, action.emit, ref, courant);
+    } else if (action.produce) {
+      // Document figé (docs/execution.md, « Documents ») : produit dans la transaction, après les actions qui le
+      // précèdent, attaché à l'attribut attachTo ; un échec de rendu fait échouer la transition.
+      courant = ecrire(courant, { [action.produce.attachTo]: documents.produire(moteur, ref, courant, action.produce) });
     }
   }
   // Cloisonnement (section 6) : une transition ordinaire ne sort pas l'enregistrement de la portée des rôles qui
@@ -515,7 +520,7 @@ export function franchirSansLivrer(moteur, session, ref, id, idTransition, corps
     }
     const refus = garde(moteur, session, ref, enr, t);
     if (refus) refuser(409, 'transition-not-available', refus.message, refus.errors);
-    const valeurs = moteur.normaliser(ref, corps.values ?? {});
+    const valeurs = moteur.normaliser(ref, corps.values ?? {}, { session, id: enr.id });
     for (const nom of Object.keys(valeurs)) {
       if (!t.requires.includes(nom)) mauvaiseRequete(`« ${nom} » n'est pas attendu par la transition « ${t.label} »`);
     }

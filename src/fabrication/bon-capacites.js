@@ -21,6 +21,9 @@ export const ROUTES_GARDEES = {
   // Aucune : un rôle réservé à une structure n'ouvre aucune route ; l'organigramme est servi par les routes de
   // données du module qui le déclare (docs/conception-cloisonnement.md).
   organization: [],
+  // Aucune : …/_documents/{nom} et /api/documents/verification/{code} ne sont servies que si le modèle déclare un
+  // document, ce qu'une capacité désactivée interdit (docs/conception-documents.md, section 6) ; rien n'en reste.
+  documents: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

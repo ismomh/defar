@@ -280,11 +280,12 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['dataScope/1', 'documents/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
- * systemTransitions/1, settings/1 (un paramètre applicatif déclaré, docs/conception-parametres.md),
+ * systemTransitions/1, settings/1 (un paramètre applicatif déclaré, docs/conception-parametres.md), documents/1
+ * (un document, un spécimen renderOnly ou une action produce, docs/conception-documents.md, décision 19),
  * organization/1 (un rôle de module réservé à une structure par for, docs/conception-cloisonnement.md,
  * décision 11), dataScope/1 avec organization/1 (une entité cloisonnée par behaviors.dataScope, ou un rôle qui
  * porte scope), element:<module fournisseur>:<type>/<version>.
@@ -299,6 +300,10 @@ export function capacitesRequises(modele) {
   }
   if (modele.timers?.length) requises.add('timers/1');
   if (Object.keys(modele.settings ?? {}).length) requises.add('settings/1');
+  // documents/1 (docs/conception-documents.md, décision 19) : un document, un spécimen renderOnly ou une action produce.
+  if (Object.keys(modele.documents ?? {}).length
+    || Object.values(modele.entities ?? {}).some((e) => Object.values(e.members ?? {}).some((m) => m.renderOnly))
+    || (modele.workflows ?? []).some((w) => w.transitions.some((t) => (t.onComplete ?? []).some((a) => a.produce)))) requises.add('documents/1');
   const reactions = (modele.subscriptions ?? []).map((a) => a.reaction ?? {});
   if (Object.keys(modele.services ?? {}).length || reactions.some((r) => r.callService)) requises.add('services/1');
   if (reactions.some((r) => r.transition !== undefined) || (modele.workflows ?? []).some((w) => w.transitions.some((t) => t.system))) requises.add('systemTransitions/1');

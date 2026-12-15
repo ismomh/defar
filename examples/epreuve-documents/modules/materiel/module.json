@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "materiel",
+  "label": "Sorties de matériel",
+  "description": "Demandes de sortie d'un équipement du magasin, visées par le chef de service puis le magasin ; bon de sortie produit à la validation, aperçu non définitif pendant la circulation ; registre des spécimens de signature.",
+  "version": "0.1.0",
+  "features": ["demander-sortie", "viser-sorties", "gerer-specimens"],
+  "dependsOn": [
+    { "module": "rh-socle", "version": "^1.5", "uses": ["entities.Agent", "entities.Structure"] },
+    { "module": "business-lifecycle", "version": "^2.4", "uses": ["elementTypes.workflow"] }
+  ],
+  "exports": {
+    "roles": ["demandeur", "chef", "magasinier", "controleur", "administrateur"]
+  }
+}

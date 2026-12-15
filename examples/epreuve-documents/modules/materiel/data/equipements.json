@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Equipement",
+  "kind": "sample",
+  "rows": [
+    { "code": "VID-01", "libelle": "Vidéoprojecteur portable" },
+    { "code": "PER-02", "libelle": "Perceuse à percussion" },
+    { "code": "ECH-03", "libelle": "Échelle télescopique" }
+  ]
+}

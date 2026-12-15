@@ -91,6 +91,8 @@ public final class Magasin {
         private final Map<Object, Object> memoire = new HashMap<>();
         private final Map<Object, Object> constantes = new HashMap<>();
         private String vouee;
+        /** Profondeur des {@link Magasin#essayer} en cours : ce qui s'y écrit sera annulé. */
+        private int essais;
 
         void oublier() {
             parIdentifiant.clear();
@@ -111,8 +113,35 @@ public final class Magasin {
     public record Ligne(Map<String, Object> enr, List<Boolean> drapeaux) {
     }
 
-    /** Fichier déposé. */
-    public record Fichier(String id, String nom, String typeDeContenu, long taille, byte[] contenu, String deposePar) {
+    /**
+     * Fichier déposé, ou produit par un document.
+     *
+     * @param id            identifiant
+     * @param nom           nom du fichier
+     * @param typeDeContenu type de contenu
+     * @param taille        taille en octets
+     * @param contenu       octets, ou {@code null} quand on ne les a pas lus
+     * @param deposePar     identifiant de connexion de qui l'a déposé ; {@code null} pour le système
+     * @param specimen      spécimen de signature : servi à personne, lu seulement par le rendu d'un document
+     * @param production    marque d'un document figé, ou {@code null}
+     */
+    public record Fichier(String id, String nom, String typeDeContenu, long taille, byte[] contenu, String deposePar, boolean specimen,
+            Production production) {
+
+        public Fichier(String id, String nom, String typeDeContenu, long taille, byte[] contenu, String deposePar) {
+            this(id, nom, typeDeContenu, taille, contenu, deposePar, false, null);
+        }
+    }
+
+    /**
+     * Marque d'un document figé (action {@code produce}, docs/execution.md, « Documents »).
+     *
+     * @param document      référence qualifiée du document
+     * @param enregistrement identifiant de l'enregistrement
+     * @param sha256        empreinte des octets du PDF
+     * @param code          code de vérification (« XXXX-XXXX-XXXX »)
+     */
+    public record Production(String document, String enregistrement, String sha256, String code) {
     }
 
     /** Magasin dont les fichiers déposés sont rangés en base, jusqu'à 12 Mo. */
@@ -171,12 +200,14 @@ public final class Magasin {
     public <T> T essayer(Supplier<T> action) {
         Unite ouverte = uniteExigee();
         String vouee = ouverte.vouee;
+        ouverte.essais++;
         try {
             return imbriquee.execute(statut -> {
                 statut.setRollbackOnly();
                 return action.get();
             });
         } finally {
+            ouverte.essais--;
             ouverte.oublier();
             ouverte.vouee = vouee;
         }
@@ -778,9 +809,16 @@ public final class Magasin {
     /** Valeur d'un attribut de type fichier ({@code id, name, size, contentType}) ; {@code null} si le fichier est inconnu. */
     public Map<String, Object> fichier(Object id) {
         Fichier fichier = lireFichier(id, false);
-        if (fichier == null) {
-            return null;
-        }
+        return fichier == null ? null : valeurDeFichier(fichier);
+    }
+
+    /** Fichier sans son contenu (marques comprises) ; {@code null} s'il est inconnu. */
+    public Fichier descriptionDuFichier(Object id) {
+        return lireFichier(id, false);
+    }
+
+    /** Valeur d'un attribut de type fichier : {@code id, name, size, contentType}. */
+    public static Map<String, Object> valeurDeFichier(Fichier fichier) {
         Map<String, Object> valeur = new LinkedHashMap<>();
         valeur.put("id", fichier.id());
         valeur.put("name", fichier.nom());
@@ -799,11 +837,72 @@ public final class Magasin {
         if (uuid == null) {
             return null;
         }
-        String sql = "SELECT \"nom\", \"type_contenu\", \"taille\", \"depose_par\", " + (avecContenu ? "\"contenu\"" : "NULL") + " FROM "
+        String sql = "SELECT \"nom\", \"type_contenu\", \"taille\", \"depose_par\", " + (avecContenu ? "\"contenu\"" : "NULL")
+                + ", \"specimen\", \"produit_document\", \"produit_enregistrement\", \"produit_sha256\", \"produit_code\" FROM "
                 + citer(Nommage.TABLE_FICHIERS) + " WHERE " + citer(Nommage.ID) + " = ?";
-        return jdbc.query(sql, ligne -> ligne.next()
-                ? new Fichier(uuid.toString(), ligne.getString(1), ligne.getString(2), ligne.getLong(3),
-                avecContenu ? fichiers.lire(uuid.toString(), ligne.getBytes(5)) : null, ligne.getString(4)) : null, uuid);
+        return jdbc.query(sql, ligne -> ligne.next() ? fichierLu(ligne, uuid.toString(), avecContenu) : null, uuid);
+    }
+
+    private Fichier fichierLu(ResultSet ligne, String id, boolean avecContenu) throws SQLException {
+        String document = ligne.getString(7);
+        return new Fichier(id, ligne.getString(1), ligne.getString(2), ligne.getLong(3),
+                avecContenu ? fichiers.lire(id, ligne.getBytes(5)) : null, ligne.getString(4), ligne.getBoolean(6),
+                document == null ? null : new Production(document, ligne.getString(8), ligne.getString(9), ligne.getString(10)));
+    }
+
+    /**
+     * Document figé qui porte ce code de vérification (normalisé), sans son contenu ; {@code null} s'il n'y en a pas.
+     * Le plus ancien d'abord, si deux codes se confondaient.
+     */
+    public Fichier fichierProduit(String code) {
+        String sql = "SELECT \"nom\", \"type_contenu\", \"taille\", \"depose_par\", NULL, \"specimen\", \"produit_document\", "
+                + "\"produit_enregistrement\", \"produit_sha256\", \"produit_code\", " + citer(Nommage.ID) + "::text, \"depose_le\" FROM "
+                + citer(Nommage.TABLE_FICHIERS) + " WHERE \"produit_code\" = ? ORDER BY \"depose_le\", " + citer(Nommage.ID) + " LIMIT 1";
+        return jdbc.query(sql, ligne -> ligne.next() ? fichierLu(ligne, ligne.getString(11), false) : null, code);
+    }
+
+    /** Instant de dépôt (ou de production) d'un fichier, ISO ; {@code null} s'il est inconnu. */
+    public String deposeLe(Object id) {
+        UUID uuid = Identifiants.uuid(id);
+        if (uuid == null) {
+            return null;
+        }
+        return jdbc.query("SELECT \"depose_le\" FROM " + citer(Nommage.TABLE_FICHIERS) + " WHERE " + citer(Nommage.ID) + " = ?",
+                ligne -> ligne.next() ? lireInstant(ligne, 1) : null, uuid);
+    }
+
+    /**
+     * Pose la marque spécimen sur un fichier (docs/execution.md, « Spécimens de signature »), dans la transaction de
+     * l'écriture ou du chargement qui en fait la valeur d'un attribut renderOnly ; elle n'est jamais retirée.
+     */
+    public void marquerSpecimen(Object id) {
+        jdbc.update("UPDATE " + citer(Nommage.TABLE_FICHIERS) + " SET \"specimen\" = true WHERE " + citer(Nommage.ID) + " = ? AND NOT \"specimen\"",
+                Identifiants.uuid(id));
+    }
+
+    /**
+     * Vrai si ce fichier est la valeur d'un attribut fichier ou image d'un enregistrement vivant, ailleurs que dans
+     * l'attribut {@code membre} de l'enregistrement {@code enregistrement} de {@code entite} ({@code null} : un
+     * enregistrement nouveau, qui ne porte encore rien). Garde d'un spécimen de signature (docs/execution.md,
+     * « Spécimens de signature ») : un fichier déjà porté par un autre attribut ne peut pas en devenir un.
+     */
+    public boolean fichierPorteAilleurs(Object fichier, Entite entite, Membre membre, Object enregistrement) {
+        for (Entite e : modele.entites().values()) {
+            for (Membre m : e.membres().values()) {
+                if (!m.estAttribut() || m.estCalcule() || !m.type().estFichier()) {
+                    continue;
+                }
+                Requete requete = new Requete(modele, e);
+                requete.si(vaut(requete, m, fichier));
+                if (e.ref().equals(entite.ref()) && m.nom().equals(membre.nom()) && enregistrement != null) {
+                    requete.si(autreQue(requete, enregistrement));
+                }
+                if (compter(requete) > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Où vit le contenu des fichiers. */
@@ -811,12 +910,23 @@ public final class Magasin {
         return fichiers;
     }
 
+    /**
+     * Range un fichier déposé ou produit (sa marque de document figé et sa marque spécimen comprises). Dans un
+     * {@link #essayer} (validation à blanc d'une transition qui produit un document, par exemple), le contenu va dans
+     * la colonne {@code contenu} quel que soit le stockage : il est annulé avec la ligne, au lieu de laisser à chaque
+     * essai un fichier orphelin dans le dossier des fichiers.
+     */
     public void deposerFichier(Fichier fichier, Instant instant) {
+        Production p = fichier.production();
+        Unite ouverte = unite.get();
+        byte[] colonne = ouverte != null && ouverte.essais > 0 ? fichier.contenu() : fichiers.ranger(fichier.id(), fichier.contenu());
         jdbc.update("INSERT INTO " + citer(Nommage.TABLE_FICHIERS) + " (" + citer(Nommage.ID)
-                + ", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\") VALUES (?, ?, ?, ?, ?, ?, ?)",
-                Identifiants.uuid(fichier.id()), fichier.nom(), fichier.typeDeContenu(), fichier.taille(), fichiers.ranger(fichier.id(), fichier.contenu()),
+                + ", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\", \"specimen\", \"produit_document\", "
+                + "\"produit_enregistrement\", \"produit_sha256\", \"produit_code\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                Identifiants.uuid(fichier.id()), fichier.nom(), fichier.typeDeContenu(), fichier.taille(), colonne,
                 fichier.deposePar(),
-                instant.atOffset(ZoneOffset.UTC));
+                instant.atOffset(ZoneOffset.UTC), fichier.specimen(), p == null ? null : p.document(), p == null ? null : p.enregistrement(),
+                p == null ? null : p.sha256(), p == null ? null : p.code());
     }
 
     // ---------------------------------------------------------------- schéma

@@ -111,6 +111,14 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
   valeurs lisibles (motif d'un refus) ; un journal vide dit
   que l'enregistrement a été chargé avec ses données. Le joueur Playwright vérifie le constat `history`
   des scénarios en ouvrant ce panneau (sorte et issue de chaque acte, dans l'ordre).
+- **Documents** (`src/ecrans/Documents.tsx`, étape 4 du chantier des documents) : au-dessus du panneau
+  « Historique », un enregistrement dont `_allowed.documents` n'est pas vide porte un bouton « Documents »
+  qui ouvre un menu des documents permis, dans l'ordre de `documents` de l'entité dans `/api/meta/app`.
+  Choisir un document l'obtient à la demande (`GET …/{id}/_documents/{nom}`) et le télécharge sous le nom
+  « <libellé> - <désignation>.pdf » ; il porte « Document non définitif ». Un échec s'annonce par un message
+  (« « Bon de sortie de matériel » n'a pas pu être produit : … »). Un document figé par une transition n'est
+  pas dans ce menu : c'est la valeur de son attribut `file`, téléchargé depuis la fiche comme tout fichier.
+  Essai de bout en bout `e2e/documents.spec.ts` sur `epreuve-documents` (projet Playwright à part, port 18107).
 - Sans écran de formulaire pour une entité, un formulaire est généré depuis ses membres.
 - Transition dès la création : `GET …/defaults` sert `_allowed` (`create`, `transitions`) ; un bouton de
   transition qui part de l'état initial s'affiche donc sur un formulaire neuf (ou à la dernière étape d'un

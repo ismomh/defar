@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-11T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études (fictive)", "login": "A001", "roles": ["demandeur"] },
+    "moussa": { "label": "Moussa Fall, chef du service des études (fictif)", "login": "A002", "roles": ["chef-service"] },
+    "fatou": { "label": "Fatou Ndiaye, magasinière, sans spécimen de signature (fictive)", "login": "A003", "roles": ["magasinier"] },
+    "ibrahima": { "label": "Ibrahima Sow, contrôleur et administrateur (fictif)", "login": "A004", "roles": ["controleur", "administrateur"] },
+    "mariama": { "label": "Mariama Ba, agent du service logistique (fictive)", "login": "A005", "roles": ["demandeur"] }
+  }
+}

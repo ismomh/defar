@@ -31,7 +31,7 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
   if (!valide) {
     return { valide: false, erreurs: masquerAnomalies(avecLieux(anomalies.filter((a) => a.gravite === 'erreur'), lecteurEspace(espace)), espace), message: 'le projet est invalide : corrigez ses erreurs avant de jouer les scénarios' };
   }
-  const { modele, essai } = resoudreProjet(projet);
+  const { modele, essai, ressources } = resoudreProjet(projet);
   if (!essai) throw new ErreurEdition('le projet n\'a pas de jeu d\'essai (trial.json) : il faut des personas pour jouer des scénarios');
   const ordinaires = (essai.scenarios ?? []).filter((s) => !s.holdout);
   let choisis = ordinaires;
@@ -44,7 +44,7 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
     if (!choisis.length) throw new ErreurEdition(`scénario inconnu : « ${scenario} »`);
   }
   const { implementations, absentes } = await chargerImplementations(projet, modele);
-  const moteur = creerMoteur(modele, { implementations, essai });
+  const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
   const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis });
   const echecs = bilan.resultats.filter((r) => !r.ok).map((r) => {

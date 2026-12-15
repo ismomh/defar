@@ -449,7 +449,7 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
   - délai avec relance ou escalade ; délégation possible ;
   - étapes **conditionnelles** (ex. directeur au-delà d'un montant).
 - Pour l'analyste, le workflow se dessine comme un diagramme d'états.
-- **Nom d'étape** (`business-lifecycle` 2.3.0) : une étape peut porter un `name` (identifiant en minuscules et tirets : `chef`, `controle-budget`), unique dans son circuit (`etape-en-double`) ; elle se désigne alors par `<circuit>.<nom>`, stable si l'on réordonne les étapes ou change leur libellé, et l'historique le garde (`step`). Facultatif : une étape sans nom se désigne par son rang ; un document qui cite une étape exigera ce nom (chantier 2). Deux workflows d'une même entité qui déclarent le même identifiant de circuit rendent cette désignation ambiguë dès que l'un d'eux nomme ses étapes : erreur `etape-ambigue` (noyau, [`validateur.md`](validateur.md)). Le projet qui s'en sert déclare `business-lifecycle` en `^2.3`.
+- **Nom d'étape** (`business-lifecycle` 2.3.0) : une étape peut porter un `name` (identifiant en minuscules et tirets : `chef`, `controle-budget`), unique dans son circuit (`etape-en-double`) ; elle se désigne alors par `<circuit>.<nom>`, stable si l'on réordonne les étapes ou change leur libellé, et l'historique le garde (`step`). Facultatif : une étape sans nom se désigne par son rang ; un document qui cite une étape exige ce nom (« Documents d'un enregistrement » ci-dessous). Deux workflows d'une même entité qui déclarent le même identifiant de circuit rendent cette désignation ambiguë dès que l'un d'eux nomme ses étapes : erreur `etape-ambigue` (noyau, [`validateur.md`](validateur.md)). Le projet qui s'en sert déclare `business-lifecycle` en `^2.3`.
 - **Historique** : toute entité qui a un workflow a, sans rien déclarer, un journal en ajout seul des actes de son cycle de vie (création, transitions, décisions d'étape, clôtures de circuit), personnes et libellés figés, lisible par qui lit l'enregistrement ([`execution.md`](execution.md), « Historique » ; [`contrat-api.md`](contrat-api.md), « Historique »). Ce n'est pas `behaviors.history` (historisation des versions, différée).
 
 - Un workflow est un fichier de fonctionnalité (`workflow.json`) avec `"type": "workflow"` ; le type est résolu par la dépendance déclarée vers le module qui le fournit (pas de champ `provider`). Les rôles cités sont des rôles du module ; une règle d'approbateur venant d'un autre module est préfixée (`rh-socle:managerOf`). Détails : [`types-elements.md`](types-elements.md).
@@ -533,6 +533,51 @@ Décidé le 8 décembre 2026 ([`conception-parametres.md`](conception-parametres
 
 **Capacité.** `settings`, du noyau, niveau par défaut ; son usage (un `settings.json` non vide, ou l'opérateur `setting`) requiert la capacité d'exécution `settings/1` (modèle résolu en `defar-modele/2`). Sans paramètre, rien ne change : modèle résolu, routes, métadonnées et OpenAPI sont identiques.
 
+### Documents d'un enregistrement
+
+Retenu par délégation le 14 décembre 2026, réalisé dans la référence le 15 décembre 2026 ([`conception-documents.md`](conception-documents.md), décisions 6 à 9, section 6 ; étape 4). Un **document** est un PDF tiré d'un **gabarit à champs** (AcroForm) fourni par l'analyste : chaque champ du gabarit reçoit une valeur de l'enregistrement, d'un acte de son historique, ou une mention fixe. Il s'obtient **à la demande** (aperçu marqué « Document non définitif ») ou se **produit, figé**, par une transition.
+
+**Déclaration** : `documents.json` à la racine du module, facultatif ; le gabarit est une ressource du module (`templates/`, « Ressources » ci-dessus).
+
+```json
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "bon-de-sortie": {
+      "label": "Bon de sortie de matériel",
+      "entity": "DemandeSortie",
+      "template": "templates/bon-de-sortie.pdf",
+      "specimens": "Specimen.image",
+      "fields": {
+        "reference": { "value": "reference" },
+        "service": { "value": "demandeur.structure" },
+        "priorite": { "value": "priorite", "options": { "HAUTE": "Haute", "NORMALE": "Normale", "BASSE": "Basse" } },
+        "signature_demandeur": { "transition": "soumettre", "show": "signature" },
+        "visa_chef": { "step": "visas.chef", "show": "by" },
+        "issue_magasin": { "step": "visas.magasin", "show": "outcome" },
+        "statut_document": { "status": true },
+        "code": { "verification": true }
+      },
+      "blank": ["cadre_reserve_magasin"]
+    }
+  }
+}
+```
+
+- Le nom d'un document suit le nom d'un module (minuscules et tirets) ; `label`, `entity` (une entité du module) et `template` sont obligatoires. Un document ne s'exporte pas.
+- **Correspondance** (`fields`) : la clé est le nom complet d'un champ du gabarit, tel que l'inventaire le lit (ce n'est pas un nom du modèle : il ne se renomme pas) ; la source est l'une de cinq, liste fermée :
+  - `value` : chemin d'attribut de l'entité, à travers des relations vers un enregistrement (`demandeur.structure`), mis en forme comme dans une notification (dates, nombres, libellés d'énumération et de relation) ; `options` donne, pour une énumération placée dans des boutons radio ou une liste, la valeur d'export du gabarit de chaque code (sans elle, le code). Un booléen remplit une case à cocher ; une image (non `renderOnly`) remplit un bouton ;
+  - `step` : une étape **nommée** d'un circuit (`<circuit>.<nom>`, `business-lifecycle` 2.3.0), dans le **dernier tour** du circuit, et `show` : `by` (nom de la personne, figé à l'historique), `at` (instant), `outcome` (« Accord », « Refus », « Étape passée »), `signature` (son spécimen) ;
+  - `transition` : la dernière fois que la transition a été franchie, `show` : `by`, `at` ou `signature` ;
+  - `status: true` : « Document définitif » ou « Document non définitif » ;
+  - `verification: true` : le code de vérification d'un document figé, vide à la demande.
+- `blank` déclare les champs du gabarit laissés vides ; un champ ni lié ni déclaré vide est signalé (`champ-de-gabarit-libre`, avertissement). Les sortes de champ admises dépendent de la source (`source-incompatible`) ; le validateur lit l'inventaire du gabarit ([`validateur.md`](validateur.md), « Documents »).
+- **Spécimens de signature** : un attribut `image` déclaré `"renderOnly": { "holder": "<relation>" }` (relation `oneToOne`, ou `manyToOne` couverte par une contrainte unique sur elle seule, vers l'entité des utilisateurs) forme un registre de spécimens. Une fois attaché, le spécimen n'est servi à personne, déposant et titulaire compris ; seul le rendu d'un document le lit, d'après la personne consignée à l'historique (`specimens` du document : `<Entité>.<attribut>`). Il ne se cite ni dans un écran, ni dans une règle, ni dans une étape de scénario (`specimen-lu-hors-rendu`). **Ce n'est ni une signature électronique ni une preuve** : c'est le rendu d'une image.
+- **À la demande** : la rubrique `documents` d'un rôle de `roles.json` du même module cite les documents qu'il obtient (`"documents": ["bon-de-sortie"]`) ; il faut en plus que ce rôle voie lui-même l'enregistrement, par son filtre et sa portée. Le PDF porte la mention « Document non définitif » sur chaque page, sans code de vérification.
+- **Figé** : l'action `{ "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }` d'une transition (`onComplete`, `business-lifecycle` 2.4.0, déclaré en `^2.4`) produit le document dans la transaction, l'attache à un attribut `file` en lecture seule de l'entité et lui donne un **code de vérification** ; un échec de rendu fait échouer la transition. Le document figé se lit ensuite comme le fichier de son attribut, avec les droits de cet attribut.
+- **Capacité** : `documents`, du noyau, au besoin (`activations.documents`) ; son usage (un `documents.json` non vide, un `renderOnly`, une action `produce`) requiert la capacité d'exécution `documents/1`. Exécution : [`execution.md`](execution.md), « Documents » ; API : [`contrat-api.md`](contrat-api.md), « Documents ».
+- Le besoin cite un document par `module:documents.<nom>` (`realizedBy`).
+
 ## 9. Manifeste et descripteur de module
 
 ### Arborescence d'un projet
@@ -546,6 +591,9 @@ gestion-salles/
         ├── domain.json           # entités, énumérations
         ├── roles.json            # rôles du module et leurs droits
         ├── settings.json         # paramètres applicatifs (facultatif)
+        ├── data/                 # jeux de données ; data/files/ : fichiers d'essai (ressources)
+        ├── templates/            # gabarits PDF des documents (ressources)
+        ├── imports/              # fichiers d'import d'essai (ressources, chantier 3)
         └── features/
             ├── reserver-salle/
             │   ├── feature.json  # libellé, points d'entrée (menus, API)
@@ -558,7 +606,27 @@ gestion-salles/
 
 Les modules du catalogue n'apparaissent pas dans `modules/` : ils sont seulement référencés dans le manifeste.
 
+À la racine, `assets/` (logo, et polices sous `assets/polices/`) porte les ressources du thème. Les fichiers non JSON ne sont lus qu'à ces emplacements (« Ressources », ci-dessous).
+
 À la racine, à côté de `app.json`, deux fichiers facultatifs, trouvés par leur nom (le manifeste ne les cite pas) : `trial.json` (jeu d'essai : horloge, personas, annuaire et données propres au projet) et `requirements.json` (besoin et traçabilité, ci-dessous).
+
+### Ressources
+
+Les métadonnées sont en JSON ; quelques fichiers d'un projet ne le sont pas : ce sont des **ressources**, opaques pour le modèle, rangées à des **emplacements fermés** et désignées par leur chemin. La table des sortes (`src/ressources.js`, `SORTES_DE_RESSOURCES`) :
+
+| Sorte | Emplacement | Formats (reconnus par leurs octets de tête) | Taille au plus | Cité par |
+|---|---|---|---|---|
+| gabarit | `modules/<m>/templates/` | PDF, sans chiffrement ni XFA | 5 Mio | `documents.json` (`template`), étape 4 du chantier des documents |
+| logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo`, étape 6 |
+| police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font`, étape 6 |
+| fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne d'un jeu de données (ci-dessous) |
+| fichier d'import d'essai | `modules/<m>/imports/` | CSV, xlsx | 5 Mio | `imports.json` (chantier 3) |
+
+- **Rien d'autre.** Hors de ces emplacements, un fichier non JSON est ignoré, comme aujourd'hui ; dans l'un d'eux, son format est contrôlé : le SVG est refusé (il peut porter des scripts), un PDF qui contient du JavaScript ou des actions aussi (toute action, liens `URI` et `GoTo` compris, noms écrits avec l'échappement `#xx` compris), l'extension doit répondre au format reconnu (`ressource-invalide`). Une ressource rangée par module l'est sous un module local déclaré par `app.json`, sinon `ressource-invalide`. Un fichier dont le nom commence par un point est ignoré, comme partout dans le projet : il n'est ni lu, ni cité, ni transporté. Une ressource ne se renomme pas : on la remplace.
+- **Empreinte.** Une ressource est désignée hors du projet par l'empreinte SHA-256 de ses octets : c'est sous ce nom qu'elle voyage à côté du modèle résolu (`ressources/<empreinte>.<extension>`, [modele-resolu.md](modele-resolu.md), « Ressources ») et qu'elle entre dans les empreintes de l'outillage.
+- **Validation** ([validateur.md](validateur.md), « Ressources ») : citée et absente, `ressource-introuvable` (erreur) ; présente et citée par rien, `ressource-orpheline` (avertissement) ; illisible, hors format ou trop grande, `ressource-invalide` (erreur).
+- **Fichiers d'essai.** Une ligne d'un jeu de données d'essai (`kind: "sample"`) donne à un attribut `file` ou `image` la valeur `{ "resource": "data/files/plan-baobab.png" }`, chemin relatif au module ; dans `trial.json`, le chemin part de la racine du projet (`modules/reservations/data/files/plan-baobab.png`). Le fichier est chargé avec le jeu d'essai, comme s'il avait été déposé, sous son nom de fichier ; les règles de l'attribut s'appliquent (`accept`, `maxSize`, pas de PDF pour une `image`), sans quoi `valeur-invalide`. Les données de référence (`seed`) et la situation de départ d'un scénario (`given`) ne citent pas de fichier d'essai, ni les données d'un module du catalogue. Un fichier d'essai ne va jamais dans une application livrée : seul `essai.json` le cite.
+- **Dépôt.** Une ressource entre dans le projet par un dépôt (`.defar/depots/<empreinte>`, studio ou `npm run deposer`), qu'une opération typée place ensuite à son emplacement ([edition.md](edition.md), « Ressources »).
 
 ### Besoin et traçabilité (`requirements.json`)
 
@@ -586,7 +654,7 @@ Des scénarios verts prouvent que le modèle tient ce qu'il dit, pas qu'il dit t
 }
 ```
 
-- `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`, `settings` (paramètre applicatif, `conges:settings.seuilValidationDrh`).
+- `realizedBy` : éléments au format des `covers` d'un scénario, précédés du nom du module (`conges:entities.DemandeConge.attributes.joursOuvres`, `conges:features.tableau-de-bord`, `rh-socle:rules.sameStructureAs`). Catégories : `entities`, `enums`, `rules`, `roles`, `screens`, `events`, `features`, `subscriptions`, `api`, `settings` (paramètre applicatif, `conges:settings.seuilValidationDrh`), `documents` (document d'un enregistrement, `materiel:documents.bon-de-sortie`).
 - `verifiedBy` : scénarios désignés par `module:identifiant`.
 - `origin` : `assistant` ou `analyst` ; `status` : `toConfirm`, `confirmed` ou `rejected`. Une hypothèse rejetée reste dans le fichier, pour mémoire de la décision, avec son motif facultatif `rejectionReason` (refusé pour un autre statut). Seul l'analyste confirme ou rejette (page « Besoin » du studio).
 - Le validateur relève une référence morte (`reference-inconnue`), un scénario cité qui n'existe pas (`scenario-inconnu`), un numéro en double, et signale une exigence sans scénario ou sans élément. Le renommage d'un élément met à jour `realizedBy`.
@@ -694,6 +762,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
 | `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |
 | `organization` (`for` et `scope` d'un rôle, `behaviors.dataScope` d'une entité) | noyau | au besoin | `organization/1`, `dataScope/1` |
+| `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |

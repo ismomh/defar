@@ -264,7 +264,7 @@ describe('relecture des étapes 1 à 3', () => {
       p.app.modules.catalog = p.app.modules.catalog.filter((d) => d.name !== 'business-lifecycle');
       p.modules.delete('business-lifecycle');
     }), { code: 'dependance-absente-du-manifeste', fichier: MODULE, chemin: '/dependsOn/1/module' });
-    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.3 »\)$/);
+    assert.match(message, /^« business-lifecycle » n'est pas déclaré dans le manifeste du projet ; il vient de la capacité « Cycle de vie et approbations » \(business-lifecycle\), disponible au catalogue mais non activée : activez-la \(activerCapacite, capacité « business-lifecycle », version « \^2\.4 »\)$/);
   });
 
   test('conges sans integrations dans modules.catalog : une seule anomalie, qui nomme « Appels sortants »', () => {
@@ -369,7 +369,7 @@ describe('relecture : nom de propriété refusé (schéma)', () => {
     const app = JSON.parse(readFileSync(join(racine, 'examples/gestion-salles/app.json'), 'utf8'));
     const { erreurs } = valider(ajvPartage(), 'app', { ...app, activations: { events: false } });
     assert.deepEqual(erreurs.map((e) => [e.instancePath, e.keyword]), [['/activations/events', 'enum']]);
-    assert.match(erreurs[0].message, /^« events » : capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings et organization/);
+    assert.match(erreurs[0].message, /^« events » : capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings, organization et documents/);
   });
 
   test('un nom refusé n\'est pas écarté par une erreur plus profonde sous la même clé', () => {

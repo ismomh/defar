@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "sorties-a-viser",
+  "title": "Sorties à viser",
+  "template": "list",
+  "entity": "DemandeSortie",
+  "content": [
+    { "breadcrumb": { "items": ["Magasin", "Sorties à viser"] } },
+    { "heading": { "title": "Sorties à viser" } },
+    {
+      "table": {
+        "bind": ["reference", "demandeur", "equipement", "quantite", "dateSortie", "statut", "bonSigne"],
+        "sort": ["-reference"],
+        "filters": ["statut"],
+        "screen": "sortie-a-viser",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

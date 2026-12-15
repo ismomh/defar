@@ -35,7 +35,8 @@ function schemaAttribut(meta, m, ecriture = false) {
     case 'datetime': s = { type: 'string', format: 'date-time' }; break;
     case 'time': s = { type: 'string', pattern: '^\\d{2}:\\d{2}(:\\d{2})?$' }; break;
     // En écriture, un fichier déposé se désigne par son identifiant (ou { id }), comme un lien.
-    case 'file': case 'image': return nullable(REF(ecriture ? 'LienEcrit' : 'Fichier'));
+    // Un spécimen de signature (renderOnly) est servi sans identifiant : il n'est servi à personne (FichierRenduSeul).
+    case 'file': case 'image': return nullable(REF(ecriture ? 'LienEcrit' : m.renderOnly ? 'FichierRenduSeul' : 'Fichier'));
     default: s = {};
   }
   if (typeof m.maxLength === 'number') s.maxLength = m.maxLength;
@@ -195,6 +196,20 @@ function cheminsEntite(meta, ref, e) {
       get: operation(`historique.${n}`, `Historique : ${libelle}`, e.module, {
         parameters: [PARAMETRE('page'), PARAMETRE('tailleHistorique')],
         responses: { 200: reponse('Entrées du journal, la plus ancienne d\'abord', page(REF('EntreeHistorique'))), default: PROBLEME },
+      }),
+    };
+  }
+
+  // Documents à la demande de l'entité (docs/contrat-api.md, « Documents ») : le PDF, ou ses valeurs canoniques.
+  for (const d of e.documents ?? []) {
+    chemins[`${base}/{id}/_documents/${d.name}`] = {
+      parameters: [id],
+      get: operation(`document.${n}.${d.name}`, `Document à la demande : ${d.label}`, e.module, {
+        parameters: [{ name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['values'] }, description: 'values : les valeurs canoniques au lieu du PDF' }],
+        responses: {
+          200: { description: 'Le PDF marqué « Document non définitif », ou ses valeurs canoniques', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } }, ...json(REF('ValeursDeDocument')) } },
+          default: PROBLEME,
+        },
       }),
     };
   }
@@ -470,6 +485,46 @@ const COMPOSANTS_PARAMETRES = {
   },
 };
 
+/** Valeurs canoniques d'un document (defar-document-valeurs/1) et réponse de la vérification d'un code. */
+const COMPOSANTS_DOCUMENTS = {
+  ValeursDeDocument: {
+    type: 'object',
+    required: ['format', 'document', 'template', 'record', 'definitive', 'producedAt', 'fields'],
+    properties: {
+      format: { const: 'defar-document-valeurs/1' },
+      document: { type: 'string' },
+      template: { type: 'string', description: 'Empreinte sha256 du gabarit' },
+      record: { type: 'string' },
+      definitive: { type: 'boolean' },
+      producedAt: { type: 'string', format: 'date-time' },
+      fields: { type: 'object', additionalProperties: true },
+    },
+  },
+  VerificationDeDocument: {
+    type: 'object',
+    required: ['document', 'label', 'producedAt', 'sha256'],
+    properties: {
+      document: { type: 'string' },
+      label: { type: 'string', description: 'Libellé du document' },
+      producedAt: { type: 'string', format: 'date-time' },
+      sha256: { type: 'string' },
+      record: { type: 'object', required: ['id', 'label'], properties: { id: { type: 'string' }, label: { type: 'string' } }, description: "Présent si l'utilisateur lit l'enregistrement" },
+    },
+  },
+};
+
+/** Vérification d'un document figé par son code (docs/contrat-api.md, « Documents »). */
+function cheminsDocuments() {
+  return {
+    '/api/documents/verification/{code}': {
+      parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string' }, description: 'Code de vérification (douze caractères, groupés par quatre)' }],
+      get: operation('verifierDocument', "Vérifie un document produit par son code (ouvert à tout utilisateur connecté)", 'application', {
+        responses: { 200: reponse('Le document, et son enregistrement si vous le lisez', REF('VerificationDeDocument')), default: PROBLEME },
+      }),
+    },
+  };
+}
+
 /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
 function cheminsParametres() {
   const op = (id, resume, plus) => operation(id, resume, 'application', plus);
@@ -546,6 +601,30 @@ export function documentOpenApi(meta, apis, { essai = false } = {}) {
   }
   Object.assign(paths, cheminsApis(meta, apis));
   Object.assign(paths, cheminsAssistants(meta));
+  // Documents : schémas des valeurs canoniques et route de vérification, si une entité servie a des documents.
+  if (Object.values(meta.entities).some((e) => e.documents?.length)) {
+    Object.assign(schemas, COMPOSANTS_DOCUMENTS);
+    Object.assign(paths, cheminsDocuments());
+    // _allowed.documents : décrit seulement ici, comme la route de vérification (un modèle sans document garde le
+    // schéma Permissions qu'il avait, et que les cibles reproduisent).
+    const { properties, ...permissions } = schemas.Permissions;
+    schemas.Permissions = {
+      ...permissions,
+      properties: {
+        ...properties,
+        documents: { type: 'array', items: { type: 'string' }, description: 'Documents que l\'utilisateur peut obtenir à la demande sur cet enregistrement (noms courts) ; seulement sur une entité qui a des documents.' },
+      },
+    };
+  }
+  // Spécimens de signature servis (attribut renderOnly) : leur forme sans identifiant.
+  if (Object.values(meta.entities).some((e) => Object.values(e.members ?? {}).some((m) => m.renderOnly))) {
+    schemas.FichierRenduSeul = {
+      type: 'object',
+      description: 'Spécimen de signature (attribut image renderOnly) : son nom, sa taille et son type, jamais son identifiant ; seul le rendu d\'un document le lit.',
+      required: ['name', 'size', 'contentType'],
+      properties: { name: { type: 'string' }, size: { type: 'integer' }, contentType: { type: 'string' } },
+    };
+  }
   // Paramètres applicatifs : chemins et schémas seulement si le modèle en déclare (clé settings de meta).
   if (meta.settings !== undefined) {
     Object.assign(schemas, COMPOSANTS_PARAMETRES);

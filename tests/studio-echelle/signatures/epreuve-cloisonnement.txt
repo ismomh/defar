@@ -1,4 +1,4 @@
-== accueil 73b4d1ed463080fa (284 éléments)
+== accueil 359a5cd90675391c (293 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -254,6 +254,15 @@ body [class="studio-app"]
               wf-badge
                span [class="wf-badge wf-badge-success"] « activée (écrit dans le manifeste) »
              td « 10 usages »
+            tr
+             td « Documents »
+              span [class="studio-petit"] « documents »
+             td « au besoin »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
+             td « — »
             tr
              td « Cycle de vie et approbations »
               span [class="studio-petit"] « business-lifecycle »

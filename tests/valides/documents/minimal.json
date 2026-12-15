@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "fiche-de-salle": {
+      "label": "Fiche de salle",
+      "entity": "Salle",
+      "template": "templates/fiche-salle.pdf",
+      "fields": {
+        "nom": { "value": "nom" },
+        "etat": { "value": "etat", "options": { "OUVERTE": "Ouverte" } },
+        "statut": { "status": true }
+      },
+      "blank": ["observations"]
+    }
+  }
+}

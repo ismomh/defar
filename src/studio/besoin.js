@@ -36,11 +36,11 @@ export async function jouerLesScenarios(espace, { scenario } = {}) {
   const projet = await chargerProjet(espace.dossier, { catalogue: espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) return { valide: false, resultats: new Map(), absentes: [], erreurs: anomalies.filter((a) => a.gravite === 'erreur').map((a) => a.message) };
-  const { modele, essai } = resoudreProjet(projet);
+  const { modele, essai, ressources } = resoudreProjet(projet);
   if (!essai) return { valide: true, resultats: new Map(), absentes: [], erreurs: ['le projet n\'a pas de jeu d\'essai (trial.json)'] };
   const choisis = (essai.scenarios ?? []).filter((s) => !scenario || s.id === scenario || s.id.split(':').pop() === scenario);
   const { implementations, absentes } = await chargerImplementations(projet, modele);
-  const moteur = creerMoteur(modele, { implementations, essai });
+  const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
   const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis });
   const resultats = new Map(bilan.resultats.map((r) => {

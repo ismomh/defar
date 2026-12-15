@@ -1,0 +1,34 @@
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "bon-de-sortie": {
+      "label": "Bon de sortie de matériel",
+      "description": "Bon remis au magasin : la demande, les visas du chef de service et du magasin, les signatures rendues depuis le registre des spécimens, le statut du document et son code de vérification.",
+      "entity": "DemandeSortie",
+      "template": "templates/bon-de-sortie.pdf",
+      "specimens": "Specimen.image",
+      "fields": {
+        "reference": { "value": "reference" },
+        "demandeur": { "value": "demandeur" },
+        "service": { "value": "demandeur.structure" },
+        "equipement": { "value": "equipement.libelle" },
+        "quantite": { "value": "quantite" },
+        "urgent": { "value": "urgent" },
+        "priorite": { "value": "priorite", "options": { "HAUTE": "Haute", "NORMALE": "Normale", "BASSE": "Basse" } },
+        "date_sortie": { "value": "dateSortie" },
+        "motif": { "value": "motif" },
+        "signature_demandeur": { "transition": "soumettre", "show": "signature" },
+        "date_soumission": { "transition": "soumettre", "show": "at" },
+        "visa_chef": { "step": "visas.chef", "show": "by" },
+        "visa_chef_date": { "step": "visas.chef", "show": "at" },
+        "visa_chef_signature": { "step": "visas.chef", "show": "signature" },
+        "visa_magasin": { "step": "visas.magasin", "show": "by" },
+        "issue_magasin": { "step": "visas.magasin", "show": "outcome" },
+        "visa_magasin_signature": { "step": "visas.magasin", "show": "signature" },
+        "statut_document": { "status": true },
+        "code": { "verification": true }
+      },
+      "blank": ["cadre_reserve_magasin"]
+    }
+  }
+}

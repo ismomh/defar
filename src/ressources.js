@@ -14,8 +14,9 @@
 // lignes…), jamais les octets.
 //
 // Tout ce qui vit sous l'une des quatre racines (templates/, assets/, data/files/, imports/) est une ressource, JSON
-// compris : un fichier mal placé sous une racine (sous-dossier, nom caché) y est lu pour être signalé
-// (ressource-invalide), jamais écrit par l'outillage.
+// compris : un fichier mal placé sous une racine (dans un sous-dossier, ou sous un module que le projet ne déclare
+// pas) y est lu pour être signalé (ressource-invalide), jamais écrit par l'outillage. Un nom caché (qui commence par
+// un point) est ignoré, comme partout dans le projet : il n'est ni lu, ni cité, ni transporté.
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import * as disque from 'node:fs';
@@ -108,42 +109,146 @@ function texteUtf8(o) {
 const extensionDe = (rel) => (/\.([A-Za-z0-9]+)$/.exec(rel)?.[1] ?? '').toLowerCase();
 
 // ---- PDF : actions, JavaScript, chiffrement, XFA (lecture des octets, sans bibliothèque)
+//
+// Le fichier est parcouru en jetons (chaînes, chaînes hexadécimales, commentaires, noms, dictionnaires), ce qui
+// situe les flux sans se laisser tromper par un « stream » écrit dans une chaîne ou un nom. Tout ce qui est hors du
+// contenu des flux est lu, chaînes et commentaires compris, et les noms y sont décodés de leurs échappements #xx
+// (norme PDF depuis la version 1.2). Le contenu d'un flux n'est pas lu (des octets d'image pris pour une clé
+// donneraient de faux refus), sauf celui d'un flux d'objets (/Type /ObjStm), décompressé ; mais un flux qui contient
+// un en-tête d'objet (« 12 0 obj »), qu'un lecteur pourrait atteindre par la table des renvois, est refusé.
 
 /** Noms de clés d'un PDF qui portent du JavaScript ou une action : refusés dans toute ressource. */
-const CLES_ACTIONS = ['JavaScript', 'JS', 'OpenAction', 'AA', 'Launch', 'SubmitForm', 'ImportData', 'GoToR', 'GoToE', 'RichMedia'];
-const motifCle = (noms) => new RegExp(`/(${noms.join('|')})(?=[\\s/<>\\[\\]()%]|$)`, 'g');
+export const CLES_ACTIONS = ['JavaScript', 'JS', 'OpenAction', 'AA', 'Launch', 'SubmitForm', 'ImportData', 'GoToR', 'GoToE', 'RichMedia'];
+/** Types d'action (/S d'un dictionnaire d'action, PDF 2.0, table 201) : tous refusés, liens compris. */
+export const TYPES_D_ACTION = [
+  'GoTo', 'GoToR', 'GoToE', 'GoToDp', 'Launch', 'Thread', 'URI', 'Sound', 'Movie', 'Hide', 'Named', 'SubmitForm', 'ResetForm',
+  'ImportData', 'SetOCGState', 'Rendition', 'Trans', 'GoTo3DView', 'JavaScript', 'RichMediaExecute',
+];
+const FIN_DE_NOM = '(?=[\\s/<>\\[\\]()%{}]|$)';
+const motifCle = (noms) => new RegExp(`/(${noms.join('|')})${FIN_DE_NOM}`, 'g');
+const MOTIF_TYPE_D_ACTION = new RegExp(`/S\\s*/(${TYPES_D_ACTION.join('|')})${FIN_DE_NOM}`, 'g');
+const EN_TETE_D_OBJET = /(^|[^0-9])\d+[\s\0]+\d+[\s\0]+obj(?=[\s/<>[\]()%{}]|$)/;
 const DECOMPRESSION_MAX = 64 * MIO;
+const BLANCS = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
+const DELIMITEURS = new Set([0x28, 0x29, 0x3c, 0x3e, 0x5b, 0x5d, 0x7b, 0x7d, 0x2f, 0x25]);
+
+/** Décode les échappements #xx des noms d'un texte PDF (« /J#61vaScript » → « /JavaScript »). */
+export const decoderNomsPdf = (texte) => texte.replace(/\/[^\s/<>[\]()%{}]*/g, (n) => n.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
 
 /**
- * Dictionnaires d'un PDF : le texte hors des flux (stream … endstream), plus le contenu décompressé de ses flux
- * d'objets (/Type /ObjStm), où des dictionnaires peuvent se cacher. Les autres flux (images, pages) ne sont pas lus :
- * des octets d'image pris pour une clé donneraient de faux refus. Rend { texte, erreur? }.
+ * Parcours d'un PDF en jetons : rend les plages des contenus de flux { debut, fin, dictionnaire } (dictionnaire : texte
+ * du dictionnaire de premier niveau qui précède le mot-clé stream). Un « stream » ne commence un flux que s'il suit
+ * la fermeture d'un dictionnaire de premier niveau ; la longueur directe (/Length n) délimite le flux quand
+ * « endstream » la suit, sinon le premier « endstream ».
+ */
+function fluxDuPdf(o) {
+  const flux = [];
+  const n = o.length;
+  let i = 0;
+  let profondeur = 0;
+  let debutDictionnaire = -1;
+  let dernierDictionnaire = null; // texte du dictionnaire de premier niveau qui vient de se fermer
+  const motCle = (debut) => {
+    let j = debut;
+    while (j < n && !BLANCS.has(o[j]) && !DELIMITEURS.has(o[j])) j += 1;
+    return j;
+  };
+  while (i < n) {
+    const c = o[i];
+    if (BLANCS.has(c)) { i += 1; continue; }
+    if (c === 0x25) { // % commentaire
+      while (i < n && o[i] !== 0x0a && o[i] !== 0x0d) i += 1;
+      continue;
+    }
+    if (c === 0x28) { // ( chaîne littérale, parenthèses imbriquées, échappements
+      let niveau = 1;
+      i += 1;
+      while (i < n && niveau > 0) {
+        if (o[i] === 0x5c) i += 2;
+        else {
+          if (o[i] === 0x28) niveau += 1;
+          else if (o[i] === 0x29) niveau -= 1;
+          i += 1;
+        }
+      }
+      dernierDictionnaire = null;
+      continue;
+    }
+    if (c === 0x3c && o[i + 1] === 0x3c) {
+      if (profondeur === 0) debutDictionnaire = i;
+      profondeur += 1;
+      i += 2;
+      continue;
+    }
+    if (c === 0x3e && o[i + 1] === 0x3e) {
+      profondeur = Math.max(0, profondeur - 1);
+      i += 2;
+      dernierDictionnaire = profondeur === 0 && debutDictionnaire >= 0 ? o.toString('latin1', debutDictionnaire, i) : null;
+      continue;
+    }
+    if (c === 0x3c) { // < chaîne hexadécimale
+      while (i < n && o[i] !== 0x3e) i += 1;
+      i += 1;
+      dernierDictionnaire = null;
+      continue;
+    }
+    if (c === 0x2f) { // nom
+      i = motCle(i + 1);
+      if (profondeur === 0) dernierDictionnaire = null;
+      continue;
+    }
+    if (DELIMITEURS.has(c)) { i += 1; if (profondeur === 0) dernierDictionnaire = null; continue; }
+    const fin = motCle(i);
+    const mot = o.toString('latin1', i, fin);
+    i = fin;
+    if (mot !== 'stream' || dernierDictionnaire === null || profondeur !== 0) {
+      if (profondeur === 0) dernierDictionnaire = null;
+      continue;
+    }
+    // Début des données : après la fin de ligne qui suit le mot-clé.
+    if (o[i] === 0x0d && o[i + 1] === 0x0a) i += 2;
+    else if (o[i] === 0x0a || o[i] === 0x0d) i += 1;
+    const debut = i;
+    const dictionnaire = decoderNomsPdf(dernierDictionnaire);
+    dernierDictionnaire = null;
+    let finFlux = -1;
+    const longueur = /\/Length\s+(\d+)(?=[\s/>\]])(?!\s+\d+\s+R)/.exec(dictionnaire);
+    if (longueur) {
+      const apres = debut + Number(longueur[1]);
+      if (apres <= n && /^[\s\0]*endstream/.test(o.toString('latin1', apres, Math.min(n, apres + 64)))) finFlux = apres;
+    }
+    if (finFlux < 0) {
+      const k = o.indexOf('endstream', debut, 'latin1');
+      finFlux = k < 0 ? n : k;
+    }
+    flux.push({ debut, fin: finFlux, dictionnaire });
+    i = finFlux < n ? o.indexOf('endstream', finFlux, 'latin1') + 'endstream'.length : n;
+  }
+  return flux;
+}
+
+/**
+ * Texte d'un PDF à examiner : tout le fichier hors du contenu des flux, plus le contenu décompressé de ses flux
+ * d'objets, noms décodés. Rend { texte, erreur? } : un flux d'objets codé autrement que par /FlateDecode seul, un
+ * flux qui porte un en-tête d'objet ou une décompression qui dépasse 64 Mio rendent le PDF illisible.
  */
 function dictionnairesPdf(o) {
-  const brut = o.toString('latin1');
+  const flux = fluxDuPdf(o);
   const parties = [];
-  const flux = [];
-  const re = /stream\r?\n/g;
-  let debut = 0;
-  let m;
-  while ((m = re.exec(brut))) {
-    // « endstream » contient « stream » : seul un début de flux précédé d'un dictionnaire compte.
-    if (brut.slice(Math.max(0, m.index - 3), m.index) === 'end') continue;
-    const fin = brut.indexOf('endstream', re.lastIndex);
-    if (fin < 0) break;
-    const dictionnaire = brut.slice(debut, m.index);
-    parties.push(dictionnaire);
-    flux.push({ dictionnaire: dictionnaire.slice(dictionnaire.lastIndexOf('obj')), contenu: o.subarray(re.lastIndex, fin) });
-    debut = fin + 'endstream'.length;
-    re.lastIndex = debut;
-  }
-  parties.push(brut.slice(debut));
+  let precedent = 0;
   let total = 0;
   for (const f of flux) {
-    if (!/\/Type\s*\/ObjStm/.test(f.dictionnaire)) continue;
-    if (!/\/FlateDecode/.test(f.dictionnaire)) { parties.push(f.contenu.toString('latin1')); continue; }
+    parties.push(o.toString('latin1', precedent, f.debut));
+    precedent = f.fin;
+    const contenu = o.subarray(f.debut, f.fin);
+    if (EN_TETE_D_OBJET.test(contenu.toString('latin1'))) return { texte: '', erreur: 'un flux contient un en-tête d\'objet (des objets cachés dans un flux)' };
+    if (!/\/Type\s*\/ObjStm(?=[\s/<>[\]()%{}]|$)/.test(f.dictionnaire)) continue;
+    const filtre = /\/Filter\s*(?:\/(\w+)|\[\s*\/(\w+)\s*\])/.exec(f.dictionnaire);
+    if (!filtre || (filtre[1] ?? filtre[2]) !== 'FlateDecode' || /\/Filter\s*\[[^\]]*\/[^\]]*\/[^\]]*\]/.test(f.dictionnaire) || /\/DecodeParms/.test(f.dictionnaire)) {
+      return { texte: '', erreur: 'un flux d\'objets est codé autrement que par /FlateDecode seul' };
+    }
     try {
-      const d = inflateSync(f.contenu, { maxOutputLength: DECOMPRESSION_MAX - total });
+      const d = inflateSync(contenu, { maxOutputLength: DECOMPRESSION_MAX - total });
       total += d.length;
       parties.push(d.toString('latin1'));
     } catch (e) {
@@ -151,7 +256,8 @@ function dictionnairesPdf(o) {
       return { texte: '', erreur: 'un flux d\'objets compressé est illisible' };
     }
   }
-  return { texte: parties.join('\n') };
+  parties.push(o.toString('latin1', precedent));
+  return { texte: decoderNomsPdf(parties.join('\n')) };
 }
 
 /** Problèmes propres à un PDF : actions et JavaScript (toute sorte), chiffrement et XFA (gabarit). */
@@ -159,11 +265,14 @@ function problemesPdf(o, sorte) {
   const { texte, erreur } = dictionnairesPdf(o);
   if (erreur) return [`PDF illisible : ${erreur}`];
   const problemes = [];
-  const actions = [...new Set([...texte.matchAll(motifCle(CLES_ACTIONS))].map((x) => x[1]))];
-  if (actions.length) problemes.push(`le PDF contient du JavaScript ou des actions (${actions.map((a) => `/${a}`).join(', ')}) : refusé`);
+  const actions = [...new Set([
+    ...[...texte.matchAll(motifCle(CLES_ACTIONS))].map((x) => `/${x[1]}`),
+    ...[...texte.matchAll(MOTIF_TYPE_D_ACTION)].map((x) => `/S /${x[1]}`),
+  ])];
+  if (actions.length) problemes.push(`le PDF contient du JavaScript ou des actions (${actions.join(', ')}) : refusé`);
   if (sorte === 'gabarit') {
-    if (/\/Encrypt(?=[\s/<>[\]()%]|$)/.test(texte)) problemes.push('le gabarit est chiffré : déposez-le sans mot de passe ni restriction');
-    if (/\/XFA(?=[\s/<>[\]()%]|$)/.test(texte)) problemes.push('le gabarit est un formulaire XFA : seul un PDF à champs (AcroForm) est admis');
+    if (new RegExp(`/Encrypt${FIN_DE_NOM}`).test(texte)) problemes.push('le gabarit est chiffré : déposez-le sans mot de passe ni restriction');
+    if (new RegExp(`/XFA${FIN_DE_NOM}`).test(texte)) problemes.push('le gabarit est un formulaire XFA : seul un PDF à champs (AcroForm) est admis');
   }
   return problemes;
 }
@@ -303,6 +412,8 @@ export function entreeDeRessource(octets) {
  * ignorés. Rend Map chemin relatif → entrée.
  */
 export function lireRessources(dossier, fs = disque) {
+  // Espace en mémoire (systemeDeFichiers de src/espace.js) : ses ressources sont déjà lues et hachées.
+  if (fs.ressourcesDeLEspace) return new Map([...fs.ressourcesDeLEspace].filter(([rel]) => sousRacineDeRessources(rel)));
   const ressources = new Map();
   const lstat = fs.lstatSync ?? fs.statSync;
   const parcourir = (rel) => {
@@ -331,4 +442,46 @@ export function lireRessources(dossier, fs = disque) {
 export function extensionDuTransport(mediaType) {
   const f = Object.values(FORMATS_DE_RESSOURCES).find((x) => x.mediaType === mediaType);
   return f ? f.extensions[0] : null;
+}
+
+/** Nom d'une ressource transportée à côté du modèle résolu : <empreinte>.<extension>. */
+export const nomDuTransport = (empreinte, r) => `${empreinte}.${r.extension ?? extensionDuTransport(r.mediaType) ?? 'bin'}`;
+
+/**
+ * Écrit les ressources d'un modèle résolu (Map empreinte → { octets, mediaType, extension, essaiSeulement }) dans
+ * `dossier` (le dossier ressources/ à côté de modele.json : docs/modele-resolu.md, « Ressources »), sous
+ * <empreinte>.<extension>. `avecEssai` faux : celles que seul le jeu d'essai cite sont laissées de côté. Le dossier
+ * est vidé, puis créé seulement s'il y a au moins une ressource. Rend les noms écrits, triés.
+ */
+export function ecrireRessourcesDuTransport(dossier, ressources, { avecEssai = true } = {}) {
+  // Le dossier est réécrit en entier : une ressource d'une résolution précédente qui n'est plus citée n'y reste pas.
+  disque.rmSync(dossier, { recursive: true, force: true });
+  const noms = [];
+  for (const [empreinte, r] of [...(ressources ?? new Map())].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!avecEssai && r.essaiSeulement) continue;
+    if (!noms.length) disque.mkdirSync(dossier, { recursive: true });
+    const nom = nomDuTransport(empreinte, r);
+    disque.writeFileSync(join(dossier, nom), r.octets);
+    noms.push(nom);
+  }
+  return noms;
+}
+
+/**
+ * Relit les ressources transportées d'un dossier (ressources/ à côté de modele.json) : Map empreinte → { octets,
+ * mediaType, extension }. Chaque fichier doit s'appeler <empreinte>.<extension> et son contenu avoir cette empreinte :
+ * sinon, une erreur (une ressource altérée ne se charge pas). Un dossier absent donne une table vide.
+ */
+export function lireRessourcesDuTransport(dossier) {
+  const sortie = new Map();
+  if (!disque.existsSync(dossier)) return sortie;
+  for (const nom of disque.readdirSync(dossier).sort()) {
+    const lu = /^([0-9a-f]{64})\.([a-z0-9]+)$/.exec(nom);
+    if (!lu) throw new Error(`ressource transportée mal nommée : ${nom} (attendu : <empreinte sha256>.<extension>)`);
+    const octets = disque.readFileSync(join(dossier, nom));
+    if (empreinteOctets(octets) !== lu[1]) throw new Error(`ressource transportée altérée : ${nom} (son contenu n'a plus l'empreinte de son nom)`);
+    const format = Object.values(FORMATS_DE_RESSOURCES).find((f) => f.extensions[0] === lu[2]);
+    sortie.set(lu[1], { octets, mediaType: format?.mediaType ?? 'application/octet-stream', extension: lu[2] });
+  }
+  return sortie;
 }

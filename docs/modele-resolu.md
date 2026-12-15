@@ -18,9 +18,29 @@ npm run resoudre -- <projet> [--catalogue <dossier>] [--sortie <dossier>] [--san
 
 - Le projet est d'abord chargé et validé (`verifierProjet`) ; s'il est invalide, rien n'est écrit (code de sortie 1).
 - Sans `--sortie`, le modèle est écrit sur la sortie standard. Avec `--sortie`, deux fichiers sont écrits : `modele.json` (l'application) et `essai.json` (le **jeu d'essai** : horloge, personas, données d'essai, scénarios), sauf `--sans-essai`.
+- Avec `--sortie`, les **ressources** citées (section suivante) sont écrites dans `ressources/`, à côté de `modele.json` ; avec `--sans-essai`, celles que seul le jeu d'essai cite sont laissées de côté.
 - Un module du catalogue cité par `app.json` doit être disponible (`--catalogue`), sinon la résolution échoue (`ErreurResolution`).
 
-En programme : `resoudreProjet(projet)` rend `{ modele, essai }`. Le jeu d'essai **ne fait pas partie** de l'application livrée ; sa forme est décrite dans [`scenarios.md`](scenarios.md). Quand `trial.json` déclare des réponses simulées de services (`services`), elles sont recopiées dans `essai.services` ; les `services` d'un scénario et le `service` de ses constats `called` sont qualifiés par son module.
+En programme : `resoudreProjet(projet)` rend `{ modele, essai, ressources }`. Le jeu d'essai **ne fait pas partie** de l'application livrée ; sa forme est décrite dans [`scenarios.md`](scenarios.md). Quand `trial.json` déclare des réponses simulées de services (`services`), elles sont recopiées dans `essai.services` ; les `services` d'un scénario et le `service` de ses constats `called` sont qualifiés par son module.
+
+## Ressources
+
+Les ressources d'un projet (fichiers non JSON : gabarits, logo, polices, fichiers d'essai ; [`metamodele.md`](metamodele.md), « Ressources ») ne sont pas recopiées dans le JSON : elles **voyagent à côté du modèle**, dans un dossier `ressources/`, chacune sous `<empreinte>.<extension>`, où l'empreinte est le SHA-256 de ses octets en hexadécimal minuscule et l'extension celle de son format (`pdf`, `png`, `jpg`, `ttf`, `otf`, `csv`, `xlsx`). Le modèle et le jeu d'essai les citent par cette empreinte.
+
+- `resoudreProjet` rend `ressources` : `Map` empreinte → `{ octets, mediaType, extension, essaiSeulement }` ; `essaiSeulement` vaut vrai pour une ressource que seul le jeu d'essai cite (un fichier d'essai), qui ne va jamais dans une application livrée sans lui.
+- Écriture et relecture : `ecrireRessourcesDuTransport(dossier, ressources, { avecEssai })` (le dossier est vidé puis réécrit) et `lireRessourcesDuTransport(dossier)` (`src/ressources.js`), qui refuse un fichier mal nommé ou dont le contenu n'a plus l'empreinte de son nom.
+- **Moteur de référence** : `creerMoteur(modele, { essai, ressources })` reçoit la même `Map` ; un fichier d'essai absent ou altéré fait échouer le chargement du jeu d'essai.
+- **`spring-react`** : la cible copie le dossier sous `src/main/resources/defar/ressources/` (à côté de `modele.json`, les fichiers d'essai seulement avec `--essai`) ; le socle vérifie chaque nom et chaque empreinte au démarrage (`defar.socle.modele.Ressources`) et **refuse de démarrer** sur un fichier mal nommé ou altéré, comme sur un jeu d'essai qui cite un fichier d'essai absent.
+
+Les fichiers d'essai sont cités par `essai.json`, les gabarits par la rubrique `documents` (`template.resource`, étape 4 du chantier des documents) ; le logo et la police le seront par le thème (étape 6). Un gabarit voyage dans toute application livrée (`essaiSeulement` faux).
+
+**Fichier d'essai dans `essai.json`.** Une ligne de données qui cite un fichier d'essai (`{ "resource": "data/files/baobab.png" }` dans le projet) le cite, une fois résolue, par son empreinte, son nom et son type :
+
+```json
+{ "nom": "Baobab", "photo": { "resource": "9f2c…e41a", "name": "baobab.png", "mediaType": "image/png" } }
+```
+
+Au chargement du jeu d'essai, le moteur dépose le fichier (table des fichiers, déposant vide, instant de l'horloge) sous un identifiant déduit du texte `fichier-d-essai:<empreinte>:<nom>` (`identifiantDe` du moteur de référence, `Identifiants.deTexte` de `spring-react`) : le même sur toutes les cibles, et un seul dépôt pour un fichier cité plusieurs fois sous le même nom. L'attribut prend cet identifiant pour valeur, comme après un dépôt par l'API.
 
 ## Format minimal et capacités requises
 
@@ -40,6 +60,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `element:<module fournisseur>:<type>/<version>` | un élément typé non traduit figure dans `elements` |
 | `organization/1` | un rôle de module porte `for`, ou `dataScope/1` est requise ; ajoute la rubrique `organization` (moteur de référence depuis l'étape 2 du cloisonnement, `spring-react` depuis son étape 3) |
 | `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
+| `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 
@@ -90,6 +111,7 @@ Le même traitement s'applique aux paramètres `with` d'une règle d'appel, d'un
 | `timers` | tableau | `/2` seulement : minuteurs (type `job` de `planification`) |
 | `services` | `{ "module:nom": … }` | `/2` seulement : services externes appelés (type `service` de `integrations`) |
 | `settings` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : paramètres applicatifs |
+| `documents` | `{ "module:nom": … }` | `/2` seulement, et seulement si le projet en déclare : documents d'un enregistrement, gabarit et inventaire compris |
 | `notifications` | `{ réf: … }` | modèles de notification (intégrés et des modules) |
 | `elements` | tableau | éléments typés sans traducteur, recopiés tels quels (chacun requiert sa capacité) |
 | `seed` | tableau | données de référence (`kind: "seed"`) |
@@ -214,6 +236,7 @@ Attribut :
 - `default` : une valeur, ou `{ "expr": … }` pour une valeur par défaut calculée.
 - `computed` : `{ expr, description? }`, ou `{ toImplement: true, element, description }` (la partie figure aussi dans `toImplement`).
 - `state: true` (**ajout**) : l'attribut porte l'état d'un workflow (`stateField`).
+- `renderOnly` : `{ "holder": "<relation>" }` recopié tel quel sur un attribut `image` qui forme un registre de spécimens ; requiert `documents/1`. La cible ne sert jamais sa valeur (ni en lecture, ni dans `_files`), seul le rendu d'un document la lit ([`execution.md`](execution.md), « Documents »).
 
 Relation :
 
@@ -290,6 +313,7 @@ Règles des modules : `module`, `name`, `feature`, `usage`, `entity` (qualifiée
 - `filter` : `null` (tout), `{ "expr": … }`, `{ "rule": réf, "with": { … } }`, ou `{ "toImplement": true, "element": "module:roles.<rôle>.<Entité>", "description" }`.
 - `settings` (seulement si le rôle en a) : droits sur les paramètres applicatifs du module, `{ "module:nom": "write" }`.
 - `for` (seulement si le rôle en porte une) : condition de rattachement, `{ "structure": "<clé>", "includeDescendants": false }`, `includeDescendants` toujours écrit (`false` par défaut) ; elle requiert la capacité `organization/1` et la rubrique `organization`. Un chargeur refuse un rôle qui porte `for` sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Rôles réservés à une structure ».
+- `documents` (seulement si le rôle en cite) : documents obtenus à la demande, qualifiés (`["materiel:bon-de-sortie"]`) ; requiert `documents/1`.
 - `scope` (seulement si le rôle en porte une, après `for`) : portée du rôle, `"structure"`, `"descendants"`, `"all"` ou `{ "level": "<code>" }` ; elle requiert `dataScope/1`, et un chargeur refuse un rôle qui la porte sans cette capacité, y compris dans un modèle `/1`. Sémantique : [`execution.md`](execution.md), « Cloisonnement par structure ».
 
 ### `organization`
@@ -381,7 +405,7 @@ Valeurs posées par la résolution :
 | transition `roles` | `[]` (rôles de module qualifiés) |
 | transition `requires` | `[]` |
 | transition `approval` | `null` |
-| transition `onComplete` | `[]` ; actions `{ notify: { to, template } }`, `{ set: { field, value } }`, `{ emit }` |
+| transition `onComplete` | `[]` ; actions `{ notify: { to, template } }`, `{ set: { field, value } }`, `{ emit }`, `{ produce: { document: "module:nom", attachTo } }` (`business-lifecycle` 2.4.0, requiert `documents/1`) |
 | circuit `label` | l'`id` |
 | circuit `mode` | `sequential` (ou `parallel`) |
 | circuit `quorum` | `all` (ou `any`, en parallèle) |
@@ -465,6 +489,35 @@ Paramètres applicatifs ([`metamodele.md`](metamodele.md), « Paramètres applic
 - Clés `module:nom`, dans l'ordre des modules puis de `settings.json`.
 - `description`, `min`, `max`, `enum` et `unit` sont absents s'ils ne sont pas déclarés ; `enum` est qualifié (`conges:TypeConge`).
 - Les droits d'écriture vivent dans `moduleRoles[…].settings` ; la lecture est ouverte à tout utilisateur connecté. Les valeurs courantes ne font pas partie du modèle : la cible les garde en base ([`execution.md`](execution.md), « Paramètres applicatifs »).
+
+### `documents`
+
+Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'un enregistrement »), rubrique présente seulement si le projet en déclare au moins un (capacité `documents/1`), placée après `settings` (ou après `services` sans paramètre).
+
+```json
+"documents": {
+  "materiel:bon-de-sortie": {
+    "module": "materiel", "name": "bon-de-sortie", "label": "Bon de sortie de matériel", "description": "…",
+    "entity": "materiel:DemandeSortie",
+    "template": {
+      "resource": "9c28d779…653f", "name": "bon-de-sortie.pdf",
+      "inventory": { "pages": 2, "fields": [
+        { "name": "reference", "type": "text", "page": 1, "rect": [209.5, 741.5, 301, 19], "maxLength": 20 },
+        { "name": "priorite", "type": "radio", "page": 1, "rect": [209.5, 573.5, 15, 15], "options": ["Haute", "Normale", "Basse"] },
+        …
+      ] }
+    },
+    "specimens": { "entity": "materiel:Specimen", "attribute": "image" },
+    "fields": { "reference": { "value": "reference" }, "visa_chef": { "step": "visas.chef", "show": "by" }, … },
+    "blank": ["cadre_reserve_magasin"]
+  }
+}
+```
+
+- Clés `module:nom`, dans l'ordre des modules puis de `documents.json`.
+- `template.resource` : empreinte du gabarit, qui voyage dans `ressources/` (« Ressources » ci-dessus) ; `template.name` : son nom de fichier ; `template.inventory` : l'inventaire lu à la résolution (pages, et pour chaque champ son nom complet, sa sorte `text`, `checkbox`, `radio`, `dropdown`, `list` ou `button`, sa page, son rectangle `[x, y, largeur, hauteur]`, et selon le cas `maxLength`, `multiline`, `options`). Une cible n'a pas à relire le PDF pour savoir quoi remplir.
+- `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
+- Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
 
 ### `events`
 

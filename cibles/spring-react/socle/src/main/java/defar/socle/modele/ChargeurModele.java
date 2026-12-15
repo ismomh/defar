@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -116,6 +117,7 @@ public final class ChargeurModele {
                         + String.join(", ", portees));
             }
         }
+        verifierDocuments((Map<String, Object>) document, capacites, origine);
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -140,14 +142,64 @@ public final class ChargeurModele {
                 racine.elements("seed", jeu -> new JeuDeDonnees(jeu.texte("entity"), jeu.objetsBruts("rows"))),
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
-                avecOrganisation ? organisation(racine.objet("organization")) : null);
+                avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"));
+    }
+
+    /**
+     * Documents (docs/conception-documents.md, décision 19) : rubrique documents, rubrique documents des rôles,
+     * spécimens renderOnly et action produce refusés sans la capacité documents/1, y compris dans un modèle /1 (un socle
+     * qui les ignorerait servirait le spécimen ou ne produirait rien). Même message que le moteur de référence.
+     */
+    @SuppressWarnings("unchecked")
+    private static void verifierDocuments(Map<String, Object> document, List<String> capacites, String origine) {
+        if (capacites.contains("documents/1")) {
+            return;
+        }
+        List<String> usages = new ArrayList<>();
+        if (document.get("documents") instanceof Map<?, ?> docs && !docs.isEmpty()) {
+            usages.add("rubrique documents");
+        }
+        if (document.get("moduleRoles") instanceof Map<?, ?> roles) {
+            roles.forEach((ref, r) -> {
+                if (r instanceof Map<?, ?> role && role.containsKey("documents")) {
+                    usages.add("documents du rôle " + ref);
+                }
+            });
+        }
+        if (document.get("entities") instanceof Map<?, ?> entites) {
+            entites.forEach((ref, e) -> {
+                if (e instanceof Map<?, ?> entite && entite.get("members") instanceof Map<?, ?> membres) {
+                    membres.forEach((nom, m) -> {
+                        if (m instanceof Map<?, ?> membre && membre.get("renderOnly") != null && !Boolean.FALSE.equals(membre.get("renderOnly"))) {
+                            usages.add("spécimen " + ref + "." + nom);
+                        }
+                    });
+                }
+            });
+        }
+        if (document.get("workflows") instanceof List<?> workflows) {
+            for (Object w : workflows) {
+                if (!(w instanceof Map<?, ?> workflow) || !(workflow.get("transitions") instanceof List<?> transitions)) {
+                    continue;
+                }
+                for (Object t : transitions) {
+                    if (t instanceof Map<?, ?> transition && transition.get("onComplete") instanceof List<?> actions
+                            && actions.stream().anyMatch(a -> a instanceof Map<?, ?> action && action.containsKey("produce"))) {
+                        usages.add("action produce de " + workflow.get("id") + "/" + transition.get("id"));
+                    }
+                }
+            }
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : documents sans la capacité documents/1 : " + String.join(", ", usages));
+        }
     }
 
     /** Rubriques de premier niveau d'un modèle {@code defar-modele/1}. */
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents");
 
     /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
     private static Organisation organisation(Lecture o) {
@@ -267,7 +319,7 @@ public final class ChargeurModele {
     private static RoleModule roleDeModule(String ref, Lecture r) {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
                 r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")),
-                r.a("scope") ? portee(r) : null);
+                r.a("scope") ? portee(r) : null, r.a("documents") ? List.copyOf(r.textes("documents")) : List.of());
     }
 
     /** Chemin de cloisonnement ({@code behaviors.dataScope} : tableau non vide de noms de relations). */

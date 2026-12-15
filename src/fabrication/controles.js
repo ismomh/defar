@@ -24,6 +24,7 @@ import { controlerCloisonnement } from './controles/cloisonnement.js';
 import { controlerPortee } from './controles/portee.js';
 import { controlerTransitions } from './controles/transitions.js';
 import { controlerHistorique } from './controles/historique.js';
+import { controlerDocuments } from './controles/documents.js';
 import { controlerValidation } from './controles/validation.js';
 import { controlerAgregats } from './controles/agregats.js';
 import { controlerCalendriers } from './controles/calendriers.js';
@@ -43,6 +44,7 @@ const FAMILLES_JOUEES = [
   { nom: 'portee', titre: 'Cloisonnement par structure : rôles réservés (for) valant pour les seules personnes rattachées, portée des rôles sur les entités cloisonnées (listes, fiche, agrégats, écritures, canaux 9a à 9d), écriture de l\'organisation par un rôle transverse', jouer: controlerPortee },
   { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition', jouer: controlerTransitions },
   { nom: 'historique', titre: 'Historique des actes : une entrée au nom de qui agit, nom figé à l\'acte, motif copié, servi comme la fiche (refus et portée compris), valeurs filtrées et liens, lu par l\'ancien approbateur', jouer: controlerHistorique },
+  { nom: 'documents', titre: 'Documents d\'un enregistrement : rendu à la demande selon la rubrique documents, la lecture et la portée du rôle qui le cite (403, 404), mention « non définitif », valeurs canoniques égales à celles de la référence (à la demande et figées, PDF compris), document figé attaché et son code de vérification résolu, spécimens jamais servis', jouer: controlerDocuments },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },
   { nom: 'calendriers', titre: 'Calendriers : servis selon les droits, la fenêtre d\'une période retient exactement les éléments qui la touchent', jouer: controlerCalendriers },

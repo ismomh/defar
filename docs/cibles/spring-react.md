@@ -24,7 +24,12 @@ Ce document décrit ce qui est en place. L'état du chantier, étape par étape,
 | `<module>/implementations/spring-react/*.java` | implémentations Java des parties « à implémenter » d'un module, à côté de celles de référence (`implementations/reference/*.js`) |
 
 Une application fabriquée range son modèle résolu dans `src/main/resources/defar/modele.json` (et
-`essai.json` pour le mode essai) ; le socle le charge au démarrage.
+`essai.json` pour le mode essai) ; le socle le charge au démarrage. Ses ressources (gabarits, logo, polices et,
+en mode essai, fichiers d'essai) sont rangées à côté, sous `src/main/resources/defar/ressources/<empreinte>.<extension>` ;
+le socle vérifie chaque nom et chaque empreinte SHA-256 au démarrage (`defar.socle.modele.Ressources`, bean de
+`SocleAutoConfiguration`, qui les lit par le chargeur du contexte) et refuse de démarrer sur un fichier mal nommé ou altéré, ou sur un jeu d'essai qui cite
+un fichier d'essai absent (`JeuDEssai.charger(flux, ressources)`). `Chargement` dépose un fichier d'essai cité dans
+`defar_fichier` sous l'identifiant de la référence (`docs/modele-resolu.md`, « Ressources »).
 
 ## Ce que fait le socle aujourd'hui
 
@@ -116,6 +121,72 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   `/api/notifications`, `/count`, `/{id}/read`.
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
   transaction suivie de la livraison des événements) et `/api/external/…`.
+
+## Documents d'un enregistrement
+
+Étape 5 de [`conception-documents.md`](../conception-documents.md) (section 12), portage de
+`src/execution/documents.js` et de `src/pdf/pdf.js` ; la cible déclare `documents/1` (`cible.js`). Sans cette
+capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `documents` d'un rôle, un membre
+`renderOnly` et une action `produce` (« documents sans la capacité documents/1 : … »).
+
+- **PDF** (`defar.socle.documents.Pdf`, Apache PDFBox 3.0.8) : inventaire d'un gabarit (même forme que la
+  référence, vecteur `gabarits.json`), remplissage (texte brut, retours à la ligne gardés ; cases, boutons radio
+  et listes par leur valeur d'export ; image d'un bouton ajustée et centrée), chaque champ en lecture seule, PDF
+  non aplati (décision 17), mention « Document non définitif » ou « Document définitif » en bas de chaque page,
+  valeurs canoniques jointes sous `valeurs.json`, producteur et créateur « defar », dates en UTC. Une valeur qui
+  ne s'écrit pas (option absente, longueur maximale dépassée, image illisible) fait échouer le rendu : `422`,
+  `{ path: attachTo (ou le nom du document à la demande), code: "document", message: "« libellé » ne peut pas
+  être produit : …" }`, et rien n'est gardé.
+- **Police par défaut** : DejaVu Sans, celle de la référence (`src/pdf/polices/`), embarquée dans le socle sous
+  `defar/socle/polices/` avec sa licence (`LICENCE-DejaVu.txt` : licence des polices Bitstream Vera, avec les
+  ajouts de DejaVu dans le domaine public ; reproduction et redistribution libres, y compris dans un logiciel
+  vendu, à condition de garder la notice ; la police ne se vend pas seule, et une version modifiée ne porte ni
+  « Bitstream » ni « Vera » dans son nom ; elle n'est pas modifiée ici). Elle est embarquée **entière**, pas en sous-ensemble : PDFBox régénère l'apparence des champs avec
+  la police lue dans `/DR`, qu'un sous-ensemble laisserait sans programme de glyphes jusqu'à l'enregistrement ;
+  un PDF pèse ainsi environ 435 Ko. Les caractères hors WinAnsi (`ŋ`) sont rendus.
+- **Valeurs canoniques** (`defar.socle.processus.Documents`, format `defar-document-valeurs/1`) : sources
+  `value` (chemin d'attributs à travers des relations vers un, lu comme le système ; à la demande, la suite
+  d'un chemin qui traverse une relation vers une entité cloisonnée vaut vide si la cible n'est pas visible à un
+  rôle qui cite le document), `step` (dernier tour du circuit dans `defar_approbation`, puis dernière entrée
+  d'étape de ce tour dans `defar_historique`), `transition` (dernière entrée de la transition), `show` (`by`,
+  `at`, `outcome`, `signature` : spécimen du registre dont le titulaire est l'enregistrement utilisateur de la
+  personne consignée), `status`, `verification`, `blank`. La mise en forme des textes suit le type du membre
+  (`defar.socle.moteur.MiseEnForme`, tirée des notifications) ; un texte est normalisé en NFC, ses fins de ligne
+  en `\n`, vide en `null`. Les vecteurs `tests/vecteurs/documents.json` sont rejoués **en base**
+  (`VecteursDocumentsTest` : modèle du vecteur écrit par `outils/modeles-de-test.sh` sous
+  `defar/documents/NN.json`, lignes, fichiers, tours et entrées d'historique insérés en SQL, puis le calcul du
+  socle), avec le vecteur des gabarits, le code de vérification et la police.
+- **Routes** : `GET /api/data/{module}/{entité}/{id}/_documents/{nom}` (le format d'abord : autre que `values`,
+  `400` « format admis : values » ; `404` si l'enregistrement n'est pas visible, `403` sans droit sur l'entité ou
+  si aucun rôle qui cite le document ne le voit lui-même ; le PDF en `inline`, `Cache-Control: no-store`, ou ses
+  valeurs avec `?format=values`) ; `GET /api/documents/verification/{code}`, déclarée seulement si le modèle a
+  des documents (code normalisé : majuscules, sans espaces ni tirets, O → 0, I et L → 1 ; `404` « code de
+  vérification inconnu » ; sinon `{ document, label, producedAt, sha256 }`, plus `record { id, label }` si
+  l'utilisateur lit l'enregistrement). `_allowed.documents` (noms courts) et `documents` d'une entité dans
+  `/api/meta/app` ne paraissent que sur une entité qui a des documents ; l'OpenAPI décrit la route après
+  `_history`, les schémas `ValeursDeDocument`, `VerificationDeDocument` et `FichierRenduSeul`, et `documents` de
+  `Permissions`, comme la référence. `POST /api/essai/observer` accepte `document: { name, produced }`.
+- **Production figée** : l'action `produce` d'une transition s'exécute dans sa transaction, après les actions
+  qui la précèdent ; le fichier `<nom>.pdf` est déposé au nom du système (`depose_par` vide) avec sa marque
+  (colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` de `defar_fichier`,
+  version 7 des tables du système) et devient la valeur de l'attribut `attachTo`, lu ensuite par la règle des
+  fichiers. Le code de vérification est celui de la décision 17 (Crockford, `XXXX-XXXX-XXXX`,
+  `defar.socle.documents.CodeDeVerification`), tiré de l'identifiant du fichier et de l'empreinte des valeurs
+  sans code ; il est propre à la cible.
+- **Spécimens** (`renderOnly`) : un fichier qui devient la valeur d'un attribut `renderOnly` reçoit la marque
+  `specimen` (colonne de `defar_fichier`, jamais retirée) ; `Lecture.lireFichier` le refuse d'abord (`404`
+  « fichier inconnu », déposant et titulaire compris) ; un spécimen cité par un attribut ordinaire est refusé
+  (`422`, `format`, « fichier inconnu ») ; la fiche présente l'attribut par `{ name, size, contentType }`. Seul
+  devient spécimen un fichier que la personne vient de déposer : un document figé, un fichier déposé par une autre
+  personne (le système et le chargement du jeu d'essai mis à part) ou déjà porté par un autre attribut d'un
+  enregistrement vivant (`Magasin.fichierPorteAilleurs`) est refusé (`422`, « fichier inconnu »). Le brouillon des
+  conditions d'affichage ignore les attributs `renderOnly` et s'évalue dans `Magasin.essayer`, sans rien valider ;
+  un dépôt pendant un essai (validation à blanc, transition qui produit) ne touche pas au disque. Un attribut
+  devenu `renderOnly` par une mise à jour du modèle : la migration marque les fichiers qu'il porte déjà
+  (`Migration.specimens`, section « Spécimens de signature » du script), et `Lecture.lireFichier` ne compte jamais
+  un attribut `renderOnly` parmi les porteurs d'un fichier.
+- **Ressources** : le gabarit d'un document est une ressource vérifiée au démarrage (`Ressources`) ; un document
+  dont le gabarit manque refuse de démarrer l'application.
 
 ## Minuteurs et appels sortants
 
@@ -532,7 +603,8 @@ et `demarrer` (rend `{ url, journal, arreter }`). L'assemblage :
    `application.properties`, `application-essai.properties`, `Dockerfile`, `compose.yaml`, `integration.env`,
    `README.md`, et le royaume Keycloak de l'essai d'intégration (`keycloak/<application>.json`) ;
 3. range `src/main/resources/defar/modele.json` et `essai.json` avec `--essai` seulement (le document
-   OpenAPI n'est pas joint : le socle le produit depuis le modèle, `GET /api/openapi.json`) ;
+   OpenAPI n'est pas joint : le socle le produit depuis le modèle, `GET /api/openapi.json`), et les ressources
+   sous `src/main/resources/defar/ressources/` (les fichiers d'essai avec `--essai` seulement) ;
 4. copie les îlots Java des modules (`<module>/implementations/spring-react/*.java`) selon leur paquetage,
    qui doit être sous `defar.ilots` ;
 5. joint l'interface web construite (`clients/web/dist`) dans `static/` : elle est servie à la racine, et
@@ -756,8 +828,12 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **6** depuis le 14 décembre 2026 :
-  table `defar_historique` de l'historique des actes du cycle de vie, créée pour toute application ; la
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **7** depuis le 15 décembre 2026 :
+  colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
+  sur le code) et `specimen` (`boolean NOT NULL DEFAULT false`) de `defar_fichier`, ajoutées d'office par
+  `ALTER TABLE … ADD COLUMN` à une base plus ancienne, un fichier existant n'étant pas produit, et marqué spécimen
+  par la même migration s'il est déjà la valeur d'un attribut `renderOnly` ;
+  6 depuis le 14 décembre 2026 : table `defar_historique` de l'historique des actes du cycle de vie, créée pour toute application ; la
   migration qui l'ajoute à une base plus ancienne y reconstitue une fois les circuits déjà clos, voir
   « Historique des actes » ; 5 depuis le 8 décembre 2026 :
   tables `defar_parametre` et `defar_parametre_journal` des paramètres applicatifs, créées pour toute
@@ -765,7 +841,7 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 6.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 7.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant

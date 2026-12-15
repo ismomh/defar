@@ -1,0 +1,55 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "epreuve-documents",
+  "label": "Sorties de matériel",
+  "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "locale": { "language": "fr", "timezone": "Europe/Paris" },
+  "activations": { "documents": true },
+  "modules": {
+    "local": ["materiel"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.5" },
+      { "name": "business-lifecycle", "version": "^2.4" }
+    ]
+  },
+  "customizations": {
+    "rh-socle": { "hide": ["screens.agent-carriere"] }
+  },
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui demande la sortie d'un équipement ; obtient l'aperçu du bon de ses demandes.",
+      "includes": ["materiel:demandeur"]
+    },
+    "chef-service": {
+      "label": "Chef de service",
+      "description": "Vise les demandes de sortie ; obtient l'aperçu du bon.",
+      "includes": ["materiel:chef"]
+    },
+    "magasinier": {
+      "label": "Magasinier",
+      "description": "Vise les demandes de sortie après le chef de service ; obtient l'aperçu du bon.",
+      "includes": ["materiel:magasinier"]
+    },
+    "controleur": {
+      "label": "Contrôleur",
+      "description": "Lit toutes les demandes et télécharge les bons produits ; n'obtient pas d'aperçu à la demande.",
+      "includes": ["materiel:controleur"]
+    },
+    "administrateur": {
+      "label": "Administrateur",
+      "description": "Tient les équipements et le registre des spécimens de signature.",
+      "includes": ["materiel:administrateur", "rh-socle:administrateur"]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
+  "menu": [
+    { "group": "Magasin", "items": ["materiel:sorties", "materiel:sorties-a-viser"] },
+    { "group": "Administration", "items": ["materiel:equipements", "materiel:specimens", "rh-socle:agents", "rh-socle:structures"] }
+  ]
+}

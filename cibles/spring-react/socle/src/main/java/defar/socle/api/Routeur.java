@@ -31,6 +31,7 @@ import defar.socle.moteur.Cles;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ParametresDeListe;
 import defar.socle.moteur.Probleme;
+import defar.socle.moteur.Processus;
 import defar.socle.moteur.Session;
 import defar.socle.moteur.Vue;
 import defar.socle.processus.JeuEtSimulations;
@@ -152,6 +153,20 @@ public final class Routeur {
             }
             return Reponse.ok(moteur.processus().historique(c.session(), ref, c.p().get("id"), c.requete().get("page"), c.requete().get("size")));
         });
+        // Document d'un enregistrement à la demande (docs/contrat-api.md, « Documents ») : le PDF « non définitif », ou
+        // ses valeurs canoniques avec format=values. Le segment _documents ne peut pas être un nom de membre.
+        route("GET", "data/:module/:entite/:id/_documents/:nom", c -> {
+            // Format contrôlé d'abord : un format inconnu est un 400, quels que soient les droits, et rien n'est rendu.
+            String format = c.requete().get("format");
+            if (format != null && !"values".equals(format)) {
+                throw Probleme.mauvaiseRequete("format admis : values");
+            }
+            Processus.Document rendu = moteur.processus().documentALaDemande(c.session(), entite(c), c.p().get("id"), c.p().get("nom"), format != null);
+            if (format != null) {
+                return Reponse.ok(rendu.valeurs());
+            }
+            return new Reponse(200, null, "application/pdf", rendu.pdf(), rendu.nom(), "no-store");
+        });
         route("GET", "data/:module/:entite/:id/:relation",
                 c -> Reponse.ok(moteur.lecture().listerLies(c.session(), entite(c), c.p().get("id"), c.p().get("relation"), parametresDeListe(c.requete()))));
 
@@ -181,6 +196,10 @@ public final class Routeur {
         });
 
         route("POST", "files", c -> Reponse.de(201, moteur.ecriture().deposerFichier(c.session(), objet(c.corps()))));
+        // Vérification d'un document figé par son code, ouverte à tout utilisateur connecté (servie si le modèle a des documents).
+        if (moteur.processus().avecDocuments()) {
+            route("GET", "documents/verification/:code", c -> Reponse.ok(moteur.processus().verifierDocument(c.session(), c.p().get("code"))));
+        }
         route("GET", "files/:id", c -> {
             Magasin.Fichier fichier = moteur.lecture().lireFichier(c.session(), c.p().get("id"));
             return new Reponse(200, null, fichier.typeDeContenu(), fichier.contenu(), fichier.nom());
@@ -513,6 +532,20 @@ public final class Routeur {
             if (e == null) {
                 throw Probleme.introuvable("entité inconnue : " + corps.get("entity"));
             }
+            // document : { name, produced } : valeurs canoniques du document (figé : celles jointes au fichier produit), sans
+            // contrôle de droits (constat document d'un scénario).
+            Object document = corps.get("document");
+            Map<String, Object> observe = null;
+            if (document != null) {
+                if (!(document instanceof Map<?, ?> d) || !(d.get("name") instanceof String nom)) {
+                    throw Probleme.mauvaiseRequete("document : { name, produced }");
+                }
+                observe = moteur.processus().observerDocument(e.ref(), String.valueOf(corps.get("id")), nom, Boolean.TRUE.equals(d.get("produced")));
+                if (observe.get("erreur") != null) {
+                    throw Probleme.mauvaiseRequete((String) observe.get("erreur"));
+                }
+            }
+            Map<String, Object> documentObserve = observe;
             return Reponse.ok(moteur.transaction(() -> {
                 Map<String, Object> enr = moteur.magasin().lire(e, corps.get("id"));
                 boolean existe = enr != null && !Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME));
@@ -530,6 +563,9 @@ public final class Routeur {
                 // history : le journal de l'enregistrement, sans contrôle de droits, même supprimé (constat history d'un scénario).
                 if (Boolean.TRUE.equals(corps.get("history"))) {
                     sortie.put("history", moteur.processus().observerHistorique(e.ref(), String.valueOf(corps.get("id"))));
+                }
+                if (documentObserve != null) {
+                    sortie.put("document", documentObserve.get("valeurs"));
                 }
                 return sortie;
             }));

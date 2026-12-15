@@ -15,6 +15,7 @@ import { pointeur } from './anomalies.js';
 import { migrerElementsDuType, tableDesTypes, typeVuDuModule } from './operations-types.js';
 import { phraseAbonnement, phraseElement } from './phrases-primitives.js';
 import { CAPACITES_DU_NOYAU, activeeDansLeNoyau } from './capacites.js';
+import { SORTES_DE_RESSOURCES, decrireExtraction, extraireRessource, sorteDeRessource } from './ressources.js';
 import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
@@ -1550,6 +1551,43 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         resume: `${decrireLieu(fichier, '', lecteurEspace(apres))} : modification de forme (ordre ou écriture), voir le détail technique.`, technique: technique(a, b) });
     }
   }
+  for (const c of comparerRessources(reference, apres)) sortie(c);
   return changements;
+}
+
+/**
+ * Ressources (fichiers non JSON, docs/conception-documents.md, section 9, « Comparaison ») : une ressource ne se
+ * modifie pas, elle se dépose, se remplace ou se retire. Chaque changement est dit depuis l'extraction (format,
+ * dimensions d'une image, famille d'une police, lignes d'un CSV, taille), jamais depuis les octets ; les empreintes
+ * avant et après vont dans le détail. L'inventaire des champs d'un gabarit s'y ajoutera avec les documents (étape 4).
+ */
+export function comparerRessources(avant, apres) {
+  const ra = avant.ressources ?? new Map();
+  const rb = apres.ressources ?? new Map();
+  const sortie = [];
+  for (const rel of [...new Set([...ra.keys(), ...rb.keys()])].sort()) {
+    const a = ra.get(rel);
+    const b = rb.get(rel);
+    if (a?.empreinte === b?.empreinte) continue;
+    const nomSorte = sorteDeRessource(rel);
+    const libelle = SORTES_DE_RESSOURCES[nomSorte]?.libelle ?? 'fichier';
+    const de = nomSorte === 'police' ? 'de la' : 'du';
+    const module = /^modules\/([^/]+)\//.exec(rel)?.[1];
+    const quoi = `${de} ${libelle} ${guillemets(rel.split('/').at(-1))}${module ? ` du module ${guillemets(module)}` : ''}`;
+    const xa = a ? extraireRessource(a.octets) : null;
+    const xb = b ? extraireRessource(b.octets) : null;
+    const commun = { bloc: 'ressources', fichier: rel, chemin: '' };
+    if (!a) {
+      sortie.push({ ...commun, nature: 'ajout', resume: `Dépôt ${quoi} (${decrireExtraction(xb)}).`, details: [`empreinte : ${b.empreinte}`], technique: [`${rel} ajouté (sha256 ${b.empreinte})`] });
+    } else if (!b) {
+      sortie.push({ ...commun, nature: 'suppression', resume: `Retrait ${quoi} (${decrireExtraction(xa)}).`, details: [`empreinte : ${a.empreinte}`], technique: [`${rel} retiré (sha256 ${a.empreinte})`] });
+    } else {
+      const ta = decrireExtraction(xa);
+      const tb = decrireExtraction(xb);
+      sortie.push({ ...commun, nature: 'modification', resume: `Remplacement ${quoi} : ${ta === tb ? `${tb}, contenu différent` : `${ta} → ${tb}`}.`,
+        details: [`empreinte avant : ${a.empreinte}`, `empreinte après : ${b.empreinte}`], technique: [`${rel} remplacé (sha256 ${a.empreinte} → ${b.empreinte})`] });
+    }
+  }
+  return sortie;
 }
 

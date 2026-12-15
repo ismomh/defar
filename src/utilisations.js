@@ -44,6 +44,7 @@ export function elementDuLieu(espace, fichier, chemin = []) {
       return { sorte: 'module', module, nom: module };
     case 'roles': return c0 === 'roles' && c1 !== undefined ? { sorte: 'role', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'settings': return c1 !== undefined ? { sorte: 'parametre', module, nom: c1 } : { sorte: 'module', module, nom: module };
+    case 'documents': return c1 !== undefined ? { sorte: 'document', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'events': return c1 !== undefined ? { sorte: 'evenement', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'notifications': return c1 !== undefined ? { sorte: 'notification', module, nom: c1 } : { sorte: 'module', module, nom: module };
     case 'feature': return { sorte: 'fonctionnalite', module, nom: f };
@@ -249,6 +250,27 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
           case 'cle-parametre':
             if (sorte !== 'settings') { const r = resoudre(cle, moduleFichier); noter({ sorte: 'parametre', module: r.module, nom: r.nom }); }
             break;
+          case 'document':
+            if (typeof v === 'string') { const r = resoudre(v, moduleFichier); noter({ sorte: 'document', module: r.module, nom: r.nom }); }
+            break;
+          case 'cle-document':
+            if (sorte !== 'documents') noter({ sorte: 'document', module: moduleFichier, nom: cle });
+            break;
+          case 'membre-qualifie':
+            if (typeof v === 'string' && v.includes('.')) {
+              const [nomEntite, nomMembre] = v.split('.');
+              noter({ sorte: 'entite', module: moduleFichier, nom: nomEntite });
+              membre({ module: moduleFichier, nom: nomEntite }, nomMembre);
+            }
+            break;
+          case 'etape': {
+            // « circuit.nom » d'un cycle de vie de l'entité du document : rapporté au cycle qui porte ce circuit.
+            if (typeof v !== 'string' || !entite) break;
+            const [circuit] = v.split('.');
+            const w = (workflowsParModule.get(entite.module) ?? []).find((x) => typeof x.doc.entity === 'string' && resoudre(x.doc.entity, entite.module).nom === entite.nom && x.doc.approvals?.[circuit]);
+            if (w) noter({ sorte: 'cycle', module: entite.module, fonctionnalite: w.fonctionnalite, nom: w.nom });
+            break;
+          }
           case 'cle-role':
           case 'cle-regle':
             break; // définitions
@@ -272,7 +294,14 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
             // Le cycle de vie d'un bouton : celui qui porte la transition et l'entité du composant, d'abord dans la
             // fonctionnalité de l'écran, sinon ailleurs dans le module (un écran d'approbation vit souvent dans une
             // autre fonctionnalité que le cycle qu'il fait avancer : valider-reservation et reserver-salle).
-            if (typeof v !== 'string' || !fonctionnaliteFichier) break;
+            if (typeof v !== 'string') break;
+            if (!fonctionnaliteFichier) {
+              // Hors d'un écran (champ d'un document) : la transition d'un cycle de vie de l'entité donnée.
+              if (!entite) break;
+              const w = (workflowsParModule.get(entite.module) ?? []).find((x) => typeof x.doc.entity === 'string' && resoudre(x.doc.entity, entite.module).nom === entite.nom && (x.doc.transitions ?? []).some((t) => t?.id === v));
+              if (w) noter({ sorte: 'transition', module: entite.module, fonctionnalite: w.fonctionnalite, cycle: w.nom, nom: v });
+              break;
+            }
             const candidats = (workflowsParModule.get(moduleFichier) ?? []).filter((w) => (w.doc.transitions ?? []).some((t) => t?.id === v));
             const ici = candidats.filter((w) => w.fonctionnalite === fonctionnaliteFichier);
             const ent = entiteDuComposant(document, c, moduleFichier);
@@ -396,6 +425,7 @@ function ciblesDUnCheminDElement(texte, module) {
   if (p[0] === 'rules' && p[1]) return [{ sorte: 'regle', module, nom: p[1] }];
   if (p[0] === 'roles' && p[1]) return [{ sorte: 'role', module, nom: p[1] }, ...(p.length === 3 ? [{ sorte: 'entite', module, nom: p[2] }] : [])];
   if (p[0] === 'settings' && p[1]) return [{ sorte: 'parametre', module, nom: p[1] }];
+  if (p[0] === 'documents' && p[1]) return [{ sorte: 'document', module, nom: p[1] }];
   return [];
 }
 

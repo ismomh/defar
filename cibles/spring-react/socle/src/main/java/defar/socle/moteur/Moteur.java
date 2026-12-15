@@ -47,6 +47,8 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.JeuDEssai;
 import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
+import defar.socle.modele.ErreurModele;
+import defar.socle.modele.Ressources;
 import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.Regle;
 import defar.socle.modele.RoleModule;
@@ -102,6 +104,7 @@ public final class Moteur {
     private final Validation validation = new Validation(this);
     private final Ecriture ecriture = new Ecriture(this, validation);
     private final Lecture lecture = new Lecture(this);
+    private volatile Ressources ressources;
     private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
@@ -153,6 +156,36 @@ public final class Moteur {
 
     public Processus processus() {
         return processus;
+    }
+
+    /**
+     * Ressources transportées avec le modèle (gabarits des documents) : celles du jeu d'essai à l'essai, celles que
+     * la configuration donne par {@link #reglerRessources} en production.
+     */
+    public Ressources ressources() {
+        Ressources reglees = ressources;
+        return reglees != null ? reglees : essai != null ? essai.ressources() : Ressources.AUCUNE;
+    }
+
+    /** Règle les ressources transportées avec le modèle (configuration du socle). */
+    public void reglerRessources(Ressources ressources) {
+        this.ressources = ressources;
+    }
+
+    /**
+     * Gabarits des documents (docs/conception-documents.md, étape 5) : chacun doit être parmi les ressources reçues avec
+     * le modèle, sans quoi l'application ne démarre pas (le rendu échouerait à la première demande). Appelé par la
+     * configuration du socle.
+     *
+     * @throws ErreurModele au premier gabarit qui manque
+     */
+    public void verifierGabarits() {
+        modele.documents().forEach((ref, d) -> {
+            Object gabarit = d.get("template") instanceof Map<?, ?> t ? t.get("resource") : null;
+            if (!(gabarit instanceof String empreinte) || ressources().ressource(empreinte) == null) {
+                throw new ErreurModele("le gabarit du document « " + ref + " » (" + gabarit + ") manque aux ressources transportées");
+            }
+        });
     }
 
     public JeuDEssai essai() {

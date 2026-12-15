@@ -5,6 +5,8 @@
 // Format décrit dans docs/modele-resolu.md.
 import { REGLES_PLATEFORME } from './regles.js';
 import { traducteurCharge } from './types.js';
+import { extensionDuTransport } from './ressources.js';
+import { cheminDuGabarit, inventaireDe, inventaireResolu } from './documents.js';
 import {
   qualifier, reecritures, contexteDeTraduction, traduireElement, versionDeLElement, empreinte, empreinteDesLectures,
   nomDeConfig, capacitesRequises,
@@ -109,6 +111,10 @@ export function resoudreProjet(projet) {
 
   const primitives = { timers: [], services: {} }; // produites par les traducteurs (rubriques de defar-modele/2)
   const parametresApplicatifs = {}; // rubrique settings de defar-modele/2 (docs/conception-parametres.md, section 8)
+  const documents = {}; // rubrique documents de defar-modele/2 (docs/conception-documents.md, section 8)
+  // Ressources (fichiers non JSON, docs/conception-documents.md, section 8) : celles que citent le modèle (gabarits)
+  // ou le jeu d'essai, par l'empreinte de leur contenu ; elles voyagent à côté du modèle (ressources/<empreinte>.<extension>).
+  const ressources = new Map();
   const aImplementer = (partie) => modele.toImplement.push(sansVide(partie));
   const masques = new Set(); // éléments retirés par les personnalisations (« module:screens.id »…)
   for (const [nomModule, perso] of Object.entries(app.customizations ?? {})) {
@@ -203,6 +209,23 @@ export function resoudreProjet(projet) {
       });
     }
 
+    // ---- documents d'un enregistrement (documents.json) : gabarit par l'empreinte de son contenu, avec son inventaire
+    for (const [nom, d] of Object.entries(m.documents?.documents ?? {})) {
+      const rel = cheminDuGabarit(M, d.template);
+      const r = projet.ressources?.get(rel);
+      if (!r) throw new ErreurResolution(`gabarit introuvable : ${rel}`);
+      ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type) });
+      const [entiteSpecimens, attributSpecimens] = d.specimens ? d.specimens.split('.') : [];
+      documents[`${M}:${nom}`] = sansVide({
+        module: M, name: nom, label: d.label, description: d.description,
+        entity: `${M}:${d.entity}`,
+        template: { resource: r.empreinte, name: rel.split('/').at(-1), inventory: inventaireResolu(inventaireDe(r.octets, r.empreinte)) },
+        specimens: d.specimens ? { entity: `${M}:${entiteSpecimens}`, attribute: attributSpecimens } : undefined,
+        fields: structuredClone(d.fields ?? {}),
+        blank: [...(d.blank ?? [])],
+      });
+    }
+
     // ---- rôles du module
     for (const [nom, role] of Object.entries(m.roles?.roles ?? {})) {
       const entites = {};
@@ -240,6 +263,8 @@ export function resoudreProjet(projet) {
         entities: entites,
         // Paramètres applicatifs que le rôle peut modifier (seulement s'il en déclare).
         settings: role.settings ? Object.fromEntries(Object.entries(role.settings).map(([p, droit]) => [`${M}:${p}`, droit])) : undefined,
+        // Documents que le rôle obtient à la demande (seulement s'il en cite).
+        documents: role.documents ? role.documents.map((d) => `${M}:${d}`) : undefined,
       });
     }
 
@@ -468,7 +493,8 @@ export function resoudreProjet(projet) {
     if (items.length) modele.menu.push(sansVide({ group: groupe.group, icon: groupe.icon, items }));
   }
 
-  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules)), essai: jeuDEssai(projet, modele, { qualifierRegle }) };
+  const essai = jeuDEssai(projet, modele, { qualifierRegle, ressources });
+  return { modele: formatMinimal(modele, primitives, parametresApplicatifs, organisation(modules), documents), essai, ressources };
 }
 
 /**
@@ -491,10 +517,12 @@ function organisation(modules) {
  * Format minimal (section 5.2) : defar-modele/1, inchangé, quand le modèle ne requiert aucune capacité ;
  * sinon defar-modele/2, avec capabilities (triées) après format, la rubrique organization après moduleRoles
  * si organization/1 est requise (un rôle porte for), et les rubriques timers et services après
- * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1).
+ * subscriptions, puis settings s'il déclare un paramètre applicatif (settings/1), puis documents s'il déclare un
+ * document (documents/1, docs/conception-documents.md, section 8).
  */
-function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null) {
+function formatMinimal(modele, primitives, parametresApplicatifs = {}, organization = null, documents = {}) {
   const settings = Object.keys(parametresApplicatifs).length ? { settings: parametresApplicatifs } : {};
+  if (Object.keys(documents).length) settings.documents = documents;
   const capacites = capacitesRequises({ ...modele, ...primitives, ...settings });
   if (!capacites.length) return modele;
   if (capacites.includes('organization/1') && !organization) {
@@ -561,6 +589,7 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       return { notify: { to: versRole ? { role: `${M}:${to.role}` } : expression(M, to), template: `${M}:${template}` } };
     }
     if (a.set) return { set: { field: a.set.field, value: expression(M, a.set.value) } };
+    if (a.produce) return { produce: { document: `${M}:${a.produce.document}`, attachTo: a.produce.attachTo } };
     return { emit: `${M}:${a.emit}` };
   };
   return sansVide({
@@ -607,7 +636,8 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
 }
 
 /** Jeu d'essai : horloge, personas, données d'essai (des modules, puis propres au projet) et scénarios, références qualifiées. */
-function jeuDEssai(projet, modele, { qualifierRegle }) {
+function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
+  const citer = (entity, rows, base) => citerFichiersDEssai(projet, modele, ressources, entity, rows, base);
   const essai = {
     clock: projet.trial?.document?.clock ?? null,
     personas: projet.trial?.document?.personas ?? {},
@@ -620,7 +650,7 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
     const M = m.nom;
     const q = (nom) => qualifier(M, nom);
     for (const jeu of m.data.values()) {
-      if (jeu.document && jeu.document.kind !== 'seed') essai.data.push({ entity: q(jeu.document.entity), rows: jeu.document.rows });
+      if (jeu.document && jeu.document.kind !== 'seed') essai.data.push({ entity: q(jeu.document.entity), rows: citer(q(jeu.document.entity), jeu.document.rows, `modules/${M}/`) });
     }
     const cible = (c) => (typeof c === 'string' ? c : { entity: q(c.entity), key: c.key });
     for (const [nomFeature, f] of m.features) {
@@ -663,8 +693,46 @@ function jeuDEssai(projet, modele, { qualifierRegle }) {
     }
   }
   // Annuaire et données propres au projet (trial.json), après ceux des modules : ils peuvent les citer.
-  for (const jeu of projet.trial?.document?.data ?? []) essai.data.push({ entity: jeu.entity, rows: jeu.rows });
+  for (const jeu of projet.trial?.document?.data ?? []) essai.data.push({ entity: jeu.entity, rows: citer(jeu.entity, jeu.rows, '') });
   return essai;
+}
+
+/**
+ * Lignes d'un jeu d'essai dont les attributs file et image citent un fichier d'essai ({ resource: chemin }, relatif à
+ * `base`) : la citation devient { resource: <empreinte>, name, mediaType }, et la ressource est ajoutée à `ressources`
+ * (Map empreinte → { octets, mediaType, extension }). Compositions comprises. Les autres lignes sont rendues telles
+ * quelles (même objet), pour ne rien copier sans besoin.
+ */
+function citerFichiersDEssai(projet, modele, ressources, entity, rows, base) {
+  const ligne = (ref, l) => {
+    const e = modele.entities[ref];
+    if (!e || !l || typeof l !== 'object') return l;
+    let copie = null;
+    for (const [nom, v] of Object.entries(l)) {
+      const m = e.members[nom];
+      if (!m || v === null || v === undefined) continue;
+      let nouvelle = v;
+      if (m.kind === 'attribute' && (m.type === 'file' || m.type === 'image') && v && typeof v === 'object' && typeof v.resource === 'string') {
+        const rel = `${base}${v.resource}`;
+        const r = projet.ressources?.get(rel);
+        if (!r) throw new ErreurResolution(`fichier d'essai introuvable : ${rel}`);
+        const extension = extensionDuTransport(r.type);
+        // essaiSeulement : citée par le seul jeu d'essai, elle ne voyage pas avec un modèle livré sans lui.
+        if (!ressources.has(r.empreinte)) ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension, essaiSeulement: true });
+        nouvelle = { resource: r.empreinte, name: rel.split('/').at(-1), mediaType: r.type };
+      } else if (m.kind === 'relation' && m.composition && Array.isArray(v)) {
+        const enfants = v.map((x) => ligne(m.target, x));
+        if (enfants.some((x, i) => x !== v[i])) nouvelle = enfants;
+      }
+      if (nouvelle !== v) {
+        copie ??= { ...l };
+        copie[nom] = nouvelle;
+      }
+    }
+    return copie ?? l;
+  };
+  const sortie = rows.map((l) => ligne(entity, l));
+  return sortie.some((l, i) => l !== rows[i]) ? sortie : rows;
 }
 
 export { A_UN };

@@ -124,6 +124,25 @@ export const CAPACITES_DU_NOYAU = {
       { fichier: 'domaine', motif: '/entities/*/behaviors/dataScope' },
     ],
   },
+  documents: {
+    label: 'Documents',
+    level: 'onDemand',
+    description: 'Remplir un gabarit PDF à champs depuis un enregistrement : à la demande (« non définitif ») ou figé à une transition, avec un code de vérification.',
+    // documents/1 : rubrique documents, rubrique documents des rôles, renderOnly et action produce (décision 19).
+    execution: ['documents/1'],
+    exploitation: [
+      'Les documents produits sont conservés comme des fichiers de l\'application : leur volume compte dans le stockage et les sauvegardes.',
+      'Un spécimen de signature n\'est jamais téléchargeable ; il est visible dans chaque document produit.',
+      'La police embarquée est celle du projet (ou DejaVu Sans) ; sa licence doit en permettre l\'embarquement.',
+    ],
+    requires: ['files'],
+    usages: [
+      // documents.json non vide, attribut renderOnly, action produce d'un workflow (décision 19).
+      { fichier: 'documents', motif: '/documents/*' },
+      { fichier: 'domaine', motif: '/entities/*/attributes/*/renderOnly', lieu: 'parent' },
+      { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/produce', lieu: 'parent' },
+    ],
+  },
 };
 
 /**
@@ -237,7 +256,7 @@ const fonctionnalitesGardees = (m, masques) => [...m.features].filter(([nom]) =>
 /**
  * Fichiers d'un module chargé, par sorte : [{ sorte, document, fichier, type? }] (documents invalides
  * écartés ; fonctionnalités et écrans masqués par hide écartés). Sortes : domaine, roles, notifications,
- * evenements, parametres, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
+ * evenements, parametres, documents, fonctionnalite, regles, abonnements, ecran, element (avec le type de l'élément).
  */
 function fichiersDuModule(m, masques) {
   const fichiers = [];
@@ -246,6 +265,7 @@ function fichiersDuModule(m, masques) {
   if (m.notifications) fichiers.push({ sorte: 'notifications', document: m.notifications, fichier: m.fichiers.notifications });
   if (m.events) fichiers.push({ sorte: 'evenements', document: m.events, fichier: m.fichiers.events });
   if (m.settings) fichiers.push({ sorte: 'parametres', document: m.settings, fichier: m.fichiers.settings });
+  if (m.documents) fichiers.push({ sorte: 'documents', document: m.documents, fichier: m.fichiers.documents });
   for (const [, f] of fonctionnalitesGardees(m, masques)) {
     if (f.document) fichiers.push({ sorte: 'fonctionnalite', document: f.document, fichier: f.fichier });
     if (f.rules?.document) fichiers.push({ sorte: 'regles', document: f.rules.document, fichier: f.rules.fichier });

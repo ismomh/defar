@@ -225,6 +225,17 @@
             }
           ]
         },
+        "document": {
+          "description": "Document de l'instance (docs/scenarios.md, « Documents ») : produced true lit le document figé (valeurs.json joint au fichier de l'attribut attachTo), sinon le document à la demande calculé comme le système. Seuls les champs cités sont comparés, plus definitive, déduit de produced ; un champ de source verification s'écrit { \"resolves\": true }, un champ by d'une étape ou d'une transition { \"persona\": nom }.",
+          "type": "object",
+          "properties": {
+            "name": { "description": "Document du module (clé de documents.json), ou « module:nom ».", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+            "produced": { "type": "boolean" },
+            "fields": { "type": "object", "propertyNames": { "type": "string", "minLength": 1 } }
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        },
         "contains": { "description": "Avec list ou calendar : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "excludes": { "description": "Avec list ou calendar : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "count": { "description": "Avec list ou calendar : nombre d'instances.", "type": "integer", "minimum": 0 },

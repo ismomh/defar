@@ -207,12 +207,12 @@ async function construireContexte(espace, catalogue) {
   // Projet chargé et vérifié partagé avec l'analyse du serveur (verification.js).
   const { projet, valide, anomalies } = await verificationPartagee(espace, catalogue);
   if (!valide) return { valide: false, erreurs: anomalies.filter((a) => a.gravite === 'erreur').length };
-  const { modele, essai } = resoudreProjet(projet);
+  const { modele, essai, ressources } = resoudreProjet(projet);
   // Étiquettes « Réservé à » et « Affiché sous condition » des pages (libellés lus dans les fichiers de l'espace).
   const contexte = { valide: true, modele, essai, metas: new Map(), fonctionnalites: new Map(), pages: new Map(), etiquettes: lecteurEtiquettes(lecteurEspace(espace)) };
   if (!Object.keys(essai?.personas ?? {}).length) return contexte;
   const { implementations } = await chargerImplementations(projet, modele);
-  const moteur = creerMoteur(modele, { implementations, essai });
+  const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
   const api = creerApi(moteur);
   const lire = (id, chemin) => {

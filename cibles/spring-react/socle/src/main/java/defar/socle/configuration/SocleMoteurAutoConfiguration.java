@@ -46,6 +46,7 @@ import defar.socle.migrations.AvertissementsAuDemarrage;
 import defar.socle.migrations.DonneesDeReferenceAuDemarrage;
 import defar.socle.migrations.VerificationAuDemarrage;
 import defar.socle.modele.Modele;
+import defar.socle.modele.Ressources;
 import defar.socle.moteur.Annuaire;
 import defar.socle.moteur.AnnuaireEnMemoire;
 import defar.socle.moteur.AnnuairePersistant;
@@ -100,8 +101,15 @@ public class SocleMoteurAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai, Annuaire annuaire) {
-        return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable(), annuaire);
+    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai, Annuaire annuaire, ObjectProvider<Ressources> ressources) {
+        Moteur moteur = new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable(), annuaire);
+        Ressources transportees = ressources.getIfAvailable();
+        if (transportees != null) {
+            moteur.reglerRessources(transportees);
+        }
+        // Gabarits des documents : sans eux, l'application ne démarre pas.
+        moteur.verifierGabarits();
+        return moteur;
     }
 
     /**
@@ -242,9 +250,9 @@ public class SocleMoteurAutoConfiguration {
     static class ModeEssai {
 
         @Bean
-        JeuDEssai jeuDEssai() {
+        JeuDEssai jeuDEssai(Ressources ressources) {
             try (InputStream flux = new ClassPathResource(RESSOURCE_DU_JEU_D_ESSAI).getInputStream()) {
-                return JeuDEssai.charger(flux);
+                return JeuDEssai.charger(flux, ressources);
             } catch (IOException e) {
                 throw new UncheckedIOException("le profil « essai » demande un jeu d'essai : " + RESSOURCE_DU_JEU_D_ESSAI, e);
             }

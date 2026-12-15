@@ -1,0 +1,68 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "PrioriteSortie": {
+      "label": "Priorité d'une sortie",
+      "values": [
+        { "code": "HAUTE", "label": "Haute" },
+        { "code": "NORMALE", "label": "Normale" },
+        { "code": "BASSE", "label": "Basse" }
+      ]
+    },
+    "StatutSortie": {
+      "label": "Statut d'une demande de sortie",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "VALIDEE", "label": "Validée" },
+        { "code": "REFUSEE", "label": "Refusée" }
+      ]
+    }
+  },
+  "entities": {
+    "Equipement": {
+      "label": { "singular": "Équipement", "plural": "Équipements" },
+      "description": "Équipement du magasin qu'un agent peut emprunter.",
+      "display": "libelle",
+      "key": "code",
+      "attributes": {
+        "code": { "label": "Code", "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 120 }
+      }
+    },
+    "DemandeSortie": {
+      "label": { "singular": "Demande de sortie", "plural": "Demandes de sortie" },
+      "description": "Demande de sortie d'un équipement du magasin, visée par le chef de service puis le magasin ; son bon de sortie est produit à la validation.",
+      "display": "reference",
+      "key": "reference",
+      "attributes": {
+        "reference": { "label": "Référence", "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1, "default": 1 },
+        "urgent": { "label": "Urgent", "type": "boolean", "default": false },
+        "priorite": { "label": "Priorité", "type": "enum", "enum": "PrioriteSortie", "required": true, "default": "NORMALE" },
+        "dateSortie": { "label": "Date de sortie", "type": "date", "required": true },
+        "motif": { "label": "Motif", "type": "text", "required": true, "maxLength": 500 },
+        "statut": { "label": "Statut", "type": "enum", "enum": "StatutSortie", "default": "BROUILLON", "readOnly": true },
+        "motifRefus": { "label": "Motif du refus", "type": "text", "maxLength": 500 },
+        "bonSigne": { "label": "Bon de sortie", "type": "file", "readOnly": true, "accept": ["application/pdf"] }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Demandeur", "required": true, "readOnly": true,
+          "default": { "expr": { "currentUser": [] } }
+        },
+        "equipement": { "kind": "manyToOne", "target": "Equipement", "label": "Équipement", "required": true }
+      }
+    },
+    "Specimen": {
+      "label": { "singular": "Spécimen de signature", "plural": "Spécimens de signature" },
+      "description": "Registre des spécimens de signature : une image par titulaire, jamais téléchargeable, rendue seulement dans un document produit. Ce n'est ni une signature électronique ni une preuve.",
+      "attributes": {
+        "image": { "label": "Spécimen", "type": "image", "required": true, "accept": ["image/png", "image/jpeg"], "renderOnly": { "holder": "titulaire" } }
+      },
+      "relations": {
+        "titulaire": { "kind": "oneToOne", "target": "rh-socle:Agent", "label": "Titulaire", "required": true }
+      }
+    }
+  }
+}

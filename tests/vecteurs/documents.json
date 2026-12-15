@@ -1,0 +1,1722 @@
+{
+ "description": "Vecteurs de conformité des valeurs canoniques d'un document (format defar-document-valeurs/1 ; docs/execution.md, « Documents » ; docs/conception-documents.md, décision 20) : un modèle (entités, énumérations, entité des utilisateurs, gabarit inventorié), un enregistrement, un journal (tours de circuit et entrées de l'historique) et la correspondance d'un vecteur ; on attend les valeurs de fields. Les cibles comparent ces valeurs, jamais les octets du PDF. Tout est fictif.",
+ "fuseau": "Africa/Lagos",
+ "fichiers": {
+  "trait": "fichiers/image-fictive.png",
+  "gabarit": "fichiers/gabarit-fictif.pdf"
+ },
+ "enums": {
+  "Priorite": [
+   [
+    "HAUTE",
+    "Haute"
+   ],
+   [
+    "BASSE",
+    "Basse"
+   ]
+  ]
+ },
+ "entites": {
+  "Agent": {
+   "display": "nom",
+   "membres": {
+    "matricule": {
+     "type": "text"
+    },
+    "nom": {
+     "type": "text"
+    }
+   }
+  },
+  "Service": {
+   "display": "libelle",
+   "membres": {
+    "libelle": {
+     "type": "text"
+    }
+   }
+  },
+  "Specimen": {
+   "membres": {
+    "image": {
+     "type": "image",
+     "renderOnly": {
+      "holder": "titulaire"
+     }
+    },
+    "titulaire": {
+     "relation": "oneToOne",
+     "target": "Agent"
+    }
+   }
+  },
+  "Demande": {
+   "display": "reference",
+   "membres": {
+    "reference": {
+     "type": "text"
+    },
+    "motif": {
+     "type": "text",
+     "multiline": true
+    },
+    "urgent": {
+     "type": "boolean"
+    },
+    "priorite": {
+     "type": "enum",
+     "enum": "Priorite"
+    },
+    "quantite": {
+     "type": "integer"
+    },
+    "jour": {
+     "type": "date"
+    },
+    "instant": {
+     "type": "datetime"
+    },
+    "demandeur": {
+     "relation": "manyToOne",
+     "target": "Agent"
+    },
+    "service": {
+     "relation": "manyToOne",
+     "target": "Service"
+    },
+    "piece": {
+     "type": "image"
+    }
+   }
+  }
+ },
+ "utilisateurs": {
+  "entity": "Agent",
+  "login": "matricule"
+ },
+ "document": {
+  "entity": "Demande",
+  "specimens": "Specimen.image",
+  "gabarit": "gabarit",
+  "inventaire": {
+   "pages": 1,
+   "fields": [
+    {
+     "name": "texte",
+     "type": "text",
+     "page": 1,
+     "rect": [
+      209.5,
+      741.5,
+      301,
+      19
+     ],
+     "maxLength": 12
+    },
+    {
+     "name": "multiligne",
+     "type": "text",
+     "page": 1,
+     "rect": [
+      209.5,
+      681.5,
+      301,
+      51
+     ],
+     "multiline": true
+    },
+    {
+     "name": "case",
+     "type": "checkbox",
+     "page": 1,
+     "rect": [
+      209.5,
+      653.5,
+      15,
+      15
+     ]
+    },
+    {
+     "name": "radio",
+     "type": "radio",
+     "page": 1,
+     "rect": [
+      209.5,
+      625.5,
+      15,
+      15
+     ],
+     "options": [
+      "Un",
+      "Deux"
+     ]
+    },
+    {
+     "name": "deroulante",
+     "type": "dropdown",
+     "page": 1,
+     "rect": [
+      209.5,
+      597.5,
+      301,
+      19
+     ],
+     "options": [
+      "Alpha",
+      "Bêta"
+     ]
+    },
+    {
+     "name": "liste",
+     "type": "list",
+     "page": 1,
+     "rect": [
+      209.5,
+      569.5,
+      301,
+      41
+     ],
+     "options": [
+      "Nord",
+      "Sud"
+     ]
+    },
+    {
+     "name": "image",
+     "type": "button",
+     "page": 1,
+     "rect": [
+      210,
+      520,
+      120,
+      40
+     ]
+    },
+    {
+     "name": "nom_ŋ",
+     "type": "text",
+     "page": 1,
+     "rect": [
+      209.5,
+      491.5,
+      301,
+      19
+     ]
+    }
+   ]
+  }
+ },
+ "vecteurs": [
+  {
+   "nom": "valeur : texte, texte multiligne (fins de ligne normalisées, NFC), booléen dans une case, date courte",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "reference"
+    },
+    "multiligne": {
+     "value": "motif"
+    },
+    "case": {
+     "value": "urgent"
+    },
+    "nom_ŋ": {
+     "value": "jour"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "VEC-0001",
+    "multiligne": "Première ligne\nSeconde ligne é",
+    "case": true,
+    "nom_ŋ": "15/01/2027"
+   }
+  },
+  {
+   "nom": "valeur : un texte qui ressemble à une date ou à un instant reste tel quel ; la mise en forme suit le type du membre",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "2027-01-15",
+      "motif": "2027-01-15T10:00:00Z",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-16",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "reference"
+    },
+    "multiligne": {
+     "value": "motif"
+    },
+    "nom_ŋ": {
+     "value": "jour"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "2027-01-15",
+    "multiligne": "2027-01-15T10:00:00Z",
+    "nom_ŋ": "16/01/2027"
+   }
+  },
+  {
+   "nom": "valeur : booléen dans un texte (oui, non), case non renseignée vide",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": false,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "urgent"
+    },
+    "case": {
+     "value": "urgent"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "non",
+    "case": false
+   }
+  },
+  {
+   "nom": "vide : valeur absente, case non renseignée, texte vide, champ laissé vide (blank)",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "motif"
+    },
+    "case": {
+     "value": "urgent"
+    },
+    "multiligne": {
+     "value": "reference"
+    }
+   },
+   "blank": [
+    "liste"
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": null,
+    "case": null,
+    "multiligne": null,
+    "liste": null
+   }
+  },
+  {
+   "nom": "valeur : nombre entier mis en forme selon la langue (espace fine insécable des milliers)",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": 1234,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "quantite"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "1 234"
+   }
+  },
+  {
+   "nom": "valeur : instant mis en forme dans le fuseau de l'application",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": "2027-01-15T08:30:00Z",
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "instant"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "15/01/2027 09:30"
+   }
+  },
+  {
+   "nom": "énumération : libellé dans un texte, valeur d'export par options dans des boutons radio, code sans correspondance tel quel",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": "HAUTE",
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "multiligne": {
+     "value": "priorite"
+    },
+    "radio": {
+     "value": "priorite",
+     "options": {
+      "HAUTE": "Un",
+      "BASSE": "Deux"
+     }
+    },
+    "deroulante": {
+     "value": "priorite"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "multiligne": "Haute",
+    "radio": "Un",
+    "deroulante": "HAUTE"
+   }
+  },
+  {
+   "nom": "relation : relation absente, vide jusqu'au bout du chemin ; attribut d'une autre relation",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": "sv1",
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "demandeur"
+    },
+    "multiligne": {
+     "value": "service.libelle"
+    },
+    "nom_ŋ": {
+     "value": "demandeur.matricule"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": null,
+    "multiligne": "Service fictif",
+    "nom_ŋ": null
+   }
+  },
+  {
+   "nom": "relation : libellé d'affichage de la cible et attribut au bout d'un chemin",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": "ag1",
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "value": "demandeur"
+    },
+    "nom_ŋ": {
+     "value": "demandeur.matricule"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Agent Un",
+    "nom_ŋ": "V001"
+   }
+  },
+  {
+   "nom": "image : attribut image (non renderOnly) dans un bouton, rendu par l'empreinte de ses octets ; absent, vide",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": "trait"
+     }
+    ]
+   },
+   "fields": {
+    "image": {
+     "value": "piece"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "image": {
+     "image": "c090b4175ccf0c80809a0f9ee38ab0db3f63f490e1b4b866c620a1b38d7e8422"
+    }
+   }
+  },
+  {
+   "nom": "étape : seul le dernier tour du circuit compte ; l'étape non encore décidée dans ce tour est vide",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "step": "visas.chef",
+     "show": "by"
+    },
+    "multiligne": {
+     "step": "visas.chef",
+     "show": "outcome"
+    }
+   },
+   "tours": [
+    {
+     "id": "t1",
+     "circuit": "visas"
+    },
+    {
+     "id": "t2",
+     "circuit": "visas"
+    }
+   ],
+   "historique": [
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Agent Deux"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": null,
+    "multiligne": null
+   }
+  },
+  {
+   "nom": "étape : décision du dernier tour (nom figé à l'historique, instant, issue), l'autre circuit ignoré",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "step": "visas.chef",
+     "show": "by"
+    },
+    "multiligne": {
+     "step": "visas.chef",
+     "show": "outcome"
+    },
+    "nom_ŋ": {
+     "step": "visas.chef",
+     "show": "at"
+    }
+   },
+   "tours": [
+    {
+     "id": "t1",
+     "circuit": "visas"
+    },
+    {
+     "id": "t2",
+     "circuit": "visas"
+    },
+    {
+     "id": "t3",
+     "circuit": "autre"
+    }
+   ],
+   "historique": [
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Agent Deux"
+     }
+    },
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t2",
+     "step": "chef",
+     "outcome": "approved",
+     "at": "2027-01-13T09:15:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Chef au moment de l'acte"
+     }
+    },
+    {
+     "kind": "step",
+     "circuit": "autre",
+     "run": "t3",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-14T09:15:00Z",
+     "by": {
+      "login": "V003",
+      "label": "Agent Trois"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Chef au moment de l'acte",
+    "multiligne": "Accord",
+    "nom_ŋ": "13/01/2027 10:15"
+   }
+  },
+  {
+   "nom": "étape : issues refus et étape passée",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "step": "visas.chef",
+     "show": "outcome"
+    },
+    "multiligne": {
+     "step": "visas.magasin",
+     "show": "outcome"
+    }
+   },
+   "tours": [
+    {
+     "id": "t1",
+     "circuit": "visas"
+    }
+   ],
+   "historique": [
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Agent Deux"
+     }
+    },
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "magasin",
+     "outcome": "skipped",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V003",
+      "label": "Agent Trois"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Refus",
+    "multiligne": "Étape passée"
+   }
+  },
+  {
+   "nom": "transition rejouée : la dernière fois qu'elle a été franchie",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "transition": "soumettre",
+     "show": "by"
+    },
+    "nom_ŋ": {
+     "transition": "soumettre",
+     "show": "at"
+    },
+    "multiligne": {
+     "transition": "reprendre",
+     "show": "by"
+    }
+   },
+   "historique": [
+    {
+     "kind": "transition",
+     "transition": "soumettre",
+     "from": "BROUILLON",
+     "to": "SOUMISE",
+     "at": "2027-01-12T07:00:00Z",
+     "by": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    },
+    {
+     "kind": "transition",
+     "transition": "reprendre",
+     "from": "REFUSEE",
+     "to": "BROUILLON",
+     "at": "2027-01-13T07:00:00Z",
+     "by": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    },
+    {
+     "kind": "transition",
+     "transition": "soumettre",
+     "from": "BROUILLON",
+     "to": "SOUMISE",
+     "at": "2027-01-14T07:00:00Z",
+     "by": {
+      "login": "V003",
+      "label": "Agent Trois"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Agent Trois",
+    "nom_ŋ": "14/01/2027 08:00",
+    "multiligne": "Agent Un"
+   }
+  },
+  {
+   "nom": "transition jamais franchie : vide",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "transition": "soumettre",
+     "show": "by"
+    },
+    "image": {
+     "transition": "soumettre",
+     "show": "signature"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": null,
+    "image": null
+   }
+  },
+  {
+   "nom": "signature : spécimen du registre de la personne consignée (empreinte et login) ; personne sans spécimen : image vide, login gardé",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "image": {
+     "transition": "soumettre",
+     "show": "signature"
+    }
+   },
+   "historique": [
+    {
+     "kind": "transition",
+     "transition": "soumettre",
+     "from": "BROUILLON",
+     "to": "SOUMISE",
+     "at": "2027-01-12T07:00:00Z",
+     "by": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "image": {
+     "image": "c090b4175ccf0c80809a0f9ee38ab0db3f63f490e1b4b866c620a1b38d7e8422",
+     "by": "V001"
+    }
+   }
+  },
+  {
+   "nom": "signature : personne sans spécimen, image vide et login gardé",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "image": {
+     "step": "visas.chef",
+     "show": "signature"
+    }
+   },
+   "tours": [
+    {
+     "id": "t1",
+     "circuit": "visas"
+    }
+   ],
+   "historique": [
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "chef",
+     "outcome": "approved",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Agent Deux"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "image": {
+     "image": null,
+     "by": "V002"
+    }
+   }
+  },
+  {
+   "nom": "statut et code : document non définitif, sans code",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "status": true
+    },
+    "multiligne": {
+     "verification": true
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Document non définitif",
+    "multiligne": null
+   }
+  },
+  {
+   "nom": "statut et code : document définitif, code de vérification",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "texte": {
+     "status": true
+    },
+    "multiligne": {
+     "verification": true
+    }
+   },
+   "options": {
+    "definitive": true,
+    "code": "ABCD-EFGH-JKMN",
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Document définitif",
+    "multiligne": "ABCD-EFGH-JKMN"
+   }
+  }
+ ]
+}

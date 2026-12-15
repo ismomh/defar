@@ -49,6 +49,13 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- Documents d'un enregistrement (docs/conception-documents.md, décision 16) : lecture et remplissage des gabarits PDF
+         à champs. Version exacte, hors de la gestion de Spring Boot ; licence Apache 2.0. -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>3.0.8</version>
+    </dependency>
     <!-- Le socle parle le SQL de PostgreSQL : le pilote vient avec lui. -->
     <dependency>
       <groupId>org.postgresql</groupId>
@@ -67,4 +74,22 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- Police par défaut des documents (DejaVu Sans, licence Bitstream Vera, docs/conception-documents.md, décision 10) :
+           la même que celle du moteur de référence (src/pdf/polices/ du dépôt), copiée dans le jar, jamais lue dans le
+           système. -->
+      <resource>
+        <directory>${project.basedir}/../../../src/pdf/polices</directory>
+        <targetPath>defar/socle/polices</targetPath>
+        <includes>
+          <include>DejaVuSans.ttf</include>
+          <include>LICENCE-DejaVu.txt</include>
+        </includes>
+      </resource>
+    </resources>
+  </build>
 </project>

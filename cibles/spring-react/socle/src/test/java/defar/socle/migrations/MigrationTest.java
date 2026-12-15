@@ -160,7 +160,9 @@ class MigrationTest {
         jdbc.update("INSERT INTO \"defar_evenement\" (\"id\", \"evenement\", \"version\", \"charge\", \"emis_le\") VALUES (gen_random_uuid(), 'm:E', 1, '{}', now())");
         jdbc.update("INSERT INTO \"defar_echec\" (\"id\", \"abonnement\", \"evenement\", \"evenement_id\", \"survenu_le\", \"code\", \"erreurs\")"
                 + " VALUES (gen_random_uuid(), 'm:a', 'm:E', gen_random_uuid(), now(), 'internal', '[]')");
-        assertEquals(List.of("colonne « defar_evenement.profondeur » absente (integer)",
+        assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
+                "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_evenement.profondeur » absente (integer)",
                 "colonne « defar_echec.abonnement » NOT NULL dans la base, facultative dans le modèle",
                 "colonne « defar_echec.evenement » NOT NULL dans la base, facultative dans le modèle",
                 "colonne « defar_echec.evenement_id » NOT NULL dans la base, facultative dans le modèle",
@@ -180,6 +182,71 @@ class MigrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT \"profondeur\" FROM \"defar_evenement\"", Integer.class), "événement existant : profondeur 0");
         jdbc.update("INSERT INTO \"defar_echec\" (\"id\", \"minuteur\", \"survenu_le\", \"code\", \"erreurs\") VALUES (gen_random_uuid(), 'm:f/t', now(), 'internal', '[]')");
         assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM \"defar_echec\"", Integer.class), "échec existant gardé, échec de minuteur écrit");
+    }
+
+    /**
+     * Tables du système en version 7 (documents d'un enregistrement) : une base en version 6, avec un fichier déposé,
+     * reçoit les colonnes de la marque d'un document figé et la marque spécimen de defar_fichier, sans décision à
+     * prendre ; le fichier existant n'est ni produit ni spécimen.
+     */
+    @Test
+    void uneBaseEnVersion6RecoitLesColonnesDesDocuments() {
+        Modele v1 = gs().charger();
+        jdbc.execute(Migration.initiale(Schema.de(v1, 6), "v1, socle de l'historique").sql());
+        jdbc.update("INSERT INTO \"defar_fichier\" (\"id\", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\")"
+                + " VALUES (gen_random_uuid(), 'piece.png', 'image/png', 3, 'abc'::bytea, 'awa', now())");
+        assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
+                "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent"), verifier(v1).ecarts());
+        Migration suivante = Migration.suivante(Schema.de(v1, 6), Schema.de(v1), "v1, socle des documents");
+        assertEquals(List.of(), suivante.aDecider());
+        String sql = suivante.sql();
+        assertTrue(sql.contains("ALTER TABLE \"defar_fichier\" ADD COLUMN \"specimen\" boolean NOT NULL DEFAULT false"), sql);
+        assertTrue(sql.contains("ALTER TABLE \"defar_fichier\" ADD COLUMN \"produit_code\" text"), sql);
+        jdbc.execute(sql);
+        conforme(v1);
+        assertEquals(Boolean.FALSE, jdbc.queryForObject("SELECT \"specimen\" FROM \"defar_fichier\"", Boolean.class), "fichier existant : pas un spécimen");
+        assertEquals(null, jdbc.queryForObject("SELECT \"produit_document\" FROM \"defar_fichier\"", String.class), "fichier existant : pas produit");
+    }
+
+    /**
+     * Spécimens de signature (docs/execution.md, « Spécimens de signature ») : un attribut image déjà rempli qui devient
+     * renderOnly ; le fichier attaché reçoit la marque specimen à la migration (le socle ne sert plus à personne un
+     * fichier marqué, Lecture.lireFichier), un fichier qui n'est attaché nulle part ne la reçoit pas, et la migration
+     * suivante, où l'attribut était déjà renderOnly, n'a plus rien à marquer.
+     */
+    @Test
+    void unAttributImageDevenuRenderOnlyMarqueSesFichiersCommeSpecimens() {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0")
+                .avec(m -> {
+                    m.put("format", "defar-modele/2");
+                    m.put("capabilities", List.of("documents/1"));
+                })
+                .modifierMembre("reservations:Salle", "photo", Map.of("renderOnly", Map.of("holder", "responsable")))
+                .ajouterMembre("reservations:Salle", "responsable", Map.of("kind", "relation", "relation", "manyToOne", "target", "rh-socle:Agent"))
+                .charger();
+        Migration migration = baseEtMigration(v1, v2, Renommages.AUCUN);
+        donneesGestionSalles();
+        jdbc.update("INSERT INTO \"defar_fichier\" (\"id\", \"nom\", \"type_contenu\", \"taille\", \"contenu\", \"depose_par\", \"depose_le\") VALUES "
+                + "('00000000-0000-0000-0000-0000000000f1', 'photo.png', 'image/png', 3, 'abc'::bytea, 'awa', now()), "
+                + "('00000000-0000-0000-0000-0000000000f2', 'autre.png', 'image/png', 3, 'abc'::bytea, 'awa', now())");
+        jdbc.update("UPDATE reservations_salle SET photo_id = '00000000-0000-0000-0000-0000000000f1'");
+        assertTrue(migration.sql().contains("-- Spécimens de signature"), migration.sql());
+        assertTrue(migration.sql().contains("UPDATE \"defar_fichier\" SET \"specimen\" = true WHERE \"id\" IN (SELECT \"photo_id\" FROM \"reservations_salle\" "
+                + "WHERE \"photo_id\" IS NOT NULL) AND NOT \"specimen\";"), migration.sql());
+        jdbc.execute(migration.sql());
+        conforme(v2);
+        assertEquals(Boolean.TRUE, valeur("SELECT specimen FROM defar_fichier WHERE nom = 'photo.png'"), "fichier attaché : spécimen");
+        assertEquals(Boolean.FALSE, valeur("SELECT specimen FROM defar_fichier WHERE nom = 'autre.png'"), "fichier libre : inchangé");
+        assertEquals(List.of(), Migration.specimens(v2, Schema.VERSION_SYSTEME, gs().version("0.3.0").avec(m -> {
+            m.put("format", "defar-modele/2");
+            m.put("capabilities", List.of("documents/1"));
+        }).modifierMembre("reservations:Salle", "photo", Map.of("renderOnly", Map.of("holder", "responsable")))
+                .ajouterMembre("reservations:Salle", "responsable", Map.of("kind", "relation", "relation", "manyToOne", "target", "rh-socle:Agent")).charger(),
+                Correspondance.AUCUNE), "déjà renderOnly : rien à marquer");
+        // Base en version 6 (la marque naît) : un attribut déjà renderOnly marque aussi ses fichiers.
+        assertEquals(1, Migration.specimens(v2, 6, v2, Correspondance.AUCUNE).size());
     }
 
     // ---------------------------------------------------------------- ajouts : appliqués d'office

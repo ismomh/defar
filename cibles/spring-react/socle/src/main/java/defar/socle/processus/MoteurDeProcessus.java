@@ -37,6 +37,7 @@ public final class MoteurDeProcessus implements Processus {
     private final Minuteurs minuteurs;
     private final Appels appels;
     private final Historique historique;
+    private final Documents documents;
     /** Conservation des appels réussis avant leur purge ({@code DEFAR_APPELS_CONSERVATION}, 30 jours par défaut). */
     private volatile long conservationDesAppelsMs = 30L * 86_400_000;
 
@@ -46,7 +47,9 @@ public final class MoteurDeProcessus implements Processus {
         this.evenements = new Evenements(moteur, notifications);
         Workflows workflows = new Workflows(moteur.modele());
         this.historique = new Historique(moteur, workflows, moteur.magasin().jdbc());
-        this.workflow = new MoteurDeWorkflow(moteur, workflows, new Approbations(moteur.magasin().jdbc()), evenements, notifications, historique);
+        this.documents = new Documents(moteur, historique);
+        this.workflow = new MoteurDeWorkflow(moteur, workflows, new Approbations(moteur.magasin().jdbc()), evenements, notifications, historique,
+                documents);
         this.minuteurs = new Minuteurs(moteur, evenements);
         this.appels = new Appels(moteur, evenements);
         evenements.brancher(workflow, appels);
@@ -117,6 +120,34 @@ public final class MoteurDeProcessus implements Processus {
     @Override
     public boolean fournit(String element) {
         return ILOTS_INTEGRES.contains(element);
+    }
+
+    // ---------------------------------------------------------------- documents
+
+    @Override
+    public boolean avecDocuments() {
+        return documents.avecDocuments();
+    }
+
+    @Override
+    public List<String> documentsPermis(Session session, String entite, Acces acces) {
+        return documents.permis(session, entite, acces);
+    }
+
+    @Override
+    public Document documentALaDemande(Session session, String entite, String id, String nom, boolean seulementLesValeurs) {
+        Documents.Rendu rendu = documents.aLaDemande(session, entite, id, nom, seulementLesValeurs);
+        return new Document(rendu.valeurs(), rendu.pdf(), rendu.nom());
+    }
+
+    @Override
+    public Map<String, Object> verifierDocument(Session session, String code) {
+        return documents.verifier(session, code);
+    }
+
+    @Override
+    public Map<String, Object> observerDocument(String entite, String id, String nom, boolean produit) {
+        return documents.observer(entite, id, nom, produit);
     }
 
     // ---------------------------------------------------------------- écriture

@@ -20,6 +20,7 @@ import { chargerProjet } from '../../src/projet.js';
 import { verifierProjet } from '../../src/validateur.js';
 import { resoudreProjet } from '../../src/resolution.js';
 import { traceDesRenommages } from '../../src/fabrication/renommages.js';
+import { ecrireRessourcesDuTransport } from '../../src/ressources.js';
 import { royaume } from './outils/royaume-keycloak.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -305,8 +306,11 @@ const cible = {
    * requête (descendants en base par WITH RECURSIVE), écriture de l'organisation gardée.
    * Cloisonnement des données (étape 5) : portée de chaque rôle en condition SQL (WITH RECURSIVE) pour les listes et
    * les agrégats, ensemble calculé une fois par requête pour un enregistrement, canaux de la décision 9.
+   * Documents d'un enregistrement (docs/conception-documents.md, étape 5) : gabarits PDF à champs remplis par PDFBox
+   * dans la police par défaut embarquée (DejaVu Sans), à la demande (GET …/{id}/_documents/{nom}) ou figés par
+   * l'action produce (defar_fichier, tables du système version 7), code de vérification, spécimens rendus seulement.
    */
-  capacites: ['dataScope/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'organization/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de
@@ -388,6 +392,9 @@ const cible = {
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
     ecrire(relative(sortie, modeleResolu), `${JSON.stringify(resolu.modele, null, 2)}\n`);
     if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
+    // Ressources du modèle (gabarits, logos, polices ; fichiers d'essai seulement avec le jeu d'essai), sous
+    // <empreinte>.<extension> : le socle les vérifie au démarrage (docs/modele-resolu.md, « Ressources »).
+    const ressources = ecrireRessourcesDuTransport(join(sortie, 'src', 'main', 'resources', 'defar', 'ressources'), resolu.ressources ?? new Map(), { avecEssai: essai });
 
     // Îlots Java de chaque module (projet et catalogue), rangés selon leur paquetage.
     const ilots = [];
@@ -416,7 +423,7 @@ const cible = {
 
     const fiche = {
       cible: cible.nom, application: app.name, version: valeurs.version, artifactId: valeurs.artifactId, packaging: conditionnement,
-      socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb,
+      socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb, ressources: ressources.length,
       image: conditionnement === 'jar' ? { nom: valeurs.imageNom, base: valeurs.imageBase } : null,
       migrations: migration.versions, aDecider: migration.aDecider, renommages: migration.renommages, aSavoir: migration.aSavoir,
     };

@@ -1,0 +1,13 @@
+{
+  "entities": {
+    "Specimen": {
+      "label": { "singular": "Spécimen de signature", "plural": "Spécimens de signature" },
+      "attributes": {
+        "image": { "label": "Spécimen", "type": "image", "accept": ["image/png"], "renderOnly": { "holder": "titulaire" } }
+      },
+      "relations": {
+        "titulaire": { "kind": "oneToOne", "target": "rh-socle:Agent", "label": "Titulaire", "required": true }
+      }
+    }
+  }
+}

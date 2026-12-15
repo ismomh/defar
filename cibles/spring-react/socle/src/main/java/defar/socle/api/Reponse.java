@@ -8,8 +8,13 @@ package defar.socle.api;
  * @param type    type du contenu
  * @param fichier contenu d'un fichier téléchargé, ou {@code null}
  * @param nom     nom du fichier téléchargé, ou {@code null}
+ * @param cache   en-tête {@code Cache-Control} de la réponse, ou {@code null} pour aucun
  */
-public record Reponse(int statut, Object corps, String type, byte[] fichier, String nom) {
+public record Reponse(int statut, Object corps, String type, byte[] fichier, String nom, String cache) {
+
+    public Reponse(int statut, Object corps, String type, byte[] fichier, String nom) {
+        this(statut, corps, type, fichier, nom, null);
+    }
 
     public static final String JSON = "application/json";
     public static final String PROBLEME = "application/problem+json";

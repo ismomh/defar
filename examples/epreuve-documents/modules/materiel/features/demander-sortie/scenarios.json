@@ -1,0 +1,95 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "apercu-du-brouillon",
+      "label": "Awa saisit une demande de sortie : l'aperçu du bon reprend la demande, mis en forme, et porte « Document non définitif »",
+      "covers": ["features.demander-sortie", "roles.demandeur", "screens.sortie-detail"],
+      "steps": [
+        {
+          "label": "Awa saisit sa demande ; l'aperçu montre la demande, sans visa, sans signature et sans code",
+          "as": "awa", "create": "DemandeSortie", "name": "sortie",
+          "with": { "reference": "DS-2027-0001", "equipement": "VID-01", "quantite": 2, "urgent": true, "priorite": "HAUTE", "dateSortie": "2027-01-15", "motif": "Présentation fictive au comité" },
+          "expect": {
+            "values": { "statut": "BROUILLON", "demandeur": "A001" },
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "reference": "DS-2027-0001", "demandeur": "Awa Diop", "service": "Service des études", "equipement": "Vidéoprojecteur portable",
+                "quantite": "2", "urgent": true, "priorite": "Haute", "date_sortie": "15/01/2027", "motif": "Présentation fictive au comité",
+                "signature_demandeur": null, "date_soumission": null, "visa_chef": null, "visa_chef_signature": null,
+                "statut_document": "Document non définitif", "code": null, "cadre_reserve_magasin": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "apercu-des-valeurs-par-defaut",
+      "label": "Une demande saisie avec ses valeurs par défaut : quantité 1, case « Urgent » décochée, priorité normale",
+      "covers": ["features.demander-sortie", "roles.demandeur"],
+      "steps": [
+        {
+          "as": "mariama", "create": "DemandeSortie", "name": "sortie",
+          "with": { "reference": "DS-2027-0002", "equipement": "PER-02", "dateSortie": "2027-02-01", "motif": "Travaux fictifs" },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": { "quantite": "1", "urgent": false, "priorite": "Normale", "service": "Service logistique", "equipement": "Perceuse à percussion", "date_sortie": "01/02/2027" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "modification-dans-l-apercu",
+      "label": "L'aperçu suit la demande : un motif modifié en brouillon y paraît à la lecture suivante",
+      "covers": ["features.demander-sortie", "roles.demandeur"],
+      "steps": [
+        {
+          "as": "awa", "create": "DemandeSortie", "name": "sortie",
+          "with": { "reference": "DS-2027-0003", "equipement": "ECH-03", "dateSortie": "2027-01-20", "motif": "Premier motif fictif" }
+        },
+        {
+          "label": "Awa reprend le motif, sur deux lignes",
+          "as": "awa", "update": "sortie", "with": { "motif": "Motif fictif repris\nsur deux lignes" },
+          "expect": { "document": { "name": "bon-de-sortie", "fields": { "motif": "Motif fictif repris\nsur deux lignes", "equipement": "Échelle télescopique" } } }
+        }
+      ]
+    },
+    {
+      "id": "signature-du-demandeur",
+      "label": "À la soumission, l'aperçu porte la signature d'Awa, rendue depuis son spécimen, et l'heure de la soumission",
+      "covers": ["features.demander-sortie", "roles.demandeur"],
+      "steps": [
+        {
+          "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie",
+          "with": { "reference": "DS-2027-0004", "equipement": "VID-01", "dateSortie": "2027-01-15", "motif": "Formation fictive" },
+          "expect": {
+            "values": { "statut": "SOUMISE" },
+            "awaiting": ["moussa"],
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": { "signature_demandeur": { "by": { "persona": "awa" } }, "date_soumission": "11/01/2027 08:00", "visa_chef": null, "statut_document": "Document non définitif" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "demandeur-sans-specimen",
+      "label": "Mariama n'a pas de spécimen au registre : l'emplacement de sa signature reste vide, et les valeurs le disent",
+      "covers": ["features.demander-sortie", "roles.demandeur"],
+      "steps": [
+        {
+          "as": "mariama", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie",
+          "with": { "reference": "DS-2027-0005", "equipement": "PER-02", "dateSortie": "2027-01-18", "motif": "Entretien fictif" },
+          "expect": {
+            "document": { "name": "bon-de-sortie", "fields": { "signature_demandeur": { "image": null, "by": { "persona": "mariama" } }, "demandeur": "Mariama Ba" } }
+          }
+        }
+      ]
+    }
+  ]
+}

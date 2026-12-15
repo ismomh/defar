@@ -224,6 +224,45 @@ final class Historique {
     }
 
     /**
+     * Acte de l'historique lu par un document (sources {@code step} et {@code transition}, docs/execution.md,
+     * « Documents ») : figé au moment de l'acte.
+     *
+     * @param instant    instant ISO
+     * @param par        identifiant de connexion, ou {@code null} pour le système
+     * @param parLibelle nom affiché de la personne au moment de l'acte
+     * @param issue      issue d'une étape ({@code approved}, {@code rejected}, {@code skipped}), ou {@code null}
+     */
+    record Acte(String instant, String par, String parLibelle, String issue) {
+    }
+
+    /** Dernière entrée d'étape {@code etape} du tour {@code run} d'un circuit, ou {@code null} si l'étape n'y est pas décidée. */
+    Acte derniereEtape(String ref, String id, String run, String etape) {
+        if (Identifiants.uuid(id) == null || Identifiants.uuid(run) == null) {
+            return null;
+        }
+        return premier(jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"enregistrement\" = ? AND \"entite\" = ? AND \"sorte\" = ? "
+                + "AND \"circuit_ouvert\" = ? AND \"etape\" = ? ORDER BY \"rang\" DESC LIMIT 1", (ligne, n) -> ligne(ligne),
+                Identifiants.uuid(id), ref, ETAPE, Identifiants.uuid(run), etape));
+    }
+
+    /** Dernière entrée de la transition {@code transition}, ou {@code null} si elle n'a jamais été franchie. */
+    Acte derniereTransition(String ref, String id, String transition) {
+        if (Identifiants.uuid(id) == null) {
+            return null;
+        }
+        return premier(jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"enregistrement\" = ? AND \"entite\" = ? AND \"sorte\" = ? "
+                + "AND \"transition\" = ? ORDER BY \"rang\" DESC LIMIT 1", (ligne, n) -> ligne(ligne), Identifiants.uuid(id), ref, TRANSITION, transition));
+    }
+
+    private static Acte premier(List<Ligne> lignes) {
+        if (lignes.isEmpty()) {
+            return null;
+        }
+        Ligne l = lignes.get(0);
+        return new Acte(l.instant(), l.par(), l.parLibelle(), l.issue());
+    }
+
+    /**
      * Journal servi à la session ({@code GET /api/data/{module}/{Entité}/{id}/_history}) : permis à qui lit
      * l'enregistrement, par la même règle que la fiche ({@link Lecture#visible} : 404, ou 403 sans aucun droit sur
      * l'entité), ancien approbateur et portée compris. Les valeurs sont filtrées par le niveau de lecture du
