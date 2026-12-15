@@ -5,6 +5,8 @@
 
 > **Revue externe à examiner :** [recommandations de ChatGPT sur DA-01 à DA-14 et les décisions par délégation](revue-chatgpt-registre.md), 15 décembre 2026. Synthèse de Claude Code : [arbitrage-revue-registre.md](arbitrage-revue-registre.md), **adoptée par Ismaël le 15 décembre 2026 (16 h 07 UTC)** : DA-01 à DA-14 validées avec ses amendements, DA-12 sur la cible des connecteurs, `accepter` du serveur MCP sur option seulement.
 
+> **UX des applications exécutées par le runtime — proposition à instruire :** [Design System, DataGrid et Master-Detail inspirés de Linear et Notion](../design/runtime-ux-recommandations.md), 15 décembre 2026. À rapprocher du chantier de design existant ; maquettes Claude Design à valider avant implémentation structurante.
+
 ## 1. Statuts
 
 | Statut | Sens |
