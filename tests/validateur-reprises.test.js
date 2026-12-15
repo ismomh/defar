@@ -176,4 +176,20 @@ describe('validation des reprises de données', () => {
         { code: 'reprise-sans-droit', chemin: '/imports/categories', gravite: 'avertissement' });
     });
   });
+
+  describe('étapes import des scénarios', () => {
+    const SC = 'modules/fournitures/features/demander/scenarios.json';
+    const etape = (p) => four(p).features.get('demander').scenarios.document.scenarios[1].steps[0];
+    test('reprise inconnue : reprise-inconnue', () => {
+      attendre(verifier((p) => { etape(p).import = 'fournisseurs'; }), { code: 'reprise-inconnue', fichier: SC, chemin: '/scenarios/1/steps/0/import' });
+    });
+    test('fichier absent du dossier imports/ : ressource-introuvable', () => {
+      attendre(verifier((p) => { etape(p).file = 'absent.csv'; }), { code: 'ressource-introuvable', fichier: SC, chemin: '/scenarios/1/steps/0/file' });
+    });
+    test('fichier d\'import d\'essai qu\'aucun scénario ne cite : ressource-orpheline', () => {
+      const message = attendre(verifier((p) => { p.ressources.set('modules/fournitures/imports/oublie.csv', p.ressources.get('modules/fournitures/imports/demandes-essai.csv')); }),
+        { code: 'ressource-orpheline', fichier: 'modules/fournitures/imports/oublie.csv', chemin: '', gravite: 'avertissement' });
+      assert.match(message, /aucun scénario ne le cite/);
+    });
+  });
 });

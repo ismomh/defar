@@ -11,13 +11,13 @@ import { cheminDe, composantsAgreges, requeteAgregat, sansIdentifiants, premierE
  * sur l'exécution de référence, et les tentatives d'appel de chacun sont comparées (service, opération,
  * corps, issue ; ensemble avec répétitions, sans ordre).
  */
-async function comparerAppels({ modele, essai, transport, oracle, noter }) {
+async function comparerAppels({ modele, essai, transport, oracle, noter, ressources }) {
   const resume = (items) => (items ?? []).map((x) => ({ service: x.service, operation: x.operation, body: x.body ?? null, outcome: x.outcome }))
     .map((x) => [JSON.stringify(x), x]).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0)).map(([, x]) => x);
   for (const scenario of essai.scenarios ?? []) {
     const tentatives = async (t) => {
       try {
-        await jouerScenarios({ modele, essai, transport: t, scenarios: [scenario] });
+        await jouerScenarios({ modele, essai, transport: t, scenarios: [scenario], ressources });
         const r = await t('GET', '/api/essai/appels', { requete: { depuis: 0 } });
         return r.status === 200 ? resume(r.corps?.items) : { status: r.status };
       } catch (e) {
@@ -30,7 +30,7 @@ async function comparerAppels({ modele, essai, transport, oracle, noter }) {
   }
 }
 
-export async function controlerReference({ modele, essai, reference, personas, entites, appel, noter, reinitialiser, reinitialiserReference, lister }) {
+export async function controlerReference({ modele, essai, ressources, reference, personas, entites, appel, noter, reinitialiser, reinitialiserReference, lister }) {
   if (!reference) return;
   await reinitialiser();
   await reinitialiserReference();
@@ -76,5 +76,5 @@ export async function controlerReference({ modele, essai, reference, personas, e
     noter(`${persona.id} : ses tâches sont celles de l'exécution de référence`, !ecart, ecart);
   }
   // Les appels sortants de chaque scénario : mêmes tentatives que l'exécution de référence.
-  if (Object.keys(modele.services ?? {}).length) await comparerAppels({ modele, essai, transport: appel, oracle: reference, noter });
+  if (Object.keys(modele.services ?? {}).length) await comparerAppels({ modele, essai, transport: appel, oracle: reference, noter, ressources });
 }

@@ -49,7 +49,7 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
-  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis });
+  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis, ressources });
   const echecs = bilan.resultats.filter((r) => !r.ok).map((r) => {
     const etape = r.etapes.find((e) => !e.ok);
     return {
@@ -98,7 +98,8 @@ export function masquerTenusAEcart(fichier, document, espace = null) {
 /**
  * Ressources masquées à l'IA (docs/conception-documents.md, section 9, « Assistant ») : celles que seuls des scénarios
  * tenus à l'écart citent, comme ces scénarios. Une ressource est citée par son chemin (depuis la racine du projet, ou
- * depuis son module dans un fichier du module : « templates/… », « data/files/… ») ou par l'empreinte de son contenu
+ * depuis son module dans un fichier du module : « templates/… », « data/files/… » ; par son seul nom pour un fichier
+ * d'import d'essai, dans une étape import) ou par l'empreinte de son contenu
  * (image d'un spécimen dans un constat de document). Une ressource que rien ne cite n'est pas masquée.
  */
 export function ressourcesMasquees(espace) {
@@ -118,6 +119,8 @@ export function ressourcesMasquees(espace) {
     for (const [fichier, doc] of espace.fichiers) {
       const cles = new Set([rel, ...(r?.empreinte ? [r.empreinte] : [])]);
       if (module && fichier.startsWith(`modules/${module}/`)) cles.add(rel.slice(`modules/${module}/`.length));
+      // Fichier d'import d'essai : une étape import le cite par son seul nom (docs/conception-reprise.md, section 12).
+      if (/^modules\/[^/]+\/imports\/[^/]+$/.test(rel)) cles.add(rel.split('/').at(-1));
       if (estFichierScenarios(fichier) && Array.isArray(doc?.scenarios)) {
         for (const sc of doc.scenarios) if (cite(sc, cles)) { if (sc?.holdout) tenu = true; else ordinaire = true; }
         if (cite({ ...doc, scenarios: [] }, cles)) ordinaire = true;

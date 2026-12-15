@@ -168,7 +168,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     implementationsDeReference = implementations;
     const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
-    const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
+    const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), ressources });
     bilanReference = bilan;
     const echecs = echecsDeScenarios(bilan);
     for (const element of absentes) echecs.push(`partie à implémenter sans implémentation de référence : ${element}`);
@@ -223,7 +223,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   try {
     // Rang 3 — les mêmes scénarios, en boîte noire, par l'API de l'application.
     await rang(3, async () => {
-      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true });
+      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true, ressources });
       if (bilanCible.historiqueNonRejoue) {
         bon.reserves.push(`Historique : ${bilanCible.historiqueNonRejoue} constat(s) history des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas servir l'historique des actes du cycle de vie (contrat \`historique\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
       }
@@ -239,7 +239,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         moteur.reinitialiser();
         oracle = transportLocal(creerApi(moteur));
       }
-      const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle });
+      const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle, ressources });
       return {
         ok: bilan.ok,
         resume: `${bilan.reussis} contrôle(s) sur ${bilan.total}`,

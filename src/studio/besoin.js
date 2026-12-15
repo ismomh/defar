@@ -42,7 +42,7 @@ export async function jouerLesScenarios(espace, { scenario } = {}) {
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
-  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis });
+  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis, ressources });
   const resultats = new Map(bilan.resultats.map((r) => {
     const etape = r.etapes?.find((e) => !e.ok);
     return [r.id, { ok: r.ok, ...(r.erreur ? { erreur: r.erreur } : {}), ...(etape ? { etape: etape.index, ecarts: etape.erreurs } : {}) }];

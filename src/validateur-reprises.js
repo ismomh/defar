@@ -3,6 +3,8 @@
 // circuits, exemptions, structure d'une entité cloisonnée, options exceptionnelles) et rubrique imports de roles.json
 // (reprise connue, rôle sans for, de portée all, sans filter) ; droit d'écriture de l'entité et de ses membres repris.
 import { entitesCloisonnees } from './validateur-organisation.js';
+import { pointeur } from './anomalies.js';
+import { citerRessource } from './validateur-ressources.js';
 
 const VERS_UN = new Set(['manyToOne', 'oneToOne']);
 const NOMBRES = new Set(['integer', 'decimal', 'amount']);
@@ -288,4 +290,26 @@ export function verifierReprises(v, m) {
       }
     }
   }
+}
+
+/**
+ * Étapes import d'un scénario (docs/scenarios.md, « Reprise de données ») : la reprise citée existe (reprise-inconnue)
+ * et le fichier d'import d'essai est rangé dans le dossier imports/ de son module (ressource-introuvable) ; le fichier
+ * cité n'est plus orphelin.
+ */
+export function verifierEtapesDeReprise(v, m, scenario, fichier, base) {
+  scenario.steps.forEach((etape, j) => {
+    if (typeof etape.import !== 'string') return;
+    const chemin = [...base, 'steps', j];
+    const [nomModule, nom] = etape.import.includes(':') ? etape.import.split(':') : [m.nom, etape.import];
+    const mr = v.projet.modules?.get(nomModule);
+    if (!mr || mr.origine !== 'local' || !mr.imports?.imports?.[nom]) {
+      v.erreur('reprise-inconnue', fichier, pointeur(...chemin, 'import'), `« ${etape.import} » n'est pas une reprise d'un module local du projet (imports.json)`);
+      return;
+    }
+    if (typeof etape.file !== 'string') return;
+    const rel = `modules/${nomModule}/imports/${etape.file}`;
+    citerRessource(v, rel);
+    if (!v.projet.ressources?.get(rel)) v.erreur('ressource-introuvable', fichier, pointeur(...chemin, 'file'), `le fichier d'import d'essai « ${rel} » n'existe pas dans le projet`);
+  });
 }

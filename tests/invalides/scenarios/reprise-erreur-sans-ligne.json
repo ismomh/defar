@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Reprend", "steps": [{ "import": "demandes", "file": "d.csv", "expect": { "import": { "errors": [{ "code": "reference" }] } } }] }] }

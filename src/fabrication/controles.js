@@ -62,14 +62,14 @@ export const FAMILLES = Object.fromEntries(FAMILLES_JOUEES.map((f) => [f.nom, f.
 
 /**
  * Joue les contrôles dérivés du modèle.
- * @param {{ modele: object, essai: object, transport: Function, oracle?: Function, familles?: string[] }} options
+ * @param {{ modele: object, essai: object, transport: Function, oracle?: Function, familles?: string[], ressources?: Map }} options
  *   transport : celui de l'exécuteur de scénarios ((méthode, chemin, { requete, corps, persona }) → { status, corps }) ;
  *   oracle : le même transport vers l'exécution de référence du même modèle (famille « reference ») ;
- *   familles : les familles à jouer (toutes par défaut).
+ *   familles : les familles à jouer (toutes par défaut) ; ressources : celles de l'essai (fichiers d'import des étapes import).
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, familles: object, controles: object[] }>}
  */
-export async function jouerControles({ modele, essai, transport, oracle = null, familles = null }) {
-  const { controles, noter, ...commun } = creerContexte({ modele, essai, transport, oracle });
+export async function jouerControles({ modele, essai, transport, oracle = null, familles = null, ressources = null }) {
+  const { controles, noter, ...commun } = creerContexte({ modele, essai, transport, oracle, ressources });
   for (const famille of FAMILLES_JOUEES) {
     // Le nom de la famille ne s'écrit qu'ici : ses contrôles sont notés sous le nom de sa ligne du registre.
     const noterIci = (description, ok, detail) => noter(famille.nom, description, ok, detail);

@@ -33,7 +33,7 @@ export async function jouerSur({ cible, dossierProjet, catalogue, sortie = null,
     const { implementations } = await chargerImplementations(projet, modele);
     const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
-    return jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios });
+    return jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios, ressources });
   }
   const temporaire = sortie ? null : mkdtempSync(join(tmpdir(), 'defar-cible-'));
   try {
@@ -41,7 +41,7 @@ export async function jouerSur({ cible, dossierProjet, catalogue, sortie = null,
     await cible.construire({ dossier: assemble.dossier });
     const application = await cible.demarrer({ dossier: assemble.dossier, dossierProjet, catalogue, port: 0, essai: true });
     try {
-      return await jouerScenarios({ modele, essai, transport: transportHttp(application.url), scenarios, historique: cible.historique === true });
+      return await jouerScenarios({ modele, essai, transport: transportHttp(application.url), scenarios, historique: cible.historique === true, ressources });
     } finally {
       await application.arreter();
     }

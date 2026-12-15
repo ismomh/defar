@@ -18,6 +18,9 @@ const citees = (v) => {
   return v.ressourcesCitees;
 };
 
+/** Note qu'un élément cite cette ressource (pas de ressource-orpheline). */
+export const citerRessource = (v, rel) => citees(v).add(rel);
+
 /** Module d'une ressource rangée par module (« modules/<m>/… »), ou null. */
 const moduleDeRessource = (rel) => /^modules\/([^/]+)\//.exec(rel)?.[1] ?? null;
 
@@ -183,7 +186,7 @@ export function verifierRessources(v) {
       logo: 'le système de design ne le cite pas (designSystem.logo de app.json)',
       police: 'le système de design ne la cite pas (designSystem.font de app.json)',
       'fichier-d-essai': 'aucune ligne d\'un jeu de données ne le cite',
-      'fichier-d-import': 'aucune reprise ne le cite',
+      'fichier-d-import': 'aucun scénario ne le cite (étape import)',
     }[sorteDeRessource(rel)];
     v.avertissement('ressource-orpheline', rel, '', `${sorte.libelle} « ${rel} » sans usage : ${qui}`);
   }
