@@ -2309,3 +2309,58 @@ La table des compteurs et ses deux instructions, l'attribution à la création e
 compteurs au chargement et au démarrage, le refus d'une écriture interne d'un attribut numéroté, la borne du rang,
 le renommage des compteurs et les remarques de période et d'attribut devenu numéroté à la migration, les vecteurs
 `numerotation.json`.
+
+## Reprise de données (chantier 3, étape 3, 17 décembre 2026)
+
+Portage de `src/execution/reprise.js` et de `src/tableur/` ([`conception-reprise.md`](../../docs/conception-reprise.md),
+section 0, qui l'emporte, et section 15, étape 3) ; spécification : [`docs/cibles/spring-react.md`](../../docs/cibles/spring-react.md),
+« Reprise de données ». La cible déclare `import/1`. Point de départ : le code `spring-react` de la branche
+`claude/keen-pasteur-kt351a` (jamais fusionnée), repris puis ramené au contrat de la référence et à la section 0.
+
+### Fait et vérifié
+
+- **V1 en CSV seul** (section 0.8) : commons-csv 1.14.1 derrière un décodage strict (`tableur.Csv`,
+  `tableur.LectureDuLot`) ; ni xlsx ni Apache POI. 10 000 lignes et 10 Mio au plus.
+- **Aucune valeur de cellule dans un message** : conversions (`tableur.Conversions`) aux messages fermés de la
+  référence ; une valeur d'énumération est cherchée dans la table des valeurs, puis par code, puis par libellé ;
+  une liste de clés vide ou à morceau vide est refusée sans citer la cellule.
+- **Moteur des lots** (`moteur.Reprises`, portage de la référence) : fenêtre `{ open, until, reason }`
+  (`DEFAR_REPRISE_DE_DONNEES_JUSQUA` et son motif `DEFAR_REPRISE_DE_DONNEES_MOTIF`), lot lié à l'opérateur
+  (`import-not-yours`), au fichier, au modèle et au plan confirmé (`import-plan-changed` avec ses écarts), refus dans
+  l'ordre de la référence, verrou consultatif sans attente (`409 import-busy`), identité par clé métier ou attribut
+  unique, doublons, ordre d'une relation vers soi (`cycle`), `existe`, `modifie-depuis`, `etat-*`, `correctClosed`,
+  `hors-de-toute-portee`, `unscoped`, exemptions nommées, prévision des circuits au contrôle
+  (`circuit-sans-approbateur`, `circuit-franchi`), compteurs de références séquentielles, marque `_import`
+  (`created`, `updated`, `corrected`), historique de source `import`, compte rendu CSV.
+- **Ce que lit la page** : `GET /api/imports` donne pour chaque reprise ses colonnes attendues, ses exemptions,
+  la fenêtre et son motif, le dernier lot appliqué ; `GET …/runs/{run}` filtre par `outcome` et `column` et compte
+  les erreurs par colonne ; une ligne créée ne cite son enregistrement que dans un lot appliqué (la référence fait
+  de même depuis cette étape).
+- **Auteur déclaré des circuits** : écarté des approbateurs à l'ouverture comme aux étapes suivantes, gardé dans
+  la colonne `auteur_declare` de `defar_approbation`.
+- **Tables** `defar_reprise` et `defar_reprise_ligne` et colonne `defar_approbation.auteur_declare`, version 9 des
+  tables du système ; la colonne `entite` suit un renommage d'entité.
+- **OpenAPI** et `/api/meta/session` (`imports`) écrits comme ceux de la référence.
+- **Fabrication** : `epreuve-reprise` conforme avec réserves sur `spring-react` (7 scénarios sur 7 au rang 3,
+  rang 4 sans écart ; réserves des seuls modules du catalogue, comme sur la référence), fabriqué par le job
+  `spring-react` de la CI.
+
+### Tests
+
+`tableur.VecteursImportTest` rejoue `tests/vecteurs/import.json` (CSV, lot trop grand, conversions ; les vecteurs
+xlsx et les cellules à formule sont hors de la V1). `configuration.SocleAutoConfigurationTest` éprouve la fenêtre
+et son motif. `outils/modeles-de-test.sh` résout `epreuve-reprise`. Les tests propres de la branche d'origine
+(essai par HTTP, banc, migrations de la reprise) ne sont pas repris tels quels : ils supposaient un autre contrat ;
+la conformité passe par la fabrication.
+
+### À reporter sur `dotnet-react` (à sa reprise)
+
+Lecteur CSV et vecteurs `import.json`, routes et ordre des refus, plan confirmé, jugement par point de reprise,
+verrou sans attente, journal et ses deux tables, auteur déclaré, marque `_import`, historique de source `import`,
+fenêtre et motif, OpenAPI et session.
+
+### Non fait
+
+- xlsx et compositions (différés par la section 0.8).
+- Renommage d'une reprise (nom qualifié) dans les migrations : avec l'outillage, étape 5 du chantier.
+- Famille de contrôles `reprise` et section du bon : étape 4.

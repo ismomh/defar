@@ -494,7 +494,7 @@ function juger(moteur, session, reprise, octets, lot) {
       line: l.line,
       outcome: issue,
       // record : l'enregistrement de la ligne, pour y renvoyer depuis le compte rendu ; une ligne refusée ne le porte
-      // que s'il existait déjà (une création refusée n'a rien écrit).
+      // que s'il existait déjà (une création refusée n'a rien écrit), une ligne créée que dans un lot appliqué.
       ...(l.record && (issue !== 'rejected' || l.existant) ? { record: l.record } : {}),
       ...(l.closedCorrection ? { closedCorrection: true } : {}),
       ...(l.errors.length ? { errors: l.errors } : {}),
@@ -574,6 +574,16 @@ function servirLot(moteur, lot, requete = null) {
   return { ...sortie, items: choisies.slice((page - 1) * size, page * size), page, size, total: choisies.length };
 }
 
+/**
+ * Lignes d'un lot qui n'est pas appliqué : une ligne created n'y cite pas son enregistrement, qui n'existe pas (la
+ * transaction du contrôle, ou de l'application refusée, est annulée).
+ */
+const sansCreations = (items) => items.map((i) => {
+  if (i.outcome !== 'created' || !i.record) return i;
+  const { record, ...reste } = i;
+  return reste;
+});
+
 function nouvelIdentifiantDeLot(moteur) {
   return identifiantDe(`lot-de-reprise:${moteur.magasin.tous(LOTS).length + 1}`);
 }
@@ -649,7 +659,7 @@ export function controler(moteur, session, module, nom, corps) {
     counts: resultat.counts,
     ignoredColumns: resultat.ignorees,
     exemptions: exemptionsDe(reprise, moteur),
-    lignes: resultat.items,
+    lignes: sansCreations(resultat.items),
     planLignes: resultat.plan,
   };
   moteur.magasin.inserer(LOTS, lot);
@@ -693,7 +703,7 @@ export function appliquer(moteur, session, module, nom, idLot, corps) {
   const apres = moteur.magasin.lire(LOTS, lot.id);
   if (apres.status === 'applied') return servirLot(moteur, apres, {});
   // Refusé au rejeu : journalisé hors de la transaction annulée.
-  const refuse = { ...lot, status: 'rejected', rejectedAt: maintenant, counts: resultat.counts, lignes: resultat.items, planLignes: resultat.plan };
+  const refuse = { ...lot, status: 'rejected', rejectedAt: maintenant, counts: resultat.counts, lignes: sansCreations(resultat.items), planLignes: resultat.plan };
   moteur.magasin.remplacer(LOTS, refuse);
   if (resultat.counts.rejected) {
     refuser(422, 'import-rejected', `${resultat.counts.rejected} ligne${resultat.counts.rejected > 1 ? 's' : ''} refusée${resultat.counts.rejected > 1 ? 's' : ''} : rien n'est écrit`, resultat.items.filter((i) => i.outcome === 'rejected'));

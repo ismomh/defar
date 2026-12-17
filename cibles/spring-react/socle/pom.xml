@@ -56,6 +56,14 @@
       <artifactId>pdfbox</artifactId>
       <version>3.0.8</version>
     </dependency>
+    <!-- Reprise de données (docs/conception-reprise.md, section 0.8 : première version en CSV seul) : lecture des CSV
+         par commons-csv. Version exacte, hors de la gestion de Spring Boot ; licence Apache 2.0. Pas d'Apache POI : le
+         xlsx est différé. -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-csv</artifactId>
+      <version>1.14.1</version>
+    </dependency>
     <!-- Le socle parle le SQL de PostgreSQL : le pilote vient avec lui. -->
     <dependency>
       <groupId>org.postgresql</groupId>

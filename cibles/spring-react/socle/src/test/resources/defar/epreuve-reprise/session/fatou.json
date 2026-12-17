@@ -1,0 +1,20 @@
+{
+  "id": "fatou",
+  "login": "A003",
+  "label": "Fatou Ndiaye",
+  "description": "Fatou Ndiaye, cheffe du service logistique",
+  "roles": [
+    "chef",
+    "agent"
+  ],
+  "moduleRoles": [
+    "fournitures:valideur",
+    "fournitures:demandeur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "73c36007-ce24-5d8e-8bad-9357a7c8f8e9",
+    "_display": "Fatou Ndiaye"
+  },
+  "imports": false
+}

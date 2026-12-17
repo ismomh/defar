@@ -112,6 +112,10 @@ final class Historique {
      * chargement de données, ni pour une entité sans cycle de vie.
      */
     private void consigner(String ref, String id, Session session, Entree entree) {
+        consigner(ref, id, session, entree, "engine");
+    }
+
+    private void consigner(String ref, String id, Session session, Entree entree, String source) {
         if (moteur.chargementEnCours() || !aUnCycleDeVie(ref)) {
             return;
         }
@@ -122,12 +126,42 @@ final class Historique {
                 Identifiants.uuid(Identifiants.nouveau()), ref, Identifiants.uuid(id), entree.sorte, instant(moteur.instant()), par,
                 libelle == null ? "" : libelle, entree.transition, entree.circuit, Identifiants.uuid(entree.run), entree.etape, entree.rang, entree.issue,
                 entree.depart, entree.arrivee, instant(entree.ouverteLe), Json.ecrire(entree.libelles),
-                entree.valeurs == null ? null : Json.ecrire(entree.valeurs), "engine");
+                entree.valeurs == null ? null : Json.ecrire(entree.valeurs), source);
     }
 
     /** Création d'un enregistrement, par une personne ou le système. */
     void creation(String ref, String id, Session session) {
         consigner(ref, id, session, new Entree(CREATION));
+    }
+
+    /**
+     * Création par une reprise de données (docs/conception-reprise.md, section 8) : source {@code import}, reprise,
+     * son libellé, le lot ({@code run}) et, pour une entité à cycle de vie, l'état écrit et son libellé. Reprise,
+     * libellé et lot sont gardés dans {@code libelles}, l'état dans {@code etat_arrivee}.
+     */
+    void reprise(String ref, String id, Session session, String reprise, String libelle, String lot) {
+        Entree entree = new Entree(CREATION);
+        Entite e = moteur.modele().entite(ref);
+        List<Workflow> ws = workflows.de(ref);
+        entree.libelles.put("import", reprise);
+        entree.libelles.put("importLabel", libelle);
+        entree.libelles.put("run", lot);
+        if (!ws.isEmpty()) {
+            Workflow w = ws.get(0);
+            Map<String, Object> enr = moteur.magasin().lire(e, id);
+            Object etat = enr == null ? null : enr.get(w.champEtat());
+            entree.arrivee = etat instanceof String code ? code : null;
+            entree.libelles.put("toLabel", entree.arrivee == null ? null : libelleEtat(e, w, entree.arrivee));
+        }
+        consigner(ref, id, session, entree, "import");
+    }
+
+    /** Nombre d'entrées par enregistrement d'une entité (identifiant → nombre), en une requête. */
+    Map<String, Integer> nombresDEntrees(String ref) {
+        Map<String, Integer> n = new java.util.HashMap<>();
+        jdbc.query("SELECT \"enregistrement\", count(*) AS n FROM " + TABLE + " WHERE \"entite\" = ? GROUP BY \"enregistrement\"",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> n.put(r.getString("enregistrement"), r.getInt("n")), ref);
+        return n;
     }
 
     /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
@@ -411,7 +445,16 @@ final class Historique {
                 }
             }
             default -> {
-                // created : aucun champ propre
+                // created : aucun champ propre, sauf pour une création par une reprise (source import)
+                if ("import".equals(l.source())) {
+                    sortie.put("import", l.libelles().get("import"));
+                    sortie.put("importLabel", l.libelles().get("importLabel"));
+                    sortie.put("run", l.libelles().get("run"));
+                    if (l.libelles().containsKey("toLabel")) {
+                        sortie.put("to", l.arrivee());
+                        sortie.put("toLabel", l.libelles().get("toLabel"));
+                    }
+                }
             }
         }
         if (l.valeurs() != null) {

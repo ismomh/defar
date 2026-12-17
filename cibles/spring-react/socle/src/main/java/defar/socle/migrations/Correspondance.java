@@ -35,15 +35,17 @@ import defar.socle.modele.SorteRelation;
  * @param parametres paramètres applicatifs renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
  *                   d'ambiguïté que les entités
  * @param documents  documents renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
+ * @param reprises   reprises de données renommées : référence ancienne → nouvelle (« module:nom »), mêmes règles
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
-        Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, List<String> appliques,
-        List<String> ecartes) {
+        Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, Map<String, String> reprises,
+        List<String> appliques, List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
-    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of());
+    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(),
+            List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
@@ -150,11 +152,13 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
 
-        // Paramètres applicatifs et documents : rejoués comme les entités, sans ambiguïté entre les deux modèles.
+        // Paramètres applicatifs, documents et reprises : rejoués comme les entités, sans ambiguïté entre les deux modèles.
         Map<String, String> parametres = renommesSansAmbiguite(ancien.parametres().keySet(), nouveau.parametres().keySet(), renommages,
                 Renommages.Operation::surParametre, "parametre", "paramètre applicatif", sources, appliques, ecartes);
         Map<String, String> documents = renommesSansAmbiguite(ancien.documents().keySet(), nouveau.documents().keySet(), renommages,
                 Renommages.Operation::surDocument, "document", "document", sources, appliques, ecartes);
+        Map<String, String> reprises = renommesSansAmbiguite(ancien.imports().keySet(), nouveau.imports().keySet(), renommages,
+                Renommages.Operation::surReprise, "reprise", "reprise", sources, appliques, ecartes);
 
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
@@ -184,12 +188,13 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             }
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
-                Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents), List.copyOf(appliques),
+                Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents),
+                Collections.unmodifiableMap(reprises), List.copyOf(appliques),
                 List.copyOf(ecartes));
     }
 
     /**
-     * Renommages tracés d'éléments désignés par « module:nom » (paramètres applicatifs, documents), rejoués sur les
+     * Renommages tracés d'éléments désignés par « module:nom » (paramètres applicatifs, documents, reprises), rejoués sur les
      * références de l'ancien modèle et retenus sans ambiguïté : référence ancienne → nouvelle.
      */
     private static Map<String, String> renommesSansAmbiguite(java.util.Set<String> anciens, java.util.Set<String> nouveaux, Renommages renommages,
@@ -206,6 +211,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
                 }
             }
         }
+        boolean feminin = "reprise".equals(quoi);
         Map<String, String> retenus = new LinkedHashMap<>();
         for (Map.Entry<String, String> renomme : courant.entrySet()) {
             String avant = renomme.getKey();
@@ -214,13 +220,13 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
                 continue;
             }
             if (anciens.contains(apres) || nouveaux.contains(avant)) {
-                ecartes.add("renommage tracé du " + quoi + " « " + avant + " » en « " + apres + " » écarté : "
+                ecartes.add("renommage tracé " + (feminin ? "de la " : "du ") + quoi + " « " + avant + " » en « " + apres + " » écarté : "
                         + (anciens.contains(apres) ? "« " + apres + " » existait déjà" : "« " + avant + " » existe encore")
                         + depuis(sources.get(cleSource + " " + avant)));
                 continue;
             }
             retenus.put(avant, apres);
-            appliques.add(quoi + " « " + avant + " » renommé « " + apres + " »" + depuis(sources.get(cleSource + " " + avant)));
+            appliques.add(quoi + " « " + avant + " » renommé" + (feminin ? "e" : "") + " « " + apres + " »" + depuis(sources.get(cleSource + " " + avant)));
         }
         return retenus;
     }

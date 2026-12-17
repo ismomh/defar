@@ -34,12 +34,19 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
     private final int statut;
     private final String code;
     private final transient List<Map<String, Object>> erreurs;
+    private final transient Map<String, Object> plus;
 
     public Probleme(int statut, String code, String detail, List<Map<String, Object>> erreurs) {
+        this(statut, code, detail, erreurs, Map.of());
+    }
+
+    /** @param plus membres ajoutés au corps de la réponse (le lot refusé d'une reprise, sous {@code run}) */
+    public Probleme(int statut, String code, String detail, List<Map<String, Object>> erreurs, Map<String, Object> plus) {
         super(detail);
         this.statut = statut;
         this.code = code;
         this.erreurs = List.copyOf(erreurs);
+        this.plus = plus;
     }
 
     public Probleme(int statut, String code, String detail) {
@@ -69,6 +76,7 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
         json.put("code", code);
         json.put("detail", getMessage());
         json.put("errors", erreurs);
+        json.putAll(plus);
         return json;
     }
 

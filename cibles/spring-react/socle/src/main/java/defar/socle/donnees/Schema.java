@@ -101,9 +101,15 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * <li>8 : références séquentielles (15 décembre 2026, docs/conception-documents.md, étape 8) : plus
      * {@code defar_compteur} (clé {@code (attribut, periode)}, valeur {@code bigint}), avancé par
      * {@code INSERT … ON CONFLICT DO UPDATE … RETURNING} dans la transaction de l'acte.</li>
+     * <li>9 : reprise de données (17 décembre 2026, docs/conception-reprise.md, étape 3) : plus {@code defar_reprise}
+     * (un lot par ligne : reprise, statut, auteur, fichier, empreintes du modèle, de la déclaration et du plan, plan
+     * ligne à ligne, comptes, exemptions) et {@code defar_reprise_ligne} (compte rendu ligne à ligne, erreurs et
+     * avertissements, avec l'enregistrement et sa version écrite pour une ligne écrite d'un lot appliqué), écrites dans la
+     * transaction du lot, hors du point de reprise annulé du jugement ; colonne {@code auteur_declare} de
+     * {@code defar_approbation} (auteur d'origine d'un circuit ouvert par une reprise, écarté des approbateurs).</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 8;
+    public static final int VERSION_SYSTEME = 9;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -258,10 +264,16 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                     // La livraison et la reprise périodique lisent les événements en attente, dans l'ordre d'émission.
                     List.of(new Index("ix_" + Nommage.TABLE_EVENEMENTS + "_en_attente", "rang", false, "NOT " + Nommage.citer("livre"))),
                     List.of()));
-            ajouter(new Table(Nommage.TABLE_APPROBATIONS, List.of(id, rang,
+            List<Colonne> approbations = new java.util.ArrayList<>(List.of(id, rang,
                     requis("entite", "text"), requis("enregistrement", "uuid"), requis("workflow", "text"), requis("transition", "text"),
                     requis("circuit", "text"), requis("statut", "text"), facultatif("ouverte_par", "text"), requis("ouverte_le", "timestamptz"),
-                    facultatif("close_par", "text"), facultatif("close_le", "timestamptz"), requis("etapes", "jsonb")),
+                    facultatif("close_par", "text"), facultatif("close_le", "timestamptz"), requis("etapes", "jsonb")));
+            if (version >= 9) {
+                // Circuit ouvert par une reprise de données : l'auteur d'origine déclaré par le fichier, écarté des
+                // approbateurs comme l'auteur de la demande (docs/conception-reprise.md, décision 6).
+                approbations.add(facultatif("auteur_declare", "text"));
+            }
+            ajouter(new Table(Nommage.TABLE_APPROBATIONS, approbations,
                     List.of(Nommage.ID),
                     List.of(index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")),
                     List.of()));
@@ -369,6 +381,32 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 ajouter(new Table(Nommage.TABLE_COMPTEURS, List.of(
                         requis("attribut", "text"), requis("periode", "text"), requis("valeur", "bigint")),
                         List.of("attribut", "periode"), List.of(), List.of()));
+            }
+            if (version >= 9) {
+                // Reprise de données (docs/execution.md, « Reprise de données ») : le lot et son compte rendu, écrits dans la
+                // transaction du lot, hors du point de reprise annulé du jugement (docs/cibles/spring-react.md, « Reprise de
+                // données », Journal), réécrits à l'application. La
+                // marque _import d'un enregistrement se lit par ses lignes écrites d'un lot appliqué (index sur
+                // l'enregistrement) ; les lignes d'un lot se lisent dans l'ordre du fichier (rang d'insertion).
+                ajouter(new Table(Nommage.TABLE_REPRISES, List.of(id, rang,
+                        requis("reprise", "text"), requis("libelle", "text"), requis("entite", "text"), requis("statut", "text"),
+                        facultatif("par", "text"), requis("par_libelle", "text"), requis("controle_le", "timestamptz"),
+                        facultatif("applique_le", "timestamptz"), facultatif("rejete_le", "timestamptz"), facultatif("fenetre_jusqua", "timestamptz"),
+                        requis("fichier_sha256", "text"), requis("fichier_taille", "bigint"), requis("fichier_lignes", "integer"),
+                        requis("modele_sha256", "text"), requis("declaration_sha256", "text"), requis("plan_sha256", "text"), requis("plan", "jsonb"),
+                        requis("comptes", "jsonb"), requis("colonnes_ignorees", "jsonb"), requis("exemptions", "jsonb")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_REPRISES, "reprise", false, "")),
+                        List.of()));
+                ajouter(new Table(Nommage.TABLE_LIGNES_DE_REPRISE, List.of(id, rang,
+                        requis("lot", "uuid"), requis("reprise", "text"), requis("entite", "text"), requis("ligne", "integer"),
+                        requis("issue", "text"), facultatif("enregistrement", "uuid"), facultatif("version", "integer"),
+                        requis("erreurs", "jsonb"), requis("avertissements", "jsonb"), new Colonne("correction_close", "boolean", true, "false", null),
+                        requis("appliquee", "boolean")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_LIGNES_DE_REPRISE, "lot", false, ""),
+                                index(Nommage.TABLE_LIGNES_DE_REPRISE, "enregistrement", false, "")),
+                        List.of()));
             }
         }
 

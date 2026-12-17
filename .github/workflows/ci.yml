@@ -36,6 +36,9 @@ jobs:
           # Projet d'épreuve des documents (documents/1 : rendu à la demande, document figé par produce, spécimens) ;
           # aussi fabriqué sur spring-react par le job spring-react.
           npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --sortie sortie/reference/epreuve-documents
+          # Projet d'épreuve de la reprise de données (import/1 : contrôle à blanc, application tout ou rien) ;
+          # aussi fabriqué sur spring-react par le job spring-react.
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --sortie sortie/reference/epreuve-reprise
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4
@@ -169,6 +172,7 @@ jobs:
           npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-primitives
           npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement
           npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-documents
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-reprise
       - name: Bons de livraison
         if: always()
         uses: actions/upload-artifact@v4

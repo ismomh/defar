@@ -94,6 +94,8 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_APPELS_PARALLELES` | `4` | Appels sortants envoyés en même temps par une instance (fils de l'expéditeur) |
 | `DEFAR_APPELS_CONSERVATION` | `P30D` | Durée de conservation des appels sortants réussis (les appels en échec restent jusqu'à leur traitement) |
 | `DEFAR_SERVICE__<MODULE>__<SERVICE>__…` | — | Adresse (`__URL`) et secrets de chaque service appelé par l'application : la liste est dans le bon de livraison (« Services et traitements planifiés ») ; une variable obligatoire absente arrête le démarrage en la nommant. `__HTTP_ADMIS=oui` admet une adresse `http:` |
+| `DEFAR_REPRISE_DE_DONNEES_JUSQUA` | — (fermée) | Si l'application déclare une reprise de données : instant jusqu'auquel elle est ouverte, date-heure ISO 8601 avec fuseau (`2027-03-31T18:00:00+00:00`) ; absente, sans fuseau ou passée, la reprise est fermée (les lots restent lisibles). Lue au démarrage et journalisée : l'ouvrir ou la fermer demande un redémarrage |
+| `DEFAR_REPRISE_DE_DONNEES_MOTIF` | — | Motif de la fenêtre de reprise, servi tel quel à la page de reprise (`window.reason`) ; texte libre de l'exploitant, sans donnée de personne |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
 | `DEFAR_ANNUAIRE_PERSONNES_0_LOGIN`, `…_LIBELLE`, `…_ROLES` | — | Personnes connues de l'annuaire avant de s'être présentées (`0`, `1`… ; rôles séparés par des virgules) |
 | `DEFAR_ANNUAIRE_CONSERVATION` | — (sans limite) | Durée au-delà de laquelle une personne qui ne s'est plus connectée est oubliée (ex. `90d`) : plus approbatrice ni destinataire, ligne supprimée |

@@ -96,14 +96,26 @@ public class SocleMoteurAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnWebApplication
     MultipartConfigElement multipartConfigElement(ReglagesFichiers fichiers) {
-        long fichier = fichiers.tailleMaximale().toBytes();
+        // Un lot de reprise de données pèse jusqu'à 10 Mio, quelle que soit la taille admise d'un fichier déposé : le
+        // conteneur laisse passer le plus grand des deux, chaque route garde sa propre limite (413 au-delà).
+        long fichier = Math.max(fichiers.tailleMaximale().toBytes(), defar.socle.tableur.LectureDuLot.TAILLE_MAX);
         return new MultipartConfigElement(null, fichier, fichier + MARGE_DU_FORMULAIRE, 0);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai, Annuaire annuaire, ObjectProvider<Ressources> ressources) {
+    Moteur moteur(Modele modele, Magasin magasin, Ilots ilots, ObjectProvider<JeuDEssai> essai, Annuaire annuaire, ObjectProvider<Ressources> ressources,
+            Environment environnement) {
         Moteur moteur = new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai.getIfAvailable(), annuaire);
+        // Fenêtre de la reprise de données (DEFAR_REPRISE_DE_DONNEES_JUSQUA, docs/cibles/spring-react.md, « Reprise de
+        // données ») : lue une fois au démarrage, journalisée ; à l'essai, la fenêtre est ouverte sauf importClosed.
+        if (moteur.reprises().presentes()) {
+            String lue = environnement.getProperty(ReglagesDuSocle.FENETRE_DE_REPRISE);
+            String motif = environnement.getProperty(ReglagesDuSocle.MOTIF_DE_REPRISE);
+            String fenetre = moteur.reprises().reglerFenetre(lue != null ? lue : environnement.getProperty(ReglagesDuSocle.VARIABLE_DE_LA_FENETRE),
+                    motif != null ? motif : environnement.getProperty(ReglagesDuSocle.VARIABLE_DU_MOTIF));
+            JOURNAL.info(moteur.modeEssai() ? "Reprise de données : fenêtre ouverte à l'essai (sauf importClosed)" : fenetre);
+        }
         Ressources transportees = ressources.getIfAvailable();
         if (transportees != null) {
             moteur.reglerRessources(transportees);
@@ -246,8 +258,8 @@ public class SocleMoteurAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnWebApplication
     ControleurApi controleurApi(Routeur routeur, ObjectProvider<Authentification> authentification, ReglagesFichiers fichiers) {
-        return new ControleurApi(routeur, authentification.getIfAvailable(() -> Authentification.AUCUNE),
-                fichiers.tailleMaximale().toBytes() * 4 / 3 + MARGE_DU_FORMULAIRE);
+        long fichier = Math.max(fichiers.tailleMaximale().toBytes(), defar.socle.tableur.LectureDuLot.TAILLE_MAX);
+        return new ControleurApi(routeur, authentification.getIfAvailable(() -> Authentification.AUCUNE), fichier * 4 / 3 + MARGE_DU_FORMULAIRE);
     }
 
     /** Interface web construite, si l'application en contient une ({@code classpath:/static/index.html}). */

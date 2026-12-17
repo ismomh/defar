@@ -260,6 +260,33 @@ section 5 ; comportement : [`execution.md`](../execution.md), « Références s�
   `MigrationDesCompteursTest` (table créée depuis la version 7, renommage d'attribut et d'entité, sans trace,
   changement de période, attribut existant devenu numéroté porté au démarrage).
 
+## Reprise de données
+
+Contrat : [`conception-reprise.md`](../conception-reprise.md) (section 0, qui l'emporte), [`contrat-api.md`](../contrat-api.md)
+et [`execution.md`](../execution.md), « Reprise de données ». Capacité `import/1`. Le socle porte la référence
+(`src/execution/reprise.js`) ; les fabrications d'`epreuve-reprise` sur les deux cibles en vérifient l'égalité.
+
+- **CSV seul** en première version (choix d'Ismaël du 15 décembre 2026) : `defar.socle.tableur.Csv` et
+  `LectureDuLot` sur commons-csv, UTF-8 strict, 10 000 lignes et 10 Mio au plus ; pas d'Apache POI.
+- **Lot** : `POST /api/imports/{module}/{nom}/check` (multipart, champ `file`) juge chaque ligne à blanc dans
+  `Magasin.essayer` et rend le plan (`{ line, outcome, entity, record, version }`) et son empreinte ;
+  `POST …/apply` (champs `file` et `plan`) rejuge, compare le plan ligne par ligne (jamais par le JSON relu, que
+  `jsonb` réordonne) puis écrit tout ou rien, un point de reprise par ligne. Ordre des refus : celui de la référence
+  (`import-not-yours`, `import-applied`, `import-file-changed`, `import-stale`, `import-has-rejections`,
+  `import-plan-changed`, `import-rejected`).
+- **Verrou** : `pg_try_advisory_xact_lock` sur une clé faite du schéma et du nom qualifié ; pris ailleurs,
+  `409 import-busy` sans attendre.
+- **Fenêtre** : `DEFAR_REPRISE_DE_DONNEES_JUSQUA` (instant avec fuseau ; absente, sans fuseau ou passée, la reprise est fermée) et
+  `DEFAR_REPRISE_DE_DONNEES_MOTIF`, lus au démarrage et servis par `GET /api/imports` (`window.open`, `until`,
+  `reason`).
+- **Lecture** : `GET /api/imports` (colonnes attendues, exemptions, dernier lot appliqué), `GET …/runs`,
+  `GET …/runs/{run}?outcome=&column=` (comptes par colonne), `GET …/runs/{run}/report` (CSV `;` avec BOM). Aucune
+  valeur de cellule dans un message ; une ligne créée ne cite son enregistrement que dans un lot appliqué.
+- **Écriture** : état écrit sans transition et sans effet, marque `_import` (`created`, `updated`, `corrected`),
+  entrée d'historique de source `import`, circuits ouverts avec l'auteur déclaré écarté de toutes les étapes
+  (`defar_approbation.auteur_declare`), compteurs des références séquentielles portés.
+- **Tables** : `defar_reprise` (lots) et `defar_reprise_ligne` (lignes jugées), version 9 des tables du système.
+
 ## Minuteurs et appels sortants
 
 Portage de `src/execution/minuteurs.js`, `appels.js` et de la partie primitives d'`evenements.js`

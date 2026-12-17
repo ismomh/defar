@@ -100,6 +100,14 @@ final class SocleDeTest implements AutoCloseable {
     }
 
     /**
+     * Moteur du même socle (même schéma, même modèle), mais hors du mode essai : sans jeu d'essai, comme en
+     * production (fenêtre de la reprise de données lue de la configuration, par exemple).
+     */
+    Moteur moteurHorsEssai(Ilots ilots) {
+        return moteur(moteur.modele(), ilots, schema, null);
+    }
+
+    /**
      * Jeu d'essai du projet, retouché, avec les ressources transportées que {@code outils/modeles-de-test.sh} range à
      * côté ({@code defar/<projet>/ressources/} : gabarits des documents, fichiers d'essai), s'il y en a.
      */

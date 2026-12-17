@@ -180,6 +180,16 @@ public class ControleurApi {
         }
     }
 
+    /** L'échec du conteneur vient-il d'une limite de taille (FileSizeLimitExceeded, SizeLimitExceeded) ? */
+    private static boolean tropVolumineux(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t.getClass().getSimpleName().contains("SizeLimitExceeded") || t.getClass().getSimpleName().contains("SizeException")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private byte[] lire(InputStream flux) throws IOException {
         byte[] brut = flux.readNBytes(tailleMaximale + 1);
         if (brut.length > tailleMaximale) {
@@ -188,9 +198,17 @@ public class ControleurApi {
         return brut;
     }
 
+    /**
+     * Corps reçu en {@code multipart/form-data} : la reprise de données n'accepte que lui (un corps JSON de même forme
+     * n'est pas un envoi de fichier).
+     */
+    static final class Depot extends LinkedHashMap<String, Object> {
+        private static final long serialVersionUID = 1L;
+    }
+
     /** Dépôt de fichier en {@code multipart/form-data} → {@code { name, contentType, content (base64), entity, attribute }}. */
     private Map<String, Object> depot(HttpServletRequest requete) throws IOException {
-        Map<String, Object> champs = new LinkedHashMap<>();
+        Map<String, Object> champs = new Depot();
         try {
             for (Part partie : requete.getParts()) {
                 if (partie.getName().equals("file") && partie.getSubmittedFileName() != null) {
@@ -206,6 +224,10 @@ public class ControleurApi {
                 }
             }
         } catch (ServletException | IllegalStateException e) {
+            // Partie ou envoi plus gros que ce qu'admet le conteneur (MultipartConfigElement) : 413, comme un corps trop volumineux.
+            if (tropVolumineux(e)) {
+                throw new Probleme(413, "bad-request", "corps trop volumineux");
+            }
             throw Probleme.mauvaiseRequete("dépôt de fichier illisible : " + e.getMessage());
         }
         return champs;

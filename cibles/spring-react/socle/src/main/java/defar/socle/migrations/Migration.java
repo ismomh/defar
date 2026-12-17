@@ -95,6 +95,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         valeurs.addAll(specimens(ancien, systemeAncien, nouveau, correspondance));
         List<String> marques = new ArrayList<>(documentsRenommes(systemeAncien, correspondance));
         marques.addAll(compteursRenommes(ancien, systemeAncien, correspondance));
+        marques.addAll(reprisesRenommees(systemeAncien, correspondance));
         return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, valeurs, instructionsDesParametres,
                 marques, reconstitution, entete);
     }
@@ -106,7 +107,8 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
     /**
      * {@code valeurs} : instructions sur les valeurs, écrites après celles du schéma : d'abord celles des paramètres
      * applicatifs (les {@code parametres} premières), puis la marque des spécimens de signature ;
-     * {@code documents} : marque des documents figés suivie par un renommage de document ;
+     * {@code documents} : marque des documents figés suivie par un renommage de document, compteurs des références
+     * séquentielles et lots de reprise suivis par un renommage ;
      * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
      */
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
@@ -150,8 +152,10 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- qui ne s'enlève jamais : ils ne sont plus servis à personne, déposant compris (docs/execution.md, « Spécimens de signature »).\n");
             sql.append(SchemaSql.script(valeurs.subList(parametres, valeurs.size())));
         }
-        List<String> documentsFiges = documents.stream().filter(i -> !i.startsWith("UPDATE " + citer(Nommage.TABLE_COMPTEURS))).toList();
+        List<String> documentsFiges = documents.stream().filter(i -> i.startsWith("UPDATE " + citer(Nommage.TABLE_FICHIERS))).toList();
         List<String> compteurs = documents.stream().filter(i -> i.startsWith("UPDATE " + citer(Nommage.TABLE_COMPTEURS))).toList();
+        List<String> lots = documents.stream().filter(i -> i.startsWith("UPDATE " + citer(Nommage.TABLE_REPRISES))
+                || i.startsWith("UPDATE " + citer(Nommage.TABLE_LIGNES_DE_REPRISE))).toList();
         if (!documentsFiges.isEmpty()) {
             sql.append("\n-- Documents renommés : la marque des documents déjà figés suit (produit_document), pour que leur code de vérification\n")
                     .append("-- retrouve le document et son enregistrement.\n");
@@ -163,6 +167,13 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- (defar_compteur), pour que la numérotation reprenne où elle en était, sans numéro réattribué.\n");
             sql.append(SchemaSql.script(compteurs));
         }
+        if (!lots.isEmpty()) {
+            sql.append("\n-- Reprises de données : les lots déjà contrôlés ou appliqués et leurs lignes suivent le renommage de la reprise ou de\n")
+                    .append("-- son entité (defar_reprise, defar_reprise_ligne), pour que la reprise suivante reconnaisse ses propres écritures\n")
+                    .append("-- (unchanged, existe, modifie-depuis) ; l'historique des actes, en ajout seul, garde le nom d'alors.\n");
+            correspondance.appliques().stream().filter(r -> r.startsWith("reprise ")).forEach(r -> sql.append("--   ").append(r).append('\n'));
+            sql.append(SchemaSql.script(lots));
+        }
         if (!reconstitution.isEmpty()) {
             sql.append("\n-- Historique des actes (tables du système, version 6) : circuits déjà clos reconstitués, une fois (voir « À SAVOIR »).\n")
                     .append(SchemaSql.script(reconstitution));
@@ -173,7 +184,8 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             remarque.sql().forEach(ligne -> sql.append("-- ").append(ligne).append(";\n"));
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
-                renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty() ? List.of()
+                renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty()
+                        && correspondance.reprises().isEmpty() ? List.of()
                         : correspondance.appliques(), aSavoir);
     }
 
@@ -189,6 +201,27 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         List<String> instructions = new ArrayList<>();
         correspondance.documents().forEach((avant, apres) -> instructions.add("UPDATE " + citer(Nommage.TABLE_FICHIERS) + " SET \"produit_document\" = "
                 + SchemaSql.litteral(apres) + " WHERE \"produit_document\" = " + SchemaSql.litteral(avant)));
+        return instructions;
+    }
+
+    /**
+     * Lots de reprise ({@code defar_reprise}, {@code defar_reprise_ligne}, tables du système version 9) d'une reprise
+     * renommée (« module:ancien » devient « module:nouveau ») ou d'une entité renommée (colonne {@code entite}, lignes de
+     * composition comprises). La reprise suivante compare la dernière écriture d'un enregistrement à sa propre référence
+     * (décision 11) : sans ce suivi, ce qu'elle a écrit passerait pour une écriture d'ailleurs. Avant la version 9, les
+     * tables n'existent pas encore.
+     */
+    static List<String> reprisesRenommees(int systemeAncien, Correspondance c) {
+        if (systemeAncien < 9) {
+            return List.of();
+        }
+        List<String> instructions = new ArrayList<>();
+        for (String table : List.of(Nommage.TABLE_REPRISES, Nommage.TABLE_LIGNES_DE_REPRISE)) {
+            c.reprises().forEach((avant, apres) -> instructions.add("UPDATE " + citer(table) + " SET \"reprise\" = " + SchemaSql.litteral(apres)
+                    + " WHERE \"reprise\" = " + SchemaSql.litteral(avant)));
+            c.entites().forEach((avant, apres) -> instructions.add("UPDATE " + citer(table) + " SET \"entite\" = " + SchemaSql.litteral(apres)
+                    + " WHERE \"entite\" = " + SchemaSql.litteral(avant)));
+        }
         return instructions;
     }
 

@@ -34,7 +34,7 @@ import defar.socle.modele.TypeAttribut;
 public final class Ecriture {
 
     /** Valeur non reçue, ou valeur par défaut qui n'existe pas (le « undefined » du moteur de référence). */
-    private static final Object ABSENT = new Object();
+    static final Object ABSENT = new Object();
     private static final Pattern TAILLE = Pattern.compile("^(\\d+(?:\\.\\d+)?)[" + Blancs.CLASSE + "]*(B|KB|MB|GB)?$", Pattern.CASE_INSENSITIVE);
     private static final Map<String, Long> UNITES = Map.of("B", 1L, "KB", 1024L, "MB", 1024L * 1024, "GB", 1024L * 1024 * 1024);
 
@@ -272,7 +272,7 @@ public final class Ecriture {
     // ---------------------------------------------------------------- valeurs par défaut et audit
 
     /** Valeur par défaut d'un membre à la création, ou {@link #ABSENT}. */
-    private Object defaut(Entite e, Membre m, Map<String, Object> brouillon, Session session) {
+    Object defaut(Entite e, Membre m, Map<String, Object> brouillon, Session session) {
         if (m.etat()) {
             for (Map<String, Object> workflow : moteur.workflowsDe(e.ref())) {
                 if (m.nom().equals(workflow.get("stateField")) && workflow.get("initial") != null) {
@@ -307,7 +307,7 @@ public final class Ecriture {
         }
     }
 
-    private void auditer(Map<String, Object> enr, Session session, boolean creation) {
+    void auditer(Map<String, Object> enr, Session session, boolean creation) {
         String qui = session.systeme() ? Moteur.AUTEUR_SYSTEME : session.login();
         String quand = moteur.instant();
         Map<String, Object> audit = new LinkedHashMap<>();
