@@ -104,9 +104,16 @@ export const caseParametres = (l) => {
   return `<span class="studio-case-changee"><strong>${cellule(p.apres ?? 'aucun')}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(p.avant ?? 'aucun')}</span></span>`;
 };
 
+/** Reprises qu'un rôle peut lancer (docs/conception-reprise.md, étape 5), présentes si m.avecReprises. */
+export const caseReprises = (l) => {
+  const p = l.reprises;
+  if (!p?.marque) return cellule(p?.apres ?? p?.avant ?? '—');
+  return `<span class="studio-case-changee"><strong>${cellule(p.apres ?? 'aucune')}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(p.avant ?? 'aucune')}</span></span>`;
+};
+
 function matriceFonctionnalites(m) {
-  const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
-  const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''} | ${l.cases.map((c) => (c.marque
+  const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
+  const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''} | ${l.cases.map((c) => (c.marque
       ? `<span class="studio-case-changee"><strong>${c.apres ? 'Oui' : 'Non'}</strong> <wf-badge variant="${c.marque === 'accorde' ? 'success' : 'error'}">${c.marque === 'accorde' ? 'accordé' : 'retiré'}</wf-badge></span>`
       : (c.apres ? 'Oui' : '—'))).join(' | ')}`);
   return `<wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi"></wf-heading>

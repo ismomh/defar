@@ -80,6 +80,11 @@ test('fiche d\'une reprise : phrases, ordre conseillé, états, exemptions, rôl
   assert.ok(!JSON.stringify(f).includes('demandes-essai'));
   const m = ficheElement(espace, { sorte: 'module', module: 'fournitures', nom: 'fournitures' }, { index });
   assert.deepEqual(m.fichiersDImport.map((x) => x.nom), ['categories-essai.csv', 'demandes-essai-corrige.csv', 'demandes-essai.csv']);
+  // Matrice des droits du module : la colonne « Reprises » dit ce que chaque rôle peut lancer.
+  const droits = ficheElement(espace, { sorte: 'droits', module: 'fournitures' }, { index });
+  const matrice = JSON.stringify(droits);
+  assert.ok(matrice.includes('"avecReprises":true'), 'colonne Reprises');
+  assert.ok(matrice.includes('Catégories de l\'ancien registre, Demandes de l\'ancien registre'));
   // Opérations admises par la garde de la fiche.
   assert.ok(operationDansElement({ op: 'lierColonne', module: 'fournitures', reprise: 'demandes', colonne: 'X', membre: 'objet' }, REP, espace));
   assert.ok(!operationDansElement({ op: 'lierColonne', module: 'fournitures', reprise: 'categories', colonne: 'X', membre: 'code' }, REP, espace));

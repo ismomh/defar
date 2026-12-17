@@ -78,7 +78,7 @@ Types candidats à prévoir :
 - Appels de services externes : type `service` du module `integrations` (appels sortants) ; la synchronisation vers une table locale reste hors champ
 - Notifications (mails, alertes)
 - Rapports et exports (PDF, Excel)
-- Imports de données
+- Imports de données : ce n'est pas un type d'élément. La reprise de données depuis un ancien outil est un bloc du noyau (`imports.json` à la racine du module, capacité `import`, au besoin ; `docs/conception-reprise.md`, décision 1), réalisée le 17 décembre 2026 ; voir « Reprise de données ». La synchronisation avec un autre outil reste hors champ
 - Audit et historique
 - Paramètres de l'application
 - Données de référence initiales

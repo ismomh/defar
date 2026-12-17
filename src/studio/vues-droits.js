@@ -108,6 +108,11 @@ function matrice(avant, apres, module, La, Lb) {
   // un rôle du module, avant ou après, en a.
   const reglages = (x) => Object.keys(x?.settings && typeof x.settings === 'object' ? x.settings : {});
   const avecParametres = [...Object.values(ra), ...Object.values(rb)].some((x) => reglages(x).length);
+  // Reprises de données (docs/conception-reprise.md, étape 5) : la colonne « Reprises » dit celles que chaque rôle peut
+  // lancer (rubrique imports de roles.json), seulement quand un rôle du module, avant ou après, en a.
+  const reprisesDe = (x) => (Array.isArray(x?.imports) ? x.imports : []);
+  const avecReprises = [...Object.values(ra), ...Object.values(rb)].some((x) => reprisesDe(x).length);
+  const libelleReprise = (esp, n) => esp.fichiers.get(`modules/${module}/imports.json`)?.imports?.[n]?.label ?? n;
   const [lireA, lireB] = avecPortee ? [lecteurAvecCatalogue(avant), lecteurAvecCatalogue(apres)] : [];
   // Libellés des structures du jeu d'essai : « réservé à « Site Nord » » plutôt que la clé (la clé reste en info-bulle).
   const [structA, structB] = avecPortee ? [libellesDesStructures(avant), libellesDesStructures(apres)] : [];
@@ -133,9 +138,13 @@ function matrice(avant, apres, module, La, Lb) {
       const texte = (x, Lx) => (x ? reglages(x).map((p) => Lx.parametre(module, p)).join(', ') || null : null);
       ligne.parametres = { avant: texte(a, La), apres: texte(b, Lb), marque: a === undefined || b === undefined || egal(reglages(a).sort(), reglages(b).sort()) ? null : 'modification' };
     }
+    if (avecReprises) {
+      const texte = (x, esp) => (x ? reprisesDe(x).map((n) => libelleReprise(esp, n)).join(', ') || null : null);
+      ligne.reprises = { avant: texte(a, avant), apres: texte(b, apres), marque: a === undefined || b === undefined || egal([...reprisesDe(a)].sort(), [...reprisesDe(b)].sort()) ? null : 'modification' };
+    }
     return ligne;
   });
-  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}) };
+  return { colonnes, lignes, ...(avecPortee ? { avecPortee } : {}), ...(avecParametres ? { avecParametres } : {}), ...(avecReprises ? { avecReprises } : {}) };
 }
 
 /** Lignes rôle × entité, avant et après, pour une entité dont les droits changent. */
@@ -198,7 +207,7 @@ export function vuesDroits(avant, apres, { tout = false, filtre = null } = {}) {
       .filter((e) => tout || union(Object.keys(rb), Object.keys(ra)).some((r) => !egal(brutDe(ra[r]?.entities?.[e]), brutDe(rb[r]?.entities?.[e]))))
       .map((e) => droitsEntite(avant, apres, module, e, La, Lb));
     const m = matrice(avant, apres, module, La, Lb);
-    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque || l.parametres?.marque);
+    const matriceChange = m.colonnes.some((c) => c.marque) || m.lignes.some((l) => l.marque || l.cases.some((c) => c.marque) || l.portee?.marque || l.reserve?.marque || l.parametres?.marque || l.reprises?.marque);
     if (!tout && !matriceChange && !entites.length) continue;
     resultats.push({
       module,
