@@ -16,6 +16,7 @@ const TITRES = {
   internal: 'Erreur inattendue',
   'too-large': 'Fichier trop volumineux',
   'import-closed': 'Reprise de données fermée',
+  'import-busy': 'Reprise de données déjà en cours',
   'import-not-yours': "Lot contrôlé par une autre personne",
   'import-applied': 'Lot déjà appliqué',
   'import-file-changed': 'Fichier différent du contrôle',

@@ -132,7 +132,12 @@ function descripteur(modele, m) {
 // ---------------------------------------------------------------- droits et fenêtre
 
 /** Fenêtre de la reprise : à l'essai, ouverte sauf importClosed (section 9) ; aucune fin dans la référence. */
-export const fenetre = (moteur) => ({ open: !moteur.repriseFermee, until: null });
+/**
+ * Fenêtre de la reprise (section 9) : { open, until, reason }. À l'essai, ouverte sauf importClosed ; la référence ne
+ * connaît ni fin ni motif (until et reason null). En production, until et reason sont l'instant et le motif fixés par
+ * l'exploitant (DEFAR_REPRISE_DE_DONNEES_JUSQUA, DEFAR_REPRISE_DE_DONNEES_MOTIF).
+ */
+export const fenetre = (moteur) => ({ open: !moteur.repriseFermee, until: null, reason: null });
 
 /** Contrôle 2 de la section 7, première partie : un rôle de la session cite la reprise. */
 function exigerRubrique(moteur, session, reprise) {
@@ -356,6 +361,7 @@ function juger(moteur, session, reprise, octets, lot) {
 
   const traiterExistant = (ligne, avant, recues) => {
     ligne.record = avant.id;
+    ligne.existant = true;
     ligne.version = avant._version;
     // Valeurs effectives, celles qu'écrirait une création : une cellule vide vaut la valeur par défaut (session du
     // système) ; une référence séquentielle vide garde le numéro attribué.
@@ -487,7 +493,9 @@ function juger(moteur, session, reprise, octets, lot) {
     return {
       line: l.line,
       outcome: issue,
-      ...(issue !== 'rejected' && l.record ? { record: l.record } : {}),
+      // record : l'enregistrement de la ligne, pour y renvoyer depuis le compte rendu ; une ligne refusée ne le porte
+      // que s'il existait déjà (une création refusée n'a rien écrit).
+      ...(l.record && (issue !== 'rejected' || l.existant) ? { record: l.record } : {}),
       ...(l.closedCorrection ? { closedCorrection: true } : {}),
       ...(l.errors.length ? { errors: l.errors } : {}),
       ...(l.warnings.length ? { warnings: l.warnings } : {}),
@@ -507,21 +515,60 @@ function juger(moteur, session, reprise, octets, lot) {
 
 const personne = (moteur, login) => ({ login, label: moteur.nomDe(login) });
 
-function exemptionsDe(reprise) {
+function exemptionsDe(reprise, moteur = null) {
+  const e = moteur?.modele.entities[reprise.entity];
+  const libelleDe = (nom) => e?.members[nom]?.label ?? nom;
   return [
-    ...(reprise.exempt?.notInPast ?? []).map((member) => ({ kind: 'notInPast', member })),
-    ...(reprise.exempt?.rules ?? []).map((rule) => ({ kind: 'rule', rule })),
+    ...(reprise.exempt?.notInPast ?? []).map((member) => ({ kind: 'notInPast', member, ...(moteur ? { label: `« ${libelleDe(member)} » peut être dans le passé` } : {}) })),
+    ...(reprise.exempt?.rules ?? []).map((rule) => ({ kind: 'rule', rule, ...(moteur ? { label: moteur.modele.rules[rule]?.label ?? rule } : {}) })),
   ];
+}
+
+/**
+ * Colonnes que le fichier doit porter (GET /api/imports) : texte d'en-tête, membre rempli, son libellé et son type, et
+ * la conversion déclarée (format de date, séparateurs, textes du vrai et du faux, table des valeurs). Toutes sont
+ * obligatoires dans le fichier (colonne-absente) ; required dit si la cellule peut rester vide.
+ */
+function colonnesAttendues(moteur, reprise) {
+  const e = moteur.modele.entities[reprise.entity];
+  return Object.entries(reprise.columns).map(([header, c]) => {
+    const m = e.members[c.member];
+    const { member, ...conversion } = c;
+    return {
+      header,
+      member,
+      label: m?.label ?? member,
+      type: m?.kind === 'relation' ? 'relation' : m?.type,
+      required: Boolean(m?.required) && m?.default === undefined && m?.sequence === undefined,
+      ...conversion,
+    };
+  });
+}
+
+/** Comptes par colonne d'un lot : en-tête → { errors, warnings } (lignes qui en portent au moins un sur la colonne). */
+function comptesParColonne(lignes) {
+  const comptes = {};
+  for (const l of lignes) {
+    for (const [nature, liste] of [['errors', l.errors ?? []], ['warnings', l.warnings ?? []]]) {
+      for (const colonne of new Set(liste.map((x) => x.column).filter(Boolean))) {
+        comptes[colonne] ??= { errors: 0, warnings: 0 };
+        comptes[colonne][nature] += 1;
+      }
+    }
+  }
+  return comptes;
 }
 
 /** Forme servie d'un lot ; avec items, les lignes du compte rendu filtrées par issue et paginées. */
 function servirLot(moteur, lot, requete = null) {
   const { _seq, lignes, planLignes, ...reste } = lot;
-  const sortie = { ...reste, by: personne(moteur, lot.by) };
+  const sortie = { ...reste, by: personne(moteur, lot.by), columns: comptesParColonne(lignes) };
   if (!requete) return sortie;
   const issue = requete.outcome ?? 'rejected';
   if (issue !== 'all' && !ISSUES.includes(issue)) mauvaiseRequete(`outcome : ${[...ISSUES, 'all'].join(', ')}`);
-  const choisies = lignes.filter((l) => issue === 'all' || l.outcome === issue || (issue === 'rejected' && l.warnings));
+  const colonne = typeof requete.column === 'string' && requete.column !== '' ? requete.column : null;
+  const surLaColonne = (l) => !colonne || [...(l.errors ?? []), ...(l.warnings ?? [])].some((x) => x.column === colonne);
+  const choisies = lignes.filter((l) => (issue === 'all' || l.outcome === issue || (issue === 'rejected' && l.warnings)) && surLaColonne(l));
   const size = Math.min(Math.max(entierLu(requete.size) || 200, 1), 1000);
   const page = Math.max(entierLu(requete.page) || 1, 1);
   return { ...sortie, items: choisies.slice((page - 1) * size, page * size), page, size, total: choisies.length };
@@ -566,6 +613,8 @@ export function lister(moteur, session) {
         ...(r.description ? { description: r.description } : {}),
         entity: r.entity,
         source: r.source,
+        columns: colonnesAttendues(moteur, r),
+        exemptions: exemptionsDe(r, moteur),
         after,
         lastApplied: dernier ? { at: dernier.appliedAt, run: dernier.id, counts: dernier.counts } : null,
       };
@@ -587,6 +636,7 @@ export function controler(moteur, session, module, nom, corps) {
     id,
     import: reprise.id,
     label: reprise.label,
+    entity: reprise.entity,
     status: 'checked',
     by: session.login,
     checkedAt: moteur.instant(),
@@ -598,7 +648,7 @@ export function controler(moteur, session, module, nom, corps) {
     plan: { sha256: sha256(jsonCanonique(resultat.plan)) },
     counts: resultat.counts,
     ignoredColumns: resultat.ignorees,
-    exemptions: exemptionsDe(reprise),
+    exemptions: exemptionsDe(reprise, moteur),
     lignes: resultat.items,
     planLignes: resultat.plan,
   };

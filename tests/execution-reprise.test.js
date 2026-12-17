@@ -321,6 +321,35 @@ describe('reprise de données (moteur de référence)', () => {
   });
 });
 
+describe('reprise de données : ce que lit la page de reprise', () => {
+  test('GET /api/imports : fenêtre avec motif, colonnes attendues et exemptions de chaque reprise', () => {
+    const env = demarrer();
+    const r = env.appel('mariama', 'GET', '/api/imports');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.corps.window, { open: true, until: null, reason: null });
+    const demandes = r.corps.items.find((x) => x.id === 'fournitures:demandes');
+    const date = demandes.columns.find((c) => c.header === 'Date du besoin');
+    assert.deepEqual(date, { header: 'Date du besoin', member: 'dateBesoin', label: 'Date du besoin', type: 'date', required: true, dateFormat: 'DD/MM/YYYY' });
+    assert.equal(demandes.columns.find((c) => c.header === 'Référence').required, false, 'une référence séquentielle vide reçoit un numéro');
+    assert.deepEqual(demandes.exemptions, [{ kind: 'notInPast', member: 'dateBesoin', label: '« Date du besoin » peut être dans le passé' }]);
+  });
+
+  test('GET …/runs/{id} : comptes par colonne, filtre ?column=, enregistrement d\'une ligne refusée qui existait', () => {
+    const env = demarrer();
+    reprendre(env, fichier(L1, L2, L3));
+    const autre = 'R-004;;Agrafeuse;04/06/2026;20/06/2026;A003;PAPIER;12;Non;Validée;';
+    const c = env.controler(fichier(L1.replace('Chaises pliantes', 'Chaises'), L2, L3, autre)).corps;
+    assert.equal(c.entity, D);
+    assert.deepEqual(c.columns, { Catégorie: { errors: 1, warnings: 0 }, 'N° registre': { errors: 1, warnings: 0 } });
+    const lu = env.appel('mariama', 'GET', `${R}/runs/${c.id}`, null, { column: 'Catégorie' }).corps;
+    assert.deepEqual(lu.items.map((i) => i.line), [5]);
+    assert.equal(lu.items[0].record, undefined, 'une création refusée n\'a pas d\'enregistrement');
+    const existant = env.appel('mariama', 'GET', `${R}/runs/${c.id}`, null, { outcome: 'rejected' }).corps.items.find((i) => i.line === 2);
+    assert.equal(existant.errors[0].code, 'etat-clos');
+    assert.equal(existant.record, env.parAncien('R-001').id);
+  });
+});
+
 describe('reprise de données : métadonnées et OpenAPI', () => {
   test('/api/meta/session porte imports ; OpenAPI décrit les reprises à qui en a une, _import à qui lit l\'entité', () => {
     const env = demarrer();

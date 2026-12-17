@@ -588,9 +588,20 @@ const COMPOSANTS_REPRISE = {
     properties: {
       id: { type: 'string', description: 'module:nom' }, label: { type: 'string' }, description: { type: 'string' }, entity: { type: 'string' },
       source: { type: 'object', description: 'Format (csv), encodage, séparateur, ligne d\'en-tête' },
+      columns: {
+        type: 'array',
+        description: 'Colonnes que le fichier doit porter, avec le membre rempli et la conversion déclarée',
+        items: { type: 'object', required: ['header', 'member', 'label', 'type', 'required'], properties: { header: { type: 'string' }, member: { type: 'string' }, label: { type: 'string' }, type: { type: 'string' }, required: { type: 'boolean' }, dateFormat: { type: 'string' }, decimal: { type: 'string' }, thousands: { type: 'string' }, true: { type: 'array', items: { type: 'string' } }, false: { type: 'array', items: { type: 'string' } }, values: { type: 'object', additionalProperties: { type: 'string' } }, split: { type: 'string' } } },
+      },
+      exemptions: { type: 'array', items: REF('ExemptionDeReprise') },
       after: { type: 'array', items: { type: 'string' }, description: 'Reprises à appliquer avant (indication)' },
       lastApplied: { type: ['object', 'null'], properties: { at: { type: 'string' }, run: { type: 'string' }, counts: { type: 'object' } } },
     },
+  },
+  ExemptionDeReprise: {
+    type: 'object',
+    required: ['kind'],
+    properties: { kind: { enum: ['notInPast', 'rule'] }, member: { type: 'string' }, rule: { type: 'string' }, label: { type: 'string' } },
   },
   LigneDeLot: {
     type: 'object',
@@ -605,12 +616,13 @@ const COMPOSANTS_REPRISE = {
     type: 'object',
     required: ['id', 'import', 'label', 'status', 'by', 'checkedAt', 'file', 'plan', 'counts'],
     properties: {
-      id: { type: 'string' }, import: { type: 'string' }, label: { type: 'string' }, status: { enum: ['checked', 'applied', 'rejected'] }, by: PERSONNE,
+      id: { type: 'string' }, import: { type: 'string' }, label: { type: 'string' }, entity: { type: 'string' }, status: { enum: ['checked', 'applied', 'rejected'] }, by: PERSONNE,
       checkedAt: { type: 'string' }, appliedAt: { type: ['string', 'null'] }, rejectedAt: { type: 'string' }, windowUntil: { type: ['string', 'null'] },
       file: { type: 'object', properties: { sha256: { type: 'string' }, size: { type: 'integer' }, lines: { type: 'integer' } } },
       model: { type: 'string' }, declaration: { type: 'string' }, plan: { type: 'object', properties: { sha256: { type: 'string' } } },
       counts: { type: 'object', properties: { created: { type: 'integer' }, updated: { type: 'integer' }, unchanged: { type: 'integer' }, rejected: { type: 'integer' }, warnings: { type: 'integer' } } },
-      ignoredColumns: { type: 'array', items: { type: 'string' } }, exemptions: { type: 'array', items: { type: 'object' } },
+      ignoredColumns: { type: 'array', items: { type: 'string' } }, exemptions: { type: 'array', items: REF('ExemptionDeReprise') },
+      columns: { type: 'object', description: 'Par en-tête : lignes qui portent au moins une erreur (errors) ou un avertissement (warnings) sur la colonne', additionalProperties: { type: 'object', properties: { errors: { type: 'integer' }, warnings: { type: 'integer' } } } },
       items: { type: 'array', items: REF('LigneDeLot') }, page: { type: 'integer' }, size: { type: 'integer' }, total: { type: 'integer' },
     },
   },
@@ -631,10 +643,10 @@ function cheminsReprise() {
     content: { 'multipart/form-data': { schema: { type: 'object', required: plan ? ['file', 'plan'] : ['file'], properties: { file: { type: 'string', format: 'binary' }, ...(plan ? { plan: { type: 'string', description: 'Empreinte du plan confirmé (plan.sha256 du lot contrôlé)' } } : {}) } } } },
   });
   return {
-    '/api/imports': { get: op('reprises', 'Reprises de données que l\'utilisateur peut lancer, et la fenêtre', { responses: { 200: reponse('Fenêtre et reprises', { type: 'object', required: ['window', 'items'], properties: { window: { type: 'object', properties: { open: { type: 'boolean' }, until: { type: ['string', 'null'] } } }, items: { type: 'array', items: REF('Reprise') } } }), default: PROBLEME } }) },
+    '/api/imports': { get: op('reprises', 'Reprises de données que l\'utilisateur peut lancer, et la fenêtre', { responses: { 200: reponse('Fenêtre et reprises', { type: 'object', required: ['window', 'items'], properties: { window: { type: 'object', properties: { open: { type: 'boolean' }, until: { type: ['string', 'null'] }, reason: { type: ['string', 'null'], description: 'Motif donné par l\'exploitant à l\'ouverture' } } }, items: { type: 'array', items: REF('Reprise') } } }), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/check': { parameters: chemin, post: op('controlerReprise', 'Contrôle à blanc d\'un fichier : rien n\'est écrit', { requestBody: fichier(false), responses: { 201: reponse('Lot contrôlé', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs': { parameters: chemin, get: op('lotsDeReprise', 'Journal des lots, le plus récent d\'abord', { parameters: PAGINATION, responses: { 200: reponse('Lots', page(REF('LotDeReprise'))), default: PROBLEME } }) },
-    '/api/imports/{module}/{name}/runs/{run}': { parameters: lot, get: op('lotDeReprise', 'Un lot et son compte rendu', { parameters: [...PAGINATION, { name: 'outcome', in: 'query', schema: { enum: ['rejected', 'created', 'updated', 'unchanged', 'all'] } }], responses: { 200: reponse('Lot', REF('LotDeReprise')), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs/{run}': { parameters: lot, get: op('lotDeReprise', 'Un lot et son compte rendu', { parameters: [...PAGINATION, { name: 'outcome', in: 'query', schema: { enum: ['rejected', 'created', 'updated', 'unchanged', 'all'] } }, { name: 'column', in: 'query', description: 'Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)', schema: { type: 'string' } }], responses: { 200: reponse('Lot', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs/{run}/apply': { parameters: lot, post: op('appliquerReprise', 'Application tout ou rien du lot contrôlé, sur le même fichier et le plan confirmé', { requestBody: fichier(true), responses: { 200: reponse('Lot appliqué', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs/{run}/report': { parameters: lot, get: op('compteRenduDeReprise', 'Compte rendu du lot en CSV, sans valeur du fichier', { responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }, default: PROBLEME } }) },
   };
