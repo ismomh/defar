@@ -75,7 +75,7 @@ export const etat = {
  * Vues du groupe « Modèle » (#/modele/<vue>…). « parametres » et « structures » n'ont d'entrée au menu que si le
  * modèle s'en sert ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
-export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'structures', 'regles'];
+export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles'];
 const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
 
 /**

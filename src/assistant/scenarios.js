@@ -80,7 +80,7 @@ export async function jouerScenariosEspace(espace, { fonctionnalite, scenario } 
   };
 }
 
-const estFichierScenarios = (fichier) => typeof fichier === 'string' && /(^|\/)modules\/[^/]+\/features\/[^/]+\/scenarios\.json$/.test(fichier);
+export const estFichierScenarios = (fichier) => typeof fichier === 'string' && /(^|\/)modules\/[^/]+\/features\/[^/]+\/scenarios\.json$/.test(fichier);
 
 /**
  * Contenu d'un fichier tel que l'IA peut le lire : sans les scénarios tenus à l'écart. Ni leur nom, ni

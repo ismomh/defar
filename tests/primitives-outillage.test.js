@@ -530,7 +530,9 @@ describe('assistant : opérations des types et documentation de référence', ()
       assert.ok(noms.includes(n), n);
     }
     const planifier = schemaOperations(table).oneOf.find((s) => s.properties.op.const === 'job.planifier');
-    assert.deepEqual(planifier.required, ['op', 'module', 'element', 'fonctionnalite', 'label', 'periodicite', 'evenement', 'pourquoi']);
+    assert.deepEqual(planifier.required, ['op', 'module', 'element', 'fonctionnalite', 'label', 'periodicite', 'evenement']);
+    // pourquoi est exigé une fois, par le schéma englobant (docs/assistant.md, « Reprises de données »).
+    assert.deepEqual(schemaOperations(table).required, ['op', 'pourquoi']);
     assert.match(planifier.description, /module du catalogue « planification »/);
   });
 

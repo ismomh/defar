@@ -559,6 +559,8 @@ function elementCree(op, v, element = null) {
   if (o.op === 'ajouterRoleApplication') return { sorte: 'roleApplicatif', nom: o.role };
   if (o.op === 'ajouterParametre') return { sorte: 'parametre', module: o.module, nom: o.parametre };
   if (o.op === 'ajouterDocument') return { sorte: 'document', module: o.module, nom: o.document };
+  if (o.op === 'ajouterReprise') return { sorte: 'reprise', module: o.module, nom: o.reprise };
+  if (o.op === 'renommer' && o.genre === 'reprise') return { sorte: 'reprise', module: o.module, nom: o.nouveau };
   if (o.op === 'ajouterRegle') return { sorte: 'regle', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.regle };
   if (o.op === 'ajouterFonctionnalite') return { sorte: 'fonctionnalite', module: o.module, nom: o.fonctionnalite };
   if (o.op === 'ajouterAttribut' || o.op === 'ajouterRelation') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.attribut ?? o.relation };

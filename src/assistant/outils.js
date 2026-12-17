@@ -57,7 +57,7 @@ const PARAMETRES = {
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
-  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences, import) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
@@ -291,7 +291,17 @@ export function schemaOperations(table = null) {
     if (defs.length === 1) deType.push(schemaOperationDeType(defs[0], nom));
     else deType.push(schemaNomPartage(nom, defs), ...defs.map((d) => schemaOperationDeType(d, d.qualifie)));
   }
-  return { oneOf: [...SCHEMA_OPERATION.oneOf, ...deType] };
+  // Pourquoi et hypothese, communs à toutes les opérations, sont portés une seule fois par le schéma englobant, et non
+  // par chacune des variantes (près de 11 Ko de moins dans le contexte de l'assistant ; cible « assistant.contexte » du
+  // banc du studio à l'échelle). La validation d'une opération garde son schéma complet (SCHEMA_OPERATION).
+  return { type: 'object', properties: { op: { type: 'string' }, ...COMMUN }, required: ['op', 'pourquoi'], oneOf: [...SCHEMA_OPERATION.oneOf, ...deType].map(alleger) };
+}
+
+/** Variante d'une opération sans ce que porte le schéma englobant (type, pourquoi, hypothese). */
+function alleger(s) {
+  const { type, properties = {}, required = [], anyOf, ...reste } = s;
+  const proprietes = Object.fromEntries(Object.entries(properties).filter(([k]) => !Object.hasOwn(COMMUN, k)));
+  return { ...reste, properties: proprietes, required: required.filter((k) => k !== 'pourquoi'), ...(anyOf ? { anyOf: anyOf.map(alleger) } : {}) };
 }
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
@@ -378,6 +388,7 @@ export function cibleDe(op, espace = null) {
     else if (op.genre === 'role') c.role = op.ancien;
     else if (op.genre === 'parametre') c.fichier = 'settings.json';
     else if (op.genre === 'document') c.fichier = 'documents.json';
+    else if (op.genre === 'reprise') c.fichier = 'imports.json';
     else c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
@@ -842,6 +853,8 @@ export function operationDansElement(op, element, espace = null) {
     case 'regle': return c.regle === element.nom;
     // Fiche d'un document : les opérations qui le désignent, et le dépôt d'un gabarit du module (remplacement).
     case 'document': return op.document === element.nom || op.op === 'deposerGabarit' || (op.op === 'renommer' && op.genre === 'document' && op.ancien === element.nom);
+    // Fiche d'une reprise : les opérations qui la désignent, et le dépôt d'un fichier d'import d'essai du module.
+    case 'reprise': return op.reprise === element.nom || op.op === 'deposerFichierDImport' || (op.op === 'renommer' && op.genre === 'reprise' && op.ancien === element.nom);
     default: return false;
   }
 }

@@ -18,11 +18,12 @@ import { adresseDe } from './adresses.js';
 import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
 import { ficheDuDocument } from './fiche-document.js';
+import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication']);
@@ -68,6 +69,7 @@ function libelleSource(espace, L, s) {
     case 'scenario': return lire(`modules/${s.module}/features/${s.fonctionnalite}/scenarios.json`)?.scenarios?.find((x) => x?.id === s.nom)?.label ?? s.nom;
     case 'jeuEssai': return 'Jeu d\'essai';
     case 'document': return lire(`modules/${s.module}/documents.json`)?.documents?.[s.nom]?.label ?? s.nom;
+    case 'reprise': return lire(`modules/${s.module}/imports.json`)?.imports?.[s.nom]?.label ?? s.nom;
     case 'approbation': return 'Approbation du rendu (signoffs.json)';
     case 'application': return 'Application';
     default: return s.nom ?? s.sorte;
@@ -77,7 +79,7 @@ function libelleSource(espace, L, s) {
 /** Lignes de « Utilisé par », dans l'ordre des sortes, avec libellé et adresse. */
 function lignesUtilisePar(espace, index, element, options) {
   const L = libelles(lecteurEspace(espace));
-  const ORDRE = ['ecran', 'cycle', 'regle', 'role', 'roleApplicatif', 'entite', 'automatisme', 'abonnement', 'evenement', 'notification', 'parametre', 'document', 'fonctionnalite', 'module', 'application', 'exigence', 'hypothese', 'scenario', 'approbation', 'donnees', 'jeuEssai', 'provenance'];
+  const ORDRE = ['ecran', 'cycle', 'regle', 'role', 'roleApplicatif', 'entite', 'automatisme', 'abonnement', 'evenement', 'notification', 'parametre', 'document', 'reprise', 'fonctionnalite', 'module', 'application', 'exigence', 'hypothese', 'scenario', 'approbation', 'donnees', 'jeuEssai', 'provenance'];
   const rang = (s) => { const i = ORDRE.indexOf(s); return i < 0 ? ORDRE.length : i; };
   return index.pour(element, options)
     .map(({ source, causes, via, transitions }) => ({ ...source, label: libelleSource(espace, L, source), causes, ...(via ? { via: via.map((v) => ({ ...v, label: L.regle(v.module, v.nom) })) } : {}), ...(transitions ? { transitions } : {}) }))
@@ -222,6 +224,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Gabarits déposés dans le module (docs/conception-documents.md, étape 7) : la vue « Documents » en crée un
         // document ; la clé n'est là que s'il y en a.
         ...gabaritsDuModule(espace, module),
+        // Fichiers d'import d'essai déposés dans le module (docs/conception-reprise.md, étape 5) : leurs seuls noms ;
+        // un fichier tenu à l'écart n'y paraît pas (la fiche est lue aussi par l'assistant).
+        ...fichiersDImportDuModule(espace, module),
         utilisePar: utilisePar(),
       };
     }
@@ -438,6 +443,12 @@ function calculerFiche(espace, element, { index, modele = null }) {
       const label = typeof contenu.label === 'string' ? contenu.label : nom;
       return { ...entete(label), ...ficheDuDocument(espace, module, nom, contenu), utilisePar: utilisePar() };
     }
+    case 'reprise': {
+      // Fiche d'une reprise (docs/conception-reprise.md, étape 5, maquette UX-R2) : déclaration en phrases et choix
+      // de ses surfaces ; les fichiers d'essai et le compte rendu sont servis à part (GET /api/reprises/essai).
+      const label = typeof contenu.label === 'string' ? contenu.label : nom;
+      return { ...entete(label), ...ficheDeLaReprise(espace, module, nom, contenu), utilisePar: utilisePar() };
+    }
     case 'enumeration': {
       const longue = contenu && typeof contenu === 'object' && !Array.isArray(contenu);
       const valeurs = valeursDeLaListe(contenu);
@@ -462,6 +473,14 @@ function gabaritsDuModule(espace, module) {
   const gabarits = [...(espace.ressources ?? new Map()).keys()].filter((c) => c.startsWith(prefixe)).sort()
     .map((chemin) => { const nom = chemin.slice(`modules/${module}/`.length); return { nom, chemin, cite: cites.has(nom) }; });
   return gabarits.length ? { gabarits } : {};
+}
+
+/** Fichiers d'import d'essai d'un module, hors fichiers tenus à l'écart : { fichiersDImport: [{ nom, cite }] }, ou rien. */
+function fichiersDImportDuModule(espace, module) {
+  const cites = new Set(Object.keys(espace.fichiers.get(`modules/${module}/imports.json`)?.imports ?? {})
+    .flatMap((n) => fichiersDEssai(espace, module, n).filter((f) => f.cite).map((f) => f.nom)));
+  const visibles = fichiersDEssai(espace, module, null).filter((f) => !f.tenu).map(({ nom }) => ({ nom, cite: cites.has(nom) }));
+  return visibles.length ? { fichiersDImport: visibles } : {};
 }
 
 /** Automatismes d'un module en une phrase chacun, et ses réactions aux événements (vide : rien). */
