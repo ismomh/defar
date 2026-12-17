@@ -20,6 +20,7 @@ import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
+import { decrireReprise } from './bon-reprise.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
@@ -345,6 +346,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       bon.reserves.push(...documents.reserves);
       bon.horsChamp.push(...documents.horsChamp);
     }
+    // Reprise de données (docs/conception-reprise.md, section 12) : section, réserves, lignes fixes, hors du champ.
+    const reprise = decrireReprise({ modele, essai });
+    if (reprise.section) bon.reprise = reprise.section;
+    bon.reserves.push(...reprise.reserves);
+    bon.horsChamp.push(...reprise.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }
