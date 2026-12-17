@@ -17,7 +17,7 @@ import { decrireLieu, lecteurEspace, pluriel } from '../lieux.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 
 /** Opérations réservées à l'analyste : ressources et approbation des documents. */
-const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'retirerRessource', 'approuverDocument']);
+const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'deposerFichierDImport', 'retirerRessource', 'approuverDocument']);
 
 const court = (id) => (typeof id === 'string' ? id.split(':').pop() : id);
 const designe = (voulu, id) => voulu === id || voulu === court(id);
@@ -328,7 +328,7 @@ export function verifierPourAssistant(entree, espace = null) {
     if (OPERATIONS_DE_L_ANALYSTE.has(operation?.op)) {
       throw new ErreurEdition(operation.op === 'approuverDocument'
         ? 'seul l\'analyste approuve le rendu d\'un document (fiche du document, « Approuver ce rendu ») : l\'assistant peut seulement le lui proposer'
-        : 'seul l\'analyste dépose ou retire une ressource (gabarit, logo, police, fichier d\'essai), depuis le studio ou la commande deposer : l\'assistant peut citer une ressource déjà déposée', { operation, indice, code: 'reserve-a-l-analyste' });
+        : 'seul l\'analyste dépose ou retire une ressource (gabarit, logo, police, fichier d\'essai, fichier d\'import d\'essai), depuis le studio ou la commande deposer : l\'assistant peut citer une ressource déjà déposée', { operation, indice, code: 'reserve-a-l-analyste' });
     }
     if (['confirmerHypothese', 'rejeterHypothese'].includes(operation?.op)) {
       throw new ErreurEdition('seul l\'analyste confirme ou rejette une hypothèse (page « Besoin » du studio) : l\'assistant peut seulement la lui signaler', { operation, indice });

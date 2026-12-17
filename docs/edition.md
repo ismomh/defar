@@ -283,7 +283,7 @@ ref('/entities/*/relations/*/inverse', 'membre', { entite: '^target' })
 | `fonctionnalite` | Nom d'une fonctionnalité du module (`features` d'un rôle dans `roles.json`). **Index seulement** |
 | `etape` | `<circuit>.<nom>` d'une étape nommée, rattachée à l'entité de référence (source `step` d'un champ de document). **Index seulement** : les étapes, comme les circuits, ne se renomment pas encore |
 | `document`, `cle-document` | Document du module, ou `module:nom` (clé de `documents.json`, rubrique `documents` d'un rôle, action `produce` d'un workflow, constat `document` d'un scénario, clé de `signoffs.json`) ; renommé par `renommer` (sorte `document`, étape 7 du chantier des documents) |
-| `reprise`, `cle-reprise` | Reprise de données du module, ou `module:nom` (clé de `imports.json`, rubrique `imports` d'un rôle, étape `import` d'un scénario) ; suivie par le renommage des références, l'opération `renommer` de sorte `reprise` venant à l'étape 5 du chantier de la reprise ([`conception-reprise.md`](conception-reprise.md), section 13). Dans `imports.json`, `entity` est de genre `entite`, `match`, `columns/*/member`, les clés de `constants` et de `states`, `openCircuits.author` et `exempt.notInPast` de genre `membre` de l'entité visée, `exempt.rules` de genre `regle` ; les en-têtes de colonnes et les codes de `values` sont des données de l'ancien outil, jamais renommées |
+| `reprise`, `cle-reprise` | Reprise de données du module, ou `module:nom` (clé de `imports.json`, rubrique `imports` d'un rôle, étape `import` d'un scénario) ; suivie par le renommage des références, et par l'opération `renommer` de sorte `reprise` (étape 5 du chantier de la reprise, « Reprises de données » ci-dessous) ([`conception-reprise.md`](conception-reprise.md), section 13). Dans `imports.json`, `entity` est de genre `entite`, `match`, `columns/*/member`, les clés de `constants` et de `states`, `openCircuits.author` et `exempt.notInPast` de genre `membre` de l'entité visée, `exempt.rules` de genre `regle` ; les en-têtes de colonnes et les codes de `values` sont des données de l'ancien outil, jamais renommées |
 | `membre-qualifie` | `Entité.membre` du module du fichier (`specimens` d'un document) : suit le renommage de l'entité et du membre |
 
 - **Entité de référence** (option `entite`) : `{x}` (segment mémorisé), `@/pointeur/{x}` (valeur ailleurs dans le document), `^cle` (clé sœur du nœud trouvé) ou `~composant` (écrans : entité du composant qui porte l'attribut, c'est-à-dire son `entity`, la cible de sa `relation`, sinon l'entité de l'écran).
@@ -414,6 +414,40 @@ appliquerOperations(espace, [
   - « Modification de l'attribut « Numéro de sortie » de « Demande de sortie » : format de la référence séquentielle : « DS-{year}-{n:4} » → « DS-{year}{month}-{n:3} » (les numéros déjà attribués restent tels quels). » ;
   - « La transition « Soumettre » déclenche désormais l'attribution d'un numéro à « Numéro de sortie » (s'il est vide). », « … ne déclenche plus … ».
 - **Vérification** (`tests/edition-numerotation.test.js`, 10 tests) : chaque opération, son résumé et ses refus, l'aller-retour qui rend les fichiers d'origine, la garde d'activation et le lien à `activerCapacite`.
+
+## Reprises de données
+
+Dix-sept opérations typées de l'étape 5 du chantier de la reprise ([`conception-reprise.md`](conception-reprise.md), section 13 ; forme source : [`metamodele.md`](metamodele.md), « Reprise de données »). La liste de la conception en comptait dix-neuf : `lierLignesDeComposition` et `delierLignesDeComposition` attendent les compositions, différées avec le xlsx (section 0.8).
+
+```js
+appliquerOperations(espace, [
+  { op: 'ajouterReprise', module: 'fournitures', reprise: 'demandes', label: 'Demandes de l\'ancien registre', entite: 'Demande', source: { encoding: 'utf-8', separator: ';' } },
+  { op: 'lierColonne', module: 'fournitures', reprise: 'demandes', colonne: 'Date de la demande', membre: 'dateOrigine', formats: { dateFormat: 'DD/MM/YYYY' } },
+  { op: 'definirCorrespondanceDeValeurs', module: 'fournitures', reprise: 'demandes', colonne: 'Statut', valeurs: { 'En attente': 'SOUMISE' } },
+  { op: 'autoriserReprise', module: 'fournitures', role: 'repreneur', reprise: 'demandes' },
+]);
+```
+
+| Opération | Paramètres | Refus propres |
+|---|---|---|
+| `ajouterReprise` | `module`, `reprise` (minuscules, tirets), `label`, `description`, `entite` (du module, ou `dependance:Entite`), `source` (`encoding`, `separator`, `headerRow` ; `format` vaut `csv`) | `reprise-existante` ; `format-non-pris-en-charge` (autre format que CSV) |
+| `modifierReprise` | `module`, `reprise`, `changements` : `label`, `description`, `source` (fusionnée), `match`, `onExisting`, `unscoped`, `correctClosed` (`{ reason }`) ; `null` retire | `propriete-reservee` (`entity`, `columns`, `constants`, `states`, `openCircuits`, `exempt`, chacun nommant son opération) ; `membre-inconnu` (`match`) |
+| `supprimerReprise` | `module`, `reprise` | Les autorisations des rôles du module partent avec elle (`autorisationsRetirees` au journal) ; les scénarios et le besoin qui la citent sortent en anomalies |
+| `lierColonne` | `module`, `reprise`, `colonne` (en-tête exact), `membre`, `formats` (`dateFormat`, `decimal`, `thousands`, `true`, `false`, `split`) | `membre-inconnu` ; `parametres-invalides` (en-tête avec un blanc au bord, format inconnu, `values` qui passe par l'opération suivante). La table des valeurs reste si la colonne remplit toujours le même membre |
+| `delierColonne` | `module`, `reprise`, `colonne` | `colonne-non-liee` |
+| `definirCorrespondanceDeValeurs` | `module`, `reprise`, `colonne`, `valeurs` (texte → code ; `null` ou `{}` retire) | `colonne-non-liee` |
+| `fixerValeur`, `retirerValeurFixe` | `module`, `reprise`, `membre`, `valeur` | `membre-deja-rempli` (une colonne le remplit), `valeur-fixe-inconnue` |
+| `admettreEtat`, `retirerEtat` | `module`, `reprise`, `membre`, `etat` | `etat-deja-admis`, `etat-non-admis` |
+| `ouvrirCircuitsALaReprise`, `nePasOuvrirCircuitsALaReprise` | `module`, `reprise`, `auteur` (relation vers l'utilisateur) | `circuits-non-ouverts` |
+| `exempterDeControle`, `leverExemption` | `module`, `reprise`, `membre` (notInPast) ou `regle` | `exemption-hors-module` (entité d'une dépendance), `membre-non-repris`, `deja-exempte`, `exemption-inconnue` |
+| `autoriserReprise`, `retirerAutorisationDeReprise` | `module`, `role`, `reprise` | `role-inconnu`, `deja-autorise`, `autorisation-inconnue` |
+| `deposerFichierDImport` | `module`, `depot`, `nom` (sous `imports/`) | Réservée à l'analyste (`reserve-a-l-analyste` pour l'assistant) ; le retrait passe par `retirerRessource` |
+
+- **Activation.** Toute opération qui écrit une reprise, une colonne, une valeur, un état, une exemption ou une autorisation demande la capacité `import` (refus `capacite-non-activee`, qui nomme `activerCapacite` à placer d'abord dans la même proposition) ; les retraits passent sans elle.
+- **Ce que l'opération ne juge pas seule** (membre d'une entité d'une dépendance, identité unique, droits de la rubrique, ordre `after`) sort en anomalies `reprise-*` du validateur.
+- **Renommage** : `renommer` de genre `reprise` met à jour la clé, la rubrique `imports` des rôles, les étapes `import` des scénarios et le besoin ; les en-têtes, la table `values` et les fichiers d'import d'essai ne se renomment pas.
+- **Comparaison** : phrases de `src/phrases-reprises.js`, les mêmes que le bon et la fiche du studio (« La colonne « Date de la demande » remplit « Date de la demande d'origine » : au format jour/mois/année (17/02/2025). », « Le rôle « Reprise des données » peut désormais lancer la reprise « … ». »).
+- **Vérification** : `tests/edition-reprises.test.js` (liste, aller-retour qui reconstruit la reprise `demandes` d'`epreuve-reprise` à l'identique, phrases, suppression, renommage, refus, activation, dépôt réservé à l'analyste).
 
 ## Comparaison et résumés
 

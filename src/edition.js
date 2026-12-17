@@ -851,6 +851,78 @@ function etapeNommable(espace, { module, fonctionnalite, circuit, position, libe
   return etapeDe(espace, { module, fonctionnalite, circuit, position, libelle });
 }
 
+
+// ---------------------------------------------------------------- reprise de données
+
+const CAPACITE_IMPORT = 'import';
+const SCHEMA_IMPORTS = 'https://fabrique.local/schemas/imports/v1.json';
+
+/** Les opérations qui écrivent une reprise, une colonne ou une autorisation demandent « import » (section 13). */
+function exigerImport(espace, quoi) {
+  if (capaciteActive(manifeste(espace), CAPACITE_IMPORT)) return;
+  const label = CAPACITES_DU_NOYAU[CAPACITE_IMPORT]?.label ?? CAPACITE_IMPORT;
+  echec(`${quoi} demande la capacité ${nommerCapacite(label, CAPACITE_IMPORT)}, qui n'est pas activée : `
+    + `activez-la d'abord, dans la même proposition (activerCapacite, capacité « ${CAPACITE_IMPORT} »)`, 'capacite-non-activee');
+}
+
+/** imports.json d'un module (créé à la demande) : [chemin, document]. */
+function reprisesDuModule(espace, module, { creer = false } = {}) {
+  const chemin = fichierModule(espace, module, 'imports.json');
+  if (!espace.fichiers.has(chemin)) {
+    if (!creer) echec(`le module « ${module} » ne déclare aucune reprise (imports.json)`, 'reprise-inconnue');
+    espace.fichiers.set(chemin, { $schema: SCHEMA_IMPORTS, imports: {} });
+  }
+  return [chemin, espace.fichiers.get(chemin)];
+}
+
+function repriseDe(espace, module, nom) {
+  const [chemin, doc] = reprisesDuModule(espace, module);
+  const r = doc.imports?.[nom];
+  if (!r) echec(`la reprise « ${nom} » n'existe pas dans le module « ${module} » (${Object.keys(doc.imports ?? {}).join(', ') || 'aucune'})`, 'reprise-inconnue');
+  return { chemin, doc, r };
+}
+
+/**
+ * Entité visée d'une reprise, si elle est du module (définition de domain.json) ; null pour l'entité d'une dépendance
+ * (le validateur contrôle alors ses membres : reprise-membre-inconnu…).
+ */
+function entiteDeLaReprise(espace, module, r) {
+  if (typeof r.entity !== 'string' || r.entity.includes(':')) return null;
+  return espace.fichiers.get(`modules/${module}/domain.json`)?.entities?.[r.entity] ?? null;
+}
+
+function exigerMembreDeLaReprise(espace, module, r, membre) {
+  if (typeof membre !== 'string' || !membre) echec('précisez le membre (attribut ou relation) de l\'entité visée', 'parametres-invalides');
+  const e = entiteDeLaReprise(espace, module, r);
+  if (e && !estMembre(e, membre)) echec(`« ${r.entity} » n'a pas d'attribut ni de relation « ${membre} »`, 'membre-inconnu');
+}
+
+/** Source d'une reprise : CSV seul (section 0.8), encodage, séparateur, ligne d'en-tête. */
+function verifierSourceDeReprise(source) {
+  verifierObjet(source, 'la source', 'parametres-invalides');
+  const inconnues = Object.keys(source).filter((k) => !['format', 'encoding', 'separator', 'headerRow'].includes(k));
+  if (inconnues.length) echec(`la source d'une reprise n'a pas de propriété ${inconnues.map((k) => `« ${k} »`).join(', ')} (format, encoding, separator, headerRow)`, 'parametres-invalides');
+  if (source.format !== undefined && source.format !== 'csv') echec('seul le format csv est pris en charge pour l\'instant : l\'opérateur enregistre l\'export de l\'ancien outil en CSV', 'format-non-pris-en-charge');
+  if (source.encoding !== undefined && !['utf-8', 'windows-1252'].includes(source.encoding)) echec('encodage attendu : utf-8 ou windows-1252', 'parametres-invalides');
+  if (source.separator !== undefined && ![';', ',', '\t'].includes(source.separator)) echec('séparateur attendu : « ; », « , » ou une tabulation', 'parametres-invalides');
+  if (source.headerRow !== undefined && !(Number.isInteger(source.headerRow) && source.headerRow >= 1 && source.headerRow <= 100)) echec('la ligne d\'en-tête est un entier de 1 à 100', 'parametres-invalides');
+  return { format: 'csv', ...source };
+}
+
+/** En-tête d'une colonne : texte non vide, sans blanc de début ni de fin (donnée de l'ancien outil). */
+function verifierEntete(colonne) {
+  if (typeof colonne !== 'string' || !colonne.trim() || colonne !== colonne.trim() || colonne.length > 200) echec(`l'en-tête de colonne « ${colonne} » est un texte non vide, sans blanc au début ni à la fin`, 'parametres-invalides');
+}
+
+const FORMATS_DE_COLONNE = ['dateFormat', 'decimal', 'thousands', 'true', 'false', 'split'];
+
+/** Retire une clé d'un objet de la reprise et l'objet devenu vide. */
+function retirerDe(r, cle, sous) {
+  if (!r[cle]) return;
+  delete r[cle][sous];
+  if (!Object.keys(r[cle]).length) delete r[cle];
+}
+
 const OPERATIONS = {
   ajouterEntite(espace, { module, entite: nom, definition }) {
     const d = domaine(espace, module);
@@ -949,6 +1021,12 @@ const OPERATIONS = {
       documentDe(espace, module, ancien);
       verifierNom(nouveau, 'document');
       if (documentsDuModule(espace, module)[1].documents[nouveau]) echec(`le document « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'reprise') {
+      // Reprise : sa clé, la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent
+      // (REFERENCES_NOYAU) ; les en-têtes, la table values et les fichiers d'import d'essai ne se renomment pas.
+      repriseDe(espace, module, ancien);
+      verifierNom(nouveau, 'reprise');
+      if (reprisesDuModule(espace, module)[1].imports[nouveau]) echec(`la reprise « ${nouveau} » existe déjà dans le module « ${module} »`);
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
@@ -2114,6 +2192,181 @@ const OPERATIONS = {
     if (i < 0) echec(`la transition « ${transition} » n'attribue pas « ${attribut} »`, 'attribution-inconnue');
     t.onComplete.splice(i, 1);
     if (!t.onComplete.length) delete t.onComplete;
+  },
+  // ---- Reprise de données (docs/conception-reprise.md, section 13) : liste fermée, CSV seul en V1 (compositions
+  // différées, section 0.8). Les codes du validateur (reprise-*) disent ce que l'opération ne peut pas juger seule :
+  // membre d'une entité d'une dépendance, identité, droits. L'en-tête d'une colonne et les textes de la table values
+  // sont des données de l'ancien outil : ils ne se renomment jamais.
+  ajouterReprise(espace, { module, reprise: nom, label, description, entite: nomEntite, source = {} }) {
+    exigerImport(espace, 'Une reprise');
+    verifierNom(nom, 'reprise');
+    if (typeof label !== 'string' || !label.trim()) echec('le libellé d\'une reprise est un texte non vide', 'parametres-invalides');
+    if (typeof nomEntite !== 'string' || !nomEntite) echec('précisez l\'entité que remplit la reprise (entite)', 'parametres-invalides');
+    if (!nomEntite.includes(':')) entite(espace, module, nomEntite);
+    const src = verifierSourceDeReprise(source);
+    const [, doc] = reprisesDuModule(espace, module, { creer: true });
+    if (doc.imports[nom]) echec(`le module « ${module} » a déjà une reprise « ${nom} »`, 'reprise-existante');
+    doc.imports[nom] = { label, ...(description ? { description } : {}), entity: nomEntite, source: src, columns: {} };
+  },
+  modifierReprise(espace, { module, reprise: nom, changements }) {
+    const { r } = repriseDe(espace, module, nom);
+    verifierChangements(changements, ['label', 'description', 'source', 'match', 'onExisting', 'unscoped', 'correctClosed'], 'd\'une reprise', {
+      entity: 'une reprise ne change pas d\'entité : supprimez-la puis ajoutez-en une autre',
+      columns: 'une colonne se lie par lierColonne et se délie par delierColonne',
+      constants: 'une valeur fixe se pose par fixerValeur et se retire par retirerValeurFixe',
+      states: 'un état s\'admet par admettreEtat et se retire par retirerEtat',
+      openCircuits: 'les circuits s\'ouvrent par ouvrirCircuitsALaReprise',
+      exempt: 'une exemption se pose par exempterDeControle et se lève par leverExemption',
+    });
+    if (changements.label === null || (changements.label !== undefined && (typeof changements.label !== 'string' || !changements.label.trim()))) echec('le libellé d\'une reprise est un texte non vide', 'parametres-invalides');
+    if (changements.source === null) echec('une reprise a toujours une source', 'parametres-invalides');
+    const c = structuredClone(changements);
+    if (c.source !== undefined) c.source = verifierSourceDeReprise({ ...r.source, ...c.source });
+    if (c.onExisting !== undefined && c.onExisting !== null && !['reject', 'update'].includes(c.onExisting)) echec('onExisting vaut « reject » (refuser) ou « update » (modifier)', 'parametres-invalides');
+    if (c.unscoped !== undefined && c.unscoped !== null && c.unscoped !== 'allow') echec('unscoped vaut « allow », ou null pour le retirer', 'parametres-invalides');
+    if (c.correctClosed !== undefined && c.correctClosed !== null && (typeof c.correctClosed?.reason !== 'string' || !c.correctClosed.reason.trim())) echec('correctClosed porte un motif non vide : { reason }', 'parametres-invalides');
+    if (c.match !== undefined && c.match !== null) {
+      if (!Array.isArray(c.match) || !c.match.length) echec('match est une liste de membres', 'parametres-invalides');
+      for (const m of c.match) exigerMembreDeLaReprise(espace, module, r, m);
+    }
+    if (c.source !== undefined) r.source = c.source;
+    delete c.source;
+    fusionner(r, c);
+  },
+  supprimerReprise(espace, { module, reprise: nom }) {
+    const { chemin, doc } = repriseDe(espace, module, nom);
+    delete doc.imports[nom];
+    if (!Object.keys(doc.imports).length) espace.fichiers.delete(chemin);
+    // Les autorisations des rôles du module n'existent que pour elle : retirées avec elle. Les scénarios et le besoin
+    // qui la citent restent, et sortent en anomalies de la proposition (« Utilisé par » les montre avant).
+    const autorisationsRetirees = [];
+    for (const [nomRole, role] of Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {})) {
+      if (!Array.isArray(role.imports) || !role.imports.includes(nom)) continue;
+      role.imports = role.imports.filter((x) => x !== nom);
+      if (!role.imports.length) delete role.imports;
+      autorisationsRetirees.push(nomRole);
+    }
+    return autorisationsRetirees.length ? { autorisationsRetirees } : undefined;
+  },
+  lierColonne(espace, { module, reprise: nom, colonne, membre, formats = {} }) {
+    exigerImport(espace, 'Une colonne de reprise');
+    const { r } = repriseDe(espace, module, nom);
+    verifierEntete(colonne);
+    exigerMembreDeLaReprise(espace, module, r, membre);
+    verifierObjet(formats, 'les formats', 'parametres-invalides');
+    const inconnues = Object.keys(formats).filter((k) => !FORMATS_DE_COLONNE.includes(k));
+    if (inconnues.length) echec(`format inconnu : ${inconnues.join(', ')} (${FORMATS_DE_COLONNE.join(', ')} ; la table des valeurs se pose par definirCorrespondanceDeValeurs)`, 'parametres-invalides');
+    const avant = r.columns?.[colonne];
+    // La table des valeurs reste si la colonne remplit toujours le même membre.
+    const values = avant?.member === membre ? avant.values : undefined;
+    const propres = Object.fromEntries(Object.entries(formats).filter(([, v]) => v !== null && v !== undefined));
+    (r.columns ??= {})[colonne] = { member: membre, ...structuredClone(propres), ...(values ? { values } : {}) };
+  },
+  delierColonne(espace, { module, reprise: nom, colonne }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!Object.hasOwn(r.columns ?? {}, colonne)) echec(`la colonne « ${colonne} » n'est pas liée dans la reprise « ${nom} »`, 'colonne-non-liee');
+    delete r.columns[colonne];
+  },
+  definirCorrespondanceDeValeurs(espace, { module, reprise: nom, colonne, valeurs }) {
+    exigerImport(espace, 'Une correspondance de valeurs');
+    const { r } = repriseDe(espace, module, nom);
+    const c = r.columns?.[colonne];
+    if (!c) echec(`la colonne « ${colonne} » n'est pas liée dans la reprise « ${nom} » : liez-la d'abord (lierColonne)`, 'colonne-non-liee');
+    if (valeurs === null || (valeurs && typeof valeurs === 'object' && !Array.isArray(valeurs) && !Object.keys(valeurs).length)) {
+      delete c.values;
+      return;
+    }
+    verifierObjet(valeurs, 'la table des valeurs', 'parametres-invalides');
+    for (const [texte, code] of Object.entries(valeurs)) {
+      if (!texte || typeof code !== 'string' || !code) echec('la table des valeurs associe un texte de l\'ancien outil à un code', 'parametres-invalides');
+    }
+    c.values = structuredClone(valeurs);
+  },
+  fixerValeur(espace, { module, reprise: nom, membre, valeur }) {
+    exigerImport(espace, 'Une valeur fixe');
+    const { r } = repriseDe(espace, module, nom);
+    exigerMembreDeLaReprise(espace, module, r, membre);
+    if (valeur === undefined || valeur === null) echec('précisez la valeur fixe (valeur) ; retirerValeurFixe la retire', 'parametres-invalides');
+    if (Object.values(r.columns ?? {}).some((c) => c.member === membre)) echec(`« ${membre} » est déjà rempli par une colonne : déliez-la d'abord`, 'membre-deja-rempli');
+    (r.constants ??= {})[membre] = structuredClone(valeur);
+  },
+  retirerValeurFixe(espace, { module, reprise: nom, membre }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!Object.hasOwn(r.constants ?? {}, membre)) echec(`« ${membre} » n'a pas de valeur fixe dans la reprise « ${nom} »`, 'valeur-fixe-inconnue');
+    retirerDe(r, 'constants', membre);
+  },
+  admettreEtat(espace, { module, reprise: nom, membre, etat }) {
+    exigerImport(espace, 'Un état admis');
+    const { r } = repriseDe(espace, module, nom);
+    exigerMembreDeLaReprise(espace, module, r, membre);
+    if (typeof etat !== 'string' || !etat) echec('précisez le code de l\'état admis (etat)', 'parametres-invalides');
+    const liste = (r.states ??= {})[membre] ??= [];
+    if (liste.includes(etat)) echec(`l'état « ${etat} » est déjà admis`, 'etat-deja-admis');
+    liste.push(etat);
+  },
+  retirerEtat(espace, { module, reprise: nom, membre, etat }) {
+    const { r } = repriseDe(espace, module, nom);
+    const liste = r.states?.[membre];
+    if (!liste?.includes(etat)) echec(`l'état « ${etat} » n'est pas admis pour « ${membre} »`, 'etat-non-admis');
+    r.states[membre] = liste.filter((x) => x !== etat);
+    if (!r.states[membre].length) retirerDe(r, 'states', membre);
+  },
+  ouvrirCircuitsALaReprise(espace, { module, reprise: nom, auteur }) {
+    exigerImport(espace, 'L\'ouverture des circuits');
+    const { r } = repriseDe(espace, module, nom);
+    exigerMembreDeLaReprise(espace, module, r, auteur);
+    r.openCircuits = { author: auteur };
+  },
+  nePasOuvrirCircuitsALaReprise(espace, { module, reprise: nom }) {
+    const { r } = repriseDe(espace, module, nom);
+    if (!r.openCircuits) echec(`la reprise « ${nom} » n'ouvre pas de circuit`, 'circuits-non-ouverts');
+    delete r.openCircuits;
+  },
+  exempterDeControle(espace, { module, reprise: nom, membre, regle }) {
+    exigerImport(espace, 'Une exemption');
+    const { r } = repriseDe(espace, module, nom);
+    if ((membre === undefined) === (regle === undefined)) echec('une exemption porte sur un membre (notInPast) ou sur une règle nommée, pas les deux', 'parametres-invalides');
+    if (membre !== undefined) {
+      if (typeof r.entity === 'string' && r.entity.includes(':')) echec('une exemption ne porte pas sur l\'entité d\'une dépendance', 'exemption-hors-module');
+      exigerMembreDeLaReprise(espace, module, r, membre);
+      const repris = Object.values(r.columns ?? {}).some((c) => c.member === membre) || Object.hasOwn(r.constants ?? {}, membre);
+      if (!repris) echec(`« ${membre} » n'est pas repris : seul un membre repris s'exempte de notInPast`, 'membre-non-repris');
+      const liste = ((r.exempt ??= {}).notInPast ??= []);
+      if (liste.includes(membre)) echec(`« ${membre} » est déjà exempté`, 'deja-exempte');
+      liste.push(membre);
+    } else {
+      if (typeof r.entity === 'string' && r.entity.includes(':')) echec('une exemption ne porte pas sur l\'entité d\'une dépendance', 'exemption-hors-module');
+      if (typeof regle !== 'string' || !regle) echec('précisez la règle nommée (regle)', 'parametres-invalides');
+      const liste = ((r.exempt ??= {}).rules ??= []);
+      if (liste.includes(regle)) echec(`la règle « ${regle} » est déjà exemptée`, 'deja-exempte');
+      liste.push(regle);
+    }
+  },
+  leverExemption(espace, { module, reprise: nom, membre, regle }) {
+    const { r } = repriseDe(espace, module, nom);
+    const [cle, valeur] = membre !== undefined ? ['notInPast', membre] : ['rules', regle];
+    const liste = r.exempt?.[cle];
+    if (!liste?.includes(valeur)) echec(`aucune exemption sur « ${valeur} » dans la reprise « ${nom} »`, 'exemption-inconnue');
+    r.exempt[cle] = liste.filter((x) => x !== valeur);
+    if (!r.exempt[cle].length) retirerDe(r, 'exempt', cle);
+  },
+  autoriserReprise(espace, { module, role, reprise: nom }) {
+    exigerImport(espace, 'Autoriser une reprise');
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    repriseDe(espace, module, nom);
+    if ((r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » lance déjà « ${nom} »`, 'deja-autorise');
+    (r.imports ??= []).push(nom);
+  },
+  retirerAutorisationDeReprise(espace, { module, role, reprise: nom }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!(r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » ne lance pas « ${nom} »`, 'autorisation-inconnue');
+    r.imports = r.imports.filter((x) => x !== nom);
+    if (!r.imports.length) delete r.imports;
+  },
+  deposerFichierDImport(espace, { module, depot, nom }) {
+    mettreEnPlace(espace, { depot, sorte: 'fichier-d-import', nom, module });
   },
   deposerGabarit(espace, { module, depot, nom }) {
     exigerDocuments(espace, 'Un gabarit');

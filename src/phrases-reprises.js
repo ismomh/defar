@@ -113,3 +113,42 @@ export function lexiqueDuModele(modele, ref) {
     },
   };
 }
+
+/**
+ * Lexique tiré des fichiers sources (studio, comparaison) : `lire(fichier)` rend un document du projet ou d'un module
+ * du catalogue (lecteurAvecCatalogue de src/phrases-cloisonnement.js) ; `module` est celui de la reprise, `entite` son
+ * entité telle qu'écrite (« Demande » ou « rh-socle:Agent »).
+ */
+export function lexiqueDesSources(lire, module, entite) {
+  const i = String(entite ?? '').indexOf(':');
+  const [m, nom] = i < 0 ? [module, entite] : [entite.slice(0, i), entite.slice(i + 1)];
+  const domaine = lire(`modules/${m}/domain.json`);
+  const e = domaine?.entities?.[nom];
+  const enumeration = (ref) => {
+    const j = String(ref ?? '').indexOf(':');
+    const [me, ne] = j < 0 ? [m, ref] : [ref.slice(0, j), ref.slice(j + 1)];
+    return lire(`modules/${me}/domain.json`)?.enums?.[ne];
+  };
+  const libelle = (x) => (x && typeof x === 'object' ? x.singular ?? x.plural : x);
+  return {
+    entite: { singulier: libelle(e?.label) ?? nom, pluriel: e?.label?.plural ?? libelle(e?.label) ?? nom },
+    membre: (n) => {
+      const a = e?.attributes?.[n];
+      if (a) return { label: a.label ?? n, type: a.type, kind: 'attribute', etat: false };
+      const r = e?.relations?.[n];
+      return r ? { label: r.label ?? n, type: null, kind: 'relation', etat: false } : null;
+    },
+    valeur: (n, code) => {
+      const a = e?.attributes?.[n];
+      if (a?.type !== 'enum') return null;
+      const v = (enumeration(a.enum)?.values ?? []).find((x) => (typeof x === 'object' ? x.code === code : x === code));
+      return v && typeof v === 'object' ? (v.label ?? code) : null;
+    },
+  };
+}
+
+/** Résumé d'une reprise en une phrase (comparaison, liste du studio). */
+export function phraseDeLaReprise(lexique, r) {
+  const colonnes = Object.keys(r.columns ?? {}).length;
+  return `remplit ${g(lexique.entite.singulier)} depuis un ${phraseDeLaSource(r.source)}, ${colonnes} ${colonnes > 1 ? 'colonnes liées' : 'colonne liée'}`;
+}
