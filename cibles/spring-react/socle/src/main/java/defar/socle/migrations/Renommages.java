@@ -27,7 +27,9 @@ import defar.socle.json.Json;
  * l'entité au moment du renommage. Un paramètre applicatif ({@code "genre": "parametre"}, module, ancien,
  * nouveau) renomme la clé de sa valeur en service ({@code defar_parametre}, {@code defar_parametre_journal}). Un
  * document ({@code "genre": "document"}, module, ancien, nouveau) renomme la marque des documents déjà figés
- * ({@code defar_fichier.produit_document}), pour que leur code de vérification les retrouve.
+ * ({@code defar_fichier.produit_document}), pour que leur code de vérification les retrouve. Une reprise de données
+ * ({@code "genre": "reprise"}, module, ancien, nouveau) renomme la référence de ses lots déjà contrôlés ou appliqués
+ * ({@code defar_reprise}, {@code defar_reprise_ligne}), pour que la reprise suivante les reconnaisse comme siens.
  * Les autres genres ({@code role}, {@code regle}) ne touchent pas la base et sont ignorés.
  *
  * @param operations renommages, dans l'ordre où ils ont été faits
@@ -43,7 +45,7 @@ public record Renommages(List<Operation> operations) {
     /**
      * Un renommage tracé.
      *
-     * @param genre  {@code entite}, {@code membre}, {@code parametre} ou {@code document}
+     * @param genre  {@code entite}, {@code membre}, {@code parametre}, {@code document} ou {@code reprise}
      * @param entite pour un membre : nom de son entité au moment du renommage ; sinon {@code null}
      * @param source d'où vient la trace (proposition, fichier), pour le dire dans la migration ; ou {@code null}
      */
@@ -64,6 +66,10 @@ public record Renommages(List<Operation> operations) {
         public boolean surDocument() {
             return "document".equals(genre);
         }
+
+        public boolean surReprise() {
+            return "reprise".equals(genre);
+        }
     }
 
     public Renommages {
@@ -82,7 +88,8 @@ public record Renommages(List<Operation> operations) {
                 throw new IllegalArgumentException(fichier + " : chaque renommage est un objet");
             }
             String genre = texte(op, "genre");
-            if (!"entite".equals(genre) && !"membre".equals(genre) && !"parametre".equals(genre) && !"document".equals(genre)) {
+            if (!"entite".equals(genre) && !"membre".equals(genre) && !"parametre".equals(genre) && !"document".equals(genre)
+                    && !"reprise".equals(genre)) {
                 continue; // rôles, règles : sans effet sur la base
             }
             String module = texte(op, "module");

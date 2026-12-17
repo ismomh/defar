@@ -102,6 +102,7 @@ Le jeu d'essai résolu (`essai.json`, produit par `npm run resoudre -- … --sor
 | `given` | données ajoutées au jeu d'essai avant la première étape : `[{ "entity", "rows" }]`, lignes comme dans un jeu de données (`_ref` compris) |
 | `covers` | éléments du module que le scénario vérifie : `rules.<nom>`, `subscriptions.<id>`, `roles.<nom>`, `screens.<id>`, `features.<nom>`, `api.<id>`, `events.<Nom>`, `settings.<nom>`, `entities.<Entité>.attributes.<attribut>` |
 | `settings` | valeurs des paramètres applicatifs au départ du scénario : `{ nom ou module:nom : valeur }`, posées à la réinitialisation (les autres gardent leur défaut ; le jeu d'essai part des défauts) |
+| `importClosed` | `true` : la fenêtre de reprise de données est fermée pendant le scénario (`importClosed` de `POST /api/essai/reinitialiser`) ; une étape `import` est refusée par `import-closed` |
 | `holdout` | scénario **tenu à l'écart** : jamais montré à qui écrit une partie à implémenter, joué ensuite pour la vérifier |
 | `steps` | étapes, dans l'ordre |
 
@@ -132,6 +133,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
 | `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
 | `setting: <paramètre>` | `value`, `version` | `GET /api/settings` (pour lire la `_version` courante, sauf si l'étape donne `version`) puis `PUT /api/settings/{module}/{nom}` `{ "value", "_version" }` | aucune |
+| `import: <reprise>` | `file`, `apply` | `POST /api/imports/{module}/{nom}/check` (multipart, champ `file`) ; avec `apply: true`, puis `POST …/runs/{id}/apply` (même fichier, `plan` rendu par le contrôle) | aucune (le lot) |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
 
@@ -160,6 +162,15 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
   { "as": "agent", "setting": "seuilValidationDrh", "value": 8, "expect": { "refused": "forbidden" } }
   ```
 
+- `import` : reprise de données (nom court, reprise du module du scénario, ou `module:nom` ; [`metamodele.md`](metamodele.md), « Reprise de données »). `file` est le nom d'un fichier d'import d'essai rangé sous `imports/` du module de la reprise ; l'exécuteur en envoie les octets, pris dans les ressources de l'essai (la même étape se joue contre une cible distante). Sans `apply`, l'étape contrôle à blanc ; avec `apply: true`, elle contrôle puis applique le lot sur le plan rendu, et le constat porte sur l'application (un contrôle qui a des lignes refusées fait refuser l'application : `import-has-rejections`). Refus usuels : `forbidden` (rubrique `imports` ou droit d'écriture absents), `import-closed` (fenêtre fermée, `importClosed: true` du scénario). Une étape `import` d'un scénario tenu à l'écart masque son fichier à l'assistant.
+
+  ```json
+  { "as": "mariama", "import": "demandes", "file": "demandes-essai.csv",
+    "expect": { "import": { "created": 3, "rejected": 1, "errors": [{ "line": 5, "column": "Catégorie", "code": "reference" }] } } },
+  { "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "apply": true,
+    "expect": { "import": { "created": 4, "rejected": 0 }, "emitted": [], "notified": [] } }
+  ```
+
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -179,6 +190,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `errors` | avec `validate` : ensemble exact des erreurs rendues, ordre indifférent ; chaque erreur attendue ne compare que ce qu'elle cite : `path`, `code`, `rule` (avec ou sans module), `step` (`null` : étape inconnue) ; `[]` : aucune erreur |
 | `rows` | avec `aggregate` : rangées attendues, **dans l'ordre**, en même nombre ; chaque rangée ne compare que les colonnes qu'elle cite (par leur clé, `sum:joursOuvres`) ; une valeur de relation s'écrit par la clé métier de la cible ou `{ "ref": nom }` et se compare par identifiant |
 | `total`, `truncated` | avec `aggregate` : nombre de groupes avant `limit`, et si la réponse est tronquée |
+| `import` | avec `import` : le lot contrôlé ou appliqué. Les comptes cités (`created`, `updated`, `unchanged`, `rejected`, `warnings`, nombre de lignes à avertissement) sont comparés ; `errors` et `lineWarnings`, s'ils sont cités, sont les listes **entières** des erreurs et des avertissements des lignes, **dans l'ordre des lignes** (puis de la ligne), chacun `{ line, code, column? }`, la colonne comparée si elle est citée ; `[]` : aucune. Les messages et les empreintes ne sont jamais comparés |
 | `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
 | `emitted` | événements émis par l'action : ensemble exact (avec répétitions), ordre indifférent ; `[]` : aucun |
 | `called` | tentatives d'appel sortant faites pendant l'étape (`/api/essai/appels`) : ensemble exact (avec répétitions), ordre indifférent ; chaque tentative attendue ne compare que ce qu'elle cite : `service` (court, qualifié par le module du scénario, ou qualifié), `operation`, `body` (par inclusion : les propriétés citées, à toute profondeur ; une liste élément par élément), `status` (`null` : pas de réponse), `timeout`, `outcome` (`succeeded`, `retrying`, `failed`) ; `[]` : aucune tentative |
@@ -190,7 +202,7 @@ Règles communes :
 - **Une tentative d'appel `failed`** faite pendant l'étape fait échouer l'étape, **sauf si l'étape porte `called`** (qui doit alors la citer, l'ensemble étant exact). Une tentative `retrying` ne fait rien échouer.
 - `notified`, `emitted` et `called` ne sont contrôlés que s'ils sont présents. Ils portent sur ce qui est apparu dans les journaux d'essai **pendant l'étape** (actions, réactions aux événements, échéances, minuteurs, tentatives d'appel). Pour une étape `emit`, l'événement simulé lui-même n'est pas compté parmi les événements émis.
 - `notified.to` est un persona : le login du destinataire est ramené au persona qui le porte. `template` est qualifié par le module du scénario, sauf les modèles intégrés `approval-requested` et `approval-reminder`.
-- `values`, `awaiting`, `history`, `document` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate`.
+- `values`, `awaiting`, `history`, `document` exigent une instance observée ; `can`, `cannot`, `hidden` exigent que la réponse soit un enregistrement visible (une transition après laquelle le persona ne voit plus l'instance rend `{ "id" }` : ces constats échouent) ; `count`, `contains`, `excludes` exigent une liste ; `rows`, `total`, `truncated` un agrégat ; `lanes` un `calendar` à `lane` ; `errors` un `validate` ; `import` une étape `import` qui n'est pas refusée.
 
 ### Comparaison des valeurs
 
@@ -246,7 +258,7 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 
 - `id` → `module:id` ; ajout de `module` et `feature` (qualifiée) ; `covers` → `module:catégorie.nom` ;
 - `given[].entity`, `create`, `list`, `emit` → qualifiés ; les instances `{ entity, key }` de `update`, `delete`, `read`, `on`, `contains`, `excludes` → entité qualifiée (un nom reste un nom) ;
-- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés ; `services` (clés) et `called[].service` → services qualifiés ; `settings` (clés) et `setting` d'une étape → paramètres qualifiés.
+- `screen` → `module:écran` ; `filter` → règle qualifiée ; dans `calendar` et `validate`, `screen` → `module:écran` ; dans `aggregate`, `screen` → `module:écran`, `entity` → qualifiée, `filter` → règle qualifiée (`component`, `group`, `measure`, `sort` restent tels quels) ; `emitted` → qualifiés ; `notified[].template` → qualifié sauf modèles intégrés ; `services` (clés) et `called[].service` → services qualifiés ; `settings` (clés) et `setting` d'une étape → paramètres qualifiés ; `import` → reprise qualifiée, et `file` → `{ resource: <empreinte>, name, mediaType }`, le fichier entrant dans les ressources de l'essai.
 
 ```json
 { "id": "reservations:agent-parti", "module": "reservations", "feature": "reservations:reserver-salle",
@@ -276,7 +288,7 @@ $ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
 20 scénario(s) : 20 réussi(s), 0 en échec
 ```
 
-En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique?, apres? })` (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue` ; `apres(scenario, { noms, appel })`, appelée à la fin d'un scénario réussi, avant la remise à zéro, rend une valeur jointe à son résultat (`apres`) : l'approbation d'un document y lit le rendu de l'enregistrement nommé, [`fabrication.md`](fabrication.md), « Documents »), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona }) → { status, corps, type? }` ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
+En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique?, apres?, ressources? })` (`ressources` : celles de `resoudreProjet`, d'où l'étape `import` tire les octets de ses fichiers ; sans elles, une étape `import` échoue) (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue` ; `apres(scenario, { noms, appel })`, appelée à la fin d'un scénario réussi, avant la remise à zéro, rend une valeur jointe à son résultat (`apres`) : l'approbation d'un document y lit le rendu de l'enregistrement nommé, [`fabrication.md`](fabrication.md), « Documents »), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona, multipart? }) → { status, corps, type? }` (avec `multipart`, `corps` vaut `{ name, contentType, content (base64), …champs }` : `transportHttp` l'envoie en `multipart/form-data`, champ `file`, `transportLocal` le passe tel quel, sous la forme que donne le serveur de la référence) ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
 
 ## Ce qu'une cible doit fournir pour passer les scénarios
 

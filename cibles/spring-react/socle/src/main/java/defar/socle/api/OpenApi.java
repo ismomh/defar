@@ -499,6 +499,120 @@ final class OpenApi {
                 })));
     }
 
+    // ---------------------------------------------------------------- reprise de données
+
+    private static Map<String, Object> personne() {
+        return o("type", "object", "required", List.of("login", "label"),
+                "properties", o("login", o("type", List.of("string", "null")), "label", o("type", "string")));
+    }
+
+    private static Map<String, Object> remarquesDeLigne() {
+        return o("type", "array", "items", o("type", "object", "required", List.of("path", "code", "message"),
+                "properties", o("column", o("type", "string"), "path", o("type", "string"), "code", o("type", "string"), "message", o("type", "string"))));
+    }
+
+    /**
+     * Schémas de la reprise de données, ajoutés seulement pour un utilisateur à qui une reprise est permise : les mêmes
+     * que ceux du moteur de référence ({@code COMPOSANTS_REPRISE} de {@code src/execution/openapi.js}).
+     */
+    private static void composantsReprise(Map<String, Object> schemas) {
+        schemas.put("Reprise", o("type", "object", "required", List.of("id", "label", "entity", "source", "after", "lastApplied"),
+                "properties", o("id", o("type", "string", "description", "module:nom"), "label", o("type", "string"), "description", o("type", "string"),
+                        "entity", o("type", "string"),
+                        "source", o("type", "object", "description", "Format (csv), encodage, séparateur, ligne d'en-tête"),
+                        "columns", o("type", "array", "description", "Colonnes que le fichier doit porter, avec le membre rempli et la conversion déclarée",
+                                "items", o("type", "object", "required", List.of("header", "member", "label", "type", "required"),
+                                        "properties", o("header", o("type", "string"), "member", o("type", "string"), "label", o("type", "string"),
+                                                "type", o("type", "string"), "required", o("type", "boolean"), "dateFormat", o("type", "string"),
+                                                "decimal", o("type", "string"), "thousands", o("type", "string"),
+                                                "true", o("type", "array", "items", o("type", "string")), "false", o("type", "array", "items", o("type", "string")),
+                                                "values", o("type", "object", "additionalProperties", o("type", "string")), "split", o("type", "string")))),
+                        "exemptions", o("type", "array", "items", ref("ExemptionDeReprise")),
+                        "after", o("type", "array", "items", o("type", "string"), "description", "Reprises à appliquer avant (indication)"),
+                        "lastApplied", o("type", List.of("object", "null"), "properties", o("at", o("type", "string"), "run", o("type", "string"),
+                                "counts", o("type", "object"))))));
+        schemas.put("ExemptionDeReprise", o("type", "object", "required", List.of("kind"),
+                "properties", o("kind", o("enum", List.of("notInPast", "rule")), "member", o("type", "string"), "rule", o("type", "string"),
+                        "label", o("type", "string"))));
+        schemas.put("LigneDeLot", o("type", "object", "required", List.of("line", "outcome"),
+                "properties", o("line", o("type", "integer"), "outcome", o("enum", List.of("created", "updated", "unchanged", "rejected")),
+                        "record", o("type", "string"), "closedCorrection", o("type", "boolean"), "errors", remarquesDeLigne(), "warnings", remarquesDeLigne())));
+        schemas.put("LotDeReprise", o("type", "object", "required", List.of("id", "import", "label", "status", "by", "checkedAt", "file", "plan", "counts"),
+                "properties", o("id", o("type", "string"), "import", o("type", "string"), "label", o("type", "string"), "entity", o("type", "string"),
+                        "status", o("enum", List.of("checked", "applied", "rejected")), "by", personne(),
+                        "checkedAt", o("type", "string"), "appliedAt", o("type", List.of("string", "null")), "rejectedAt", o("type", "string"),
+                        "windowUntil", o("type", List.of("string", "null")),
+                        "file", o("type", "object", "properties", o("sha256", o("type", "string"), "size", o("type", "integer"), "lines", o("type", "integer"))),
+                        "model", o("type", "string"), "declaration", o("type", "string"), "plan", o("type", "object", "properties", o("sha256", o("type", "string"))),
+                        "counts", o("type", "object", "properties", o("created", o("type", "integer"), "updated", o("type", "integer"), "unchanged", o("type", "integer"),
+                                "rejected", o("type", "integer"), "warnings", o("type", "integer"))),
+                        "ignoredColumns", o("type", "array", "items", o("type", "string")), "exemptions", o("type", "array", "items", ref("ExemptionDeReprise")),
+                        "columns", o("type", "object", "description",
+                                "Par en-tête : lignes qui portent au moins une erreur (errors) ou un avertissement (warnings) sur la colonne",
+                                "additionalProperties", o("type", "object", "properties", o("errors", o("type", "integer"), "warnings", o("type", "integer")))),
+                        "items", o("type", "array", "items", ref("LigneDeLot")), "page", o("type", "integer"), "size", o("type", "integer"),
+                        "total", o("type", "integer"))));
+    }
+
+    /** Marque d'un enregistrement écrit par une reprise (membre _import de la lecture d'une entité visée). */
+    private static Map<String, Object> marqueDeReprise() {
+        return o("type", "object",
+                "description", "Dernier lot de reprise qui a écrit cet enregistrement ; servi sur la fiche seulement, jamais dans les listes.",
+                "required", List.of("import", "label", "run", "outcome", "at", "by"),
+                "properties", o("import", o("type", "string"), "label", o("type", "string"), "run", o("type", "string"),
+                        "outcome", o("enum", List.of("created", "updated", "corrected")), "at", o("type", "string"), "by", personne()));
+    }
+
+    private static Map<String, Object> fichierDeReprise(boolean plan) {
+        Map<String, Object> proprietes = o("file", o("type", "string", "format", "binary"));
+        if (plan) {
+            proprietes.put("plan", o("type", "string", "description", "Empreinte du plan confirmé (plan.sha256 du lot contrôlé)"));
+        }
+        return o("required", true, "content", o("multipart/form-data", o("schema", o("type", "object",
+                "required", plan ? List.of("file", "plan") : List.of("file"), "properties", proprietes))));
+    }
+
+    /** Reprise de données (docs/contrat-api.md, « Reprise de données ») : les chemins de {@code cheminsReprise} de la référence. */
+    private static void cheminsReprises(Map<String, Object> chemins) {
+        List<Object> chemin = List.of(o("name", "module", "in", "path", "required", true, "schema", o("type", "string")),
+                o("name", "name", "in", "path", "required", true, "schema", o("type", "string")));
+        List<Object> cheminDuLot = new ArrayList<>(chemin);
+        cheminDuLot.add(o("name", "run", "in", "path", "required", true, "schema", o("type", "string")));
+        chemins.put("/api/imports", o("get", operation("reprises", "Reprises de données que l'utilisateur peut lancer, et la fenêtre", "application",
+                op -> op.put("responses", reponses(200, reponse("Fenêtre et reprises", o("type", "object", "required", List.of("window", "items"),
+                        "properties", o("window", o("type", "object", "properties", o("open", o("type", "boolean"), "until", o("type", List.of("string", "null")),
+                                "reason", o("type", List.of("string", "null"), "description", "Motif donné par l'exploitant à l'ouverture"))),
+                                "items", o("type", "array", "items", ref("Reprise"))))))))));
+        chemins.put("/api/imports/{module}/{name}/check", o("parameters", chemin,
+                "post", operation("controlerReprise", "Contrôle à blanc d'un fichier : rien n'est écrit", "application", op -> {
+                    op.put("requestBody", fichierDeReprise(false));
+                    op.put("responses", reponses(201, reponse("Lot contrôlé", ref("LotDeReprise"))));
+                })));
+        chemins.put("/api/imports/{module}/{name}/runs", o("parameters", chemin,
+                "get", operation("lotsDeReprise", "Journal des lots, le plus récent d'abord", "application", op -> {
+                    op.put("parameters", PAGINATION);
+                    op.put("responses", reponses(200, reponse("Lots", page(ref("LotDeReprise")))));
+                })));
+        List<Object> parametresDuLot = new ArrayList<>(PAGINATION);
+        parametresDuLot.add(o("name", "outcome", "in", "query", "schema", o("enum", List.of("rejected", "warnings", "created", "updated", "unchanged", "all"))));
+        parametresDuLot.add(o("name", "column", "in", "query",
+                "description", "Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)", "schema", o("type", "string")));
+        chemins.put("/api/imports/{module}/{name}/runs/{run}", o("parameters", cheminDuLot,
+                "get", operation("lotDeReprise", "Un lot et son compte rendu", "application", op -> {
+                    op.put("parameters", parametresDuLot);
+                    op.put("responses", reponses(200, reponse("Lot", ref("LotDeReprise"))));
+                })));
+        chemins.put("/api/imports/{module}/{name}/runs/{run}/apply", o("parameters", cheminDuLot,
+                "post", operation("appliquerReprise", "Application tout ou rien du lot contrôlé, sur le même fichier et le plan confirmé", "application", op -> {
+                    op.put("requestBody", fichierDeReprise(true));
+                    op.put("responses", reponses(200, reponse("Lot appliqué", ref("LotDeReprise"))));
+                })));
+        chemins.put("/api/imports/{module}/{name}/runs/{run}/report", o("parameters", cheminDuLot,
+                "get", operation("compteRenduDeReprise", "Compte rendu du lot en CSV, sans valeur du fichier", "application",
+                        op -> op.put("responses", o("200", o("description", "CSV", "content", o("text/csv", o("schema", o("type", "string")))),
+                                "default", PROBLEME)))));
+    }
+
     /** Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : lecture, modification, retour au défaut, journal. */
     private static void cheminsParametres(Map<String, Object> chemins) {
         List<Object> chemin = List.of(o("name", "module", "in", "path", "required", true, "schema", o("type", "string")),
@@ -641,7 +755,7 @@ final class OpenApi {
         s.put("Approbation", o("type", "object",
                 "properties", o(
                         "transition", chaine, "transitionLabel", chaine, "circuit", chaine, "label", chaine,
-                        "since", instant, "canDecide", o("type", "boolean"),
+                        "since", instant, "canDecide", o("type", "boolean"), "declaredAuthor", ref("Utilisateur"),
                         "steps", o("type", "array",
                                 "items", o("type", "object", "required", List.of("label", "status"),
                                         "properties", o(
@@ -773,6 +887,14 @@ final class OpenApi {
      * @param essai mode essai (authentification HTTP Basic) ou production (jeton porteur OIDC)
      */
     static Map<String, Object> document(Map<String, Object> meta, List<Map<String, Object>> apis, boolean essai) {
+        return document(meta, apis, essai, null);
+    }
+
+    /**
+     * @param reprises reprise de données, si le modèle en déclare : {@code permises} (l'utilisateur peut en lancer une) et
+     *                 {@code entites} (entités visées) ; {@code null} sinon
+     */
+    static Map<String, Object> document(Map<String, Object> meta, List<Map<String, Object>> apis, boolean essai, Map<String, Object> reprises) {
         Map<String, Object> schemas = composants();
         Map<String, Object> chemins = cheminsCommuns();
         table(meta.get("entities")).forEach((ref, entite) -> {
@@ -804,6 +926,29 @@ final class OpenApi {
         if (meta.containsKey("settings")) {
             composantsParametres(schemas);
             cheminsParametres(chemins);
+        }
+        // Reprise de données : la marque _import au schéma de lecture de chaque entité visée servie ; chemins et schémas des
+        // lots seulement pour un utilisateur à qui une reprise est permise.
+        if (reprises != null && reprises.get("entites") instanceof List<?> visees && !visees.isEmpty()) {
+            boolean marque = false;
+            for (Object ref : visees) {
+                if (schemas.get(nomDe((String) ref)) instanceof Map<?, ?> lu && lu.get("properties") instanceof Map<?, ?> proprietes) {
+                    // Pas de marque au schéma d'un enfant de composition (il n'a pas de fiche à lui).
+                    if (table(table(meta.get("entities")).get(ref)).get("compositionOf") == null) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> p = (Map<String, Object>) proprietes;
+                        p.put("_import", nullable(ref("MarqueDeReprise")));
+                    }
+                    marque = true;
+                }
+            }
+            if (marque) {
+                schemas.put("MarqueDeReprise", marqueDeReprise());
+            }
+        }
+        if (reprises != null && Boolean.TRUE.equals(reprises.get("permises"))) {
+            composantsReprise(schemas);
+            cheminsReprises(chemins);
         }
         Map<?, ?> app = table(meta.get("app"));
         Map<String, Object> info = o("title", app.get("label") != null ? app.get("label") : app.get("name"), "version", app.get("version") != null ? app.get("version") : "0.0.0");

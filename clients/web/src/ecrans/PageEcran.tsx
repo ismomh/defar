@@ -17,6 +17,7 @@ import { ContexteEcran, type ContexteDEcran, type ListeExportable } from '../ren
 import { normaliserContenu, normaliserEcran, type Noeud } from '../rendu/noeuds';
 import { PanneauDApprobation } from './Approbation';
 import { PanneauDHistorique } from './Historique';
+import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
 import { PageDErreur, sorteDe } from './Erreurs';
 import { useFormulaire, type Formulaire } from './formulaire';
@@ -219,6 +220,7 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
             description={formulaire.alertes.length > 1 ? <ul>{formulaire.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul> : undefined}
           />
         ) : null}
+        {formulaire?.enregistrement?._import ? <MentionDeReprise marque={formulaire.enregistrement._import} /> : null}
         {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
         {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
         {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}

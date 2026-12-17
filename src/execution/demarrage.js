@@ -41,7 +41,7 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
     if (horlogeReelle) moteur.libererHorloge();
   } else moteur.installer();
   const avertissements = rolesSansStructure(moteur).map(({ role, structure }) => `le rôle ${role} est réservé à la structure « ${structure} », absente des données : le rôle ne vaut pour personne`);
-  return { projet, modele, essai, moteur, api: creerApi(moteur), absentes, anomalies, avertissements };
+  return { projet, modele, essai, ressources, moteur, api: creerApi(moteur), absentes, anomalies, avertissements };
 }
 
 /**

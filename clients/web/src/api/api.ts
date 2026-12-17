@@ -2,7 +2,7 @@
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
   Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
-  Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
+  ListeDesReprises, LotDeReprise, Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -32,6 +32,12 @@ export function cheminDesDonnees(entite: Reference): string {
 export function cheminDuParametre(ref: Reference): string {
   const { module, nom } = decouperReference(ref);
   return `/settings/${segment(module)}/${segment(nom)}`;
+}
+
+/** Chemin d'une reprise de données : /imports/{module}/{nom}. */
+export function cheminDeReprise(ref: string): string {
+  const { module, nom } = decouperReference(ref);
+  return `/imports/${segment(module)}/${segment(nom)}`;
 }
 
 /** Paramètres d'une liste, tels qu'ils s'écrivent dans l'URL. */
@@ -223,6 +229,39 @@ export class Api {
   /** Contenu d'un fichier (l'authentification passe par un en-tête : une simple adresse ne suffit pas). */
   telecharger(id: string, signal?: AbortSignal): Promise<Blob> {
     return this.http.appeler('GET', `/files/${segment(id)}`, { brut: true, signal });
+  }
+
+  // ---- reprise de données (docs/contrat-api.md, « Reprise de données »)
+  reprises(signal?: AbortSignal): Promise<ListeDesReprises> {
+    return this.http.get('/imports', undefined, signal);
+  }
+
+  /** Contrôle à blanc d'un fichier : rend le lot contrôlé et la première page de ses lignes refusées. */
+  controlerUnFichier(reprise: string, fichier: Blob, nom: string): Promise<LotDeReprise> {
+    const formulaire = new FormData();
+    formulaire.append('file', fichier, nom);
+    return this.http.appeler('POST', `${cheminDeReprise(reprise)}/check`, { formulaire });
+  }
+
+  lotsDeReprise(reprise: string, parametres: { page?: number; size?: number } = {}, signal?: AbortSignal): Promise<Page<LotDeReprise>> {
+    return this.http.get(`${cheminDeReprise(reprise)}/runs`, { page: parametres.page, size: parametres.size }, signal);
+  }
+
+  lotDeReprise(reprise: string, lot: string, parametres: { outcome?: string; column?: string; page?: number; size?: number } = {}, signal?: AbortSignal): Promise<LotDeReprise> {
+    return this.http.get(`${cheminDeReprise(reprise)}/runs/${segment(lot)}`, { ...parametres }, signal);
+  }
+
+  /** Application tout ou rien : le même fichier et l'empreinte du plan confirmé. */
+  appliquerUnLot(reprise: string, lot: string, fichier: Blob, nom: string, plan: string): Promise<LotDeReprise> {
+    const formulaire = new FormData();
+    formulaire.append('plan', plan);
+    formulaire.append('file', fichier, nom);
+    return this.http.appeler('POST', `${cheminDeReprise(reprise)}/runs/${segment(lot)}/apply`, { formulaire });
+  }
+
+  /** Compte rendu CSV d'un lot, sans valeur de cellule. */
+  compteRenduDuLot(reprise: string, lot: string, signal?: AbortSignal): Promise<Blob> {
+    return this.http.appeler('GET', `${cheminDeReprise(reprise)}/runs/${segment(lot)}/report`, { brut: true, signal });
   }
 
   // ---- mode essai

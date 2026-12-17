@@ -113,6 +113,7 @@ public final class Moteur {
     private final Agregation agregation = new Agregation(this);
     private final Chargement chargement = new Chargement(this, ecriture);
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
+    private final Reprises reprises = new Reprises(this);
     /** Organisation en service : rôles réservés à une structure, garde de son écriture ({@code null} avant le constructeur). */
     private final Rattachements rattachements;
     /** Cloisonnement des données par structure ({@code dataScope}, {@code scope}) ; inactif sans entité cloisonnée. */
@@ -285,6 +286,15 @@ public final class Moteur {
     }
 
     /** Paramètres applicatifs : valeurs, écriture, journal. */
+    /** Reprise de données (docs/conception-reprise.md, étape 3) : routes, fenêtre, jugement des lots. */
+    public Reprises reprises() {
+        return reprises;
+    }
+
+    Validation validation() {
+        return validation;
+    }
+
     public ParametresApplicatifs parametres() {
         return parametres;
     }

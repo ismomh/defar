@@ -273,3 +273,33 @@ circle.df-graphique-grille { stroke: var(--df-fond); stroke-dasharray: none; }
 .df-graphique-cle i.df-graphique-hachure { background: repeating-linear-gradient(45deg, var(--df-graphique-c) 0 3px, #fff 3px 5px); }
 .df-graphique-attente { background: var(--df-fond); border-radius: 6px; }
 .df-agregat > * + * { margin-top: 12px; }
+
+/* Reprise de données (maquette UX-R1) : liste dans l'ordre conseillé, format attendu, dépôt, compte rendu. */
+.df-reprises-liste { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.df-reprise-carte { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; background: #fff; border: 1px solid var(--df-bord); border-radius: 8px; padding: 20px 24px; }
+.df-reprise-rang { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid var(--df-primaire); color: var(--df-primaire); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
+.df-reprise-rang.is-faite { background: var(--df-primaire); color: #fff; }
+.df-reprise-corps { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.df-reprise-corps p { margin: 0; }
+.df-reprise-ligne { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.df-reprise-ligne h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.df-carte-titre { margin: 0; font-size: 16px; font-weight: 600; }
+.df-reprise-sous-titre { margin: 16px 0 8px; font-size: 15px; font-weight: 600; }
+.df-reprise-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 24px; margin: 0; }
+.df-reprise-faits dt { color: var(--df-texte-discret); font-size: 13px; }
+.df-reprise-faits dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.df-reprise-entete { font-weight: 600; }
+.df-reprise-fichier { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.df-reprise-comptes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.df-reprise-comptes li { border: 1px solid var(--df-bord); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; background: #fff; }
+.df-reprise-comptes span { color: var(--df-texte-discret); font-size: 13px; }
+.df-reprise-comptes strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.df-reprise-comptes li.is-erreur { border-color: #ffa39e; background: #fff1f0; }
+.df-reprise-comptes li.is-avert { border-color: #ffe58f; background: #fffbe6; }
+.df-reprise-filtres { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.df-reprise-colonne { display: inline-flex; gap: 8px; align-items: center; }
+.df-reprise-lignes > * + * { margin-top: 8px; }
+.df-reprise-marque { margin: 0; color: var(--df-texte-discret); }
+.df-approbation-auteur { margin: 4px 0 8px; font-size: 13px; }
+.df-num { font-variant-numeric: tabular-nums; }
+.df-reprise-refusee-titre { font-size: 24px; margin: 0; font-weight: 600; }

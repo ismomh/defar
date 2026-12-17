@@ -12,6 +12,7 @@ import { metaPublique, metaSession, metaApplication, ressourcesDuTheme } from '.
 import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
 import * as parametres from './parametres.js';
+import * as reprise from './reprise.js';
 import { ajvPartage, valider } from '../schemas.js';
 import { extensionDuTransport } from '../ressources.js';
 
@@ -220,6 +221,16 @@ export function creerApi(moteur) {
       ['GET', 'settings/:module/:nom/history', ({ p, session, requete }) => ok(parametres.historique(moteur, session, p.module, p.nom, requete))],
     ] : []),
 
+    // Reprise de données (docs/contrat-api.md, « Reprise de données ») : servie seulement si le modèle déclare une reprise.
+    ...(reprise.avecReprises(moteur) ? [
+      ['GET', 'imports', ({ session }) => ok(reprise.lister(moteur, session))],
+      ['POST', 'imports/:module/:nom/check', ({ p, session, corps }) => ok(reprise.controler(moteur, session, p.module, p.nom, corps), 201)],
+      ['GET', 'imports/:module/:nom/runs', ({ p, session, requete }) => ok(reprise.lots(moteur, session, p.module, p.nom, requete))],
+      ['GET', 'imports/:module/:nom/runs/:id', ({ p, session, requete }) => ok(reprise.lot(moteur, session, p.module, p.nom, p.id, requete))],
+      ['POST', 'imports/:module/:nom/runs/:id/apply', ({ p, session, corps }) => ok(reprise.appliquer(moteur, session, p.module, p.nom, p.id, corps))],
+      ['GET', 'imports/:module/:nom/runs/:id/report', ({ p, session }) => reprise.compteRendu(moteur, session, p.module, p.nom, p.id)],
+    ] : []),
+
     ['*', 'services/:module/:api', servir('internal')],
     ['*', 'services/:module/:api/:id', servir('internal')],
     ['*', 'external/:version/:module/:api', servir('external')],
@@ -236,7 +247,8 @@ export function creerApi(moteur) {
           if (!valide) mauvaiseRequete(`services : simulation de ${service} ${operation} invalide : ${erreurs.map((e) => `${e.instancePath || '/'} ${e.message}`).join(' ; ')}`);
         }
       }
-      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [], services, settings: corps?.settings ?? null });
+      if (corps?.importClosed !== undefined && typeof corps.importClosed !== 'boolean') mauvaiseRequete('importClosed : vrai ou faux');
+      const noms = moteur.reinitialiser({ horloge: corps?.clock ?? undefined, donnees: corps?.given ?? [], services, settings: corps?.settings ?? null, importClosed: corps?.importClosed === true });
       return ok({ instant: moteur.instant(), refs: Object.fromEntries(noms) });
     }), { anonyme: true }],
     ['POST', 'essai/resoudre', essai(({ corps }) => {

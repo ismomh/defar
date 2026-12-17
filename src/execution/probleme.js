@@ -14,6 +14,16 @@ const TITRES = {
   validation: 'Données invalides',
   'not-implemented': 'Partie à implémenter absente',
   internal: 'Erreur inattendue',
+  'too-large': 'Fichier trop volumineux',
+  'import-closed': 'Reprise de données fermée',
+  'import-busy': 'Reprise de données déjà en cours',
+  'import-not-yours': "Lot contrôlé par une autre personne",
+  'import-applied': 'Lot déjà appliqué',
+  'import-file-changed': 'Fichier différent du contrôle',
+  'import-stale': 'Lot à contrôler de nouveau',
+  'import-has-rejections': 'Lot avec des lignes refusées',
+  'import-plan-changed': 'Plan changé depuis le contrôle',
+  'import-rejected': 'Lignes refusées : rien n\'est écrit',
 };
 
 export class Probleme extends Error {

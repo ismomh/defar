@@ -1,0 +1,18 @@
+{
+  "id": "moussa",
+  "login": "A002",
+  "label": "Moussa Fall",
+  "description": "Moussa Fall, chef du service des études",
+  "roles": [
+    "chef"
+  ],
+  "moduleRoles": [
+    "fournitures:valideur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "73c36107-ce24-5f41-8bad-9257a7c8f736",
+    "_display": "Moussa Fall"
+  },
+  "imports": false
+}

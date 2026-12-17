@@ -28,6 +28,7 @@ import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
+import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
@@ -205,8 +206,9 @@ async function analyser(espace) {
     // « Structures » (docs/conception-studio-echelle.md, décision 12) : présente si la capacité organization est
     // activée ou si un rôle porte for ou scope ; « Paramètres » se compte dans l'index (un paramètre au moins).
     // « Documents » (docs/conception-documents.md, étape 7) : présente si la capacité documents est activée ou si le
-    // modèle déclare un document (compté dans l'index).
-    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}), ...(capaciteActive(app, 'documents') ? { documents: true } : {}) },
+    // modèle déclare un document (compté dans l'index). « Reprises » (docs/conception-reprise.md, étape 5) : de même
+    // avec la capacité import.
+    vues: { cycles: typesActifs.has('workflow'), automatismes: [...typesActifs].some((t) => t !== 'workflow'), ...(modeleAvecStructures(espace) ? { structures: true } : {}), ...(capaciteActive(app, 'documents') ? { documents: true } : {}), ...(capaciteActive(app, 'import') ? { reprises: true } : {}) },
     operationsTypes,
     compteurs: compteursParModule(elements),
     anomalies: anomalies.map(({ gravite, code, fichier, chemin, message }) => {
@@ -243,9 +245,10 @@ function resumerPourLaPage(espace, session, analyse, empreinte) {
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     empreinte,
     compteurs: analyse.compteurs,
-    // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) : la
-    // carte ne les lit pas, et la taille de la réponse a sa cible (tests/studio-echelle/cibles.js, api.projet.octets).
-    capacites: analyse.capacites.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null))),
+    // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) ni leur
+    // description (lue par l'assistant, projet_resume, jamais par la page) : la carte ne les lit pas, et la taille de la
+    // réponse a sa cible (tests/studio-echelle/cibles.js, api.projet.octets).
+    capacites: analyse.capacites.map((c) => Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== null && k !== 'description'))),
     differees: analyse.differees,
     porteesSansEffet: analyse.porteesSansEffet,
     vues: analyse.vues,
@@ -827,6 +830,19 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * GET /api/reprises/essai?module=&nom=[&fichier=] : fichiers d'essai de la reprise (« Tenu à l'écart » pour ceux que
+   * seuls des scénarios tenus à l'écart citent), inventaire du fichier choisi et compte rendu du contrôle à blanc par la
+   * référence sur l'état courant (src/studio/fiche-reprise.js). Servi à la seule page du studio, jamais à l'assistant.
+   */
+  async function essaiDeReprise(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const espace = session.actualiser();
+    const r = await essaiDeLaReprise(espace, catalogue, { module: q.get('module') ?? '', nom: q.get('nom') ?? '', fichier: q.get('fichier') || null });
+    if (r.introuvable) throw new ErreurHttp(404, `la reprise « ${q.get('nom')} » n'existe pas dans le module « ${q.get('module')} »`);
+    return r;
+  }
+
+  /**
    * GET /api/apercu/historique?entite=<module:Entité>&persona=[&scenario=&enregistrement=][&proposition=<id>&indices=…]
    * Panneau d'historique de l'aperçu « Ce que verra l'utilisateur » (docs/conception-documents.md, section 11 et
    * étape 9 ; src/studio/apercu-historique.js) : le journal d'un enregistrement de l'entité à la fin d'un scénario
@@ -1115,6 +1131,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
+    if (methode === 'GET' && chemin === '/api/reprises/essai') return essaiDeReprise(req);
     if (methode === 'POST' && chemin === '/api/documents/approuver') return approuverRendu(await lireCorps(req));
     // ---- Conversation avec l'assistant (moteur d'IA)
     if (methode === 'GET' && chemin === '/api/moteur') return { ...conversations.moteur, limites: conversations.limites, modes: MODES.map((mode) => ({ mode, libelle: LIBELLES_MODES[mode], aide: AIDES_MODES[mode] })), ...(await conversations.disponibilite()) };

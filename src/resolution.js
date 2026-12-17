@@ -729,6 +729,16 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
             }
             for (const cle of ['calendar', 'validate']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
             if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
+            if (etape.import) {
+              // Reprise de données : le fichier d'import d'essai, rangé sous imports/ du module de la reprise, devient
+              // { resource: <empreinte>, name, mediaType } ; ses octets voyagent avec l'essai (ressources).
+              etape.import = q(etape.import);
+              const rel = `modules/${etape.import.split(':')[0]}/imports/${e.file}`;
+              const r = projet.ressources?.get(rel);
+              if (!r) throw new ErreurResolution(`fichier d'import d'essai introuvable : ${rel}`);
+              if (!ressources.has(r.empreinte)) ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type), essaiSeulement: true });
+              etape.file = { resource: r.empreinte, name: e.file, mediaType: r.type };
+            }
             if (etape.expect) {
               const x = { ...etape.expect };
               for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);

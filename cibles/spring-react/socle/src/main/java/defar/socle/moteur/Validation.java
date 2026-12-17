@@ -158,9 +158,23 @@ final class Validation {
 
     /** @param auteur qui écrit vraiment un enfant de composition (écrit au nom du système), pour juger les cibles de ses relations (décision 9a) */
     List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites, Session auteur) {
+        return valider(entite, avant, apres, session, ecrites, auteur, Exemptions.AUCUNE);
+    }
+
+    /**
+     * Contrôles levés par une reprise de données (docs/conception-reprise.md, décision 12) : {@code notInPast} des
+     * membres nommés, règles {@code validation} nommées. Sans elles, la validation est inchangée.
+     */
+    record Exemptions(Set<String> notInPast, Set<String> regles) {
+        static final Exemptions AUCUNE = new Exemptions(Set.of(), Set.of());
+    }
+
+    /** @param exemptions contrôles levés par une reprise de données */
+    List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites, Session auteur,
+            Exemptions exemptions) {
         Set<String> change = changements(entite, avant, apres);
         change.addAll(ecrites);
-        Controle controle = new Controle(entite, avant, change, apres, session, auteur);
+        Controle controle = new Controle(entite, avant, change, apres, session, auteur, exemptions);
         entite.membres().values().forEach(controle::membre);
         controle.organisation();
         entite.contraintes().forEach(controle::contrainte);
@@ -179,9 +193,12 @@ final class Validation {
         private final Vue vue;
         private final Map<String, Object> avant;
         private final Session auteur;
+        private final Exemptions exemptions;
         private final List<Map<String, Object>> erreurs = new ArrayList<>();
 
-        Controle(Entite entite, Map<String, Object> avant, Set<String> change, Map<String, Object> apres, Session session, Session auteur) {
+        Controle(Entite entite, Map<String, Object> avant, Set<String> change, Map<String, Object> apres, Session session, Session auteur,
+                Exemptions exemptions) {
+            this.exemptions = exemptions;
             this.entite = entite;
             this.creation = avant == null;
             this.avant = avant;
@@ -333,7 +350,7 @@ final class Validation {
             if (maximum != null && compare(">", v, borne(m, maximum))) {
                 refus(nom, "max", libelle + " doit être au plus " + Moteur.texte(maximum));
             }
-            if (Boolean.TRUE.equals(m.option("notInPast")) && compare("<", v, m.type() == TypeAttribut.DATE ? moteur.aujourdhui() : moteur.instant())) {
+            if (Boolean.TRUE.equals(m.option("notInPast")) && !exemptions.notInPast().contains(nom) && compare("<", v, m.type() == TypeAttribut.DATE ? moteur.aujourdhui() : moteur.instant())) {
                 refus(nom, "notInPast", libelle + " ne peut pas être dans le passé");
             }
             if (m.unique() && autreAvec(List.of(nom))) {
@@ -413,6 +430,9 @@ final class Validation {
         }
 
         void regle(String ref) {
+            if (exemptions.regles().contains(ref)) {
+                return;
+            }
             Regle regle = moteur.modele.regles().get(ref);
             if (regle.sorte() == Regle.Sorte.EXPRESSION && !touche(variablesDe(regle.expr().arbre()))) {
                 return;

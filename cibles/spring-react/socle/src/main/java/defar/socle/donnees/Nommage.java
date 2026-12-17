@@ -74,6 +74,10 @@ public final class Nommage {
      * des documents) ; jamais remis en arrière.
      */
     public static final String TABLE_COMPTEURS = "defar_compteur";
+    /** Lots de reprise de données : une ligne par lot contrôlé, réécrite à l'application (chantier 3, étape 3). */
+    public static final String TABLE_REPRISES = "defar_reprise";
+    /** Compte rendu ligne à ligne d'un lot de reprise, réécrit avec son lot. */
+    public static final String TABLE_LIGNES_DE_REPRISE = "defar_reprise_ligne";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

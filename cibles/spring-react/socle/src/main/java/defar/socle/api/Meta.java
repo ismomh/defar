@@ -116,6 +116,11 @@ final class Meta {
             lien.put("_display", moteur.affichage(modele.entite(utilisateurs.entite()), enr));
         }
         sortie.put("record", lien);
+        // Reprise de données (docs/contrat-api.md, « Métadonnées ») : seulement quand le modèle déclare une reprise ; vrai
+        // si l'utilisateur peut en lancer une.
+        if (moteur.reprises().presentes()) {
+            sortie.put("imports", !moteur.reprises().permises(session).isEmpty());
+        }
         return sortie;
     }
 

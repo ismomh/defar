@@ -71,6 +71,34 @@ Page générique `/parametres` (`coquille/Parametres.tsx`, logique dans `modele/
 - Les libellés d'une énumération viennent de `enums` de `/api/meta/app`, qui sert aussi celles des
   paramètres ; à défaut, le code s'affiche.
 
+### Reprise de données
+
+Page générique `/reprise` (maquette UX-R1, validée par Ismaël le 17 décembre 2026 avec corrections ; contrat :
+[`contrat-api.md`](contrat-api.md), « Reprise de données ») ; code : `src/coquille/Reprise.tsx`, phrases dans
+`src/modele/reprise.ts`. L'entrée « Reprise de données » rejoint le groupe « Administration » quand `/api/meta/session`
+porte `imports: true` ; ouverte par un lien sans reprise permise, la page dit « Vous n'avez pas accès à la reprise de
+données ».
+
+- **Liste** : bandeau de la fenêtre (`window.open`, `until`, motif `reason`), reprises dans l'ordre conseillé (`after`),
+  « À faire après » (un conseil, jamais un blocage), dernière application (`lastApplied`).
+- **Page d'une reprise** (`/reprise/{module}/{nom}`) : format attendu (séparateur, encodage, limites) et colonnes
+  attendues avec ce qu'elles doivent contenir, d'après `columns` ; exemptions en vigueur ; dépôt d'un fichier (un
+  classeur ou un fichier trop gros est refusé avant l'envoi, le serveur gardant son propre refus) ; « Contrôler sans
+  écrire » ; journal des fichiers. Pendant le traitement, « contrôle en cours » ou « écriture en cours », sans
+  pourcentage ; `409 import-busy` : « Un autre fichier est en cours pour cette reprise ».
+- **Compte rendu d'un lot** (`/reprise/{module}/{nom}/lots/{lot}`) : comptes, colonnes ignorées, exemptions, lignes
+  refusées, à avertissement ou toutes (`outcome`), filtre par colonne avec ses comptes (`column`, `columns`), une
+  rangée par remarque, lien vers l'enregistrement d'une ligne qui en cite un ; compte rendu CSV téléchargé.
+- **Application** : fenêtre de confirmation sur le plan du contrôle ; le même fichier est redéposé et son empreinte
+  SHA-256 comparée dans le navigateur à celle du lot avant l'envoi (`plan` = empreinte du plan confirmé) ; seule la
+  personne qui a contrôlé applique ; refus rendus en mots (`import-plan-changed` avec ses lignes, `import-rejected`,
+  `import-stale`, `import-applied`…), rien n'étant écrit.
+- **Fiche reprise** : mention « Repris de « … » le … par … » (`_import`), entrée « Créée par reprise » de
+  l'historique, auteur d'origine déclaré d'un circuit ouvert par la reprise (`_approval.declaredAuthor`).
+
+Aucune valeur de cellule n'est montrée : le serveur n'en sert jamais. Parcours de bout en bout :
+`e2e/reprise.spec.ts` (projet d'épreuve fictif `examples/epreuve-reprise`).
+
 ## Rendu des écrans
 
 Le contenu d'un écran est au format JSON de wf : une chaîne (HTML, assaini avant affichage) ou un objet

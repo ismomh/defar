@@ -327,6 +327,10 @@ final class MoteurDeWorkflow {
         approbation.put("since", a.ouverteLe);
         approbation.put("steps", etapes);
         approbation.put("canDecide", !session.systeme() && attend(session, a));
+        // Circuit ouvert par une reprise de données avec un auteur d'origine déclaré, écarté des approbateurs.
+        if (a.auteurDeclare != null) {
+            approbation.put("declaredAuthor", utilisateur(a.auteurDeclare));
+        }
         return approbation;
     }
 
@@ -433,8 +437,46 @@ final class MoteurDeWorkflow {
 
     /** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf auto-approbation permise). */
     private List<String> approbateursDe(Circuit circuit, Workflows.Etape etape, Approbation a, Vue vue) {
+        return approbateursDe(circuit, etape, a.ouvertePar, a.auteurDeclare, vue);
+    }
+
+    /** Approbateurs d'une étape, moins l'auteur de la demande et l'auteur déclaré d'une reprise (sauf auto-approbation permise). */
+    private List<String> approbateursDe(Circuit circuit, Workflows.Etape etape, String ouvertePar, String auteurDeclare, Vue vue) {
         List<String> designes = resoudreApprobateurs(etape.approbateur(), vue);
-        return circuit.autoApprobation() || a.ouvertePar == null ? designes : designes.stream().filter(login -> !login.equals(a.ouvertePar)).toList();
+        if (circuit.autoApprobation()) {
+            return designes;
+        }
+        return designes.stream().filter(login -> !login.equals(ouvertePar) && !login.equals(auteurDeclare)).toList();
+    }
+
+    /**
+     * Reprise de données (docs/conception-reprise.md, section 0.2, décision 6) : les circuits que l'ouverture d'une
+     * reprise ouvrirait sur l'enregistrement peuvent-ils s'ouvrir sans passage automatique ? Rend {@code null}, ou le code
+     * du refus de la ligne : {@code circuit-franchi} (une étape à ouvrir ne s'applique pas), {@code circuit-sans-approbateur}
+     * (une étape à ouvrir n'a aucun approbateur, l'opérateur et l'auteur déclaré écartés). Comme
+     * {@code previsionDesCircuits} de {@code src/execution/workflow.js}.
+     */
+    String previsionDesCircuits(String ref, Map<String, Object> enr, String ouvertePar, String auteurDeclare) {
+        Entite e = moteur.modele().entite(ref);
+        Vue vue = moteur.vue(e, enr, Session.SYSTEME);
+        for (Workflow w : workflows.de(ref)) {
+            for (Transition t : w.transitions()) {
+                if (t.circuit() == null || !t.depuis().contains(enr.get(w.champEtat()))) {
+                    continue;
+                }
+                Circuit circuit = w.circuits().get(t.circuit());
+                List<Workflows.Etape> ouvertes = circuit.parallele() ? circuit.etapes() : circuit.etapes().subList(0, Math.min(1, circuit.etapes().size()));
+                for (Workflows.Etape def : ouvertes) {
+                    if (def.quand() != null && !Valeurs.estVrai(moteur.evaluer(def.quand(), vue, Session.SYSTEME, null))) {
+                        return "circuit-franchi";
+                    }
+                    if (approbateursDe(circuit, def, ouvertePar, auteurDeclare, vue).isEmpty()) {
+                        return "circuit-sans-approbateur";
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private void demander(Approbation a, Approbation.Etape etape, Map<String, Object> enr, List<String> logins, String modele) {
@@ -457,6 +499,11 @@ final class MoteurDeWorkflow {
      * @param auteurImpose l'auteur est {@code auteur}, et non l'utilisateur de la session
      */
     void ouvrirCircuits(String ref, String id, Session session, boolean chargement, int profondeur, boolean auteurImpose, String auteur) {
+        ouvrirCircuits(ref, id, session, chargement, profondeur, auteurImpose, auteur, null);
+    }
+
+    /** @param auteurDeclare auteur d'origine déclaré par le fichier d'une reprise de données, écarté des approbateurs */
+    void ouvrirCircuits(String ref, String id, Session session, boolean chargement, int profondeur, boolean auteurImpose, String auteur, String auteurDeclare) {
         Entite e = moteur.modele().entite(ref);
         for (Workflow w : workflows.de(ref)) {
             for (Transition t : w.transitions()) {
@@ -473,6 +520,7 @@ final class MoteurDeWorkflow {
                 circuit.etapes().forEach(etape -> etapes.add(new Approbation.Etape(etape.libelle())));
                 Approbation a = new Approbation(Identifiants.nouveau(), ref, id, w.id(), t.id(), circuit.id(), Approbation.OUVERTE,
                         auteurImpose ? auteur : login(session), moteur.instant(), null, null, etapes);
+                a.auteurDeclare = auteurDeclare;
                 approbations.inserer(a);
                 avancer(a.id, session, chargement, profondeur);
             }

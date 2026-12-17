@@ -54,7 +54,7 @@ function attributsDeProduction(modele, refDoc) {
   return [...noms];
 }
 
-export async function controlerDocuments({ modele, essai, personas, appel, reference, noter, reinitialiser, lister }) {
+export async function controlerDocuments({ modele, essai, ressources, personas, appel, reference, noter, reinitialiser, lister }) {
   const documents = Object.entries(modele.documents ?? {});
   const registres = Object.entries(modele.entities).flatMap(([ref, e]) => Object.entries(e.members)
     .filter(([, m]) => m.kind === 'attribute' && m.renderOnly).map(([nom, m]) => ({ ref, nom, holder: m.renderOnly.holder })));
@@ -177,7 +177,7 @@ export async function controlerDocuments({ modele, essai, personas, appel, refer
         }
         return r;
       };
-      await jouerScenarios({ modele, essai, transport: enveloppe, scenarios: [scenario] });
+      await jouerScenarios({ modele, essai, transport: enveloppe, scenarios: [scenario], ressources });
       return releves;
     };
 

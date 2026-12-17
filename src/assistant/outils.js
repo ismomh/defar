@@ -53,11 +53,11 @@ const PARAMETRES = {
   ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
-  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
+  activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences, import) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
   ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
   ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
@@ -153,6 +153,25 @@ const PARAMETRES = {
   retirerReferenceSequentielle: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut numéroté, qu\'aucune transition n\'attribue plus') },
   attribuerReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition dont la clôture attribue le numéro (s\'il est vide) ; sans attribution, il est attribué à la création'), attribut: texte('Attribut numéroté de l\'entité du cycle de vie') },
   retirerAttributionDeReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), attribut: texte('Attribut numéroté') },
+  // Reprise de données (docs/conception-reprise.md, section 13) : CSV seul en V1. L'en-tête d'une colonne et les textes de
+  // la table des valeurs viennent de l'inventaire du fichier d'import d'essai (projet_fichiers), jamais d'un fichier réel.
+  ajouterReprise: { module: texte('Module local'), reprise: texte('Nom de la reprise (minuscules, tirets)'), label: texte('Libellé de la reprise'), description: texte('Description'), entite: texte('Entité que la reprise remplit : du module, ou « dependance:Entite » exportée en write'), source: objet('Forme du fichier CSV : encoding (utf-8 ou windows-1252), separator (« ; », « , » ou tabulation), headerRow (1 par défaut)') },
+  modifierReprise: { module: texte('Module local'), reprise: texte('Reprise'), changements: objet('label, description, source, match (membres qui reconnaissent une ligne), onExisting (reject ou update), unscoped (« allow »), correctClosed ({ reason }) ; null retire') },
+  supprimerReprise: { module: texte('Module local'), reprise: texte('Reprise ; ses autorisations partent avec elle') },
+  lierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête exact de la colonne du fichier, tel que l\'inventaire le lit'), membre: texte('Attribut ou relation de l\'entité visée que la colonne remplit'), formats: objet('Conversion selon le type du membre : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal (« . » ou « , »), thousands, true et false (textes du booléen), split (relation vers plusieurs)') },
+  delierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête de la colonne') },
+  definirCorrespondanceDeValeurs: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête d\'une colonne liée à une énumération ou à un membre d\'état'), valeurs: objet('Texte de l\'ancien outil → code ; null ou {} retire la table') },
+  fixerValeur: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre non repris en colonne'), valeur: { description: 'Valeur reçue par toutes les lignes (code d\'énumération, texte, nombre, booléen)' } },
+  retirerValeurFixe: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre') },
+  admettreEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état repris'), etat: texte('Code de l\'état admis, écrit sans transition') },
+  retirerEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état'), etat: texte('Code de l\'état') },
+  ouvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise'), auteur: texte('Relation reprise vers l\'utilisateur, auteur d\'origine déclaré, écarté des approbateurs') },
+  nePasOuvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise') },
+  exempterDeControle: { module: texte('Module local'), reprise: texte('Reprise sur une entité du module'), membre: texte('Membre repris exempté de notInPast'), regle: texte('Ou règle validation nommée de l\'entité, non appliquée pendant la reprise') },
+  leverExemption: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
+  autoriserReprise: { module: texte('Module local'), role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: texte('Reprise') },
+  retirerAutorisationDeReprise: { module: texte('Module local'), role: texte('Rôle'), reprise: texte('Reprise') },
+  deposerFichierDImport: { module: texte('Module local'), depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier CSV fictif sous imports/') },
   deposerGabarit: { module: texte('Module local'), depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous templates/') },
   deposerLogo: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/') },
   deposerPolice: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/polices/') },
@@ -211,6 +230,13 @@ const OBLIGATOIRES = {
   reserverAuRendu: ['module', 'entite', 'attribut', 'titulaire'], leverReserveAuRendu: ['module', 'entite', 'attribut'],
   definirReferenceSequentielle: ['module', 'entite', 'attribut', 'format'], retirerReferenceSequentielle: ['module', 'entite', 'attribut'],
   attribuerReference: ['module', 'fonctionnalite', 'transition', 'attribut'], retirerAttributionDeReference: ['module', 'fonctionnalite', 'transition', 'attribut'],
+  ajouterReprise: ['module', 'reprise', 'label', 'entite'], modifierReprise: ['module', 'reprise', 'changements'], supprimerReprise: ['module', 'reprise'],
+  lierColonne: ['module', 'reprise', 'colonne', 'membre'], delierColonne: ['module', 'reprise', 'colonne'], definirCorrespondanceDeValeurs: ['module', 'reprise', 'colonne', 'valeurs'],
+  fixerValeur: ['module', 'reprise', 'membre', 'valeur'], retirerValeurFixe: ['module', 'reprise', 'membre'],
+  admettreEtat: ['module', 'reprise', 'membre', 'etat'], retirerEtat: ['module', 'reprise', 'membre', 'etat'],
+  ouvrirCircuitsALaReprise: ['module', 'reprise', 'auteur'], nePasOuvrirCircuitsALaReprise: ['module', 'reprise'],
+  exempterDeControle: ['module', 'reprise'], leverExemption: ['module', 'reprise'],
+  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], deposerFichierDImport: ['module', 'depot', 'nom'],
   deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
   modifierSystemeDeDesign: ['changements'],
   approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
@@ -265,7 +291,17 @@ export function schemaOperations(table = null) {
     if (defs.length === 1) deType.push(schemaOperationDeType(defs[0], nom));
     else deType.push(schemaNomPartage(nom, defs), ...defs.map((d) => schemaOperationDeType(d, d.qualifie)));
   }
-  return { oneOf: [...SCHEMA_OPERATION.oneOf, ...deType] };
+  // Pourquoi et hypothese, communs à toutes les opérations, sont portés une seule fois par le schéma englobant, et non
+  // par chacune des variantes (près de 11 Ko de moins dans le contexte de l'assistant ; cible « assistant.contexte » du
+  // banc du studio à l'échelle). La validation d'une opération garde son schéma complet (SCHEMA_OPERATION).
+  return { type: 'object', properties: { op: { type: 'string' }, ...COMMUN }, required: ['op', 'pourquoi'], oneOf: [...SCHEMA_OPERATION.oneOf, ...deType].map(alleger) };
+}
+
+/** Variante d'une opération sans ce que porte le schéma englobant (type, pourquoi, hypothese). */
+function alleger(s) {
+  const { type, properties = {}, required = [], anyOf, ...reste } = s;
+  const proprietes = Object.fromEntries(Object.entries(properties).filter(([k]) => !Object.hasOwn(COMMUN, k)));
+  return { ...reste, properties: proprietes, required: required.filter((k) => k !== 'pourquoi'), ...(anyOf ? { anyOf: anyOf.map(alleger) } : {}) };
 }
 
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
@@ -274,6 +310,7 @@ const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'aj
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
 const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide']);
+const OPERATIONS_REPRISE = new Set(['ajouterReprise', 'modifierReprise', 'supprimerReprise', 'lierColonne', 'delierColonne', 'definirCorrespondanceDeValeurs', 'fixerValeur', 'retirerValeurFixe', 'admettreEtat', 'retirerEtat', 'ouvrirCircuitsALaReprise', 'nePasOuvrirCircuitsALaReprise', 'exempterDeControle', 'leverExemption']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
 
 /** Fonctionnalité d'un module dont un fichier vérifie un prédicat (écran, règle, scénario), d'après l'espace. */
@@ -320,6 +357,10 @@ export function cibleDe(op, espace = null) {
   }
   // Documents (fichier documents.json du module), ressources (leur emplacement) et jetons (app.json).
   if (OPERATIONS_DOCUMENTS_FICHIER.has(op.op)) return { module: op.module, fichier: 'documents.json' };
+  // Reprises (imports.json du module) ; une autorisation touche roles.json ; le dépôt d'un fichier d'import, imports/.
+  if (OPERATIONS_REPRISE.has(op.op)) return { module: op.module, fichier: 'imports.json' };
+  if (op.op === 'autoriserReprise' || op.op === 'retirerAutorisationDeReprise') return { module: op.module, role: op.role };
+  if (op.op === 'deposerFichierDImport') return { module: op.module, fichier: 'imports' };
   if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
   if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign'].includes(op.op)) return { module: null, fichier: 'app.json' };
   if (op.op === 'retirerRessource') {
@@ -347,6 +388,7 @@ export function cibleDe(op, espace = null) {
     else if (op.genre === 'role') c.role = op.ancien;
     else if (op.genre === 'parametre') c.fichier = 'settings.json';
     else if (op.genre === 'document') c.fichier = 'documents.json';
+    else if (op.genre === 'reprise') c.fichier = 'imports.json';
     else c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
@@ -811,6 +853,8 @@ export function operationDansElement(op, element, espace = null) {
     case 'regle': return c.regle === element.nom;
     // Fiche d'un document : les opérations qui le désignent, et le dépôt d'un gabarit du module (remplacement).
     case 'document': return op.document === element.nom || op.op === 'deposerGabarit' || (op.op === 'renommer' && op.genre === 'document' && op.ancien === element.nom);
+    // Fiche d'une reprise : les opérations qui la désignent, et le dépôt d'un fichier d'import d'essai du module.
+    case 'reprise': return op.reprise === element.nom || op.op === 'deposerFichierDImport' || (op.op === 'renommer' && op.genre === 'reprise' && op.ancien === element.nom);
     default: return false;
   }
 }

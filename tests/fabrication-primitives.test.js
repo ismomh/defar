@@ -260,7 +260,7 @@ describe('fabrication d\'une application à primitives', () => {
     assert.deepEqual(bon.rangs.map((r) => r.statut), RANGS.map(() => 'réussi'), JSON.stringify(bon.rangs.filter((r) => r.echecs)));
     assert.equal(bon.verdict, 'conforme avec réserves');
     assert.deepEqual(bon.modele.capacites, ['services/1', 'systemTransitions/1', 'timers/1']);
-    assert.deepEqual(bon.cible.capacites, ['dataScope/1', 'documents/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(bon.cible.capacites, ['dataScope/1', 'documents/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(bon.rangs[2].details.refusAvecAdresse, ['environnement']);
     assert.match(bon.rangs[2].resume, /refuse de démarrer avec l'adresse d'un service \(voie environnement\)/);
     assert.deepEqual(Object.keys(bon.rangs[4].details.familles).sort(), ['anonyme', 'appels', 'droits', 'historique', 'minuteurs', 'transitions', 'validation']);
@@ -302,14 +302,14 @@ describe('fabrication d\'une application à primitives', () => {
     assert.equal(bon.rangs[2].resume, 'la cible sans-capacites ne sait pas exécuter services/1, systemTransitions/1, timers/1 : capacités requises par le modèle (defar-modele/2) ; rien n\'est assemblé');
     assert.equal(bon.verdict, 'non conforme');
     assert.equal(assemble, false);
-    assert.deepEqual(capacites, ['dataScope/1', 'documents/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(capacites, ['dataScope/1', 'documents/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
   });
 
   test('spring-react déclare les capacités des primitives (étape 6), des paramètres applicatifs, de l\'organisation, du cloisonnement, des documents et la voie « environnement »', async () => {
     // La fabrication complète de l'application d'épreuve sur spring-react (Maven, PostgreSQL) est jouée par
     // l'intégration continue (job spring-react) ; ici, seulement ce que la chaîne lit de la cible.
     const { default: springReact } = await import('../cibles/spring-react/cible.js');
-    assert.deepEqual(springReact.capacites, ['dataScope/1', 'documents/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(springReact.capacites, ['dataScope/1', 'documents/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(springReact.voiesDeConfiguration, ['environnement']);
   });
 

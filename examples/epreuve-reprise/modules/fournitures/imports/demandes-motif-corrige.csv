@@ -1,0 +1,5 @@
+N° registre;Référence;Objet;Date de la demande;Date du besoin;Demandeur (matricule);Catégorie;Montant estimé;Urgent;Statut;Motif du refus
+R-001;DF-2026-0101;Chaises pliantes;12/03/2026;15/03/2026;A001;BUREAU;1 250,50;Oui;Validée;
+R-002;;Écran large;02/05/2026;20/05/2026;A003;INFO;300;Non;Refusée;Budget de l'exercice épuisé
+R-003;;Toner noir;03/06/2026;20/06/2026;A001;INFO;;Non;En attente;
+R-004;;Agrafeuse;04/06/2026;20/06/2026;A003;BUREAU;12;Non;Validée;

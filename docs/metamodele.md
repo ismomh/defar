@@ -78,7 +78,7 @@ Types candidats à prévoir :
 - Appels de services externes : type `service` du module `integrations` (appels sortants) ; la synchronisation vers une table locale reste hors champ
 - Notifications (mails, alertes)
 - Rapports et exports (PDF, Excel)
-- Imports de données
+- Imports de données : ce n'est pas un type d'élément. La reprise de données depuis un ancien outil est un bloc du noyau (`imports.json` à la racine du module, capacité `import`, au besoin ; `docs/conception-reprise.md`, décision 1), réalisée le 17 décembre 2026 ; voir « Reprise de données ». La synchronisation avec un autre outil reste hors champ
 - Audit et historique
 - Paramètres de l'application
 - Données de référence initiales
@@ -614,7 +614,50 @@ Décidé le 14 décembre 2026 ([`conception-documents.md`](conception-documents.
 
 ### Reprise de données
 
-Une **reprise** fait entrer une fois, dans une application en service, des enregistrements venus d'un ancien outil, depuis un fichier CSV ou xlsx déposé par un opérateur ([`conception-reprise.md`](conception-reprise.md), retenue par délégation le 14 décembre 2026, à revoir par Ismaël). Sa déclaration (`imports.json` à la racine du module, rubrique `imports` de `roles.json`), son contrôle à blanc et son application viennent à l'étape 2 du chantier ; l'étape 1 fixe la **lecture des fichiers** et les **conversions**, sans aucune notion nouvelle du modèle. Elles sont du code de defar, identique dans les deux moteurs (`src/tableur/` dans la référence), fixé par les vecteurs [`tests/vecteurs/import.json`](../tests/vecteurs/import.json).
+Une **reprise** fait entrer une fois, dans une application neuve, des enregistrements venus d'un ancien outil, depuis un fichier déposé par un opérateur ([`conception-reprise.md`](conception-reprise.md), validée avec amendements par Ismaël le 15 décembre 2026 ; sa section 0 l'emporte sur le reste). Ce n'est jamais un ETL ni une synchronisation : un lot est contrôlé à blanc, relu, puis appliqué tout ou rien. **Première version : CSV seul** (section 0.8) ; le lecteur xlsx existe dans la référence mais aucune reprise ne le déclare encore.
+
+**Déclaration.** `imports.json` à la racine du module (capacité de projet `import`, au besoin, du noyau ; capacité d'exécution `import/1`) :
+
+```json
+{
+  "imports": {
+    "demandes": {
+      "label": "Demandes de l'ancien registre",
+      "entity": "Demande",
+      "source": { "format": "csv", "encoding": "utf-8", "separator": ";" },
+      "match": ["numeroAncien"],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": { "member": "numeroAncien" },
+        "Date du besoin": { "member": "dateBesoin", "dateFormat": "DD/MM/YYYY" },
+        "Statut": { "member": "statut", "values": { "Validée": "VALIDEE", "En attente": "SOUMISE" } }
+      },
+      "constants": { "origine": "ANCIEN_REGISTRE" },
+      "states": { "statut": ["VALIDEE", "SOUMISE"] },
+      "openCircuits": { "author": "demandeur" },
+      "exempt": { "notInPast": ["dateBesoin"] }
+    }
+  }
+}
+```
+
+- `entity` : une entité du module, ou d'une dépendance qui l'**exporte en `write`** (premier effet du niveau d'un export ; `rh-socle` 1.6.0 exporte ainsi `Agent` et `Structure`).
+- `source` : format, encodage (`utf-8` par défaut), séparateur (`,` par défaut), ligne d'en-tête (`headerRow`, 1 par défaut), déclarés et jamais devinés.
+- `match` : identité d'une ligne ; par défaut la clé métier, sinon un attribut unique ou exactement les champs d'une contrainte unique.
+- `columns` (par texte d'en-tête) et `constants` : les membres remplis, avec leur conversion (tableau ci-dessous). Un attribut calculé, un fichier, une relation inverse, un membre caché au rôle qui écrit l'entité ne se reprennent pas.
+- `onExisting` : `reject` (défaut) ou `update`, qui ne modifie que les enregistrements que cette reprise a écrits et que rien n'a touchés depuis.
+- `states` : les états admis de chaque membre d'état repris, **écrits sans transition**, sans action ni événement. Un état qui attend une approbation demande `openCircuits`, dont `author` (une relation reprise vers les utilisateurs) est écarté des approbateurs comme l'ouvreur.
+- `exempt` : exemptions nommées, chacune en réserve au bon : `notInPast` d'un membre repris, règles `validation` nommées de l'entité du module. Cela déroge, pour la reprise seule, à l'application d'office des règles `validation`.
+- `unscoped: "allow"` : admet, sur une entité cloisonnée, une ligne dont la structure est vide (sinon refusée, `hors-de-toute-portee`). La structure n'est jamais prise de l'opérateur.
+- `correctClosed: { reason }` : avec `update`, corrige des enregistrements clos que cette reprise a écrits (réserve au bon).
+
+**Droits.** La rubrique `imports` d'un rôle de `roles.json` cite les reprises qu'il lance ; ce rôle n'a pas de `for`, a la portée `all` (ou aucune) et pas de `filter` sur l'entité visée, et porte `write` (création, et modification pour `update`). Une fenêtre fixée par l'exploitant (`DEFAR_REPRISE_DE_DONNEES_JUSQUA`) borne la reprise dans le temps ; fermée, tout contrôle et toute application sont refusés (`import-closed`), le journal reste lisible.
+
+**Jugement d'une ligne** (contrôle à blanc et application, mêmes règles) : conversions, identité (deux lignes de même identité : `doublon`), relations par clé métier (cible absente : `reference`, une ligne du même lot pouvant désigner une autre ligne du lot), existant (`unchanged` si les valeurs reprises sont égales ; sinon `existe` sans `update`, `modifie-depuis` si l'enregistrement a changé depuis la reprise, `etat-modifie` si l'état diffère, `etat-clos` s'il est clos sans `correctClosed`), état non admis (`etat-non-admis`), contraintes et règles de l'entité comme une écriture (`unique`, `required`…), portée (`hors-de-toute-portee`), droit de création ou membre non modifiable (`forbidden`), circuit (`circuit-sans-approbateur`, `circuit-franchi`), cycle entre lignes (`cycle`). Une référence séquentielle vide reçoit un numéro ; un numéro fourni est gardé et avance le compteur. Les messages ne citent jamais la valeur d'une cellule.
+
+**Effets.** Un enregistrement repris porte la marque `_import` (reprise, lot, date, opérateur), son `_audit` dit l'opérateur, son historique s'ouvre par une entrée `created` de source `import`. Aucun événement, aucune notification, aucun appel sortant, aucune action de transition.
+
+La lecture des fichiers et les conversions sont du code de defar, identique dans les deux moteurs (`src/tableur/` dans la référence), fixé par les vecteurs [`tests/vecteurs/import.json`](../tests/vecteurs/import.json).
 
 **Lecture.** Le format, l'encodage, le séparateur, la feuille et la ligne d'en-tête sont déclarés, jamais devinés ; le fichier est lu en entier, en mémoire.
 
@@ -654,6 +697,7 @@ gestion-salles/
         ├── domain.json           # entités, énumérations
         ├── roles.json            # rôles du module et leurs droits
         ├── settings.json         # paramètres applicatifs (facultatif)
+        ├── imports.json          # reprises de données (facultatif)
         ├── data/                 # jeux de données ; data/files/ : fichiers d'essai (ressources)
         ├── templates/            # gabarits PDF des documents (ressources)
         ├── imports/              # fichiers d'import d'essai (ressources, chantier 3)
@@ -683,7 +727,7 @@ Les métadonnées sont en JSON ; quelques fichiers d'un projet ne le sont pas : 
 | logo | `assets/` | PNG, JPEG | 512 Kio | `designSystem.logo` (« Système de design ») |
 | police | `assets/polices/` | TTF, OTF | 2 Mio | `designSystem.font` (« Système de design ») |
 | fichier d'essai | `modules/<m>/data/files/` | PNG, JPEG, PDF | 1 Mio | une ligne d'un jeu de données (ci-dessous) |
-| fichier d'import d'essai | `modules/<m>/imports/` | CSV (UTF-8 ou windows-1252), xlsx lisible ; 2 000 lignes non vides au plus, par feuille d'un classeur | 1 Mio | `imports.json` (« Reprise de données », chantier 3) |
+| fichier d'import d'essai | `modules/<m>/imports/` | CSV (UTF-8 ou windows-1252), xlsx lisible ; 2 000 lignes non vides au plus, par feuille d'un classeur | 1 Mio | une étape `import` d'un scénario (« Reprise de données », chantier 3) |
 
 - **Rien d'autre.** Hors de ces emplacements, un fichier non JSON est ignoré, comme aujourd'hui ; dans l'un d'eux, son format est contrôlé : le SVG est refusé (il peut porter des scripts), un PDF qui contient du JavaScript ou des actions aussi (toute action, liens `URI` et `GoTo` compris, noms écrits avec l'échappement `#xx` compris), l'extension doit répondre au format reconnu (`ressource-invalide`). Une ressource rangée par module l'est sous un module local déclaré par `app.json`, sinon `ressource-invalide`. Un fichier dont le nom commence par un point est ignoré, comme partout dans le projet : il n'est ni lu, ni cité, ni transporté. Une ressource ne se renomme pas : on la remplace.
 - **Empreinte.** Une ressource est désignée hors du projet par l'empreinte SHA-256 de ses octets : c'est sous ce nom qu'elle voyage à côté du modèle résolu (`ressources/<empreinte>.<extension>`, [modele-resolu.md](modele-resolu.md), « Ressources ») et qu'elle entre dans les empreintes de l'outillage.

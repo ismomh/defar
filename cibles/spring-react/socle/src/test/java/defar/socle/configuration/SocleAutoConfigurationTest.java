@@ -2,6 +2,7 @@ package defar.socle.configuration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -11,17 +12,33 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import defar.socle.api.Reponse;
+import defar.socle.api.Routeur;
+import defar.socle.donnees.BaseDeTest;
+import defar.socle.donnees.Magasin;
+import defar.socle.donnees.Nommage;
+import defar.socle.json.Json;
 import defar.socle.modele.ErreurModele;
 import defar.socle.modele.Modele;
+import defar.socle.modele.Modeles;
 import defar.socle.modele.Ressources;
+import defar.socle.moteur.Moteur;
 
 class SocleAutoConfigurationTest {
 
@@ -84,6 +101,84 @@ class SocleAutoConfigurationTest {
                 assertEquals(1, contexte.getBean(Ressources.class).taille());
             });
         }
+    }
+
+    /**
+     * Fenêtre de la reprise de données lue au démarrage hors de l'essai, par le bean {@code moteur} de
+     * {@link SocleMoteurAutoConfiguration} (docs/conception-reprise.md, section 17) : sous son nom de propriété
+     * ({@code defar.reprise-de-donnees.jusqua}) ou dans la variable d'environnement que pose l'exploitant
+     * ({@code DEFAR_REPRISE_DE_DONNEES_JUSQUA}) ; fenêtre ouverte, passée, sans fuseau ou absente ; puis par la route :
+     * {@code 409 import-closed} avec une fenêtre passée, {@code 201} avec une fenêtre ouverte. Demande la base des
+     * tests ({@code DEFAR_TEST_JDBC_URL}) : le schéma de l'application est créé dans un schéma à lui, supprimé à la fin.
+     */
+    @Test
+    void laFenetreDeRepriseEstLueAuDemarrageHorsDeLEssai() throws IOException {
+        String adresse = BaseDeTest.adresseOuIgnorer();
+        String schema = BaseDeTest.nouveauSchema();
+        JdbcTemplate administration = new JdbcTemplate(new DriverManagerDataSource(adresse));
+        administration.execute("CREATE SCHEMA " + Nommage.citer(schema));
+        try {
+            DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
+            new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), Modeles.epreuveReprise()).recreerSchema();
+            ApplicationContextRunner production = new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(SocleAutoConfiguration.class, SocleMoteurAutoConfiguration.class))
+                    .withClassLoader(avecModele("/defar/epreuve-reprise/modele.json"))
+                    .withBean(JdbcTemplate.class, () -> new JdbcTemplate(donnees))
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(donnees))
+                    .withPropertyValues("defar.base.verifier=false", "defar.donnees-de-reference.installer=false");
+
+            production.withPropertyValues("defar.reprise-de-donnees.jusqua=2999-03-31T18:00:00+02:00", "defar.reprise-de-donnees.motif=Mise en service").run(contexte -> {
+                assertNull(contexte.getStartupFailure());
+                Map<String, Object> fenetre = contexte.getBean(Moteur.class).reprises().fenetre();
+                assertEquals(true, fenetre.get("open"));
+                assertEquals("2999-03-31T16:00:00Z", fenetre.get("until"));
+                assertEquals("Mise en service", fenetre.get("reason"));
+            });
+            production.withPropertyValues("defar.reprise-de-donnees.jusqua=2999-03-31T18:00:00").run(contexte -> {
+                assertNull(contexte.getStartupFailure());
+                Map<String, Object> fenetre = contexte.getBean(Moteur.class).reprises().fenetre();
+                assertEquals(false, fenetre.get("open"), "une date-heure sans fuseau laisse la fenêtre fermée");
+                assertNull(fenetre.get("until"));
+            });
+            production.run(contexte -> assertEquals(Map.of("open", false), Map.of("open", contexte.getBean(Moteur.class).reprises().fenetre().get("open"))));
+            // La variable d'environnement de l'exploitant, sans propriété.
+            production.withInitializer(c -> c.getEnvironment().getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                    new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                            Map.of(ReglagesDuSocle.VARIABLE_DE_LA_FENETRE, "2020-01-01T00:00:00Z")))).run(contexte -> {
+                assertNull(contexte.getStartupFailure());
+                Moteur moteur = contexte.getBean(Moteur.class);
+                assertEquals(false, moteur.reprises().fenetre().get("open"));
+                assertEquals("2020-01-01T00:00:00Z", moteur.reprises().fenetre().get("until"));
+                assertNull(moteur.reprises().fenetre().get("reason"));
+                // Par la route : fenêtre passée, 409 import-closed, après les droits et avant la lecture du corps
+                // (contrôle à blanc et application d'un lot de RepriseALEssaiTest, fenêtre ouverte : 201).
+                Routeur routeur = contexte.getBean(Routeur.class);
+                moteur.inscrire(null, "N001", "Zoé Exemple", List.of("operateur-reprise"));
+                moteur.inscrire(null, "N002", "Sans rôle", List.of());
+                Reponse sansDroit = routeur.traiter(new Routeur.Appel("POST", "/api/imports/fournitures/categories/check", Map.of(), null, "N002"));
+                assertEquals(403, sansDroit.statut(), () -> Json.ecrire(sansDroit.corps()));
+                Reponse fermee = routeur.traiter(new Routeur.Appel("POST", "/api/imports/fournitures/categories/check", Map.of(), null, "N001"));
+                assertEquals(409, fermee.statut(), () -> Json.ecrire(fermee.corps()));
+                assertEquals("import-closed", ((Map<?, ?>) fermee.corps()).get("code"));
+                moteur.reprises().reglerFenetre("2999-01-01T00:00:00Z", null);
+                Reponse ouverte = routeur.traiter(new Routeur.Appel("POST", "/api/imports/fournitures/categories/check", Map.of(), null, "N001"));
+                assertEquals(400, ouverte.statut(), "fenêtre ouverte : le contrôle suivant, le corps, refuse");
+            });
+        } finally {
+            administration.execute("DROP SCHEMA " + Nommage.citer(schema) + " CASCADE");
+        }
+    }
+
+    /** Chargeur qui sert le modèle résolu d'un projet de test sous {@code defar/modele.json}, comme une application fabriquée. */
+    private ClassLoader avecModele(String chemin) {
+        URL modele = getClass().getResource(chemin);
+        assertNotNull(modele, chemin);
+        return new URLClassLoader(new URL[0], getClass().getClassLoader()) {
+            @Override
+            public URL getResource(String nom) {
+                return nom.equals(SocleAutoConfiguration.RESSOURCE_DU_MODELE) ? modele : super.getResource(nom);
+            }
+        };
     }
 
     private static byte[] concat(byte[] a, byte[] b) {

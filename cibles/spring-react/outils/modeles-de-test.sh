@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Régénère les modèles résolus et jeux d'essai lus par les tests du socle et par les applications d'essai
-# gestion-salles, suivi-achats et conges (et les épreuves des primitives et du cloisonnement pour les tests du socle), depuis les projets d'exemple du dépôt. À relancer quand l'exemple ou la résolution
+# gestion-salles, suivi-achats et conges (et les épreuves des primitives, du cloisonnement, des documents et de la reprise pour les tests du socle), depuis les projets d'exemple du dépôt. À relancer quand l'exemple ou la résolution
 # (src/resolution.js) change.
 #
 #   outils/modeles-de-test.sh
@@ -21,6 +21,24 @@ node bin/resoudre.js examples/epreuve-cloisonnement -c examples/catalogue -o "$C
 # Projet d'épreuve des documents (defar-modele/2, documents/1 : document à la demande et figé, spécimens de signature,
 # code de vérification ; docs/conception-documents.md), avec ses ressources (gabarit, fichiers d'essai).
 node bin/resoudre.js examples/epreuve-documents -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-documents"
+# Projet d'épreuve de la reprise de données (defar-modele/2, import/1 : lots CSV et xlsx, contrôle à blanc et
+# application, marque _import et historique ; docs/conception-reprise.md), avec ses fichiers d'import d'essai.
+node bin/resoudre.js examples/epreuve-reprise -c examples/catalogue -o "$CIBLE/socle/src/test/resources/defar/epreuve-reprise"
+# … et, par persona, le document OpenAPI et /api/meta/session du moteur de référence, que le socle doit rendre à
+# l'identique (RepriseALEssaiTest : routes /api/imports, schémas des lots, marque _import, imports: true).
+node --input-type=module -e "
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { demarrer } from './src/execution/demarrage.js';
+const sortie = process.argv[1];
+mkdirSync(sortie + '/openapi', { recursive: true });
+mkdirSync(sortie + '/session', { recursive: true });
+const { api } = await demarrer('examples/epreuve-reprise', { catalogue: 'examples/catalogue' });
+for (const persona of Object.keys(api.traiter({ methode: 'GET', chemin: '/api/essai/personas' }).corps.personas)) {
+  for (const [dossier, chemin] of [['openapi', '/api/openapi.json'], ['session', '/api/meta/session']]) {
+    writeFileSync(sortie + '/' + dossier + '/' + persona + '.json', JSON.stringify(api.traiter({ methode: 'GET', chemin, identifiant: persona }).corps, null, 2) + '\\n');
+  }
+}
+" "$CIBLE/socle/src/test/resources/defar/epreuve-reprise"
 # Références séquentielles : numéro attribué à la création (epreuve-documents sans assign) et enfant de composition
 # numéroté (epreuve-cloisonnement, LigneMateriel.code), comme tests/numerotation.test.js (NumerotationALEssaiTest).
 node "$CIBLE/outils/modeles-numerotation.mjs" "$CIBLE/socle/src/test/resources/defar"

@@ -10,6 +10,7 @@ import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, prob
 import { parcourirEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametresDuScenario } from './validateur-parametres.js';
 import { verifierFichierDEssai } from './validateur-ressources.js';
+import { verifierEtapesDeReprise } from './validateur-reprises.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
 export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
@@ -551,6 +552,8 @@ export function verifierScenarios(v, m) {
       });
       // Paramètres applicatifs : valeurs du scénario et étapes setting (validateur-parametres.js).
       verifierParametresDuScenario(v, m, scenario, fichier, base);
+      // Reprises de données : étapes import et leur fichier d'import d'essai (validateur-reprises.js).
+      verifierEtapesDeReprise(v, m, scenario, fichier, base);
 
       // Instances connues du scénario : celles du jeu d'essai, de given, puis des étapes create.
       const noms = new Map([...(v.donnees?.refs ?? [])].map(([nom, r]) => [nom, r.entite]));

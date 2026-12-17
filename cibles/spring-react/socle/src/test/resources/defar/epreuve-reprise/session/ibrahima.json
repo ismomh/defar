@@ -1,0 +1,21 @@
+{
+  "id": "ibrahima",
+  "login": "A004",
+  "label": "Ibrahima Sow",
+  "description": "Ibrahima Sow, directeur général",
+  "roles": [
+    "chef",
+    "administrateur"
+  ],
+  "moduleRoles": [
+    "fournitures:valideur",
+    "fournitures:administrateur",
+    "rh-socle:administrateur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "73c36307-ce24-52a7-8bad-9457a7c8fa9c",
+    "_display": "Ibrahima Sow"
+  },
+  "imports": false
+}

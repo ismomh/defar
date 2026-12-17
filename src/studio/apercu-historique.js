@@ -43,6 +43,8 @@ export function choixDeLHistorique(espace, ref) {
 export function phraseDeLEntree(entree, voisines = []) {
   switch (entree.kind) {
     case 'created':
+      // Création par une reprise de données : la reprise et l'état écrit (sans transition).
+      if (entree.source === 'import') return `Créée par reprise « ${entree.importLabel ?? entree.import ?? ''} »${entree.toLabel ?? entree.to ? ` : état ${entree.toLabel ?? entree.to}` : ''}`;
       return 'Création';
     case 'transition':
       return `« ${entree.transitionLabel ?? entree.transition} » : ${entree.fromLabel ?? entree.from} → ${entree.toLabel ?? entree.to}`;

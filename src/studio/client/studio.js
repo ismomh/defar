@@ -21,6 +21,7 @@ import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
+import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
@@ -51,6 +52,7 @@ document.addEventListener('wf-change', (ev) => {
   if (seg) { decider(Number(seg.dataset.decision), ev.detail.index === 0 ? 'garder' : 'ecarter'); return; }
   if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
   if (ev.target.closest('wf-segmented[data-conv-mode-ia]')) { changerMode(ev.detail.index); return; }
+  if (ev.target.closest('wf-segmented[data-reprise-onglet]')) { filtrerCompteRendu({ indiceOnglet: ev.detail.index }); return; }
   const onglets = ev.target.closest('wf-tabs[data-onglets]');
   if (onglets) {
     etat.onglets[onglets.dataset.onglets] = ev.detail.index;
@@ -151,6 +153,9 @@ document.addEventListener('change', (ev) => {
   // Aperçu d'un document : scénario ou persona choisi (vue « Documents »).
   const choixDocument = ev.target.closest('wf-select[data-document-choix]');
   if (choixDocument) { choisirDansLApercu(choixDocument.dataset.documentChoix, ev.target.selectedIndex); return; }
+  // Reprise : fichier d'essai choisi, colonne du compte rendu (vue « Reprises »).
+  if (ev.target.closest('wf-select[data-reprise-fichier]')) { choisirFichierDEssai(ev.target.selectedIndex); return; }
+  if (ev.target.closest('wf-select[data-reprise-colonne]')) { filtrerCompteRendu({ indiceColonne: ev.target.selectedIndex }); return; }
   const personaModele = ev.target.closest('wf-select[data-persona-modele]');
   if (personaModele) {
     const choisi = etat.modeleApercu?.personas?.[ev.target.selectedIndex];

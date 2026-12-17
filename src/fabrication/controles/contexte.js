@@ -154,7 +154,7 @@ export const dire = (r) => `${r.status}${r.corps?.code ? ` ${r.corps.code}` : ''
  *  - lister(persona, entité[, transport]) rend tous les enregistrements que voit le persona (null s'il n'y a pas
  *    accès), chez l'application par défaut, ou par le transport donné (reference).
  */
-export function creerContexte({ modele, essai, transport, oracle = null }) {
+export function creerContexte({ modele, essai, transport, oracle = null, ressources = null }) {
   const controles = [];
   // Rôles de module d'un persona : inclus, ceux de ses rôles applicatifs ; module, ceux qui valent pour lui au
   // départ du jeu d'essai (un rôle réservé à une structure, for, ne vaut que pour une personne qui y est
@@ -196,5 +196,5 @@ export function creerContexte({ modele, essai, transport, oracle = null }) {
     return items;
   };
 
-  return { modele, essai, personas, entites, organigramme, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
+  return { modele, essai, ressources, personas, entites, organigramme, controles, noter, appel, reference, reinitialiser, reinitialiserReference, lister };
 }

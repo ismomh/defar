@@ -46,6 +46,8 @@ export const MODULES_CLIENT = [
   'vue-parametres',
   'vue-documents',
   'surfaces-documents',
+  'vue-reprises',
+  'surfaces-reprises',
   'vue-propositions',
   'vue-regles',
   'vue-relecture',

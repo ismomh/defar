@@ -54,6 +54,7 @@ export function libelleDansIndex(e) {
     case 'roleApplicatif': return etat.index?.rolesApplicatifs?.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'parametre': return m?.parametres?.find((p) => p.nom === e.nom)?.label ?? e.nom;
     case 'document': return m?.documents?.find((d) => d.nom === e.nom)?.label ?? e.nom;
+    case 'reprise': return m?.reprises?.find((d) => d.nom === e.nom)?.label ?? e.nom;
     case 'droits': return m?.label ?? e.module;
     case 'droitsApplication': return 'Qui fait quoi';
     case 'structure': return etat.structures?.structures?.find((x) => x.cle === e.nom)?.libelle ?? e.nom;
@@ -246,7 +247,7 @@ export function boutonProposer(element) {
 
 const SORTES_UTILISE = {
   ecran: 'Écrans', cycle: 'Cycles de vie', regle: 'Règles', role: 'Rôles de module', roleApplicatif: 'Rôles applicatifs', entite: 'Objets gérés',
-  automatisme: 'Automatismes', abonnement: 'Abonnements', evenement: 'Événements', notification: 'Notifications', parametre: 'Paramètres', document: 'Documents', approbation: 'Approbation du rendu',
+  automatisme: 'Automatismes', abonnement: 'Abonnements', evenement: 'Événements', notification: 'Notifications', parametre: 'Paramètres', document: 'Documents', reprise: 'Reprises de données', approbation: 'Approbation du rendu',
   fonctionnalite: 'Fonctionnalités', module: 'Modules', application: 'Application', exigence: 'Besoin', hypothese: 'Hypothèses', scenario: 'Scénarios',
   donnees: 'Données', jeuEssai: 'Jeu d\'essai', provenance: 'Provenance',
 };
@@ -260,6 +261,8 @@ const CAUSES = {
   liste: 'type d\'un attribut', etats: 'états du cycle', 'liste-parametre': 'valeurs permises',
   // Documents (étape 7 de docs/conception-documents.md) : rubrique d'un rôle, production figée, approbation.
   document: 'document', 'cle-document': 'document',
+  // Reprises de données (étape 5 de docs/conception-reprise.md) : rubrique imports d'un rôle, étape import d'un scénario.
+  reprise: 'reprise', 'cle-reprise': 'reprise',
 };
 const PLIAGE = 10;
 

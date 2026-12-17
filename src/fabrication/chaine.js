@@ -20,6 +20,7 @@ import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
+import { decrireReprise } from './bon-reprise.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
@@ -168,7 +169,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     implementationsDeReference = implementations;
     const moteur = creerMoteur(modele, { implementations, essai, ressources });
     moteur.reinitialiser();
-    const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)) });
+    const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), ressources });
     bilanReference = bilan;
     const echecs = echecsDeScenarios(bilan);
     for (const element of absentes) echecs.push(`partie à implémenter sans implémentation de référence : ${element}`);
@@ -223,7 +224,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   try {
     // Rang 3 — les mêmes scénarios, en boîte noire, par l'API de l'application.
     await rang(3, async () => {
-      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true });
+      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true, ressources });
       if (bilanCible.historiqueNonRejoue) {
         bon.reserves.push(`Historique : ${bilanCible.historiqueNonRejoue} constat(s) history des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas servir l'historique des actes du cycle de vie (contrat \`historique\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
       }
@@ -239,7 +240,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         moteur.reinitialiser();
         oracle = transportLocal(creerApi(moteur));
       }
-      const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle });
+      const bilan = await jouerControles({ modele, essai, transport: transportHttp(application.url), oracle, ressources });
       return {
         ok: bilan.ok,
         resume: `${bilan.reussis} contrôle(s) sur ${bilan.total}`,
@@ -345,6 +346,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       bon.reserves.push(...documents.reserves);
       bon.horsChamp.push(...documents.horsChamp);
     }
+    // Reprise de données (docs/conception-reprise.md, section 12) : section, réserves, lignes fixes, hors du champ.
+    const reprise = decrireReprise({ modele, essai });
+    if (reprise.section) bon.reprise = reprise.section;
+    bon.reserves.push(...reprise.reserves);
+    bon.horsChamp.push(...reprise.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

@@ -1,0 +1,18 @@
+{
+  "id": "mariama",
+  "login": "A005",
+  "label": "Mariama Ba",
+  "description": "Mariama Ba, opératrice de la reprise, au service logistique",
+  "roles": [
+    "operateur-reprise"
+  ],
+  "moduleRoles": [
+    "fournitures:repreneur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "73c36207-ce24-50f4-8bad-9557a7c8fc4f",
+    "_display": "Mariama Ba"
+  },
+  "imports": true
+}

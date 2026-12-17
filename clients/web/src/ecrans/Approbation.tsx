@@ -41,6 +41,11 @@ export function PanneauDApprobation({ approbation }: { approbation: Approbation 
   return (
     <Card className="df-approbation" size="small" title={<>Circuit d'approbation <span className="df-carte-sous-titre">{approbation.label}</span></>} extra={approbation.canDecide ? <Tag color="gold">Votre décision est attendue</Tag> : null}>
       <p className="df-discret df-approbation-depuis">« {approbation.transitionLabel} » demandé le {formaterInstant(approbation.since, region.fuseau)}</p>
+      {approbation.declaredAuthor ? (
+        <p className="df-approbation-auteur">
+          Ouvert par la reprise de données. Auteur d'origine déclaré par le fichier : {approbation.declaredAuthor.label}, qui ne peut pas approuver cette demande.
+        </p>
+      ) : null}
       <Steps
         size="small"
         current={courante === -1 ? approbation.steps.length : courante}

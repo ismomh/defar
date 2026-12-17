@@ -21,6 +21,10 @@ import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
 import { contexteDesSources, phraseAvecArticle } from './phrases-documents.js';
 import {
+  lexiqueDesSources, phraseDeLaReprise, phraseDeLaSource, phraseDeColonne, phraseDeValeurFixe, phraseDesEtats, phraseDeLIdentite,
+  phraseDeLExistant, phraseDesCircuits, phrasesDesExemptions,
+} from './phrases-reprises.js';
+import {
   accord, contexteComposant, decrireComposant, decrireLieu, entiteDuComposant, enumerer, estNoeud, guillemets, lecteurEspace, libelles,
   nomComposant, pluriel, proprietesNoeud, typeNoeud,
 } from './lieux.js';
@@ -622,9 +626,17 @@ const COMPARATEURS = {
         for (const d of (a.documents ?? []).filter((x) => !(b.documents ?? []).includes(x))) {
           emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'documents', a.documents.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} n'obtient plus le document ${guillemets(libelleDocument(ctx.espace, module, d))} à la demande.` });
         }
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents'] });
+        // Reprises que le rôle lance (rubrique imports, docs/conception-reprise.md, décision 8).
+        const libelleReprise = (n) => lecteurAvecCatalogue(ctx.espace)(`modules/${module}/imports.json`)?.imports?.[n]?.label ?? n;
+        for (const d of (b.imports ?? []).filter((x) => !(a.imports ?? []).includes(x))) {
+          emettre({ nature: 'ajout', chemin: pointeur('roles', nom, 'imports', b.imports.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} peut désormais lancer la reprise ${guillemets(libelleReprise(d))}.` });
+        }
+        for (const d of (a.imports ?? []).filter((x) => !(b.imports ?? []).includes(x))) {
+          emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'imports', a.imports.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} ne peut plus lancer la reprise ${guillemets(libelleReprise(d))}.` });
+        }
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents', 'imports'] });
         if (proprietes.length) {
-          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined });
+          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined, imports: undefined });
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
             technique: technique(sans(a), sans(b), 'roles', nom) });
         }
@@ -672,6 +684,54 @@ const COMPARATEURS = {
         for (const champ of (a.blank ?? []).filter((x) => !(b.blank ?? []).includes(x))) {
           if (Object.hasOwn(b.fields ?? {}, champ)) continue; // dit par « montre » ci-dessus
           emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'blank'), resume: `Document ${D} : le champ ${guillemets(champ)} n'est plus déclaré vide.` });
+        }
+      },
+    });
+  },
+
+  // Reprises de données (imports.json ; docs/conception-reprise.md, section 13) : mêmes phrases que la fiche du studio et
+  // le bon (src/phrases-reprises.js), par reprise puis par colonne, valeur fixe, état admis, exemption et option.
+  imports(L, module, fichier, avant, apres, sortie, ctx = {}) {
+    const bloc = 'reprises';
+    const emettre = (c) => sortie({ bloc, fichier, ...c });
+    const lire = lecteurAvecCatalogue(ctx.espace);
+    parCle(avant.imports, apres.imports, {
+      ajout: (nom, r) => emettre({ nature: 'ajout', chemin: pointeur('imports', nom), resume: `Ajout de la reprise ${guillemets(r.label ?? nom)}, qui ${phraseDeLaReprise(lexiqueDesSources(lire, module, r.entity), r)}.` }),
+      suppression: (nom, r) => emettre({ nature: 'suppression', chemin: pointeur('imports', nom), resume: `Suppression de la reprise ${guillemets(r.label ?? nom)}.` }),
+      modification: (nom, a, b) => {
+        const lx = lexiqueDesSources(lire, module, b.entity);
+        const R = `Reprise ${guillemets(b.label ?? nom)}`;
+        const p = (...c) => pointeur('imports', nom, ...c);
+        if (!egal(a.label, b.label)) emettre({ nature: 'modification', chemin: p('label'), resume: `La reprise ${guillemets(a.label ?? nom)} s'appelle désormais ${guillemets(b.label ?? nom)}.` });
+        if (!egal(a.description, b.description)) emettre({ nature: 'modification', chemin: p('description'), resume: `${R} : description ${b.description === undefined ? 'retirée' : a.description === undefined ? 'ajoutée' : 'modifiée'}.` });
+        if (!egal(a.entity, b.entity)) emettre({ nature: 'modification', chemin: p('entity'), resume: `${R} : entité ${guillemets(a.entity)} → ${guillemets(b.entity)}.` });
+        if (!egal(a.source, b.source)) emettre({ nature: 'modification', chemin: p('source'), resume: `${R} : ${phraseDeLaSource(a.source)} → ${phraseDeLaSource(b.source)}.` });
+        if (!egal(a.match, b.match)) emettre({ nature: 'modification', chemin: p('match'), resume: `${R} : ${phraseDeLIdentite(lx, b.match)}` });
+        if (!egal(a.onExisting, b.onExisting)) emettre({ nature: 'modification', chemin: p('onExisting'), resume: `${R} : ${phraseDeLExistant(b.onExisting)}` });
+        if (!egal(a.unscoped, b.unscoped)) emettre({ nature: 'modification', chemin: p('unscoped'), resume: b.unscoped ? `${R} : une ligne sans structure est admise (réserve au bon).` : `${R} : une ligne sans structure est de nouveau refusée.` });
+        if (!egal(a.correctClosed, b.correctClosed)) emettre({ nature: 'modification', chemin: p('correctClosed'), resume: b.correctClosed ? `${R} : correction historique exceptionnelle des enregistrements clos, motif : ${b.correctClosed.reason} (réserve au bon).` : `${R} : plus de correction historique des enregistrements clos.` });
+        parCle(a.columns, b.columns, {
+          ajout: (h, c) => emettre({ nature: 'ajout', chemin: p('columns', h), resume: `${R} : ${phraseDeColonne(lx, h, c)}` }),
+          suppression: (h) => emettre({ nature: 'suppression', chemin: p('columns', h), resume: `${R} : la colonne ${guillemets(h)} n'est plus liée (elle sera ignorée).` }),
+          modification: (h, x, y) => emettre({ nature: 'modification', chemin: p('columns', h), resume: `${R} : ${phraseDeColonne(lx, h, y)} (au lieu de : ${phraseDeColonne(lx, h, x).replace(/\.$/, '')})` }),
+        });
+        parCle(a.constants, b.constants, {
+          ajout: (n, v) => emettre({ nature: 'ajout', chemin: p('constants', n), resume: `${R} : ${phraseDeValeurFixe(lx, n, v)}` }),
+          suppression: (n) => emettre({ nature: 'suppression', chemin: p('constants', n), resume: `${R} : plus de valeur fixe pour ${guillemets(lx.membre(n)?.label ?? n)}.` }),
+          modification: (n, x, y) => emettre({ nature: 'modification', chemin: p('constants', n), resume: `${R} : ${phraseDeValeurFixe(lx, n, y)}` }),
+        });
+        parCle(a.states, b.states, {
+          ajout: (n, e) => emettre({ nature: 'ajout', chemin: p('states', n), resume: `${R} : ${phraseDesEtats(lx, n, e)}` }),
+          suppression: (n) => emettre({ nature: 'suppression', chemin: p('states', n), resume: `${R} : aucun état admis pour ${guillemets(lx.membre(n)?.label ?? n)}.` }),
+          modification: (n, x, y) => emettre({ nature: 'modification', chemin: p('states', n), resume: `${R} : ${phraseDesEtats(lx, n, y)}` }),
+        });
+        if (!egal(a.openCircuits, b.openCircuits)) emettre({ nature: 'modification', chemin: p('openCircuits'), resume: b.openCircuits ? `${R} : ${phraseDesCircuits(lx, b.openCircuits)}` : `${R} : les circuits d'approbation ne s'ouvrent plus à la reprise.` });
+        if (!egal(a.exempt, b.exempt)) {
+          const libelleRegle = (r) => r;
+          const avantX = new Set(phrasesDesExemptions(lx, a.exempt, libelleRegle));
+          const apresX = phrasesDesExemptions(lx, b.exempt, libelleRegle);
+          for (const x of apresX.filter((y) => !avantX.has(y))) emettre({ nature: 'ajout', chemin: p('exempt'), resume: `${R} : ${x.replace(/\.$/, '')} (réserve au bon).` });
+          for (const x of [...avantX].filter((y) => !apresX.includes(y))) emettre({ nature: 'suppression', chemin: p('exempt'), resume: `${R} : exemption levée : ${x}` });
         }
       },
     });

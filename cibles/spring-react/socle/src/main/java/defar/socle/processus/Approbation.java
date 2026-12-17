@@ -24,6 +24,11 @@ final class Approbation {
     final String ouvertePar;
     final String ouverteLe;
     final List<Etape> etapes;
+    /**
+     * Auteur d'origine déclaré par le fichier d'une reprise de données ({@code openCircuits.author}), écarté des
+     * approbateurs comme l'auteur de la demande ; {@code null} hors d'une reprise (docs/conception-reprise.md, décision 6).
+     */
+    String auteurDeclare;
     String statut;
     String closePar;
     String closeLe;

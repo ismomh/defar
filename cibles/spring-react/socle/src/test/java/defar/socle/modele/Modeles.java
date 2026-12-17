@@ -40,6 +40,11 @@ public final class Modeles {
         return charger("epreuve-documents");
     }
 
+    /** Modèle du projet d'épreuve de la reprise de données (import/1), produit par {@code outils/modeles-de-test.sh}. */
+    public static Modele epreuveReprise() {
+        return charger("epreuve-reprise");
+    }
+
     /** epreuve-documents sans l'action assign de « soumettre » : numéro attribué à la création ({@code outils/modeles-numerotation.mjs}). */
     public static Modele numerotationCreation() {
         return charger("numerotation-creation");

@@ -95,6 +95,10 @@
           },
           "minItems": 1
         },
+        "importClosed": {
+          "description": "La fenêtre de reprise est fermée pendant le scénario (comme si DEFAR_REPRISE_DE_DONNEES_JUSQUA était passée) : une étape import est refusée par import-closed, le journal des lots reste lisible.",
+          "type": "boolean"
+        },
         "steps": {
           "type": "array",
           "items": { "$ref": "#/$defs/step" },
@@ -121,6 +125,9 @@
         "setting": { "description": "Modifie la valeur de ce paramètre applicatif (nom court ou « module:nom ») par l'API (PUT /api/settings/{module}/{nom}), avec la valeur de value ; refusée par forbidden (droit absent), range (hors des bornes), format (mauvais type, code inconnu) ou conflict (version périmée).", "$ref": "../settings/v1.json#/$defs/settingRef" },
         "value": { "description": "Avec setting : la nouvelle valeur." },
         "version": { "description": "Avec setting : la version (_version) envoyée ; par défaut, celle que lit le persona juste avant (GET /api/settings). Une version périmée fait refuser l'étape (conflict).", "type": "integer", "minimum": 0 },
+        "import": { "description": "Contrôle à blanc d'un fichier d'import d'essai par cette reprise (nom court, reprise du module, ou « module:nom », imports.json) : POST /api/imports/{module}/{nom}/check ; avec apply, le lot est ensuite appliqué sur le plan rendu.", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "file": { "description": "Avec import : fichier d'import d'essai, rangé dans le dossier imports/ du module de la reprise (nom du fichier seul).", "type": "string", "pattern": "^[^/\\\\]+\\.(csv|xlsx)$", "message": "nom de fichier attendu, sans dossier, en .csv ou .xlsx (ex. demandes-essai.csv)" },
+        "apply": { "description": "Avec import : contrôle puis application du lot (POST …/runs/{id}/apply avec le plan rendu) ; le constat porte alors sur l'application.", "type": "boolean" },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
         "on": { "description": "Instance concernée par la transition, l'événement, ou la validation d'une étape en modification.", "$ref": "#/$defs/target" },
         "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
@@ -183,10 +190,11 @@
         { "required": ["validate"] },
         { "required": ["wait"] },
         { "required": ["emit"] },
-        { "required": ["setting", "value"] }
+        { "required": ["setting", "value"] },
+        { "required": ["import", "file"] }
       ],
-      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value)",
-      "dependentRequired": { "value": ["setting"], "version": ["setting"] },
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value), import (avec file)",
+      "dependentRequired": { "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"] },
       "additionalProperties": false
     },
     "expect": {
@@ -262,6 +270,21 @@
         },
         "total": { "description": "Avec aggregate : nombre de groupes avant limit.", "type": "integer", "minimum": 0 },
         "truncated": { "description": "Avec aggregate : la limite a coupé des groupes.", "type": "boolean" },
+        "import": {
+          "description": "Avec import : le lot contrôlé ou appliqué (docs/scenarios.md, « Reprise de données »). Seuls les comptes cités sont comparés ; errors et warnings, s'ils sont cités, sont les listes entières dans l'ordre des lignes, chaque entrée par line, code et column s'il est donné ([] : aucune). Les messages ne sont jamais comparés.",
+          "type": "object",
+          "properties": {
+            "created": { "type": "integer", "minimum": 0 },
+            "updated": { "type": "integer", "minimum": 0 },
+            "unchanged": { "type": "integer", "minimum": 0 },
+            "rejected": { "type": "integer", "minimum": 0 },
+            "warnings": { "type": "integer", "minimum": 0 },
+            "errors": { "type": "array", "items": { "$ref": "#/$defs/importRemark" } },
+            "lineWarnings": { "type": "array", "items": { "$ref": "#/$defs/importRemark" } }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
         "notified": {
           "description": "Notifications produites par l'action.",
           "type": "array",
@@ -287,6 +310,17 @@
         }
       },
       "minProperties": 1,
+      "additionalProperties": false
+    },
+    "importRemark": {
+      "description": "Erreur ou avertissement attendu d'une ligne d'un lot de reprise.",
+      "type": "object",
+      "properties": {
+        "line": { "description": "Numéro de la ligne dans le fichier (la ligne physique, en-tête compris).", "type": "integer", "minimum": 1 },
+        "code": { "type": "string", "minLength": 1 },
+        "column": { "description": "Colonne du fichier en cause (son en-tête).", "type": "string", "minLength": 1 }
+      },
+      "required": ["line", "code"],
       "additionalProperties": false
     },
     "historyEntry": {

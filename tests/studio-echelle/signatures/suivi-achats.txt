@@ -1,4 +1,4 @@
-== accueil 9abddce1e2acd9d9 (324 éléments)
+== accueil de47782bf30f637f (333 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -279,6 +279,15 @@ body [class="studio-app"]
             tr
              td « Documents »
               span [class="studio-petit"] « documents »
+             td « au besoin »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-neutral"] « non activée (au besoin) »
+             td « — »
+            tr
+             td « Reprise de données »
+              span [class="studio-petit"] « import »
              td « au besoin »
              td « plateforme »
              td

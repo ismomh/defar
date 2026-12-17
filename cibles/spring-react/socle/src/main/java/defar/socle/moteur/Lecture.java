@@ -85,7 +85,20 @@ public final class Lecture {
         Entite e = moteur.entite(ref);
         return moteur.transaction(() -> {
             Visible visible = visible(session, e, id);
-            return presenter(session, e, visible.enr(), visible.acces(), null, false);
+            Map<String, Object> sortie = presenter(session, e, visible.enr(), visible.acces(), null, false);
+            // Marque de reprise (docs/contrat-api.md, « Reprise de données ») : à la lecture d'un enregistrement seulement,
+            // pour une entité visée par une reprise, après _approval.
+            if (moteur.reprises().entiteVisee(ref)) {
+                Map<String, Object> marquee = new LinkedHashMap<>();
+                sortie.forEach((cle, valeur) -> {
+                    marquee.put(cle, valeur);
+                    if ("_approval".equals(cle)) {
+                        marquee.put("_import", moteur.reprises().marqueDe(ref, visible.enr().get(Magasin.ID)));
+                    }
+                });
+                return marquee;
+            }
+            return sortie;
         });
     }
 

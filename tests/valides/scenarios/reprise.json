@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    {
+      "id": "reprise",
+      "label": "Reprise contrôlée puis appliquée, fenêtre fermée",
+      "importClosed": false,
+      "steps": [
+        { "as": "mariama", "import": "demandes", "file": "demandes-essai.csv", "expect": { "import": { "created": 3, "rejected": 1, "errors": [{ "line": 5, "column": "Catégorie", "code": "reference" }], "lineWarnings": [] } } },
+        { "as": "mariama", "import": "fournitures:demandes", "file": "demandes-essai-corrige.csv", "apply": true, "expect": { "import": { "created": 4, "warnings": 0 }, "emitted": [], "notified": [] } },
+        { "as": "awa", "import": "demandes", "file": "demandes.xlsx", "expect": { "refused": "forbidden" } }
+      ]
+    }
+  ]
+}
