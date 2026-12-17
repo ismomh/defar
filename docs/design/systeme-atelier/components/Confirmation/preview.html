@@ -1,0 +1,28 @@
+<!-- @dsCard group="Saisie" height=300 subtitle="Confirmation d'une suppression : Utilisé par chiffré, anomalies laissées, geste en danger" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--surface-detail);padding:20px 24px;border:1px solid var(--hairline);border-radius:var(--radius-xl)}
+    h3{margin:0 0 12px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+    .c{background:var(--surface-muted);border:1px solid var(--hairline);border-radius:var(--radius-lg);padding:14px 16px}
+    h4{margin:0 0 8px;font-size:13px;font-weight:500}
+    ul{margin:0 0 12px;padding-left:18px}
+    li{margin:2px 0}
+    li.p{font-size:12px;color:var(--ink-secondary)}
+    .a{display:flex;gap:8px}
+    button{height:32px;padding:0 14px;border-radius:var(--radius-md);font:inherit;font-weight:500;cursor:pointer}
+    button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .x{background:var(--removed);color:#fff;border:0}
+    .s{background:transparent;color:var(--ink);border:0}
+  </style>
+  <h3>Zone demandée</h3>
+  <div class="c" role="alertdialog" aria-labelledby="t" aria-describedby="x">
+    <h4 id="t">Supprimer l'objet « Zone demandée » ?</h4>
+    <ul id="x">
+      <li>Utilisé par 1 écran, 1 entité, 3 scénarios et 1 jeu de données.</li>
+      <li>4 références resteront à corriger : elles deviendront des anomalies du brouillon.</li>
+      <li>1 jeu de données devra être corrigé par l'assistant.</li>
+      <li class="p">objet géré « Zone demandée » supprimé</li>
+    </ul>
+    <div class="a"><button class="x" type="button">Supprimer</button><button class="s" type="button">Annuler</button></div>
+  </div>
+</div>

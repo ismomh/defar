@@ -1,0 +1,1 @@
+{ "type": "workflow", "entity": "Commande", "stateField": "etat", "initial": "A", "transitions": [{ "id": "livrer", "from": "A", "to": "B", "approval": "c" }], "approvals": { "c": { "steps": [{ "label": "Chef", "approver": { "role": "chef" }, "timeout": "2 jours" }] } } }

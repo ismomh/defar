@@ -1,0 +1,223 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "opposition-carte-detail",
+  "title": "Mise en opposition d'une carte",
+  "template": "form",
+  "entity": "OppositionCarte",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Monétique",
+          "Opposition de carte",
+          "Demande"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Mise en opposition d'une carte",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Visée",
+          "En cours",
+          "Traitée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "demandeur"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "referenceCarte"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "motifOpposition"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateConstat"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "heureConstat"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "declarationAutorite"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler",
+              "transition": "annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Viser",
+              "transition": "valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Refuser",
+              "transition": "refuser"
+            }
+          },
+          {
+            "button": {
+              "content": "Prendre en charge",
+              "transition": "prendre-en-charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Clore le traitement",
+              "transition": "traiter"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Rejeter",
+              "transition": "rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

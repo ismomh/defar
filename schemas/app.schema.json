@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/app/v1.json",
+  "title": "Manifeste de projet",
+  "description": "Identité, cible de génération, modules, rôles applicatifs, menu, authentification et livraison d'un projet (fichier app.json).",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "$ref": "../module/v1.json#/$defs/kebabName" },
+    "label": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "version": { "$ref": "../module/v1.json#/$defs/semver" },
+    "target": {
+      "type": "object",
+      "properties": {
+        "generator": { "description": "Cible de fabrication (ex. spring-react).", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "generatorVersion": { "description": "Version de la cible (ex. 1.x).", "type": "string", "minLength": 1 },
+        "template": { "description": "Template de projet.", "type": "string", "minLength": 1 },
+        "options": {
+          "description": "Options propres à la cible (ex. basePackage, packaging), validées par le schéma que publie la cible.",
+          "type": "object"
+        }
+      },
+      "required": ["generator"],
+      "additionalProperties": false
+    },
+    "locale": {
+      "description": "Langue, fuseau horaire et devise de l'application.",
+      "type": "object",
+      "properties": {
+        "language": { "description": "Langue de l'interface (ex. fr).", "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+        "timezone": { "description": "Fuseau horaire IANA dans lequel dates et heures sont lues et affichées (ex. Africa/Dakar).", "type": "string", "pattern": "^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$" },
+        "currency": { "description": "Devise par défaut des montants, code ISO 4217 (ex. XOF).", "type": "string", "pattern": "^[A-Z]{3}$" }
+      },
+      "additionalProperties": false
+    },
+    "designSystem": {
+      "description": "Jetons minimaux du thème (docs/conception-documents.md, décision 10) : deux couleurs, un logo et une police déposés dans le projet. Le logo et la police sont des ressources du projet, jamais des URL : aucune lecture réseau au moment du rendu.",
+      "type": "object",
+      "properties": {
+        "theme": { "description": "Nom d'un thème ; ni appliqué ni vérifié avant le rang 11 (thème et design des cibles).", "type": "string", "minLength": 1 },
+        "primaryColor": { "description": "Couleur principale, appliquée par le client générique.", "$ref": "#/$defs/color" },
+        "secondaryColor": { "description": "Couleur secondaire, réservée à la mise en forme standard des documents (étape ultérieure du chantier 2).", "$ref": "#/$defs/color" },
+        "logo": {
+          "description": "Logo de l'application, ressource du projet : assets/<nom>.png ou .jpg (PNG ou JPEG, 512 Kio au plus). Affiché par le client dans la coquille, avant le nom de l'application.",
+          "type": "string",
+          "pattern": "^assets/[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.([pP][nN][gG]|[jJ][pP][eE]?[gG])$",
+          "message": "le logo est un fichier du projet rangé directement dans assets/ (sans sous-dossier), dont le nom ne commence ni par un point ni par une espace et se termine par .png, .jpg ou .jpeg, en minuscules ou en majuscules (ex. assets/logo.png) ; une URL n'est pas admise"
+        },
+        "font": {
+          "description": "Police de l'application, ressource du projet : assets/polices/<nom>.ttf ou .otf (TrueType ou OpenType, 2 Mio au plus). Appliquée par le client et embarquée dans les documents ; sans elle, le client garde la pile système et les documents prennent DejaVu Sans. Son dépôt vaut déclaration de l'analyste que sa licence en permet l'embarquement.",
+          "type": "string",
+          "pattern": "^assets/polices/[^/\\\\:.\\s\\u0000-\\u001f\\u007f][^/\\\\:\\u0000-\\u001f\\u007f]*\\.([tT][tT][fF]|[oO][tT][fF])$",
+          "message": "la police est un fichier du projet rangé directement dans assets/polices/ (sans sous-dossier), dont le nom ne commence ni par un point ni par une espace et se termine par .ttf ou .otf, en minuscules ou en majuscules (ex. assets/polices/texte.ttf) ; une URL n'est pas admise"
+        }
+      },
+      "additionalProperties": false
+    },
+    "modules": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "description": "Dossiers de modules/.",
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/moduleName" },
+          "uniqueItems": true
+        },
+        "catalog": {
+          "description": "Modules du catalogue, référencés par nom et contrainte de version.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "$ref": "../module/v1.json#/$defs/moduleName" },
+              "version": { "$ref": "../module/v1.json#/$defs/versionConstraint" }
+            },
+            "required": ["name", "version"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "anyOf": [
+        { "required": ["local"], "properties": { "local": { "type": "array", "minItems": 1 } } },
+        { "required": ["catalog"], "properties": { "catalog": { "type": "array", "minItems": 1 } } }
+      ],
+      "additionalProperties": false
+    },
+    "activations": {
+      "description": "Capacités du noyau activées (true) ou désactivées (false) par le projet (docs/conception-capacites.md). Une clé absente laisse la capacité à son niveau : activée pour une capacité par défaut, non activée pour une capacité au besoin. Les capacités du cœur ne se désactivent pas ; une capacité du catalogue s'active par la présence de son module dans modules.catalog, jamais ici. Désactiver interdit de s'en servir dans le modèle, sans retirer de routes de l'application fabriquée. Jamais recopié dans le modèle résolu.",
+      "type": "object",
+      "propertyNames": {
+        "enum": ["notifications", "aggregates", "files", "externalApi", "settings", "organization", "documents", "import", "sequences"],
+        "message": "capacité du noyau attendue parmi notifications, aggregates, files, externalApi, settings, organization, documents et sequences (le cœur ne se désactive pas ; une capacité du catalogue s'active par modules.catalog)"
+      },
+      "additionalProperties": { "type": "boolean" }
+    },
+    "customizations": {
+      "description": "Personnalisations des modules importés, par module, limitées à leurs points d'extension.",
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/moduleName" },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": { "$ref": "../module/v1.json#/$defs/extensionOperation" },
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/elementPath" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "minProperties": 1
+      }
+    },
+    "roles": {
+      "description": "Rôles applicatifs composés à partir des rôles des modules.",
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
+      "additionalProperties": { "$ref": "#/$defs/appRole" }
+    },
+    "menu": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/menuGroup" }
+    },
+    "auth": {
+      "description": "Authentification : hors modèle métier, configurée ici.",
+      "type": "object",
+      "properties": {
+        "provider": { "enum": ["keycloak", "oidc", "ldap", "database"] },
+        "params": { "type": "object" },
+        "user": {
+          "description": "Entité qui représente les utilisateurs dans le modèle : c'est elle que rend l'opérateur currentUser.",
+          "type": "object",
+          "properties": {
+            "entity": { "description": "Entité des utilisateurs, préfixée par son module (ex. rh-socle:Agent).", "$ref": "#/$defs/qualifiedName" },
+            "login": { "description": "Attribut de l'entité qui porte l'identifiant de connexion (unique et obligatoire).", "$ref": "../domain/v1.json#/$defs/memberName" },
+            "email": { "description": "Attribut de l'entité qui porte l'adresse électronique, pour les notifications.", "$ref": "../domain/v1.json#/$defs/memberName" },
+            "claim": { "description": "Champ du jeton qui porte l'identifiant de connexion (par défaut preferred_username).", "type": "string", "minLength": 1 }
+          },
+          "required": ["entity", "login"],
+          "additionalProperties": false
+        },
+        "rolesClaim": { "description": "Champ du jeton qui porte les rôles applicatifs (par défaut roles).", "type": "string", "minLength": 1 }
+      },
+      "required": ["provider"],
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": { "enum": ["compose", "kubernetes", "helm"] },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "observability": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["name", "label", "version", "target", "modules"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
+    },
+    "qualifiedName": {
+      "description": "Élément d'un module, préfixé par le nom du module (ex. « reservations:gestionnaire »).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[A-Za-z][A-Za-z0-9-]*$"
+    },
+    "appRole": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "includes": {
+          "description": "Rôles de modules composant ce rôle applicatif.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/qualifiedName" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": ["includes"],
+      "additionalProperties": false
+    },
+    "menuGroup": {
+      "type": "object",
+      "properties": {
+        "group": { "type": "string", "minLength": 1 },
+        "icon": { "type": "string" },
+        "from": {
+          "description": "Reprend toutes les entrées de menu d'un module.",
+          "$ref": "../module/v1.json#/$defs/moduleName"
+        },
+        "items": {
+          "description": "Entrées choisies, préfixées par leur module.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/qualifiedName" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": ["group"],
+      "allOf": [
+        {
+          "oneOf": [{ "required": ["from"] }, { "required": ["items"] }],
+          "message": "un groupe de menu reprend soit un module entier (from), soit des entrées choisies (items)"
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

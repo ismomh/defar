@@ -1,0 +1,2 @@
+{ "type": "workflow", "entity": "DemandeConge", "stateField": "statut", "initial": "BROUILLON",
+  "transitions": [ { "id": "classer", "from": "BROUILLON", "to": "ANNULEE", "system": true, "roles": ["valideur"] } ] }

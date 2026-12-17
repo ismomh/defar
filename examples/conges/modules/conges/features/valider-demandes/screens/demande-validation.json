@@ -1,0 +1,121 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-validation",
+  "title": "Demandes à valider",
+  "template": "masterDetail",
+  "entity": "DemandeConge",
+  "content": [
+    {
+      "heading": {
+        "title": "Demandes à valider",
+        "subtitle": "Les demandes qui attendent votre décision"
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "col": {
+              "title": "En attente",
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "agent.nomComplet",
+                      "type",
+                      "dateDebut",
+                      "dateFin",
+                      "joursOuvres",
+                      "dateSoumission"
+                    ],
+                    "filter": "aTraiter",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "selectable": true,
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "col": {
+              "title": "Demande",
+              "content": [
+                {
+                  "card": {
+                    "title": "Détail",
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "agent"
+                        }
+                      },
+                      {
+                        "row": {
+                          "content": [
+                            {
+                              "field": {
+                                "bind": "type"
+                              }
+                            },
+                            {
+                              "field": {
+                                "bind": "dateDebut"
+                              }
+                            },
+                            {
+                              "field": {
+                                "bind": "dateFin"
+                              }
+                            },
+                            {
+                              "field": {
+                                "bind": "joursOuvres"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "motif"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "motifRefus",
+                          "hint": "Obligatoire pour refuser"
+                        }
+                      }
+                    ],
+                    "slots": {
+                      "footer": [
+                        {
+                          "button": {
+                            "danger": true,
+                            "content": "Refuser",
+                            "transition": "refuser"
+                          }
+                        },
+                        {
+                          "button": {
+                            "primary": true,
+                            "content": "Valider",
+                            "transition": "valider"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

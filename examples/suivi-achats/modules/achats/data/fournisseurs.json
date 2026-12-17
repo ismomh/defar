@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Fournisseur",
+  "kind": "sample",
+  "rows": [
+    { "code": "F001", "raisonSociale": "Sahel Informatique", "email": "contact@sahel-informatique.example", "telephone": "+221 33 800 00 01", "siteWeb": "https://sahel-informatique.example", "evaluation": 4, "categories": ["INFO"] },
+    { "code": "F002", "raisonSociale": "Bureau Plus", "email": "ventes@bureau-plus.example", "evaluation": 3, "categories": ["MOB", "FOUR"] },
+    { "code": "F003", "raisonSociale": "Teranga Conseil", "email": "contact@teranga-conseil.example", "evaluation": 5, "categories": ["PREST"] },
+    { "code": "F004", "raisonSociale": "Papeterie du Plateau", "evaluation": 2, "actif": false, "categories": ["FOUR"] }
+  ]
+}

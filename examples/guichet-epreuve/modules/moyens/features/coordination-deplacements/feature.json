@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "coordination-deplacements",
+  "label": "Coordination des déplacements",
+  "description": "Demande de coordination des déplacements d'une mission (étapes, moyens de transport, horaires), validée par le chef puis organisée par le Service logistique et moyens. Chaque étape tombe dans la période de la mission.",
+  "menu": [
+    {
+      "id": "coordination-deplacements",
+      "label": "Coordination des déplacements",
+      "icon": "map-pin",
+      "category": "Moyens",
+      "screen": "coordination-deplacements-list"
+    }
+  ]
+}

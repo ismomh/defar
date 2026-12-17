@@ -1,0 +1,61 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DeclarationHonneur",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "declaration-honneur-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "objetDeclaration": "NON_CUMUL",
+      "texteDeclaration": "Je déclare n'exercer aucune autre activité rémunérée en dehors de mes fonctions.",
+      "faitLe": "2026-12-14",
+      "certifie": true,
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-14"
+    },
+    {
+      "_ref": "declaration-honneur-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "objetDeclaration": "EXACTITUDE",
+      "texteDeclaration": "Je déclare exactes les informations fournies lors de la mise à jour de mon dossier.",
+      "faitLe": "2026-12-01",
+      "certifie": true,
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "GP-SUD",
+      "observations": "Déclaration enregistrée au dossier de l'agent.",
+      "dateTraitement": "2026-12-09"
+    },
+    {
+      "_ref": "declaration-honneur-agent-est-1-brouillon",
+      "demandeur": "AG-EST-1",
+      "fiche": {
+        "ref": "fiche-agent-est-1"
+      },
+      "objetDeclaration": "ABSENCE_CONFLIT",
+      "texteDeclaration": "Je déclare n'avoir aucun intérêt dans les fournisseurs du Service logistique et moyens.",
+      "faitLe": "2026-12-18",
+      "certifie": true,
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "declaration-honneur-directeur-2-validee",
+      "demandeur": "DIR-2",
+      "fiche": {
+        "ref": "fiche-directeur-2"
+      },
+      "objetDeclaration": "AUTRE",
+      "texteDeclaration": "Je déclare avoir pris connaissance de la charte de déontologie interne.",
+      "faitLe": "2026-12-07",
+      "certifie": true,
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-07"
+    }
+  ]
+}

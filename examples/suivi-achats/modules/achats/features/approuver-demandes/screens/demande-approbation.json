@@ -1,0 +1,69 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-approbation",
+  "title": "Demandes à approuver",
+  "template": "masterDetail",
+  "entity": "DemandeAchat",
+  "content": [
+    { "heading": { "title": "Demandes à approuver", "subtitle": "Les demandes qui attendent votre décision" } },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "col": {
+              "title": "En attente",
+              "content": [
+                {
+                  "table": {
+                    "bind": ["objet", "demandeur.nomComplet", "total", "urgence", "dateSoumission"],
+                    "filter": "aTraiter",
+                    "sort": ["dateSoumission"],
+                    "search": ["objet"],
+                    "selectable": true,
+                    "empty": "Aucune demande à approuver"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "col": {
+              "title": "Demande",
+              "content": [
+                {
+                  "card": {
+                    "title": "Détail",
+                    "content": [
+                      { "field": { "bind": "objet" } },
+                      { "row": { "content": [{ "field": { "bind": "categorie" } }, { "field": { "bind": "dateBesoin" } }, { "field": { "bind": "urgence" } }] } },
+                      { "field": { "bind": "justification" } },
+                      {
+                        "accordion": {
+                          "title": "Lignes de la demande",
+                          "open": true,
+                          "content": [
+                            { "table": { "relation": "lignes", "bind": ["designation", "quantite", "prixUnitaire", "montant"] } }
+                          ]
+                        }
+                      },
+                      { "field": { "bind": "total" } },
+                      { "field": { "bind": "motifRefus", "hint": "Obligatoire pour refuser" } }
+                    ],
+                    "slots": {
+                      "footer": [
+                        { "button": { "danger": true, "content": "Refuser", "transition": "refuser" } },
+                        { "button": { "primary": true, "content": "Viser", "transition": "viser" } },
+                        { "button": { "primary": true, "content": "Approuver", "transition": "approuver" } }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "EngagementCree": {
+      "label": "Engagement créé",
+      "description": "Un montant vient d'être engagé sur une ligne budgétaire.",
+      "version": 1,
+      "entity": "Engagement",
+      "payload": {
+        "objet": { "type": "text", "from": "objet" },
+        "ligne": { "type": "text", "from": "ligne.code", "required": true },
+        "montant": { "type": "amount", "from": "montant", "required": true },
+        "disponible": { "type": "amount", "from": "ligne.disponible", "description": "Disponible de la ligne après l'engagement" }
+      },
+      "lifecycle": { "on": "created" }
+    }
+  }
+}

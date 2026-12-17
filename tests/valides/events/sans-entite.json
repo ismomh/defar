@@ -1,0 +1,8 @@
+{
+  "events": {
+    "RelanceHebdomadaire": { "version": 1, "label": "Relance hebdomadaire des gestionnaires" },
+    "SynchronisationDemandee": { "version": 1, "payload": { "motif": { "type": "text" } }, "delivery": { "orderedByEntity": false } },
+    "DemandePerimee": { "version": 1, "entity": "DemandeConge", "payload": { "dateDebut": { "type": "date", "from": "dateDebut" } } },
+    "AbsenceDeclaree": { "version": 1, "entity": "DemandeConge", "payload": { "referenceSirh": { "type": "text" } } }
+  }
+}

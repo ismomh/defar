@@ -1,0 +1,158 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "questionnaire-reprise-list",
+  "title": "Questionnaire de reprise",
+  "template": "list",
+  "entity": "QuestionnaireReprise",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Santé",
+          "Questionnaire de reprise"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Questionnaires de reprise",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau questionnaire",
+              "operation": "create",
+              "screen": "questionnaire-reprise-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "dateReprise",
+                      "dureeAbsenceJours",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesQuestionnaireReprise",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire",
+                    "screen": "questionnaire-reprise-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "dateReprise"
+                    ],
+                    "filter": "aValiderQuestionnaireReprise",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "empty": "Aucun questionnaire à valider",
+                    "screen": "questionnaire-reprise-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "dateReprise",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesQuestionnaireReprise",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire transmis",
+                    "screen": "questionnaire-reprise-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "dateReprise",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "screen": "questionnaire-reprise-detail"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

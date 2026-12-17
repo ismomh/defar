@@ -1,0 +1,7 @@
+{
+  "name": "annuaire",
+  "label": "Annuaire",
+  "version": "1.0.0",
+  "target": { "generator": "jmix" },
+  "modules": { "catalog": [{ "name": "rh-socle", "version": "[1.4,2.0)" }] }
+}

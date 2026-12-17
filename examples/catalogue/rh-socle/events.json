@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "AgentParti": {
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "Agent",
+      "payload": {
+        "matricule": { "type": "text", "from": "matricule", "required": true },
+        "structure": { "type": "text", "from": "structure.code" }
+      },
+      "lifecycle": { "on": "deleted" }
+    }
+  }
+}

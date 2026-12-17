@@ -1,0 +1,1919 @@
+diff --git a/cibles/dotnet-react/cible.js b/cibles/dotnet-react/cible.js
+index ae655c0..bbb1cf8 100644
+--- a/cibles/dotnet-react/cible.js
++++ b/cibles/dotnet-react/cible.js
+@@ -13,7 +13,7 @@
+ // outils/migrations, qui appelle Defar.Socle.Migrations), pour que le schéma n'ait qu'une définition.
+ import { createHash } from 'node:crypto';
+ import { execFileSync, spawn } from 'node:child_process';
+-import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
++import { chmodSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { createServer } from 'node:net';
+ import { dirname, join, relative, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+@@ -167,7 +167,8 @@ function ecrireMigrations({ historique, modeleResolu }) {
+   if (existsSync(fichier)) throw new Error(`${fichier} existe déjà sans son modèle (V${numero}.modele.json) : historique des migrations incohérent`);
+   const bilan = derniere === undefined
+     ? outilMigrations(['initiale', modeleResolu, fichier])
+-    : outilMigrations(['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier]);
++    : outilMigrations(['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier,
++      String(versionSystemeDe(historique, derniere))]);
+   if (bilan.ecrite) copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
+   const versions = readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
+   // Les décisions en attente de tout l'historique, pas seulement de la migration écrite à l'instant : une migration
+@@ -175,6 +176,22 @@ function ecrireMigrations({ historique, modeleResolu }) {
+   return { fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: decisionsEnAttente(historique), versions };
+ }
+ 
++/**
++ * Version des tables du système que la migration V<numero> a mises dans la base : ligne d'en-tête
++ * « -- Tables du système : version N. » (Defar.Socle.Migrations.Migration.EnteteSysteme), 1 sans elle (migration écrite
++ * avant le 7 décembre 2026). Une base créée par un socle plus ancien reçoit ainsi les tables du système qui lui
++ * manquent dans la migration suivante, même si le modèle n'a pas changé.
++ * @param {string} historique dossier des migrations
++ * @param {number} numero
++ * @returns {number}
++ */
++export function versionSystemeDe(historique, numero) {
++  const fichier = readdirSync(historique).find((f) => new RegExp(`^V${numero}__.*\\.sql$`).test(f));
++  if (!fichier) return 1;
++  const m = /^--\s*Tables du système : version (\d+)\.?\s*$/m.exec(readFileSync(join(historique, fichier), 'utf8').normalize('NFC'));
++  return m ? Number(m[1]) : 1;
++}
++
+ /** Marque d'une décision en attente dans une migration (Defar.Socle.Migrations.ExecutantMigrations.MarqueADecider). */
+ const MARQUE_A_DECIDER = '-- À DÉCIDER :';
+ 
+@@ -299,6 +316,10 @@ const cible = {
+       ecrire(fichier, rendre(gabarit(fichier), valeurs));
+     }
+     if (essai) ecrire('appsettings.Essai.json', rendre(gabarit('appsettings.Essai.json'), valeurs));
++    // Compte restreint de l'application dans la base du compose (ni superutilisateur, ni CREATEDB, ni CREATEROLE).
++    const compteBase = join('base', 'initdb', '10-compte-application.sh');
++    ecrire(compteBase, gabarit(compteBase));
++    chmodSync(join(sortie, compteBase), 0o755);
+     ecrire('.gitignore', gabarit('gitignore'));
+     ecrire('.dockerignore', 'bin/\nobj/\npublication/\n*.log\n');
+ 
+diff --git a/cibles/dotnet-react/gabarit/README.md b/cibles/dotnet-react/gabarit/README.md
+index 680f747..4512e89 100644
+--- a/cibles/dotnet-react/gabarit/README.md
++++ b/cibles/dotnet-react/gabarit/README.md
+@@ -33,7 +33,8 @@ export DEFAR_OIDC_ISSUER=https://identite.exemple.org/realms/defar DEFAR_OIDC_CL
+ dotnet publication/{{assemblage}}.dll --urls http://0.0.0.0:8080
+ ```
+ 
+-Ou, avec la base fournie : `DEFAR_BASE_MOT_DE_PASSE=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up --build`.
++Ou, avec la base fournie : `DEFAR_BASE_MOT_DE_PASSE=… DEFAR_BASE_MOT_DE_PASSE_ADMIN=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=…
++docker compose up --build` (variables détaillées en tête de `compose.yaml`).
+ 
+ {{#essai}}Essai (personas du jeu d'essai sans mot de passe, horloge figée, schéma `essai` recréé et données rechargées
+ à chaque démarrage ; **jamais sur un serveur réel**, et refusé si une configuration OIDC est présente) :
+@@ -52,16 +53,19 @@ Variables d'environnement (ou `appsettings.json`, section `Defar`) :
+ | `DEFAR_PG` (ou `ConnectionStrings__Defar`) | — (obligatoire) | Chaîne de connexion Npgsql de la base PostgreSQL 16 (UTF-8, ICU) |
+ | `Defar__Schema` | `{{schema}}` | Schéma des tables de l'application |
+ | `ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` | `8080` dans l'image | Adresse d'écoute |
+-| `DEFAR_OIDC_ISSUER` | — (obligatoire hors essai) | Émetteur des jetons ; l'interface web s'y connecte (code d'autorisation avec PKCE) |
++| `DEFAR_OIDC_ISSUER` | — (obligatoire hors essai, même avec `DEFAR_OIDC_JWK_SET_URI`) | Émetteur des jetons ; l'interface web s'y connecte (code d'autorisation avec PKCE) |
+ | `DEFAR_OIDC_CLIENT_ID` | — | Client public de l'interface web |
+ | `DEFAR_OIDC_SCOPE` | `openid profile` | Portée demandée par l'interface web |
+ | `DEFAR_OIDC_JWK_SET_URI` | découverte OIDC | Clés de l'émetteur (`https:`, ou fichier JWKS `file:`) |
+-| `DEFAR_OIDC_AUDIENCES` | — | Audiences admises (séparées par des virgules) ; vide : non contrôlée |
++| `DEFAR_OIDC_AUDIENCES` | `{{nom}}` | Audiences admises (séparées par des virgules) ; l'audience est toujours exigée |
++| `DEFAR_ADRESSE_PUBLIQUE` | — (recommandée) | Adresse publique (`https://…`) : ressource des métadonnées RFC 9728 annoncées par `WWW-Authenticate` |
+ | `DEFAR_OIDC_TOLERANCE` | `60s` | Écart d'horloge toléré sur les dates des jetons (`90s`, `2m`, `PT1M`) |
+ | `DEFAR_CORS_ORIGINES` | — | Origines admises par CORS ; vide : aucune |
+ | `Defar__AppliquerMigrations` | `true` | Appliquer les migrations en attente au démarrage |
+ | `Defar__VerifierBase` | `true` | Comparer la base au modèle au démarrage (un écart l'arrête) |
+ | `Defar__Annuaire__0__Login`, `…__Libelle`, `…__Roles__0` | — | Personnes connues de l'annuaire avant leur premier appel (approbateurs par rôle) |
++| `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne inchangée |
++| `DEFAR_ANNUAIRE_CONSERVATION` | sans limite | Durée après la dernière connexion au-delà de laquelle l'annuaire oublie une personne (`90d`) |
+ | `Logging__Console__FormatterName` | `json` | Journaux (`json` en production, `simple` à l'essai) |
+ 
+ Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les rôles
+@@ -80,3 +84,27 @@ ligne `-- À DÉCIDER :` n'est pas appliquée : le démarrage est refusé.{{#aDe
+ (`aDecider`).{{/aDecider}} Au démarrage, les migrations en attente sont appliquées dans l'ordre (table
+ `defar_migration`, une instance à la fois ; une migration déjà appliquée ne doit plus changer), puis la base est
+ comparée au modèle : un écart arrête le démarrage avec sa liste.
++
++Les migrations disent aussi la version des **tables du système** qu'elles laissent dans la base (`-- Tables du système :
++version N.`) : une base créée par un socle plus ancien reçoit les tables qui lui manquent (l'annuaire
++`defar_utilisateur`, version 2) dans la migration suivante, même si le modèle n'a pas changé.
++
++## Exploitation
++
++- **Annuaire** (approbateurs `{ role }`, `roleMembers`, destinataires par rôle, libellés des auteurs) : table
++  `defar_utilisateur`, partagée par les instances et gardée d'un démarrage à l'autre. Une personne y entre à sa première
++  requête avec au moins un rôle de l'application ; ses rôles et son nom sont ceux de son dernier jeton. Un approbateur
++  désigné par rôle doit encore porter ce rôle dans son jeton pour décider.
++- **Déployer une version** : `dotnet publish` réécrit `publication/` ; pour garder la version en service intacte,
++  publiez dans un dossier par version (`-o deploiement/{{version}}`) ou déployez l'image.
++- **Revenir en arrière** : une version plus ancienne démarrée sur une base migrée par une plus récente le dit
++  (« la base a été migrée par une version plus récente… ») ; elle démarre si la base lui reste conforme (colonnes ou
++  tables en trop), sinon redéployez la version récente ou restaurez la sauvegarde prise avant la migration. N'écrivez
++  pas de migration pour cela.
++- **Compte de la base** (compose) : le compte de l'application n'est ni superutilisateur, ni créateur de bases ou de
++  rôles ; il est créé par `base/initdb/10-compte-application.sh` à la **première** initialisation du volume. Un volume
++  créé par un compose antérieur garde son ancien compte `{{nomBase}}`, superutilisateur : connecté avec lui, créez le
++  superutilisateur d'administration (`CREATE ROLE postgres LOGIN SUPERUSER PASSWORD '…'`, celui de
++  `DEFAR_BASE_MOT_DE_PASSE_ADMIN`), puis, connecté en `postgres`, retirez ses droits au compte de l'application
++  (`ALTER ROLE "{{nomBase}}" NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`) ; il reste propriétaire de
++  ses tables.
+diff --git a/cibles/dotnet-react/gabarit/base/initdb/10-compte-application.sh b/cibles/dotnet-react/gabarit/base/initdb/10-compte-application.sh
+new file mode 100755
+index 0000000..cca4d97
+--- /dev/null
++++ b/cibles/dotnet-react/gabarit/base/initdb/10-compte-application.sh
+@@ -0,0 +1,20 @@
++#!/bin/bash
++# Compte de l'application dans la base (compose.yaml) : joué par l'image officielle postgres à la première
++# initialisation du volume seulement (docker-entrypoint-initdb.d), en superutilisateur « postgres ».
++# Le compte de l'application est propriétaire du schéma de ses tables (DEFAR_BASE_SCHEMA : les migrations y créent
++# tables, index, séquence et collation) et n'a ni SUPERUSER, ni CREATEDB, ni CREATEROLE : une injection SQL ou une
++# partie à implémenter fautive ne peut donc ni exécuter de commande sur le serveur (COPY … TO PROGRAM), ni lire ses
++# fichiers, ni créer de compte. Il garde CREATE sur la base (l'exécutant des migrations demande le schéma par
++# « CREATE SCHEMA IF NOT EXISTS »). Écrit par la fabrication defar (cible dotnet-react).
++set -euo pipefail
++: "${DEFAR_BASE_UTILISATEUR:?compte de l'application à fournir}"
++: "${DEFAR_BASE_MOT_DE_PASSE:?mot de passe du compte de l'application à fournir}"
++: "${DEFAR_BASE_SCHEMA:?schéma des tables à fournir}"
++psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
++  -v compte="$DEFAR_BASE_UTILISATEUR" -v mot_de_passe="$DEFAR_BASE_MOT_DE_PASSE" -v base="$POSTGRES_DB" \
++  -v schema="$DEFAR_BASE_SCHEMA" <<'SQL'
++CREATE ROLE :"compte" LOGIN PASSWORD :'mot_de_passe' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
++REVOKE ALL ON DATABASE :"base" FROM PUBLIC;
++GRANT CONNECT, TEMPORARY, CREATE ON DATABASE :"base" TO :"compte";
++CREATE SCHEMA :"schema" AUTHORIZATION :"compte";
++SQL
+diff --git a/cibles/dotnet-react/gabarit/compose.yaml b/cibles/dotnet-react/gabarit/compose.yaml
+index 82c0748..af742b1 100644
+--- a/cibles/dotnet-react/gabarit/compose.yaml
++++ b/cibles/dotnet-react/gabarit/compose.yaml
+@@ -1,18 +1,33 @@
+ # {{libelle}} avec sa base PostgreSQL 16 : « docker compose up --build ».
+-# Le fournisseur d'identité n'est pas fourni : renseignez DEFAR_OIDC_ISSUER et DEFAR_OIDC_CLIENT_ID
+-# (fichier .env à côté de celui-ci, ou environnement).
++# Le fournisseur d'identité n'est pas fourni. Variables (fichier .env à côté de celui-ci, ou environnement) :
++#   DEFAR_BASE_MOT_DE_PASSE        mot de passe du compte de l'application dans la base (obligatoire)
++#   DEFAR_BASE_MOT_DE_PASSE_ADMIN  mot de passe du superutilisateur « postgres » (obligatoire ; l'application ne s'en
++#                                  sert pas : son compte n'est ni superutilisateur, ni créateur de bases ou de rôles)
++#   DEFAR_OIDC_ISSUER              émetteur des jetons, tel qu'il est écrit dans « iss » (obligatoire)
++#   DEFAR_OIDC_CLIENT_ID           client public de l'interface web (obligatoire)
++#   DEFAR_OIDC_JWK_SET_URI         clés de l'émetteur, si le conteneur ne joint pas l'émetteur à son adresse publique
++#   DEFAR_OIDC_AUDIENCES           audiences exigées des jetons (défaut : {{nom}})
++#   DEFAR_ADRESSE_PUBLIQUE         adresse publique de l'application (ex. https://{{nom}}.exemple.org), recommandée
++#   DEFAR_ANNUAIRE_CONSERVATION    durée après laquelle l'annuaire oublie une personne absente (ex. 90d ; sans limite)
++# Le compte de l'application est créé à la première initialisation du volume par base/initdb/10-compte-application.sh ;
++# un volume créé par un compose antérieur garde son ancien compte (voir README.md, « Exploitation »).
+ services:
+   base:
+     image: postgres:16
+     environment:
+       POSTGRES_DB: {{nomBase}}
+-      POSTGRES_USER: {{nomBase}}
+-      POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
++      # Superutilisateur du cluster (« postgres ») : seulement pour l'initialisation et l'administration.
++      POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE_ADMIN:?mot de passe du superutilisateur de la base à fournir}
++      # Compte de l'application : propriétaire du schéma {{schema}}, sans SUPERUSER, CREATEDB ni CREATEROLE.
++      DEFAR_BASE_UTILISATEUR: {{nomBase}}
++      DEFAR_BASE_MOT_DE_PASSE: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
++      DEFAR_BASE_SCHEMA: {{schema}}
+       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+     volumes:
+       - donnees:/var/lib/postgresql/data
++      - ./base/initdb:/docker-entrypoint-initdb.d:ro
+     healthcheck:
+-      test: ["CMD-SHELL", "pg_isready -U {{nomBase}} -d {{nomBase}}"]
++      test: ["CMD-SHELL", "pg_isready -U postgres -d {{nomBase}}"]
+       interval: 5s
+       retries: 20
+ 
+@@ -25,6 +40,10 @@ services:
+       DEFAR_PG: Host=base;Port=5432;Database={{nomBase}};Username={{nomBase}};Password=${DEFAR_BASE_MOT_DE_PASSE}
+       DEFAR_OIDC_ISSUER: ${DEFAR_OIDC_ISSUER:?émetteur OIDC à fournir}
+       DEFAR_OIDC_CLIENT_ID: ${DEFAR_OIDC_CLIENT_ID:?client OIDC à fournir}
++      DEFAR_OIDC_JWK_SET_URI: ${DEFAR_OIDC_JWK_SET_URI:-}
++      DEFAR_OIDC_AUDIENCES: ${DEFAR_OIDC_AUDIENCES:-{{nom}}}
++      DEFAR_ADRESSE_PUBLIQUE: ${DEFAR_ADRESSE_PUBLIQUE:-}
++      DEFAR_ANNUAIRE_CONSERVATION: ${DEFAR_ANNUAIRE_CONSERVATION:-}
+     ports:
+       - "8080:8080"
+     stop_grace_period: 40s
+diff --git a/cibles/dotnet-react/outils/migrations/Program.cs b/cibles/dotnet-react/outils/migrations/Program.cs
+index ae6873a..64694dd 100644
+--- a/cibles/dotnet-react/outils/migrations/Program.cs
++++ b/cibles/dotnet-react/outils/migrations/Program.cs
+@@ -5,9 +5,9 @@ using Defar.Socle.Modele;
+ 
+ // Outil des migrations (docs : cibles/dotnet-react/AVANCEMENT.md, « Migrations ») :
+ //   initiale <modele.json> <V1.sql>
+-//   suivante <ancien.json> <nouveau.json> <Vn.sql>
+-// La dernière ligne de la sortie est le bilan JSON { ecrite, automatiques, aDecider } ; le fichier n'est écrit que si
+-// le schéma change.
++//   suivante <ancien.json> <nouveau.json> <Vn.sql> [<version des tables du système de l'ancienne>]
++// La dernière ligne de la sortie est le bilan JSON { ecrite, automatiques, aDecider, systeme } ; le fichier n'est écrit
++// que si le schéma change (modèle, ou tables du système d'un socle plus récent).
+ static ModeleResolu Charger(string chemin) => ChargeurModele.Charger(File.ReadAllText(chemin));
+ 
+ BilanMigration bilan;
+@@ -22,8 +22,12 @@ switch (args)
+         bilan = Migration.Suivante(Charger(ancien), Charger(nouveau));
+         fichier = sortie;
+         break;
++    case ["suivante", var ancien, var nouveau, var sortie, var systeme] when int.TryParse(systeme, out var versionSysteme):
++        bilan = Migration.Suivante(Charger(ancien), Charger(nouveau), versionSysteme);
++        fichier = sortie;
++        break;
+     default:
+-        Console.Error.WriteLine("usage : initiale <modele.json> <V1.sql> | suivante <ancien.json> <nouveau.json> <Vn.sql>");
++        Console.Error.WriteLine("usage : initiale <modele.json> <V1.sql> | suivante <ancien.json> <nouveau.json> <Vn.sql> [<version système>]");
+         return 2;
+ }
+ if (bilan.Ecrite)
+@@ -31,6 +35,6 @@ if (bilan.Ecrite)
+     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(fichier))!);
+     File.WriteAllText(fichier, bilan.Sql);
+ }
+-Console.WriteLine(JsonSerializer.Serialize(new { ecrite = bilan.Ecrite, automatiques = bilan.Automatiques, aDecider = bilan.ADecider },
++Console.WriteLine(JsonSerializer.Serialize(new { ecrite = bilan.Ecrite, automatiques = bilan.Automatiques, aDecider = bilan.ADecider, systeme = bilan.Systeme },
+     new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+ return 0;
+diff --git a/cibles/dotnet-react/socle/Defar.Socle.Tests/AnnuairePersistantTests.cs b/cibles/dotnet-react/socle/Defar.Socle.Tests/AnnuairePersistantTests.cs
+new file mode 100644
+index 0000000..839b227
+--- /dev/null
++++ b/cibles/dotnet-react/socle/Defar.Socle.Tests/AnnuairePersistantTests.cs
+@@ -0,0 +1,197 @@
++using System.Text.Json.Nodes;
++using Defar.Socle.Donnees;
++using Defar.Socle.Ilots;
++using Defar.Socle.Json;
++using Defar.Socle.Modele;
++using Defar.Socle.Moteur;
++using Npgsql;
++using NodaTime;
++
++namespace Defar.Socle.Tests;
++
++/// <summary>
++/// Annuaire de la production rangé dans la base (table <c>defar_utilisateur</c>, docs/cibles/dotnet-react.md, « Sécurité ») :
++/// deux moteurs, chacun sa source de données, son horloge et sa mémoire, sur le même schéma PostgreSQL, comme deux instances
++/// d'une application.
++/// </summary>
++public sealed class AnnuairePersistantTests : IDisposable
++{
++    private const string Schema = "defar_annuaire_persistant";
++    private readonly BasePostgres pg;
++    private readonly ModeleResolu modele = ChargeurModele.Charger(Depot.ModeleResolu("gestion-salles"));
++    private readonly List<NpgsqlDataSource> sources = [];
++
++    public AnnuairePersistantTests()
++    {
++        pg = new BasePostgres(Schema);
++        pg.CreerSchema(modele);
++    }
++
++    /// <summary>Une instance : moteur sur le schéma commun, annuaire persistant, horloge figée réglable.</summary>
++    private (MoteurDonnees Moteur, AnnuairePersistant Annuaire, Horloge Horloge) Instance(string? conservation = null, Instant? maintenant = null)
++    {
++        var source = new NpgsqlDataSourceBuilder(Environment.GetEnvironmentVariable("DEFAR_TEST_PG") + $";Search Path={Schema}").Build();
++        sources.Add(source);
++        var magasin = new Magasin(modele, source);
++        var horloge = new Horloge(maintenant ?? Instant.FromUtc(2027, 1, 11, 9, 0));
++        var annuaire = new AnnuairePersistant(magasin, horloge, ReglagesAnnuaire.Lire("5m", conservation));
++        var moteur = new MoteurDonnees(modele, magasin, RegistreIlots.Depuis(modele, new Dictionary<string, object>(), essai: false,
++            integrees: [MoteurDonnees.AttenteDecision]), annuaire, horloge);
++        Processus.MoteurProcessus.Installer(moteur);
++        return (moteur, annuaire, horloge);
++    }
++
++    private List<object?[]> Lignes(string sql)
++    {
++        using var commande = new NpgsqlCommand(sql, pg.Connexion);
++        using var lecteur = commande.ExecuteReader();
++        var lignes = new List<object?[]>();
++        while (lecteur.Read())
++        {
++            var ligne = new object?[lecteur.FieldCount];
++            for (var i = 0; i < ligne.Length; i++) ligne[i] = lecteur.IsDBNull(i) ? null : lecteur.GetValue(i);
++            lignes.Add(ligne);
++        }
++        return lignes;
++    }
++
++    private static PersonneAnnuaire Fatou(params string[] roles) => new("A003", "Fatou Ndiaye", roles.Length == 0 ? ["agent", "gestionnaire-salles"] : roles);
++
++    private static List<string> Logins(IEnumerable<PersonneAnnuaire> personnes) => personnes.Select(p => p.Login).ToList();
++
++    [Fact]
++    public void Deux_instances_voient_les_memes_personnes_et_un_redemarrage_les_garde()
++    {
++        var (_, premiere, _) = Instance();
++        var (moteur2, seconde, _) = Instance();
++        premiere.Presenter(Fatou());
++        premiere.Presenter(new PersonneAnnuaire("A002", "Moussa Fall", ["agent"]));
++
++        // L'autre instance les voit : libellé, membres d'un rôle (roleMembers, approbateurs { role }).
++        Assert.Equal("Fatou Ndiaye", seconde.Trouver("A003")!.Libelle);
++        Assert.Equal(["A003"], Logins(seconde.Membres(modele, "reservations:gestionnaire")));
++        Assert.Equal(["A002", "A003"], Logins(seconde.Membres(modele, "reservations:demandeur")));
++        Assert.Equal(["A002", "A003"], Logins(seconde.Personnes()));
++        Assert.Equal("Fatou Ndiaye", moteur2.Executer(Session.Systeme, op => op.Libelle("A003")));
++        Assert.Equal(new Objet { ["login"] = "A003", ["label"] = "Fatou Ndiaye" },
++            moteur2.Executer(Session.Systeme, op => op.Personne("A003")), new ComparateurJson());
++
++        // Redémarrage : une instance neuve, sans mémoire, lit la même table.
++        var (_, redemarree, _) = Instance();
++        Assert.Equal(["agent", "gestionnaire-salles"], redemarree.Trouver("A003")!.Roles);
++
++        // Un utilisateur jamais vu : inconnu, membre de rien, libellé = son identifiant.
++        Assert.Null(redemarree.Trouver("Z999"));
++        Assert.Equal("Z999", moteur2.Executer(Session.Systeme, op => op.Libelle("Z999")));
++    }
++
++    [Fact]
++    public void Les_roles_et_le_nom_du_dernier_jeton_font_foi_meme_presentes_a_l_autre_instance()
++    {
++        var (_, premiere, _) = Instance();
++        var (_, seconde, _) = Instance();
++        premiere.Presenter(Fatou());
++        // Rétrogradée dans le fournisseur d'identité, elle se présente à l'autre instance, dans le délai de réécriture.
++        seconde.Presenter(new PersonneAnnuaire("A003", "Fatou N.", ["agent"]));
++        Assert.Empty(premiere.Membres(modele, "reservations:gestionnaire"));
++        Assert.Equal("Fatou N.", premiere.Trouver("A003")!.Libelle);
++        Assert.Equal(["agent"], Lignes("SELECT roles->>0 FROM defar_utilisateur WHERE login = 'A003'").Select(l => (string)l[0]!).ToList());
++    }
++
++    [Fact]
++    public void Une_personne_sans_role_de_l_application_n_est_pas_inscrite_et_perd_ses_roles()
++    {
++        var (_, annuaire, _) = Instance();
++        annuaire.Presenter(new PersonneAnnuaire("X001", "Service tiers", []));
++        Assert.Null(annuaire.Trouver("X001"));
++        Assert.Empty(Lignes("SELECT 1 FROM defar_utilisateur WHERE login = 'X001'"));
++
++        annuaire.Presenter(Fatou());
++        annuaire.Presenter(new PersonneAnnuaire("A003", "Fatou Ndiaye", []));
++        Assert.Empty(annuaire.Trouver("A003")!.Roles);
++        Assert.Empty(annuaire.Membres(modele, "reservations:demandeur"));
++    }
++
++    [Fact]
++    public void Une_personne_inchangee_n_est_reecrite_qu_apres_le_delai_et_la_derniere_connexion_ne_recule_pas()
++    {
++        var debut = Instant.FromUtc(2027, 1, 11, 9, 0);
++        var (_, premiere, horloge) = Instance(maintenant: debut);
++        var (_, enRetard, _) = Instance(maintenant: debut - Duration.FromHours(1));
++        DateTime Derniere() => (DateTime)Lignes("SELECT derniere_connexion FROM defar_utilisateur WHERE login = 'A003'").Single()[0]!;
++        premiere.Presenter(Fatou());
++        Assert.Equal(debut.ToDateTimeUtc(), Derniere().ToUniversalTime());
++
++        horloge.Figer(debut + Duration.FromMinutes(2));
++        premiere.Presenter(Fatou());
++        Assert.Equal(debut.ToDateTimeUtc(), Derniere().ToUniversalTime()); // dans le délai : pas réécrite
++
++        horloge.Figer(debut + Duration.FromMinutes(6));
++        premiere.Presenter(Fatou());
++        Assert.Equal((debut + Duration.FromMinutes(6)).ToDateTimeUtc(), Derniere().ToUniversalTime());
++
++        // Une instance à l'horloge en retard réécrit un changement sans faire reculer la dernière connexion.
++        enRetard.Presenter(Fatou("agent"));
++        Assert.Equal((debut + Duration.FromMinutes(6)).ToDateTimeUtc(), Derniere().ToUniversalTime());
++        Assert.Equal(["agent"], premiere.Trouver("A003")!.Roles);
++        var premiereConnexion = (DateTime)Lignes("SELECT premiere_connexion FROM defar_utilisateur WHERE login = 'A003'").Single()[0]!;
++        Assert.Equal(debut.ToDateTimeUtc(), premiereConnexion.ToUniversalTime());
++    }
++
++    [Fact]
++    public void La_conservation_oublie_les_personnes_absentes_depuis()
++    {
++        var debut = Instant.FromUtc(2027, 1, 11, 9, 0);
++        var (moteur, annuaire, horloge) = Instance(conservation: "90d", maintenant: debut);
++        annuaire.Presenter(new PersonneAnnuaire("A002", "Moussa Fall", ["agent"]));
++        horloge.Figer(debut + Duration.FromDays(60));
++        annuaire.Presenter(Fatou());
++
++        horloge.Figer(debut + Duration.FromDays(91));
++        // Lectures : Moussa est oublié (ni membre, ni libellé), Fatou reste.
++        Assert.Null(annuaire.Trouver("A002"));
++        Assert.Equal(["A003"], Logins(annuaire.Membres(modele, "reservations:demandeur")));
++        Assert.Equal("A002", moteur.Executer(Session.Systeme, op => op.Libelle("A002")));
++        Assert.Equal(2, Lignes("SELECT 1 FROM defar_utilisateur").Count);
++        // La purge suit une présentation.
++        annuaire.Presenter(Fatou());
++        Assert.Equal(["A003"], Lignes("SELECT login FROM defar_utilisateur").Select(l => (string)l[0]!).ToList());
++        Assert.Equal(Duration.FromDays(90), ReglagesAnnuaire.Lire(null, "P90D").Conservation);
++        Assert.Throws<InvalidOperationException>(() => ReglagesAnnuaire.Lire("bientôt", null));
++        Assert.Throws<InvalidOperationException>(() => ReglagesAnnuaire.Lire(null, "-PT1M"));
++    }
++
++    [Fact]
++    public void Les_personnes_declarees_sont_connues_sans_etre_ecrites_puis_leur_ligne_l_emporte()
++    {
++        var (_, annuaire, _) = Instance();
++        annuaire.Inscrire(new PersonneAnnuaire("A009", "Khady Sarr", ["gestionnaire-salles"]));
++        Assert.Equal("Khady Sarr", annuaire.Trouver("A009")!.Libelle);
++        Assert.Equal(["A009"], Logins(annuaire.Membres(modele, "reservations:gestionnaire")));
++        Assert.Empty(Lignes("SELECT 1 FROM defar_utilisateur"));
++
++        annuaire.Presenter(new PersonneAnnuaire("A009", "Khady Sarr Diallo", ["agent"]));
++        Assert.Equal("Khady Sarr Diallo", annuaire.Trouver("A009")!.Libelle);
++        Assert.Empty(annuaire.Membres(modele, "reservations:gestionnaire"));
++        Assert.Equal(["A009"], Logins(annuaire.Membres(modele, "reservations:demandeur")));
++    }
++
++    [Fact]
++    public void Les_membres_d_un_role_se_lisent_dans_la_transaction_de_l_action()
++    {
++        var (moteur, annuaire, _) = Instance();
++        var (_, autre, _) = Instance();
++        annuaire.Presenter(Fatou());
++        // La règle roleMembers, évaluée dans une opération, voit une écriture faite par l'autre instance avant elle.
++        autre.Presenter(new PersonneAnnuaire("A007", "Awa Diop", ["gestionnaire-salles"]));
++        var membres = moteur.Executer(Session.Systeme, op =>
++            op.Evaluer(JsonNode.Parse("""{ "rule": ["roleMembers", { "role": "reservations:gestionnaire" }] }"""), null));
++        Assert.Equal(["A003", "A007"], ((IEnumerable<object?>)membres!).Select(m => (string)m!).ToList());
++    }
++
++    public void Dispose()
++    {
++        foreach (var source in sources) source.Dispose();
++        pg.Dispose();
++    }
++}
+diff --git a/cibles/dotnet-react/socle/Defar.Socle.Tests/ApprobateurRetrogradeTests.cs b/cibles/dotnet-react/socle/Defar.Socle.Tests/ApprobateurRetrogradeTests.cs
+new file mode 100644
+index 0000000..5e61c66
+--- /dev/null
++++ b/cibles/dotnet-react/socle/Defar.Socle.Tests/ApprobateurRetrogradeTests.cs
+@@ -0,0 +1,81 @@
++using Defar.Socle.Json;
++using Defar.Socle.Moteur;
++using static Defar.Socle.Tests.Lecture;
++
++namespace Defar.Socle.Tests;
++
++/// <summary>
++/// Approbateur désigné par rôle (docs/execution.md, « Approbateur désigné par rôle ») : l'étape « Gestionnaire des salles »
++/// de gestion-salles désigne <c>{ role: reservations:gestionnaire }</c>. Une personne désignée à l'ouverture de l'étape puis
++/// rétrogradée (son jeton ne porte plus le rôle) ne décide plus ; une désignation par règle reste acquise.
++/// </summary>
++public class ApprobateurRetrogradeTests : IClassFixture<ProcessusGestionSalles>
++{
++    private const string Reservation = "reservations:Reservation";
++    private readonly ApplicationDeTest app;
++    private MoteurDonnees M => app.Moteur;
++    private IProcessus Processus => app.Moteur.Processus;
++
++    public ApprobateurRetrogradeTests(ProcessusGestionSalles fixture)
++    {
++        app = fixture.App;
++        app.Reinitialiser();
++    }
++
++    private Session P(string nom) => app.Persona(nom);
++
++    /// <summary>La même personne, avec d'autres rôles applicatifs (ceux de son jeton suivant).</summary>
++    private Session Avec(string nom, params string[] roles)
++    {
++        var persona = P(nom);
++        return M.Session(persona.Login!, persona.Libelle, roles);
++    }
++
++    private string Soumise()
++    {
++        var baobab = app.Id("reservations:Salle", "nom", "Baobab");
++        var id = (string)M.Creer(P("awa"), Reservation, J($$"""
++            { "objet": "Comité", "debut": "2027-01-12T09:00", "fin": "2027-01-12T10:00", "participants": 6, "salle": "{{baobab}}" }
++            """))["id"]!;
++        Processus.Declencher(P("awa"), Reservation, id, "soumettre", null);
++        return id;
++    }
++
++    [Fact]
++    public void Un_approbateur_designe_par_role_puis_retrograde_ne_decide_plus()
++    {
++        var id = Soumise();
++        Processus.Declencher(P("moussa"), Reservation, id, "valider", null); // étape 1 (règle chefDuDemandeur)
++        var retrogradee = Avec("fatou", "agent");
++        Assert.Equal([P("fatou").Login!], M.Executer(Session.Systeme, op => Processus.Attendus(op, M.Modele.Entite(Reservation), id)));
++
++        // Toujours désignée (elle lit l'enregistrement), mais sans le rôle : ni canDecide, ni transition, ni tâche.
++        var vue = M.Lire(retrogradee, Reservation, id);
++        Assert.False((bool)vue.O("_approval")["canDecide"]!);
++        Assert.Equal("approval", vue.O("_allowed").O("unavailable").O("valider")["code"]);
++        Assert.DoesNotContain(Processus.Taches(retrogradee, null, null).Items(), t => (string)t.O("record")["id"]! == id);
++        Assert.Equal(0m, Processus.CompterTaches(retrogradee)["count"]);
++        var refus = Refus(() => Processus.Declencher(retrogradee, Reservation, id, "valider", null));
++        Assert.Equal((403, "transition-forbidden"), (refus.Statut, refus.Code));
++        refus = Refus(() => Processus.Declencher(retrogradee, Reservation, id, "rejeter", J("""{ "values": { "commentaire": "non" } }""")));
++        Assert.Equal(403, refus.Statut);
++        Assert.Equal("SOUMISE", M.Lire(Session.Systeme, Reservation, id)["statut"]);
++
++        // Son jeton porte de nouveau le rôle : elle décide.
++        var vueGestionnaire = M.Lire(P("fatou"), Reservation, id);
++        Assert.True((bool)vueGestionnaire.O("_approval")["canDecide"]!);
++        Assert.Contains(Processus.Taches(P("fatou"), null, null).Items(), t => (string)t.O("record")["id"]! == id);
++        Assert.Equal("VALIDEE", Processus.Declencher(P("fatou"), Reservation, id, "valider", null)["statut"]);
++    }
++
++    [Fact]
++    public void Une_designation_par_regle_reste_acquise_sans_role()
++    {
++        var id = Soumise();
++        // Moussa est désigné par la règle chefDuDemandeur, pas par un rôle : ses rôles changés (plus « agent »), il décide encore.
++        var sansRole = Avec("moussa", "directeur");
++        Assert.True((bool)M.Lire(sansRole, Reservation, id).O("_approval")["canDecide"]!);
++        Assert.Equal("SOUMISE", Processus.Declencher(sansRole, Reservation, id, "valider", null)["statut"]);
++        Assert.Equal([P("fatou").Login!], M.Executer(Session.Systeme, op => Processus.Attendus(op, M.Modele.Entite(Reservation), id)));
++    }
++}
+diff --git a/cibles/dotnet-react/socle/Defar.Socle.Tests/HoteProductionTests.cs b/cibles/dotnet-react/socle/Defar.Socle.Tests/HoteProductionTests.cs
+index 94952f9..bc85778 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle.Tests/HoteProductionTests.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle.Tests/HoteProductionTests.cs
+@@ -25,6 +25,8 @@ public sealed class HoteProduction : IAsyncLifetime
+     public const string Emetteur = "https://identite.exemple.test/realms/defar";
+     public const string Audience = "gestion-salles";
+     public const string Schema = "defar_hote_production";
++    public const string AdressePublique = "https://salles.exemple.test";
++    public const string Defi = "Bearer resource_metadata=\"https://salles.exemple.test/.well-known/oauth-protected-resource\"";
+ 
+     private WebApplication? app;
+     private readonly string dossier = Path.Combine(Path.GetTempPath(), $"defar-production-{Environment.ProcessId}-{Guid.NewGuid():N}");
+@@ -59,6 +61,7 @@ public sealed class HoteProduction : IAsyncLifetime
+         builder.Configuration["Defar:Oidc:JwkSetUri"] = new Uri(Path.Combine(dossier, "jwks.json")).AbsoluteUri;
+         builder.Configuration["Defar:Oidc:ClientId"] = "gestion-salles-web";
+         builder.Configuration["Defar:Oidc:Audiences"] = Audience;
++        builder.Configuration["Defar:AdressePublique"] = AdressePublique;
+         builder.Configuration["Defar:Annuaire:0:Login"] = "A009";
+         builder.Configuration["Defar:Annuaire:0:Libelle"] = "Khady Sarr";
+         builder.Configuration["Defar:Annuaire:0:Roles:0"] = "gestionnaire-salles";
+@@ -73,7 +76,7 @@ public sealed class HoteProduction : IAsyncLifetime
+ 
+     /// <summary>Jeton RS256 signé par la clé de test (ou une autre), revendications complétées par défaut.</summary>
+     public string Jeton(Dictionary<string, object> revendications, RSA? cle = null, string? emetteur = Emetteur, string? audience = Audience,
+-        DateTime? expire = null, DateTime? avant = null)
++        DateTime? expire = null, DateTime? avant = null, string? typ = null)
+     {
+         var maintenant = DateTime.UtcNow;
+         var descripteur = new SecurityTokenDescriptor
+@@ -86,6 +89,7 @@ public sealed class HoteProduction : IAsyncLifetime
+             Expires = expire ?? maintenant.AddMinutes(10),
+             SigningCredentials = new SigningCredentials(new RsaSecurityKey(cle ?? Cle) { KeyId = "cle-test" }, SecurityAlgorithms.RsaSha256),
+         };
++        if (typ is not null) descripteur.TokenType = typ;
+         return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descripteur);
+     }
+ 
+@@ -189,7 +193,7 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
+         };
+         var (statut, json, reponse) = await Appeler("/api/meta/app", jeton, schema);
+         Assert.Equal(HttpStatusCode.Unauthorized, statut);
+-        Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
++        Assert.Equal(HoteProduction.Defi, reponse.Headers.WwwAuthenticate.ToString());
+         Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
+         Assert.Equal(raison, json["detail"]!.GetValue<string>());
+     }
+@@ -270,7 +274,7 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
+         var (statut, json, reponse) = await Appeler("/api/meta/session", jeton);
+         Assert.Equal(HttpStatusCode.Unauthorized, statut);
+         Assert.Equal("unauthenticated", json!["code"]!.GetValue<string>());
+-        Assert.Equal("Bearer", reponse.Headers.WwwAuthenticate.ToString());
++        Assert.Equal(HoteProduction.Defi, reponse.Headers.WwwAuthenticate.ToString());
+     }
+ 
+     [Fact]
+@@ -361,6 +365,94 @@ public class HoteProductionTests(HoteProduction hote) : IClassFixture<HoteProduc
+         lignes.Close();
+         Assert.True(VerificationBase.Verifier(chaine, HoteProduction.Schema, hote.Defar.Moteur.Modele).Conforme);
+     }
++    // ------------------------------------------------------------------ portage de la mise en production Java (7 décembre 2026)
++
++    [Theory]
++    [InlineData("at+jwt", HttpStatusCode.OK)]
++    [InlineData("application/at+jwt", HttpStatusCode.OK)]
++    [InlineData("JWT", HttpStatusCode.OK)]
++    [InlineData("JOSE", HttpStatusCode.Unauthorized)]
++    public async Task Le_type_du_jeton_est_facultatif_mais_JWT_ou_at_jwt(string typ, HttpStatusCode attendu)
++    {
++        var (statut, json, _) = await Appeler("/api/meta/session", hote.Jeton(Fatou, typ: typ));
++        Assert.Equal(attendu, statut);
++        if (attendu == HttpStatusCode.Unauthorized) Assert.Equal("type de jeton refusé", json!["detail"]!.GetValue<string>());
++    }
++
++    [Fact]
++    public void L_audience_est_toujours_exigee_a_defaut_le_nom_de_l_application()
++    {
++        var services = new ServiceCollection();
++        services.AddLogging();
++        var jwks = Path.GetTempFileName();
++        try
++        {
++            File.WriteAllText(jwks, """{"keys":[]}""");
++            Defar.Socle.Securite.AuthentificationOidc.Configurer(services,
++                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri }, "conges");
++            using var fournisseur = services.BuildServiceProvider();
++            var parametres = fournisseur.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>>()
++                .Get(Defar.Socle.Securite.AuthentificationOidc.Schema).TokenValidationParameters;
++            Assert.True(parametres.ValidateAudience);
++            Assert.Equal(["conges"], parametres.ValidAudiences);
++            Assert.True(parametres.ValidateIssuer);
++        }
++        finally
++        {
++            File.Delete(jwks);
++        }
++    }
++
++    [Fact]
++    public async Task Les_metadonnees_de_la_ressource_protegee_viennent_de_l_adresse_publique()
++    {
++        using var requete = new HttpRequestMessage(HttpMethod.Get, "/.well-known/oauth-protected-resource");
++        requete.Headers.Host = "attaquant.test"; // un en-tête Host forgé ne change rien
++        var reponse = await client.SendAsync(requete);
++        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
++        var json = JsonNode.Parse(await reponse.Content.ReadAsStringAsync())!;
++        Assert.Equal(HoteProduction.AdressePublique, json["resource"]!.GetValue<string>());
++        Assert.Equal($"[\"{HoteProduction.Emetteur}\"]", json["authorization_servers"]!.ToJsonString());
++        Assert.Equal("gestion-salles", json["resource_name"]!.GetValue<string>());
++        Assert.False(json["tls_client_certificate_bound_access_tokens"]!.GetValue<bool>());
++    }
++
++    [Fact]
++    public async Task Seul_le_retour_oidc_est_encadrable_et_par_l_application_seule()
++    {
++        using var retour = await client.GetAsync("/oidc/retour");
++        Assert.Equal("SAMEORIGIN", retour.Headers.GetValues("X-Frame-Options").Single());
++        var politique = retour.Headers.GetValues("Content-Security-Policy").Single();
++        Assert.Contains("frame-ancestors 'self'", politique);
++        Assert.Contains("frame-src 'self' https://identite.exemple.test;", politique);
++        foreach (var chemin in new[] { "/", "/oidc/retour/autre", "/api/meta/public" })
++        {
++            using var autre = await client.GetAsync(chemin);
++            Assert.Equal("DENY", autre.Headers.GetValues("X-Frame-Options").Single());
++            Assert.Contains("frame-ancestors 'none'", autre.Headers.GetValues("Content-Security-Policy").Single());
++        }
++    }
++
++    [Fact]
++    public async Task L_annuaire_est_dans_la_base_et_un_porteur_sans_role_n_y_entre_pas()
++    {
++        var jeton = hote.Jeton(new Dictionary<string, object> { ["preferred_username"] = "A005", ["name"] = "Ousmane Ba", ["roles"] = new[] { "agent" } });
++        Assert.Equal(HttpStatusCode.OK, (await Appeler("/api/meta/session", jeton)).Statut);
++        var intrus = hote.Jeton(new Dictionary<string, object> { ["preferred_username"] = "X666", ["name"] = "Intrus", ["roles"] = new[] { "admin-du-royaume" } });
++        var (statut, json, _) = await Appeler("/api/meta/session", intrus);
++        Assert.Equal(HttpStatusCode.OK, statut); // authentifié, sans aucun rôle de l'application
++        Assert.Equal("[]", json!["roles"]!.ToJsonString());
++
++        using var connexion = new Npgsql.NpgsqlConnection(Environment.GetEnvironmentVariable("DEFAR_TEST_PG")!);
++        connexion.Open();
++        using var commande = new Npgsql.NpgsqlCommand(
++            $"SELECT \"login\", \"libelle\", \"roles\"::text FROM \"{HoteProduction.Schema}\".\"defar_utilisateur\" WHERE \"login\" IN ('A005', 'X666')", connexion);
++        using var lignes = commande.ExecuteReader();
++        Assert.True(lignes.Read());
++        Assert.Equal(("A005", "Ousmane Ba", "[\"agent\"]"), (lignes.GetString(0), lignes.GetString(1), lignes.GetString(2)));
++        Assert.False(lignes.Read());
++        Assert.Null(hote.Defar.Moteur.Annuaire.Trouver("X666"));
++    }
+ }
+ 
+ /// <summary>
+@@ -398,7 +490,7 @@ public class ToleranceOidcTests
+         {
+             File.WriteAllText(jwks, """{"keys":[]}""");
+             Defar.Socle.Securite.AuthentificationOidc.Configurer(services,
+-                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri, Tolerance = "5m" });
++                new Defar.Socle.Securite.OptionsOidc { Emetteur = HoteProduction.Emetteur, JwkSetUri = new Uri(jwks).AbsoluteUri, Tolerance = "5m" }, "gestion-salles");
+             using var fournisseur = services.BuildServiceProvider();
+             var options = fournisseur.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>>()
+                 .Get(Defar.Socle.Securite.AuthentificationOidc.Schema);
+@@ -432,6 +524,27 @@ public class DemarrageProductionTests
+         }
+     }
+ 
++    [Fact]
++    public void Avec_la_seule_adresse_des_cles_la_production_refuse_de_demarrer_meme_sans_authentification()
++    {
++        var dossier = Directory.CreateTempSubdirectory("defar-jwks-seul-").FullName;
++        try
++        {
++            Directory.CreateDirectory(Path.Combine(dossier, "defar"));
++            File.WriteAllText(Path.Combine(dossier, "defar", "modele.json"), Depot.ModeleResolu("gestion-salles"));
++            var builder = HoteEssaiTests.Constructeur(dossier, "Production");
++            builder.Configuration["Defar:Oidc:JwkSetUri"] = "https://identite.exemple.test/certs";
++            builder.Configuration["Defar:SansAuthentification"] = "true";
++            var erreur = Assert.Throws<InvalidOperationException>(() => builder.AddDefar());
++            Assert.Contains("émetteur OIDC absent", erreur.Message);
++            Assert.Contains("DEFAR_OIDC_JWK_SET_URI", erreur.Message);
++        }
++        finally
++        {
++            Directory.Delete(dossier, recursive: true);
++        }
++    }
++
+     [Fact]
+     public void Une_base_derivee_arrete_le_demarrage_avec_la_liste_des_ecarts()
+     {
+diff --git a/cibles/dotnet-react/socle/Defar.Socle.Tests/MigrationsTests.cs b/cibles/dotnet-react/socle/Defar.Socle.Tests/MigrationsTests.cs
+index bf6ad39..eefa734 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle.Tests/MigrationsTests.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle.Tests/MigrationsTests.cs
+@@ -441,4 +441,95 @@ public class MigrationsTests
+         var verification = VerificationBase.Verifier(Chaine, "defar_schema_qui_n_existe_pas", Charger(Source()));
+         Assert.Equal(["le schéma « defar_schema_qui_n_existe_pas » n'existe pas (aucune migration appliquée ?)"], verification.Ecarts);
+     }
++
++    [Fact]
++    public void Les_migrations_disent_la_version_des_tables_du_systeme()
++    {
++        var modele = Charger(Source());
++        var initiale = Migration.Initiale(modele).Sql;
++        Assert.Contains($"-- Tables du système : version {SchemaSql.VersionSysteme}.\n", initiale);
++        Assert.Equal(SchemaSql.VersionSysteme, Migration.VersionSystemeDe(initiale));
++        Assert.Equal(2, SchemaSql.VersionSysteme);
++        Assert.Equal(1, Migration.VersionSystemeDe("-- Migration initiale de « gestion-salles » 0.1.0\nCREATE SEQUENCE \"defar_ordre\";\n"));
++        Assert.Contains($"CREATE TABLE \"{SchemaSql.TableUtilisateurs}\" (\n  \"login\" text PRIMARY KEY,\n  \"libelle\" text,\n  \"roles\" jsonb NOT NULL,\n" +
++                        "  \"premiere_connexion\" timestamptz NOT NULL,\n  \"derniere_connexion\" timestamptz NOT NULL\n)", initiale);
++        Assert.DoesNotContain(SchemaSql.TableUtilisateurs, string.Join("\n", SchemaSql.Instructions(modele, 1)));
++        // Même modèle, même version des tables du système : rien à écrire.
++        Assert.False(Migration.Suivante(modele, modele).Ecrite);
++    }
++
++    [Fact]
++    public void Une_base_aux_tables_du_systeme_en_version_1_recoit_l_annuaire_dans_la_migration_suivante()
++    {
++        const string schema = "defar_migrations_systeme";
++        using var nettoyage = new BasePostgres(schema);
++        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
++        try
++        {
++            var v1 = Charger(Source());
++            // Migration initiale écrite par un socle d'avant l'annuaire persistant : sans en-tête de version, sans la table.
++            var ancienne = "-- Migration initiale de « gestion-salles » 0.1.0\n" + string.Concat(SchemaSql.Instructions(v1, 1).Select(i => i + ";\n"));
++            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), ancienne);
++            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
++            nettoyage.Executer($"INSERT INTO \"reservations_type_salle\" (\"id\", \"code\", \"libelle\") VALUES ('{Guid.NewGuid()}', 'ANCIEN', 'Ancien')");
++            var avant = VerificationBase.Verifier(Chaine, schema, v1);
++            Assert.False(avant.Conforme);
++            Assert.Contains(avant.Ecarts, e => e.Contains(SchemaSql.TableUtilisateurs, StringComparison.Ordinal));
++
++            // Le modèle n'a pas changé ; la version des tables du système de la base (1) suffit à écrire la migration.
++            var bilan = Migration.Suivante(v1, v1, Migration.VersionSystemeDe(ancienne));
++            Assert.True(bilan.Ecrite);
++            Assert.Empty(bilan.ADecider);
++            Assert.Equal(1, bilan.Automatiques);
++            Assert.Contains("-- Tables du système mises à jour depuis la version 1.\n-- Tables du système : version 2.\n", bilan.Sql);
++            File.WriteAllText(Path.Combine(dossier, "V2__version_0_1_0.sql"), bilan.Sql);
++            Assert.Equal(["V2__version_0_1_0.sql"], ExecutantMigrations.Appliquer(Chaine, schema, dossier));
++            var apres = VerificationBase.Verifier(Chaine, schema, v1);
++            Assert.True(apres.Conforme, string.Join("\n", apres.Ecarts));
++            using var compte = new NpgsqlCommand("SELECT count(*) FROM \"reservations_type_salle\" WHERE \"code\" = 'ANCIEN'", nettoyage.Connexion);
++            Assert.Equal(1L, compte.ExecuteScalar());
++            Assert.False(Migration.Suivante(v1, v1, Migration.VersionSystemeDe(bilan.Sql)).Ecrite);
++        }
++        finally
++        {
++            Directory.Delete(dossier, recursive: true);
++        }
++    }
++
++    [Fact]
++    public void Une_base_migree_par_une_version_plus_recente_le_dit_au_lieu_de_refuser_sans_explication()
++    {
++        const string schema = "defar_migrations_retour";
++        using var nettoyage = new BasePostgres(schema);
++        var dossier = Directory.CreateTempSubdirectory("defar-migrations-").FullName;
++        try
++        {
++            var source = Source();
++            var v1 = Charger(source);
++            var v2 = Charger(Version(source, "0.2.0", m =>
++                Membres(m, "reservations:TypeSalle")["couleur"] = new JsonObject { ["kind"] = "attribute", ["type"] = "text", ["name"] = "couleur", ["label"] = "Couleur" }));
++            File.WriteAllText(Path.Combine(dossier, "V1__initiale.sql"), Migration.Initiale(v1).Sql);
++            File.WriteAllText(Path.Combine(dossier, "V2__version_0_2_0.sql"), Migration.Suivante(v1, v2).Sql);
++            ExecutantMigrations.Appliquer(Chaine, schema, dossier);
++
++            // L'application 0.1.0 est redéployée sur la base migrée en 0.2.0 : V2 n'est plus dans son dossier.
++            File.Delete(Path.Combine(dossier, "V2__version_0_2_0.sql"));
++            Assert.Empty(ExecutantMigrations.Appliquer(Chaine, schema, dossier, out var futures));
++            Assert.Equal([2], futures);
++            var options = new Defar.Socle.Configuration.OptionsDefar { ChaineConnexion = Chaine, Schema = schema, Migrations = dossier };
++            // Colonne en trop seulement : la base peut servir l'ancienne version (avertissement).
++            Defar.Socle.Configuration.ExtensionsDefar.PreparerBase(v1, options, dossier, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
++
++            // Une base que l'ancienne version ne peut pas servir : le refus dit pourquoi et quoi faire.
++            nettoyage.Executer("ALTER TABLE \"reservations_type_salle\" ALTER COLUMN \"libelle\" TYPE varchar(40)");
++            var refus = Assert.Throws<ErreurMigration>(() =>
++                Defar.Socle.Configuration.ExtensionsDefar.PreparerBase(v1, options, dossier, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
++            Assert.StartsWith("la base a été migrée par une version plus récente de l'application (migration(s) V2", refus.Message);
++            Assert.Contains("restaurez la sauvegarde", refus.Message);
++        }
++        finally
++        {
++            Directory.Delete(dossier, recursive: true);
++        }
++    }
+ }
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Api/Meta.cs b/cibles/dotnet-react/socle/Defar.Socle/Api/Meta.cs
+index bfa2fa6..16602be 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Api/Meta.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Api/Meta.cs
+@@ -56,8 +56,9 @@ public sealed class Meta(MoteurDonnees moteur, JsonObject source)
+     public Objet Session(Session session) => moteur.Executer(session, op =>
+     {
+         var fiche = op.EnregistrementUtilisateur;
+-        var annuaire = session.Login is null ? null : moteur.Annuaire.Trouver(session.Login);
+-        var description = annuaire?.Libelle ?? session.Libelle;
++        // Le libellé de l'annuaire pour l'utilisateur de la requête : celui de sa session (persona à l'essai, revendication
++        // « name » du jeton en production), qui fait foi même si l'annuaire partagé n'a pas encore sa dernière écriture.
++        var description = session.Libelle;
+         return new Objet
+         {
+             ["id"] = session.Identifiant ?? session.Login,
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Configuration/ExtensionsDefar.cs b/cibles/dotnet-react/socle/Defar.Socle/Configuration/ExtensionsDefar.cs
+index 0c23abe..4ca1a32 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Configuration/ExtensionsDefar.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Configuration/ExtensionsDefar.cs
+@@ -62,6 +62,25 @@ public sealed class OptionsDefar
+ 
+     /// <summary>Production : personnes connues de l'annuaire avant de s'être présentées (<c>Defar:Annuaire</c>).</summary>
+     public List<PersonneConfiguree> Annuaire { get; set; } = [];
++
++    /// <summary>
++    /// Production : délai avant de réécrire dans l'annuaire une personne inchangée (<c>Defar:AnnuaireRafraichissement</c>, à
++    /// défaut <c>DEFAR_ANNUAIRE_RAFRAICHISSEMENT</c> ; <c>5m</c> par défaut).
++    /// </summary>
++    public string? AnnuaireRafraichissement { get; set; }
++
++    /// <summary>
++    /// Production : durée après la dernière connexion au-delà de laquelle une personne est oubliée de l'annuaire
++    /// (<c>Defar:AnnuaireConservation</c>, à défaut <c>DEFAR_ANNUAIRE_CONSERVATION</c> ; sans limite par défaut).
++    /// </summary>
++    public string? AnnuaireConservation { get; set; }
++
++    /// <summary>
++    /// Adresse publique de l'application (<c>Defar:AdressePublique</c>, à défaut <c>DEFAR_ADRESSE_PUBLIQUE</c>,
++    /// <c>https://…</c>) : ressource des métadonnées RFC 9728 et adresse qu'en donne <c>WWW-Authenticate</c>. Sans elle,
++    /// elles sont déduites de la requête.
++    /// </summary>
++    public string? AdressePublique { get; set; }
+ }
+ 
+ /// <summary>Le socle d'une application démarrée : moteur de données, mode essai s'il est actif, routeur de l'API.</summary>
+@@ -98,6 +117,9 @@ public static class ExtensionsDefar
+         options.Oidc.ClientId ??= Variable("DEFAR_OIDC_CLIENT_ID");
+         options.Oidc.Audiences ??= Variable("DEFAR_OIDC_AUDIENCES");
+         options.Oidc.Tolerance ??= Variable("DEFAR_OIDC_TOLERANCE");
++        options.AnnuaireRafraichissement ??= Variable("DEFAR_ANNUAIRE_RAFRAICHISSEMENT");
++        options.AnnuaireConservation ??= Variable("DEFAR_ANNUAIRE_CONSERVATION");
++        options.AdressePublique ??= Variable("DEFAR_ADRESSE_PUBLIQUE");
+         if (Variable("DEFAR_OIDC_SCOPE") is { Length: > 0 } portee && builder.Configuration["Defar:Oidc:Scope"] is null) options.Oidc.Scope = portee;
+         configurer?.Invoke(options);
+         var essai = builder.Environment.IsEnvironment(EnvironnementEssai);
+@@ -112,17 +134,23 @@ public static class ExtensionsDefar
+         }
+         if (string.IsNullOrWhiteSpace(options.ChaineConnexion))
+             throw new InvalidOperationException("chaîne de connexion absente : ConnectionStrings:Defar ou DEFAR_PG");
++        var reglagesAnnuaire = ReglagesAnnuaire.Lire(options.AnnuaireRafraichissement, options.AnnuaireConservation);
+         var oidc = !essai && !string.IsNullOrWhiteSpace(options.Oidc.Emetteur);
++        // Des clés sans émetteur accepteraient un jeton de tout émetteur signé par ces clés : refusé, même avec
++        // Defar:SansAuthentification (contrat-api.md, « Authentification »).
++        if (!essai && !oidc && !string.IsNullOrWhiteSpace(options.Oidc.JwkSetUri))
++            throw new InvalidOperationException(
++                "émetteur OIDC absent (DEFAR_OIDC_ISSUER ou Defar:Oidc:Emetteur) : il est exigé même quand les clés sont données par DEFAR_OIDC_JWK_SET_URI");
+         if (!essai && !oidc && !builder.Configuration.GetValue<bool>("Defar:SansAuthentification"))
+             throw new InvalidOperationException(
+                 "émetteur OIDC absent (DEFAR_OIDC_ISSUER ou Defar:Oidc:Emetteur) : hors essai, les appels s'authentifient par un jeton porteur");
+-        if (oidc) AuthentificationOidc.Configurer(builder.Services, options.Oidc);
+-
+         var dossier = Path.IsPathRooted(options.Dossier) ? options.Dossier : Path.Combine(builder.Environment.ContentRootPath, options.Dossier);
+         var texteModele = File.ReadAllText(Path.Combine(dossier, "modele.json"));
+         var source = JsonNode.Parse(texteModele)!.AsObject();
+         var modele = ChargeurModele.Charger(texteModele);
+         JsonObject? jeuEssai = essai ? JsonNode.Parse(File.ReadAllText(Path.Combine(dossier, "essai.json")))!.AsObject() : null;
++        if (oidc) AuthentificationOidc.Configurer(builder.Services, options.Oidc, modele.App.Name);
++
+ 
+         var services = builder.Services;
+         services.AddSingleton(options);
+@@ -140,8 +168,11 @@ public static class ExtensionsDefar
+         });
+         services.AddSingleton(provider =>
+         {
+-            var moteur = new MoteurDonnees(modele, new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>()),
+-                provider.GetRequiredService<RegistreIlots>());
++            var magasin = new Magasin(modele, provider.GetRequiredService<NpgsqlDataSource>());
++            var horloge = new Horloge();
++            // À l'essai, l'annuaire est celui des personas (en mémoire) ; en production, la table defar_utilisateur.
++            var annuaire = essai ? new Annuaire() : new AnnuairePersistant(magasin, horloge, reglagesAnnuaire);
++            var moteur = new MoteurDonnees(modele, magasin, provider.GetRequiredService<RegistreIlots>(), annuaire, horloge);
+             MoteurProcessus.Installer(moteur);
+             if (!essai)
+                 foreach (var personne in options.Annuaire.Where(p => p.Login.Length > 0))
+@@ -159,7 +190,8 @@ public static class ExtensionsDefar
+             var api = new ApiDefar(moteur, source, essai, publication);
+             if (jeuEssai is null)
+                 return new ApplicationDefar(moteur, null,
+-                    ApiDefar.Routeur(api, oidc ? new AuthentificationOidc(moteur) : new SansAuthentification(), essai: false));
++                    ApiDefar.Routeur(api, oidc ? new AuthentificationOidc(moteur, AuthentificationOidc.AdresseDesMetadonnees(options.AdressePublique))
++                        : new SansAuthentification(), essai: false));
+             var modeEssai = new ModeEssai(moteur, jeuEssai);
+             return new ApplicationDefar(moteur, modeEssai, ApiDefar.Routeur(api, modeEssai, essai: true, modeEssai.Ajouter));
+         });
+@@ -188,6 +220,11 @@ public static class ExtensionsDefar
+         var routeur = defar.Routeur;
+         var oidc = defar.Oidc;
+         var politique = essai ? null : PolitiqueDeContenu(options.Oidc.Emetteur);
++        var politiqueRetour = essai ? null : PolitiqueDeContenu(options.Oidc.Emetteur, encadrableParLApplication: true);
++        if (!essai && app.Services.GetRequiredService<MoteurDonnees>().Annuaire is AnnuairePersistant persistant)
++            journal.LogInformation("Annuaire : table « {Table} » ; {Declarees} personne(s) déclarée(s) ; rafraîchissement {Rafraichissement} ; conservation {Conservation}.",
++                SchemaSql.TableUtilisateurs, options.Annuaire.Count(p => p.Login.Length > 0), persistant.Reglages.Rafraichissement,
++                persistant.Reglages.Conservation?.ToString() ?? "sans limite");
+ 
+         var origines = (options.CorsOrigines ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+@@ -195,9 +232,12 @@ public static class ExtensionsDefar
+         {
+             var entetes = contexte.Response.Headers;
+             entetes["X-Content-Type-Options"] = "nosniff";
+-            entetes["X-Frame-Options"] = "DENY";
++            // Seul /oidc/retour (retour du fournisseur d'identité, aussi dans le cadre caché du renouvellement silencieux)
++            // peut être encadré, et par l'application seule ; toute autre réponse refuse l'encadrement (contrat-api.md).
++            var retour = string.Equals(contexte.Request.Path.Value, CheminRetourOidc, StringComparison.Ordinal);
++            entetes["X-Frame-Options"] = retour && !essai ? "SAMEORIGIN" : "DENY";
+             entetes["Referrer-Policy"] = "same-origin";
+-            if (politique is not null) entetes["Content-Security-Policy"] = politique;
++            if (politique is not null) entetes["Content-Security-Policy"] = retour ? politiqueRetour! : politique;
+             if (contexte.Request.IsHttps) entetes["Strict-Transport-Security"] = "max-age=31536000";
+             // CORS : ouvert en essai (l'origine reçue, sinon *), fermé hors essai sauf origines déclarées.
+             var origine = contexte.Request.Headers.Origin.FirstOrDefault();
+@@ -223,6 +263,15 @@ public static class ExtensionsDefar
+             app.UseDefaultFiles();
+             app.UseStaticFiles();
+         }
++        if (oidc)
++        {
++            // Métadonnées de la ressource protégée (RFC 9728) : la ressource est l'adresse publique configurée ; sans elle,
++            // l'origine de la requête (que l'appelant peut choisir : DEFAR_ADRESSE_PUBLIQUE est recommandée).
++            var adresse = string.IsNullOrWhiteSpace(options.AdressePublique) ? null : options.AdressePublique.Trim().TrimEnd('/');
++            app.MapMethods(AuthentificationOidc.CheminMetadonnees, [HttpMethods.Get, HttpMethods.Head], (HttpContext contexte) =>
++                Results.Text(AuthentificationOidc.Metadonnees(adresse ?? $"{contexte.Request.Scheme}://{contexte.Request.Host}",
++                    options.Oidc.Emetteur!, modele.App.Name).ToJsonString(), "application/json"));
++        }
+         app.Map("/api/{**reste}", (HttpContext contexte) => Servir(routeur, contexte, oidc));
+         app.Map("/sante", (HttpContext contexte) => Servir(routeur, contexte, oidc));
+         if (interfaceWeb) app.MapFallbackToFile("{*chemin:nonfile}", "index.html");
+@@ -239,27 +288,44 @@ public static class ExtensionsDefar
+     /// </summary>
+     public static void PreparerBase(ModeleResolu modele, OptionsDefar options, string racine, ILogger journal)
+     {
++        IReadOnlyList<int> futures = [];
+         if (options.AppliquerMigrations)
+         {
+             var dossier = Path.IsPathRooted(options.Migrations) ? options.Migrations : Path.Combine(racine, options.Migrations);
+-            var faites = ExecutantMigrations.Appliquer(options.ChaineConnexion!, options.Schema, dossier);
++            var faites = ExecutantMigrations.Appliquer(options.ChaineConnexion!, options.Schema, dossier, out futures);
+             if (faites.Count > 0) journal.LogInformation("Migrations appliquées : {Migrations}.", string.Join(", ", faites));
+             else journal.LogInformation("Aucune migration en attente.");
+         }
++        // Retour en arrière : la base a été migrée par une version plus récente de l'application.
++        var plusRecente = futures.Count == 0 ? null
++            : $"la base a été migrée par une version plus récente de l'application (migration(s) {string.Join(", ", futures.Select(v => $"V{v}"))} " +
++              "appliquée(s), absente(s) de cette version)";
++        if (plusRecente is not null) journal.LogWarning("Base : {Avertissement}.", plusRecente);
+         if (!options.VerifierBase) return;
+         var verification = VerificationBase.Verifier(options.ChaineConnexion!, options.Schema, modele);
+         foreach (var avertissement in verification.Avertissements) journal.LogWarning("Base : {Avertissement}.", avertissement);
+         if (!verification.Conforme)
+-            throw new ErreurMigration($"la base ne correspond pas au modèle ({verification.Ecarts.Count} écart(s)) :\n- {string.Join("\n- ", verification.Ecarts)}");
++            throw new ErreurMigration(
++                (plusRecente is null ? "" : $"{plusRecente} : redéployez la version qui l'a migrée, ou restaurez la sauvegarde prise avant ces " +
++                    "migrations ; n'écrivez pas de migration pour cela.\n") +
++                $"la base ne correspond pas au modèle ({verification.Ecarts.Count} écart(s)) :\n- {string.Join("\n- ", verification.Ecarts)}");
+         journal.LogInformation("Base conforme au modèle (schéma « {Schema} »).", options.Schema);
+     }
+ 
+-    /// <summary>Politique de contenu de la production : tout de l'origine de l'application, et l'origine du fournisseur d'identité.</summary>
+-    public static string PolitiqueDeContenu(string? emetteur)
++    /// <summary>Route du client web où revient le fournisseur d'identité (contrat-api.md, « Authentification »).</summary>
++    public const string CheminRetourOidc = "/oidc/retour";
++
++    /// <summary>
++    /// Politique de contenu de la production : tout de l'origine de l'application, et l'origine du fournisseur d'identité
++    /// (<c>connect-src</c>, <c>frame-src 'self' &lt;émetteur&gt;</c>, <c>form-action</c>). Aucun encadrement
++    /// (<c>frame-ancestors 'none'</c>), sauf pour <c>/oidc/retour</c>, encadrable par l'application seule (<c>'self'</c>).
++    /// </summary>
++    public static string PolitiqueDeContenu(string? emetteur, bool encadrableParLApplication = false)
+     {
+         var fournisseur = Uri.TryCreate(emetteur, UriKind.Absolute, out var uri) ? $" {uri.GetLeftPart(UriPartial.Authority)}" : "";
++        var ancetres = encadrableParLApplication ? "'self'" : "'none'";
+         return $"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+-               $"connect-src 'self'{fournisseur}; frame-src 'self'{fournisseur}; form-action 'self'{fournisseur}; frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
++               $"connect-src 'self'{fournisseur}; frame-src 'self'{fournisseur}; form-action 'self'{fournisseur}; frame-ancestors {ancetres}; base-uri 'self'; object-src 'none'";
+     }
+ 
+     /// <summary>Mode essai : supprime et recrée le schéma PostgreSQL de l'application d'après le modèle.</summary>
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Donnees/SchemaSql.cs b/cibles/dotnet-react/socle/Defar.Socle/Donnees/SchemaSql.cs
+index 271d110..6d39cad 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Donnees/SchemaSql.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Donnees/SchemaSql.cs
+@@ -85,12 +85,26 @@ public static class SchemaSql
+     public const string TableApprobations = "defar_approbation";
+     public const string TableNotifications = "defar_notification";
+     public const string TableEchecs = "defar_echec";
++    public const string TableUtilisateurs = "defar_utilisateur";
++
++    /// <summary>
++    /// Version des tables du système (docs/cibles/spring-react.md, « Tables du système et outil ») : 1, les tables du
++    /// moteur de référence (fichiers, événements, approbations, notifications, échecs) ; 2, plus l'annuaire de la
++    /// production <c>defar_utilisateur</c>. Écrite dans l'en-tête de chaque migration : une base créée par un socle plus
++    /// ancien reçoit les tables qui lui manquent dans la migration suivante, même si le modèle n'a pas changé.
++    /// </summary>
++    public const int VersionSysteme = 2;
+ 
+     private static readonly string[] ColonnesTechniques =
+         ["id", "_ordre", "_version", "_supprime", "_cree_par", "_cree_le", "_modifie_par", "_modifie_le"];
+ 
+-    public static SchemaBase Schema(ModeleResolu modele)
++    public static SchemaBase Schema(ModeleResolu modele) => Schema(modele, VersionSysteme);
++
++    /// <summary>Schéma du modèle avec les tables du système d'une version donnée (1 à <see cref="VersionSysteme"/>).</summary>
++    public static SchemaBase Schema(ModeleResolu modele, int versionSysteme)
+     {
++        if (versionSysteme < 1 || versionSysteme > VersionSysteme)
++            throw new ArgumentOutOfRangeException(nameof(versionSysteme), $"version des tables du système inconnue : {versionSysteme} (1 à {VersionSysteme})");
+         var tables = new OrderedDictionary<string, TableSql>(StringComparer.Ordinal);
+         void Ajouter(TableSql table)
+         {
+@@ -98,7 +112,7 @@ public static class SchemaSql
+                 throw new ErreurModele($"deux tables portent le nom « {table.Nom} » : la convention de nommage confond deux éléments du modèle");
+         }
+ 
+-        foreach (var table in TablesDuSysteme()) Ajouter(table);
++        foreach (var table in TablesDuSysteme(versionSysteme)) Ajouter(table);
+         foreach (var entite in modele.Entites.Values)
+         {
+             var table = NomsSql.Table(entite);
+@@ -170,8 +184,11 @@ public static class SchemaSql
+             [Cle(table, "source_id", NomsSql.Table(entite), true), Cle(table, "cible_id", NomsSql.Table(relation.Target), false)]);
+     }
+ 
+-    /// <summary>Tables du système (fichiers, journal des événements, circuits d'approbation, notifications, échecs des réactions).</summary>
+-    private static IEnumerable<TableSql> TablesDuSysteme()
++    /// <summary>
++    /// Tables du système (fichiers, journal des événements, circuits d'approbation, notifications, échecs des réactions ;
++    /// depuis la version 2, l'annuaire de la production).
++    /// </summary>
++    private static IEnumerable<TableSql> TablesDuSysteme(int version)
+     {
+         ColonneSql id = new("id", "uuid", true);
+         ColonneSql rang = new("rang", "bigint", true, $"nextval('{Sequence}')");
+@@ -198,6 +215,13 @@ public static class SchemaSql
+             [id, rang, R("abonnement", "text"), R("evenement", "text"), R("evenement_id", "uuid"), R("survenu_le", "timestamptz"),
+              R("code", "text"), F("message", "text"), R("erreurs", "json")],
+             ["id"], [], []);
++        if (version >= 2)
++            // Annuaire : une ligne par identifiant de connexion (pas d'id ni de rang), libellé et rôles applicatifs du
++            // dernier jeton (jsonb, cherchés par appartenance), première et dernière connexion.
++            yield return new TableSql(TableUtilisateurs,
++                [R("login", "text"), F("libelle", "text"), R("roles", "jsonb"), R("premiere_connexion", "timestamptz"),
++                 R("derniere_connexion", "timestamptz")],
++                ["login"], [], []);
+     }
+ 
+     private static IndexSql Index(string table, string colonne, bool unique, string condition) =>
+@@ -211,6 +235,8 @@ public static class SchemaSql
+     /// <summary>Instructions qui créent le schéma complet, dans l'ordre d'exécution.</summary>
+     public static IReadOnlyList<string> Instructions(ModeleResolu modele) => Instructions(Schema(modele));
+ 
++    public static IReadOnlyList<string> Instructions(ModeleResolu modele, int versionSysteme) => Instructions(Schema(modele, versionSysteme));
++
+     public static IReadOnlyList<string> Instructions(SchemaBase schema)
+     {
+         var instructions = new List<string>
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Migrations/ExecutantMigrations.cs b/cibles/dotnet-react/socle/Defar.Socle/Migrations/ExecutantMigrations.cs
+index c8b12c3..5033d5d 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Migrations/ExecutantMigrations.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Migrations/ExecutantMigrations.cs
+@@ -54,8 +54,18 @@ public static partial class ExecutantMigrations
+     }
+ 
+     /// <summary>Applique les migrations en attente ; rend les noms des fichiers appliqués.</summary>
+-    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier)
++    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier) =>
++        Appliquer(chaineConnexion, schema, dossier, out _);
++
++    /// <summary>
++    /// Applique les migrations en attente ; rend les noms des fichiers appliqués, et dans <paramref name="futures"/> les
++    /// migrations appliquées à la base qui sont toutes plus récentes que la dernière du dossier : la base a été migrée par
++    /// une version plus récente de l'application (retour en arrière). Ce n'est pas un refus en soi : la vérification de
++    /// la base dit ensuite si cette version peut la servir.
++    /// </summary>
++    public static IReadOnlyList<string> Appliquer(string chaineConnexion, string schema, string dossier, out IReadOnlyList<int> futures)
+     {
++        futures = [];
+         var fichiers = Lister(dossier);
+         using var connexion = new NpgsqlConnection(chaineConnexion);
+         connexion.Open();
+@@ -74,8 +84,12 @@ public static partial class ExecutantMigrations
+                 while (lignes.Read()) appliquees[lignes.GetInt32(0)] = lignes.GetString(1);
+ 
+             var connues = fichiers.Select(f => f.Version).ToHashSet();
+-            foreach (var version in appliquees.Keys.Order())
+-                if (!connues.Contains(version))
++            var plusRecente = fichiers.Count == 0 ? 0 : fichiers.Max(f => f.Version);
++            var inconnues = appliquees.Keys.Where(v => !connues.Contains(v)).Order().ToList();
++            if (inconnues.Count > 0 && inconnues.All(v => v > plusRecente) && fichiers.All(f => appliquees.ContainsKey(f.Version)))
++                futures = inconnues;
++            else
++                foreach (var version in inconnues)
+                     throw new ErreurMigration($"la migration V{version} a été appliquée à la base mais n'est pas dans le dossier {dossier}");
+             var derniere = appliquees.Count == 0 ? 0 : appliquees.Keys.Max();
+             var faites = new List<string>();
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Migrations/Migration.cs b/cibles/dotnet-react/socle/Defar.Socle/Migrations/Migration.cs
+index 87c5fd8..4aff280 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Migrations/Migration.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Migrations/Migration.cs
+@@ -9,7 +9,11 @@ namespace Defar.Socle.Migrations;
+ /// Bilan d'une migration écrite : le script, le nombre d'instructions appliquées d'office, et ce qui reste à
+ /// décider (une ligne par décision, le SQL proposé figurant en commentaire dans le script).
+ /// </summary>
+-public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, IReadOnlyList<string> ADecider);
++public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, IReadOnlyList<string> ADecider)
++{
++    /// <summary>Version des tables du système que la migration laisse dans la base (<see cref="SchemaSql.VersionSysteme"/>).</summary>
++    public int Systeme { get; init; } = SchemaSql.VersionSysteme;
++}
+ 
+ /// <summary>
+ /// Migrations de la base écrites depuis le modèle (docs/cibles/spring-react.md, « Migrations », reprise par
+@@ -19,20 +23,40 @@ public sealed record BilanMigration(bool Ecrite, string Sql, int Automatiques, I
+ /// détruire ou refuser des données (dont un index unique posé sur une colonne qui existait) reste en commentaire <c>-- À DÉCIDER : …</c> avec le SQL proposé, pour qu'un
+ /// humain le tranche en éditant la migration avant de la livrer (l'exécutant refuse une migration non tranchée).
+ /// </summary>
+-public static class Migration
++public static partial class Migration
+ {
++    /// <summary>Début de la ligne d'en-tête qui donne la version des tables du système (« -- Tables du système : version 2. »).</summary>
++    public const string EnteteSysteme = "Tables du système : version";
++
++    [System.Text.RegularExpressions.GeneratedRegex(@"^--\s*Tables du système : version ([0-9]+)\.?\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)]
++    private static partial System.Text.RegularExpressions.Regex MotifSysteme();
++
++    /// <summary>
++    /// Version des tables du système qu'une migration dit avoir mises dans la base (ligne d'en-tête) ; 1 si elle ne le dit
++    /// pas (migration écrite avant le 7 décembre 2026).
++    /// </summary>
++    public static int VersionSystemeDe(string sql)
++    {
++        var m = MotifSysteme().Match(sql.Normalize(NormalizationForm.FormC));
++        return m.Success && int.TryParse(m.Groups[1].Value, out var v) ? v : 1;
++    }
++
+     /// <summary>Migration initiale : le schéma complet du modèle (<see cref="SchemaSql.Script(ModeleResolu)"/>).</summary>
+     public static BilanMigration Initiale(ModeleResolu modele)
+     {
+         var instructions = SchemaSql.Instructions(modele);
+-        var sql = Entete(modele, "initiale") + string.Concat(instructions.Select(i => i + ";\n"));
++        var sql = Entete(modele, "initiale", SchemaSql.VersionSysteme) + string.Concat(instructions.Select(i => i + ";\n"));
+         return new BilanMigration(true, sql, instructions.Count, []);
+     }
+ 
+-    /// <summary>Migration d'un modèle au suivant ; <see cref="BilanMigration.Ecrite"/> est faux si le schéma ne change pas.</summary>
+-    public static BilanMigration Suivante(ModeleResolu ancien, ModeleResolu nouveau)
++    /// <summary>
++    /// Migration d'un modèle au suivant ; <see cref="BilanMigration.Ecrite"/> est faux si le schéma ne change pas.
++    /// <paramref name="systemeAncien"/> : version des tables du système de la base (en-tête de la dernière migration) ; une
++    /// version plus ancienne que celle du socle fait ajouter les tables qui manquent, même si le modèle n'a pas changé.
++    /// </summary>
++    public static BilanMigration Suivante(ModeleResolu ancien, ModeleResolu nouveau, int systemeAncien = SchemaSql.VersionSysteme)
+     {
+-        var avant = SchemaSql.Schema(ancien);
++        var avant = SchemaSql.Schema(ancien, systemeAncien);
+         var apres = SchemaSql.Schema(nouveau);
+         var tables = new List<string>();
+         var colonnes = new List<string>();
+@@ -65,7 +89,7 @@ public static class Migration
+         var automatiques = tables.Concat(colonnes).Concat(index).Concat(cles).ToList();
+         if (automatiques.Count == 0 && decisions.Count == 0) return new BilanMigration(false, "", 0, []);
+ 
+-        var sb = new StringBuilder(Entete(nouveau, $"suivante (depuis la version {ancien.App.Version ?? "?"})"));
++        var sb = new StringBuilder(Entete(nouveau, $"suivante (depuis la version {ancien.App.Version ?? "?"})", systemeAncien));
+         foreach (var instruction in automatiques) sb.Append(instruction).Append(";\n");
+         foreach (var (raison, sql) in decisions)
+         {
+@@ -185,10 +209,12 @@ public static class Migration
+             cles.Add(SchemaSql.CreationCle(apres.Nom, k));
+     }
+ 
+-    private static string Entete(ModeleResolu modele, string nature) =>
++    private static string Entete(ModeleResolu modele, string nature, int systemeAncien) =>
+         $"-- Migration {nature} de « {modele.App.Name} » {modele.App.Version ?? ""}\n" +
+         "-- Écrite par le socle dotnet-react depuis le modèle résolu (Defar.Socle.Migrations) : ne pas modifier, sauf pour\n" +
+-        "-- trancher une ligne « À DÉCIDER » avant de livrer.\n";
++        "-- trancher une ligne « À DÉCIDER » avant de livrer.\n" +
++        (systemeAncien == SchemaSql.VersionSysteme ? "" : $"-- Tables du système mises à jour depuis la version {systemeAncien}.\n") +
++        $"-- {EnteteSysteme} {SchemaSql.VersionSysteme}.\n";
+ 
+     private static string G(string identifiant) => NomsSql.Guillemets(identifiant);
+ }
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Moteur/AnnuairePersistant.cs b/cibles/dotnet-react/socle/Defar.Socle/Moteur/AnnuairePersistant.cs
+new file mode 100644
+index 0000000..92f3ce9
+--- /dev/null
++++ b/cibles/dotnet-react/socle/Defar.Socle/Moteur/AnnuairePersistant.cs
+@@ -0,0 +1,175 @@
++using System.Globalization;
++using System.Text.Json.Nodes;
++using System.Text.RegularExpressions;
++using Defar.Socle.Donnees;
++using Defar.Socle.Modele;
++using NodaTime;
++using NpgsqlTypes;
++
++namespace Defar.Socle.Moteur;
++
++/// <summary>
++/// Réglages de l'annuaire de la production (section <c>Defar:Annuaire</c> pour les personnes déclarées ;
++/// <c>DEFAR_ANNUAIRE_RAFRAICHISSEMENT</c> et <c>DEFAR_ANNUAIRE_CONSERVATION</c>, les mêmes variables que pour la cible
++/// spring-react).
++/// </summary>
++public sealed record ReglagesAnnuaire(Duration Rafraichissement, Duration? Conservation)
++{
++    public static readonly ReglagesAnnuaire ParDefaut = new(Duration.FromMinutes(5), null);
++
++    /// <summary>
++    /// Lit les deux durées (<c>90s</c>, <c>5m</c>, <c>12h</c>, <c>90d</c>, <c>500ms</c>, ISO 8601 <c>PT5M</c>/<c>P90D</c>, ou des
++    /// secondes) ; vide : rafraîchissement de 5 minutes, conservation sans limite. Illisible ou négative : démarrage refusé.
++    /// </summary>
++    public static ReglagesAnnuaire Lire(string? rafraichissement, string? conservation) => new(
++        LireDuree(rafraichissement, "DEFAR_ANNUAIRE_RAFRAICHISSEMENT") ?? ParDefaut.Rafraichissement,
++        LireDuree(conservation, "DEFAR_ANNUAIRE_CONSERVATION"));
++
++    public static Duration? LireDuree(string? texte, string variable)
++    {
++        var t = (texte ?? "").Trim();
++        if (t.Length == 0) return null;
++        TimeSpan duree;
++        var m = Regex.Match(t, "^([0-9]+)(ms|s|m|h|d)?$");
++        if (m.Success)
++        {
++            if (!long.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n > 3_650_000L * 86_400)
++                throw new InvalidOperationException($"{variable} : durée hors de portée « {texte} »");
++            duree = m.Groups[2].Value switch
++            {
++                "ms" => TimeSpan.FromMilliseconds(n),
++                "m" => TimeSpan.FromMinutes(n),
++                "h" => TimeSpan.FromHours(n),
++                "d" => TimeSpan.FromDays(n),
++                _ => TimeSpan.FromSeconds(n),
++            };
++        }
++        else if (t.StartsWith('P') || t.StartsWith('p'))
++        {
++            try { duree = System.Xml.XmlConvert.ToTimeSpan(t.ToUpperInvariant()); }
++            catch (Exception e) when (e is FormatException or OverflowException) { throw new InvalidOperationException($"{variable} : durée illisible « {texte} »"); }
++        }
++        else throw new InvalidOperationException($"{variable} : durée illisible « {texte} » (5m, 90d, PT5M)");
++        if (duree < TimeSpan.Zero) throw new InvalidOperationException($"{variable} : une durée positive est attendue");
++        return Duration.FromTimeSpan(duree);
++    }
++}
++
++/// <summary>
++/// Annuaire de la production rangé dans la base, table du système <c>defar_utilisateur</c> (docs/cibles/dotnet-react.md,
++/// « Sécurité » ; contrat-api.md, « Authentification ») : partagé par les instances, gardé d'un démarrage à l'autre.
++/// <list type="bullet">
++/// <item>À chaque requête authentifiée, la personne est écrite par une seule instruction <c>INSERT … ON CONFLICT DO UPDATE
++/// … WHERE</c> qui compare à la ligne de la base : rien n'est réécrit si libellé et rôles sont inchangés et la dernière
++/// connexion plus récente que le délai de rafraîchissement ; la dernière connexion ne recule jamais (<c>GREATEST</c>).
++/// Plusieurs instances écrivent la même personne sans conflit ni mémoire à partager.</item>
++/// <item>Sans rôle de l'application, une personne n'est pas inscrite ; si elle l'était, ses rôles sont vidés.</item>
++/// <item>Les lectures (membres d'un rôle, libellé) se font dans la transaction de l'action en cours.</item>
++/// <item>Une conservation facultative oublie les personnes absentes depuis : filtre des lectures, purge au plus une fois
++/// par période de rafraîchissement.</item>
++/// <item>Les personnes déclarées par la configuration restent en mémoire, non écrites ; leur ligne l'emporte dès qu'elles
++/// se sont présentées.</item>
++/// </list>
++/// </summary>
++public sealed class AnnuairePersistant(Magasin magasin, IClock horloge, ReglagesAnnuaire reglages) : Annuaire
++{
++    private static readonly string Table = NomsSql.Guillemets(SchemaSql.TableUtilisateurs);
++    private readonly Lock verrouPurge = new();
++    private Instant? dernierePurge;
++
++    public ReglagesAnnuaire Reglages => reglages;
++
++    public override void Presenter(PersonneAnnuaire personne)
++    {
++        var maintenant = horloge.GetCurrentInstant();
++        var seuil = maintenant - reglages.Rafraichissement;
++        var roles = new JsonArray(personne.Roles.Select(r => (JsonNode)r).ToArray()).ToJsonString();
++        ParametreSql[] parametres =
++        [
++            new("login", personne.Login, NpgsqlDbType.Text),
++            new("libelle", personne.Libelle, NpgsqlDbType.Text),
++            new("roles", roles, NpgsqlDbType.Jsonb),
++            new("maintenant", maintenant.ToDateTimeUtc(), NpgsqlDbType.TimestampTz),
++            new("seuil", seuil.ToDateTimeUtc(), NpgsqlDbType.TimestampTz),
++        ];
++        magasin.Executer(() =>
++        {
++            if (personne.Roles.Count == 0)
++                magasin.Modifier(
++                    $"UPDATE {Table} SET \"libelle\" = @libelle, \"roles\" = @roles, \"derniere_connexion\" = GREATEST(\"derniere_connexion\", @maintenant) " +
++                    "WHERE \"login\" = @login AND (\"roles\" IS DISTINCT FROM @roles OR \"libelle\" IS DISTINCT FROM @libelle OR \"derniere_connexion\" <= @seuil)",
++                    parametres);
++            else
++                magasin.Modifier(
++                    $"INSERT INTO {Table} AS t (\"login\", \"libelle\", \"roles\", \"premiere_connexion\", \"derniere_connexion\") " +
++                    "VALUES (@login, @libelle, @roles, @maintenant, @maintenant) ON CONFLICT (\"login\") DO UPDATE SET " +
++                    "\"libelle\" = EXCLUDED.\"libelle\", \"roles\" = EXCLUDED.\"roles\", " +
++                    "\"derniere_connexion\" = GREATEST(t.\"derniere_connexion\", EXCLUDED.\"derniere_connexion\") " +
++                    "WHERE t.\"roles\" IS DISTINCT FROM EXCLUDED.\"roles\" OR t.\"libelle\" IS DISTINCT FROM EXCLUDED.\"libelle\" " +
++                    "OR t.\"derniere_connexion\" <= @seuil",
++                    parametres);
++            Purger(maintenant);
++        });
++    }
++
++    /// <summary>Supprime les personnes absentes depuis plus que la conservation, au plus une fois par période de rafraîchissement.</summary>
++    private void Purger(Instant maintenant)
++    {
++        if (reglages.Conservation is not { } conservation) return;
++        lock (verrouPurge)
++        {
++            if (dernierePurge is { } d && maintenant - d < reglages.Rafraichissement && maintenant >= d) return;
++            dernierePurge = maintenant;
++        }
++        magasin.Modifier($"DELETE FROM {Table} WHERE \"derniere_connexion\" < @limite",
++            [new ParametreSql("limite", (maintenant - conservation).ToDateTimeUtc(), NpgsqlDbType.TimestampTz)]);
++    }
++
++    /// <summary>Condition de conservation (les personnes oubliées ne sont plus lues), et son paramètre.</summary>
++    private (string Condition, List<ParametreSql> Parametres) Visibles()
++    {
++        if (reglages.Conservation is not { } conservation) return ("TRUE", []);
++        var limite = horloge.GetCurrentInstant() - conservation;
++        return ("\"derniere_connexion\" >= @limite", [new ParametreSql("limite", limite.ToDateTimeUtc(), NpgsqlDbType.TimestampTz)]);
++    }
++
++    private List<PersonneAnnuaire> Lire(string condition, IEnumerable<ParametreSql> parametres)
++    {
++        var (visibles, limite) = Visibles();
++        return magasin.Executer(() => magasin.Lignes(
++                $"SELECT \"login\", \"libelle\", \"roles\"::text FROM {Table} WHERE ({condition}) AND {visibles} ORDER BY \"login\" COLLATE \"C\"",
++                parametres.Concat(limite)))
++            .Select(l => new PersonneAnnuaire((string)l[0]!, l[1] as string ?? (string)l[0]!,
++                (JsonNode.Parse((string)l[2]!) as JsonArray ?? []).Select(r => r is JsonValue v && v.TryGetValue<string>(out var t) ? t : null)
++                .OfType<string>().ToList()))
++            .ToList();
++    }
++
++    public override PersonneAnnuaire? Trouver(string login) =>
++        Lire("\"login\" = @login", [new ParametreSql("login", login, NpgsqlDbType.Text)]).FirstOrDefault() ?? Declaree(login);
++
++    public override IReadOnlyList<PersonneAnnuaire> Personnes() => Fusionner(Lire("TRUE", []), Declarees());
++
++    public override IReadOnlyList<PersonneAnnuaire> Membres(ModeleResolu modele, string roleModule)
++    {
++        var applicatifs = modele.Roles.Values.Where(r => r.Includes.Contains(roleModule)).Select(r => r.Name).ToArray();
++        if (applicatifs.Length == 0) return [];
++        var lues = Lire("jsonb_exists_any(\"roles\", @applicatifs)", [new ParametreSql("applicatifs", applicatifs, NpgsqlDbType.Array | NpgsqlDbType.Text)]);
++        var declarees = Declarees().Where(p => p.Roles.Any(applicatifs.Contains)).ToList();
++        if (declarees.Count > 0)
++        {
++            // Une personne déclarée dont la ligne existe est jugée sur sa ligne (rôles du dernier jeton).
++            var connues = Lire("\"login\" = ANY(@logins)", [new ParametreSql("logins", declarees.Select(p => p.Login).ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Text)])
++                .Select(p => p.Login).ToHashSet(StringComparer.Ordinal);
++            declarees = declarees.Where(p => !connues.Contains(p.Login)).ToList();
++        }
++        return Fusionner(lues, declarees);
++    }
++
++    /// <summary>Lignes de la base, et personnes déclarées qui n'y sont pas ; triées par identifiant de connexion.</summary>
++    private static List<PersonneAnnuaire> Fusionner(List<PersonneAnnuaire> lues, IEnumerable<PersonneAnnuaire> declarees)
++    {
++        var logins = lues.Select(p => p.Login).ToHashSet(StringComparer.Ordinal);
++        return lues.Concat(declarees.Where(p => !logins.Contains(p.Login))).OrderBy(p => p.Login, StringComparer.Ordinal).ToList();
++    }
++}
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Moteur/Operation.cs b/cibles/dotnet-react/socle/Defar.Socle/Moteur/Operation.cs
+index 361c7e6..0f05934 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Moteur/Operation.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Moteur/Operation.cs
+@@ -74,7 +74,20 @@ public sealed class Operation
+ 
+     /// <summary>Libellé d'un identifiant de connexion : affichage de sa fiche, à défaut l'annuaire, à défaut l'identifiant.</summary>
+     public string Libelle(string login) =>
+-        ParLogin(login)?["_display"] as string ?? Moteur.Annuaire.Trouver(login)?.Libelle ?? login;
++        ParLogin(login)?["_display"] as string ?? DansLAnnuaire(login)?.Libelle ?? login;
++
++    /// <summary>
++    /// Personne de l'annuaire, lue une fois par opération (en production, dans la base et dans la transaction de
++    /// l'opération) ; <c>null</c> : inconnue.
++    /// </summary>
++    public PersonneAnnuaire? DansLAnnuaire(string login)
++    {
++        var cle = $"annuaire:{login}";
++        if (Memo.TryGetValue(cle, out var connue)) return (PersonneAnnuaire?)connue;
++        var personne = Moteur.Annuaire.Trouver(login);
++        Memo[cle] = personne;
++        return personne;
++    }
+ 
+     /// <summary><c>{ login, label }</c> d'un auteur (<c>_audit</c>, approbateurs) ; <c>null</c> : le système.</summary>
+     public Objet Personne(string? login) =>
+@@ -246,11 +259,8 @@ public sealed class Operation
+     private object? MembresDuRole(string role, ContexteEvaluation contexteAppel)
+     {
+         var membres = new List<object?>();
+-        foreach (var personne in Moteur.Annuaire.Personnes())
+-        {
+-            var rolesModule = Session.Utilisateur(Modele, personne.Login, personne.Libelle, personne.Roles).RolesModule;
+-            if (rolesModule.Contains(role)) membres.Add((object?)ParLogin(personne.Login) ?? personne.Login);
+-        }
++        foreach (var personne in Moteur.Annuaire.Membres(Modele, role))
++            membres.Add((object?)ParLogin(personne.Login) ?? personne.Login);
+         return membres;
+     }
+ 
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Moteur/Session.cs b/cibles/dotnet-react/socle/Defar.Socle/Moteur/Session.cs
+index b4e1301..618870a 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Moteur/Session.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Moteur/Session.cs
+@@ -36,32 +36,60 @@ public sealed record Session(
+ public sealed record PersonneAnnuaire(string Login, string Libelle, IReadOnlyList<string> Roles);
+ 
+ /// <summary>
+-/// Annuaire des utilisateurs connus du socle : les personas en mode essai, les utilisateurs déjà vus (et ceux de
+-/// la configuration) en production. Il sert le libellé d'un identifiant de connexion sans fiche, et les membres
+-/// d'un rôle (<c>roleMembers</c>, destinataires par rôle).
++/// Annuaire des utilisateurs connus du socle (contrat-api.md, « Authentification ») : les personas en mode essai, les
++/// personnes déclarées par la configuration et les utilisateurs déjà présentés en production. Il sert le libellé d'un
++/// identifiant de connexion sans fiche, et les membres d'un rôle (<c>roleMembers</c>, approbateurs <c>{ role }</c>,
++/// destinataires par rôle). Cette classe le tient en mémoire de l'instance (essai, tests) ;
++/// <see cref="AnnuairePersistant"/> le range dans la base (production).
+ /// </summary>
+-public sealed class Annuaire
++public class Annuaire
+ {
+     private readonly Dictionary<string, PersonneAnnuaire> personnes = new(StringComparer.Ordinal);
+     private readonly Lock verrou = new();
+ 
++    /// <summary>Inscrit une personne connue d'avance : persona du jeu d'essai, personne déclarée par la configuration.</summary>
+     public void Inscrire(PersonneAnnuaire personne)
+     {
+         lock (verrou) personnes[personne.Login] = personne;
+     }
+ 
+-    public PersonneAnnuaire? Trouver(string login)
++    /// <summary>
++    /// Un utilisateur s'est présenté avec un jeton valide (libellé <c>name</c>, rôles de l'application retenus) : inscrit ou
++    /// mis à jour. Sans rôle de l'application, il n'est pas inscrit ; s'il l'était, ses rôles sont vidés.
++    /// </summary>
++    public virtual void Presenter(PersonneAnnuaire personne)
++    {
++        lock (verrou)
++        {
++            if (personne.Roles.Count > 0 || personnes.ContainsKey(personne.Login)) personnes[personne.Login] = personne;
++        }
++    }
++
++    /// <summary>Personne déclarée ou inscrite en mémoire.</summary>
++    protected PersonneAnnuaire? Declaree(string login)
+     {
+         lock (verrou) return personnes.GetValueOrDefault(login);
+     }
+ 
+-    /// <summary>Personnes inscrites, triées par identifiant de connexion.</summary>
+-    public IReadOnlyList<PersonneAnnuaire> Personnes()
++    /// <summary>Personnes déclarées ou inscrites en mémoire, triées par identifiant de connexion.</summary>
++    protected IReadOnlyList<PersonneAnnuaire> Declarees()
+     {
+         lock (verrou) return personnes.Values.OrderBy(p => p.Login, StringComparer.Ordinal).ToList();
+     }
+ 
+-    public void Vider()
++    public virtual PersonneAnnuaire? Trouver(string login) => Declaree(login);
++
++    /// <summary>Personnes connues, triées par identifiant de connexion.</summary>
++    public virtual IReadOnlyList<PersonneAnnuaire> Personnes() => Declarees();
++
++    /// <summary>
++    /// Membres d'un rôle de module : les personnes dont un rôle applicatif l'inclut (<c>includes</c> du modèle), triées
++    /// par identifiant de connexion.
++    /// </summary>
++    public virtual IReadOnlyList<PersonneAnnuaire> Membres(ModeleResolu modele, string roleModule) =>
++        Personnes().Where(p => p.Roles.Any(r => modele.Roles.TryGetValue(r, out var role) && role.Includes.Contains(roleModule))).ToList();
++
++    public virtual void Vider()
+     {
+         lock (verrou) personnes.Clear();
+     }
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Processus/Circuits.cs b/cibles/dotnet-react/socle/Defar.Socle/Processus/Circuits.cs
+index c49fbd2..0dfe637 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Processus/Circuits.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Processus/Circuits.cs
+@@ -23,7 +23,33 @@ internal sealed class EtapeStockee
+     public int Relances { get; set; }
+     public bool Escaladee { get; set; }
+ 
++    /// <summary>
++    /// Approbateurs désignés <b>seulement</b> par un rôle de module (<c>approver: { role }</c>, <c>escalateTo: { role }</c>) →
++    /// ces rôles : ils ne décident que si la session de la requête porte encore l'un d'eux (docs/execution.md, « Approbateur
++    /// désigné par rôle »). Un approbateur absent de cette table (désigné par personne ou par règle, ou étape rangée avant
++    /// cette règle) reste acquis.
++    /// </summary>
++    public Dictionary<string, List<string>> ParRole { get; set; } = new(StringComparer.Ordinal);
++
+     public bool EnAttente => Statut == "pending";
++
++    /// <summary>L'utilisateur de la session est approbateur de cette étape (désignation par rôle : rôle encore porté).</summary>
++    public bool Designe(Session session) =>
++        session.Login is { } login && Approbateurs.Contains(login)
++        && (!ParRole.TryGetValue(login, out var roles) || roles.Any(session.RolesModule.Contains));
++
++    /// <summary>Ajoute des approbateurs ; <paramref name="role"/> : ceux-ci sont désignés par ce rôle de module (sinon, acquis).</summary>
++    public void Designer(IEnumerable<string> logins, string? role)
++    {
++        foreach (var login in logins)
++        {
++            var nouveau = !Approbateurs.Contains(login);
++            if (nouveau) Approbateurs.Add(login);
++            if (role is null) ParRole.Remove(login);
++            else if (nouveau) ParRole[login] = [role];
++            else if (ParRole.TryGetValue(login, out var roles) && !roles.Contains(role)) roles.Add(role);
++        }
++    }
+     public bool Decidee => Statut is "approved" or "skipped" or "rejected" or "cancelled";
+ 
+     public JsonObject VersJson() => new()
+@@ -35,6 +61,8 @@ internal sealed class EtapeStockee
+         ["le"] = Le is { } l ? Temps.EcrireInstant(l) : null,
+         ["relances"] = Relances,
+         ["escaladee"] = Escaladee,
++        ["parRole"] = new JsonObject(ParRole.OrderBy(p => p.Key, StringComparer.Ordinal)
++            .Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray(p.Value.Select(r => (JsonNode)r).ToArray())))),
+     };
+ 
+     public static EtapeStockee DepuisJson(JsonObject o) => new()
+@@ -46,6 +74,8 @@ internal sealed class EtapeStockee
+         Le = o["le"]?.GetValue<string>() is { } le ? Temps.LireInstant(le, DateTimeZone.Utc) : null,
+         Relances = o["relances"]?.GetValue<int>() ?? 0,
+         Escaladee = o["escaladee"]?.GetValue<bool>() ?? false,
++        ParRole = (o["parRole"] as JsonObject ?? []).ToDictionary(p => p.Key,
++            p => (p.Value as JsonArray ?? []).Select(r => r!.GetValue<string>()).ToList(), StringComparer.Ordinal),
+     };
+ }
+ 
+@@ -72,8 +102,8 @@ internal sealed class CircuitStocke
+ 
+     public bool Ouvert => Statut == "open";
+ 
+-    /// <summary>L'utilisateur est approbateur d'une étape en attente.</summary>
+-    public bool Attend(string? login) => login is not null && Etapes.Any(e => e.EnAttente && e.Approbateurs.Contains(login));
++    /// <summary>L'utilisateur de la session est approbateur d'une étape en attente (désignation par rôle : rôle encore porté).</summary>
++    public bool Attend(Session session) => !session.EstSysteme && Etapes.Any(e => e.EnAttente && e.Designe(session));
+ }
+ 
+ /// <summary>Lecture et écriture des circuits dans <c>defar_approbation</c> (transaction courante du magasin).</summary>
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.Notifications.cs b/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.Notifications.cs
+index 0f04e1b..dd39068 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.Notifications.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.Notifications.cs
+@@ -198,7 +198,7 @@ public sealed partial class MoteurProcessus
+         {
+             if (!Modele.Entites.TryGetValue(circuit.Entite, out var e) || op.Vue(e, circuit.Enregistrement) is null) continue;
+             for (var i = 0; i < circuit.Etapes.Count; i++)
+-                if (circuit.Etapes[i] is { EnAttente: true } etape && etape.Approbateurs.Contains(login))
++                if (circuit.Etapes[i] is { EnAttente: true } etape && etape.Designe(op.Session))
+                     taches.Add(new Tache(circuit, i, etape.Ouverte ?? circuit.OuverteLe));
+         }
+         return taches.OrderBy(t => t.Ouverte).ThenBy(t => t.Circuit.Rang).ThenBy(t => t.Rang).ToList();
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.cs b/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.cs
+index 3b56301..e0e80e7 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Processus/MoteurProcessus.cs
+@@ -71,7 +71,8 @@ public sealed partial class MoteurProcessus : IProcessus
+         if (element != MoteurDonnees.AttenteDecision) return null;
+         var ids = new JsonArray();
+         if (!operation.Session.EstSysteme && operation.Session.Login is { } login)
+-            foreach (var id in StockCircuits.EnAttenteDe(operation, login).Select(c => c.Enregistrement).Distinct(StringComparer.Ordinal))
++            foreach (var id in StockCircuits.EnAttenteDe(operation, login).Where(c => c.Attend(operation.Session))
++                         .Select(c => c.Enregistrement).Distinct(StringComparer.Ordinal))
+                 ids.Add(id);
+         return new JsonObject { ["in"] = new JsonArray(new JsonObject { ["var"] = "id" }, ids) };
+     }
+@@ -114,7 +115,7 @@ public sealed partial class MoteurProcessus : IProcessus
+             ["label"] = modele.Label,
+             ["since"] = Temps.EcrireInstantServi(circuit.OuverteLe),
+             ["steps"] = etapes,
+-            ["canDecide"] = !operation.Session.EstSysteme && circuit.Attend(operation.Session.Login),
++            ["canDecide"] = circuit.Attend(operation.Session),
+         };
+     }
+ 
+@@ -184,7 +185,7 @@ public sealed partial class MoteurProcessus : IProcessus
+         }
+         if (!op.Session.EstSysteme && transition.Approval is not null
+             && circuits.FirstOrDefault(c => c.Workflow == workflow.Id && c.Transition == transition.Id) is { } circuit
+-            && !circuit.Attend(op.Session.Login))
++            && !circuit.Attend(op.Session))
+         {
+             var modele = ModeleDu(workflow, circuit);
+             var etapes = circuit.Etapes.Select((e, i) => (e, i)).Where(x => x.e.EnAttente).Select(x => $"« {modele.Steps[x.i].Label} »");
+@@ -210,10 +211,10 @@ public sealed partial class MoteurProcessus : IProcessus
+     private bool PeutDeclencher(Operation op, Workflow workflow, Transition transition, AccesEnregistrement acces, List<CircuitStocke> circuits)
+     {
+         if (op.Session.EstSysteme) return true;
+-        var login = op.Session.Login;
++        var session = op.Session;
+         if (transition.Approval is not null)
+-            return circuits.Any(c => c.Workflow == workflow.Id && c.Transition == transition.Id && c.Attend(login));
+-        if (circuits.Any(c => c.Workflow == workflow.Id && ModeleDu(workflow, c).OnReject == transition.Id && c.Attend(login))) return true;
++            return circuits.Any(c => c.Workflow == workflow.Id && c.Transition == transition.Id && c.Attend(session));
++        if (circuits.Any(c => c.Workflow == workflow.Id && ModeleDu(workflow, c).OnReject == transition.Id && c.Attend(session))) return true;
+         if (transition.Roles.Count > 0) return acces.Roles.Any(r => transition.Roles.Contains(r.Role));
+         return acces.PeutModifier;
+     }
+@@ -416,7 +417,7 @@ public sealed partial class MoteurProcessus : IProcessus
+         var circuit = StockCircuits.DeLEnregistrement(op, e.Reference, avant.Id, ouverts: true, verrouiller: true)
+             .First(c => c.Workflow == workflow.Id && c.Transition == transition.Id);
+         var modele = ModeleDu(workflow, circuit);
+-        foreach (var etape in circuit.Etapes.Where(x => x.EnAttente && x.Approbateurs.Contains(login)))
++        foreach (var etape in circuit.Etapes.Where(x => x.EnAttente && x.Designe(op.Session)))
+         {
+             etape.Statut = "approved";
+             etape.Par = login;
+@@ -513,7 +514,7 @@ public sealed partial class MoteurProcessus : IProcessus
+         foreach (var etape in circuit.Etapes.Where(x => !x.Decidee))
+         {
+             if (statut == "approved") etape.Statut = "skipped";
+-            else if (statut == "rejected" && etape.EnAttente && refusant is not null && etape.Approbateurs.Contains(refusant))
++            else if (statut == "rejected" && etape.EnAttente && refusant is not null && etape.Designe(op.Session))
+             {
+                 etape.Statut = "rejected";
+                 etape.Par = refusant;
+@@ -605,14 +606,14 @@ public sealed partial class MoteurProcessus : IProcessus
+             etape.Statut = "skipped";
+             return;
+         }
+-        var approbateurs = Approbateurs(op, definition.Approver, vue, circuit, modele);
++        var (approbateurs, parRole) = Approbateurs(op, definition.Approver, vue, circuit, modele);
+         if (approbateurs.Count == 0)
+         {
+             etape.Statut = modele.OnNoApprover == "skip" ? "skipped" : "pending";
+             return;
+         }
+         etape.Statut = "pending";
+-        etape.Approbateurs = approbateurs;
++        etape.Designer(approbateurs, parRole);
+         if (notifier) DemanderApprobation(op, e, vue, circuit, rang, approbateurs);
+     }
+ 
+@@ -629,11 +630,19 @@ public sealed partial class MoteurProcessus : IProcessus
+         ["_since"] = circuit.Etapes[rang].Ouverte is { } o ? Temps.EcrireInstantServi(o) : null,
+     };
+ 
+-    /// <summary>Approbateurs d'une étape (ou de <c>escalateTo</c>) : identifiants de connexion, sans l'auteur de la demande sauf <c>allowSelfApproval</c>.</summary>
+-    private List<string> Approbateurs(Operation op, JsonObject? approbateur, Vue vue, CircuitStocke circuit, Circuit modele)
++    /// <summary>
++    /// Approbateurs d'une étape (ou de <c>escalateTo</c>) : identifiants de connexion, sans l'auteur de la demande sauf
++    /// <c>allowSelfApproval</c> ; et le rôle de module qui les désigne, pour une désignation <c>{ role }</c> (sinon <c>null</c>).
++    /// </summary>
++    private (List<string> Logins, string? ParRole) Approbateurs(Operation op, JsonObject? approbateur, Vue vue, CircuitStocke circuit, Circuit modele)
+     {
+         var logins = new List<string>();
+-        if (approbateur?["role"] is JsonValue role && role.TryGetValue<string>(out var r)) logins.AddRange(MembresDuRole(op, r));
++        string? parRole = null;
++        if (approbateur?["role"] is JsonValue role && role.TryGetValue<string>(out var r))
++        {
++            parRole = r;
++            logins.AddRange(MembresDuRole(op, r));
++        }
+         else if (approbateur?["user"] is JsonValue user && user.TryGetValue<string>(out var u)) logins.Add(u);
+         else if (approbateur?["rule"] is JsonValue regle && regle.TryGetValue<string>(out var reference))
+         {
+@@ -642,14 +651,12 @@ public sealed partial class MoteurProcessus : IProcessus
+         }
+         var resultat = logins.Distinct(StringComparer.Ordinal).ToList();
+         if (!modele.AllowSelfApproval && circuit.OuvertePar is { } auteur) resultat.Remove(auteur);
+-        return resultat;
++        return (resultat, parRole);
+     }
+ 
+     /// <summary>Identifiants de connexion des utilisateurs qui ont un rôle de module (annuaire), triés.</summary>
+     private List<string> MembresDuRole(Operation op, string role) =>
+-        moteur.Annuaire.Personnes()
+-            .Where(p => Session.Utilisateur(Modele, p.Login, p.Libelle, p.Roles).RolesModule.Contains(role))
+-            .Select(p => p.Login).ToList();
++        moteur.Annuaire.Membres(Modele, role).Select(p => p.Login).ToList();
+ 
+     /// <summary>
+     /// Ramène une valeur à des identifiants de connexion (docs/execution.md, « Désigner un utilisateur ») :
+@@ -676,7 +683,7 @@ public sealed partial class MoteurProcessus : IProcessus
+                     return;
+                 case string s:
+                     if (s.Length == 0) return;
+-                    if (moteur.Annuaire.Trouver(s) is not null || op.ParLogin(s) is not null) logins.Add(s);
++                    if (op.DansLAnnuaire(s) is not null || op.ParLogin(s) is not null) logins.Add(s);
+                     else if (Modele.App.Auth.User is { } auth && Modele.Entites.TryGetValue(auth.Entity, out var entite)
+                              && IdentifiantRecu.Lire(s, out _) && op.Vue(entite, s) is { } fiche && LoginDe(fiche) is { } login)
+                         logins.Add(login);
+@@ -740,10 +747,10 @@ public sealed partial class MoteurProcessus : IProcessus
+             var definition = modele.Steps[i];
+             if (etape.Approbateurs.Count == 0)
+             {
+-                var trouves = Approbateurs(op, definition.Approver, vue, circuit, modele);
++                var (trouves, parRole) = Approbateurs(op, definition.Approver, vue, circuit, modele);
+                 if (trouves.Count > 0)
+                 {
+-                    etape.Approbateurs = trouves;
++                    etape.Designer(trouves, parRole);
+                     DemanderApprobation(op, e, vue, circuit, i, trouves);
+                     change = true;
+                 }
+@@ -763,8 +770,9 @@ public sealed partial class MoteurProcessus : IProcessus
+             }
+             else if (definition.OnTimeout == "escalate" && ecoules >= 1 && !etape.Escaladee)
+             {
+-                var ajoutes = Approbateurs(op, definition.EscalateTo, vue, circuit, modele).Where(a => !etape.Approbateurs.Contains(a)).ToList();
+-                etape.Approbateurs.AddRange(ajoutes);
++                var (escalade, parRole) = Approbateurs(op, definition.EscalateTo, vue, circuit, modele);
++                var ajoutes = escalade.Where(a => !etape.Approbateurs.Contains(a)).ToList();
++                etape.Designer(escalade, parRole);
+                 etape.Escaladee = true;
+                 DemanderApprobation(op, e, vue, circuit, i, ajoutes);
+                 change = true;
+diff --git a/cibles/dotnet-react/socle/Defar.Socle/Securite/AuthentificationOidc.cs b/cibles/dotnet-react/socle/Defar.Socle/Securite/AuthentificationOidc.cs
+index f1ff0db..9b0c0cc 100644
+--- a/cibles/dotnet-react/socle/Defar.Socle/Securite/AuthentificationOidc.cs
++++ b/cibles/dotnet-react/socle/Defar.Socle/Securite/AuthentificationOidc.cs
+@@ -29,9 +29,15 @@ public sealed class OptionsOidc
+     public string? ClientId { get; set; }
+     public string Scope { get; set; } = "openid profile";
+ 
+-    /// <summary>Audiences exigées, séparées par des virgules ; aucune : l'audience n'est pas contrôlée.</summary>
++    /// <summary>
++    /// Audiences admises, séparées par des virgules (<c>DEFAR_OIDC_AUDIENCES</c>) ; aucune : le nom de l'application.
++    /// L'audience est toujours exigée (contrat-api.md, « Authentification »).
++    /// </summary>
+     public string? Audiences { get; set; }
+ 
++    /// <summary>Types admis dans l'en-tête <c>typ</c> d'un jeton, quand il est présent (RFC 9068 pour <c>at+jwt</c>).</summary>
++    public static readonly IReadOnlyList<string> TypesAdmis = ["JWT", "at+jwt", "application/at+jwt"];
++
+     /// <summary>
+     /// Écart d'horloge toléré avec l'émetteur sur les dates du jeton (<c>exp</c>, <c>nbf</c>) : <c>DEFAR_OIDC_TOLERANCE</c>,
+     /// comme la cible spring-react (<c>60s</c> par défaut ; <c>90s</c>, <c>2m</c>, <c>500ms</c>, <c>PT1M</c> ou un nombre
+@@ -71,6 +77,9 @@ public sealed class OptionsOidc
+ 
+     public IReadOnlyList<string> ListeAudiences =>
+         (Audiences ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
++
++    /// <summary>Audiences exigées : celles de la configuration, à défaut le nom de l'application.</summary>
++    public IReadOnlyList<string> AudiencesExigees(string nomApplication) => ListeAudiences.Count > 0 ? ListeAudiences : [nomApplication];
+ }
+ 
+ /// <summary>Une personne déclarée par la configuration (<c>Defar:Annuaire</c>) : connue de l'annuaire avant de s'être présentée.</summary>
+@@ -90,11 +99,35 @@ public sealed class PersonneConfiguree
+ /// seuls ceux de l'application sont gardés. Le jeton identifie ; le modèle autorise. Chaque utilisateur authentifié est
+ /// inscrit dans l'annuaire (libellé et rôles du dernier jeton).
+ /// </summary>
+-public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentification
++public sealed class AuthentificationOidc(MoteurDonnees moteur, string? adresseMetadonnees = null) : IAuthentification
+ {
+     public const string Schema = JwtBearerDefaults.AuthenticationScheme;
+ 
+-    public string Defi => "Bearer";
++    /// <summary>Chemin des métadonnées de la ressource protégée (RFC 9728).</summary>
++    public const string CheminMetadonnees = "/.well-known/oauth-protected-resource";
++
++    /// <summary>
++    /// Défi du <c>401</c> : <c>Bearer</c>, avec l'adresse des métadonnées de la ressource protégée (RFC 9728) quand l'adresse
++    /// publique de l'application est configurée (jamais déduite de l'en-tête <c>Host</c> d'une requête).
++    /// </summary>
++    public string Defi => adresseMetadonnees is null ? "Bearer" : $"Bearer resource_metadata=\"{adresseMetadonnees}\"";
++
++    /// <summary>Adresse des métadonnées RFC 9728 d'après l'adresse publique (<c>https://app.exemple.org</c>) ; <c>null</c> sans elle.</summary>
++    public static string? AdresseDesMetadonnees(string? adressePublique) =>
++        string.IsNullOrWhiteSpace(adressePublique) ? null : adressePublique.Trim().TrimEnd('/') + CheminMetadonnees;
++
++    /// <summary>
++    /// Métadonnées de la ressource protégée (RFC 9728) : la ressource (adresse publique, à défaut l'origine de la requête),
++    /// l'émetteur, le nom de l'application ; jeton porté par l'en-tête seulement, sans lien avec un certificat client.
++    /// </summary>
++    public static JsonObject Metadonnees(string ressource, string emetteur, string nomApplication) => new()
++    {
++        ["resource"] = ressource,
++        ["authorization_servers"] = new JsonArray(emetteur),
++        ["resource_name"] = nomApplication,
++        ["bearer_methods_supported"] = new JsonArray("header"),
++        ["tls_client_certificate_bound_access_tokens"] = false,
++    };
+ 
+     public Session? Authentifier(Requete requete)
+     {
+@@ -116,7 +149,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
+             _ => [],
+         };
+         var roles = lus.Where(modele.Roles.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
+-        moteur.Annuaire.Inscrire(new PersonneAnnuaire(login, libelle, roles));
++        moteur.Annuaire.Presenter(new PersonneAnnuaire(login, libelle, roles));
+         return moteur.Session(login, libelle, roles);
+     }
+ 
+@@ -152,13 +185,13 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
+     /// <summary>
+     /// Inscrit la vérification des jetons (<c>AddJwtBearer</c>) : émetteur exigé ; clés découvertes par l'émetteur
+     /// (<c>/.well-known/openid-configuration</c>), ou lues à l'adresse <c>JwkSetUri</c> (rafraîchies), ou dans un
+-    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (tolérance <see cref="OptionsOidc.Tolerance"/>, 60 s par défaut), expiration exigée ; audience contrôlée si
+-    /// des audiences sont configurées.
++    /// fichier JWKS (<c>file:</c>) ; dates contrôlées (tolérance <see cref="OptionsOidc.Tolerance"/>, 60 s par défaut), expiration exigée ; audience toujours
++    /// exigée (configurée, à défaut le nom de l'application) ; en-tête <c>typ</c> facultatif, sinon <c>JWT</c> ou <c>at+jwt</c>.
+     /// </summary>
+-    public static void Configurer(IServiceCollection services, OptionsOidc oidc)
++    public static void Configurer(IServiceCollection services, OptionsOidc oidc, string nomApplication)
+     {
+         var emetteur = oidc.Emetteur ?? throw new InvalidOperationException("émetteur OIDC absent (DEFAR_OIDC_ISSUER)");
+-        var audiences = oidc.ListeAudiences;
++        var audiences = oidc.AudiencesExigees(nomApplication);
+         services.AddAuthentication(Schema).AddJwtBearer(Schema, o =>
+         {
+             o.MapInboundClaims = false;
+@@ -167,8 +200,12 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
+             {
+                 ValidateIssuer = true,
+                 ValidIssuer = emetteur,
+-                ValidateAudience = audiences.Count > 0,
++                ValidateAudience = true,
+                 ValidAudiences = audiences,
++                // typ facultatif ; présent, il vaut JWT ou at+jwt (RFC 9068).
++                TypeValidator = (type, _, _) => string.IsNullOrEmpty(type) || OptionsOidc.TypesAdmis.Contains(type, StringComparer.OrdinalIgnoreCase)
++                    ? type
++                    : throw new SecurityTokenInvalidTypeException($"type de jeton refusé : {type}") { InvalidType = type },
+                 ValidateLifetime = true,
+                 RequireExpirationTime = true,
+                 ClockSkew = oidc.DureeTolerance,
+@@ -210,6 +247,7 @@ public sealed class AuthentificationOidc(MoteurDonnees moteur) : IAuthentificati
+         SecurityTokenNoExpirationException => "jeton sans date d'expiration",
+         SecurityTokenInvalidIssuerException => "émetteur du jeton refusé",
+         SecurityTokenInvalidAudienceException => "audience du jeton refusée",
++        SecurityTokenInvalidTypeException => "type de jeton refusé",
+         SecurityTokenSignatureKeyNotFoundException or SecurityTokenInvalidSignatureException => "signature du jeton invalide",
+         SecurityTokenMalformedException or ArgumentException => "jeton illisible",
+         InvalidOperationException => "clés de l'émetteur indisponibles",
+diff --git a/tests/cible-dotnet-react.test.js b/tests/cible-dotnet-react.test.js
+index ca39d32..924211f 100644
+--- a/tests/cible-dotnet-react.test.js
++++ b/tests/cible-dotnet-react.test.js
+@@ -2,10 +2,12 @@
+ // la fabrication des trois applications, job « dotnet-react » de l'intégration continue).
+ import { test, describe } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import { decisionsEnAttente } from '../cibles/dotnet-react/cible.js';
++import { execFileSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++import { decisionsEnAttente, versionSystemeDe } from '../cibles/dotnet-react/cible.js';
+ 
+ describe('cible dotnet-react : décisions de migration en attente', () => {
+   test('toutes celles de l\'historique, pas seulement de la migration écrite à l\'instant ; une décision tranchée ne compte plus', () => {
+@@ -27,3 +29,31 @@ describe('cible dotnet-react : décisions de migration en attente', () => {
+     }
+   });
+ });
++
++describe('cible dotnet-react : version des tables du système', () => {
++  test('lue dans l\'en-tête de la migration V<n> ; 1 sans en-tête (migration écrite avant l\'annuaire persistant)', () => {
++    const dossier = mkdtempSync(join(tmpdir(), 'defar-migrations-'));
++    try {
++      writeFileSync(join(dossier, 'V1__initiale.sql'), '-- Migration initiale de « x » 0.1.0\nCREATE SEQUENCE "defar_ordre";\n');
++      writeFileSync(join(dossier, 'V2__version_0_2_0.sql'), '-- Migration suivante\n-- Tables du système mises à jour depuis la version 1.\n-- Tables du système : version 2.\n');
++      writeFileSync(join(dossier, 'V12__version_1_0_0.sql'), '-- Tables du système : version 2.\n'.normalize('NFD'));
++      assert.equal(versionSystemeDe(dossier, 1), 1);
++      assert.equal(versionSystemeDe(dossier, 2), 2);
++      assert.equal(versionSystemeDe(dossier, 12), 2);
++      assert.equal(versionSystemeDe(dossier, 3), 1);
++    } finally {
++      rmSync(dossier, { recursive: true, force: true });
++    }
++  });
++
++  test('le compose crée un compte restreint pour l\'application', () => {
++    const compose = readFileSync(new URL('../cibles/dotnet-react/gabarit/compose.yaml', import.meta.url), 'utf8');
++    const script = readFileSync(new URL('../cibles/dotnet-react/gabarit/base/initdb/10-compte-application.sh', import.meta.url), 'utf8');
++    assert.match(compose, /\.\/base\/initdb:\/docker-entrypoint-initdb\.d:ro/);
++    assert.doesNotMatch(compose, /POSTGRES_USER/);
++    assert.match(compose, /DEFAR_OIDC_AUDIENCES: \$\{DEFAR_OIDC_AUDIENCES:-\{\{nom\}\}\}/);
++    assert.match(script, /NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS/);
++    // Syntaxe du script (une apostrophe seule dans un message « ${…:?…} » le casse).
++    execFileSync('bash', ['-n', fileURLToPath(new URL('../cibles/dotnet-react/gabarit/base/initdb/10-compte-application.sh', import.meta.url))]);
++  });
++});

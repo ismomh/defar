@@ -1,0 +1,80 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "ExpeditionCourrier",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "expedition-courrier-agent-sud-1-soumise",
+      "demandeur": "AG-SUD-1",
+      "modeEnvoi": "RECOMMANDE",
+      "dateSouhaitee": "2027-01-06",
+      "motif": "Envoi des dossiers signés aux organismes partenaires.",
+      "plis": [
+        {
+          "destinataire": "Organisme B",
+          "adresse": "Adresse fictive 1, Ville A",
+          "poidsGrammes": 120
+        },
+        {
+          "destinataire": "Établissement A",
+          "adresse": "Adresse fictive 2, Ville B",
+          "poidsGrammes": 250,
+          "nombrePieces": 2
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-21"
+    },
+    {
+      "_ref": "expedition-courrier-agent-est-2-en-cours",
+      "demandeur": "AG-EST-2",
+      "modeEnvoi": "SIMPLE",
+      "dateSouhaitee": "2026-12-28",
+      "plis": [
+        {
+          "destinataire": "Créancier A",
+          "adresse": "Adresse fictive 3, Ville A",
+          "poidsGrammes": 40
+        }
+      ],
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-15",
+      "agentTraitant": "AL-EST",
+      "observations": "Pli affranchi, dépôt prévu à la prochaine levée."
+    },
+    {
+      "_ref": "expedition-courrier-agent-nord-2-traitee",
+      "demandeur": "AG-NORD-2",
+      "modeEnvoi": "EXPRESS",
+      "dateSouhaitee": "2026-12-10",
+      "plis": [
+        {
+          "destinataire": "Organisme B",
+          "adresse": "Adresse fictive 1, Ville A",
+          "poidsGrammes": 500,
+          "nombrePieces": 3
+        }
+      ],
+      "referenceEnvoi": "ENV-FICTIF-0042",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-07",
+      "agentTraitant": "AL-NORD",
+      "observations": "Pli remis au transporteur express.",
+      "dateTraitement": "2026-12-09"
+    },
+    {
+      "_ref": "expedition-courrier-agent-nord-1-brouillon",
+      "demandeur": "AG-NORD-1",
+      "modeEnvoi": "SIMPLE",
+      "dateSouhaitee": "2027-01-12",
+      "plis": [
+        {
+          "destinataire": "Établissement A",
+          "adresse": "Adresse fictive 2, Ville B",
+          "poidsGrammes": 30
+        }
+      ],
+      "statut": "BROUILLON"
+    }
+  ]
+}

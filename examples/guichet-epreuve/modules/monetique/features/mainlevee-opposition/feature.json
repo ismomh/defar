@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "mainlevee-opposition",
+  "label": "Mainlevée d'opposition",
+  "description": "Levée d'une opposition sur une carte retrouvée ou opposée par erreur, validée par le chef du demandeur, visée par le Service contrôle, puis exécutée par le Service cartes.",
+  "menu": [
+    {
+      "id": "mainlevee-opposition",
+      "label": "Mainlevée d'opposition",
+      "icon": "shield",
+      "category": "Monétique",
+      "screen": "mainlevee-opposition-list"
+    }
+  ]
+}

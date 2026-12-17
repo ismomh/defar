@@ -1,0 +1,172 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande de congé",
+  "template": "form",
+  "entity": "DemandeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Congés",
+          "Mes demandes",
+          "Demande"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demande de congé",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Validée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "radio": {
+                    "label": "Type de congé",
+                    "bind": "type",
+                    "inline": true
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateDebut"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateFin"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "joursOuvres"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "hint": "Facultatif",
+                    "rows": 3
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "avatar": {
+                          "bind": "agent",
+                          "size": "sm"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agent"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "field": {
+                    "bind": "dateSoumission"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus"
+                  }
+                },
+                {
+                  "timeline": {
+                    "content": [
+                      "Saisie | Par l'agent",
+                      "* Validation | Par le chef de service",
+                      "Validation DRH | Au-delà de 10 jours ouvrés"
+                    ]
+                  }
+                },
+                {
+                  "note": {
+                    "label": "Circuit",
+                    "content": "Le chef de service valide ; au-delà de 10 jours ouvrés, la DRH valide ensuite. Une demande validée peut être annulée jusqu'à la veille de son premier jour."
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler la demande",
+              "transition": "annuler"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+<!-- @dsCard group="Structure" height=420 subtitle="Arbre des structures : une racine par groupe, retrait selon la profondeur" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--bg);display:flex;height:380px;border:1px solid var(--hairline);border-radius:var(--radius-xl);overflow:hidden}
+    .col{width:300px;flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid var(--hairline)}
+    .tete{padding:14px 14px 8px}
+    .tete h2{margin:0 0 8px;font-size:11px;font-weight:600;color:var(--ink-secondary)}
+    label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    input{width:100%;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--bg);color:var(--ink);font:inherit}
+    input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .corps{flex:1;overflow-y:auto;padding:0 8px 12px}
+    details{margin:0 0 4px}
+    summary{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--radius-md);font-size:11px;font-weight:600;cursor:pointer;list-style:none}
+    summary::-webkit-details-marker{display:none}
+    summary::before{content:"›";color:var(--ink-tertiary);transition:transform .15s}
+    details[open] summary::before{transform:rotate(90deg)}
+    summary span{margin-left:auto;font-weight:400;color:var(--ink-secondary)}
+    a{position:relative;display:flex;flex-direction:column;gap:1px;padding:6px 10px 6px calc(24px + var(--p,0) * 14px);border-radius:var(--radius-lg);color:var(--ink);text-decoration:none}
+    a:not([style*="--p:0"])::before{content:"";position:absolute;left:calc(24px + var(--p,0) * 14px - 9px);top:6px;bottom:6px;border-left:1px solid var(--hairline)}
+    a:hover{background:var(--surface-muted)}
+    a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+    a small{font-size:12px;color:var(--ink-secondary)}
+    a[aria-current="page"]{background:var(--surface-active);font-weight:500}
+    a[aria-current="page"] small{color:var(--ink-tertiary);font-weight:400}
+    .fiche{flex:1;background:var(--surface-detail);padding:20px 24px;overflow-y:auto}
+    .fiche h3{margin:0 0 4px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+    .fiche p{margin:0 0 10px;color:var(--ink-secondary)}
+    .personne{border:1px solid var(--hairline);border-radius:var(--radius-md);padding:10px 12px;background:var(--surface-muted)}
+    .personne ul{margin:6px 0 0;padding-left:18px}
+  </style>
+  <div class="col">
+    <div class="tete">
+      <h2>Structures (9 structures du jeu d'essai)</h2>
+      <label for="f">Filtrer : Structures</label>
+      <input id="f" type="search" placeholder="Filtrer cette liste">
+    </div>
+    <div class="corps">
+      <details open><summary>Direction générale<span>9 structures</span></summary>
+        <a href="#" style="--p:0">Direction générale<small>racine · 1 persona</small></a>
+        <a href="#" style="--p:1">Site Nord<small>Site · sous Direction générale · 2 personas</small></a>
+        <a href="#" style="--p:2" aria-current="page">Antenne sécurité du site Nord<small>Antenne · sous Site Nord · 2 personas</small></a>
+        <a href="#" style="--p:2">Antenne logistique du site Nord<small>Antenne · sous Site Nord · 2 personas</small></a>
+        <a href="#" style="--p:1">Site Sud<small>Site · sous Direction générale · 4 personas</small></a>
+        <a href="#" style="--p:2">Antenne sécurité du site Sud<small>Antenne · sous Site Sud · 1 persona</small></a>
+        <a href="#" style="--p:1">Site Est<small>Site · sous Direction générale · 1 persona</small></a>
+      </details>
+    </div>
+  </div>
+  <div class="fiche">
+    <h3 tabindex="-1">Antenne sécurité du site Nord</h3>
+    <p>ANT-SEC-N · niveau « Antenne » · rattachée à Site Nord</p>
+    <div class="personne"><strong>Voir en tant que : Hugo Perrin</strong> · rattaché à Antenne sécurité du site Nord
+      <ul><li>Chef sécurité du site Nord · réservé à SITE-NORD et en dessous</li><li>Demandeur de matériel · portée « Tout son niveau « Site » » : Site Nord, Antenne sécurité du site Nord, Antenne logistique du site Nord</li></ul>
+    </div>
+  </div>
+</div>

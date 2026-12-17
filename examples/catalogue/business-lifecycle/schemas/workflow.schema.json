@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "title": "Workflow (business-lifecycle)",
+  "description": "Type d'élément « workflow » fourni par le module business-lifecycle, version 1 du type (le $id se termine par v1.json ; un élément porte cette version par son $schema) : machine à états attachée à une entité, transitions et circuits d'approbation (fichier features/<nom>/workflow.json).",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "type": { "const": "workflow" },
+    "label": { "type": "string" },
+    "description": { "type": "string" },
+    "entity": { "description": "Entité du module dont le cycle de vie est décrit.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/typeName" },
+    "stateField": { "description": "Attribut de type enum qui porte l'état ; ses valeurs sont les états.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+    "initial": { "$ref": "#/$defs/state" },
+    "final": {
+      "description": "États finaux : plus aucune transition n'en part.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/state" },
+      "uniqueItems": true
+    },
+    "editableStates": {
+      "description": "États dans lesquels l'instance peut être modifiée ou supprimée par ceux qui en ont le droit ; ailleurs, seules les transitions la font changer. Par défaut : l'état initial.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/state" },
+      "uniqueItems": true
+    },
+    "transitions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/transition" },
+      "minItems": 1
+    },
+    "approvals": {
+      "description": "Circuits d'approbation, référencés par les transitions.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/approval" }
+    }
+  },
+  "required": ["type", "entity", "stateField", "initial", "transitions"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+    "state": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/enumCode" },
+    "jsonLogic": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/jsonLogic" },
+    "role": { "$ref": "https://fabrique.local/schemas/module/v1.json#/$defs/kebabName" },
+
+    "transition": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "from": {
+          "description": "État ou états de départ.",
+          "oneOf": [
+            { "$ref": "#/$defs/state" },
+            { "type": "array", "items": { "$ref": "#/$defs/state" }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "to": { "$ref": "#/$defs/state" },
+        "system": {
+          "description": "Transition réservée au système : refusée à tout utilisateur, absente de _allowed, franchie seulement par une réaction transition d'un abonnement. Exclut roles ; requiert la capacité systemTransitions/1.",
+          "type": "boolean"
+        },
+        "roles": {
+          "description": "Rôles du module autorisés à déclencher la transition.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/role" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "when": { "description": "Condition (JSON Logic) pour que la transition soit possible.", "$ref": "#/$defs/jsonLogic" },
+        "requires": {
+          "description": "Attributs à renseigner pour déclencher la transition.",
+          "type": "array",
+          "items": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "approval": { "description": "Circuit d'approbation à franchir avant d'arriver dans l'état cible.", "$ref": "#/$defs/id" },
+        "onComplete": {
+          "description": "Actions déclenchées une fois la transition effectuée.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/action" },
+          "minItems": 1
+        }
+      },
+      "required": ["id", "from", "to"],
+      "additionalProperties": false,
+      "if": { "properties": { "system": { "const": true } }, "required": ["system"] },
+      "then": { "not": { "required": ["roles"] }, "message": "une transition réservée au système (system: true) n'a pas de rôles" }
+    },
+
+    "action": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "notify": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "description": "Destinataire : expression JSON Logic (ex. { \"var\": \"demandeur\" }) ou rôle du module.",
+              "anyOf": [
+                { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false },
+                { "$ref": "#/$defs/jsonLogic" }
+              ]
+            },
+            "template": { "description": "Modèle de message.", "$ref": "#/$defs/id" }
+          },
+          "required": ["to", "template"],
+          "additionalProperties": false
+        },
+        "set": {
+          "description": "Mise à jour d'un attribut.",
+          "type": "object",
+          "properties": {
+            "field": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+            "value": { "$ref": "#/$defs/jsonLogic" }
+          },
+          "required": ["field", "value"],
+          "additionalProperties": false
+        },
+        "produce": {
+          "description": "Document figé (business-lifecycle 2.4.0 ; docs/conception-documents.md, décision 7) : le document du module (documents.json) est produit par le système dans la transaction, après les actions qui le précèdent, et attaché à un attribut file en lecture seule de l'entité ; il porte son empreinte et un code de vérification ; un échec de rendu fait échouer la transition. Demande la capacité « documents ».",
+          "type": "object",
+          "properties": {
+            "document": { "description": "Document du module (clé de documents.json), sur l'entité du workflow.", "$ref": "#/$defs/id" },
+            "attachTo": { "description": "Attribut file en lecture seule de l'entité qui reçoit le document.", "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["document", "attachTo"],
+          "additionalProperties": false
+        },
+        "assign": {
+          "description": "Référence séquentielle (business-lifecycle 2.5.0 ; docs/conception-documents.md, décision 4) : attribue le prochain numéro à l'attribut de l'entité qui porte une propriété sequence, dans la transaction de la transition, à l'endroit de l'action (avant un produce qui la suit). Ne remplit qu'un attribut vide : un refus suivi d'une nouvelle soumission garde le numéro. Un attribut cité par une action assign n'est plus numéroté à la création. Demande la capacité « sequences ».",
+          "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName"
+        },
+        "emit": {
+          "description": "Événement publié (nom au passé, ex. ReservationValidee).",
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "approver": {
+      "description": "Approbateur : rôle du module, personne nommée, ou règle de type approver (approbateur dynamique).",
+      "oneOf": [
+        { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false },
+        { "type": "object", "properties": { "user": { "type": "string", "minLength": 1 } }, "required": ["user"], "additionalProperties": false },
+        {
+          "type": "object",
+          "properties": {
+            "rule": { "description": "Règle de type approver : du module (chefDuDemandeur), de la plateforme (roleMembers) ou exportée par une dépendance (rh-socle:managerOf).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][A-Za-z0-9]*$", "message": "règle attendue sous la forme nom ou module:nom (ex. chefDuDemandeur, rh-socle:managerOf)" },
+            "of": { "description": "Argument de la règle (JSON Logic).", "$ref": "#/$defs/jsonLogic" }
+          },
+          "required": ["rule"],
+          "additionalProperties": false
+        }
+      ]
+    },
+
+    "approval": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "mode": { "enum": ["sequential", "parallel"], "default": "sequential" },
+        "quorum": { "description": "En parallèle : tous les approbateurs, ou un seul suffit.", "enum": ["all", "any"], "default": "all" },
+        "delegation": { "description": "Un approbateur peut déléguer.", "type": "boolean" },
+        "onReject": { "description": "Transition qu'un approbateur déclenche pour refuser ; elle clôt le circuit.", "$ref": "#/$defs/id" },
+        "onNoApprover": { "description": "Quand une étape ne trouve aucun approbateur : block (l'étape attend, par défaut) ou skip (l'étape est passée).", "enum": ["block", "skip"], "default": "block" },
+        "allowSelfApproval": {
+          "description": "Vrai : l'utilisateur dont l'action a ouvert le circuit peut y approuver lui-même. Par défaut, il est écarté des approbateurs (on ne valide pas sa propre demande).",
+          "type": "boolean",
+          "default": false
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" },
+          "minItems": 1
+        }
+      },
+      "required": ["steps"],
+      "additionalProperties": false
+    },
+
+    "step": {
+      "type": "object",
+      "properties": {
+        "name": { "description": "Nom de l'étape, unique dans le circuit (business-lifecycle 2.3.0) : l'étape se désigne par <circuit>.<nom>, stable si l'on réordonne les étapes ou change leur libellé ; l'historique le garde. Facultatif, mais obligatoire dès qu'un document cite l'étape.", "$ref": "#/$defs/id" },
+        "label": { "type": "string", "minLength": 1 },
+        "approver": { "$ref": "#/$defs/approver" },
+        "when": { "description": "Étape conditionnelle (JSON Logic).", "$ref": "#/$defs/jsonLogic" },
+        "timeout": { "description": "Délai (durée ISO 8601, ex. P2D).", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$", "message": "délai attendu au format ISO 8601 (ex. P2D = 2 jours, PT4H = 4 heures)" },
+        "onTimeout": { "enum": ["remind", "escalate"] },
+        "escalateTo": { "$ref": "#/$defs/approver" }
+      },
+      "required": ["label", "approver"],
+      "additionalProperties": false,
+      "allOf": [
+        { "if": { "required": ["onTimeout"] }, "then": { "required": ["timeout"] } },
+        { "if": { "properties": { "onTimeout": { "const": "escalate" } }, "required": ["onTimeout"] }, "then": { "required": ["escalateTo"] } }
+      ]
+    }
+  }
+}

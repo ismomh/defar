@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demandes-a-valider-du-site",
+      "label": "Le chef sécurité du site Nord voit les demandes soumises et refuse celle qui ne convient pas ; la cheffe sécurité du site Sud ne les voit pas",
+      "covers": ["features.valider-acces", "screens.demandes-a-valider", "rules.demandesSoumises", "roles.chef-securite-nord"],
+      "steps": [
+        {
+          "as": "lea", "create": "DemandeAcces", "name": "entrepot",
+          "with": { "objet": "Rangement des archives", "zone": "ENTREPOT", "dateAcces": "2027-01-15" }
+        },
+        { "as": "lea", "transition": "soumettre", "on": "entrepot", "expect": { "awaiting": ["hugo"] } },
+        { "as": "hugo", "list": "DemandeAcces", "filter": "demandesSoumises", "expect": { "count": 1, "contains": ["entrepot"] } },
+        { "as": "sophie", "list": "DemandeAcces", "filter": "demandesSoumises", "expect": { "refused": "forbidden" } },
+        { "as": "hugo", "transition": "refuser", "on": "entrepot", "expect": { "values": { "statut": "REFUSEE" }, "awaiting": [] } }
+      ]
+    },
+    {
+      "id": "rattachement-change",
+      "label": "Organigramme : l'administratrice ne change pas son propre rattachement ni ne crée de boucle ; une cheffe sécurité mutée au site Nord en reçoit le rôle dès la requête suivante",
+      "covers": ["roles.superviseur", "roles.chef-securite-nord"],
+      "steps": [
+        {
+          "label": "Nora ne se rattache pas elle-même au site Nord",
+          "as": "nora", "update": "agent-nora", "with": { "structure": "SITE-NORD" }, "expect": { "refused": "forbidden" }
+        },
+        {
+          "label": "Le site Nord ne peut pas dépendre de sa propre antenne",
+          "as": "nora", "update": "site-nord", "with": { "parent": "ANT-SEC-N" }, "expect": { "refused": "cycle" }
+        },
+        { "as": "lea", "create": "DemandeAcces", "name": "local", "with": { "objet": "Relevé du tableau électrique", "zone": "LOCAL_TECHNIQUE", "dateAcces": "2027-01-18" } },
+        { "as": "lea", "transition": "soumettre", "on": "local", "expect": { "awaiting": ["hugo"] } },
+        { "as": "sophie", "read": "local", "expect": { "refused": "forbidden" } },
+        {
+          "label": "Nora rattache Sophie à l'antenne sécurité du site Nord",
+          "as": "nora", "update": "agent-sophie", "with": { "structure": "ANT-SEC-N" }
+        },
+        {
+          "label": "Dès la requête suivante, Sophie est cheffe sécurité du site Nord : elle voit la demande et peut la refuser (l'approbateur désigné reste Hugo)",
+          "as": "sophie", "read": "local", "expect": { "can": ["refuser"], "cannot": ["valider"], "awaiting": ["hugo"] }
+        },
+        { "as": "sophie", "transition": "refuser", "on": "local", "expect": { "values": { "statut": "REFUSEE" } } }
+      ]
+    }
+  ]
+}

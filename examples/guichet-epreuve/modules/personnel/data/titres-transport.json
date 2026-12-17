@@ -1,0 +1,99 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeTitresTransport",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "titres-transport-agent-sud-2-soumise",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "motifVoyage": "CONGE_ANNUEL",
+      "lieuDepart": "Site Sud",
+      "lieuDestination": "Ville A",
+      "dateDepart": "2027-02-06",
+      "dateRetour": "2027-02-27",
+      "classe": "ECONOMIQUE",
+      "voyageurs": [
+        {
+          "nomComplet": "Agent Sud 2",
+          "qualite": "AGENT"
+        },
+        {
+          "nomComplet": "Conjoint de l'Agent Sud 2",
+          "qualite": "CONJOINT"
+        },
+        {
+          "nomComplet": "Enfant 1 de l'Agent Sud 2",
+          "qualite": "ENFANT",
+          "dateNaissance": "2018-03-11"
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-21"
+    },
+    {
+      "_ref": "titres-transport-agent-nord-2-traitee",
+      "demandeur": "AG-NORD-2",
+      "fiche": {
+        "ref": "fiche-agent-nord-2"
+      },
+      "motifVoyage": "MISSION",
+      "lieuDepart": "Site Nord",
+      "lieuDestination": "Ville A",
+      "dateDepart": "2026-12-15",
+      "dateRetour": "2026-12-18",
+      "classe": "ECONOMIQUE",
+      "voyageurs": [
+        {
+          "nomComplet": "Agent Nord 2",
+          "qualite": "AGENT"
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-04",
+      "agentTraitant": "GP-NORD",
+      "observations": "Titres émis et remis à l'agent.",
+      "dateTraitement": "2026-12-08"
+    },
+    {
+      "_ref": "titres-transport-chef-site-est-validee",
+      "demandeur": "CH-EST",
+      "fiche": {
+        "ref": "fiche-chef-site-est"
+      },
+      "motifVoyage": "EVENEMENT_FAMILIAL",
+      "lieuDepart": "Site Est",
+      "lieuDestination": "Ville B",
+      "dateDepart": "2027-01-20",
+      "dateRetour": "2027-01-24",
+      "classe": "ECONOMIQUE",
+      "voyageurs": [
+        {
+          "nomComplet": "Chef du Site Est",
+          "qualite": "AGENT"
+        },
+        {
+          "nomComplet": "Conjoint du Chef du Site Est",
+          "qualite": "CONJOINT"
+        }
+      ],
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-17"
+    },
+    {
+      "_ref": "titres-transport-agent-est-1-brouillon",
+      "demandeur": "AG-EST-1",
+      "fiche": {
+        "ref": "fiche-agent-est-1"
+      },
+      "motifVoyage": "CONGE_ANNUEL",
+      "lieuDepart": "Site Est",
+      "lieuDestination": "Ville A",
+      "dateDepart": "2027-03-01",
+      "classe": "ECONOMIQUE",
+      "statut": "BROUILLON"
+    }
+  ]
+}

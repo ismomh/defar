@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "mon-dossier",
+  "label": "Mon dossier",
+  "description": "Consulter sa fiche (fonction, poste, dates, site) et son spécimen de signature en vigueur.",
+  "menu": [
+    {
+      "id": "mon-dossier",
+      "label": "Mon dossier",
+      "icon": "user",
+      "category": "Guichet",
+      "screen": "mon-dossier"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "specimensEnVigueur": {
+      "label": "Spécimens en vigueur",
+      "usage": "filter",
+      "entity": "Specimen",
+      "expr": {
+        "==": [
+          {
+            "var": "actif"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

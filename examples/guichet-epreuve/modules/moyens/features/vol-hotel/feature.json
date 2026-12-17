@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "vol-hotel",
+  "label": "Réservation de vol et d'hôtel",
+  "description": "Demande de réservation d'un vol et, le cas échéant, d'un hôtel pour une mission, établie à partir de la fiche de l'agent, validée par le chef puis réservée par le Service logistique et moyens, qui renseigne la référence de la réservation.",
+  "menu": [
+    {
+      "id": "vol-hotel",
+      "label": "Vol et hôtel",
+      "icon": "calendar",
+      "category": "Moyens",
+      "screen": "vol-hotel-list"
+    }
+  ]
+}

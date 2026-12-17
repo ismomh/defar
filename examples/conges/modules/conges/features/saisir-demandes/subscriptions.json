@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "classer-brouillon-perime",
+      "label": "Classer sans suite un brouillon périmé",
+      "event": "DemandePerimee",
+      "reaction": {
+        "transition": "classer"
+      }
+    }
+  ]
+}

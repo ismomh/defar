@@ -1,0 +1,77 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "tableau-de-bord-pilotage",
+      "label": "Le pilotage lit la répartition des agents par site et des formulaires par famille ; un agent n'a pas ce tableau de bord",
+      "covers": [
+        "rules.formulairesReserves",
+        "rules.formulairesATableau",
+        "screens.tableau-de-bord-guichet",
+        "roles.pilote"
+      ],
+      "steps": [
+        {
+          "label": "Agents par site : le siège est rattaché au Site Est",
+          "as": "pilote",
+          "aggregate": {
+            "screen": "tableau-de-bord-guichet",
+            "component": "agents-par-site"
+          },
+          "expect": {
+            "rows": [
+              {
+                "site": "NORD",
+                "count": 6
+              },
+              {
+                "site": "SUD",
+                "count": 6
+              },
+              {
+                "site": "EST",
+                "count": 27
+              }
+            ],
+            "total": 3
+          }
+        },
+        {
+          "label": "Un seul formulaire est réservé à un site : la demande de niveau d'accès",
+          "as": "pilote",
+          "list": "Formulaire",
+          "filter": "formulairesReserves",
+          "expect": {
+            "count": 1,
+            "contains": [
+              {
+                "entity": "Formulaire",
+                "key": "ACC1"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Douze formulaires comportent un tableau",
+          "as": "pilote",
+          "list": "Formulaire",
+          "filter": "formulairesATableau",
+          "expect": {
+            "count": 12
+          }
+        },
+        {
+          "label": "Un agent n'a pas accès au tableau de bord",
+          "as": "agent-sud-2",
+          "aggregate": {
+            "screen": "tableau-de-bord-guichet",
+            "component": "agents-par-site"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ]
+    }
+  ]
+}

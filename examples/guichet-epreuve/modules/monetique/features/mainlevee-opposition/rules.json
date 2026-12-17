@@ -1,0 +1,72 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesMainleveeOpposition": {
+      "label": "Mes demandes",
+      "usage": "filter",
+      "entity": "MainleveeOpposition",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderMainleveeOpposition": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "MainleveeOpposition",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesMainleveeOpposition": {
+      "label": "Transmises au Service cartes",
+      "usage": "filter",
+      "entity": "MainleveeOpposition",
+      "description": "Demandes validées, en cours, traitées, ou rejetées par le Service cartes.",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefMainleveeOpposition": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "MainleveeOpposition",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

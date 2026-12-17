@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'un dossier",
+  "entity": "Dossier",
+  "stateField": "statut",
+  "initial": "OUVERT",
+  "final": ["CLASSE"],
+  "transitions": [
+    { "id": "transmettre", "label": "Transmettre", "from": "OUVERT", "to": "TRANSMIS", "roles": ["gestionnaire"], "onComplete": [{ "emit": "DossierTransmis" }] },
+    { "id": "classer", "label": "Classer sans suite", "from": ["OUVERT", "TRANSMIS"], "to": "CLASSE", "system": true }
+  ]
+}

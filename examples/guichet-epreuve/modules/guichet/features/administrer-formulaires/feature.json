@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "administrer-formulaires",
+  "label": "Administrer le catalogue",
+  "description": "Créer, modifier et fermer les formulaires du catalogue ; changer leur structure destinataire, leur site réservé et leur version.",
+  "menu": [
+    {
+      "id": "formulaires",
+      "label": "Formulaires",
+      "icon": "settings",
+      "category": "Administration",
+      "screen": "formulaire-list"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-du-site-nord",
+      "label": "Léa, d'une antenne du site Nord, demande un accès ; le chef sécurité du site Nord, et lui seul, la valide ; la responsable du site la clôt",
+      "covers": ["features.demander-acces", "roles.demandeur-nord", "roles.chef-securite-nord", "roles.responsable-nord", "screens.demande-detail", "screens.demande-list"],
+      "steps": [
+        {
+          "label": "Léa saisit sa demande : un brouillon à son nom, qu'elle peut soumettre",
+          "as": "lea", "create": "DemandeAcces", "name": "serveurs",
+          "with": { "objet": "Remplacement d'un disque", "zone": "SALLE_SERVEURS", "dateAcces": "2027-01-11" },
+          "expect": {
+            "values": { "statut": "BROUILLON", "demandeur": "N101" },
+            "can": ["update", "delete", "soumettre"],
+            "cannot": ["valider", "refuser", "clore"]
+          }
+        },
+        {
+          "label": "Soumise, elle attend le chef sécurité du site Nord (antenne sécurité), pas la cheffe sécurité du site Sud",
+          "as": "lea", "transition": "soumettre", "on": "serveurs",
+          "expect": {
+            "values": { "statut": "SOUMISE" },
+            "awaiting": ["hugo"],
+            "notified": [{ "to": "hugo", "template": "approval-requested" }]
+          }
+        },
+        { "as": "hugo", "read": "serveurs", "expect": { "can": ["valider", "refuser"], "cannot": ["update", "clore"] } },
+        {
+          "label": "La cheffe sécurité du site Sud n'a pas le rôle du site Nord : la demande ne lui est pas servie",
+          "as": "sophie", "read": "serveurs", "expect": { "refused": "forbidden" }
+        },
+        { "as": "sophie", "transition": "valider", "on": "serveurs", "expect": { "refused": "forbidden" } },
+        {
+          "label": "Le chef sécurité du site Nord valide : Léa est prévenue",
+          "as": "hugo", "transition": "valider", "on": "serveurs",
+          "expect": { "values": { "statut": "VALIDEE" }, "awaiting": [], "notified": [{ "to": "lea", "template": "acces-valide" }] }
+        },
+        {
+          "label": "La responsable du site Nord, rattachée au site même, clôt l'accès",
+          "as": "ines", "transition": "clore", "on": "serveurs", "expect": { "values": { "statut": "CLOSE" } }
+        }
+      ]
+    },
+    {
+      "id": "formulaire-reserve-au-site-nord",
+      "label": "Le formulaire n'existe que pour le site Nord et ses antennes ; la clôture, pour le seul responsable rattaché au site même",
+      "covers": ["roles.demandeur-nord", "roles.responsable-nord"],
+      "steps": [
+        {
+          "label": "Paul, d'une antenne du site Sud, n'a pas le formulaire : il ne crée rien et ne voit rien",
+          "as": "paul", "create": "DemandeAcces",
+          "with": { "objet": "Contrôle des extincteurs", "zone": "ENTREPOT", "dateAcces": "2027-01-12" },
+          "expect": { "refused": "forbidden" }
+        },
+        { "as": "paul", "list": "DemandeAcces", "expect": { "refused": "forbidden" } },
+        {
+          "label": "Marc, responsable de site rattaché à une antenne du Nord, a le formulaire (descendants compris) mais pas la clôture (site même seulement)",
+          "as": "marc", "read": "inventaire", "expect": { "values": { "statut": "VALIDEE" }, "cannot": ["update", "clore"] }
+        },
+        { "as": "marc", "transition": "clore", "on": "inventaire", "expect": { "refused": "transition-forbidden" } },
+        { "as": "ines", "read": "inventaire", "expect": { "can": ["clore"] } },
+        { "as": "marc", "list": "DemandeAcces", "expect": { "count": 2, "contains": ["inventaire", "releve"] } }
+      ]
+    },
+    {
+      "id": "delai-de-prevenance",
+      "label": "Seule la responsable du site Nord règle le délai de prévenance ; une demande trop proche de l'accès est refusée",
+      "covers": ["rules.prevenanceRespectee", "settings.delaiPrevenance", "roles.responsable-nord"],
+      "steps": [
+        { "label": "Marc, rattaché à une antenne, ne règle pas le délai", "as": "marc", "setting": "delaiPrevenance", "value": 10, "expect": { "refused": "forbidden" } },
+        { "label": "Inès porte le délai à dix jours", "as": "ines", "setting": "delaiPrevenance", "value": 10 },
+        {
+          "label": "Léa demande un accès dans une semaine : trop tôt",
+          "as": "lea", "create": "DemandeAcces",
+          "with": { "objet": "Livraison de matériel", "zone": "ENTREPOT", "dateAcces": "2027-01-11" },
+          "expect": { "refused": "rule" }
+        },
+        {
+          "as": "lea", "create": "DemandeAcces",
+          "with": { "objet": "Livraison de matériel", "zone": "ENTREPOT", "dateAcces": "2027-01-14" },
+          "expect": { "values": { "statut": "BROUILLON" } }
+        }
+      ]
+    }
+  ]
+}

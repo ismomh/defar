@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "structures",
+  "label": "Structures",
+  "menu": [{ "id": "structures", "label": "Structures", "category": "RH", "screen": "structure-list" }]
+}

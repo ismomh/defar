@@ -1,0 +1,1 @@
+{ "entities": { "salle": { "label": { "singular": "Salle", "plural": "Salles" }, "attributes": { "nom": { "type": "text" } } } } }

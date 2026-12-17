@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "situation-famille",
+  "label": "Situation de famille",
+  "description": "Déclaration d'un changement de situation de famille (mariage, naissance, séparation…) avec la liste des membres de la famille, validée par le chef puis enregistrée par le Service du personnel.",
+  "menu": [
+    {
+      "id": "situation-famille",
+      "label": "Situation de famille",
+      "icon": "users",
+      "category": "Personnel",
+      "screen": "situation-famille-list"
+    }
+  ]
+}

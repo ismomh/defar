@@ -1,0 +1,13 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études", "login": "A001", "roles": ["agent"] },
+    "fatou": { "label": "Fatou Ndiaye, acheteuse", "login": "A003", "roles": ["acheteur"] }
+  },
+  "services": {
+    "fournitures:fournisseur": {
+      "passerCommande": { "status": 201, "body": { "numero": "CMD-2027-0001", "livraisonPrevue": "2027-01-12" } }
+    }
+  }
+}

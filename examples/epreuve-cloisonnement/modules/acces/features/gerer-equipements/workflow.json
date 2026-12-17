@@ -1,0 +1,16 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'un équipement",
+  "entity": "Equipement",
+  "stateField": "statut",
+  "initial": "EN_SERVICE",
+  "editableStates": ["EN_SERVICE"],
+  "transitions": [
+    {
+      "id": "expedier", "label": "Expédier à la structure de tutelle", "from": "EN_SERVICE", "to": "EN_TRANSFERT", "roles": ["gestionnaire-materiel"],
+      "onComplete": [{ "set": { "field": "structure", "value": { "var": "structure.parent" } } }]
+    },
+    { "id": "receptionner", "label": "Réceptionner", "from": "EN_TRANSFERT", "to": "EN_SERVICE", "roles": ["gestionnaire-materiel"] }
+  ]
+}

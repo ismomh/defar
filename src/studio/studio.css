@@ -1,0 +1,692 @@
+/* Studio defar : thème « atelier » et mise en page, par-dessus wf.
+   Système de design : docs/design/systeme-atelier/ (tokens.json clair et sombre, README) ; maquettes de la
+   direction visuelle : docs/design/studio-atelier/*.dc.html. Le thème est un thème de projet wf, choisi par
+   <html data-wf-theme="atelier"> (page.js). Les règles qui suivent, propres au studio, sont limitées à
+   body.studio-app et n'emploient que les jetons --atelier-*. */
+
+/* Jetons du système de design defar Atelier (docs/design/systeme-atelier/tokens.json), un nom de variable
+   par jeton : --atelier-<jeton>. Thème clair ici, thème sombre plus bas (préférence du système). */
+[data-wf-theme~="atelier"] {
+  color-scheme: light;
+  --atelier-bg: #ffffff;
+  --atelier-surface-sidebar: #f6f6f8;
+  --atelier-surface-detail: #fbfbfd;
+  --atelier-surface-muted: #f7f7f9;
+  --atelier-surface-control: #ebebef;
+  --atelier-surface-active: #e3e3e8;
+  --atelier-ink: #1d1d1f;
+  --atelier-ink-secondary: #6e6e73;
+  --atelier-ink-tertiary: #3a3a3c;
+  --atelier-ink-faint: #aeaeb2;
+  --atelier-hairline: #e5e5ea;
+  --atelier-hairline-soft: #f0f0f2;
+  --atelier-control-border: #d2d2d7;
+  --atelier-field-border: #86868b;
+  --atelier-accent: #0071e3;
+  --atelier-accent-ink: #0058b0;
+  --atelier-accent-soft: #eaf2fd;
+  --atelier-on-accent: #ffffff;
+  --atelier-primary: #1d1d1f;
+  --atelier-on-primary: #ffffff;
+  --atelier-link: #0066cc;
+  --atelier-added: #1e7a3a;
+  --atelier-added-soft: #f1f8f3;
+  --atelier-changed: #9a5200;
+  --atelier-changed-soft: #fff6e8;
+  --atelier-changed-ink: #5c3a00;
+  --atelier-assumption: #5b3fb0;
+  --atelier-removed: #b3261e;
+  --atelier-status-ok: #34a853;
+  --atelier-sans: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
+  --atelier-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --atelier-title-page: 600 26px/31px var(--atelier-sans); --atelier-title-page-tracking: -0.02em;
+  --atelier-title-item: 600 19px/25px var(--atelier-sans); --atelier-title-item-tracking: -0.015em;
+  --atelier-heading: 600 15px/20px var(--atelier-sans);
+  --atelier-body: 400 13px/19px var(--atelier-sans);
+  --atelier-body-strong: 500 13px/19px var(--atelier-sans);
+  --atelier-caption: 400 12px/17px var(--atelier-sans);
+  --atelier-label: 600 11px/14px var(--atelier-sans);
+  --atelier-figure: 600 24px/28px var(--atelier-sans); --atelier-figure-tracking: -0.02em;
+  --atelier-space-1: 4px; --atelier-space-2: 8px; --atelier-space-3: 12px; --atelier-space-4: 16px; --atelier-space-5: 24px; --atelier-space-6: 32px; --atelier-space-7: 48px;
+  --atelier-radius-sm: 6px; --atelier-radius-md: 7px; --atelier-radius-lg: 9px; --atelier-radius-xl: 12px; --atelier-radius-2xl: 14px; --atelier-radius-pill: 999px;
+  --atelier-shadow-segment: 0 1px 2px rgba(0,0,0,0.12); --atelier-shadow-window: 0 18px 40px -20px rgba(0,0,0,0.25);
+  --atelier-size-header: 52px; --atelier-size-control: 32px; --atelier-size-sidebar: 216px; --atelier-size-sidebar-collapsed: 60px; --atelier-size-column: 400px; --atelier-size-icon: 18px;
+
+  /* Correspondance avec les variables du thème wf (un thème wf n'est qu'un jeu de --wf-*). */
+  --wf-font: var(--atelier-sans); --wf-size: 13px;
+  --wf-fg: var(--atelier-ink); --wf-muted: var(--atelier-ink-secondary);
+  --wf-bg: var(--atelier-bg); --wf-surface: var(--atelier-bg); --wf-subtle: var(--atelier-surface-muted);
+  --wf-line: var(--atelier-hairline); --wf-line-strong: var(--atelier-control-border); --wf-bw: 1px;
+  --wf-radius: var(--atelier-radius-xl); --wf-radius-sm: var(--atelier-radius-md); --wf-shadow: none;
+  --wf-primary: var(--atelier-accent); --wf-primary-fg: var(--atelier-on-accent);
+  --wf-success: var(--atelier-added); --wf-success-bg: var(--atelier-added-soft);
+  --wf-warning: var(--atelier-changed); --wf-warning-bg: var(--atelier-changed-soft);
+  /* Pas de jeton de fond d'erreur : mélange du rouge « removed » et du fond, valable dans les deux thèmes. */
+  --wf-error: var(--atelier-removed); --wf-error-bg: color-mix(in srgb, var(--atelier-removed) 8%, var(--atelier-bg));
+  --wf-info: var(--atelier-accent-ink); --wf-info-bg: var(--atelier-accent-soft);
+  --wf-skel: var(--atelier-hairline); --wf-gap: var(--atelier-space-4);
+}
+@media (prefers-color-scheme: dark) {
+  [data-wf-theme~="atelier"] {
+    color-scheme: dark;
+    --atelier-bg: #1c1c1e;
+    --atelier-surface-sidebar: #232326;
+    --atelier-surface-detail: #18181a;
+    --atelier-surface-muted: #2a2a2d;
+    --atelier-surface-control: #323235;
+    --atelier-surface-active: #3a3a3d;
+    --atelier-ink: #f5f5f7;
+    --atelier-ink-secondary: #a1a1a6;
+    --atelier-ink-tertiary: #d1d1d6;
+    --atelier-ink-faint: #636366;
+    --atelier-hairline: #38383a;
+    --atelier-hairline-soft: #2c2c2e;
+    --atelier-control-border: #48484a;
+    --atelier-field-border: #7c7c80;
+    --atelier-accent: #0a6fd8;
+    --atelier-accent-ink: #64a8ff;
+    --atelier-accent-soft: #1b2a3d;
+    --atelier-on-accent: #ffffff;
+    --atelier-primary: #f5f5f7;
+    --atelier-on-primary: #1d1d1f;
+    --atelier-link: #64a8ff;
+    --atelier-added: #4cc774;
+    --atelier-added-soft: #17281c;
+    --atelier-changed: #f0a64a;
+    --atelier-changed-soft: #33240f;
+    --atelier-changed-ink: #ffd59a;
+    --atelier-assumption: #b9a2ff;
+    --atelier-removed: #ff6b61;
+    --atelier-status-ok: #34c759;
+    --atelier-shadow-window: 0 18px 40px -20px rgba(0,0,0,0.6);
+  }
+}
+
+/* ---- Base ---------------------------------------------------------------------------------------- */
+body.studio-app { margin: 0; padding: 0; background: var(--atelier-bg); -webkit-font-smoothing: antialiased; }
+.studio-app a { color: var(--atelier-accent-ink); }
+.studio-app :focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: 2px; }
+.studio-chargement { padding: var(--atelier-space-5); font-family: system-ui, sans-serif; }
+.studio-app h1, .studio-app h2, .studio-app h3 { letter-spacing: -0.01em; }
+.studio-app .wf-heading-title { font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-app wf-heading[level="2"] .wf-heading-title { font: var(--atelier-heading); letter-spacing: 0; }
+.studio-app wf-heading[level="3"] .wf-heading-title { font: var(--atelier-body-strong); font-weight: 600; letter-spacing: 0; }
+.studio-app .wf-btn { min-height: var(--atelier-size-control); padding: var(--atelier-space-1) var(--atelier-space-3); border-radius: var(--atelier-radius-md); border-color: var(--atelier-control-border); font-weight: 500; }
+.studio-app .wf-btn-primary { border-color: var(--atelier-accent); }
+.studio-app .wf-btn-secondary { background: var(--atelier-bg); }
+.studio-app .wf-btn-ghost { border-color: transparent; }
+/* Bouton noir (jeton primary) : confirmation dans une alerte (retour à une étape, rejet d'une hypothèse). */
+.studio-app wf-button.studio-confirmer .wf-btn { background: var(--atelier-primary); border-color: var(--atelier-primary); color: var(--atelier-on-primary); }
+.studio-app .wf-btn:disabled { opacity: 1; background: var(--atelier-hairline); border-color: var(--atelier-hairline); color: var(--atelier-ink-secondary); }
+.studio-app .wf-badge { border: 0; padding: 1px var(--atelier-space-2); font-weight: 600; font-size: 11px; }
+.studio-app .wf-alert { border: 0; border-radius: 10px; } /* 10 px : rayon du point à trancher dans le système */
+.studio-app .wf-card { border-color: var(--atelier-hairline); }
+.studio-app .wf-table th { text-transform: none; letter-spacing: 0; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); background: var(--atelier-bg); }
+.studio-app .wf-check input, .studio-app input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--atelier-accent); }
+.studio-app .wf-control { border-color: var(--atelier-field-border); border-radius: 8px; }
+.studio-app .wf-switch-track { border-color: var(--atelier-field-border); }
+/* Case à cocher : la case native de Chromium et de Firefox a déjà un contour de plus de 3:1 ; seule la couleur de la
+   case cochée vient du thème (accent). */
+.studio-app .wf-crumbs a[href] { text-decoration: none; }
+
+/* ---- Cadre : barre du haut, menu latéral, contenu ------------------------------------------------ */
+.studio-app wf-layout { margin: 0; }
+.studio-app .wf-layout { min-height: 100vh; overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: var(--atelier-bg); }
+.studio-app .wf-layout-header { position: sticky; top: 0; z-index: 6; background: var(--atelier-bg); }
+.studio-app .wf-layout-main { padding: 0; }
+
+.studio-barre { min-height: var(--atelier-size-header); box-sizing: border-box; display: flex; align-items: center; gap: var(--atelier-space-3) var(--atelier-space-4); flex-wrap: wrap; padding: var(--atelier-space-2) var(--atelier-space-4) var(--atelier-space-2) 20px; border-bottom: 1px solid var(--atelier-hairline); }
+.studio-barre-fil { display: flex; align-items: center; gap: var(--atelier-space-2); flex: 1 1 auto; min-width: 0; }
+.studio-barre-fil > .wf-ico, .studio-barre-fil > wf-icon { flex: none; }
+.studio-barre wf-breadcrumb { margin: 0; min-width: 0; }
+.studio-barre .wf-crumbs { font-size: 13px; gap: var(--atelier-space-2); }
+.studio-barre .wf-crumbs a { color: var(--atelier-ink); font-weight: 600; }
+.studio-barre .wf-crumbs a + .wf-crumbs-sep ~ a { color: var(--atelier-ink-secondary); font-weight: 400; }
+.studio-barre .wf-crumbs strong { color: var(--atelier-ink-secondary); font-weight: 400; }
+.studio-barre .wf-crumbs > :first-child:last-child { color: var(--atelier-ink); font-weight: 600; }
+.studio-barre .wf-crumbs-sep { color: var(--atelier-ink-secondary); }
+.studio-etat { display: inline-flex; align-items: center; gap: 6px; color: var(--atelier-ink-tertiary); white-space: nowrap; text-decoration: none; }
+.studio-app a.studio-etat { color: var(--atelier-ink-tertiary); text-decoration: none; }
+.studio-app a.studio-etat.est-erreur { color: var(--atelier-removed); }
+.studio-etat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--atelier-status-ok); }
+.studio-etat.est-erreur::before { background: var(--atelier-removed); }
+.studio-etat.est-neutre::before { background: var(--atelier-ink-secondary); }
+.studio-barre .wf-btn { min-height: 30px; } /* size-control : 30 px dans la barre du haut */
+.studio-barre-actions { display: flex; gap: var(--atelier-space-2); align-items: center; flex-wrap: wrap; }
+
+/* Menu latéral (wf-sidebar collapsible) : 216 px déplié, 60 px replié, lignes de 32 px. */
+.studio-app .wf-layout-sidebar { position: sticky; top: var(--atelier-size-header); align-self: start; height: calc(100vh - var(--atelier-size-header)); width: var(--atelier-size-sidebar); box-sizing: border-box; overflow-y: auto; background: var(--atelier-surface-sidebar); border-right: 1px solid var(--atelier-hairline); }
+.studio-app .wf-layout-sidebar:has(.wf-sidebar.is-collapsed) { width: var(--atelier-size-sidebar-collapsed); }
+.studio-app .wf-layout-sidebar .wf-sidebar { background: transparent; padding: 14px 10px; gap: 0; }
+.studio-app .wf-sidebar-items { gap: 1px; }
+.studio-app .wf-sidebar-group { margin: 18px 10px 6px; font: var(--atelier-label); letter-spacing: 0; text-transform: none; color: var(--atelier-ink-secondary); }
+.studio-app .wf-sidebar-group:first-child { margin-top: 0; }
+.studio-app .wf-sidebar-link { height: var(--atelier-size-control); box-sizing: border-box; padding: 0 10px; gap: 10px; border-radius: var(--atelier-radius-md); color: var(--atelier-ink); }
+.studio-app .wf-sidebar-link .wf-ico { width: var(--atelier-size-icon); height: var(--atelier-size-icon); color: var(--atelier-ink-tertiary); }
+.studio-app .wf-sidebar-link[href]:hover { background: var(--atelier-surface-control); color: var(--atelier-ink); }
+.studio-app .wf-sidebar-link.is-active { background: var(--atelier-surface-active); font-weight: 500; box-shadow: none; }
+.studio-app .wf-sidebar-link.is-active .wf-ico { color: var(--atelier-ink); }
+.studio-app .wf-sidebar-badge { font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+/* Sur surface-active (entrée courante) ou surface-control (survol), ink-secondary tombe sous 4,5:1 : ink-tertiary. */
+.studio-app .wf-sidebar-link.is-active .wf-sidebar-badge:not(.is-alert), .studio-app .wf-sidebar-link[href]:hover .wf-sidebar-badge:not(.is-alert) { color: var(--atelier-ink-tertiary); }
+/* Erreurs du modèle : la pastille prend la couleur d'erreur (l'accent est réservé à l'action et à la sélection). */
+.studio-app .wf-sidebar-link[href="#/anomalies"] .wf-sidebar-badge.is-alert { background: var(--atelier-removed); }
+.studio-app .wf-sidebar-badge.is-alert { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--atelier-radius-lg); font-size: 11px; font-weight: 500; line-height: 1; color: var(--atelier-on-accent); }
+.studio-app .wf-sidebar-toggle { height: var(--atelier-size-control); padding: 0 10px; margin-top: auto; border-radius: var(--atelier-radius-md); color: var(--atelier-ink-tertiary); }
+.studio-app .wf-sidebar-toggle:hover { background: var(--atelier-surface-control); }
+.studio-app .wf-sidebar-toggle kbd { font-size: 11px; color: var(--atelier-ink-secondary); }
+.studio-app .wf-sidebar.is-collapsed { padding: 14px var(--atelier-space-2); }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-items { align-self: stretch; align-items: center; }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-link { width: 100%; max-width: 44px; padding: 0; justify-content: center; }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-group { align-self: stretch; height: 1px; margin: 10px 10px 9px; border: 0; font-size: 0; background: var(--atelier-hairline); } /* filet : le texte caché n'élargit pas le rail */
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-toggle { width: 100%; max-width: 44px; padding: 0; align-self: center; }
+.studio-app .wf-sidebar.is-collapsed .wf-sidebar-badge.is-alert { top: 5px; right: 8px; width: 7px; height: 7px; min-width: 0; padding: 0; }
+
+/* ---- Pages ---------------------------------------------------------------------------------------- */
+.studio-page { box-sizing: border-box; max-width: 1120px; padding: 36px var(--atelier-space-7) var(--atelier-space-7); }
+.studio-page > * + * { margin-top: var(--atelier-space-6); }
+/* Zone de messages vide (display: none) : elle ne doit pas décaler le titre. */
+.studio-page > .studio-messages:empty + * { margin-top: 0; }
+.studio-page > wf-alert + wf-alert { margin-top: var(--atelier-space-2); }
+.studio-entete h1 { margin: 0; font: var(--atelier-title-page); letter-spacing: var(--atelier-title-page-tracking); }
+.studio-entete p { margin: 6px 0 0; color: var(--atelier-ink-secondary); }
+.studio-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--atelier-space-4); flex-wrap: wrap; }
+.studio-section > h2, .studio-titre-section { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-section > h2 .studio-petit { font-weight: 400; margin-left: 6px; }
+.studio-petit { color: var(--atelier-ink-secondary); font: var(--atelier-caption); }
+.studio-messages > * + * { margin-top: var(--atelier-space-2); }
+.studio-messages:empty { display: none; }
+.studio-actions { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2); align-items: center; }
+.studio-liste { display: flex; flex-direction: column; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); overflow: hidden; background: var(--atelier-bg); }
+.studio-liste > * + * { border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-lien-ligne { display: flex; align-items: center; gap: var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-lien-ligne:hover { background: var(--atelier-surface-muted); }
+.studio-lien-ligne .studio-icone { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--atelier-surface-muted); color: var(--atelier-ink-tertiary); }
+.studio-lien-ligne.est-accent .studio-icone { background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); }
+.studio-lien-ligne > span:nth-child(2) { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.studio-lien-ligne strong { font-weight: 500; }
+.studio-lien-ligne .studio-chevron { color: var(--atelier-ink-secondary); }
+.studio-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--atelier-space-3); }
+.studio-tuile { display: flex; flex-direction: column; gap: 2px; padding: 14px var(--atelier-space-4); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-tuile .studio-nombre { font: var(--atelier-figure); letter-spacing: var(--atelier-figure-tracking); }
+.studio-tuile strong { font-weight: 500; }
+.studio-tuile .studio-petit { overflow: hidden; text-overflow: ellipsis; }
+.studio-deux-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--atelier-space-6); align-items: start; }
+.studio-aside { display: flex; flex-direction: column; gap: var(--atelier-space-4); padding: 18px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-surface-detail); }
+.studio-aside h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.studio-aside > hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--atelier-hairline); }
+.studio-code { width: 100%; box-sizing: border-box; font-family: var(--atelier-mono); font-size: 12px; }
+
+/* Changements : + ajouté, ~ modifié, − retiré */
+.studio-changements { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-changements li { display: flex; gap: var(--atelier-space-2); }
+.studio-changements li::before { content: '~'; flex: none; width: 12px; font-weight: 600; color: var(--atelier-changed); }
+.studio-changements li.est-ajout::before { content: '+'; color: var(--atelier-added); }
+.studio-changements li.est-suppression::before { content: '−'; color: var(--atelier-removed); }
+
+/* ---- Revue d'une proposition : lignes, points à trancher, aperçu --------------------------------- */
+.studio-revue { display: flex; flex-wrap: wrap; min-height: calc(100vh - var(--atelier-size-header)); }
+.studio-revue-lignes { flex: 0 1 var(--atelier-size-column); min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--atelier-hairline); }
+.studio-revue-entete { display: flex; flex-direction: column; gap: 10px; padding: 22px var(--atelier-space-5) 18px; border-bottom: 1px solid var(--atelier-hairline-soft); }
+.studio-revue-entete h1 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-revue-entete blockquote { margin: 0; color: var(--atelier-ink-tertiary); }
+.studio-revue-demandee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border-radius: 10px; background: var(--atelier-surface-detail); border: 1px solid var(--atelier-hairline); }
+.studio-revue-demandee-tete { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); }
+.studio-revue-demandee-tete wf-button { margin-left: auto; }
+.studio-revue-demandee p { margin: 0; }
+.studio-retours { display: flex; flex-direction: column; gap: var(--atelier-space-2); }
+.studio-revue-entete blockquote.studio-retour { margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border-left: 2px solid var(--atelier-accent); background: var(--atelier-bg); color: var(--atelier-ink); }
+.studio-retour p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studio-retour-saisie { display: flex; flex-direction: column; gap: var(--atelier-space-2); }
+.studio-controle { display: flex; align-items: center; gap: var(--atelier-space-2); font-weight: 500; color: var(--atelier-added); }
+.studio-controle.est-erreur { color: var(--atelier-removed); }
+.studio-revue-corps { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; padding: var(--atelier-space-2) var(--atelier-space-3) var(--atelier-space-4); }
+.studio-revue-corps > wf-alert { margin: var(--atelier-space-2) var(--atelier-space-3); }
+.studio-sous-titre { display: flex; align-items: baseline; gap: var(--atelier-space-2); padding: 14px var(--atelier-space-3) 6px; font: var(--atelier-label); color: var(--atelier-ink-secondary); }
+.studio-sous-titre .studio-attente { font-weight: 400; color: var(--atelier-changed); }
+.studio-sous-titre .studio-attente.est-tranche { color: var(--atelier-added); }
+/* Relecture d'un brouillon entier (conception-studio-echelle.md, décision 10) : étapes en lecture, hors étapes signalés. */
+.studio-etapes-lecture { margin: 0 var(--atelier-space-3) var(--atelier-space-3); padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--atelier-space-1); overflow-wrap: anywhere; }
+.studio-ligne { display: flex; flex-direction: column; gap: 2px; padding: 10px var(--atelier-space-3); border-radius: var(--atelier-radius-lg); }
+.studio-ligne:hover { background: var(--atelier-surface-muted); }
+.studio-ligne-tete { display: flex; align-items: flex-start; gap: var(--atelier-space-3); }
+.studio-ligne-tete wf-checkbox { margin: 0; flex: 1; min-width: 0; }
+.studio-ligne-tete .wf-check { align-items: flex-start; font-weight: 500; }
+.studio-ligne-tete .wf-check input { margin-top: 1px; flex: none; }
+.studio-ligne-titre { flex: 1; min-width: 0; font-weight: 500; }
+.studio-sorte { margin-left: auto; padding-top: 2px; font-size: 11px; color: var(--atelier-ink-secondary); white-space: nowrap; }
+.studio-ligne-detail { padding-left: 28px; color: var(--atelier-ink-secondary); }
+.studio-ligne-detail p { margin: 2px 0 0; }
+.studio-ligne.est-decidee .studio-ligne-detail { padding-left: 0; }
+.studio-resumes { margin: 2px 0 0; padding-left: var(--atelier-space-4); }
+.studio-resumes li + li { margin-top: 2px; }
+.studio-details { margin: 2px 0 0; padding-left: var(--atelier-space-4); color: var(--atelier-ink-secondary); }
+.studio-consigne { margin: 0 var(--atelier-space-3) var(--atelier-space-2); }
+.studio-mention { margin: var(--atelier-space-3); }
+.studio-point { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: 0 0 6px; padding: var(--atelier-space-3); border-radius: 10px; background: var(--atelier-surface-muted); }
+.studio-point-texte { display: flex; flex-direction: column; gap: 2px; }
+.studio-point-texte > strong { font-weight: 500; }
+.studio-point-texte > span:not(.studio-etiquette) { color: var(--atelier-ink-secondary); }
+.studio-etiquette { font: var(--atelier-label); color: var(--atelier-changed); }
+.studio-etiquette.est-hypothese { color: var(--atelier-assumption); }
+.studio-etiquette.est-suppression { color: var(--atelier-removed); }
+/* Péremption et recalcul d'une proposition (conception-edition-directe.md, section 12) : ligne en cause, ligne
+   changée depuis la relecture. */
+.studio-etiquette.est-erreur { color: var(--atelier-removed); }
+.studio-marque .studio-etiquette { margin-right: var(--atelier-space-1); }
+.studio-app .wf-seg { background: var(--atelier-surface-control); border: 0; border-radius: 8px; padding: 2px; }
+.studio-app .wf-seg-btn, .studio-app .is-segmented > .wf-tab-btn { min-height: 26px; padding: 0 var(--atelier-space-3); border-radius: var(--atelier-radius-sm); font-size: 12px; font-weight: 400; color: var(--atelier-ink-tertiary); }
+.studio-app .wf-seg-btn[aria-checked="true"], .studio-app .is-segmented > .wf-tab-btn.is-active { font-weight: 500; color: var(--atelier-ink); box-shadow: var(--atelier-shadow-segment); }
+.studio-app .wf-tabs-head.is-segmented { background: var(--atelier-surface-control); border: 0; border-radius: 8px; }
+.studio-app .is-segmented > .wf-tab-btn { min-height: 28px; padding: 0 14px; }
+.studio-point wf-segmented { align-self: flex-start; }
+.studio-pied { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px var(--atelier-space-5); border-top: 1px solid var(--atelier-hairline); background: var(--atelier-bg); box-shadow: 0 -12px 12px -12px color-mix(in srgb, var(--atelier-ink) 18%, transparent); }
+.studio-pied .studio-compte { flex: 1 1 auto; color: var(--atelier-ink-tertiary); }
+.studio-pied-accepter { display: flex; flex-wrap: wrap; gap: 10px; }
+.studio-revue-detail { flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--atelier-space-5) 40px 40px; background: var(--atelier-surface-detail); }
+.studio-revue-detail > * + * { margin-top: var(--atelier-space-4); }
+.studio-detail-tete { display: flex; align-items: center; gap: var(--atelier-space-4); flex-wrap: wrap; }
+.studio-detail-tete .studio-petit { margin-left: auto; }
+/* Comme dans la maquette : la précision se lit à droite, sur la ligne des onglets (32 px de haut). Flottante,
+   elle laisse les onglets (bloc de largeur ajustée) à sa gauche s'il y a la place, sinon au-dessous. */
+.studio-detail-tete { float: right; height: var(--atelier-size-control); margin-left: var(--atelier-space-4); }
+.studio-detail-tete + * { margin-top: 0; }
+.studio-revue-detail wf-tabs { margin: 0; }
+.studio-revue-detail .wf-tabs-head.is-segmented { margin-bottom: 18px; }
+.studio-vu-par { display: flex; align-items: center; gap: var(--atelier-space-2) var(--atelier-space-3); flex-wrap: wrap; margin-bottom: 22px; }
+.studio-vu-par-revue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-1) var(--atelier-space-3); margin: 0 0 var(--atelier-space-3); }
+.studio-vu-par wf-select { margin: 0; min-width: 260px; }
+.studio-vu-par .wf-field { flex-direction: row; align-items: center; gap: var(--atelier-space-2); }
+.studio-vu-par .wf-field > label { color: var(--atelier-ink-tertiary); font-weight: 400; white-space: nowrap; }
+.studio-apercu-ecran > * + * { margin-top: 10px; }
+.studio-apercu-ecran + .studio-apercu-ecran { margin-top: 28px; }
+.studio-apercu-ecran > h2 { margin: 0; font: var(--atelier-body-strong); font-weight: 600; letter-spacing: 0; }
+/* Titre de l'écran rendu (niveau 3 pour la structure de la page) : garde la taille d'un titre d'objet. */
+.studio-fenetre wf-heading[level="3"] .wf-heading-title { font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-fenetre { max-width: 760px; box-sizing: border-box; overflow-x: auto; padding: 22px; border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); box-shadow: 0 0 0 1px var(--atelier-hairline), var(--atelier-shadow-window); }
+.studio-fenetre a { pointer-events: none; color: inherit; }
+/* Étiquettes « Réservé à » et « Affiché sous condition » posées sur un composant de l'écran rendu (composant Etiquette :
+   un mot en label, sans fond ; le composant conditionné garde sa place, souligné d'un filet en tirets). */
+defar-etiquette { display: block; margin: 0 0 var(--atelier-space-1); font: var(--atelier-label); color: var(--atelier-ink-secondary); }
+defar-conditionne { display: flex; flex-direction: column; min-width: 0; padding-left: var(--atelier-space-2); border-left: 2px dashed var(--atelier-control-border); }
+.studio-vues > * + * { margin-top: var(--atelier-space-4); }
+.studio-technique { margin-top: var(--atelier-space-1); color: var(--atelier-ink-secondary); font-size: 12px; }
+.studio-technique summary { cursor: pointer; width: fit-content; }
+.studio-technique ul { margin: var(--atelier-space-1) 0 0; padding-left: 18px; }
+.studio-technique pre { margin: var(--atelier-space-1) 0 0; padding: var(--atelier-space-2); overflow-x: auto; max-height: 320px; background: var(--atelier-surface-muted); border-radius: var(--atelier-radius-md); }
+.studio-phrase { margin: 0 0 var(--atelier-space-1); font-size: 15px; line-height: 1.5; color: var(--atelier-ink); }
+.studio-technique code { font-family: var(--atelier-mono); word-break: break-all; }
+wf-table .studio-technique { margin-top: 0; }
+
+/* Vue « écran » : composants marqués (wf-marker) selon la nature du changement ; la pastille garde la couleur de wf-specs. */
+.studio-marque > .wf-marker-wrap { outline: 2px solid var(--studio-marque); outline-offset: 4px; border-radius: 4px; }
+.studio-marque-ajout { --studio-marque: var(--atelier-added); }
+.studio-marque-modification { --studio-marque: var(--atelier-changed); }
+.studio-marque-deplacement { --studio-marque: var(--atelier-accent-ink); }
+.studio-marque-suppression { --studio-marque: var(--atelier-removed); }
+.studio-marque-suppression > .wf-marker-wrap { outline-style: dashed; opacity: 0.75; }
+.studio-legende { border-bottom: 3px solid var(--studio-marque); padding: 0 2px; }
+/* Légende des conditions d'un écran rendu (« Réservé à », « Affiché sous condition »), liée aux fiches. */
+.studio-conditions { margin: var(--atelier-space-2) 0 0; padding-left: var(--atelier-space-5); font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+.studio-conditions a { color: var(--atelier-accent-ink); }
+/* Revue : écrans touchés indirectement, repliés par cause, chacun rendu quand on le déplie. */
+.studio-indirects { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin-top: var(--atelier-space-4); }
+.studio-groupe-indirect > summary, .studio-ecran-indirect > summary { cursor: pointer; }
+.studio-groupe-indirect > summary { font: var(--atelier-body-strong); }
+.studio-groupe-indirect > .studio-ecrans-indirects { display: flex; flex-direction: column; gap: var(--atelier-space-1); margin: var(--atelier-space-2) 0 0 var(--atelier-space-4); }
+.studio-ecran-indirect > summary { font: var(--atelier-body); }
+.studio-ecran-indirect > [data-rendu-indirect] { margin: var(--atelier-space-2) 0 var(--atelier-space-3); }
+.studio-non-montres { margin: var(--atelier-space-3) 0; padding-left: var(--atelier-space-5); }
+.studio-case-changee strong { color: var(--atelier-ink); }
+.studio-annulee { color: var(--atelier-ink-secondary); text-decoration: line-through; }
+[data-vue-ecran] wf-device { display: block; margin: var(--atelier-space-2) 0; }
+
+/* ---- Besoin ------------------------------------------------------------------------------------------ */
+.studio-exigence, .studio-hypothese { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3) var(--atelier-space-4); }
+.studio-exigence-tete, .studio-hypothese-tete { display: flex; align-items: baseline; gap: var(--atelier-space-3); }
+.studio-id { flex: none; min-width: 32px; font-size: 12px; font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-exigence-texte { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.studio-hypothese-texte { flex: 1; min-width: 0; }
+.studio-statut { flex: none; font: var(--atelier-label); white-space: nowrap; color: var(--atelier-changed); }
+.studio-statut.est-confirmee, .studio-statut.est-couverte { color: var(--atelier-added); }
+.studio-statut.est-rejetee, .studio-statut.est-non-jouee { color: var(--atelier-ink-secondary); }
+.studio-statut.est-en-echec { color: var(--atelier-removed); }
+.studio-hypothese.est-decidee { background: var(--atelier-surface-muted); color: var(--atelier-ink-tertiary); }
+.studio-hypothese .studio-actions, .studio-motif, .studio-retrait { padding-left: 44px; }
+p.studio-retrait { margin: 0; }
+.studio-motif { display: flex; flex-direction: column; gap: 6px; }
+.studio-motif label { font-size: 12px; color: var(--atelier-ink-tertiary); }
+.studio-motif-saisie { display: flex; gap: var(--atelier-space-2); flex-wrap: wrap; }
+.studio-motif-saisie input { flex: 1 1 220px; min-height: var(--atelier-size-control); box-sizing: border-box; padding: 0 10px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); font: inherit; color: inherit; background: var(--atelier-bg); }
+.studio-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Ligne de traçabilité d'une exigence : des nombres ; les noms sont dans le détail, un par entrée de liste. */
+.studio-trace-detail { display: flex; flex-direction: column; gap: 2px; }
+.studio-trace-detail > p { margin: 0; }
+.studio-trace-detail[hidden], .studio-liste-suite[hidden] { display: none; }
+.studio-trace-liste { margin: 0 0 var(--atelier-space-2); padding-left: var(--atelier-space-4); }
+.studio-liste-pied { padding: var(--atelier-space-2) var(--atelier-space-4); }
+.studio-trace-groupe.est-alerte { color: var(--atelier-changed); }
+.studio-trace-etat.est-vert { color: var(--atelier-added); }
+.studio-trace-etat.est-rouge { color: var(--atelier-removed); font-weight: 600; }
+.studio-trace-etat.est-introuvable { color: var(--atelier-changed); }
+.studio-voir-autres { padding: 0; border: 0; background: none; font: inherit; color: var(--atelier-link); cursor: pointer; }
+.studio-voir-autres:hover { text-decoration: underline; }
+
+/* ---- Assistant ----------------------------------------------------------------------------------------- */
+.studio-fil-conversation { display: flex; flex-direction: column; gap: var(--atelier-space-4); max-width: 760px; }
+.studio-bulle-analyste { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--atelier-surface-control); white-space: pre-wrap; }
+.studio-reponse-assistant { display: flex; flex-direction: column; gap: 10px; max-width: 92%; }
+.studio-reponse { white-space: pre-wrap; margin: 0; }
+.studio-carte-proposition { display: flex; align-items: center; gap: var(--atelier-space-3); padding: var(--atelier-space-3) 14px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-carte-proposition:hover { border-color: var(--atelier-control-border); background: var(--atelier-surface-muted); }
+.studio-carte-proposition .studio-icone { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); }
+.studio-carte-proposition > span:nth-child(2) { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.studio-carte-proposition strong { font-weight: 500; }
+.studio-carte-proposition .studio-relire { color: var(--atelier-accent-ink); font-weight: 500; }
+.studio-compositeur { max-width: 760px; padding: 14px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-2xl); background: var(--atelier-bg); }
+.studio-compositeur wf-input { margin-bottom: 10px; }
+/* Mode de l'assistant (composant Saisie) : contrôle segmenté au-dessus du champ, dont le libellé dit ce que fait le mode. */
+.studio-compositeur > wf-segmented { display: block; width: fit-content; margin-bottom: var(--atelier-space-2); }
+.studio-compositeur .wf-field > label { font: var(--atelier-label); color: var(--atelier-ink-secondary); }
+.studio-compositeur-pied { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.studio-compositeur-pied .studio-envoyer { margin-left: auto; display: flex; gap: var(--atelier-space-2); }
+.studio-cible { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--atelier-radius-pill); background: var(--atelier-surface-muted); color: var(--atelier-ink-tertiary); font-size: 12px; }
+.studio-activite summary { cursor: pointer; color: var(--atelier-ink-tertiary); width: fit-content; }
+.studio-activite wf-timeline { margin: 10px 0 0; }
+
+/* Cible de la conversation (composant Saisie du système de design) : « Ciblé sur Réservation », retirable. */
+.studio-puce-cible { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 var(--atelier-space-1) 0 10px; border-radius: 13px; background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
+.studio-puce-cible.est-envoyee { padding-right: 10px; }
+/* Sous la bulle de l'analyste : le mode de la conversation, puis sa cible. */
+.studio-bulle-meta { align-self: flex-end; display: flex; align-items: center; gap: var(--atelier-space-2); flex-wrap: wrap; justify-content: flex-end; }
+.studio-mode-envoye { font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+.studio-puce-cible button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--atelier-radius-pill); background: transparent; color: var(--atelier-ink-secondary); cursor: pointer; }
+.studio-puce-cible button:hover { background: var(--atelier-surface-active); color: var(--atelier-ink); }
+.studio-puce-cible .wf-ico { width: 12px; height: 12px; }
+
+/* ---- Modèle (objets gérés, cycles de vie, écrans, droits) ----------------------------------------------- */
+.studio-proposer { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.studio-proposer:hover { background: var(--atelier-surface-control); color: var(--atelier-ink); }
+.studio-proposer .wf-ico { width: 14px; height: 14px; }
+wf-table .studio-proposer > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* dans un tableau : icône seule, nom dans l'aria-label */
+wf-table .studio-proposer { padding: 0 6px; }
+.studio-regles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-etiquette.est-neutre { color: var(--atelier-ink-secondary); margin-right: var(--atelier-space-1); }
+.studio-detail-modele-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--atelier-space-3); flex-wrap: wrap; margin-bottom: var(--atelier-space-4); }
+.studio-detail-modele-tete h2 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-detail-modele-tete p { margin: 2px 0 0; }
+.studio-detail-modele-tete wf-heading { margin: 0; }
+
+/* ---- Saisie directe (chantier 13, étape 6) : composants Champ, Formulaire de fiche, Menu d'actions, Confirmation
+   (docs/design/systeme-atelier/components/). Le contour d'un champ est field-border (3:1 au moins). */
+.studio-actions-fiche { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2); align-items: flex-start; }
+.studio-actions-fiche.est-droite { justify-content: flex-end; }
+.studio-surface { display: flex; flex-direction: column; gap: var(--atelier-space-3); margin: var(--atelier-space-3) 0; min-width: 0; }
+.studio-surface-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); min-width: 0; }
+.studio-surface-tete h3 { margin: 0; }
+.studio-surface-membre { padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-formulaire-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--atelier-space-3); min-width: 0; }
+.studio-formulaire-champs > * { min-width: 0; }
+.studio-formulaire-champs wf-input[rows], .studio-formulaire-champs .studio-groupe-cases, .studio-formulaire-champs > p { grid-column: 1 / -1; }
+.studio-groupe-cases { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
+.studio-groupe-cases legend { padding: 0 var(--atelier-space-1); font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); }
+.studio-formulaire { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-surface-muted); min-width: 0; }
+.studio-formulaire h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
+.studio-formulaire-statut:empty { display: none; }
+.studio-proprietes > summary { cursor: pointer; font-weight: 600; padding: var(--atelier-space-1) 0; }
+.studio-proprietes[open] > summary { margin-bottom: var(--atelier-space-3); }
+.studio-chercher-choix { display: block; margin-bottom: calc(-1 * var(--atelier-space-2)); }
+/* Menu d'actions : bouton à contour, liste de gestes dépliée sous lui (dans le flux : rien ne déborde à 390 px). */
+.studio-menu-actions { position: relative; }
+.studio-menu-bouton { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); font-weight: 500; cursor: pointer; list-style: none; }
+.studio-menu-bouton::-webkit-details-marker { display: none; }
+.studio-menu-bouton:focus-visible, .studio-menu-geste:focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: 2px; }
+.studio-menu-liste { position: absolute; left: 0; right: auto; z-index: 5; min-width: min(220px, calc(100vw - 32px)); max-width: min(320px, calc(100vw - 32px)); margin: var(--atelier-space-1) 0 0; padding: var(--atelier-space-1); list-style: none; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); background: var(--atelier-bg); box-shadow: var(--atelier-shadow-window); }
+.studio-menu-actions.est-a-droite .studio-menu-liste { left: auto; right: 0; }
+.studio-menu-geste { display: flex; width: 100%; align-items: center; gap: var(--atelier-space-2); min-height: var(--atelier-size-control); padding: 0 var(--atelier-space-2); border: 0; border-radius: var(--atelier-radius-md); background: none; color: var(--atelier-ink); font: var(--atelier-body); text-align: left; cursor: pointer; }
+.studio-menu-geste:hover { background: var(--atelier-surface-control); }
+.studio-menu-geste.est-danger { color: var(--atelier-removed); }
+.studio-menu-geste[disabled] { opacity: .5; cursor: default; }
+/* Confirmation : posée dans la fiche, à la place du geste ; chiffre ce que la saisie touche. */
+.studio-confirmation { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-removed); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-confirmation h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
+.studio-confirmation-texte { margin: 0; padding-left: 1.2em; }
+/* Ligne d'état d'une fiche (aria-live) : ce que la dernière saisie a écrit. */
+.studio-statut-saisie:empty { display: none; }
+.studio-statut-saisie { padding: var(--atelier-space-2) var(--atelier-space-3); border-radius: var(--atelier-radius-lg); background: var(--atelier-surface-muted); color: var(--atelier-ink); }
+.studio-statut-saisie.est-succes { background: var(--atelier-added-soft); }
+.studio-statut-saisie.est-avertissement, .studio-statut-saisie.est-erreur { background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
+/* Étape 7 : états, étapes d'un circuit, cases et listes posées dans une table (libellé pour le lecteur d'écran). */
+.studio-etats-cycle, .studio-etapes-circuit { display: flex; flex-direction: column; gap: var(--atelier-space-3); margin: 0; padding: 0; list-style: none; }
+.studio-etat-cycle, .studio-etape-circuit { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding-bottom: var(--atelier-space-3); border-bottom: 1px solid var(--atelier-hairline-soft); min-width: 0; }
+.studio-groupe-cases.est-colonnes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.studio-cases-ligne { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2) var(--atelier-space-4); }
+.studio-surface-circuit, .studio-surface-acces { padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-surface-tete h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
+.studio-surface-tete .studio-actions { margin: 0; }
+.studio-case-matrice .wf-check { justify-content: center; }
+.studio-champ-cache .wf-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.studio-champ-cache .wf-control { min-width: 9rem; }
+.studio-contraintes, .studio-valeurs-liste { display: flex; flex-direction: column; gap: var(--atelier-space-3); margin: 0; padding: 0; list-style: none; }
+.studio-contrainte { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding-bottom: var(--atelier-space-3); border-bottom: 1px solid var(--atelier-hairline-soft); min-width: 0; }
+/* Relecture d'un brouillon repliée par module puis par élément. */
+.studio-groupe-relecture > summary { cursor: pointer; padding: var(--atelier-space-1) 0; }
+.studio-groupe-relecture { margin: 0 0 var(--atelier-space-2); }
+.studio-groupe-element { margin-left: var(--atelier-space-3); }
+.studio-droits-entite + .studio-droits-entite { margin-top: var(--atelier-space-5); }
+.studio-droits-entite .studio-detail-modele-tete { margin-bottom: var(--atelier-space-2); }
+.studio-modele-ecrans .studio-revue-corps { padding: var(--atelier-space-2) var(--atelier-space-4) var(--atelier-space-5); gap: 0; }
+.studio-modele-ecrans .studio-revue-entete p { margin: 0; }
+.studio-modele-ecrans .studio-liste + .studio-sous-titre { margin-top: var(--atelier-space-2); }
+.studio-lien-ligne.est-actif { background: var(--atelier-surface-active); }
+/* Sur surface-active, ink-secondary n'atteint pas 4,5:1 (3,97 en clair, 4,41 en sombre) : ink-tertiary, testé sur ce fond. */
+.studio-lien-ligne.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
+/* Diagrammes et tableaux larges (matrice des droits, transitions) : ils défilent dans leur carte, pas la page. */
+.studio-vues > wf-card, .studio-droits-entite { display: block; min-width: 0; }
+.studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions] { position: relative; display: block; max-width: 100%; overflow-x: auto; }
+
+/* ---- Modèle en liste et fiche (docs/conception-studio-echelle.md, décisions 2 à 4) ------------------------
+   Colonne d'objet groupée par module (composant « Liste groupée ») qui défile dans son cadre, fiche dans un détail
+   collant : sur grand écran, la page ne dépasse pas la hauteur de la fenêtre, quelle que soit la taille du modèle. */
+.studio-colonne-objets .studio-revue-entete { gap: var(--atelier-space-2); padding-bottom: var(--atelier-space-3); }
+.studio-colonne-objets .studio-revue-entete p { margin: 0; }
+.studio-colonne-objets .studio-revue-corps { gap: 0; padding: var(--atelier-space-2) var(--atelier-space-3) var(--atelier-space-4); }
+.studio-filtre { margin: 0; }
+.studio-filtre .wf-label, .studio-recherche .wf-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.studio-filtre .wf-field, .studio-recherche .wf-field { margin: 0; }
+wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
+.studio-groupe > .wf-accordion { border: 0; box-shadow: none; background: transparent; border-radius: var(--atelier-radius-md); }
+.studio-groupe > .wf-accordion > summary { padding: var(--atelier-space-2) var(--atelier-space-3); font: var(--atelier-label); color: var(--atelier-ink); border-radius: var(--atelier-radius-md); }
+.studio-groupe > .wf-accordion > summary:hover { background: var(--atelier-surface-muted); }
+.studio-groupe .wf-accordion-sub { color: var(--atelier-ink-secondary); }
+.studio-groupe .wf-accordion-body { padding: 0 0 var(--atelier-space-2); }
+.studio-liste.studio-liste-objets { border: 0; border-radius: 0; background: transparent; overflow: visible; gap: 1px; }
+.studio-liste.studio-liste-objets > * + * { border-top: 0; }
+.studio-liste-objets .studio-sous-titre { padding: 10px var(--atelier-space-3) 4px; }
+.studio-ligne-objet { display: flex; flex-direction: column; gap: 1px; padding: 7px var(--atelier-space-3) 7px var(--atelier-space-5); border-radius: var(--atelier-radius-md); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-ligne-objet:hover { background: var(--atelier-surface-muted); }
+.studio-ligne-objet strong { font-weight: 500; overflow-wrap: anywhere; }
+.studio-ligne-objet.est-actif { background: var(--atelier-surface-active); }
+.studio-ligne-objet.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-ligne-objet[hidden], .studio-sous-titre[hidden], wf-accordion.studio-groupe[hidden], .studio-recherche-resultats[hidden] { display: none !important; }
+.studio-fiche-modele h3 { margin: var(--atelier-space-5) 0 var(--atelier-space-2); font: var(--atelier-label); }
+.studio-fiche-modele .studio-fiche > * + * { margin-top: var(--atelier-space-3); }
+.studio-fiche-modele wf-table, .studio-fiche-modele wf-flow { position: relative; display: block; max-width: 100%; overflow-x: auto; }
+.studio-liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-liens > li { line-height: 1.6; }
+.studio-liens > li > .studio-proposer { margin-left: var(--atelier-space-2); vertical-align: middle; }
+.studio-liens .studio-phrase { margin: 2px 0 0; }
+.studio-utilise { margin-top: var(--atelier-space-5); padding-top: var(--atelier-space-3); border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-utilise h3 { margin-top: 0; }
+.studio-utilise h4 { margin: var(--atelier-space-3) 0 var(--atelier-space-1); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-utilise ul { margin: 0; padding-left: var(--atelier-space-4); display: flex; flex-direction: column; gap: 3px; }
+.studio-definitions { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--atelier-space-4); margin: 0; }
+.studio-definitions dt { color: var(--atelier-ink-secondary); }
+.studio-definitions dd { margin: 0; }
+.studio-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--atelier-space-2) var(--atelier-space-4); margin-bottom: var(--atelier-space-2); }
+.studio-filtres wf-select { margin: 0; min-width: 200px; }
+@media (min-width: 901px) {
+  .studio-modele-liste { flex-wrap: nowrap; align-items: flex-start; }
+  .studio-modele-liste > .studio-revue-lignes { flex: 0 0 var(--atelier-size-column); position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); box-sizing: border-box; }
+  .studio-modele-liste > .studio-revue-lignes > .studio-revue-corps { min-height: 0; overflow-y: auto; }
+  .studio-modele-liste > .studio-revue-detail { position: sticky; top: var(--atelier-size-header); height: calc(100vh - var(--atelier-size-header)); overflow-y: auto; }
+}
+@media (max-width: 900px) {
+  .studio-modele-liste > .studio-revue-lignes { flex: 1 1 100%; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--atelier-hairline); }
+  .studio-modele-liste > .studio-revue-lignes > .studio-revue-corps { min-height: 0; overflow-y: auto; }
+}
+
+/* ---- Recherche dans la barre du haut (composant « Recherche ») ------------------------------------------ */
+.studio-recherche { flex: 0 1 300px; min-width: 180px; }
+.studio-recherche wf-input { margin: 0; }
+.studio-recherche .wf-control { min-height: 30px; }
+.studio-recherche-resultats { position: fixed; z-index: 9; box-sizing: border-box; max-height: min(70vh, 560px); overflow-y: auto; padding: var(--atelier-space-2) 0; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); box-shadow: var(--atelier-shadow-window); }
+.studio-recherche-resultats > p { margin: 0; padding: var(--atelier-space-1) var(--atelier-space-4) var(--atelier-space-2); }
+.studio-recherche-groupe h2 { margin: var(--atelier-space-2) 0 2px; padding: 0 var(--atelier-space-4); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-recherche-groupe ul { list-style: none; margin: 0; padding: 0 var(--atelier-space-2); }
+.studio-recherche-groupe a, .studio-recherche-sans-vue { display: flex; flex-direction: column; gap: 1px; padding: 6px var(--atelier-space-2); border-radius: var(--atelier-radius-md); color: var(--atelier-ink) !important; text-decoration: none; }
+.studio-recherche-groupe a:hover, .studio-recherche-groupe a:focus-visible { background: var(--atelier-surface-muted); }
+.studio-recherche-groupe a.est-premier { background: var(--atelier-surface-active); }
+.studio-recherche-groupe a.est-premier .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-recherche-groupe strong { font-weight: 500; }
+.studio-recherche-sans-vue { color: var(--atelier-ink-secondary) !important; }
+.studio-lien-bouton { border: 0; padding: 6px var(--atelier-space-2); background: none; color: var(--atelier-accent-ink, var(--atelier-accent)); font: var(--atelier-caption); text-align: left; cursor: pointer; border-radius: var(--atelier-radius-md); text-decoration: underline; }
+.studio-lien-bouton:hover, .studio-lien-bouton:focus-visible { background: var(--atelier-surface-muted); }
+.studio-recherche-sortes { margin: 0; padding: 0 var(--atelier-space-2); }
+@media (max-width: 720px) {
+  .studio-recherche { flex: 1 1 100%; order: 5; }
+}
+
+/* ---- Brouillon ----------------------------------------------------------------------------------------- */
+.studio-confirmation { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: var(--atelier-space-3) 0 var(--atelier-space-4); padding: var(--atelier-space-3) 14px; border-radius: 10px; background: var(--atelier-changed-soft); color: var(--atelier-changed-ink); }
+.studio-confirmation > span { flex: 1 1 260px; }
+.studio-etapes wf-timeline { margin: 0; }
+.studio-resumes-etape { margin: var(--atelier-space-1) 0; }
+.studio-resumes-etape > div::before { content: '• '; }
+.studio-resumes-etape > div + div { margin-top: 2px; }
+
+/* ---- Droits : matrice des rôles applicatifs, un module déplié à la fois (décision 8) ----------------------- */
+.studio-matrice { display: flex; flex-direction: column; border-top: 1px solid var(--atelier-hairline); margin-top: var(--atelier-space-3); }
+.studio-matrice-module { border-bottom: 1px solid var(--atelier-hairline); }
+.studio-matrice-bascule { display: flex; align-items: baseline; gap: var(--atelier-space-2); width: 100%; min-height: var(--atelier-size-control); padding: var(--atelier-space-2) var(--atelier-space-1); border: 0; background: none; color: var(--atelier-ink); font: inherit; text-align: left; cursor: pointer; border-radius: var(--atelier-radius-md); }
+.studio-matrice-bascule:hover { background: var(--atelier-surface-muted); }
+.studio-matrice-bascule strong { font-weight: 500; }
+.studio-matrice-chevron::before { content: '▸'; display: inline-block; width: 1em; color: var(--atelier-ink-tertiary); }
+.studio-matrice-bascule[aria-expanded="true"] .studio-matrice-chevron::before { content: '▾'; }
+.studio-matrice-corps { padding: 0 0 var(--atelier-space-3); }
+.studio-matrice-corps .wf-table th:first-child, .studio-matrice-corps .wf-table td:first-child { position: sticky; left: 0; background: var(--atelier-surface-detail); z-index: 1; min-width: 160px; }
+.studio-matrice-corps .wf-table th, .studio-matrice-corps .wf-table td { vertical-align: top; }
+.studio-colonne-role + .studio-colonne-role { margin-top: var(--atelier-space-3); }
+/* Téléphone : la première colonne collée est bornée (un tiers de l'écran, mots coupés), les colonnes des rôles
+   gardent une largeur lisible ; la table défile en largeur dans son cadre (relecture de l'étape 5). */
+@media (max-width: 600px) {
+  .studio-matrice-corps .wf-table th:first-child, .studio-matrice-corps .wf-table td:first-child { min-width: 0; width: 34vw; max-width: 34vw; overflow-wrap: anywhere; hyphens: auto; }
+  .studio-matrice-corps .wf-table th:not(:first-child), .studio-matrice-corps .wf-table td:not(:first-child) { min-width: 128px; }
+}
+
+/* ---- Structures : composant « Arbre » (colonne d'objet en retrait selon la profondeur) ------------------- */
+.studio-ligne-objet[data-profondeur] { padding-left: calc(var(--atelier-space-5) + var(--profondeur, 0) * 14px); position: relative; }
+.studio-ligne-objet[data-profondeur]:not([data-profondeur="0"])::before { content: ''; position: absolute; left: calc(var(--atelier-space-5) + var(--profondeur, 0) * 14px - 9px); top: 6px; bottom: 6px; border-left: 1px solid var(--atelier-hairline); }
+
+/* ---- « Voir en tant que » : la personne, sa structure, la portée de chacun de ses rôles --------------------- */
+.studio-personne { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-md); padding: var(--atelier-space-3) var(--atelier-space-4); margin: 0 0 22px; background: var(--atelier-surface-muted); }
+.studio-personne > p { margin: 0 0 var(--atelier-space-2); }
+.studio-personne-roles { list-style: none; margin: 0; padding: 0; }
+.studio-personne-roles > li + li { margin-top: var(--atelier-space-2); }
+.studio-personne-roles .studio-liens { margin: 2px 0 0; }
+.studio-personne [data-ecarte] > a { text-decoration: line-through; }
+.studio-cherche-persona { margin: 0; min-width: 220px; }
+
+/* ---- Chemin du cloisonnement d'une entité ------------------------------------------------------------------ */
+.studio-chemin { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--atelier-space-1) var(--atelier-space-2); list-style: none; margin: 0 0 var(--atelier-space-3); padding: 0; }
+.studio-chemin > li + li::before { content: '›'; margin-right: var(--atelier-space-2); color: var(--atelier-ink-tertiary); }
+
+/* ---- Fiche d'un document (docs/conception-documents.md, étape 7) : inventaire, correspondance, aperçu ------- */
+.studio-document-trois { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.1fr); gap: var(--atelier-space-4); align-items: start; }
+.studio-document-colonne { min-width: 0; padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); background: var(--atelier-bg); }
+.studio-fiche-modele .studio-document-colonne h3 { margin-top: 0; }
+.studio-inventaire, .studio-correspondance { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.studio-inventaire code { font: var(--atelier-caption); font-family: var(--atelier-mono); color: var(--atelier-ink); overflow-wrap: anywhere; }
+.studio-correspondance > li { line-height: 1.5; overflow-wrap: anywhere; }
+.studio-vu-par-document { flex-direction: column; align-items: stretch; margin-bottom: var(--atelier-space-3); }
+.studio-vu-par-document wf-select { min-width: 0; width: 100%; }
+.studio-valeurs-document { margin: var(--atelier-space-3) 0; font: var(--atelier-caption); }
+.studio-valeurs-document dt { font-family: var(--atelier-mono); }
+.studio-valeurs-document dd { overflow-wrap: anywhere; }
+.studio-approbation { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--atelier-space-2); margin-top: var(--atelier-space-3); }
+.studio-approbation wf-input { flex: 1 1 180px; margin: 0; }
+.studio-depot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); margin: var(--atelier-space-3) 0; }
+.studio-depot-libelle { font: var(--atelier-body-strong); flex: 1 0 100%; }
+.studio-depot input[type="file"] { font: var(--atelier-body); color: var(--atelier-ink); max-width: 100%; }
+@media (max-width: 1280px) {
+  .studio-document-trois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .studio-document-trois > [data-colonne-apercu] { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .studio-document-trois { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Écran étroit (téléphone) : le menu reste un rail d'icônes à gauche, replié par défaut ---------------- */
+@media (max-width: 900px) {
+  .studio-deux-colonnes { grid-template-columns: minmax(0, 1fr); }
+  .studio-revue-detail { padding: 20px var(--atelier-space-4) var(--atelier-space-6); }
+}
+@media (max-width: 720px) {
+  .studio-app .wf-layout.is-full-header { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "side main" "side foot"; }
+  .studio-app .wf-layout-header { position: static; }
+  .studio-app .wf-layout-sidebar { top: 0; height: 100vh; width: var(--atelier-size-sidebar-collapsed); border-right: 1px solid var(--atelier-hairline); border-bottom: 0; }
+  .studio-app .wf-layout-sidebar .wf-sidebar-items { flex-direction: column; flex-wrap: nowrap; }
+  .studio-app .wf-layout-sidebar .wf-sidebar-group { display: block; }
+  .studio-app .wf-layout-sidebar .wf-sidebar-toggle { display: flex; }
+  .studio-app .wf-layout-sidebar .wf-sidebar.is-collapsed .wf-sidebar-items .wf-sidebar-label { display: none; }
+  /* Déplié sur un téléphone : le menu passe par-dessus le contenu au lieu de l'écraser. */
+  .studio-app .wf-layout-sidebar:not(:has(.wf-sidebar.is-collapsed)) { position: fixed; left: 0; top: 0; bottom: 0; z-index: 8; width: var(--atelier-size-sidebar); box-shadow: var(--atelier-shadow-window); }
+  .studio-page { padding: 20px var(--atelier-space-4) var(--atelier-space-6); }
+  /* En-tête de carte (objets gérés, cycles, droits) : « Proposer un changement » passe sous le titre. */
+  .studio-app .wf-card-head { flex-wrap: wrap; }
+  .studio-app .wf-card-head > :first-child { flex: 1 1 100%; min-width: 0; }
+  .studio-app .wf-card-sub { overflow-wrap: anywhere; }
+  .studio-revue-entete, .studio-pied { padding-left: var(--atelier-space-4); padding-right: var(--atelier-space-4); }
+  .studio-barre { padding: var(--atelier-space-2) var(--atelier-space-3); }
+  .studio-hypothese .studio-actions, .studio-motif, .studio-retrait { padding-left: 0; }
+  .studio-vu-par wf-select { min-width: 0; width: 100%; }
+  .studio-fenetre { padding: 14px; border-radius: 10px; }
+}
+
+/* ---- Édition directe, étape 8 (chantier 13) : écrans, règles, fonctionnalités, besoin ---------------------------- */
+/* Composants d'un écran, en arbre sous le rendu figé : chacun son menu d'actions, son panneau ouvert sous lui. */
+.studio-arbre-composants { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.studio-composant { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-1) 0 var(--atelier-space-1) min(calc(var(--profondeur, 0) * 16px), 40%); border-bottom: 1px solid var(--atelier-hairline-soft); min-width: 0; }
+.studio-composant-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); min-width: 0; }
+.studio-composant-nom { min-width: 0; overflow-wrap: anywhere; }
+.studio-marque-composant { display: inline-block; margin-left: var(--atelier-space-1); padding: 0 6px; border-radius: var(--atelier-radius-md); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
+.studio-panneau-composant, .studio-panneau-exigence, .studio-regle-imbriquee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline-soft); border-radius: var(--atelier-radius-md); min-width: 0; }
+.studio-panneau-composant .studio-actions, .studio-panneau-exigence .studio-actions { margin: 0; }
+.studio-menu-geste[data-sens="monter"] wf-icon { transform: rotate(180deg); }
+.studio-creer-regle { margin: 0; }
+/* Phrase guidée « le champ est (ou n'est pas) une valeur » : trois champs côte à côte, l'un sous l'autre au téléphone. */
+.studio-phrase-guidee { display: flex; flex-wrap: wrap; gap: var(--atelier-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.studio-phrase-guidee > * { flex: 1 1 160px; min-width: 0; }
+.studio-phrase-guidee > legend { flex-basis: 100%; }
+/* Matrice transverse : « Proposer un changement » pour chaque rôle applicatif. */
+.studio-proposer-roles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2); margin: var(--atelier-space-2) 0; }
+.studio-proposer-roles .studio-proposer { white-space: normal; }
+/* Besoin : menu d'une exigence en fin de ligne, liens et résultats de la recherche à lier. */
+.studio-exigence-tete > .studio-menu-actions { margin-left: auto; flex: none; }
+.studio-liens-exigence { display: flex; flex-direction: column; gap: var(--atelier-space-1); margin: 0; padding: 0; list-style: none; }
+.studio-liens-exigence > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); min-width: 0; overflow-wrap: anywhere; }
+/* Panneau d'historique de l'aperçu « Ce que verra l'utilisateur » (docs/conception-documents.md, étape 9). */
+.studio-historique-apercu { margin: var(--atelier-space-3) 0; }
+.studio-historique-apercu > summary { cursor: pointer; font: var(--atelier-body-strong); }
+.studio-historique-apercu > [data-historique-corps] { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: var(--atelier-space-2) 0 0 var(--atelier-space-4); }
+.studio-historique-liste { margin: 0; padding-left: var(--atelier-space-5); }
+.studio-historique-liste > li + li { margin-top: var(--atelier-space-1); }
+
+/* Reprises de données (docs/conception-reprise.md, étape 5 ; maquette UX-R2) */
+.studio-compte-rendu-reprise .studio-tuiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.studio-inventaire-reprise { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--atelier-space-3); }
+.studio-colonne-inventaire { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-sm, 6px); padding: var(--atelier-space-2) var(--atelier-space-3); }
+.studio-colonne-inventaire p { margin: var(--atelier-space-1) 0; overflow-wrap: anywhere; }
+.studio-lignes-compte-rendu { list-style: none; padding: 0; }
+.studio-lignes-compte-rendu > li { padding: var(--atelier-space-2) 0; border-bottom: 1px solid var(--atelier-hairline); }
+.studio-lignes-compte-rendu ul { margin: var(--atelier-space-1) 0 0; }

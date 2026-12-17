@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "lecteur": {
+      "label": "Lecteur RH",
+      "features": ["consulter-agents", "structures"],
+      "entities": { "Agent": { "access": "read", "attributes": { "email": "none" } }, "Structure": "read" }
+    },
+    "administrateur": {
+      "label": "Administrateur RH",
+      "features": ["consulter-agents", "structures", "agent-carriere"],
+      "entities": { "Agent": "write", "Structure": "write" }
+    }
+  }
+}

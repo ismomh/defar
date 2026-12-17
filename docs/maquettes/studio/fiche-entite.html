@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr" data-wf-theme="sketch">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fiche d'entité Réservation — studio defar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.css">
+  <script src="https://cdn.jsdelivr.net/gh/ismomh/wf@0.7.1/lib/wf.js" defer></script>
+</head>
+<body>
+<!-- Maquette du studio defar (docs/studio.md). Gabarit commun : app-studio. -->
+<wf-define name="app-studio" params="active=Tableau de bord, brouillon=Aucun, erreurs=0, crumbs=Tableau de bord" description="Gabarit du studio : barre du haut (brouillon, erreurs, Essayer, Demander une revue) et menu du projet">
+  <template>
+    <wf-layout full-header height="680">
+      <wf-nav slot="header" brand="defar · gestion-salles" icon="folder" user="Awa Diop">
+        <wf-badge variant="info">Brouillon : {{brouillon}}</wf-badge>
+        <wf-button ghost icon="warning" href="anomalies.html">{{erreurs}} erreur(s)</wf-button>
+        <wf-button icon="play">Essayer</wf-button>
+        <wf-button primary icon="share">Demander une revue</wf-button>
+      </wf-nav>
+      <wf-sidebar slot="sidebar" active="{{active}}"
+        items="# Projet|[home]Tableau de bord@index.html|[warning]Anomalies@anomalies.html|# Module reservations|[file]Domaine@fiche-entite.html|[folder]Fonctionnalités|[image]Écrans|[check]Règles|[flow]Workflows@workflow.html|[users]Rôles|[bell]Événements|# Historique|[clock]Brouillons et versions">
+      </wf-sidebar>
+      <wf-breadcrumb items="{{crumbs}}"></wf-breadcrumb>
+      <wf-slot></wf-slot>
+    </wf-layout>
+  </template>
+</wf-define>
+
+<app-studio active="Domaine" brouillon="motif-de-rejet" erreurs="0" crumbs="Tableau de bord@index.html|Domaine|Réservation">
+  <wf-alert variant="info" title="Aperçu de la proposition">Les éléments marqués « proposé » ne sont pas encore appliqués. <wf-button ghost href="proposition.html">Retour à la proposition</wf-button></wf-alert>
+  <wf-heading title="Réservation" subtitle="Entité du module reservations · affichée par « objet » · exportée en lecture">
+    <wf-dropdown label="Actions" items="[edit]Renommer…|[plus]Ajouter un attribut|[plus]Ajouter une relation|-|![trash]Supprimer l'entité"></wf-dropdown>
+  </wf-heading>
+  <wf-columns cols="12">
+    <wf-col span="8">
+      <wf-tabs>
+        <wf-tab label="Attributs" active>
+          <wf-table columns="Attribut|Type|Options|">
+            objet | Texte | obligatoire, 200 caractères au plus |
+            début · fin | Date et heure | obligatoire, pas dans le passé (début) |
+            participants | Nombre entier | minimum 1 |
+            statut | Liste « StatutReservation » | lecture seule, par défaut BROUILLON |
+            commentaire | Texte (plusieurs lignes) | 1000 caractères au plus |
+            <wf-marker n="1">motif de rejet</wf-marker> | Liste de référence « Motif de rejet » | <wf-badge variant="info">Proposé</wf-badge> | <wf-button ghost icon="check">Accepter</wf-button>
+            durée | Nombre décimal | calculé : heures entre début et fin |
+          </wf-table>
+        </wf-tab>
+        <wf-tab label="Relations">
+          <wf-table columns="Relation|Vers|Cardinalité">
+            salle | Salle | plusieurs vers une, obligatoire
+            demandeur | Agent (rh-socle) | plusieurs vers une
+          </wf-table>
+        </wf-tab>
+        <wf-tab label="Contraintes et validations">
+          <wf-list icon="check">
+            La fin est après le début | Contrainte du domaine
+            Un commentaire est obligatoire en cas de rejet | Contrainte du domaine
+            Pas de double réservation | Règle de validation · appliquée d'office | <wf-badge variant="warning">À développer</wf-badge>
+          </wf-list>
+        </wf-tab>
+      </wf-tabs>
+      <wf-specs>
+        Attribut proposé | Surligné et badgé tant que la proposition n'est pas tranchée ; « Accepter » ici équivaut à cocher la ligne dans la liste des changements.
+      </wf-specs>
+    </wf-col>
+    <wf-col span="4">
+      <wf-card title="Relations" subtitle="Lecture seule ; la saisie se fait sur les fiches">
+        <wf-flow height="200">
+          Réservation > Salle : salle
+          Réservation > Agent (rh-socle) : demandeur
+          Réservation > Motif de rejet : motif de rejet (proposé)
+          Salle > Type de salle : type
+        </wf-flow>
+      </wf-card>
+      <wf-note author="Question ouverte">La fiche montre ensemble les contraintes du domaine et les règles de validation de rules.json qui visent l'entité : faut-il aussi y montrer les règles de calcul et de filtre ?</wf-note>
+    </wf-col>
+  </wf-columns>
+</app-studio>
+
+<wf-toolbar></wf-toolbar>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "specimen-detail",
+  "title": "Spécimen de signature",
+  "template": "form",
+  "entity": "Specimen",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Spécimens de signature",
+          "Spécimen"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Spécimen de signature"
+      }
+    },
+    {
+      "field": {
+        "bind": "titulaire"
+      }
+    },
+    {
+      "field": {
+        "bind": "image"
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "dateDepot"
+            }
+          },
+          {
+            "field": {
+              "bind": "deposant"
+            }
+          },
+          {
+            "field": {
+              "bind": "actif"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "field": {
+        "bind": "observations",
+        "rows": 2
+      }
+    },
+    {
+      "note": {
+        "label": "Confidentialité",
+        "content": "Le spécimen n'est lisible que par son titulaire et par le registre. L'image n'est pas une preuve de signature."
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

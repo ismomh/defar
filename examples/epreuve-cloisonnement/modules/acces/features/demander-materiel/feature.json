@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander-materiel",
+  "label": "Demander du matériel",
+  "description": "Formulaire offert sur chaque site : un agent demande du matériel ; le gestionnaire des moyens de son site, et lui seul, l'accorde ou la refuse ; les responsables suivent les demandes de leur structure et de celles qui en dépendent.",
+  "menu": [
+    { "id": "demandes-materiel", "label": "Demandes de matériel", "icon": "file", "category": "Moyens", "screen": "materiel-list" }
+  ]
+}

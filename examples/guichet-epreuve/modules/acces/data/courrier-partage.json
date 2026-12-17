@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "BoiteCourrierPartagee",
+  "kind": "sample",
+  "description": "Demandes fictives du jeu d'essai (courrier-partage).",
+  "rows": [
+    {
+      "_ref": "courrier-partage-agent-nord-1-validee",
+      "demandeur": "AG-NORD-1",
+      "adresseBoite": "courrier.site-nord@exemple.test",
+      "droitDemande": "LECTURE",
+      "motif": "Suivi du courrier du Site Nord pendant l'absence du titulaire.",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-14"
+    },
+    {
+      "_ref": "courrier-partage-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "adresseBoite": "accueil.site-sud@exemple.test",
+      "droitDemande": "ENVOI_AU_NOM",
+      "dateFin": "2027-06-30",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-01",
+      "agentTraitant": "AS-1",
+      "observations": "Accès ouvert ; la boîte apparaît dans la messagerie de l'agent.",
+      "dateTraitement": "2026-12-07"
+    },
+    {
+      "_ref": "courrier-partage-agent-est-1-rejetee",
+      "demandeur": "AG-EST-1",
+      "adresseBoite": "direction.site-est@exemple.test",
+      "droitDemande": "LECTURE",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-04",
+      "agentTraitant": "CH-SECU-EST",
+      "dateTraitement": "2026-12-11",
+      "motifRefus": "La boîte demandée n'existe pas ; vérifier l'adresse auprès du chef du Site Est."
+    },
+    {
+      "_ref": "courrier-partage-agent-sud-1-brouillon",
+      "demandeur": "AG-SUD-1",
+      "adresseBoite": "courrier.direction2@exemple.test",
+      "droitDemande": "LECTURE",
+      "statut": "BROUILLON"
+    }
+  ]
+}

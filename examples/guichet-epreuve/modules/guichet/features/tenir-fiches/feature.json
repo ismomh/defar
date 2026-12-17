@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "tenir-fiches",
+  "label": "Tenir les fiches agents",
+  "description": "Créer et mettre à jour la fiche de chaque agent : fonction, poste, date d'embauche, prise de service et site d'affectation.",
+  "menu": [
+    {
+      "id": "fiches-agents",
+      "label": "Fiches agents",
+      "icon": "users",
+      "category": "Administration",
+      "screen": "fiche-agent-list"
+    }
+  ]
+}

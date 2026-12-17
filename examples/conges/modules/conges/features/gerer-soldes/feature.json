@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "gerer-soldes",
+  "label": "Gérer les soldes",
+  "description": "Tenir les droits à congé annuel de chaque agent par année et la liste des jours fériés.",
+  "menu": [
+    {
+      "id": "soldes",
+      "label": "Soldes de congé",
+      "icon": "users",
+      "category": "Administration",
+      "screen": "solde-list"
+    },
+    {
+      "id": "jours-feries",
+      "label": "Jours fériés",
+      "icon": "calendar",
+      "category": "Administration",
+      "screen": "jour-ferie-list"
+    }
+  ]
+}

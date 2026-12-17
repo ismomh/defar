@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "TypeSalle",
+  "kind": "seed",
+  "rows": [
+    { "code": "REUNION", "libelle": "Salle de réunion" },
+    { "code": "FORMATION", "libelle": "Salle de formation" },
+    { "code": "CONFERENCE", "libelle": "Salle de conférence" }
+  ]
+}

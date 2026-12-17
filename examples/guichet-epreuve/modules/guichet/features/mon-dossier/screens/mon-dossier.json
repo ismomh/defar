@@ -1,0 +1,65 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "mon-dossier",
+  "title": "Mon dossier",
+  "template": "list",
+  "entity": "FicheAgent",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Guichet",
+          "Mon dossier"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Mon dossier",
+        "subtitle": "Les données que le Service du personnel tient sur vous"
+      }
+    },
+    {
+      "card": {
+        "title": "Ma fiche",
+        "content": [
+          {
+            "table": {
+              "bind": [
+                "fonction",
+                "poste",
+                "dateEmbauche",
+                "datePriseService",
+                "site"
+              ],
+              "filter": "maFiche",
+              "empty": "Aucune fiche : adressez-vous au Service du personnel"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Mon spécimen de signature",
+        "content": [
+          {
+            "table": {
+              "entity": "Specimen",
+              "bind": [
+                "dateDepot",
+                "actif",
+                "deposant.nomComplet"
+              ],
+              "filter": "mesSpecimens",
+              "sort": [
+                "-dateDepot"
+              ],
+              "empty": "Aucun spécimen déposé"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui saisit et suit ses propres demandes de la famille Personnel.",
+      "features": [
+        "declaration-honneur",
+        "situation-famille",
+        "titres-transport",
+        "designation-beneficiaires",
+        "parcours-professionnel"
+      ],
+      "entities": {
+        "DeclarationHonneur": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDeclarationHonneur"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "SituationFamille": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesSituationFamille"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "DemandeTitresTransport": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDemandeTitresTransport"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "DesignationBeneficiaires": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesDesignationBeneficiaires"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "ParcoursProfessionnel": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesParcoursProfessionnel"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Chef du demandeur : valide ou refuse en premier niveau les demandes qui attendent sa décision.",
+      "features": [
+        "declaration-honneur",
+        "situation-famille",
+        "titres-transport",
+        "designation-beneficiaires",
+        "parcours-professionnel"
+      ],
+      "entities": {
+        "DeclarationHonneur": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDeclarationHonneur"
+          }
+        },
+        "SituationFamille": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderSituationFamille"
+          }
+        },
+        "DemandeTitresTransport": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandeTitresTransport"
+          }
+        },
+        "DesignationBeneficiaires": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDesignationBeneficiaires"
+          }
+        },
+        "ParcoursProfessionnel": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderParcoursProfessionnel"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Agent traitant du Service du personnel",
+      "description": "Gestionnaire du Service du personnel ou d'une antenne personnel : prend en charge, traite ou rejette les demandes validées. Il voit toutes les demandes transmises, quel que soit le site (pas de cloisonnement par structure avant le chantier 4).",
+      "features": [
+        "declaration-honneur",
+        "situation-famille",
+        "titres-transport",
+        "designation-beneficiaires",
+        "parcours-professionnel"
+      ],
+      "entities": {
+        "DeclarationHonneur": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDeclarationHonneur"
+          }
+        },
+        "SituationFamille": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesSituationFamille"
+          }
+        },
+        "DemandeTitresTransport": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDemandeTitresTransport"
+          }
+        },
+        "DesignationBeneficiaires": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDesignationBeneficiaires"
+          }
+        },
+        "ParcoursProfessionnel": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesParcoursProfessionnel"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Suit toutes les demandes de la famille Personnel, en lecture.",
+      "features": [
+        "declaration-honneur",
+        "situation-famille",
+        "titres-transport",
+        "designation-beneficiaires",
+        "parcours-professionnel"
+      ],
+      "entities": {
+        "DeclarationHonneur": "read",
+        "SituationFamille": "read",
+        "DemandeTitresTransport": "read",
+        "DesignationBeneficiaires": "read",
+        "ParcoursProfessionnel": "read"
+      }
+    }
+  }
+}

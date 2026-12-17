@@ -1,0 +1,155 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "declaration-honneur-list",
+  "title": "Déclaration sur l'honneur",
+  "template": "list",
+  "entity": "DeclarationHonneur",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Personnel",
+          "Déclaration sur l'honneur"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Déclarations sur l'honneur",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "declaration-honneur-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle déclaration"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "objetDeclaration",
+                      "faitLe",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesDeclarationHonneur",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-honneur-detail",
+                    "paged": true,
+                    "empty": "Aucune déclaration"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderDeclarationHonneur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "declaration-honneur-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesDeclarationHonneur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-honneur-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "declaration-honneur-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

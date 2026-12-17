@@ -1,0 +1,46 @@
+{
+  "$schema": "https://fabrique.local/schemas/signoffs/v1.json",
+  "documents": {
+    "materiel:bon-de-sortie": {
+      "scenario": "materiel:bon-produit-a-la-validation",
+      "record": "sortie",
+      "persona": "awa",
+      "template": "9c28d779b6eeea45bc766776cb8596fdc20e6b1268ff09a4218eb0978ce9653f",
+      "element": "679879c01988458cf1a04ba6bfafda64a7e0db31846373ed1d85b53ab0f89c48",
+      "font": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab",
+      "values": {
+        "reference": "DS-2027-0012",
+        "demandeur": "Awa Diop",
+        "service": "Service des études",
+        "equipement": "Échelle télescopique",
+        "quantite": "3",
+        "urgent": false,
+        "priorite": "Normale",
+        "date_sortie": "19/01/2027",
+        "motif": "Inventaire fictif",
+        "signature_demandeur": {
+          "image": "38cb9c797f4b08244fb9f22e6a17feb3da8501592898d424e125c9e23512f020",
+          "by": "A001"
+        },
+        "date_soumission": "11/01/2027 08:00",
+        "visa_chef": "Moussa Fall",
+        "visa_chef_date": "11/01/2027 08:00",
+        "visa_chef_signature": {
+          "image": "9da526739c1c3b970072a48103845653e88b79dc3fe6fed783364fbd6b5c9ed5",
+          "by": "A002"
+        },
+        "visa_magasin": "Fatou Ndiaye",
+        "issue_magasin": "Accord",
+        "visa_magasin_signature": {
+          "image": null,
+          "by": "A003"
+        },
+        "statut_document": "Document non définitif",
+        "code": null,
+        "cadre_reserve_magasin": null
+      },
+      "by": "Analyste fictif",
+      "at": "2026-12-15T10:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "listes-de-reference",
+      "label": "L'administrateur tient les unités de mesure et les catégories d'achat ; tous les consultent",
+      "covers": ["roles.administrateur", "screens.unite-list", "screens.categorie-list"],
+      "steps": [
+        { "as": "ibrahima", "create": "UniteMesure", "name": "litre", "with": { "code": "L", "libelle": "Litre" }, "expect": { "can": ["update", "delete"] } },
+        { "label": "Le code d'une unité est en majuscules", "as": "ibrahima", "create": "UniteMesure", "with": { "code": "litre", "libelle": "Litre" }, "expect": { "refused": "pattern" } },
+        { "label": "Il est unique", "as": "ibrahima", "create": "UniteMesure", "with": { "code": "U", "libelle": "Unité bis" }, "expect": { "refused": "unique" } },
+        { "label": "Son libellé est obligatoire", "as": "ibrahima", "create": "UniteMesure", "with": { "code": "CM" }, "expect": { "refused": "required" } },
+        { "label": "Un agent consulte la liste sans la modifier", "as": "awa", "list": "UniteMesure", "expect": { "count": 7, "contains": ["litre"] } },
+        { "as": "awa", "create": "UniteMesure", "with": { "code": "CM", "libelle": "Centimètre" }, "expect": { "refused": "forbidden" } },
+        { "as": "awa", "update": "litre", "with": { "libelle": "Litres" }, "expect": { "refused": "forbidden" } },
+        { "label": "Une unité utilisée par une ligne de demande ne se supprime pas", "as": "ibrahima", "delete": { "entity": "UniteMesure", "key": "U" }, "expect": { "refused": "in-use" } },
+        { "label": "Une unité inutilisée se supprime", "as": "ibrahima", "delete": "litre" },
+        { "label": "L'administrateur crée une catégorie avec son plafond et son référent", "as": "ibrahima", "create": "CategorieAchat", "name": "vehicules",
+          "with": { "code": "VEH", "libelle": "Véhicules", "plafond": 15000000, "referent": "A004" }, "expect": { "values": { "referent": "A004", "plafond": 15000000 } } },
+        { "label": "Un plafond n'est pas négatif", "as": "ibrahima", "create": "CategorieAchat", "with": { "code": "NEG", "libelle": "Plafond négatif", "plafond": -1 }, "expect": { "refused": "min" } },
+        { "label": "Une catégorie utilisée ne se supprime pas", "as": "ibrahima", "delete": { "entity": "CategorieAchat", "key": "INFO" }, "expect": { "refused": "in-use" } },
+        { "label": "Le plafond relevé vaut aussitôt pour les nouvelles demandes", "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stock annuel de fournitures", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Lot annuel", "quantite": 1, "unite": "LOT", "prixUnitaire": 3500000 }] }, "expect": { "refused": "plafondCategorie" } },
+        { "as": "ibrahima", "update": { "entity": "CategorieAchat", "key": "FOUR" }, "with": { "plafond": 4000000 } },
+        { "as": "awa", "create": "DemandeAchat",
+          "with": { "objet": "Stock annuel de fournitures", "categorie": "FOUR", "dateBesoin": "2027-02-01", "lignes": [{ "designation": "Lot annuel", "quantite": 1, "unite": "LOT", "prixUnitaire": 3500000 }] }, "expect": { "values": { "total": 3500000 } } },
+        { "label": "Recherche d'une catégorie", "as": "awa", "list": "CategorieAchat", "search": "mobilier", "expect": { "count": 1, "contains": [{ "entity": "CategorieAchat", "key": "MOB" }] } }
+      ]
+    }
+  ]
+}

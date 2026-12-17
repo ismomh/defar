@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "parcours-professionnel",
+  "label": "Parcours académique et professionnel",
+  "description": "Mise à jour du parcours académique et professionnel d'un agent (diplômes, expériences, formations, langues), validée par le chef puis enregistrée par le Service du personnel. La pièce justificative porte le dernier diplôme.",
+  "menu": [
+    {
+      "id": "parcours-professionnel",
+      "label": "Parcours académique et professionnel",
+      "icon": "folder",
+      "category": "Personnel",
+      "screen": "parcours-professionnel-list"
+    }
+  ]
+}

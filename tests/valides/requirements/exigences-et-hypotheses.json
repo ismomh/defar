@@ -1,0 +1,11 @@
+{
+  "statement": "Un agent réserve une salle ; une salle ne peut pas être réservée deux fois sur le même créneau.",
+  "requirements": [
+    { "id": "E1", "text": "Un agent réserve une salle.", "realizedBy": ["reservations:entities.Reservation", "reservations:features.reserver-salle"], "verifiedBy": ["reservations:reservation-nominale"] },
+    { "id": "E2", "text": "Une salle ne peut pas être réservée deux fois sur le même créneau.", "realizedBy": ["reservations:rules.pasDeChevauchement"], "verifiedBy": ["reservations:double-reservation-refusee"], "note": "Créneaux qui se touchent acceptés." }
+  ],
+  "assumptions": [
+    { "id": "H1", "text": "Deux créneaux qui se suivent ne se chevauchent pas.", "origin": "assistant", "status": "confirmed", "requirements": ["E2"], "verifiedBy": ["reservations:creneaux-qui-se-suivent"] },
+    { "id": "H2", "text": "Une réservation annulée libère le créneau.", "origin": "analyst", "status": "toConfirm" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "subscriptions": [
+    { "id": "creer-intervention", "event": "ReservationValidee", "reaction": { "create": { "entity": "Intervention", "set": { "objet": { "cat": ["Préparer : ", { "var": "objet" }] } } } } },
+    { "id": "synchroniser", "event": "rh-socle:AgentParti", "reaction": { "callApi": "synchroniser-agents" } },
+    { "id": "prevenir", "event": "ReservationValidee", "when": { "==": [{ "var": "salle" }, "Salle du Conseil"] }, "reaction": { "notify": { "to": { "var": "demandeur" }, "template": "salle-du-conseil" } } }
+  ]
+}

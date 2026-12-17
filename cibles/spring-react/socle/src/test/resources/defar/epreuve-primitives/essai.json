@@ -1,0 +1,1119 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, acheteuse",
+      "login": "A003",
+      "roles": [
+        "acheteur"
+      ]
+    }
+  },
+  "services": {
+    "fournitures:fournisseur": {
+      "passerCommande": {
+        "status": 201,
+        "body": {
+          "numero": "CMD-2027-0001",
+          "livraisonPrevue": "2027-01-12"
+        }
+      }
+    }
+  },
+  "data": [
+    {
+      "entity": "fournitures:DemandeFourniture",
+      "rows": [
+        {
+          "_ref": "ramettes",
+          "article": "Ramettes de papier A4",
+          "quantite": 20,
+          "dateBesoin": "2027-01-15",
+          "service": "Études",
+          "statut": "SOUMISE"
+        },
+        {
+          "_ref": "toner",
+          "article": "Cartouches de toner",
+          "quantite": 4,
+          "dateBesoin": "2027-01-08",
+          "service": "Logistique",
+          "statut": "COMMANDEE",
+          "numeroCommande": "CMD-2026-0412",
+          "livraisonPrevue": "2027-01-06"
+        },
+        {
+          "_ref": "classeurs",
+          "article": "Classeurs à levier",
+          "quantite": 30,
+          "dateBesoin": "2027-03-01",
+          "service": "Études",
+          "statut": "BROUILLON"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "fournitures:demande-nominale",
+      "label": "Awa saisit une demande de fournitures et la soumet à l'acheteur",
+      "covers": [
+        "fournitures:features.demander-fournitures",
+        "fournitures:roles.demandeur",
+        "fournitures:screens.demande-detail"
+      ],
+      "steps": [
+        {
+          "label": "Awa saisit sa demande : c'est un brouillon, qu'elle peut soumettre mais pas classer",
+          "as": "awa",
+          "create": "fournitures:DemandeFourniture",
+          "name": "stylos",
+          "with": {
+            "article": "Stylos bleus",
+            "quantite": 50,
+            "dateBesoin": "2027-01-20",
+            "service": "Études"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "numeroCommande": null
+            },
+            "can": [
+              "update",
+              "delete",
+              "soumettre"
+            ],
+            "cannot": [
+              "classer",
+              "commander"
+            ]
+          }
+        },
+        {
+          "label": "Awa soumet sa demande : rien ne part encore vers le fournisseur",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "stylos",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "emitted": [],
+            "called": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures"
+    },
+    {
+      "id": "fournitures:classement-brouillons-perimes",
+      "label": "Chaque nuit à 02:00, les brouillons dont la date de besoin est passée sont classés sans suite ; les nuits manquées comptent pour une",
+      "covers": [
+        "fournitures:rules.brouillonsPerimes",
+        "fournitures:subscriptions.classer-demande-perimee",
+        "fournitures:events.DemandePerimee",
+        "fournitures:subscriptions.rappeler-acheteur"
+      ],
+      "given": [
+        {
+          "entity": "fournitures:DemandeFourniture",
+          "rows": [
+            {
+              "_ref": "vieux",
+              "article": "Agrafes",
+              "quantite": 10,
+              "dateBesoin": "2027-01-03",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "prochain",
+              "article": "Surligneurs",
+              "quantite": 12,
+              "dateBesoin": "2027-01-10",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "soumise-ancienne",
+              "article": "Enveloppes",
+              "quantite": 100,
+              "dateBesoin": "2027-01-02",
+              "service": "Logistique",
+              "statut": "SOUMISE"
+            },
+            {
+              "_ref": "abandonne",
+              "article": "Trombones",
+              "quantite": 3,
+              "dateBesoin": "2027-01-02",
+              "service": "Études",
+              "statut": "BROUILLON"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Awa supprime un brouillon périmé dont elle n'a plus besoin : le classement de nuit ne le verra pas",
+          "as": "awa",
+          "delete": "abandonne",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "label": "Lundi 08:00 → 09:00 : le classement de la nuit est déjà passé, rien n'est classé avant la nuit suivante",
+          "wait": "PT1H",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vieux",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Mardi 09:00 : le classement de 02:00 a classé le brouillon d'hier, un seul événement (le brouillon supprimé n'est pas retenu)",
+          "wait": "P1D",
+          "expect": {
+            "emitted": [
+              "fournitures:DemandePerimee"
+            ],
+            "notified": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "vieux",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            },
+            "cannot": [
+              "soumettre",
+              "classer"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "prochain",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Six jours plus tard : une seule exécution pour les six nuits, le filtre est évalué le 11 ; le rappel du lundi part aussi",
+          "wait": "P6D",
+          "expect": {
+            "emitted": [
+              "fournitures:DemandePerimee",
+              "fournitures:RappelHebdomadaire"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "fournitures:rappel-hebdomadaire"
+              }
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "prochain",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            }
+          }
+        },
+        {
+          "label": "Une demande soumise n'est jamais classée, même périmée",
+          "as": "fatou",
+          "read": "soumise-ancienne",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures"
+    },
+    {
+      "id": "fournitures:classement-reserve-au-systeme",
+      "label": "Personne ne peut classer une demande à la main : la transition est réservée au classement de nuit",
+      "covers": [
+        "fournitures:roles.demandeur",
+        "fournitures:roles.acheteur"
+      ],
+      "steps": [
+        {
+          "label": "Le brouillon d'Awa ne propose pas « Classer sans suite »",
+          "as": "awa",
+          "read": "classeurs",
+          "expect": {
+            "can": [
+              "soumettre"
+            ],
+            "cannot": [
+              "classer"
+            ]
+          }
+        },
+        {
+          "label": "Awa ne peut pas classer son brouillon",
+          "as": "awa",
+          "transition": "classer",
+          "on": "classeurs",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "L'acheteuse non plus",
+          "as": "fatou",
+          "transition": "classer",
+          "on": "classeurs",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "classeurs",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures"
+    },
+    {
+      "id": "fournitures:primitives-limites",
+      "label": "Cas limites du classement : un brouillon pour aujourd'hui n'est pas périmé, minuit ne déclenche rien, le filtre est évalué à l'heure du passage, les nuits manquées sont fusionnées et pas rattrapées",
+      "holdout": true,
+      "at": "2027-01-04T23:30",
+      "covers": [
+        "fournitures:rules.brouillonsPerimes",
+        "fournitures:subscriptions.classer-demande-perimee"
+      ],
+      "given": [
+        {
+          "entity": "fournitures:DemandeFourniture",
+          "rows": [
+            {
+              "_ref": "pour-lundi",
+              "article": "Gommes",
+              "quantite": 5,
+              "dateBesoin": "2027-01-04",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "pour-mardi",
+              "article": "Crayons",
+              "quantite": 24,
+              "dateBesoin": "2027-01-05",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "pour-mercredi",
+              "article": "Règles",
+              "quantite": 6,
+              "dateBesoin": "2027-01-06",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "pour-vendredi",
+              "article": "Pochettes",
+              "quantite": 50,
+              "dateBesoin": "2027-01-08",
+              "service": "Études",
+              "statut": "BROUILLON"
+            },
+            {
+              "_ref": "soumise-ancienne",
+              "article": "Enveloppes",
+              "quantite": 100,
+              "dateBesoin": "2027-01-02",
+              "service": "Logistique",
+              "statut": "SOUMISE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "label": "Lundi 23:30 → mardi 00:30 : minuit est passé, mais l'échéance de 02:00 pas encore",
+          "wait": "PT1H",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-lundi",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Mardi 02:30 : le brouillon pour lundi est classé, celui pour mardi ne l'est pas (date de besoin strictement passée)",
+          "wait": "PT2H",
+          "expect": {
+            "emitted": [
+              "fournitures:DemandePerimee"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-lundi",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-mardi",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Jeudi 00:30 : l'échéance de mercredi 02:00 a été manquée ; le passage la traite et évalue le filtre jeudi, à l'heure du passage : les brouillons pour mardi et pour mercredi sont classés (évalué mercredi, celui pour mercredi ne l'aurait pas été)",
+          "wait": "P1DT22H",
+          "expect": {
+            "emitted": [
+              "fournitures:DemandePerimee",
+              "fournitures:DemandePerimee"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-mardi",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-mercredi",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-vendredi",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "label": "Lundi suivant 02:30 : cinq nuits (jeudi à lundi) fusionnées en une exécution, avant le rappel de 08:00",
+          "wait": "P4DT2H",
+          "expect": {
+            "emitted": [
+              "fournitures:DemandePerimee"
+            ],
+            "notified": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "pour-vendredi",
+          "expect": {
+            "values": {
+              "statut": "CLASSEE"
+            }
+          }
+        },
+        {
+          "label": "Awa saisit aussitôt un brouillon déjà périmé : il attendra la nuit prochaine",
+          "as": "awa",
+          "create": "fournitures:DemandeFourniture",
+          "name": "tardive",
+          "with": {
+            "article": "Agendas",
+            "quantite": 2,
+            "dateBesoin": "2027-01-08",
+            "service": "Études"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "emitted": []
+          }
+        },
+        {
+          "label": "Une minute plus tard : les nuits fusionnées ne sont pas rattrapées, rien n'est exécuté",
+          "wait": "PT1M",
+          "expect": {
+            "emitted": []
+          }
+        },
+        {
+          "as": "awa",
+          "read": "tardive",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "soumise-ancienne",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander-fournitures"
+    },
+    {
+      "id": "fournitures:commande-acceptee",
+      "label": "Fatou commande une demande soumise : le fournisseur l'accepte, son numéro et la livraison prévue sont rangés sur la demande",
+      "covers": [
+        "fournitures:features.commander-fournitures",
+        "fournitures:roles.acheteur",
+        "fournitures:subscriptions.passer-commande",
+        "fournitures:subscriptions.ranger-commande",
+        "fournitures:api.ranger-commande",
+        "fournitures:events.DemandeCommandee",
+        "fournitures:events.CommandeConfirmee"
+      ],
+      "steps": [
+        {
+          "as": "fatou",
+          "read": "ramettes",
+          "expect": {
+            "can": [
+              "commander"
+            ],
+            "cannot": [
+              "classer",
+              "rouvrir"
+            ]
+          }
+        },
+        {
+          "label": "La commande part vers le fournisseur avec l'article, la quantité, la date de besoin et le service",
+          "as": "fatou",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "COMMANDEE",
+              "numeroCommande": "CMD-2027-0001",
+              "livraisonPrevue": "2027-01-12"
+            },
+            "emitted": [
+              "fournitures:DemandeCommandee",
+              "fournitures:CommandeConfirmee"
+            ],
+            "called": [
+              {
+                "service": "fournitures:fournisseur",
+                "operation": "passerCommande",
+                "body": {
+                  "article": "Ramettes de papier A4",
+                  "quantite": 20,
+                  "livraisonSouhaitee": "2027-01-15",
+                  "service": "Études"
+                },
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "notified": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:commande-reprise",
+      "label": "Le fournisseur est indisponible, puis ne répond pas à temps ; la commande est reprise une minute, puis cinq minutes plus tard, et acceptée",
+      "covers": [
+        "fournitures:subscriptions.passer-commande",
+        "fournitures:subscriptions.ranger-commande"
+      ],
+      "services": {
+        "fournitures:fournisseur": {
+          "passerCommande": [
+            {
+              "status": 503
+            },
+            {
+              "timeout": true
+            },
+            {
+              "status": 201,
+              "body": {
+                "numero": "CMD-2027-0042",
+                "livraisonPrevue": "2027-01-14"
+              }
+            }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "label": "Fatou commande : le fournisseur répond 503, la commande attend sa reprise",
+          "as": "fatou",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "COMMANDEE",
+              "numeroCommande": null
+            },
+            "emitted": [
+              "fournitures:DemandeCommandee"
+            ],
+            "called": [
+              {
+                "service": "fournitures:fournisseur",
+                "operation": "passerCommande",
+                "body": {
+                  "article": "Ramettes de papier A4"
+                },
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Trente secondes plus tard : la reprise n'est pas encore due",
+          "wait": "PT30S",
+          "expect": {
+            "called": []
+          }
+        },
+        {
+          "label": "Une minute après la première tentative : la deuxième ne reçoit pas de réponse à temps",
+          "wait": "PT30S",
+          "expect": {
+            "called": [
+              {
+                "operation": "passerCommande",
+                "status": null,
+                "timeout": true,
+                "outcome": "retrying"
+              }
+            ],
+            "emitted": []
+          }
+        },
+        {
+          "label": "Cinq minutes plus tard : la troisième tentative est acceptée",
+          "wait": "PT5M",
+          "expect": {
+            "called": [
+              {
+                "operation": "passerCommande",
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "emitted": [
+              "fournitures:CommandeConfirmee"
+            ],
+            "notified": []
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "COMMANDEE",
+              "numeroCommande": "CMD-2027-0042",
+              "livraisonPrevue": "2027-01-14"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:commande-echec-definitif",
+      "label": "Le fournisseur reste indisponible : après six tentatives (environ cinq heures), la demande revient à commander et Fatou est prévenue",
+      "covers": [
+        "fournitures:subscriptions.passer-commande",
+        "fournitures:subscriptions.prevenir-echec-commande",
+        "fournitures:subscriptions.remettre-a-commander",
+        "fournitures:events.CommandeEchouee"
+      ],
+      "services": {
+        "fournitures:fournisseur": {
+          "passerCommande": {
+            "status": 503
+          }
+        }
+      },
+      "steps": [
+        {
+          "as": "fatou",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "COMMANDEE"
+            },
+            "called": [
+              {
+                "operation": "passerCommande",
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Deuxième tentative, une minute après",
+          "wait": "PT1M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Troisième, cinq minutes après",
+          "wait": "PT5M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Quatrième, quinze minutes après",
+          "wait": "PT15M",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Cinquième, une heure après",
+          "wait": "PT1H",
+          "expect": {
+            "called": [
+              {
+                "status": 503,
+                "outcome": "retrying"
+              }
+            ],
+            "notified": []
+          }
+        },
+        {
+          "label": "Sixième et dernière, quatre heures après : échec définitif, la commande reste dans la file des appels en échec",
+          "wait": "PT4H",
+          "expect": {
+            "called": [
+              {
+                "operation": "passerCommande",
+                "status": 503,
+                "outcome": "failed"
+              }
+            ],
+            "emitted": [
+              "fournitures:CommandeEchouee"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "fournitures:commande-echouee"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La demande est de nouveau à commander, sans numéro de commande",
+          "as": "fatou",
+          "read": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numeroCommande": null
+            },
+            "can": [
+              "commander"
+            ]
+          }
+        },
+        {
+          "label": "Plus rien ne part ensuite",
+          "wait": "P1D",
+          "expect": {
+            "called": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:commande-refusee",
+      "label": "Le fournisseur refuse la commande (422) : pas de reprise, la demande revient à commander et Fatou est prévenue",
+      "covers": [
+        "fournitures:subscriptions.passer-commande",
+        "fournitures:subscriptions.prevenir-echec-commande",
+        "fournitures:subscriptions.remettre-a-commander"
+      ],
+      "services": {
+        "fournitures:fournisseur": {
+          "passerCommande": {
+            "status": 422
+          }
+        }
+      },
+      "steps": [
+        {
+          "as": "fatou",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numeroCommande": null
+            },
+            "emitted": [
+              "fournitures:DemandeCommandee",
+              "fournitures:CommandeEchouee"
+            ],
+            "called": [
+              {
+                "service": "fournitures:fournisseur",
+                "operation": "passerCommande",
+                "status": 422,
+                "outcome": "failed"
+              }
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "fournitures:commande-echouee"
+              }
+            ]
+          }
+        },
+        {
+          "wait": "PT1M",
+          "expect": {
+            "called": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:pas-de-commande-sans-droit",
+      "label": "Une commande refusée ne part pas : Awa n'est pas acheteuse, un brouillon ne se commande pas, et personne ne remet une commande à la main",
+      "covers": [
+        "fournitures:roles.demandeur",
+        "fournitures:roles.acheteur"
+      ],
+      "steps": [
+        {
+          "label": "Awa ne peut pas commander",
+          "as": "awa",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "refused": "transition-forbidden",
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "Un brouillon ne se commande pas",
+          "as": "fatou",
+          "transition": "commander",
+          "on": "classeurs",
+          "expect": {
+            "refused": "transition-not-available",
+            "called": [],
+            "emitted": []
+          }
+        },
+        {
+          "label": "« Remettre à commander » est réservée au système",
+          "as": "fatou",
+          "transition": "rouvrir",
+          "on": "toner",
+          "expect": {
+            "refused": "transition-forbidden",
+            "called": []
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "ramettes",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:rappel-hebdomadaire",
+      "label": "Chaque lundi à 08:00, Fatou reçoit un rappel des demandes à commander",
+      "covers": [
+        "fournitures:subscriptions.rappeler-acheteur",
+        "fournitures:events.RappelHebdomadaire"
+      ],
+      "steps": [
+        {
+          "label": "Lundi 08:00 → dimanche 08:00 : pas de rappel",
+          "wait": "P6D",
+          "expect": {
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Lundi 08:00 : l'échéance est atteinte, le rappel part",
+          "wait": "P1D",
+          "expect": {
+            "emitted": [
+              "fournitures:RappelHebdomadaire"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "fournitures:rappel-hebdomadaire"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une heure plus tard : rien de plus",
+          "wait": "PT1H",
+          "expect": {
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Deux semaines plus tard : les deux lundis manqués donnent un seul rappel",
+          "wait": "P14D",
+          "expect": {
+            "emitted": [
+              "fournitures:RappelHebdomadaire"
+            ],
+            "notified": [
+              {
+                "to": "fatou",
+                "template": "fournitures:rappel-hebdomadaire"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une minute plus tard : le lundi manqué n'est pas rattrapé",
+          "wait": "PT1M",
+          "expect": {
+            "emitted": [],
+            "notified": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    },
+    {
+      "id": "fournitures:deux-commandes-reprises",
+      "label": "Deux commandes passées l'une après l'autre reçoivent chacune leur suite de réponses ; chacune est reprise une minute après sa propre tentative",
+      "holdout": true,
+      "covers": [
+        "fournitures:subscriptions.passer-commande"
+      ],
+      "services": {
+        "fournitures:fournisseur": {
+          "passerCommande": [
+            {
+              "status": 500
+            },
+            {
+              "status": 201,
+              "body": {
+                "numero": "CMD-2027-0099",
+                "livraisonPrevue": "2027-01-11"
+              }
+            }
+          ]
+        }
+      },
+      "given": [
+        {
+          "entity": "fournitures:DemandeFourniture",
+          "rows": [
+            {
+              "_ref": "chemises",
+              "article": "Chemises cartonnées",
+              "quantite": 200,
+              "dateBesoin": "2027-01-29",
+              "statut": "SOUMISE"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "fatou",
+          "transition": "commander",
+          "on": "ramettes",
+          "expect": {
+            "called": [
+              {
+                "body": {
+                  "article": "Ramettes de papier A4"
+                },
+                "status": 500,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "wait": "PT30S",
+          "expect": {
+            "called": []
+          }
+        },
+        {
+          "label": "La seconde commande, sans service : sa première tentative reçoit la première réponse de la suite",
+          "as": "fatou",
+          "transition": "commander",
+          "on": "chemises",
+          "expect": {
+            "called": [
+              {
+                "body": {
+                  "article": "Chemises cartonnées",
+                  "quantite": 200,
+                  "livraisonSouhaitee": "2027-01-29"
+                },
+                "status": 500,
+                "outcome": "retrying"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Trente secondes plus tard : seule la première commande est reprise",
+          "wait": "PT30S",
+          "expect": {
+            "called": [
+              {
+                "body": {
+                  "article": "Ramettes de papier A4"
+                },
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "emitted": [
+              "fournitures:CommandeConfirmee"
+            ]
+          }
+        },
+        {
+          "wait": "PT30S",
+          "expect": {
+            "called": [
+              {
+                "body": {
+                  "article": "Chemises cartonnées"
+                },
+                "status": 201,
+                "outcome": "succeeded"
+              }
+            ],
+            "emitted": [
+              "fournitures:CommandeConfirmee"
+            ]
+          }
+        },
+        {
+          "as": "fatou",
+          "read": "chemises",
+          "expect": {
+            "values": {
+              "numeroCommande": "CMD-2027-0099",
+              "livraisonPrevue": "2027-01-11",
+              "service": null
+            }
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:commander-fournitures"
+    }
+  ]
+}

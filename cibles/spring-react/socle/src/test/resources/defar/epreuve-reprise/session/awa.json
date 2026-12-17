@@ -1,0 +1,18 @@
+{
+  "id": "awa",
+  "login": "A001",
+  "label": "Awa Diop",
+  "description": "Awa Diop, agent du service des études",
+  "roles": [
+    "agent"
+  ],
+  "moduleRoles": [
+    "fournitures:demandeur"
+  ],
+  "userEntity": "rh-socle:Agent",
+  "record": {
+    "id": "73c35e07-ce24-5a28-8bad-9157a7c8f583",
+    "_display": "Awa Diop"
+  },
+  "imports": false
+}

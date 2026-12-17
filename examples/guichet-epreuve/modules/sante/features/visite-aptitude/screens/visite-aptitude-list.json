@@ -1,0 +1,158 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "visite-aptitude-list",
+  "title": "Demande de visite d'aptitude",
+  "template": "list",
+  "entity": "VisiteAptitude",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Santé",
+          "Visite d'aptitude"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes de visite d'aptitude",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "visite-aptitude-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "typeAptitude",
+                      "dateSouhaitee",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesVisiteAptitude",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucune demande",
+                    "screen": "visite-aptitude-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "typeAptitude"
+                    ],
+                    "filter": "aValiderVisiteAptitude",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "empty": "Aucune demande à valider",
+                    "screen": "visite-aptitude-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "typeAptitude",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesVisiteAptitude",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucune demande transmise",
+                    "screen": "visite-aptitude-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "typeAptitude",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "screen": "visite-aptitude-detail"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

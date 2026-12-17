@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Exercice",
+  "kind": "sample",
+  "rows": [
+    { "annee": 2026, "libelle": "Exercice 2026", "debut": "2026-01-01", "fin": "2026-12-31", "ouvert": false },
+    { "annee": 2027, "libelle": "Exercice 2027", "debut": "2027-01-01", "fin": "2027-12-31" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "gestion-salles",
+  "label": "Gestion des salles",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react", "generatorVersion": "1.x", "options": { "basePackage": "org.exemple.salles", "packaging": "jar" } },
+  "locale": { "language": "fr", "timezone": "Africa/Dakar", "currency": "XOF" },
+  "designSystem": { "theme": "institutionnel", "primaryColor": "#0B3D6E" },
+  "modules": {
+    "local": ["reservations"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.4" },
+      { "name": "business-lifecycle", "version": "^2.0" }
+    ]
+  },
+  "customizations": {
+    "rh-socle": { "hide": ["screens.agent-carriere"] }
+  },
+  "roles": {
+    "agent": { "label": "Agent", "includes": ["reservations:demandeur"] },
+    "gestionnaire-salles": { "label": "Gestionnaire des salles", "includes": ["reservations:gestionnaire", "rh-socle:lecteur"] },
+    "directeur": { "label": "Directeur", "includes": ["reservations:directeur"] }
+  },
+  "menu": [
+    { "group": "Réservations", "items": ["reservations:mes-reservations", "reservations:reservations-a-valider", "reservations:planning-salles"] },
+    { "group": "Administration", "items": ["reservations:salles", "reservations:types-salle", "rh-socle:structures"] }
+  ],
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
+  "delivery": { "targets": ["compose", "helm"], "observability": "opentelemetry" }
+}

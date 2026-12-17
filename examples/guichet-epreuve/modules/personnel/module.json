@@ -1,0 +1,46 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "personnel",
+  "label": "Personnel",
+  "description": "Famille Personnel du guichet de formulaires (fictif) : déclaration sur l'honneur, situation de famille, titres de transport, désignation de bénéficiaires, parcours académique et professionnel. Chaque demande est saisie par un agent à partir de sa fiche, validée par son chef, puis traitée par le Service du personnel ou l'antenne personnel de son site.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur",
+      "traitant",
+      "lecteur"
+    ]
+  },
+  "features": [
+    "declaration-honneur",
+    "situation-famille",
+    "titres-transport",
+    "designation-beneficiaires",
+    "parcours-professionnel"
+  ]
+}

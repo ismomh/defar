@@ -1,0 +1,114 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "CoordinationDeplacement",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "coordination-deplacements-chef-site-est-soumise",
+      "demandeur": "CH-EST",
+      "objetMission": "Tournée des antennes de site",
+      "dateDebut": "2027-01-19",
+      "dateFin": "2027-01-22",
+      "nombreParticipants": 2,
+      "etapes": [
+        {
+          "dateEtape": "2027-01-19",
+          "lieuDepart": "Site Est",
+          "lieuArrivee": "Site Nord",
+          "moyenTransport": "VEHICULE_SERVICE",
+          "heureDepart": "08:00"
+        },
+        {
+          "dateEtape": "2027-01-21",
+          "lieuDepart": "Site Nord",
+          "lieuArrivee": "Site Sud",
+          "moyenTransport": "TRAIN",
+          "heureDepart": "07:30"
+        },
+        {
+          "dateEtape": "2027-01-22",
+          "lieuDepart": "Site Sud",
+          "lieuArrivee": "Site Est",
+          "moyenTransport": "AVION",
+          "heureDepart": "17:45"
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "coordination-deplacements-agent-nord-1-traitee",
+      "demandeur": "AG-NORD-1",
+      "objetMission": "Inventaire du magasin de la Ville A",
+      "dateDebut": "2026-12-14",
+      "dateFin": "2026-12-15",
+      "nombreParticipants": 3,
+      "etapes": [
+        {
+          "dateEtape": "2026-12-14",
+          "lieuDepart": "Site Nord",
+          "lieuArrivee": "Ville A",
+          "moyenTransport": "VEHICULE_SERVICE",
+          "heureDepart": "07:00"
+        },
+        {
+          "dateEtape": "2026-12-15",
+          "lieuDepart": "Ville A",
+          "lieuArrivee": "Site Nord",
+          "moyenTransport": "VEHICULE_SERVICE",
+          "heureDepart": "16:00"
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-03",
+      "agentTraitant": "AL-NORD",
+      "observations": "Véhicule de service réservé avec chauffeur.",
+      "dateTraitement": "2026-12-10"
+    },
+    {
+      "_ref": "coordination-deplacements-directeur-3-brouillon",
+      "demandeur": "DIR-3",
+      "objetMission": "Visite de l'Établissement A",
+      "dateDebut": "2027-02-08",
+      "dateFin": "2027-02-09",
+      "nombreParticipants": 1,
+      "etapes": [
+        {
+          "dateEtape": "2027-02-08",
+          "lieuDepart": "Site Est",
+          "lieuArrivee": "Ville B",
+          "moyenTransport": "TRAIN"
+        }
+      ],
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "coordination-deplacements-agent-sud-2-en-cours",
+      "demandeur": "AG-SUD-2",
+      "objetMission": "Formation à la sécurité au Site Nord",
+      "dateDebut": "2027-01-11",
+      "dateFin": "2027-01-13",
+      "nombreParticipants": 4,
+      "etapes": [
+        {
+          "dateEtape": "2027-01-11",
+          "lieuDepart": "Site Sud",
+          "lieuArrivee": "Site Nord",
+          "moyenTransport": "TRAIN",
+          "heureDepart": "06:45"
+        },
+        {
+          "dateEtape": "2027-01-13",
+          "lieuDepart": "Site Nord",
+          "lieuArrivee": "Site Sud",
+          "moyenTransport": "TRAIN",
+          "heureDepart": "18:10"
+        }
+      ],
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-12",
+      "agentTraitant": "AL-SUD",
+      "observations": "Billets de train en cours d'émission."
+    }
+  ]
+}

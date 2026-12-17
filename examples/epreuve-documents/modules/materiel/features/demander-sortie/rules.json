@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandes": {
+      "label": "Mes demandes de sortie",
+      "usage": "filter",
+      "entity": "DemandeSortie",
+      "rule": "currentUser",
+      "with": { "field": "demandeur" }
+    }
+  }
+}

@@ -1,0 +1,1818 @@
+{
+  "$comment": "Vecteurs de la reprise de données (docs/conception-reprise.md, sections 6 et décision 18) : lecture des fichiers CSV et xlsx, colonnes déclarées, conversions d'une cellule vers la valeur d'un membre. Toute mise en œuvre de la reprise les rejoue (référence : tests/vecteurs-import.test.js ; spring-react : VecteursImportTest, étape 3). Une cellule lue s'écrit null, un texte, un nombre, un booléen ou { \"erreur\": \"#N/A\" }, ou { \"formule\": \"sans-valeur\" } (formule sans valeur en cache). Un fichier se donne par « texte » (UTF-8), « base64 » ou « fichier » (sous tests/vecteurs/, produit par scripts/fichiers-d-import-d-essai.mjs). L'attendu d'une lecture est { entetes, ignorees, lignes } ou { erreur: <code de lot> } ; seuls les codes et les valeurs sont garantis, jamais les messages. Confidentialité (décisions 11 et 17) : un message de refus ne reprend jamais la valeur d'une cellule.",
+  "lotTropGrand": {
+    "$comment": "Un lot compte au plus 10 000 lignes de données : le fichier ci-dessous, produit par le test (en-tête « N » puis les nombres 1 à N, une ligne chacun), est lu pour N = 10 000 et refusé (lot-trop-grand) pour N = 10 001.",
+    "admis": 10000,
+    "refuse": 10001,
+    "source": {
+      "format": "csv",
+      "encoding": "utf-8",
+      "separator": ";",
+      "headerRow": 1
+    }
+  },
+  "csv": [
+    {
+      "nom": "csv : point-virgule, guillemets doublés, séparateur et fin de ligne dans un champ, CRLF",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "Code;Libellé\r\nA1;\"Stylo; bleu\"\r\nA2;\"Dit \"\"bien\"\"\"\r\nA3;\"Deux\r\nlignes\"\r\nA4;\r\n",
+      "attendu": {
+        "entetes": [
+          "Code",
+          "Libellé"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Code": "A1",
+              "Libellé": "Stylo; bleu"
+            }
+          },
+          {
+            "numero": 3,
+            "cellules": {
+              "Code": "A2",
+              "Libellé": "Dit \"bien\""
+            }
+          },
+          {
+            "numero": 4,
+            "cellules": {
+              "Code": "A3",
+              "Libellé": "Deux\r\nlignes"
+            }
+          },
+          {
+            "numero": 6,
+            "cellules": {
+              "Code": "A4",
+              "Libellé": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : marque d'ordre des octets retirée du premier en-tête",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ",",
+        "headerRow": 1
+      },
+      "base64": "77u/Q29kZSxOb20KMSxVbgo=",
+      "attendu": {
+        "entetes": [
+          "Code",
+          "Nom"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Code": "1",
+              "Nom": "Un"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : texte en NFC, blancs de début et de fin retirés, cellule de blancs vide",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "  Nom ;Note\n  Café  ;   \n",
+      "attendu": {
+        "entetes": [
+          "Nom",
+          "Note"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Nom": "Café",
+              "Note": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : lignes vides et lignes de séparateurs seuls ignorées, numéro de la ligne physique gardé",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "A;B\n\n1;2\n;\n   \n3;4\n\n",
+      "attendu": {
+        "entetes": [
+          "A",
+          "B"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 3,
+            "cellules": {
+              "A": "1",
+              "B": "2"
+            }
+          },
+          {
+            "numero": 6,
+            "cellules": {
+              "A": "3",
+              "B": "4"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : ligne d'en-tête déclarée en ligne 3, lignes précédentes ignorées",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 3
+      },
+      "texte": "Registre fictif;;\nExport du 01/01/2025\nCode;Nom\n1;Un\n",
+      "attendu": {
+        "entetes": [
+          "Code",
+          "Nom"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 4,
+            "cellules": {
+              "Code": "1",
+              "Nom": "Un"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : nombre de cellules différent de l'en-tête, la ligne est refusée et la lecture continue",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ",",
+        "headerRow": 1
+      },
+      "texte": "A,B\n1,2,3\n4\n5,6\n",
+      "attendu": {
+        "entetes": [
+          "A",
+          "B"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "erreur": "colonnes"
+          },
+          {
+            "numero": 3,
+            "erreur": "colonnes"
+          },
+          {
+            "numero": 4,
+            "cellules": {
+              "A": "5",
+              "B": "6"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : tabulation, fin de ligne LF, dernière ligne sans fin de ligne",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": "\t",
+        "headerRow": 1
+      },
+      "texte": "A\tB\nx\ty;z",
+      "attendu": {
+        "entetes": [
+          "A",
+          "B"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "A": "x",
+              "B": "y;z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : guillemet au milieu d'un champ sans guillemets gardé tel quel",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "Écran\n24\" large\n",
+      "attendu": {
+        "entetes": [
+          "Écran"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Écran": "24\" large"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : windows-1252 décodé (é, €, œ)",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "TGliZWxs6TtQcml4DQqMdXZyZSDpdOk7MTIggA0K",
+      "attendu": {
+        "entetes": [
+          "Libellé",
+          "Prix"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Libellé": "Œuvre été",
+              "Prix": "12 €"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : windows-1252, octet 0x81 non défini → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tDQrpgQ0K",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : windows-1252, octet 0x8D non défini → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tDQrpjQ0K",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : windows-1252, octet 0x8F non défini → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tDQrpjw0K",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : windows-1252, octet 0x90 non défini → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tDQrpkA0K",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : windows-1252, octet 0x9D non défini → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "windows-1252",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tDQrpnQ0K",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : UTF-8 invalide (octet isolé de windows-1252) → encodage",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "base64": "Tm9tCkNhZukK",
+      "attendu": {
+        "erreur": "encodage"
+      }
+    },
+    {
+      "nom": "csv : guillemet jamais fermé → fichier-illisible",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "A;B\n\"x;y\n",
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    },
+    {
+      "nom": "csv : caractère après un guillemet fermant → fichier-illisible",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "A;B\n\"x\"y;z\n",
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    },
+    {
+      "nom": "csv : deux en-têtes identiques après normalisation → colonne-en-double",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "Nom;Code; Nom \nA;B;C\n",
+      "attendu": {
+        "erreur": "colonne-en-double"
+      }
+    },
+    {
+      "nom": "csv : colonne déclarée absente → colonne-absente",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "Nom;Code\nA;B\n",
+      "colonnes": [
+        "Nom",
+        "Catégorie"
+      ],
+      "attendu": {
+        "erreur": "colonne-absente"
+      }
+    },
+    {
+      "nom": "csv : colonnes non déclarées ignorées et nommées, dans l'ordre du fichier",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "Observations;Nom;Code;Interne\nx;A;B;y\n",
+      "colonnes": [
+        "Code",
+        "Nom"
+      ],
+      "attendu": {
+        "entetes": [
+          "Observations",
+          "Nom",
+          "Code",
+          "Interne"
+        ],
+        "ignorees": [
+          "Observations",
+          "Interne"
+        ],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Nom": "A",
+              "Code": "B"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "csv : en-tête vide → fichier-illisible",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "texte": "\nA;B\n",
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    }
+  ],
+  "xlsx": [
+    {
+      "nom": "xlsx : chaînes partagée, enrichie et en ligne, formule texte, nombre brut, booléen, erreur, formule sans valeur en cache, fusion, rangée masquée, rangée vide",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Demandes",
+        "headerRow": 2
+      },
+      "attendu": {
+        "date1904": false,
+        "entetes": [
+          "N° registre",
+          "Libellé",
+          "Montant",
+          "Date",
+          "Urgent",
+          "Heure",
+          "Note"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 3,
+            "cellules": {
+              "N° registre": 1,
+              "Libellé": "Stylo bleu",
+              "Montant": 0.30000000000000004,
+              "Date": 46055,
+              "Urgent": true,
+              "Heure": 0.6041666666666666,
+              "Note": "en ligne"
+            }
+          },
+          {
+            "numero": 4,
+            "cellules": {
+              "N° registre": 2,
+              "Libellé": "Café noir",
+              "Montant": 0.25,
+              "Date": "03/02/2026",
+              "Urgent": "Oui",
+              "Heure": {
+                "formule": "sans-valeur"
+              },
+              "Note": {
+                "erreur": "#N/A"
+              }
+            }
+          },
+          {
+            "numero": 6,
+            "cellules": {
+              "N° registre": 3,
+              "Libellé": "Ligne 1\rLigne 2",
+              "Montant": 1e+21,
+              "Date": 46055.5,
+              "Urgent": false,
+              "Heure": null,
+              "Note": null
+            }
+          },
+          {
+            "numero": 7,
+            "cellules": {
+              "N° registre": 4,
+              "Libellé": "Fusionnée",
+              "Montant": -12.5,
+              "Date": null,
+              "Urgent": null,
+              "Heure": null,
+              "Note": null
+            }
+          },
+          {
+            "numero": 8,
+            "cellules": {
+              "N° registre": 5,
+              "Libellé": null,
+              "Montant": 7,
+              "Date": null,
+              "Urgent": null,
+              "Heure": null,
+              "Note": null
+            }
+          },
+          {
+            "numero": 10,
+            "cellules": {
+              "N° registre": "A-1",
+              "Libellé": "Masquée",
+              "Montant": null,
+              "Date": null,
+              "Urgent": null,
+              "Heure": null,
+              "Note": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : seconde feuille, en-tête en rangée 1",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Lignes",
+        "headerRow": 1
+      },
+      "attendu": {
+        "date1904": false,
+        "entetes": [
+          "N° registre",
+          "Article",
+          "Quantité"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "N° registre": 1,
+              "Article": "Ramette",
+              "Quantité": 3
+            }
+          },
+          {
+            "numero": 3,
+            "cellules": {
+              "N° registre": 1,
+              "Article": "Agrafes",
+              "Quantité": 10
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : feuille masquée lue comme les autres",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Cachée",
+        "headerRow": 1
+      },
+      "attendu": {
+        "date1904": false,
+        "entetes": [
+          "Date"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Date": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : colonnes déclarées, les autres ignorées",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Lignes",
+        "headerRow": 1
+      },
+      "colonnes": [
+        "Article",
+        "N° registre"
+      ],
+      "attendu": {
+        "date1904": false,
+        "entetes": [
+          "N° registre",
+          "Article",
+          "Quantité"
+        ],
+        "ignorees": [
+          "Quantité"
+        ],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "N° registre": 1,
+              "Article": "Ramette"
+            }
+          },
+          {
+            "numero": 3,
+            "cellules": {
+              "N° registre": 1,
+              "Article": "Agrafes"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : feuille absente → feuille-absente",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Absente",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "feuille-absente"
+      }
+    },
+    {
+      "nom": "xlsx : nom de feuille comparé exactement (casse) → feuille-absente",
+      "fichier": "fichiers/import-types.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "demandes",
+        "headerRow": 2
+      },
+      "attendu": {
+        "erreur": "feuille-absente"
+      }
+    },
+    {
+      "nom": "xlsx : système de dates 1904",
+      "fichier": "fichiers/import-1904.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "date1904": true,
+        "entetes": [
+          "Date",
+          "Instant"
+        ],
+        "ignorees": [],
+        "lignes": [
+          {
+            "numero": 2,
+            "cellules": {
+              "Date": 0,
+              "Instant": 44593.75
+            }
+          },
+          {
+            "numero": 3,
+            "cellules": {
+              "Date": 1,
+              "Instant": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nom": "xlsx : archive qui se décompresse en plus de 100 Mio → decompression",
+      "fichier": "fichiers/import-piege.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "decompression"
+      }
+    },
+    {
+      "nom": "xlsx : archive sans classeur → fichier-illisible",
+      "fichier": "fichiers/import-pas-un-classeur.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    },
+    {
+      "nom": "xlsx : un PDF n'est pas un classeur → fichier-illisible",
+      "fichier": "fichiers/gabarit-fictif.pdf",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    },
+    {
+      "nom": "xlsx : classeur à macros (projet VBA) → fichier-illisible",
+      "fichier": "fichiers/import-macros.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    },
+    {
+      "nom": "xlsx : partie XML qui déclare une entité (<!DOCTYPE>) → fichier-illisible, sans développer l'entité",
+      "fichier": "fichiers/import-doctype.xlsx",
+      "source": {
+        "format": "xlsx",
+        "sheet": "Feuil1",
+        "headerRow": 1
+      },
+      "attendu": {
+        "erreur": "fichier-illisible"
+      }
+    }
+  ],
+  "conversions": [
+    {
+      "nom": "vide : null pour tout type",
+      "cellule": null,
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "valeur": null
+      }
+    },
+    {
+      "nom": "erreur de cellule : refusée pour tout type",
+      "cellule": {
+        "erreur": "#N/A"
+      },
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "formule sans valeur en cache : refusée pour tout type, avec son propre code",
+      "cellule": {
+        "formule": "sans-valeur"
+      },
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "erreur": "formule-sans-valeur"
+      }
+    },
+    {
+      "nom": "text : texte tel quel",
+      "cellule": "Stylo bleu",
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "valeur": "Stylo bleu"
+      }
+    },
+    {
+      "nom": "text : nombre écrit sans exposant",
+      "cellule": 1e+21,
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "valeur": "1000000000000000000000"
+      }
+    },
+    {
+      "nom": "text : petit nombre écrit sans exposant",
+      "cellule": 1.5e-07,
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "valeur": "0.00000015"
+      }
+    },
+    {
+      "nom": "text : entier écrit sans point",
+      "cellule": 1234567,
+      "membre": {
+        "type": "phone"
+      },
+      "attendu": {
+        "valeur": "1234567"
+      }
+    },
+    {
+      "nom": "text : fraction au point",
+      "cellule": -12.5,
+      "membre": {
+        "type": "email"
+      },
+      "attendu": {
+        "valeur": "-12.5"
+      }
+    },
+    {
+      "nom": "text : booléen refusé",
+      "cellule": true,
+      "membre": {
+        "type": "text"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "integer : texte de chiffres",
+      "cellule": "42",
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "valeur": 42
+      }
+    },
+    {
+      "nom": "integer : signe",
+      "cellule": "-7",
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "valeur": -7
+      }
+    },
+    {
+      "nom": "integer : séparateur de milliers déclaré",
+      "cellule": "1 250 000",
+      "membre": {
+        "type": "integer"
+      },
+      "options": {
+        "thousands": " "
+      },
+      "attendu": {
+        "valeur": 1250000
+      }
+    },
+    {
+      "nom": "integer : séparateur de milliers non déclaré → refus",
+      "cellule": "1 250",
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "integer : groupes de milliers mal formés → refus",
+      "cellule": "12 50",
+      "membre": {
+        "type": "integer"
+      },
+      "options": {
+        "thousands": " "
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "integer : fraction → refus",
+      "cellule": "4.5",
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "integer : nombre entier du classeur",
+      "cellule": 3.0,
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "valeur": 3
+      }
+    },
+    {
+      "nom": "integer : nombre non entier du classeur → refus",
+      "cellule": 3.5,
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "integer : au-delà de 2^53 - 1 → refus",
+      "cellule": "9007199254740992",
+      "membre": {
+        "type": "integer"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "decimal : point par défaut",
+      "cellule": "12.75",
+      "membre": {
+        "type": "decimal"
+      },
+      "attendu": {
+        "valeur": 12.75
+      }
+    },
+    {
+      "nom": "decimal : virgule décimale et espace des milliers",
+      "cellule": "1 250,50",
+      "membre": {
+        "type": "amount"
+      },
+      "options": {
+        "decimal": ",",
+        "thousands": " "
+      },
+      "attendu": {
+        "valeur": 1250.5
+      }
+    },
+    {
+      "nom": "decimal : espace insécable des milliers",
+      "cellule": "1 250,5",
+      "membre": {
+        "type": "amount"
+      },
+      "options": {
+        "decimal": ",",
+        "thousands": " "
+      },
+      "attendu": {
+        "valeur": 1250.5
+      }
+    },
+    {
+      "nom": "decimal : point des milliers, virgule décimale",
+      "cellule": "1.250,5",
+      "membre": {
+        "type": "decimal"
+      },
+      "options": {
+        "decimal": ",",
+        "thousands": "."
+      },
+      "attendu": {
+        "valeur": 1250.5
+      }
+    },
+    {
+      "nom": "decimal : virgule sans déclaration → refus",
+      "cellule": "12,5",
+      "membre": {
+        "type": "decimal"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "decimal : exposant refusé",
+      "cellule": "1e3",
+      "membre": {
+        "type": "decimal"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "decimal : nombre brut du classeur, sans arrondi",
+      "cellule": 0.30000000000000004,
+      "membre": {
+        "type": "decimal"
+      },
+      "attendu": {
+        "valeur": 0.30000000000000004
+      }
+    },
+    {
+      "nom": "decimal : texte qui relit le même nombre brut",
+      "cellule": "0.30000000000000004",
+      "membre": {
+        "type": "decimal"
+      },
+      "attendu": {
+        "valeur": 0.30000000000000004
+      }
+    },
+    {
+      "nom": "date : format par défaut AAAA-MM-JJ",
+      "cellule": "2027-02-03",
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "valeur": "2027-02-03"
+      }
+    },
+    {
+      "nom": "date : JJ/MM/AAAA",
+      "cellule": "03/02/2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "attendu": {
+        "valeur": "2027-02-03"
+      }
+    },
+    {
+      "nom": "date : MM/JJ/AAAA",
+      "cellule": "03/02/2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "MM/DD/YYYY"
+      },
+      "attendu": {
+        "valeur": "2027-03-02"
+      }
+    },
+    {
+      "nom": "date : JJ-MM-AAAA",
+      "cellule": "03-02-2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD-MM-YYYY"
+      },
+      "attendu": {
+        "valeur": "2027-02-03"
+      }
+    },
+    {
+      "nom": "date : JJ.MM.AAAA",
+      "cellule": "03.02.2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD.MM.YYYY"
+      },
+      "attendu": {
+        "valeur": "2027-02-03"
+      }
+    },
+    {
+      "nom": "date : hors du calendrier → refus",
+      "cellule": "30/02/2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : autre format que celui déclaré → refus",
+      "cellule": "2027-02-03",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : jour sur un chiffre → refus",
+      "cellule": "3/2/2027",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : numéro de série, système 1900",
+      "cellule": 46055,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "valeur": "2026-02-02"
+      }
+    },
+    {
+      "nom": "date : numéro 1 du système 1900",
+      "cellule": 1,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "valeur": "1900-01-01"
+      }
+    },
+    {
+      "nom": "date : numéro 59 du système 1900",
+      "cellule": 59,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "valeur": "1900-02-28"
+      }
+    },
+    {
+      "nom": "date : numéro 60, 29 février 1900 qui n'existe pas → refus",
+      "cellule": 60,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : numéro 61 du système 1900",
+      "cellule": 61,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "valeur": "1900-03-01"
+      }
+    },
+    {
+      "nom": "date : numéro 0 du système 1900 → refus",
+      "cellule": 0,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : numéro 0 du système 1904",
+      "cellule": 0,
+      "membre": {
+        "type": "date"
+      },
+      "contexte": {
+        "date1904": true
+      },
+      "attendu": {
+        "valeur": "1904-01-01"
+      }
+    },
+    {
+      "nom": "date : numéro de série du système 1904",
+      "cellule": 44593,
+      "membre": {
+        "type": "date"
+      },
+      "contexte": {
+        "date1904": true
+      },
+      "attendu": {
+        "valeur": "2026-02-02"
+      }
+    },
+    {
+      "nom": "date : numéro de série avec une heure → refus",
+      "cellule": 46055.5,
+      "membre": {
+        "type": "date"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "date : texte d'un classeur lu comme en CSV",
+      "cellule": "03/02/2026",
+      "membre": {
+        "type": "date"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "attendu": {
+        "valeur": "2026-02-03"
+      }
+    },
+    {
+      "nom": "datetime : texte dans le fuseau de l'application (hiver)",
+      "cellule": "03/02/2027 09:30",
+      "membre": {
+        "type": "datetime"
+      },
+      "options": {
+        "dateFormat": "DD/MM/YYYY"
+      },
+      "contexte": {
+        "fuseau": "Europe/Paris"
+      },
+      "attendu": {
+        "valeur": "2027-02-03T08:30:00Z"
+      }
+    },
+    {
+      "nom": "datetime : texte avec secondes (été)",
+      "cellule": "2027-07-01 14:00:05",
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "Europe/Paris"
+      },
+      "attendu": {
+        "valeur": "2027-07-01T12:00:05Z"
+      }
+    },
+    {
+      "nom": "datetime : heure qui existe deux fois → premier passage",
+      "cellule": "2027-10-31 02:30",
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "Europe/Paris"
+      },
+      "attendu": {
+        "valeur": "2027-10-31T00:30:00Z"
+      }
+    },
+    {
+      "nom": "datetime : heure qui n'existe pas → décalée de la durée du saut",
+      "cellule": "2027-03-28 02:30",
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "Europe/Paris"
+      },
+      "attendu": {
+        "valeur": "2027-03-28T01:30:00Z"
+      }
+    },
+    {
+      "nom": "datetime : date seule → refus",
+      "cellule": "2027-07-01",
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "UTC"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "datetime : numéro de série avec fraction, fuseau de l'application",
+      "cellule": 46055.5,
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "Europe/Paris"
+      },
+      "attendu": {
+        "valeur": "2026-02-02T11:00:00Z"
+      }
+    },
+    {
+      "nom": "datetime : fraction arrondie à la seconde la plus proche",
+      "cellule": 46055.60416666666,
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "UTC"
+      },
+      "attendu": {
+        "valeur": "2026-02-02T14:30:00Z"
+      }
+    },
+    {
+      "nom": "datetime : système 1904",
+      "cellule": 44593.75,
+      "membre": {
+        "type": "datetime"
+      },
+      "contexte": {
+        "fuseau": "UTC",
+        "date1904": true
+      },
+      "attendu": {
+        "valeur": "2026-02-02T18:00:00Z"
+      }
+    },
+    {
+      "nom": "time : HH:mm",
+      "cellule": "09:05",
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "valeur": "09:05:00"
+      }
+    },
+    {
+      "nom": "time : HH:mm:ss",
+      "cellule": "23:59:59",
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "valeur": "23:59:59"
+      }
+    },
+    {
+      "nom": "time : 24:00 → refus",
+      "cellule": "24:00",
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "time : heure sur un chiffre → refus",
+      "cellule": "9:05",
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "time : fraction de jour",
+      "cellule": 0.6041666666666666,
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "valeur": "14:30:00"
+      }
+    },
+    {
+      "nom": "time : fraction qui s'arrondit à minuit le lendemain → refus",
+      "cellule": 0.999999999,
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "time : fraction hors de [0, 1[ → refus",
+      "cellule": 1.25,
+      "membre": {
+        "type": "time"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "boolean : textes par défaut",
+      "cellule": "true",
+      "membre": {
+        "type": "boolean"
+      },
+      "attendu": {
+        "valeur": true
+      }
+    },
+    {
+      "nom": "boolean : textes par défaut, casse exacte → refus",
+      "cellule": "True",
+      "membre": {
+        "type": "boolean"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "boolean : textes déclarés",
+      "cellule": "Oui",
+      "membre": {
+        "type": "boolean"
+      },
+      "options": {
+        "true": [
+          "Oui",
+          "O"
+        ],
+        "false": [
+          "Non",
+          "N"
+        ]
+      },
+      "attendu": {
+        "valeur": true
+      }
+    },
+    {
+      "nom": "boolean : textes déclarés, faux",
+      "cellule": "N",
+      "membre": {
+        "type": "boolean"
+      },
+      "options": {
+        "true": [
+          "Oui",
+          "O"
+        ],
+        "false": [
+          "Non",
+          "N"
+        ]
+      },
+      "attendu": {
+        "valeur": false
+      }
+    },
+    {
+      "nom": "boolean : texte non déclaré → refus",
+      "cellule": "Peut-être",
+      "membre": {
+        "type": "boolean"
+      },
+      "options": {
+        "true": [
+          "Oui"
+        ],
+        "false": [
+          "Non"
+        ]
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "boolean : booléen du classeur",
+      "cellule": false,
+      "membre": {
+        "type": "boolean"
+      },
+      "attendu": {
+        "valeur": false
+      }
+    },
+    {
+      "nom": "boolean : nombre du classeur → refus",
+      "cellule": 1,
+      "membre": {
+        "type": "boolean"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "enum : table des valeurs d'abord",
+      "cellule": "En attente",
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "VALIDEE",
+            "label": "Validée"
+          },
+          {
+            "code": "REFUSEE",
+            "label": "Refusée"
+          },
+          {
+            "code": "SOUMISE",
+            "label": "Soumise"
+          }
+        ]
+      },
+      "options": {
+        "values": {
+          "En attente": "SOUMISE",
+          "Validée": "VALIDEE"
+        }
+      },
+      "attendu": {
+        "valeur": "SOUMISE"
+      }
+    },
+    {
+      "nom": "enum : code exact",
+      "cellule": "REFUSEE",
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "VALIDEE",
+            "label": "Validée"
+          },
+          {
+            "code": "REFUSEE",
+            "label": "Refusée"
+          },
+          {
+            "code": "SOUMISE",
+            "label": "Soumise"
+          }
+        ]
+      },
+      "attendu": {
+        "valeur": "REFUSEE"
+      }
+    },
+    {
+      "nom": "enum : libellé exact",
+      "cellule": "Refusée",
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "VALIDEE",
+            "label": "Validée"
+          },
+          {
+            "code": "REFUSEE",
+            "label": "Refusée"
+          },
+          {
+            "code": "SOUMISE",
+            "label": "Soumise"
+          }
+        ]
+      },
+      "attendu": {
+        "valeur": "REFUSEE"
+      }
+    },
+    {
+      "nom": "enum : casse différente → refus",
+      "cellule": "refusée",
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "VALIDEE",
+            "label": "Validée"
+          },
+          {
+            "code": "REFUSEE",
+            "label": "Refusée"
+          },
+          {
+            "code": "SOUMISE",
+            "label": "Soumise"
+          }
+        ]
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "enum : valeur inconnue → refus",
+      "cellule": "Annulée",
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "VALIDEE",
+            "label": "Validée"
+          },
+          {
+            "code": "REFUSEE",
+            "label": "Refusée"
+          },
+          {
+            "code": "SOUMISE",
+            "label": "Soumise"
+          }
+        ]
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "enum : nombre du classeur lu comme texte",
+      "cellule": 2,
+      "membre": {
+        "type": "enum",
+        "valeurs": [
+          {
+            "code": "1",
+            "label": "Un"
+          },
+          {
+            "code": "2",
+            "label": "Deux"
+          }
+        ]
+      },
+      "attendu": {
+        "valeur": "2"
+      }
+    },
+    {
+      "nom": "relation : clé texte",
+      "cellule": "CAT-01",
+      "membre": {
+        "type": "relation",
+        "cle": "text"
+      },
+      "attendu": {
+        "valeur": "CAT-01"
+      }
+    },
+    {
+      "nom": "relation : clé entière depuis un texte",
+      "cellule": "0042",
+      "membre": {
+        "type": "relation",
+        "cle": "integer"
+      },
+      "attendu": {
+        "valeur": "42"
+      }
+    },
+    {
+      "nom": "relation : clé entière depuis un nombre du classeur",
+      "cellule": 42.0,
+      "membre": {
+        "type": "relation",
+        "cle": "integer"
+      },
+      "attendu": {
+        "valeur": "42"
+      }
+    },
+    {
+      "nom": "relation : clé entière depuis un texte non entier → refus",
+      "cellule": "4.2",
+      "membre": {
+        "type": "relation",
+        "cle": "integer"
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "relation : clé date au format AAAA-MM-JJ",
+      "cellule": "2027-02-03",
+      "membre": {
+        "type": "relation",
+        "cle": "date"
+      },
+      "attendu": {
+        "valeur": "2027-02-03"
+      }
+    },
+    {
+      "nom": "relation : clé texte depuis un nombre du classeur",
+      "cellule": 1234,
+      "membre": {
+        "type": "relation",
+        "cle": "text"
+      },
+      "attendu": {
+        "valeur": "1234"
+      }
+    },
+    {
+      "nom": "relation vers plusieurs : clés séparées par split, blancs retirés, doublons retirés",
+      "cellule": "A, B ,A",
+      "membre": {
+        "type": "relation",
+        "cle": "text",
+        "plusieurs": true
+      },
+      "options": {
+        "split": ","
+      },
+      "attendu": {
+        "valeur": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    {
+      "nom": "relation vers plusieurs : clé vide → refus",
+      "cellule": "A,,B",
+      "membre": {
+        "type": "relation",
+        "cle": "text",
+        "plusieurs": true
+      },
+      "options": {
+        "split": ","
+      },
+      "attendu": {
+        "erreur": "conversion"
+      }
+    },
+    {
+      "nom": "relation vers plusieurs : séparateur déclaré",
+      "cellule": "1|2",
+      "membre": {
+        "type": "relation",
+        "cle": "integer",
+        "plusieurs": true
+      },
+      "options": {
+        "split": "|"
+      },
+      "attendu": {
+        "valeur": [
+          "1",
+          "2"
+        ]
+      }
+    }
+  ]
+}

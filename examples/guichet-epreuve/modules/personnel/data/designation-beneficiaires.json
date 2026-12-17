@@ -1,0 +1,103 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DesignationBeneficiaires",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "designation-beneficiaires-agent-est-2-soumise",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "objet": "CAPITAL_DECES",
+      "dateEffet": "2027-01-01",
+      "beneficiaires": [
+        {
+          "nomComplet": "Conjoint de l'Agent Est 2",
+          "lienParente": "CONJOINT",
+          "quotePart": 60
+        },
+        {
+          "nomComplet": "Enfant 1 de l'Agent Est 2",
+          "lienParente": "ENFANT",
+          "dateNaissance": "2016-07-19",
+          "quotePart": 40
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "designation-beneficiaires-agent-nord-1-brouillon",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "objet": "EPARGNE",
+      "dateEffet": "2027-02-01",
+      "beneficiaires": [
+        {
+          "nomComplet": "Conjoint de l'Agent Nord 1",
+          "lienParente": "CONJOINT",
+          "quotePart": 50
+        }
+      ],
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "designation-beneficiaires-chef-personnel-refusee",
+      "demandeur": "CH-PERS",
+      "fiche": {
+        "ref": "fiche-chef-personnel"
+      },
+      "objet": "CAPITAL_DECES",
+      "dateEffet": "2026-12-01",
+      "beneficiaires": [
+        {
+          "nomComplet": "Ascendant 1 du Chef du Service du personnel",
+          "lienParente": "ASCENDANT",
+          "quotePart": 100
+        }
+      ],
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-11-24",
+      "agentTraitant": "GP-1",
+      "observations": "Pièce d'identité du bénéficiaire illisible.",
+      "motifRefus": "La pièce d'identité du bénéficiaire est illisible : merci de la joindre à nouveau.",
+      "dateTraitement": "2026-12-02"
+    },
+    {
+      "_ref": "designation-beneficiaires-agent-sud-1-traitee",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "objet": "CAPITAL_DECES",
+      "dateEffet": "2026-12-15",
+      "beneficiaires": [
+        {
+          "nomComplet": "Conjoint de l'Agent Sud 1",
+          "lienParente": "CONJOINT",
+          "quotePart": 50
+        },
+        {
+          "nomComplet": "Enfant 1 de l'Agent Sud 1",
+          "lienParente": "ENFANT",
+          "dateNaissance": "2026-11-28",
+          "quotePart": 25
+        },
+        {
+          "nomComplet": "Enfant 2 de l'Agent Sud 1",
+          "lienParente": "ENFANT",
+          "dateNaissance": "2020-04-03",
+          "quotePart": 25
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-05",
+      "agentTraitant": "GP-SUD",
+      "observations": "Désignation enregistrée auprès de l'Organisme B.",
+      "dateTraitement": "2026-12-11"
+    }
+  ]
+}

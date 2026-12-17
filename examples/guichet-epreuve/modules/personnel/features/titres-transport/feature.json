@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "titres-transport",
+  "label": "Titres de transport",
+  "description": "Demande de titres de transport pour l'agent et sa famille (congé annuel, mission, événement familial), validée par le chef puis traitée par le Service du personnel.",
+  "menu": [
+    {
+      "id": "titres-transport",
+      "label": "Titres de transport",
+      "icon": "map-pin",
+      "category": "Personnel",
+      "screen": "titres-transport-list"
+    }
+  ]
+}

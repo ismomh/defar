@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/imports/v1.json",
+  "imports": {
+    "categories": {
+      "label": "Catégories de l'ancien registre",
+      "entity": "CategorieFourniture",
+      "source": { "format": "csv", "encoding": "windows-1252", "separator": ";" },
+      "columns": {
+        "Code": { "member": "code" },
+        "Libellé": { "member": "libelle" }
+      }
+    },
+    "demandes": {
+      "label": "Demandes de l'ancien registre",
+      "entity": "Demande",
+      "source": { "format": "csv", "encoding": "utf-8", "separator": ";" },
+      "match": ["numeroAncien"],
+      "onExisting": "update",
+      "columns": {
+        "N° registre": { "member": "numeroAncien" },
+        "Référence": { "member": "numero" },
+        "Objet": { "member": "objet" },
+        "Date de la demande": { "member": "dateOrigine", "dateFormat": "DD/MM/YYYY" },
+        "Date du besoin": { "member": "dateBesoin", "dateFormat": "DD/MM/YYYY" },
+        "Demandeur (matricule)": { "member": "demandeur" },
+        "Catégorie": { "member": "categorie" },
+        "Montant estimé": { "member": "montant", "decimal": ",", "thousands": " " },
+        "Urgent": { "member": "urgent", "true": ["Oui"], "false": ["Non"] },
+        "Statut": { "member": "statut", "values": { "Validée": "VALIDEE", "Refusée": "REFUSEE", "En attente": "SOUMISE" } },
+        "Motif du refus": { "member": "motifRefus" }
+      },
+      "constants": { "origine": "ANCIEN_REGISTRE" },
+      "states": { "statut": ["VALIDEE", "REFUSEE", "SOUMISE"] },
+      "openCircuits": { "author": "demandeur" },
+      "exempt": { "notInPast": ["dateBesoin"] }
+    }
+  }
+}

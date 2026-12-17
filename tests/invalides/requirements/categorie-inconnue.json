@@ -1,0 +1,1 @@
+{ "requirements": [ { "id": "E1", "text": "Un écran.", "realizedBy": ["reservations:ecrans.salle-list"] } ] }

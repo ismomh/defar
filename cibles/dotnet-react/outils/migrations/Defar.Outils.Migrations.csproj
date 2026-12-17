@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Outil des migrations de la cible dotnet-react (appelé par cible.js à l'assemblage) : écrit la migration
+    initiale d'un modèle résolu, ou la suivante entre deux modèles, avec le socle (Defar.Socle.Migrations), pour que
+    le schéma n'ait qu'une définition.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Defar.Outils.Migrations</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../socle/Defar.Socle/Defar.Socle.csproj" />
+  </ItemGroup>
+
+</Project>

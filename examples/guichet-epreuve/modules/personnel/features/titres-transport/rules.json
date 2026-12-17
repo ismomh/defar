@@ -1,0 +1,125 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesDemandeTitresTransport": {
+      "label": "Mes demandes de titres de transport",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDemandeTitresTransport": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDemandeTitresTransport": {
+      "label": "Transmises au Service du personnel",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDemandeTitresTransport": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "DemandeTitresTransport",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "ficheDuDemandeurDemandeTitresTransport": {
+      "label": "La fiche est celle du demandeur",
+      "usage": "validation",
+      "entity": "DemandeTitresTransport",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "fiche"
+              }
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "fiche.agent.matricule"
+              },
+              {
+                "var": "demandeur.matricule"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "La fiche choisie n'est pas celle du demandeur"
+    },
+    "voyageursRenseignes": {
+      "label": "Au moins un voyageur renseigné",
+      "usage": "condition",
+      "entity": "DemandeTitresTransport",
+      "description": "La demande ne peut être soumise que si elle désigne au moins un voyageur.",
+      "expr": {
+        ">": [
+          {
+            "reduce": [
+              {
+                "var": "voyageurs"
+              },
+              {
+                "+": [
+                  {
+                    "var": "accumulator"
+                  },
+                  1
+                ]
+              },
+              0
+            ]
+          },
+          0
+        ]
+      }
+    }
+  }
+}

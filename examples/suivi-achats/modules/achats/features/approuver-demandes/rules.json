@@ -1,0 +1,23 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "aTraiter": {
+      "label": "Demandes qui attendent ma décision",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "enCoursDApprobation": {
+      "label": "Demandes en cours d'approbation",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "in": [{ "var": "statut" }, ["SOUMISE", "VISEE"]] }
+    },
+    "urgentesEnCours": {
+      "label": "Demandes urgentes en cours d'approbation",
+      "usage": "filter",
+      "entity": "DemandeAchat",
+      "expr": { "and": [{ "==": [{ "var": "urgence" }, "URGENTE"] }, { "rule": "enCoursDApprobation" }] }
+    }
+  }
+}

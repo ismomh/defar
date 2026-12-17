@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Socle de la cible dotnet-react : exécute le modèle résolu defar-modele/1 (docs/cibles/seconde-cible.md). -->
+  <PropertyGroup>
+    <RootNamespace>Defar.Socle</RootNamespace>
+    <PackageId>Defar.Socle</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Socle .NET des applications fabriquées par defar (cible dotnet-react).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ASP.NET Core : seulement pour l'habillage HTTP (Configuration) ; le routeur de l'API n'en dépend pas. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Api/OpenApiCommun.json" LogicalName="Defar.Socle.Api.OpenApiCommun.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Serveur de ressources OIDC hors essai (Securite) : vérification des jetons porteurs. -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="NodaTime" Version="3.3.7" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+</Project>

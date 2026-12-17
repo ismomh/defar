@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "exerciceOuvert": {
+      "label": "Lignes des exercices ouverts",
+      "usage": "filter",
+      "entity": "LigneBudgetaire",
+      "expr": { "==": [{ "var": "exercice.ouvert" }, true] }
+    },
+    "enDepassement": {
+      "label": "Lignes en dépassement",
+      "usage": "filter",
+      "entity": "LigneBudgetaire",
+      "expr": { "<": [{ "var": "disponible" }, 0] }
+    },
+    "engagementsEnCours": {
+      "label": "Engagements en cours",
+      "usage": "filter",
+      "entity": "Engagement",
+      "expr": { "==": [{ "var": "statut" }, "ENGAGE"] }
+    },
+    "alertesATraiter": {
+      "label": "Alertes à traiter",
+      "usage": "filter",
+      "entity": "AlerteBudgetaire",
+      "expr": { "!=": [{ "var": "traitee" }, true] }
+    }
+  }
+}

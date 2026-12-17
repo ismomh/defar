@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "categories",
+  "label": "Catégories de fournitures",
+  "description": "Liste de référence des catégories de fournitures.",
+  "menu": [
+    { "id": "categories", "label": "Catégories", "icon": "file", "category": "Fournitures", "screen": "categorie-list" }
+  ]
+}

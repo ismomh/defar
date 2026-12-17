@@ -1,0 +1,90 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-list",
+  "title": "Mes demandes de congé",
+  "template": "list",
+  "entity": "DemandeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Congés",
+          "Mes demandes"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Mes demandes de congé",
+        "subtitle": "Les demandes que vous avez saisies",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "demande-detail"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "type",
+          "dateDebut",
+          "dateFin",
+          "joursOuvres",
+          "statut"
+        ],
+        "filter": "mesDemandes",
+        "sort": [
+          "-dateDebut"
+        ],
+        "search": [
+          "motif"
+        ],
+        "filters": [
+          "statut",
+          "type"
+        ],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    },
+    {
+      "card": {
+        "title": "Mon solde de congé annuel",
+        "content": [
+          {
+            "table": {
+              "entity": "SoldeConge",
+              "bind": [
+                "annee",
+                "droits",
+                "joursPris",
+                "solde"
+              ],
+              "filter": "mesSoldes",
+              "sort": [
+                "-annee"
+              ],
+              "empty": "Aucun solde enregistré : adressez-vous à la DRH"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

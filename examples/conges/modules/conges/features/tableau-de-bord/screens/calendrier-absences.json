@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "calendrier-absences",
+  "title": "Calendrier des absences",
+  "template": "calendar",
+  "entity": "DemandeConge",
+  "content": [
+    { "heading": { "title": "Calendrier des absences", "subtitle": "Demandes soumises et validées, agent par agent" } },
+    { "calendar": {
+        "id": "absences",
+        "label": "Calendrier des absences",
+        "from": "dateDebut",
+        "to": "dateFin",
+        "lane": "agent",
+        "color": "statut",
+        "bind": "type",
+        "filter": "absencesPrevues",
+        "filters": ["agent.structure", "type"],
+        "screen": "demande-fiche",
+        "view": "month",
+        "empty": "Aucune absence sur la période"
+    } }
+  ]
+}

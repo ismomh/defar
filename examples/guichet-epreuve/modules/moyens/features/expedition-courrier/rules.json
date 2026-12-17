@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesExpeditionCourrier": {
+      "label": "Mes demandes d'expédition de courrier",
+      "usage": "filter",
+      "entity": "ExpeditionCourrier",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderExpeditionCourrier": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "ExpeditionCourrier",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesExpeditionCourrier": {
+      "label": "Transmises au Service logistique et moyens",
+      "usage": "filter",
+      "entity": "ExpeditionCourrier",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefExpeditionCourrier": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "ExpeditionCourrier",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "plisRenseignesExpeditionCourrier": {
+      "label": "Au moins un pli renseigné",
+      "usage": "condition",
+      "entity": "ExpeditionCourrier",
+      "description": "La demande ne peut être soumise que si elle comporte au moins un pli à expédier.",
+      "expr": {
+        ">": [
+          {
+            "var": "nombrePlis"
+          },
+          0
+        ]
+      }
+    }
+  }
+}

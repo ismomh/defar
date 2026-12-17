@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "MainleveeOpposition",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "mainlevee-opposition-agent-nord-2-soumise",
+      "demandeur": "AG-NORD-2",
+      "referenceCarte": "CARTE-0112",
+      "dateOpposition": "2026-12-05",
+      "motifMainlevee": "CARTE_RETROUVEE",
+      "motif": "Carte retrouvée dans le vestiaire du Site Nord.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-23"
+    },
+    {
+      "_ref": "mainlevee-opposition-agent-sud-1-refusee",
+      "demandeur": "AG-SUD-1",
+      "referenceCarte": "CARTE-0151",
+      "dateOpposition": "2026-11-20",
+      "motifMainlevee": "ERREUR_DECLARATION",
+      "motif": "L'opposition visait une autre carte.",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-03",
+      "motifRefus": "La carte a déjà été remplacée : la mainlevée n'a plus d'objet."
+    },
+    {
+      "_ref": "mainlevee-opposition-agent-est-2-validee",
+      "demandeur": "AG-EST-2",
+      "referenceCarte": "CARTE-0360",
+      "dateOpposition": "2026-12-01",
+      "motifMainlevee": "CARTE_RETROUVEE",
+      "motif": "Carte retrouvée au domicile.",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-16"
+    }
+  ]
+}

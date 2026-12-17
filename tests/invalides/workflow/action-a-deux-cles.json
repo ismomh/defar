@@ -1,0 +1,1 @@
+{ "type": "workflow", "entity": "Commande", "stateField": "etat", "initial": "A", "transitions": [{ "id": "livrer", "from": "A", "to": "B", "onComplete": [{ "emit": "CommandeLivree", "set": { "field": "x", "value": 1 } }] }] }

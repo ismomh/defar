@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "CategorieAchat",
+  "kind": "sample",
+  "rows": [
+    { "code": "INFO", "libelle": "Matériel informatique", "plafond": 20000000, "referent": "A003" },
+    { "code": "MOB", "libelle": "Mobilier de bureau", "plafond": 10000000, "referent": "A003" },
+    { "code": "FOUR", "libelle": "Fournitures de bureau", "plafond": 3000000 },
+    { "code": "PREST", "libelle": "Prestations de service", "referent": "A002" }
+  ]
+}

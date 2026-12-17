@@ -1,0 +1,13 @@
+{
+  "name": "business-lifecycle",
+  "label": "Cycle de vie métier",
+  "version": "2.0.0-rc.1",
+  "elementTypes": {
+    "workflow": {
+      "label": "Workflow",
+      "schema": "schemas/workflow.schema.json",
+      "editor": "bl-diagramme-etats",
+      "generators": { "jmix": "bl-generateur-jmix" }
+    }
+  }
+}

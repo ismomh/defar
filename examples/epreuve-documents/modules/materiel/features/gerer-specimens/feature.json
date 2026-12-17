@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "gerer-specimens",
+  "label": "Tenir les équipements et les spécimens",
+  "description": "L'administrateur tient les équipements du magasin et le registre des spécimens de signature : il dépose l'image d'un titulaire, qui n'est plus servie à personne une fois attachée ; seul le rendu d'un document la lit.",
+  "menu": [
+    { "id": "equipements", "label": "Équipements", "icon": "box", "category": "Administration", "screen": "equipement-list" },
+    { "id": "specimens", "label": "Spécimens de signature", "icon": "edit", "category": "Administration", "screen": "specimen-list" }
+  ]
+}

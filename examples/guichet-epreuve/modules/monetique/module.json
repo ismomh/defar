@@ -1,0 +1,46 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "monetique",
+  "label": "Monétique",
+  "description": "Famille Monétique du guichet de formulaires (fictif) : assistance monétique, personnalisation de cartes, mise en opposition et mainlevée d'opposition. Les demandes sont validées par le chef du demandeur (sauf l'opposition, urgente), visées par le Service contrôle pour l'opposition et la mainlevée, puis traitées par le Service cartes. Les références de carte sont fictives (CARTE-0001).",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur",
+      "traitant",
+      "lecteur",
+      "controleur"
+    ]
+  },
+  "features": [
+    "assistance-monetique",
+    "personnalisation-cartes",
+    "opposition-carte",
+    "mainlevee-opposition"
+  ]
+}

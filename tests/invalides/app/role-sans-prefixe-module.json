@@ -1,0 +1,1 @@
+{ "name": "salles", "label": "Salles", "version": "0.1.0", "target": { "generator": "jmix" }, "modules": { "local": ["reservations"] }, "roles": { "agent": { "includes": ["demandeur"] } } }

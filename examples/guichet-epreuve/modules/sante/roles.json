@@ -1,0 +1,177 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Tout agent : remplit ses questionnaires de santé et ses demandes de visite, les soumet à son chef et suit leur traitement.",
+      "features": [
+        "questionnaire-reprise",
+        "questionnaire-acces-site",
+        "questionnaire-visiteur",
+        "visite-aptitude"
+      ],
+      "entities": {
+        "QuestionnaireReprise": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesQuestionnaireReprise"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "avisReprise": "read"
+          }
+        },
+        "QuestionnaireAccesSite": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesQuestionnaireAccesSite"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "QuestionnaireVisiteur": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesQuestionnaireVisiteur"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "VisiteAptitude": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesVisiteAptitude"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "avisAptitude": "read",
+            "dateVisite": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Chef du demandeur : valide ou refuse les demandes qui attendent sa décision.",
+      "features": [
+        "questionnaire-reprise",
+        "questionnaire-acces-site",
+        "questionnaire-visiteur",
+        "visite-aptitude"
+      ],
+      "entities": {
+        "QuestionnaireReprise": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderQuestionnaireReprise"
+          }
+        },
+        "QuestionnaireAccesSite": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderQuestionnaireAccesSite"
+          }
+        },
+        "QuestionnaireVisiteur": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderQuestionnaireVisiteur"
+          }
+        },
+        "VisiteAptitude": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderVisiteAptitude"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Agent traitant du Service santé",
+      "description": "Référent du Service santé : prend en charge les demandes validées, rend l'avis et clôt le traitement ou rejette la demande.",
+      "features": [
+        "questionnaire-reprise",
+        "questionnaire-acces-site",
+        "questionnaire-visiteur",
+        "visite-aptitude"
+      ],
+      "entities": {
+        "QuestionnaireReprise": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesQuestionnaireReprise"
+          }
+        },
+        "QuestionnaireAccesSite": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesQuestionnaireAccesSite"
+          }
+        },
+        "QuestionnaireVisiteur": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesQuestionnaireVisiteur"
+          }
+        },
+        "VisiteAptitude": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesVisiteAptitude"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Pilotage : suit toutes les demandes de la famille Santé, sans les réponses de santé ni les pièces justificatives.",
+      "features": [
+        "questionnaire-reprise",
+        "questionnaire-acces-site",
+        "questionnaire-visiteur",
+        "visite-aptitude"
+      ],
+      "entities": {
+        "QuestionnaireReprise": {
+          "access": "read",
+          "attributes": {
+            "motifAbsence": "none",
+            "symptomesPersistants": "none",
+            "traitementEnCours": "none",
+            "piece": "none"
+          }
+        },
+        "QuestionnaireAccesSite": {
+          "access": "read",
+          "attributes": {
+            "fievre": "none",
+            "contactRecent": "none",
+            "symptomes": "none",
+            "aRisque": "none",
+            "piece": "none"
+          }
+        },
+        "QuestionnaireVisiteur": {
+          "access": "read",
+          "attributes": {
+            "visiteurs": "none",
+            "piece": "none"
+          }
+        },
+        "VisiteAptitude": {
+          "access": "read",
+          "attributes": {
+            "avisAptitude": "none",
+            "piece": "none"
+          }
+        }
+      }
+    }
+  }
+}

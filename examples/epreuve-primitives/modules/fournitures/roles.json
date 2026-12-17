@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui demande des fournitures pour son service.",
+      "features": ["demander-fournitures"],
+      "entities": { "DemandeFourniture": "write" }
+    },
+    "acheteur": {
+      "label": "Acheteur",
+      "description": "Commande les fournitures demandées auprès du fournisseur et suit les commandes.",
+      "features": ["demander-fournitures", "commander-fournitures"],
+      "entities": { "DemandeFourniture": "write" }
+    }
+  }
+}

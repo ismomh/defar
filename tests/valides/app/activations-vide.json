@@ -1,0 +1,8 @@
+{
+  "name": "annuaire",
+  "label": "Annuaire",
+  "version": "1.0.0",
+  "target": { "generator": "spring-react" },
+  "modules": { "local": ["annuaire"] },
+  "activations": {}
+}

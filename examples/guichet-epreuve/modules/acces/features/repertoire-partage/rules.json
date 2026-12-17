@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesRepertoirePartage": {
+      "label": "Mes demandes d'accès à un répertoire partagé",
+      "usage": "filter",
+      "entity": "RepertoirePartage",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderRepertoirePartage": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "RepertoirePartage",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesRepertoirePartage": {
+      "label": "Transmises au Service sécurité",
+      "usage": "filter",
+      "entity": "RepertoirePartage",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefRepertoirePartage": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "RepertoirePartage",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

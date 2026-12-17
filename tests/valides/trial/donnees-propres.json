@@ -1,0 +1,10 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "khady": { "label": "Khady Sarr, DRH", "login": "A010", "roles": ["drh"] }
+  },
+  "data": [
+    { "description": "Service RH, absent de rh-socle", "entity": "rh-socle:Structure", "rows": [{ "code": "RH", "libelle": "Service des ressources humaines", "parent": "DG", "responsable": "A010" }] },
+    { "entity": "rh-socle:Agent", "rows": [{ "_ref": "drh", "matricule": "A010", "nomComplet": "Khady Sarr", "structure": "RH" }] }
+  ]
+}

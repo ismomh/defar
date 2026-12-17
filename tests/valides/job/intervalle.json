@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job", "label": "Synchroniser l'annuaire", "schedule": { "every": "PT15M" }, "emit": "SynchronisationDemandee" }

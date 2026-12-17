@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "reprise-des-categories",
+      "label": "Mariama reprend les catégories de l'ancien registre, exportées en Windows-1252 : les accents arrivent intacts",
+      "covers": ["features.categories", "roles.repreneur"],
+      "steps": [
+        {
+          "label": "Le contrôle puis l'application créent les deux catégories du fichier",
+          "as": "mariama", "import": "categories", "file": "categories-essai.csv", "apply": true,
+          "expect": { "import": { "created": 2, "updated": 0, "unchanged": 0, "rejected": 0, "errors": [] }, "emitted": [], "notified": [] }
+        },
+        {
+          "label": "La catégorie reprise se retrouve par son libellé accentué",
+          "as": "mariama", "list": "CategorieFourniture", "search": "ménager",
+          "expect": { "count": 1 }
+        }
+      ]
+    }
+  ]
+}

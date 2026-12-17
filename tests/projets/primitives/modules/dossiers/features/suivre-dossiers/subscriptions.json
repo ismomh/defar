@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    { "id": "classer-perime", "label": "Classer un dossier périmé", "event": "DossierPerime", "reaction": { "transition": "classer" } },
+    {
+      "id": "enregistrer-au-registre", "label": "Enregistrer le dossier au registre", "event": "DossierTransmis",
+      "reaction": {
+        "callService": {
+          "service": "registre",
+          "operation": "enregistrerDossier",
+          "with": { "reference": { "var": "reference" }, "echeance": { "var": "echeance" }, "statut": { "var": "statut" } },
+          "onSuccess": { "emit": "DossierEnregistre", "payload": { "referenceExterne": "/numero" } },
+          "onFailure": { "emit": "EnregistrementEchoue" }
+        }
+      }
+    },
+    { "id": "ranger-reference", "event": "DossierEnregistre", "reaction": { "callApi": "ranger-reference" } },
+    { "id": "prevenir-echec", "event": "EnregistrementEchoue", "reaction": { "notify": { "to": { "role": "gestionnaire" }, "template": "echec-enregistrement" } } },
+    { "id": "rappeler", "event": "RappelHebdomadaire", "reaction": { "notify": { "to": { "role": "gestionnaire" }, "template": "rappel" } } }
+  ]
+}

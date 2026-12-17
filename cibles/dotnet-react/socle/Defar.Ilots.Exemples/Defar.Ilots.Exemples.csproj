@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Îlots C# des trois applications de référence (examples/*/modules/*/implementations/dotnet-react/) et du module
+    rh-socle du catalogue, réunis dans un assemblage pour les tests du moteur de processus : chaque test n'en prend
+    que les parties de son modèle (Tests/IlotsDesExemples.cs).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <Depot>$(MSBuildThisFileDirectory)../../../../</Depot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Defar.Socle/Defar.Socle.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(Depot)examples/*/modules/*/implementations/dotnet-react/*.cs" LinkBase="Ilots" />
+    <Compile Include="$(Depot)examples/catalogue/rh-socle/implementations/dotnet-react/*.cs" LinkBase="Ilots/rh-socle" />
+  </ItemGroup>
+
+</Project>

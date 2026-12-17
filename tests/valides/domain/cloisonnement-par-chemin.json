@@ -1,0 +1,14 @@
+{
+  "entities": {
+    "DemandeMateriel": {
+      "label": { "singular": "Demande de matériel", "plural": "Demandes de matériel" },
+      "attributes": {
+        "objet": { "type": "text", "required": true }
+      },
+      "relations": {
+        "demandeur": { "kind": "manyToOne", "target": "rh-socle:Agent", "required": true }
+      },
+      "behaviors": { "dataScope": "demandeur.structure" }
+    }
+  }
+}

@@ -1,0 +1,104 @@
+// Page du studio : un document HTML sans étape de construction. Les composants wf (wf.js, wf.css) viennent
+// du CDN à la version du registre (src/wf-registre.json) ou d'une copie locale servie sous /wf/ ;
+// le client (modules ES de src/studio/client/, chargés tels quels, point d'entrée client/studio.js) dessine les
+// vues avec ces composants à partir de l'API du studio ; interface.js, module ES qu'il importe, porte ses règles
+// d'interface (menu, revue, retour en arrière), testées sans navigateur.
+// Thème « atelier » (système de design docs/design/systeme-atelier/, maquettes docs/design/studio-atelier/) : un thème de projet wf,
+// jeu de variables --wf-* tirées des jetons --atelier-* de studio.css, choisi par défaut.
+
+import { attributsIntegrite, CDN_WF } from '../maquettes/index.js';
+
+/**
+ * Modules du client (src/studio/client/<nom>.js), servis par une liste fermée de chemins sous /client/ et
+ * préchargés par la page (modulepreload) : le navigateur les demande ensemble au lieu de les découvrir import par
+ * import. Le point d'entrée est client/studio.js ; interface.js et adresses.js sont servis à la racine.
+ */
+export const MODULES_CLIENT = [
+  'actions',
+  'api',
+  'cadre',
+  'commun',
+  'dessin',
+  'etat',
+  'flux',
+  'historique-apercu',
+  'modele',
+  'personne',
+  'recherche',
+  'saisie',
+  'studio',
+  'surfaces-besoin',
+  'surfaces-cycles',
+  'surfaces-droits',
+  'surfaces-ecrans',
+  'surfaces-objets',
+  'surfaces-regles',
+  'vue-accueil',
+  'vue-anomalies',
+  'vue-assistant',
+  'vue-automatismes',
+  'vue-besoin',
+  'vue-brouillon',
+  'vue-cycles',
+  'vue-droits',
+  'vue-ecrans',
+  'vue-objets',
+  'vue-parametres',
+  'vue-documents',
+  'surfaces-documents',
+  'vue-reprises',
+  'surfaces-reprises',
+  'vue-propositions',
+  'vue-regles',
+  'vue-relecture',
+  'vue-revue',
+  'vue-saisie',
+  'vue-structures',
+  'vues-metier',
+];
+/** Fichiers servis tels quels par le studio, à la racine (feuille de style, modules partagés avec le serveur). */
+export const FICHIERS_RACINE = ['studio.css', 'interface.js', 'adresses.js'];
+
+const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/**
+ * Politique de contenu de la page du studio : scripts et feuilles du studio lui-même et, quand wf vient du
+ * CDN, de ce seul dossier (version du registre) ; requêtes vers le studio seulement. Les styles en ligne
+ * restent permis (wf et le studio posent des attributs style) ; aucun script en ligne ni évalué.
+ */
+export function politiqueStudio({ baseWf }) {
+  const wf = baseWf === CDN_WF ? ` ${CDN_WF}` : '';
+  return [
+    "default-src 'self'",
+    `script-src 'self'${wf}`,
+    `style-src 'self'${wf} 'unsafe-inline'`,
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+/** Page du studio ; depuis le CDN, wf.js et wf.css portent leur empreinte (integrity, crossorigin). */
+export function pageStudio({ baseWf }) {
+  return `<!doctype html>
+<html lang="fr" data-wf-theme="atelier" data-wf-themes="atelier">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studio defar</title>
+  <link rel="stylesheet" href="${echapper(baseWf)}wf.css"${attributsIntegrite(baseWf, 'wf.css')}>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="${echapper(baseWf)}wf.js"${attributsIntegrite(baseWf, 'wf.js')} defer></script>
+${['/interface.js', '/adresses.js', ...MODULES_CLIENT.map((m) => `/client/${m}.js`)].map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}  <script type="module" src="/client/studio.js"></script>
+</head>
+<body class="studio-app">
+  <div id="studio"><p class="studio-chargement">Chargement du studio…</p></div>
+  <noscript>Le studio a besoin de JavaScript.</noscript>
+</body>
+</html>
+`;
+}

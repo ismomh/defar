@@ -1,0 +1,7 @@
+{
+  "id": "echeances",
+  "title": "Échéances",
+  "template": "calendar",
+  "entity": "DemandeAchat",
+  "content": [{ "calendar": { "from": "dateBesoin", "bind": ["objet", "demandeur"] } }]
+}

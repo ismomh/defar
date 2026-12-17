@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "debutCampagne": {
+      "label": "Début de la campagne de congés",
+      "type": "date",
+      "default": "2027-01-01"
+    }
+  }
+}

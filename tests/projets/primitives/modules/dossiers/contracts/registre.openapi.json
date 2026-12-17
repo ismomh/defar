@@ -1,0 +1,34 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Registre des dossiers", "version": "1.0.0" },
+  "paths": {
+    "/dossiers": {
+      "post": {
+        "operationId": "enregistrerDossier",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Dossier" } } }
+        },
+        "responses": {
+          "201": { "description": "Enregistré", "content": { "application/json": { "schema": { "type": "object", "properties": { "numero": { "type": "string" } } } } } },
+          "422": { "description": "Refusé" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Dossier": {
+        "type": "object",
+        "required": ["reference", "echeance"],
+        "additionalProperties": false,
+        "properties": {
+          "reference": { "type": "string", "minLength": 1 },
+          "echeance": { "type": "string", "format": "date" },
+          "agent": { "type": ["string", "null"] },
+          "statut": { "type": "string", "enum": ["OUVERT", "TRANSMIS", "CLASSE"] }
+        }
+      }
+    }
+  }
+}

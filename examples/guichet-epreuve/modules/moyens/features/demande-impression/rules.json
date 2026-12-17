@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesDemandeImpression": {
+      "label": "Mes demandes d'impression",
+      "usage": "filter",
+      "entity": "DemandeImpression",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDemandeImpression": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DemandeImpression",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDemandeImpression": {
+      "label": "Transmises au Service logistique et moyens",
+      "usage": "filter",
+      "entity": "DemandeImpression",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDemandeImpression": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "DemandeImpression",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

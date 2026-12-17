@@ -1,0 +1,87 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "solde-detail",
+  "title": "Solde de congé annuel",
+  "template": "form",
+  "entity": "SoldeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Soldes de congé",
+          "Solde"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Solde de congé annuel"
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "agent"
+            }
+          },
+          {
+            "field": {
+              "bind": "annee"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "droits"
+            }
+          },
+          {
+            "field": {
+              "bind": "joursPris"
+            }
+          },
+          {
+            "field": {
+              "bind": "solde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "note": {
+        "label": "Jours pris",
+        "content": "Somme des jours ouvrés des demandes de congé annuel validées qui commencent dans l'année."
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

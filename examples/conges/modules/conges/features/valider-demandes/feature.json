@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "valider-demandes",
+  "label": "Valider les demandes",
+  "description": "Valider ou refuser (avec motif) les demandes qui attendent sa décision ; suivre les demandes de son périmètre ; déclarer au SIRH les demandes validées et prévenir la DRH d'une déclaration échouée.",
+  "menu": [
+    {
+      "id": "demandes-a-valider",
+      "label": "Demandes à valider",
+      "icon": "check",
+      "category": "Congés",
+      "screen": "demande-validation"
+    },
+    {
+      "id": "demandes-du-service",
+      "label": "Demandes du service",
+      "icon": "users",
+      "category": "Congés",
+      "screen": "demande-service-list"
+    }
+  ],
+  "api": [
+    {
+      "id": "ranger-reference-sirh",
+      "label": "Ranger la référence du SIRH",
+      "operation": "update",
+      "entity": "DemandeConge",
+      "fields": [
+        "referenceSirh"
+      ]
+    }
+  ]
+}

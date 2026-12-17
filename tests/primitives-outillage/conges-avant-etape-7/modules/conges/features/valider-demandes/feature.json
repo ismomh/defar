@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "valider-demandes",
+  "label": "Valider les demandes",
+  "description": "Valider ou refuser (avec motif) les demandes qui attendent sa décision ; suivre les demandes de son périmètre.",
+  "menu": [
+    {
+      "id": "demandes-a-valider",
+      "label": "Demandes à valider",
+      "icon": "check",
+      "category": "Congés",
+      "screen": "demande-validation"
+    },
+    {
+      "id": "demandes-du-service",
+      "label": "Demandes du service",
+      "icon": "users",
+      "category": "Congés",
+      "screen": "demande-service-list"
+    }
+  ]
+}

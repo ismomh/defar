@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-commande",
+  "title": "Commande de fournitures",
+  "template": "form",
+  "entity": "DemandeFourniture",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes à commander", "Commande"] } },
+    { "heading": { "title": "Commande de fournitures", "content": [{ "field": { "bind": "statut" } }] } },
+    { "row": { "content": [{ "field": { "bind": "article" } }, { "field": { "bind": "quantite" } }] } },
+    { "row": { "content": [{ "field": { "bind": "dateBesoin" } }, { "field": { "bind": "service" } }] } },
+    { "row": { "content": [{ "field": { "bind": "numeroCommande" } }, { "field": { "bind": "livraisonPrevue" } }] } },
+    {
+      "note": {
+        "label": "Commande au fournisseur",
+        "content": "La commande part vers le service du fournisseur. S'il est indisponible, elle est reprise (après 1 min, 5 min, 15 min, 1 h puis 4 h) ; s'il refuse ou reste indisponible, la demande revient à commander et vous êtes prévenu."
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "primary": true, "content": "Commander", "transition": "commander" } }
+        ]
+      }
+    }
+  ]
+}

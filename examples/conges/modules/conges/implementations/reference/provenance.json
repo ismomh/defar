@@ -1,0 +1,34 @@
+{
+  "conges:entities.DemandeConge.attributes.joursOuvres": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-05T23:20:53.450Z",
+    "essais": 1,
+    "empreinte": "96bd2b70bb1381557543d1cf621adaf524178d66e680e9b3521f3503a1a8733a",
+    "relecture": null
+  },
+  "conges:rules.soldeSuffisant": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-05T23:21:33.873Z",
+    "essais": 1,
+    "empreinte": "c66e7497322451f9ab35d584bd82eed65e2de1b9e05dd7518b7b0a4c3ef8c12a",
+    "relecture": null
+  },
+  "conges:rules.absencesDuMois": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-05T23:21:52.039Z",
+    "essais": 1,
+    "empreinte": "e7fd808d5107293458ca7bf564fb5a77a550cdb02ba6ee0192ce930a6aa2faee",
+    "relecture": null
+  },
+  "conges:entities.SoldeConge.attributes.joursPris": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-05T23:22:21.435Z",
+    "essais": 1,
+    "empreinte": "ebc2a1e9ee5e0347ed18b024e114fb873150964c53fe530af7780a71976f5f7d",
+    "relecture": null
+  }
+}

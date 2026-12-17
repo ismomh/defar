@@ -1,0 +1,2 @@
+{ "subscriptions": [ { "id": "conges:valider-demandes/sirh/x", "module": "conges", "feature": "conges:valider-demandes", "event": "conges:DemandeValidee",
+  "reaction": { "toImplement": true, "element": "conges:subscriptions.x", "description": "faire quelque chose" } } ] }

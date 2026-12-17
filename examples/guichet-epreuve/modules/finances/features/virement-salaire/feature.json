@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "virement-salaire",
+  "label": "Demande de virement de salaire",
+  "description": "Demande de virement du salaire sur un nouveau compte, à partir de la fiche de l'agent : validée par son chef, puis traitée par le Service trésorerie.",
+  "menu": [
+    {
+      "id": "virement-salaire",
+      "label": "Virement de salaire",
+      "icon": "user",
+      "category": "Finances",
+      "screen": "virement-salaire-list"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/subscriptions/v1.json",
+  "subscriptions": [
+    {
+      "id": "declarer-absence-sirh",
+      "label": "Déclarer l'absence au SIRH",
+      "event": "DemandeValidee",
+      "reaction": {
+        "callService": {
+          "service": "sirh",
+          "operation": "declarerAbsence",
+          "with": {
+            "matricule": {
+              "var": "agent"
+            },
+            "debut": {
+              "var": "dateDebut"
+            },
+            "fin": {
+              "var": "dateFin"
+            },
+            "nature": {
+              "var": "type"
+            }
+          },
+          "onSuccess": {
+            "emit": "AbsenceDeclaree",
+            "payload": {
+              "referenceSirh": "/reference"
+            }
+          },
+          "onFailure": {
+            "emit": "DeclarationAbsenceEchouee"
+          }
+        }
+      }
+    },
+    {
+      "id": "ranger-reference-sirh",
+      "label": "Ranger la référence du SIRH sur la demande",
+      "event": "AbsenceDeclaree",
+      "reaction": {
+        "callApi": "ranger-reference-sirh"
+      }
+    },
+    {
+      "id": "prevenir-drh-declaration",
+      "label": "Prévenir la DRH d'une déclaration échouée",
+      "event": "DeclarationAbsenceEchouee",
+      "reaction": {
+        "notify": {
+          "to": {
+            "role": "drh"
+          },
+          "template": "declaration-sirh-echouee"
+        }
+      }
+    }
+  ]
+}

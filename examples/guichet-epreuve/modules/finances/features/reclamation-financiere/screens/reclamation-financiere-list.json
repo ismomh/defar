@@ -1,0 +1,157 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reclamation-financiere-list",
+  "title": "Réclamation financière",
+  "template": "list",
+  "entity": "ReclamationFinanciere",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Finances",
+          "Réclamation financière"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Réclamations financières",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle réclamation",
+              "operation": "create",
+              "screen": "reclamation-financiere-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "objetReclamation",
+                      "montantConteste",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesReclamationFinanciere",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "reclamation-financiere-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "objetReclamation"
+                    ],
+                    "filter": "aValiderReclamationFinanciere",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "reclamation-financiere-detail",
+                    "empty": "Aucune demande en attente de votre décision"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesReclamationFinanciere",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "reclamation-financiere-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "reclamation-financiere-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

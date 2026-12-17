@@ -1,0 +1,24 @@
+{
+  "services": {
+    "conges:sirh": {
+      "id": "conges:sirh", "module": "conges", "feature": "conges:valider-demandes", "label": "SIRH de la direction",
+      "auth": { "kind": "oauth2ClientCredentials", "tokenUrl": "https://sirh.example/oauth/token" }, "timeout": "PT10S", "retries": 5,
+      "operations": {
+        "declarerAbsence": {
+          "method": "POST", "path": "/absences", "pathParams": [], "queryParams": [],
+          "body": { "type": "object", "required": ["matricule", "debut", "fin"], "additionalProperties": false,
+                    "properties": { "matricule": { "type": "string" }, "debut": { "type": "string", "format": "date" },
+                                    "fin": { "type": "string", "format": "date" }, "nature": { "type": "string", "enum": ["ANNUEL", "MALADIE", "EXCEPTIONNEL"] } } },
+          "response": { "status": 201, "schema": { "type": "object", "properties": { "reference": { "type": "string" } } } }
+        },
+        "lireAbsence": {
+          "method": "GET", "path": "/absences/{reference}",
+          "pathParams": [ { "name": "reference", "required": true, "schema": { "type": "string", "pattern": "^ABS-[0-9]{4}-[0-9]{4}$" } } ],
+          "queryParams": [ { "name": "champs", "required": false, "schema": { "type": "array", "items": { "type": "string" } } } ],
+          "body": null,
+          "response": { "status": 200, "schema": null }
+        }
+      }
+    }
+  }
+}

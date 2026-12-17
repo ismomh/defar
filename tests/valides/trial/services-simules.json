@@ -1,0 +1,13 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études", "login": "A001", "roles": ["agent"] }
+  },
+  "services": {
+    "conges:sirh": {
+      "declarerAbsence": { "status": 201, "body": { "reference": "ABS-2027-0001" } },
+      "annulerAbsence": [ { "status": 503 }, { "timeout": true }, { "status": 204 } ]
+    },
+    "rh-socle:annuaire": { "lister_agents": { "timeout": true } }
+  }
+}

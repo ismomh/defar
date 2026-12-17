@@ -1,0 +1,63 @@
+// Outils des parcours de bout en bout : données remises à zéro avant chaque parcours, console du
+// navigateur surveillée (aucune erreur ni avertissement n'est toléré), gestes courants.
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+
+export { expect };
+
+export const test = base.extend<{ console: string[] }>({
+  console: [async ({ page, request }, use) => {
+    const reponse = await request.post('/api/essai/reinitialiser', { data: {} });
+    expect(reponse.ok()).toBeTruthy();
+    const messages: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') messages.push(`[${m.type()}] ${m.text()} (${m.location().url})`);
+    });
+    page.on('pageerror', (e) => messages.push(`[exception] ${e.message}`));
+    await use(messages);
+    expect(messages, 'console du navigateur : aucune erreur ni avertissement').toEqual([]);
+  }, { auto: true }],
+});
+
+/** Ouvre l'application et choisit un persona sur l'écran de connexion. */
+export async function connecter(page: Page, persona: string, adresse = '/'): Promise<void> {
+  await page.goto(adresse);
+  await page.locator(`[data-persona="${persona}"]`).click();
+  await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+}
+
+/** Change de persona par la barre du mode essai. */
+export async function changerDePersona(page: Page, nom: string): Promise<void> {
+  await page.getByRole('combobox', { name: 'Persona courant' }).click();
+  await page.locator('.ant-select-dropdown:visible').getByText(nom, { exact: false }).click();
+  await expect(page.getByRole('button', { name: `Compte de ${nom}` })).toBeVisible();
+}
+
+/** Bloc d'un champ (libellé, saisie, aide, erreur) d'après son bind. */
+export const champ = (page: Page | Locator, bind: string): Locator => page.locator(`.df-champ[data-champ="${bind}"]`);
+
+/** Saisit une date-heure (« 11/01/2027 09:00 ») dans le champ lié. */
+export async function saisirDateHeure(page: Page, bind: string, valeur: string): Promise<void> {
+  const saisie = champ(page, bind).locator('input');
+  await saisie.click();
+  await saisie.fill(valeur);
+  await saisie.press('Enter');
+  await expect(saisie).toHaveValue(valeur);
+}
+
+/** Choisit un enregistrement lié dans la liste à recherche distante du champ. */
+export async function choisirLien(page: Page, bind: string, recherche: string, libelle: string): Promise<void> {
+  const saisie = champ(page, bind).locator('input');
+  await saisie.click();
+  await saisie.fill(recherche);
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: libelle }).first().click();
+  await expect(champ(page, bind)).toContainText(libelle);
+}
+
+/** Message passager (succès, erreur) affiché en haut de la page. */
+export const message = (page: Page, texte: string | RegExp): Locator => page.locator('.ant-message-notice').filter({ hasText: texte }).last();
+
+/** Lignes du tableau de données (sans la ligne de mesure d'Ant Design). */
+export const lignes = (page: Page | Locator): Locator => page.locator('.df-tableau tbody tr.ant-table-row');
+
+/** Entrée du menu principal. */
+export const menu = (page: Page, libelle: string): Locator => page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: libelle, exact: true });

@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/trial/v1.json",
+  "title": "Jeu d'essai du projet",
+  "description": "Horloge de référence, personas et données propres du jeu d'essai (fichier trial.json, à la racine du projet). Sert à l'aperçu, aux maquettes et aux scénarios ; rien de ce fichier n'est chargé en production.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "clock": {
+      "description": "Date et heure auxquelles le jeu d'essai est cohérent : l'aperçu et les scénarios démarrent à cet instant (fuseau de l'application si aucun décalage n'est donné).",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:\\d{2})?$"
+    },
+    "personas": {
+      "description": "Utilisateurs fictifs, avec leurs rôles applicatifs.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../module/v1.json#/$defs/kebabName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/persona"
+      },
+      "minProperties": 1
+    },
+    "data": {
+      "description": "Annuaire et données d'essai propres au projet, chargés après ceux des modules (catalogue compris) : par exemple une structure et un agent de DRH absents du jeu d'essai de rh-socle. Toute entité d'un module du projet, désignée par son nom qualifié (« rh-socle:Agent »). Les personas peuvent s'y appuyer (login).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dataSet"
+      }
+    },
+    "services": {
+      "description": "Réponses simulées des services appelés (éléments de type service), par service qualifié (« conges:sirh ») puis par opération (operationId). En mode essai, aucun appel ne sort : le simulateur contrôle la requête contre le schéma de l'opération et rend la réponse simulée. Un scénario peut remplacer ces simulations pour les opérations qu'il cite.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/qualifiedService"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/simulations"
+      }
+    }
+  },
+  "required": [
+    "personas"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "persona": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Qui est cette personne (ex. « Awa Diop, agent du service Études »).",
+          "type": "string",
+          "minLength": 1
+        },
+        "login": {
+          "description": "Identifiant de connexion : valeur de l'attribut désigné par auth.user.login dans l'entité des utilisateurs.",
+          "type": "string",
+          "minLength": 1
+        },
+        "roles": {
+          "description": "Rôles applicatifs du manifeste.",
+          "type": "array",
+          "items": {
+            "$ref": "../module/v1.json#/$defs/kebabName"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "label",
+        "roles"
+      ],
+      "additionalProperties": false
+    },
+    "dataSet": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "entity": {
+          "description": "Entité, préfixée par son module (ex. « rh-socle:Agent », « conges:SoldeConge »).",
+          "$ref": "../app/v1.json#/$defs/qualifiedName"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "../data/v1.json#/$defs/row"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "entity",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "qualifiedService": {
+      "description": "Service préfixé par son module (ex. « conges:sirh »).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "message": "service attendu sous la forme module:service (ex. conges:sirh)"
+    },
+    "simulations": {
+      "description": "Simulation de chaque opération citée du service.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../subscriptions/v1.json#/$defs/operationId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/simulation"
+      },
+      "minProperties": 1
+    },
+    "simulation": {
+      "description": "Réponse simulée : une réponse rendue à chaque tentative, une suite (la tentative n de chaque appel reçoit la n-ième, la dernière se répète) ou un délai dépassé.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/simulatedResponse"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/simulatedResponse"
+          },
+          "minItems": 1
+        }
+      ],
+      "message": "simulation attendue : { status, body? }, { timeout: true } ou une liste non vide de ces réponses"
+    },
+    "simulatedResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "description": "Code HTTP rendu.",
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            },
+            "body": {
+              "description": "Corps JSON de la réponse."
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "timeout": {
+              "description": "Délai dépassé, sans attente réelle.",
+              "const": true
+            }
+          },
+          "required": [
+            "timeout"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

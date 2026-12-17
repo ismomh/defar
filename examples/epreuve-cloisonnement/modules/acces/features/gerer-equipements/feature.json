@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "gerer-equipements",
+  "label": "Gérer les équipements",
+  "description": "Le gestionnaire des moyens tient les équipements de son site ; un équipement appartient à une structure, renseignée d'office avec celle de qui le crée, et s'expédie à la structure de tutelle tant qu'elle reste dans le site.",
+  "menu": [
+    { "id": "equipements", "label": "Équipements", "icon": "box", "category": "Moyens", "screen": "equipement-list" }
+  ]
+}

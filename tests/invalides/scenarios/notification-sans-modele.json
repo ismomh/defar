@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Notifie", "steps": [{ "as": "awa", "transition": "soumettre", "on": "reunion", "expect": { "notified": [{ "to": "moussa" }] } }] }] }

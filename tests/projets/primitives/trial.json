@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa, gestionnaire", "login": "A001", "roles": ["gestionnaire"] }
+  },
+  "services": {
+    "dossiers:registre": { "enregistrerDossier": { "status": 201, "body": { "numero": "REG-2027-0001" } } }
+  }
+}

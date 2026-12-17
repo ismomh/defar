@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "seuilValidationDrh": {
+      "label": "Jours ouvrés au-delà desquels la DRH valide",
+      "description": "Une demande de plus de jours ouvrés que ce seuil passe par la DRH après le chef de service ; une demande égale au seuil ou plus courte s'arrête au chef de service. La valeur est lue quand le chef de service valide, à l'ouverture de l'étape de la DRH : une demande soumise avant un changement le suit, une demande déjà validée par le chef de service n'est pas reprise.",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "unit": "jours ouvrés"
+    }
+  }
+}

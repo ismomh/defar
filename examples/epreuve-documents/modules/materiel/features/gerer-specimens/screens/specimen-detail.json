@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "specimen-detail",
+  "title": "Spécimen de signature",
+  "template": "form",
+  "entity": "Specimen",
+  "content": [
+    { "breadcrumb": { "items": ["Administration", "Spécimens de signature", "Spécimen"] } },
+    { "heading": { "title": "Spécimen de signature" } },
+    { "alert": { "variant": "info", "content": "L'image déposée n'est montrée à personne, ni ici ni ailleurs : seul le rendu d'un document la lit." } },
+    { "row": { "content": [{ "field": { "bind": "titulaire" } }, { "field": { "bind": "image" } }] } },
+    { "row": { "align": "end", "content": [{ "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } }, { "button": { "primary": true, "content": "Enregistrer", "operation": "save" } }] } }
+  ]
+}

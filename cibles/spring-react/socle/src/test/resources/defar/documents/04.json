@@ -1,0 +1,382 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "documents/1"
+  ],
+  "app": {
+    "name": "vecteurs",
+    "label": "Vecteurs des documents",
+    "version": "1.0.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Africa/Lagos",
+      "currency": "XOF"
+    },
+    "auth": {
+      "user": {
+        "entity": "vecteurs:Agent",
+        "login": "matricule"
+      }
+    }
+  },
+  "modules": {
+    "vecteurs": {
+      "name": "vecteurs",
+      "label": "Vecteurs",
+      "origin": "local"
+    }
+  },
+  "roles": {},
+  "menu": [],
+  "enums": {
+    "vecteurs:Priorite": {
+      "label": "Priorite",
+      "values": [
+        {
+          "code": "HAUTE",
+          "label": "Haute"
+        },
+        {
+          "code": "BASSE",
+          "label": "Basse"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "vecteurs:Agent": {
+      "module": "vecteurs",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nom",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "matricule"
+        },
+        "nom": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nom",
+          "label": "nom"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vecteurs:Service": {
+      "module": "vecteurs",
+      "name": "Service",
+      "label": {
+        "singular": "Service",
+        "plural": "Services"
+      },
+      "display": "libelle",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "libelle"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vecteurs:Specimen": {
+      "module": "vecteurs",
+      "name": "Specimen",
+      "label": {
+        "singular": "Specimen",
+        "plural": "Specimens"
+      },
+      "display": null,
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "image": {
+          "kind": "attribute",
+          "type": "image",
+          "renderOnly": {
+            "holder": "titulaire"
+          },
+          "name": "image",
+          "label": "image"
+        },
+        "titulaire": {
+          "kind": "relation",
+          "relation": "oneToOne",
+          "target": "vecteurs:Agent",
+          "name": "titulaire",
+          "label": "titulaire"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vecteurs:Demande": {
+      "module": "vecteurs",
+      "name": "Demande",
+      "label": {
+        "singular": "Demande",
+        "plural": "Demandes"
+      },
+      "display": "reference",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "reference": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "reference",
+          "label": "reference"
+        },
+        "motif": {
+          "kind": "attribute",
+          "type": "text",
+          "multiline": true,
+          "name": "motif",
+          "label": "motif"
+        },
+        "urgent": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "urgent",
+          "label": "urgent"
+        },
+        "priorite": {
+          "kind": "attribute",
+          "type": "enum",
+          "enum": "vecteurs:Priorite",
+          "name": "priorite",
+          "label": "priorite"
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "quantite"
+        },
+        "jour": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "jour",
+          "label": "jour"
+        },
+        "instant": {
+          "kind": "attribute",
+          "type": "datetime",
+          "name": "instant",
+          "label": "instant"
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vecteurs:Agent",
+          "name": "demandeur",
+          "label": "demandeur"
+        },
+        "service": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vecteurs:Service",
+          "name": "service",
+          "label": "service"
+        },
+        "piece": {
+          "kind": "attribute",
+          "type": "image",
+          "name": "piece",
+          "label": "piece"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {},
+  "moduleRoles": {},
+  "features": {},
+  "screens": {},
+  "workflows": [],
+  "events": {},
+  "subscriptions": [],
+  "notifications": {},
+  "elements": [],
+  "seed": [],
+  "toImplement": [],
+  "documents": {
+    "vecteurs:fiche": {
+      "module": "vecteurs",
+      "name": "fiche",
+      "label": "Fiche des vecteurs",
+      "entity": "vecteurs:Demande",
+      "template": {
+        "resource": "e1b8d934355f09713a8e56472ead91fc7d331414ae01fe736b8643dece1da854",
+        "name": "gabarit-fictif.pdf",
+        "inventory": {
+          "pages": 1,
+          "fields": [
+            {
+              "name": "texte",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                741.5,
+                301,
+                19
+              ],
+              "maxLength": 12
+            },
+            {
+              "name": "multiligne",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                681.5,
+                301,
+                51
+              ],
+              "multiline": true
+            },
+            {
+              "name": "case",
+              "type": "checkbox",
+              "page": 1,
+              "rect": [
+                209.5,
+                653.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "radio",
+              "type": "radio",
+              "page": 1,
+              "rect": [
+                209.5,
+                625.5,
+                15,
+                15
+              ],
+              "options": [
+                "Un",
+                "Deux"
+              ]
+            },
+            {
+              "name": "deroulante",
+              "type": "dropdown",
+              "page": 1,
+              "rect": [
+                209.5,
+                597.5,
+                301,
+                19
+              ],
+              "options": [
+                "Alpha",
+                "Bêta"
+              ]
+            },
+            {
+              "name": "liste",
+              "type": "list",
+              "page": 1,
+              "rect": [
+                209.5,
+                569.5,
+                301,
+                41
+              ],
+              "options": [
+                "Nord",
+                "Sud"
+              ]
+            },
+            {
+              "name": "image",
+              "type": "button",
+              "page": 1,
+              "rect": [
+                210,
+                520,
+                120,
+                40
+              ]
+            },
+            {
+              "name": "nom_ŋ",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                491.5,
+                301,
+                19
+              ]
+            }
+          ]
+        }
+      },
+      "specimens": {
+        "entity": "vecteurs:Specimen",
+        "attribute": "image"
+      },
+      "fields": {
+        "texte": {
+          "value": "motif"
+        },
+        "case": {
+          "value": "urgent"
+        },
+        "multiligne": {
+          "value": "reference"
+        }
+      },
+      "blank": [
+        "liste"
+      ]
+    }
+  }
+}

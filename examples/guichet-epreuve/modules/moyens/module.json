@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "moyens",
+  "label": "Moyens",
+  "description": "Famille Moyens du guichet de formulaires (fictif) : expédition de courrier, impression, photocopie, réservation de vol et d'hôtel, intervention technique et coordination des déplacements. Chaque demande est saisie par un agent, validée par son chef, puis traitée par le Service logistique et moyens ou l'antenne logistique d'un site.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur",
+      "traitant",
+      "lecteur"
+    ]
+  },
+  "features": [
+    "expedition-courrier",
+    "demande-impression",
+    "demande-photocopie",
+    "vol-hotel",
+    "demande-intervention",
+    "coordination-deplacements"
+  ]
+}

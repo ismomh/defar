@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "agent-carriere",
+  "title": "Carrière d'un agent",
+  "template": "form",
+  "entity": "Agent",
+  "content": [
+    {
+      "heading": {
+        "title": "Carrière d'un agent"
+      }
+    },
+    {
+      "field": {
+        "bind": "nomComplet"
+      }
+    },
+    {
+      "placeholder": {
+        "kind": "text",
+        "lines": 4
+      }
+    }
+  ]
+}

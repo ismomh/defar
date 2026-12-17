@@ -1,0 +1,8 @@
+{
+  "name": "salles",
+  "label": "Salles",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react" },
+  "modules": { "local": ["reservations"] },
+  "designSystem": { "logo": "assets/Logo société.PNG", "font": "assets/polices/Texte Courant.TTF" }
+}

@@ -1,0 +1,46 @@
+{
+  "scenarios": [
+    {
+      "id": "seuil-abaisse",
+      "label": "La DRH abaisse le seuil",
+      "covers": [
+        "settings.seuilValidationDrh"
+      ],
+      "settings": {
+        "seuilValidationDrh": 8
+      },
+      "steps": [
+        {
+          "as": "drh",
+          "setting": "seuilValidationDrh",
+          "value": 5
+        },
+        {
+          "as": "drh",
+          "setting": "seuilValidationDrh",
+          "value": 61,
+          "expect": {
+            "refused": "range"
+          }
+        },
+        {
+          "as": "agent",
+          "setting": "conges:seuilValidationDrh",
+          "value": 5,
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "drh",
+          "setting": "seuilValidationDrh",
+          "value": 6,
+          "version": 0,
+          "expect": {
+            "refused": "conflict"
+          }
+        }
+      ]
+    }
+  ]
+}

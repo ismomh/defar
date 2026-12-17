@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job", "label": "Clôturer le mois", "schedule": { "monthly": { "day": "last", "at": "23:00" } }, "emit": "MoisCloture" }

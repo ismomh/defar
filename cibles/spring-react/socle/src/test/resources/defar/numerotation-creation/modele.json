@@ -1,0 +1,2166 @@
+{
+  "format": "defar-modele/2",
+  "capabilities": [
+    "documents/1",
+    "sequences/1"
+  ],
+  "app": {
+    "name": "epreuve-documents",
+    "label": "Sorties de matériel",
+    "description": "Application d'épreuve des documents d'un enregistrement (projet fictif) : un agent demande la sortie d'un équipement du magasin ; le chef de service puis le magasin visent la demande ; à la validation, le bon de sortie est produit et attaché à la demande, avec son code de vérification. Pendant la circulation, le demandeur, le chef et le magasin obtiennent un aperçu marqué « Document non définitif ». Les signatures du bon sont des spécimens fictifs, rendus seulement dans le document. Le logo est un disque fictif, et la police du projet (DejaVu Serif, licence de src/pdf/polices/LICENCE-DejaVu.txt) sert au client comme au bon de sortie.",
+    "version": "0.1.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "Europe/Paris"
+    },
+    "designSystem": {
+      "primaryColor": "#7A3E12",
+      "logo": {
+        "resource": "de8e8df4c0cac0fb7f2204392244ea10741054aaac2b1502e78c276f381bec96",
+        "mediaType": "image/png"
+      },
+      "font": {
+        "resource": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab",
+        "mediaType": "font/ttf"
+      }
+    },
+    "target": {
+      "generator": "spring-react"
+    },
+    "auth": {
+      "provider": "keycloak",
+      "user": {
+        "entity": "rh-socle:Agent",
+        "login": "matricule",
+        "email": "email"
+      }
+    }
+  },
+  "modules": {
+    "materiel": {
+      "name": "materiel",
+      "label": "Sorties de matériel",
+      "description": "Demandes de sortie d'un équipement du magasin, visées par le chef de service puis le magasin ; bon de sortie produit à la validation, aperçu non définitif pendant la circulation ; registre des spécimens de signature.",
+      "version": "0.1.0",
+      "origin": "local"
+    },
+    "rh-socle": {
+      "name": "rh-socle",
+      "label": "Socle RH",
+      "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+      "version": "1.5.0",
+      "origin": "catalog"
+    },
+    "business-lifecycle": {
+      "name": "business-lifecycle",
+      "label": "Cycle de vie métier",
+      "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
+      "version": "2.5.0",
+      "origin": "catalog"
+    }
+  },
+  "roles": {
+    "demandeur": {
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent qui demande la sortie d'un équipement ; obtient l'aperçu du bon de ses demandes.",
+      "includes": [
+        "materiel:demandeur"
+      ]
+    },
+    "chef-service": {
+      "name": "chef-service",
+      "label": "Chef de service",
+      "description": "Vise les demandes de sortie ; obtient l'aperçu du bon.",
+      "includes": [
+        "materiel:chef"
+      ]
+    },
+    "magasinier": {
+      "name": "magasinier",
+      "label": "Magasinier",
+      "description": "Vise les demandes de sortie après le chef de service ; obtient l'aperçu du bon.",
+      "includes": [
+        "materiel:magasinier"
+      ]
+    },
+    "controleur": {
+      "name": "controleur",
+      "label": "Contrôleur",
+      "description": "Lit toutes les demandes et télécharge les bons produits ; n'obtient pas d'aperçu à la demande.",
+      "includes": [
+        "materiel:controleur"
+      ]
+    },
+    "administrateur": {
+      "name": "administrateur",
+      "label": "Administrateur",
+      "description": "Tient les équipements et le registre des spécimens de signature.",
+      "includes": [
+        "materiel:administrateur",
+        "rh-socle:administrateur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Magasin",
+      "items": [
+        {
+          "id": "materiel:sorties",
+          "label": "Demandes de sortie",
+          "icon": "file",
+          "category": "Magasin",
+          "screen": "materiel:sortie-list",
+          "feature": "materiel:demander-sortie"
+        },
+        {
+          "id": "materiel:sorties-a-viser",
+          "label": "Sorties à viser",
+          "icon": "check",
+          "category": "Magasin",
+          "screen": "materiel:sorties-a-viser",
+          "feature": "materiel:viser-sorties"
+        }
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        {
+          "id": "materiel:equipements",
+          "label": "Équipements",
+          "icon": "box",
+          "category": "Administration",
+          "screen": "materiel:equipement-list",
+          "feature": "materiel:gerer-specimens"
+        },
+        {
+          "id": "materiel:specimens",
+          "label": "Spécimens de signature",
+          "icon": "edit",
+          "category": "Administration",
+          "screen": "materiel:specimen-list",
+          "feature": "materiel:gerer-specimens"
+        },
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        },
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ]
+    }
+  ],
+  "enums": {
+    "materiel:PrioriteSortie": {
+      "label": "Priorité d'une sortie",
+      "values": [
+        {
+          "code": "HAUTE",
+          "label": "Haute"
+        },
+        {
+          "code": "NORMALE",
+          "label": "Normale"
+        },
+        {
+          "code": "BASSE",
+          "label": "Basse"
+        }
+      ]
+    },
+    "materiel:StatutSortie": {
+      "label": "Statut d'une demande de sortie",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        }
+      ]
+    },
+    "rh-socle:NiveauStructure": {
+      "label": "Niveau d'une structure",
+      "values": [
+        {
+          "code": "DIRECTION",
+          "label": "Direction"
+        },
+        {
+          "code": "SERVICE",
+          "label": "Service"
+        },
+        {
+          "code": "SITE",
+          "label": "Site"
+        },
+        {
+          "code": "ANTENNE",
+          "label": "Antenne"
+        },
+        {
+          "code": "UNITE",
+          "label": "Unité"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "materiel:Equipement": {
+      "module": "materiel",
+      "name": "Equipement",
+      "label": {
+        "singular": "Équipement",
+        "plural": "Équipements"
+      },
+      "description": "Équipement du magasin qu'un agent peut emprunter.",
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 120
+        },
+        "inventaire": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "inventaire",
+          "label": "Numéro d'inventaire",
+          "description": "Attribué à la création de l'équipement : aucune transition ne le cite.",
+          "sequence": {
+            "format": "EQ-{n:3}"
+          },
+          "readOnly": true,
+          "unique": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "materiel:DemandeSortie": {
+      "module": "materiel",
+      "name": "DemandeSortie",
+      "label": {
+        "singular": "Demande de sortie",
+        "plural": "Demandes de sortie"
+      },
+      "description": "Demande de sortie d'un équipement du magasin, visée par le chef de service puis le magasin ; son bon de sortie est produit à la validation.",
+      "display": "reference",
+      "key": "reference",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "reference": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "reference",
+          "label": "Référence",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "numero": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "numero",
+          "label": "Numéro de sortie",
+          "description": "Attribué à la première soumission, gardé après un refus et une nouvelle soumission.",
+          "sequence": {
+            "format": "DS-{year}-{n:4}"
+          },
+          "readOnly": true,
+          "unique": true
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "default": 1,
+          "min": 1
+        },
+        "urgent": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "urgent",
+          "label": "Urgent",
+          "default": false
+        },
+        "priorite": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "priorite",
+          "label": "Priorité",
+          "required": true,
+          "default": "NORMALE",
+          "enum": "materiel:PrioriteSortie"
+        },
+        "dateSortie": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateSortie",
+          "label": "Date de sortie",
+          "required": true
+        },
+        "motif": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motif",
+          "label": "Motif",
+          "required": true,
+          "maxLength": 500
+        },
+        "statut": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "statut",
+          "label": "Statut",
+          "readOnly": true,
+          "default": "BROUILLON",
+          "enum": "materiel:StatutSortie",
+          "state": true
+        },
+        "motifRefus": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "motifRefus",
+          "label": "Motif du refus",
+          "maxLength": 500
+        },
+        "bonSigne": {
+          "kind": "attribute",
+          "type": "file",
+          "name": "bonSigne",
+          "label": "Bon de sortie",
+          "readOnly": true,
+          "accept": [
+            "application/pdf"
+          ]
+        },
+        "demandeur": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "demandeur",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "equipement": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "materiel:Equipement",
+          "name": "equipement",
+          "label": "Équipement",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": [
+        "materiel:demander-sortie/workflow"
+      ]
+    },
+    "materiel:Specimen": {
+      "module": "materiel",
+      "name": "Specimen",
+      "label": {
+        "singular": "Spécimen de signature",
+        "plural": "Spécimens de signature"
+      },
+      "description": "Registre des spécimens de signature : une image par titulaire, jamais téléchargeable, rendue seulement dans un document produit. Ce n'est ni une signature électronique ni une preuve.",
+      "display": null,
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "image": {
+          "kind": "attribute",
+          "type": "image",
+          "name": "image",
+          "label": "Spécimen",
+          "required": true,
+          "accept": [
+            "image/png",
+            "image/jpeg"
+          ],
+          "renderOnly": {
+            "holder": "titulaire"
+          }
+        },
+        "titulaire": {
+          "kind": "relation",
+          "relation": "oneToOne",
+          "target": "rh-socle:Agent",
+          "name": "titulaire",
+          "label": "Titulaire",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Structure": {
+      "module": "rh-socle",
+      "name": "Structure",
+      "label": {
+        "singular": "Structure",
+        "plural": "Structures"
+      },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "code": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "code",
+          "label": "Code",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "libelle",
+          "label": "Libellé",
+          "required": true,
+          "maxLength": 200
+        },
+        "niveau": {
+          "kind": "attribute",
+          "type": "enum",
+          "name": "niveau",
+          "label": "Niveau",
+          "enum": "rh-socle:NiveauStructure"
+        },
+        "parent": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "parent",
+          "label": "Parent"
+        },
+        "responsable": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "responsable",
+          "label": "Responsable"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "rh-socle:Agent": {
+      "module": "rh-socle",
+      "name": "Agent",
+      "label": {
+        "singular": "Agent",
+        "plural": "Agents"
+      },
+      "display": "nomComplet",
+      "key": "matricule",
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "matricule": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "matricule",
+          "label": "Matricule",
+          "required": true,
+          "unique": true,
+          "maxLength": 20
+        },
+        "nomComplet": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "nomComplet",
+          "label": "Nom complet",
+          "required": true,
+          "maxLength": 200
+        },
+        "email": {
+          "kind": "attribute",
+          "type": "email",
+          "name": "email",
+          "label": "Adresse électronique"
+        },
+        "structure": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "structure",
+          "label": "Structure",
+          "required": true
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {
+    "currentUser": {
+      "name": "currentUser",
+      "platform": true,
+      "usage": "filter",
+      "description": "Le champ désigne l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation de l'entité qui désigne un agent"
+        }
+      },
+      "kind": "platform"
+    },
+    "roleMembers": {
+      "name": "roleMembers",
+      "platform": true,
+      "usage": "approver",
+      "description": "Les utilisateurs qui ont un rôle du module.",
+      "params": {
+        "role": {
+          "required": true,
+          "description": "Rôle du module"
+        }
+      },
+      "kind": "platform"
+    },
+    "materiel:mesDemandes": {
+      "module": "materiel",
+      "name": "mesDemandes",
+      "feature": "materiel:demander-sortie",
+      "usage": "filter",
+      "entity": "materiel:DemandeSortie",
+      "label": "Mes demandes de sortie",
+      "kind": "call",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "rh-socle:managerOf": {
+      "module": "rh-socle",
+      "name": "managerOf",
+      "feature": "rh-socle:structures",
+      "usage": "approver",
+      "entity": null,
+      "label": "Responsable hiérarchique",
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.managerOf"
+    },
+    "rh-socle:sameStructureAs": {
+      "module": "rh-socle",
+      "name": "sameStructureAs",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Même structure que l'utilisateur connecté",
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.sameStructureAs"
+    },
+    "business-lifecycle:awaitingDecision": {
+      "module": "business-lifecycle",
+      "name": "awaitingDecision",
+      "feature": "business-lifecycle:approbations",
+      "usage": "filter",
+      "entity": null,
+      "label": "En attente de ma décision",
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow",
+      "kind": "toImplement",
+      "element": "business-lifecycle:rules.awaitingDecision"
+    }
+  },
+  "moduleRoles": {
+    "materiel:demandeur": {
+      "module": "materiel",
+      "name": "demandeur",
+      "label": "Demandeur",
+      "description": "Agent : saisit et soumet ses demandes de sortie, obtient l'aperçu de leur bon.",
+      "features": [
+        "materiel:demander-sortie"
+      ],
+      "entities": {
+        "materiel:DemandeSortie": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": {
+            "rule": "materiel:mesDemandes",
+            "with": {}
+          }
+        },
+        "materiel:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      },
+      "documents": [
+        "materiel:bon-de-sortie"
+      ]
+    },
+    "materiel:chef": {
+      "module": "materiel",
+      "name": "chef",
+      "label": "Chef de service",
+      "description": "Vise les demandes de sortie soumises et obtient l'aperçu de leur bon.",
+      "features": [
+        "materiel:viser-sorties"
+      ],
+      "entities": {
+        "materiel:DemandeSortie": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "materiel:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      },
+      "documents": [
+        "materiel:bon-de-sortie"
+      ]
+    },
+    "materiel:magasinier": {
+      "module": "materiel",
+      "name": "magasinier",
+      "label": "Magasinier",
+      "description": "Vise les demandes de sortie après le chef de service et obtient l'aperçu de leur bon.",
+      "features": [
+        "materiel:viser-sorties"
+      ],
+      "entities": {
+        "materiel:DemandeSortie": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "materiel:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      },
+      "documents": [
+        "materiel:bon-de-sortie"
+      ]
+    },
+    "materiel:controleur": {
+      "module": "materiel",
+      "name": "controleur",
+      "label": "Contrôleur",
+      "description": "Lit toutes les demandes et télécharge les bons produits ; la rubrique documents ne le cite pas : il n'obtient pas d'aperçu à la demande.",
+      "features": [
+        "materiel:viser-sorties"
+      ],
+      "entities": {
+        "materiel:DemandeSortie": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        },
+        "materiel:Equipement": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "materiel:administrateur": {
+      "module": "materiel",
+      "name": "administrateur",
+      "label": "Administrateur",
+      "description": "Tient les équipements et dépose les spécimens de signature, qu'il ne peut plus télécharger ensuite.",
+      "features": [
+        "materiel:gerer-specimens"
+      ],
+      "entities": {
+        "materiel:Equipement": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "materiel:Specimen": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:lecteur": {
+      "module": "rh-socle",
+      "name": "lecteur",
+      "label": "Lecteur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {
+            "email": "none"
+          },
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "read",
+          "create": false,
+          "update": false,
+          "delete": false,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    },
+    "rh-socle:administrateur": {
+      "module": "rh-socle",
+      "name": "administrateur",
+      "label": "Administrateur RH",
+      "features": [
+        "rh-socle:consulter-agents",
+        "rh-socle:structures",
+        "rh-socle:agent-carriere"
+      ],
+      "entities": {
+        "rh-socle:Agent": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        },
+        "rh-socle:Structure": {
+          "access": "write",
+          "create": true,
+          "update": true,
+          "delete": true,
+          "attributes": {},
+          "filter": null
+        }
+      }
+    }
+  },
+  "features": {
+    "materiel:demander-sortie": {
+      "module": "materiel",
+      "name": "demander-sortie",
+      "label": "Demander une sortie de matériel",
+      "description": "Un agent saisit sa demande de sortie et la soumet ; le chef de service puis le magasin la visent ; à la validation, le bon de sortie est produit et attaché à la demande. Pendant la circulation, l'aperçu du bon porte « Document non définitif ».",
+      "screens": [
+        "materiel:sortie-detail",
+        "materiel:sortie-list"
+      ],
+      "menu": [
+        {
+          "id": "materiel:sorties",
+          "label": "Demandes de sortie",
+          "icon": "file",
+          "category": "Magasin",
+          "screen": "materiel:sortie-list",
+          "feature": "materiel:demander-sortie"
+        }
+      ],
+      "api": []
+    },
+    "materiel:viser-sorties": {
+      "module": "materiel",
+      "name": "viser-sorties",
+      "label": "Viser les sorties de matériel",
+      "description": "Le chef de service puis le magasin visent les demandes de sortie soumises, ou les refusent avec un motif ; le contrôleur lit toutes les demandes et télécharge les bons produits.",
+      "screens": [
+        "materiel:sortie-a-viser",
+        "materiel:sorties-a-viser"
+      ],
+      "menu": [
+        {
+          "id": "materiel:sorties-a-viser",
+          "label": "Sorties à viser",
+          "icon": "check",
+          "category": "Magasin",
+          "screen": "materiel:sorties-a-viser",
+          "feature": "materiel:viser-sorties"
+        }
+      ],
+      "api": []
+    },
+    "materiel:gerer-specimens": {
+      "module": "materiel",
+      "name": "gerer-specimens",
+      "label": "Tenir les équipements et les spécimens",
+      "description": "L'administrateur tient les équipements du magasin et le registre des spécimens de signature : il dépose l'image d'un titulaire, qui n'est plus servie à personne une fois attachée ; seul le rendu d'un document la lit.",
+      "screens": [
+        "materiel:equipement-detail",
+        "materiel:equipement-list",
+        "materiel:specimen-detail",
+        "materiel:specimen-list"
+      ],
+      "menu": [
+        {
+          "id": "materiel:equipements",
+          "label": "Équipements",
+          "icon": "box",
+          "category": "Administration",
+          "screen": "materiel:equipement-list",
+          "feature": "materiel:gerer-specimens"
+        },
+        {
+          "id": "materiel:specimens",
+          "label": "Spécimens de signature",
+          "icon": "edit",
+          "category": "Administration",
+          "screen": "materiel:specimen-list",
+          "feature": "materiel:gerer-specimens"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:consulter-agents": {
+      "module": "rh-socle",
+      "name": "consulter-agents",
+      "label": "Consulter les agents",
+      "screens": [
+        "rh-socle:agent-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:agents",
+          "label": "Agents",
+          "category": "RH",
+          "screen": "rh-socle:agent-list",
+          "feature": "rh-socle:consulter-agents"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:structures": {
+      "module": "rh-socle",
+      "name": "structures",
+      "label": "Structures",
+      "screens": [
+        "rh-socle:structure-list"
+      ],
+      "menu": [
+        {
+          "id": "rh-socle:structures",
+          "label": "Structures",
+          "category": "RH",
+          "screen": "rh-socle:structure-list",
+          "feature": "rh-socle:structures"
+        }
+      ],
+      "api": []
+    },
+    "rh-socle:agent-carriere": {
+      "module": "rh-socle",
+      "name": "agent-carriere",
+      "label": "Carrière d'un agent",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
+    "business-lifecycle:approbations": {
+      "module": "business-lifecycle",
+      "name": "approbations",
+      "label": "Approbations",
+      "description": "Règles fournies par le moteur de workflow sur les décisions d'approbation en attente.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    }
+  },
+  "screens": {
+    "materiel:sortie-detail": {
+      "module": "materiel",
+      "feature": "materiel:demander-sortie",
+      "id": "sortie-detail",
+      "title": "Demande de sortie",
+      "template": "form",
+      "entity": "materiel:DemandeSortie",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Magasin",
+              "Demandes de sortie",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de sortie",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "reference"
+                }
+              },
+              {
+                "field": {
+                  "bind": "numero"
+                }
+              },
+              {
+                "field": {
+                  "bind": "demandeur"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "equipement"
+                }
+              },
+              {
+                "field": {
+                  "bind": "quantite"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "dateSortie"
+                }
+              },
+              {
+                "field": {
+                  "bind": "priorite"
+                }
+              },
+              {
+                "field": {
+                  "bind": "urgent"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "motif"
+          }
+        },
+        {
+          "field": {
+            "bind": "motifRefus"
+          }
+        },
+        {
+          "field": {
+            "bind": "bonSigne"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Soumettre",
+                  "transition": "soumettre"
+                }
+              },
+              {
+                "button": {
+                  "content": "Reprendre",
+                  "transition": "reprendre"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "materiel:sortie-list": {
+      "module": "materiel",
+      "feature": "materiel:demander-sortie",
+      "id": "sortie-list",
+      "title": "Demandes de sortie",
+      "template": "list",
+      "entity": "materiel:DemandeSortie",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Magasin",
+              "Demandes de sortie"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demandes de sortie",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle demande",
+                  "operation": "create",
+                  "screen": "materiel:sortie-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "reference",
+              "numero",
+              "equipement",
+              "quantite",
+              "dateSortie",
+              "demandeur",
+              "statut"
+            ],
+            "sort": [
+              "-reference"
+            ],
+            "search": [
+              "reference"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "materiel:sortie-detail",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "materiel:sortie-a-viser": {
+      "module": "materiel",
+      "feature": "materiel:viser-sorties",
+      "id": "sortie-a-viser",
+      "title": "Sortie à viser",
+      "template": "form",
+      "entity": "materiel:DemandeSortie",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Magasin",
+              "Sorties à viser",
+              "Demande"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Demande de sortie",
+            "content": [
+              {
+                "field": {
+                  "bind": "statut"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "reference"
+                }
+              },
+              {
+                "field": {
+                  "bind": "demandeur"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "equipement"
+                }
+              },
+              {
+                "field": {
+                  "bind": "quantite"
+                }
+              },
+              {
+                "field": {
+                  "bind": "dateSortie"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "motif"
+          }
+        },
+        {
+          "field": {
+            "bind": "motifRefus"
+          }
+        },
+        {
+          "field": {
+            "bind": "bonSigne"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Viser",
+                  "transition": "valider"
+                }
+              },
+              {
+                "button": {
+                  "content": "Refuser",
+                  "transition": "refuser"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "materiel:sorties-a-viser": {
+      "module": "materiel",
+      "feature": "materiel:viser-sorties",
+      "id": "sorties-a-viser",
+      "title": "Sorties à viser",
+      "template": "list",
+      "entity": "materiel:DemandeSortie",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Magasin",
+              "Sorties à viser"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Sorties à viser"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "reference",
+              "demandeur",
+              "equipement",
+              "quantite",
+              "dateSortie",
+              "statut",
+              "bonSigne"
+            ],
+            "sort": [
+              "-reference"
+            ],
+            "filters": [
+              "statut"
+            ],
+            "screen": "materiel:sortie-a-viser",
+            "paged": true,
+            "empty": "Aucune demande"
+          }
+        }
+      ]
+    },
+    "materiel:equipement-detail": {
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens",
+      "id": "equipement-detail",
+      "title": "Équipement",
+      "template": "form",
+      "entity": "materiel:Equipement",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Équipements",
+              "Équipement"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Équipement"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "code"
+                }
+              },
+              {
+                "field": {
+                  "bind": "libelle"
+                }
+              },
+              {
+                "field": {
+                  "bind": "inventaire"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "materiel:equipement-list": {
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens",
+      "id": "equipement-list",
+      "title": "Équipements",
+      "template": "list",
+      "entity": "materiel:Equipement",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Équipements"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Équipements",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvel équipement",
+                  "operation": "create",
+                  "screen": "materiel:equipement-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "inventaire"
+            ],
+            "sort": [
+              "code"
+            ],
+            "search": [
+              "libelle"
+            ],
+            "screen": "materiel:equipement-detail",
+            "paged": true,
+            "empty": "Aucun équipement"
+          }
+        }
+      ]
+    },
+    "materiel:specimen-detail": {
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens",
+      "id": "specimen-detail",
+      "title": "Spécimen de signature",
+      "template": "form",
+      "entity": "materiel:Specimen",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Spécimens de signature",
+              "Spécimen"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Spécimen de signature"
+          }
+        },
+        {
+          "alert": {
+            "variant": "info",
+            "content": "L'image déposée n'est montrée à personne, ni ici ni ailleurs : seul le rendu d'un document la lit."
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "titulaire"
+                }
+              },
+              {
+                "field": {
+                  "bind": "image"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete"
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "materiel:specimen-list": {
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens",
+      "id": "specimen-list",
+      "title": "Spécimens de signature",
+      "template": "list",
+      "entity": "materiel:Specimen",
+      "content": [
+        {
+          "breadcrumb": {
+            "items": [
+              "Administration",
+              "Spécimens de signature"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Spécimens de signature",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouveau spécimen",
+                  "operation": "create",
+                  "screen": "materiel:specimen-detail"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "titulaire"
+            ],
+            "sort": [
+              "titulaire"
+            ],
+            "screen": "materiel:specimen-detail",
+            "paged": true,
+            "empty": "Aucun spécimen"
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-list",
+      "title": "Agents",
+      "template": "list",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Agents"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "matricule",
+              "nomComplet",
+              "structure.libelle"
+            ],
+            "paged": true
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-list": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-list",
+      "title": "Structures",
+      "template": "list",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Structures"
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle",
+              "parent",
+              "responsable"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "workflows": [
+    {
+      "id": "materiel:demander-sortie/workflow",
+      "module": "materiel",
+      "feature": "materiel:demander-sortie",
+      "label": "Cycle de vie d'une demande de sortie",
+      "entity": "materiel:DemandeSortie",
+      "stateField": "statut",
+      "initial": "BROUILLON",
+      "final": [
+        "VALIDEE"
+      ],
+      "editableStates": [
+        "BROUILLON"
+      ],
+      "transitions": [
+        {
+          "id": "soumettre",
+          "label": "Soumettre",
+          "from": [
+            "BROUILLON"
+          ],
+          "to": "SOUMISE",
+          "roles": [
+            "materiel:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "valider",
+          "label": "Valider",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "VALIDEE",
+          "roles": [],
+          "requires": [],
+          "approval": "visas",
+          "onComplete": [
+            {
+              "produce": {
+                "document": "materiel:bon-de-sortie",
+                "attachTo": "bonSigne"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refuser",
+          "label": "Refuser",
+          "from": [
+            "SOUMISE"
+          ],
+          "to": "REFUSEE",
+          "roles": [
+            "materiel:chef",
+            "materiel:magasinier"
+          ],
+          "requires": [
+            "motifRefus"
+          ],
+          "approval": null,
+          "onComplete": []
+        },
+        {
+          "id": "reprendre",
+          "label": "Reprendre",
+          "from": [
+            "REFUSEE"
+          ],
+          "to": "BROUILLON",
+          "roles": [
+            "materiel:demandeur"
+          ],
+          "requires": [],
+          "approval": null,
+          "onComplete": []
+        }
+      ],
+      "approvals": {
+        "visas": {
+          "id": "visas",
+          "label": "Visas de la sortie",
+          "mode": "sequential",
+          "quorum": "all",
+          "onReject": "refuser",
+          "onNoApprover": "block",
+          "allowSelfApproval": false,
+          "steps": [
+            {
+              "name": "chef",
+              "label": "Visa du chef de service",
+              "approver": {
+                "role": "materiel:chef"
+              }
+            },
+            {
+              "name": "magasin",
+              "label": "Visa du magasin",
+              "approver": {
+                "role": "materiel:magasinier"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "events": {
+    "rh-socle:AgentParti": {
+      "module": "rh-socle",
+      "name": "AgentParti",
+      "label": "Agent parti",
+      "description": "Un agent a quitté l'organisation.",
+      "version": 1,
+      "entity": "rh-socle:Agent",
+      "payload": {
+        "matricule": {
+          "type": "text",
+          "from": "matricule",
+          "required": true
+        },
+        "structure": {
+          "type": "text",
+          "from": "structure.code"
+        }
+      },
+      "lifecycle": {
+        "on": "deleted"
+      },
+      "exported": true,
+      "external": false
+    }
+  },
+  "subscriptions": [],
+  "timers": [],
+  "services": {},
+  "documents": {
+    "materiel:bon-de-sortie": {
+      "module": "materiel",
+      "name": "bon-de-sortie",
+      "label": "Bon de sortie de matériel",
+      "description": "Bon remis au magasin : la demande, les visas du chef de service et du magasin, les signatures rendues depuis le registre des spécimens, le statut du document et son code de vérification.",
+      "entity": "materiel:DemandeSortie",
+      "template": {
+        "resource": "9c28d779b6eeea45bc766776cb8596fdc20e6b1268ff09a4218eb0978ce9653f",
+        "name": "bon-de-sortie.pdf",
+        "inventory": {
+          "pages": 2,
+          "fields": [
+            {
+              "name": "reference",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                741.5,
+                301,
+                19
+              ],
+              "maxLength": 20
+            },
+            {
+              "name": "demandeur",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                713.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "service",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                685.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "equipement",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                657.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "quantite",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                629.5,
+                61,
+                19
+              ]
+            },
+            {
+              "name": "urgent",
+              "type": "checkbox",
+              "page": 1,
+              "rect": [
+                209.5,
+                601.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "priorite",
+              "type": "radio",
+              "page": 1,
+              "rect": [
+                209.5,
+                573.5,
+                15,
+                15
+              ],
+              "options": [
+                "Haute",
+                "Normale",
+                "Basse"
+              ]
+            },
+            {
+              "name": "date_sortie",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                545.5,
+                121,
+                19
+              ]
+            },
+            {
+              "name": "motif",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                485.5,
+                301,
+                51
+              ],
+              "multiline": true
+            },
+            {
+              "name": "signature_demandeur",
+              "type": "button",
+              "page": 1,
+              "rect": [
+                210,
+                436,
+                150,
+                40
+              ]
+            },
+            {
+              "name": "date_soumission",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                407.5,
+                161,
+                19
+              ]
+            },
+            {
+              "name": "visa_chef",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                379.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "visa_chef_date",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                351.5,
+                161,
+                19
+              ]
+            },
+            {
+              "name": "visa_chef_signature",
+              "type": "button",
+              "page": 1,
+              "rect": [
+                210,
+                302,
+                150,
+                40
+              ]
+            },
+            {
+              "name": "visa_magasin",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                273.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "issue_magasin",
+              "type": "text",
+              "page": 1,
+              "rect": [
+                209.5,
+                245.5,
+                161,
+                19
+              ]
+            },
+            {
+              "name": "visa_magasin_signature",
+              "type": "button",
+              "page": 2,
+              "rect": [
+                210,
+                720,
+                150,
+                40
+              ]
+            },
+            {
+              "name": "cadre_reserve_magasin",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                659.5,
+                301,
+                51
+              ],
+              "multiline": true
+            },
+            {
+              "name": "statut_document",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                631.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "code",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                603.5,
+                161,
+                19
+              ]
+            }
+          ]
+        }
+      },
+      "specimens": {
+        "entity": "materiel:Specimen",
+        "attribute": "image"
+      },
+      "fields": {
+        "reference": {
+          "value": "reference"
+        },
+        "demandeur": {
+          "value": "demandeur"
+        },
+        "service": {
+          "value": "demandeur.structure"
+        },
+        "equipement": {
+          "value": "equipement.libelle"
+        },
+        "quantite": {
+          "value": "quantite"
+        },
+        "urgent": {
+          "value": "urgent"
+        },
+        "priorite": {
+          "value": "priorite",
+          "options": {
+            "HAUTE": "Haute",
+            "NORMALE": "Normale",
+            "BASSE": "Basse"
+          }
+        },
+        "date_sortie": {
+          "value": "dateSortie"
+        },
+        "motif": {
+          "value": "motif"
+        },
+        "signature_demandeur": {
+          "transition": "soumettre",
+          "show": "signature"
+        },
+        "date_soumission": {
+          "transition": "soumettre",
+          "show": "at"
+        },
+        "visa_chef": {
+          "step": "visas.chef",
+          "show": "by"
+        },
+        "visa_chef_date": {
+          "step": "visas.chef",
+          "show": "at"
+        },
+        "visa_chef_signature": {
+          "step": "visas.chef",
+          "show": "signature"
+        },
+        "visa_magasin": {
+          "step": "visas.magasin",
+          "show": "by"
+        },
+        "issue_magasin": {
+          "step": "visas.magasin",
+          "show": "outcome"
+        },
+        "visa_magasin_signature": {
+          "step": "visas.magasin",
+          "show": "signature"
+        },
+        "statut_document": {
+          "status": true
+        },
+        "code": {
+          "verification": true
+        }
+      },
+      "blank": [
+        "cadre_reserve_magasin"
+      ]
+    }
+  },
+  "notifications": {
+    "approval-requested": {
+      "id": "approval-requested",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Demande d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre décision est attendue : {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} »."
+    },
+    "approval-reminder": {
+      "id": "approval-reminder",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Relance d'approbation",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Relance : votre décision est attendue pour {{_display}}",
+      "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    }
+  },
+  "elements": [],
+  "seed": [],
+  "toImplement": [
+    {
+      "element": "rh-socle:rules.managerOf",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "approver",
+      "entity": null,
+      "description": "Responsable de la structure de l'agent ; si l'agent est lui-même responsable, celui de la structure parente.",
+      "params": {
+        "of": {
+          "required": true,
+          "description": "Agent dont on cherche le responsable"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.sameStructureAs",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "L'agent désigné par le champ appartient à la structure de l'utilisateur connecté.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "business-lifecycle:rules.awaitingDecision",
+      "module": "business-lifecycle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "Les instances pour lesquelles une décision d'approbation de l'utilisateur connecté est attendue.",
+      "source": "moteur de workflow"
+    }
+  ]
+}

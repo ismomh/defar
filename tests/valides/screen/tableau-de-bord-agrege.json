@@ -1,0 +1,11 @@
+{
+  "id": "tableau-absences",
+  "title": "Absences du mois",
+  "template": "dashboard",
+  "content": [
+    { "kpi": { "label": "Agents absents", "entity": "DemandeConge", "filter": "absencesDuMois", "measure": "countDistinct:agent" } },
+    { "table": { "id": "par-service", "entity": "DemandeConge", "group": "agent.structure", "measure": ["count", "sum:joursOuvres"], "columns": ["Service", "Demandes", "Jours"], "limit": 20 } },
+    { "table": { "id": "par-type", "entity": "DemandeConge", "group": ["year:dateDebut", "type"], "measure": "sum:joursOuvres", "sort": ["-year:dateDebut", "type"] } },
+    { "chart": { "id": "par-etat", "kind": "bar", "stacked": true, "entity": "DemandeConge", "group": ["month:dateDebut", "statut"], "measure": "count", "sort": ["-count"] } }
+  ]
+}

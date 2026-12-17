@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Agent",
+  "kind": "sample",
+  "rows": [
+    { "matricule": "A001", "nomComplet": "Awa Diop", "email": "awa.diop@exemple.org", "structure": "ETU" },
+    { "matricule": "A002", "nomComplet": "Moussa Fall", "email": "moussa.fall@exemple.org", "structure": "ETU" },
+    { "matricule": "A003", "nomComplet": "Fatou Ndiaye", "email": "fatou.ndiaye@exemple.org", "structure": "LOG" },
+    { "matricule": "A004", "nomComplet": "Ibrahima Sow", "email": "ibrahima.sow@exemple.org", "structure": "DG" },
+    { "matricule": "A005", "nomComplet": "Mariama Ba", "email": "mariama.ba@exemple.org", "structure": "LOG" }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "salle-detail",
+  "title": "Salle",
+  "template": "form",
+  "entity": "Salle",
+  "content": [
+    {
+      "heading": {
+        "title": "Salle"
+      }
+    },
+    {
+      "columns": {
+        "cols": 2,
+        "content": [
+          {
+            "card": {
+              "title": "Identité",
+              "content": [
+                {
+                  "field": {
+                    "bind": "nom"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "type"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "capacite"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "active"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "card": {
+              "title": "Emplacement",
+              "content": [
+                {
+                  "field": {
+                    "bind": "localisation"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "photo"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

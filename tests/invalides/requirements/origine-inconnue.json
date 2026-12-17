@@ -1,0 +1,1 @@
+{ "requirements": [], "assumptions": [ { "id": "H1", "text": "Une hypothèse.", "origin": "client", "status": "toConfirm" } ] }

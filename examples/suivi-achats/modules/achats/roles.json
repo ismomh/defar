@@ -1,0 +1,105 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui dépose des demandes d'achat et suit les siennes.",
+      "features": ["demander-achat"],
+      "entities": {
+        "DemandeAchat": {
+          "access": "write",
+          "filter": { "rule": "currentUser", "field": "demandeur", "description": "Un agent ne voit que ses demandes" },
+          "attributes": { "fournisseur": "read", "referenceCommande": "read", "livraisonPrevue": "read" }
+        },
+        "Reception": {
+          "access": "read",
+          "filter": { "rule": "expr", "expr": { "==": [{ "var": "demande.demandeur" }, { "currentUser": [] }] }, "description": "Les réceptions de ses propres demandes" }
+        },
+        "Fournisseur": { "access": "read", "attributes": { "evaluation": "none" } },
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "responsable": {
+      "label": "Responsable de service",
+      "description": "Vise les demandes de ses agents et suit celles de son périmètre.",
+      "features": ["demander-achat", "approuver-demandes"],
+      "entities": {
+        "DemandeAchat": {
+          "access": "read",
+          "filter": {
+            "rule": "toImplement",
+            "description": "Les demandes des agents de la structure dont l'utilisateur est responsable, et de toutes les structures qui en dépendent, à tous les niveaux. Rien s'il n'est responsable d'aucune structure."
+          }
+        },
+        "Fournisseur": { "access": "read", "attributes": { "evaluation": "none" } },
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "acheteur": {
+      "label": "Acheteur",
+      "description": "Passe les commandes des demandes approuvées et tient les fournisseurs à jour.",
+      "features": ["demander-achat", "approuver-demandes", "traiter-commandes", "receptionner"],
+      "entities": {
+        "DemandeAchat": {
+          "access": "read",
+          "filter": {
+            "rule": "expr",
+            "expr": { "in": [{ "var": "statut" }, ["APPROUVEE", "COMMANDEE", "RECUE"]] },
+            "description": "Les demandes approuvées, commandées ou reçues"
+          }
+        },
+        "Fournisseur": { "access": "write", "create": false, "delete": false, "attributes": { "code": "read" } },
+        "Reception": "read",
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "controleur": {
+      "label": "Contrôleur budgétaire",
+      "description": "Vise les demandes de 500 000 F CFA et plus.",
+      "features": ["approuver-demandes"],
+      "entities": {
+        "DemandeAchat": "read",
+        "Fournisseur": "read",
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "directeur": {
+      "label": "Directeur",
+      "description": "Décide des demandes les plus importantes, peut refuser toute demande en cours et suit l'activité.",
+      "features": ["demander-achat", "approuver-demandes", "traiter-commandes"],
+      "entities": {
+        "DemandeAchat": "read",
+        "Reception": "read",
+        "Fournisseur": "read",
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "receptionnaire": {
+      "label": "Réceptionnaire",
+      "description": "Constate les livraisons.",
+      "features": ["receptionner"],
+      "entities": {
+        "Reception": "write",
+        "DemandeAchat": { "access": "read", "filter": { "rule": "aReceptionner", "description": "Les demandes commandées ou reçues" } },
+        "Fournisseur": { "access": "read", "attributes": { "evaluation": "none" } },
+        "CategorieAchat": "read",
+        "UniteMesure": "read"
+      }
+    },
+    "administrateur": {
+      "label": "Administrateur des achats",
+      "description": "Tient les listes de référence et le fichier des fournisseurs.",
+      "features": ["administrer-referentiels", "traiter-commandes"],
+      "entities": {
+        "CategorieAchat": "write",
+        "UniteMesure": "write",
+        "Fournisseur": "write"
+      }
+    }
+  }
+}

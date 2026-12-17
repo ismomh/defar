@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/module/v1.json",
+  "title": "Descripteur de module",
+  "description": "Identité, dépendances, exports, types d'éléments fournis, points d'extension et fonctionnalités d'un module (fichier module.json).",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "description": "Nom technique, sert de préfixe pour les références (ex. « rh-socle:Agent »).",
+      "$ref": "#/$defs/moduleName"
+    },
+    "label": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "version": { "$ref": "#/$defs/semver" },
+    "dependsOn": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/dependency" }
+    },
+    "exports": { "$ref": "#/$defs/exports" },
+    "elementTypes": {
+      "description": "Types d'éléments apportés par le module (ex. workflow fourni par un moteur).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/elementTypeName" },
+      "additionalProperties": { "$ref": "#/$defs/elementType" }
+    },
+    "activation": {
+      "description": "Descripteur de capacité (modules du catalogue seulement) : le module est une capacité que le projet active en le déclarant dans modules.catalog (docs/conception-capacites.md). Sans ce bloc, le module est un module de contenu.",
+      "$ref": "#/$defs/activation"
+    },
+    "organization": {
+      "description": "Organisation que le module déclare (modules du catalogue seulement, un seul par projet) : l'arbre des structures et le rattachement des personnes, que le noyau sait parcourir pour calculer la portée d'un rôle (docs/conception-cloisonnement.md, décision 4). Ne nomme que des éléments du module, exportés.",
+      "$ref": "#/$defs/organization"
+    },
+    "extensionPoints": {
+      "description": "Ce qu'un projet consommateur peut ajouter, masquer ou surcharger. Clé : chemin de l'élément (ex. « entities.Salle.attributes »).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/elementPath" },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/extensionOperation" },
+          {
+            "type": "array",
+            "items": { "$ref": "#/$defs/extensionOperation" },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        ]
+      }
+    },
+    "features": {
+      "description": "Dossiers de features/.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/kebabName" },
+      "uniqueItems": true
+    }
+  },
+  "required": ["name", "label", "version"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "moduleName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "kebabName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "elementTypeName": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "capabilityName": {
+      "description": "Nom d'une capacité : capacité du noyau (camelCase, ex. notifications) ou nom du module du catalogue qui la porte (ex. planification).",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "activation": {
+      "description": "Descripteur d'une capacité fournie par un module du catalogue. Le module le fait évoluer en version mineure tant qu'il ne le durcit pas ; un niveau plus strict ou un requires de plus est un changement majeur.",
+      "type": "object",
+      "properties": {
+        "label": { "description": "Nom de la capacité pour l'analyste (ex. Traitements planifiés).", "type": "string", "minLength": 1 },
+        "description": { "description": "Ce que la capacité permet, en une phrase.", "type": "string" },
+        "level": {
+          "description": "Niveau : default (proposée d'office par l'assistant) ou onDemand (activée seulement sur un besoin cité). Pour un module du catalogue, le niveau ne règle que la consigne de l'assistant et l'affichage : la capacité est activée si et seulement si le module est déclaré.",
+          "enum": ["default", "onDemand"],
+          "message": "niveau attendu : default ou onDemand (core est réservé aux capacités du noyau)"
+        },
+        "execution": {
+          "description": "Capacités d'exécution du modèle résolu que l'usage de la capacité peut requérir (le requis réel est déduit du modèle résolu).",
+          "type": "array",
+          "items": { "$ref": "../primitives/v1.json#/$defs/capability" },
+          "uniqueItems": true
+        },
+        "exploitation": {
+          "description": "Ce que l'exploitation doit fournir quand la capacité est utilisée, en phrases reprises par le bon de livraison et l'assistant, non interprétées.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "requires": {
+          "description": "Autres capacités requises, sans condition, quand celle-ci est activée. Un besoin conditionnel passe par l'usage, pas par requires.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/capabilityName" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["label", "level"],
+      "additionalProperties": false
+    },
+    "organization": {
+      "description": "Forme de l'organisation : entité des structures, relation vers la structure parente, attribut de niveau facultatif (énumération exportée), entité des personnes et relation vers leur structure de rattachement. La clé de l'entité des structures (key) désigne une structure dans les données (for, jeu d'essai).",
+      "type": "object",
+      "properties": {
+        "entity": { "description": "Entité des structures, du module (ex. Structure).", "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+        "parent": { "description": "Relation vers-un de l'entité des structures vers elle-même : la structure parente (vide pour une racine).", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "level": { "description": "Attribut d'énumération de l'entité des structures qui porte son niveau (ex. niveau, codes de NiveauStructure) ; facultatif : sans lui, la portée { level } n'a pas de sens.", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "members": {
+          "description": "Personnes rattachées : entité (celle d'auth.user du projet) et relation vers-un vers l'entité des structures.",
+          "type": "object",
+          "properties": {
+            "entity": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+            "structure": { "$ref": "../domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["entity", "structure"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["entity", "parent", "members"],
+      "additionalProperties": false
+    },
+    "semver": {
+      "description": "Version sémantique (ex. 0.1.0, 1.2.0-rc.1).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "versionConstraint": {
+      "description": "Contrainte de version : exacte (1.4.0), caret (^1.4), tilde (~1.4.2) ou intervalle à la Maven ([1.4,2.0)).",
+      "type": "string",
+      "pattern": "^([\\^~]?(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}(-[0-9A-Za-z.-]+)?|[\\[(][0-9.]*,[0-9.]*[\\])])$"
+    },
+    "elementPath": {
+      "description": "Chemin d'un élément : catégorie puis nom, éventuellement suivi d'un sous-élément (ex. entities.Agent, rules.managerOf, settings.seuilValidationDrh, entities.Salle.attributes).",
+      "type": "string",
+      "pattern": "^(entities|enums|roles|rules|screens|features|api|events|settings|elementTypes)\\.[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)*$"
+    },
+    "extensionOperation": {
+      "enum": ["add", "hide", "override", "addFields", "addActions"]
+    },
+    "dependency": {
+      "type": "object",
+      "properties": {
+        "module": { "$ref": "#/$defs/moduleName" },
+        "version": { "$ref": "#/$defs/versionConstraint" },
+        "uses": {
+          "description": "Éléments exportés du module cible utilisés par ce module.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/elementPath" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["module"],
+      "additionalProperties": false
+    },
+    "exports": {
+      "description": "Éléments mis à disposition des autres modules du projet. Tout le reste est privé.",
+      "type": "object",
+      "properties": {
+        "entities": {
+          "description": "Entités exportées et niveau d'accès accordé aux autres modules.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "additionalProperties": { "enum": ["read", "write"] }
+        },
+        "enums": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "uniqueItems": true
+        },
+        "roles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/kebabName" },
+          "uniqueItems": true
+        },
+        "rules": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "uniqueItems": true
+        },
+        "api": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/kebabName" },
+          "uniqueItems": true
+        },
+        "events": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "uniqueItems": true
+        },
+        "settings": {
+          "description": "Paramètres applicatifs (settings.json) que les autres modules peuvent lire par « module:nom ». Le droit de les modifier reste au module qui les déclare (roles.json).",
+          "type": "array",
+          "items": { "$ref": "../settings/v1.json#/$defs/settingName" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "elementType": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "version": {
+          "description": "Version courante du type (entier, 1 par défaut). Elle change quand un élément valide pour l'ancienne version ne l'est plus ; l'élément porte la sienne par son $schema (…/v<version>.json), et le $id du schéma du type se termine par v<version>.json (docs/types-elements.md, « Version d'un type »).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "schema": { "description": "URI ou chemin relatif du JSON Schema du type.", "type": "string", "minLength": 1 },
+        "editor": { "description": "Identifiant de l'éditeur graphique du type (sans effet aujourd'hui).", "type": "string" },
+        "validator": { "description": "Chemin relatif d'un module JavaScript qui vérifie les références des éléments de ce type (voir docs/types-elements.md). Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "resolver": { "description": "Chemin relatif du traducteur : module JavaScript dont la fonction par défaut, pure et synchrone, traduit un élément en primitives d'exécution (minuteurs, services, abonnements ; schemas/primitives.schema.json). Sans traducteur, les éléments sont recopiés dans la rubrique elements du modèle résolu. Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "operations": { "description": "Chemin relatif du module JavaScript des opérations typées apportées par le type à l'outillage (assistant, studio). Réservé aux modules du catalogue.", "$ref": "#/$defs/codePath" },
+        "migrations": {
+          "description": "Migrations des éléments : clé = version atteinte (2, 3…), valeur = chemin relatif d'un module JavaScript dont la fonction par défaut, pure, fait passer un élément de la version précédente à celle-ci. Appliquées par une opération tracée de l'outillage, jamais à la résolution. Réservé aux modules du catalogue.",
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^([2-9]|[1-9][0-9]+)$", "message": "une migration est rangée sous la version qu'elle atteint : un entier à partir de 2" },
+          "additionalProperties": { "$ref": "#/$defs/codePath" }
+        },
+        "references": {
+          "description": "Où les éléments de ce type font référence aux entités, membres, rôles et règles du module, pour que l'outillage puisse les renommer (format décrit dans docs/edition.md).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "motif": { "description": "Pointeur JSON avec jokers : *, ** et {nom}.", "type": "string", "pattern": "^(/[^/]+)+$" },
+              "genre": { "enum": ["entite", "cle-entite", "membre", "cle-membre", "chemin", "expression", "expression-regles", "role", "cle-role", "role-qualifie", "regle", "cle-regle", "element", "cle-element", "document"] },
+              "entite": { "description": "Entité de référence : {x}, @/pointeur ou ^cle.", "type": "string", "pattern": "^(\\{\\w+\\}|@(/[^/]+)+|\\^\\w+)$" },
+              "module": { "description": "Module visé par un chemin d'élément : ^cle.", "type": "string", "pattern": "^\\^\\w+$" }
+            },
+            "required": ["motif", "genre"],
+            "additionalProperties": false
+          }
+        },
+        "generators": {
+          "description": "Obsolète (décision du 8 décembre 2026) : ce qui dit qu'une cible exécute un type est le socle (ses capacités), pas le module. Toléré, sans effet ; le validateur l'avertit (generators-obsolete) et il sera retiré.",
+          "deprecated": true,
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "minProperties": 1
+        }
+      },
+      "required": ["schema"],
+      "additionalProperties": false
+    },
+    "codePath": {
+      "description": "Chemin relatif d'un module JavaScript, dans le dossier du module (ni chemin absolu, ni « .. »).",
+      "type": "string",
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(^|[/\\\\])\\.\\.([/\\\\]|$)).+\\.m?js$",
+      "message": "chemin relatif d'un fichier .js du module attendu (ni chemin absolu, ni « .. »)"
+    }
+  }
+}

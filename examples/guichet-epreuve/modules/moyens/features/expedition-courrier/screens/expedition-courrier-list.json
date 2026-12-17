@@ -1,0 +1,159 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "expedition-courrier-list",
+  "title": "Expédition de courrier",
+  "template": "list",
+  "entity": "ExpeditionCourrier",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Moyens",
+          "Expédition de courrier"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes d'expédition de courrier",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "expedition-courrier-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle demande"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "modeEnvoi",
+                      "dateSouhaitee",
+                      "nombrePlis",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesExpeditionCourrier",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "expedition-courrier-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "modeEnvoi"
+                    ],
+                    "filter": "aValiderExpeditionCourrier",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "expedition-courrier-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "modeEnvoi",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesExpeditionCourrier",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "expedition-courrier-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "modeEnvoi",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "expedition-courrier-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

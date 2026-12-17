@@ -1,0 +1,124 @@
+// Tableau de bord agrégé de conges (docs/conception-agregats.md, 4.4) : indicateurs, tableaux et
+// graphiques calculés par GET …/aggregate, pour la DRH (tous les services) et pour un chef de service
+// (le sien), en grand écran et à 390 px ; filtre choisi au-dessus d'un tableau agrégé.
+import type { Locator, Page } from '@playwright/test';
+import { changerDePersona, connecter, expect, menu, test } from './outils';
+
+const composant = (page: Page, id: string): Locator => page.locator(`[data-id="${id}"]`);
+const cellules = async (bloc: Locator): Promise<string[][]> => bloc.locator('tbody tr.ant-table-row').evaluateAll((rangees) =>
+  rangees.map((r) => [...r.querySelectorAll('td')].map((td) => (td.textContent ?? '').replace(/[\s  ]+/g, ' ').trim())));
+const indicateur = async (page: Page, id: string): Promise<string> => ((await composant(page, id).locator('.ant-statistic-content').innerText()) ?? '').replace(/[\s  ]+/g, ' ').trim();
+
+/** La dernière colonne d'un tableau agrégé tient dans sa carte : pas de mesure cachée derrière un défilement. */
+async function laDerniereColonneEstVisible(bloc: Locator): Promise<void> {
+  const [carte, colonne] = await Promise.all([bloc.boundingBox(), bloc.locator('thead th').last().boundingBox()]);
+  expect(colonne!.x + colonne!.width).toBeLessThanOrEqual(carte!.x + carte!.width + 1);
+}
+
+async function ouvrirLeTableauDeBord(page: Page, persona: string): Promise<void> {
+  await connecter(page, persona);
+  await menu(page, 'Absences du mois').click();
+  await expect(page.getByRole('heading', { name: 'Absences du mois', level: 1 })).toBeVisible();
+  await expect(composant(page, 'absences-par-service').locator('tbody tr.ant-table-row').first()).toBeVisible();
+}
+
+test('la DRH voit les absences du mois de tous les services', async ({ page }) => {
+  await ouvrirLeTableauDeBord(page, 'khady');
+  await expect.poll(() => indicateur(page, 'agents-absents')).toBe('3');
+  await expect.poll(() => indicateur(page, 'jours-du-mois')).toBe('11');
+  expect(await cellules(composant(page, 'absences-par-service'))).toEqual([
+    ['Service des études', '1', '1', '2'],
+    ['Service logistique', '2', '2', '9'],
+  ]);
+  await expect(composant(page, 'absences-par-service').locator('thead th')).toHaveText(['Service', 'Demandes', 'Agents absents', 'Jours ouvrés']);
+  await laDerniereColonneEstVisible(composant(page, 'absences-par-service'));
+
+  // Graphiques : une barre par groupe, l'infobulle porte le libellé et la valeur.
+  const jours = composant(page, 'jours-par-service');
+  await expect(jours.locator('.df-graphique-marque')).toHaveCount(2);
+  await expect(jours.locator('.df-graphique-marque title')).toHaveText(['Service des études : 2', 'Service logistique : 9']);
+  await expect(jours.getByRole('img', { name: /^Jours ouvrés d'absence par service — Service des études : 2 ; Service logistique : 9$/ })).toBeVisible();
+  const etats = composant(page, 'demandes-par-etat');
+  await expect(etats.locator('.df-graphique-marque title')).toHaveText(['Brouillon : 1', 'Soumise : 1', 'Validée : 4', 'Refusée : 1']);
+  await expect(etats.locator('.df-graphique-valeur')).toHaveText(['1', '1', '4', '1']);
+
+  // Deux regroupements : l'année est fusionnée sur ses rangées, les types suivent l'ordre de l'énumération.
+  const parType = composant(page, 'jours-par-type');
+  expect(await cellules(parType)).toEqual([
+    ['2027', 'Congé annuel', '5'],
+    ['Maladie', '3'],
+    ['Congé exceptionnel', '2'],
+    ['2026', 'Congé annuel', '6'],
+  ]);
+  await expect(parType.locator('td[rowspan="3"]')).toHaveText('2027');
+
+  // Filtre proposé au-dessus du tableau agrégé : le calcul est refait par le serveur.
+  const filtre = composant(page, 'absences-par-service').getByRole('combobox', { name: 'Filtrer par type de congé' });
+  const reponse = page.waitForResponse((r) => r.url().includes('/aggregate') && decodeURIComponent(r.url()).includes('"ANNUEL"'));
+  await filtre.click();
+  await page.locator('.ant-select-dropdown:visible').getByText('Congé annuel', { exact: true }).click();
+  await reponse;
+  await expect.poll(() => cellules(composant(page, 'absences-par-service'))).toEqual([['Service logistique', '1', '1', '6']]);
+});
+
+test('un chef de service ne voit que les absences de son service', async ({ page }) => {
+  await ouvrirLeTableauDeBord(page, 'moussa');
+  await expect.poll(() => indicateur(page, 'agents-absents')).toBe('1');
+  expect(await cellules(composant(page, 'absences-par-service'))).toEqual([['Service des études', '1', '1', '2']]);
+  await expect(composant(page, 'demandes-par-etat').locator('.df-graphique-marque title')).toHaveText(['Soumise : 1', 'Validée : 2', 'Refusée : 1']);
+  expect(await cellules(composant(page, 'jours-par-type'))).toEqual([['2027', 'Congé annuel', '5'], ['Congé exceptionnel', '2']]);
+});
+
+test('à 390 px, le tableau de bord se lit sans débordement ni libellé tronqué', async ({ page }) => {
+  // Le menu se replie à cette largeur : on ouvre le tableau de bord puis on rétrécit la fenêtre (le dessin suit sa largeur).
+  await ouvrirLeTableauDeBord(page, 'khady');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(composant(page, 'absences-par-service').locator('tbody tr.ant-table-row').first()).toBeVisible();
+  const jours = composant(page, 'jours-par-service');
+  await expect(jours.locator('.df-graphique-marque')).toHaveCount(2);
+  // Les libellés tiennent en entier (sinon les barres passeraient à l'horizontale), sans être tronqués.
+  await expect(jours.locator('.df-graphique-categorie')).toHaveText(['Service des études', 'Service logistique']);
+  // Aucun graphique ne dépasse la largeur de la page.
+  const largeurs = await page.locator('.df-graphique').evaluateAll((figures) => figures.map((f) => f.getBoundingClientRect().right));
+  for (const droite of largeurs) expect(droite).toBeLessThanOrEqual(390);
+  await laDerniereColonneEstVisible(composant(page, 'absences-par-service'));
+  const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(defilement).toBeLessThanOrEqual(0);
+});
+
+// Calendrier des absences (modèle d'écran calendar) : planning du mois, une ligne par agent, lu par la liste
+// filtrée sur la fenêtre ; chacun ne voit que ce que ses droits lui ouvrent.
+const calendrier = (page: Page): Locator => page.locator('.df-calendrier');
+
+test('le calendrier des absences : la DRH voit toute la direction, un chef de service le sien', async ({ page }) => {
+  await connecter(page, 'khady');
+  await menu(page, 'Calendrier des absences').click();
+  await expect(page.getByRole('heading', { name: 'Calendrier des absences', level: 1 })).toBeVisible();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Janvier 2027');
+  await expect(calendrier(page)).toHaveAttribute('data-total', '4');
+  await expect(calendrier(page).locator('tbody th[scope="row"]')).toHaveText(['Awa Diop', 'Fatou Ndiaye', 'Mariama Ba', 'Moussa Fall']);
+  // Une absence qui déborde sur février se prolonge : la barre est marquée « continue ».
+  await expect(calendrier(page).locator('.df-cal-element')).toHaveCount(4);
+  await expect(calendrier(page).locator('.df-cal-element').first()).toHaveAttribute('aria-label', /^.+, (Awa Diop|Fatou Ndiaye|Mariama Ba|Moussa Fall), /);
+
+  // Février : le congé de Moussa continue, un autre commence.
+  await calendrier(page).getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Février 2027');
+  await expect(calendrier(page)).toHaveAttribute('data-total', '2');
+
+  await changerDePersona(page, 'Moussa Fall');
+  await menu(page, 'Calendrier des absences').click();
+  await expect(calendrier(page)).toHaveAttribute('data-total', '2');
+  await expect(calendrier(page).locator('tbody th[scope="row"]')).toHaveCount(2);
+});
+
+test('à 390 px, le calendrier des absences se lit en liste, sans débordement', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await connecter(page, 'khady');
+  await page.goto('/e/conges/calendrier-absences');
+  await expect(calendrier(page).locator('.df-cal-liste')).toBeVisible();
+  await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Janvier 2027');
+  const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(defilement).toBeLessThanOrEqual(0);
+});

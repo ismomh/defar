@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "categorie-list",
+  "title": "Catégories d'achat",
+  "template": "list",
+  "entity": "CategorieAchat",
+  "content": [
+    { "heading": { "title": "Catégories d'achat", "content": [{ "button": { "primary": true, "icon": "plus", "content": "Ajouter", "operation": "create" } }] } },
+    { "table": { "bind": ["code", "libelle", "plafond", "referent"], "sort": ["libelle"], "search": ["libelle", "code"] } }
+  ]
+}

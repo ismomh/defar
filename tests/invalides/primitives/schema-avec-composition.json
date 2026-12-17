@@ -1,0 +1,5 @@
+{ "services": { "conges:sirh": { "id": "conges:sirh", "module": "conges", "feature": "conges:valider-demandes", "label": "SIRH",
+  "auth": { "kind": "bearer" }, "timeout": "PT10S", "retries": 5,
+  "operations": { "ping": { "method": "POST", "path": "/ping", "pathParams": [], "queryParams": [],
+    "body": { "type": "object", "properties": { "x": { "oneOf": [ { "type": "string" }, { "type": "integer" } ] } } },
+    "response": { "status": 204, "schema": null } } } } } }

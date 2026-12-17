@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-service-list",
+  "title": "Demandes du service",
+  "template": "list",
+  "entity": "DemandeConge",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Congés",
+          "Demandes du service"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes du service",
+        "subtitle": "Les demandes des agents de votre périmètre",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "agent.nomComplet",
+          "agent.structure.libelle",
+          "type",
+          "dateDebut",
+          "dateFin",
+          "joursOuvres",
+          "statut"
+        ],
+        "sort": [
+          "-dateDebut"
+        ],
+        "search": [
+          "agent.nomComplet",
+          "motif"
+        ],
+        "filters": [
+          "statut",
+          "type"
+        ],
+        "screen": "demande-fiche",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Service de commande du fournisseur", "version": "1.0.0", "description": "Contrat réduit : seule l'opération utilisée par l'application est gardée." },
+  "paths": {
+    "/commandes": {
+      "post": {
+        "operationId": "passerCommande",
+        "summary": "Passer une commande",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Commande" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Commande acceptée",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Accuse" } } }
+          },
+          "422": { "description": "Commande refusée (article inconnu, quantité hors des bornes)" }
+        },
+        "security": [{ "jeton": [] }]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "jeton": { "type": "http", "scheme": "bearer" }
+    },
+    "schemas": {
+      "Commande": {
+        "type": "object",
+        "required": ["article", "quantite", "livraisonSouhaitee"],
+        "additionalProperties": false,
+        "properties": {
+          "article": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "quantite": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "livraisonSouhaitee": { "type": "string", "format": "date" },
+          "service": { "type": ["string", "null"] }
+        }
+      },
+      "Accuse": {
+        "type": "object",
+        "properties": {
+          "numero": { "type": "string" },
+          "livraisonPrevue": { "type": "string", "format": "date" }
+        }
+      }
+    }
+  }
+}

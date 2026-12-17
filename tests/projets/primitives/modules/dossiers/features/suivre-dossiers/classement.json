@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json",
+  "type": "job",
+  "label": "Classer les dossiers périmés",
+  "description": "Chaque nuit, un dossier ouvert dont l'échéance est passée est classé sans suite.",
+  "schedule": { "daily": "02:00" },
+  "emit": "DossierPerime",
+  "forEach": { "entity": "Dossier", "filter": "dossiersPerimes" }
+}

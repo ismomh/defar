@@ -1,0 +1,33 @@
+# {{libelle}} avec sa base PostgreSQL 16 : « docker compose up --build ».
+# Le fournisseur d'identité n'est pas fourni : renseignez DEFAR_OIDC_ISSUER et DEFAR_OIDC_CLIENT_ID
+# (fichier .env à côté de celui-ci, ou environnement).
+services:
+  base:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: {{nomBase}}
+      POSTGRES_USER: {{nomBase}}
+      POSTGRES_PASSWORD: ${DEFAR_BASE_MOT_DE_PASSE:?mot de passe de la base à fournir}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    volumes:
+      - donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{nomBase}} -d {{nomBase}}"]
+      interval: 5s
+      retries: 20
+
+  application:
+    build: .
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      DEFAR_PG: Host=base;Port=5432;Database={{nomBase}};Username={{nomBase}};Password=${DEFAR_BASE_MOT_DE_PASSE}
+      DEFAR_OIDC_ISSUER: ${DEFAR_OIDC_ISSUER:?émetteur OIDC à fournir}
+      DEFAR_OIDC_CLIENT_ID: ${DEFAR_OIDC_CLIENT_ID:?client OIDC à fournir}
+    ports:
+      - "8080:8080"
+    stop_grace_period: 40s
+
+volumes:
+  donnees:

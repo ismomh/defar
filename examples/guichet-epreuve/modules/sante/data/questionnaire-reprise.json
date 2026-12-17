@@ -1,0 +1,70 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "QuestionnaireReprise",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "questionnaire-reprise-agent-est-2-soumise",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "dateReprise": "2027-01-11",
+      "dureeAbsenceJours": 12,
+      "motifAbsence": "MALADIE",
+      "symptomesPersistants": false,
+      "traitementEnCours": true,
+      "besoinAmenagement": false,
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-28"
+    },
+    {
+      "_ref": "questionnaire-reprise-agent-nord-1-en-cours",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "dateReprise": "2027-01-04",
+      "dureeAbsenceJours": 21,
+      "motifAbsence": "ACCIDENT",
+      "symptomesPersistants": true,
+      "traitementEnCours": false,
+      "besoinAmenagement": true,
+      "precisionsAmenagement": "Poste assis et pas de port de charge pendant deux semaines.",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-14",
+      "agentTraitant": "RS-1",
+      "observations": "Entretien avec le référent santé prévu le jour de la reprise."
+    },
+    {
+      "_ref": "questionnaire-reprise-agent-sud-1-traitee",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "dateReprise": "2026-12-21",
+      "dureeAbsenceJours": 5,
+      "motifAbsence": "MALADIE",
+      "symptomesPersistants": false,
+      "traitementEnCours": false,
+      "besoinAmenagement": false,
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-09",
+      "agentTraitant": "CH-SANTE",
+      "observations": "Questionnaire examiné, aucune contre-indication.",
+      "avisReprise": "REPRISE_SANS_RESERVE",
+      "dateTraitement": "2026-12-15"
+    },
+    {
+      "_ref": "questionnaire-reprise-agent-sud-2-brouillon",
+      "demandeur": "AG-SUD-2",
+      "fiche": {
+        "ref": "fiche-agent-sud-2"
+      },
+      "dateReprise": "2027-01-18",
+      "dureeAbsenceJours": 30,
+      "motifAbsence": "MATERNITE",
+      "besoinAmenagement": false
+    }
+  ]
+}

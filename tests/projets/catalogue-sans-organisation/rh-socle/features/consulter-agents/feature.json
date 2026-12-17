@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "consulter-agents",
+  "label": "Consulter les agents",
+  "menu": [{ "id": "agents", "label": "Agents", "category": "RH", "screen": "agent-list" }]
+}

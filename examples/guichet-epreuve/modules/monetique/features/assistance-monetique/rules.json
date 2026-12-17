@@ -1,0 +1,72 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesAssistanceMonetique": {
+      "label": "Mes demandes",
+      "usage": "filter",
+      "entity": "AssistanceMonetique",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderAssistanceMonetique": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "AssistanceMonetique",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesAssistanceMonetique": {
+      "label": "Transmises au Service cartes",
+      "usage": "filter",
+      "entity": "AssistanceMonetique",
+      "description": "Demandes validées, en cours, traitées, ou rejetées par le Service cartes.",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefAssistanceMonetique": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "AssistanceMonetique",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

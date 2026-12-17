@@ -1,0 +1,1 @@
+{ "id": "t", "title": "T", "template": "calendar", "entity": "Reservation", "content": [{ "calendar": { "from": "debut", "color": "Statut" } }] }

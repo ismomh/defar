@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "equipement-list",
+  "title": "Équipements",
+  "template": "list",
+  "entity": "Equipement",
+  "content": [
+    { "breadcrumb": { "items": ["Moyens", "Équipements"] } },
+    {
+      "heading": {
+        "title": "Équipements",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Nouvel équipement", "operation": "create", "screen": "equipement-detail" } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["libelle", "structure", "statut"],
+        "sort": ["libelle"],
+        "search": ["libelle"],
+        "filters": ["statut"],
+        "screen": "equipement-detail",
+        "paged": true,
+        "empty": "Aucun équipement"
+      }
+    }
+  ]
+}

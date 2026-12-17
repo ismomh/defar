@@ -1,0 +1,324 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "rejet-traitant",
+      "label": "L'antenne logistique du Site Sud rejette une demande d'intervention validée : le demandeur est prévenu",
+      "steps": [
+        {
+          "as": "responsable-logistique-sud",
+          "transition": "prendre-en-charge",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "AL-SUD"
+            }
+          }
+        },
+        {
+          "as": "responsable-logistique-sud",
+          "transition": "rejeter",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "responsable-logistique-sud",
+          "transition": "rejeter",
+          "on": "demande-intervention-agent-sud-1-validee",
+          "with": {
+            "motifRefus": "Le remplacement du mobilier relève d'une commande, pas d'une intervention."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-sud-1",
+                "template": "demande-intervention-rejetee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-1",
+          "read": "demande-intervention-agent-sud-1-validee",
+          "expect": {
+            "values": {
+              "motifRefus": "Le remplacement du mobilier relève d'une commande, pas d'une intervention."
+            }
+          }
+        },
+        {
+          "as": "agent-logistique-1",
+          "list": "DemandeIntervention",
+          "expect": {
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "urgence-sans-motif",
+      "label": "Une intervention urgente sans motif est refusée",
+      "steps": [
+        {
+          "as": "agent-est-2",
+          "create": "DemandeIntervention",
+          "with": {
+            "site": "EST",
+            "local": "Bâtiment C, bureau 4",
+            "nature": "ELECTRICITE",
+            "urgence": "URGENTE",
+            "description": "Panne d'éclairage."
+          },
+          "expect": {
+            "refused": "requiredIf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-intervention-circuit-complet",
+      "label": "« Demande d'intervention » : annulation par le demandeur, puis circuit complet de la saisie à la clôture du traitement",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie d'une demande, puis annulation",
+          "as": "agent-nord-2",
+          "create": "DemandeIntervention",
+          "name": "annulee",
+          "with": {
+            "site": "NORD",
+            "local": "Bâtiment B, bureau 12",
+            "nature": "CLIMATISATION",
+            "urgence": "URGENTE",
+            "description": "La climatisation du bureau ne fonctionne plus.",
+            "motif": "Bureau partagé par quatre agents, température excessive."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            },
+            "can": [
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "annuler",
+          "on": "annulee",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "DemandeIntervention",
+          "name": "traitee",
+          "with": {
+            "site": "NORD",
+            "local": "Bâtiment B, bureau 12",
+            "nature": "CLIMATISATION",
+            "urgence": "URGENTE",
+            "description": "La climatisation du bureau ne fonctionne plus.",
+            "motif": "Bureau partagé par quatre agents, température excessive."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : validation",
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "traitee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "CH-LOGI"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : clôture du traitement ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "traiter",
+          "on": "traitee",
+          "with": {
+            "observations": "Demande traitée par la structure destinataire."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "demande-intervention-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-intervention-refus-et-rejet",
+      "label": "« Demande d'intervention » : refus motivé à la validation, puis rejet motivé par la structure destinataire",
+      "steps": [
+        {
+          "label": "Agent Nord 2 : saisie et soumission d'une demande",
+          "as": "agent-nord-2",
+          "create": "DemandeIntervention",
+          "name": "refusee",
+          "with": {
+            "site": "NORD",
+            "local": "Bâtiment B, bureau 12",
+            "nature": "CLIMATISATION",
+            "urgence": "URGENTE",
+            "description": "La climatisation du bureau ne fonctionne plus.",
+            "motif": "Bureau partagé par quatre agents, température excessive."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "refusee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "chef-site-nord"
+            ]
+          }
+        },
+        {
+          "label": "Chef du Site Nord : refus motivé à la validation",
+          "as": "chef-site-nord",
+          "transition": "refuser",
+          "on": "refusee",
+          "with": {
+            "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "motifRefus": "Demande non justifiée en l'état ; à reprendre avec les précisions utiles."
+            }
+          }
+        },
+        {
+          "label": "Agent Nord 2 : saisie d'une autre demande, menée jusqu'à la validation",
+          "as": "agent-nord-2",
+          "create": "DemandeIntervention",
+          "name": "rejetee",
+          "with": {
+            "site": "NORD",
+            "local": "Bâtiment B, bureau 12",
+            "nature": "CLIMATISATION",
+            "urgence": "URGENTE",
+            "description": "La climatisation du bureau ne fonctionne plus.",
+            "motif": "Bureau partagé par quatre agents, température excessive."
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "AG-NORD-2"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "transition": "soumettre",
+          "on": "rejetee"
+        },
+        {
+          "as": "chef-site-nord",
+          "transition": "valider",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : prise en charge par la structure destinataire",
+          "as": "chef-logistique",
+          "transition": "prendre-en-charge",
+          "on": "rejetee",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "label": "Chef du Service logistique et moyens : rejet motivé par la structure destinataire ; le demandeur est prévenu",
+          "as": "chef-logistique",
+          "transition": "rejeter",
+          "on": "rejetee",
+          "with": {
+            "motifRefus": "La structure destinataire ne peut pas donner suite : demande hors de son champ."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-2",
+                "template": "demande-intervention-rejetee"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

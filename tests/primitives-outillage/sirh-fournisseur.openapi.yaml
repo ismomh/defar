@@ -1,0 +1,134 @@
+# Contrat publié par l'éditeur du SIRH (fictif), tel qu'un analyste le dépose : YAML, OpenAPI 3.0,
+# allOf, nullable, exemples, extensions et adresses. L'opération service.declarerService n'en garde que
+# declarerAbsence et doit rendre exactement examples/conges/modules/conges/contracts/sirh.openapi.json
+# (tests/primitives-outillage.test.js).
+openapi: 3.0.3
+info:
+  title: SIRH de la direction
+  version: 1.0.0
+  description: |
+    API du système d'information des ressources humaines.
+    Toutes les opérations exigent un jeton OAuth2.
+  x-editeur: Editeur RH
+servers:
+  - url: https://sirh.example/api/v1
+tags:
+  - name: absences
+paths:
+  /absences:
+    post:
+      operationId: declarerAbsence
+      summary: Déclarer une absence
+      tags: [absences]
+      x-codegen-name: createAbsence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Absence'
+            example:
+              matricule: A0042
+              debut: '2027-01-11'
+              fin: '2027-01-15'
+      responses:
+        '201':
+          description: Absence enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accuse'
+        '422':
+          description: Déclaration refusée (agent inconnu, période incohérente)
+      security:
+        - sirhOauth: []
+    get:
+      operationId: listerAbsences
+      summary: Lister les absences d'un agent
+      parameters:
+        - name: matricule
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Absences de l'agent
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AbsenceEnregistree'
+      security:
+        - sirhOauth: []
+  /absences/{reference}:
+    parameters:
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: annulerAbsence
+      summary: Annuler une absence
+      responses:
+        '204':
+          description: Absence annulée
+      security:
+        - cleHistorique: []
+components:
+  securitySchemes:
+    sirhOauth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://sirh.example/oauth/token
+          scopes: {}
+    cleHistorique:
+      type: apiKey
+      in: header
+      name: X-Cle-Sirh
+  schemas:
+    Agent:
+      type: object
+      required: [matricule]
+      properties:
+        matricule:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: A0042
+    Periode:
+      type: object
+      required: [debut, fin]
+      properties:
+        debut:
+          type: string
+          format: date
+        fin:
+          type: string
+          format: date
+    Absence:
+      allOf:
+        - $ref: '#/components/schemas/Agent'
+        - $ref: '#/components/schemas/Periode'
+        - properties:
+            nature:
+              type: string
+              enum: [ANNUEL, MALADIE, EXCEPTIONNEL]
+      additionalProperties: false
+    Accuse:
+      type: object
+      properties:
+        reference:
+          type: string
+          x-format-interne: ABS-AAAA-NNNN
+    AbsenceEnregistree:
+      type: object
+      properties:
+        reference:
+          type: string
+        commentaire:
+          type: string
+          nullable: true

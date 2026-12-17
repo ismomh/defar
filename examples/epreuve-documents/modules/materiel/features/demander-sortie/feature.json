@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander-sortie",
+  "label": "Demander une sortie de matériel",
+  "description": "Un agent saisit sa demande de sortie et la soumet ; le chef de service puis le magasin la visent ; à la validation, le bon de sortie est produit et attaché à la demande. Pendant la circulation, l'aperçu du bon porte « Document non définitif ».",
+  "menu": [
+    { "id": "sorties", "label": "Demandes de sortie", "icon": "file", "category": "Magasin", "screen": "sortie-list" }
+  ]
+}

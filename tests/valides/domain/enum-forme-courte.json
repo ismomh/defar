@@ -1,0 +1,9 @@
+{
+  "enums": { "StatutReservation": ["BROUILLON", "SOUMISE", "VALIDEE", "REJETEE"] },
+  "entities": {
+    "Reservation": {
+      "label": { "singular": "Réservation", "plural": "Réservations" },
+      "attributes": { "statut": { "type": "enum", "enum": "StatutReservation", "default": "BROUILLON" } }
+    }
+  }
+}

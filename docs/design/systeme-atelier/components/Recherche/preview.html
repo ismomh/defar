@@ -1,0 +1,62 @@
+<!-- @dsCard group="Structure" height=360 subtitle="Barre du haut : champ, raccourci « / », résultats groupés par sorte" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;color:var(--ink);background:var(--bg);padding:16px 20px 20px;position:relative;min-height:320px;box-sizing:border-box}
+    .barre{display:flex;align-items:center;gap:12px;height:40px;border-bottom:1px solid var(--hairline);padding-bottom:10px}
+    .fil{color:var(--ink-secondary);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .fil b{color:var(--ink);font-weight:500}
+    label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    input{flex:0 1 280px;min-width:160px;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--bg);color:var(--ink);font:inherit}
+    input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .etat{display:flex;align-items:center;gap:6px;color:var(--ink-secondary);font-size:12px;white-space:nowrap}
+    .etat i{width:7px;height:7px;border-radius:50%;background:var(--status-ok)}
+    .panneau{position:absolute;top:58px;right:110px;width:360px;max-height:250px;overflow-y:auto;box-sizing:border-box;padding:6px 0;border:1px solid var(--hairline);border-radius:var(--radius-xl);background:var(--bg);box-shadow:var(--shadow-window)}
+    .panneau[hidden]{display:none}
+    .s{margin:0;padding:4px 16px 6px;font-size:12px;color:var(--ink-secondary)}
+    h2{margin:8px 0 2px;padding:0 16px;font-size:12px;font-weight:600;color:var(--ink-secondary)}
+    ul{list-style:none;margin:0;padding:0 8px}
+    a{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:var(--radius-md);color:var(--ink);text-decoration:none}
+    a:hover,a:focus-visible{background:var(--surface-muted);outline:none}
+    a.p{background:var(--surface-active)}
+    a strong{font-weight:500}
+    a span{font-size:12px;color:var(--ink-secondary)}
+    a.p span{color:var(--ink-tertiary)}
+    .sv{display:flex;flex-direction:column;gap:1px;padding:6px 8px;color:var(--ink-secondary)}
+    .sv span{font-size:12px}
+  </style>
+  <div class="barre">
+    <div class="fil">Guichet › Objets gérés › <b>Agent</b></div>
+    <label for="q">Rechercher dans le modèle</label>
+    <input id="q" type="search" value="agent" placeholder="Rechercher dans le modèle (touche /)" aria-keyshortcuts="/" aria-controls="res" aria-expanded="true" autocomplete="off">
+    <span class="etat"><i></i>Modèle valide</span>
+  </div>
+  <div class="panneau" id="res" role="region" aria-label="Résultats de la recherche">
+    <p class="s" role="status" aria-live="polite">5 résultats pour « agent »</p>
+    <section><h2>Objets gérés (2)</h2><ul>
+      <li><a class="p" href="#" aria-describedby="entree"><strong>Agent</strong><span>module du catalogue rh-socle</span></a></li>
+      <li><a href="#"><strong>Fiche agent</strong><span>FicheAgent · Ressources humaines</span></a></li>
+    </ul></section>
+    <section><h2>Champs (2)</h2><ul>
+      <li><a href="#"><strong>Agent demandeur</strong><span>champ de Demande d'accès · Accès</span></a></li>
+      <li><a href="#"><strong>Agent remplacé</strong><span>champ de Remplacement · Ressources humaines</span></a></li>
+    </ul></section>
+    <section><h2>Règles (1)</h2><ul>
+      <li><span class="sv"><strong>Agent actif</strong><span>règle · Ressources humaines (sans vue propre)</span></span></li>
+    </ul></section>
+    <p id="entree" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Ouvert par Entrée depuis le champ de recherche</p>
+  </div>
+  <script>
+    (function(){
+      var r=document.currentScript.parentNode, q=r.querySelector('#q'), p=r.querySelector('#res');
+      function liens(){return Array.prototype.slice.call(p.querySelectorAll('a'));}
+      q.addEventListener('input',function(){p.hidden=!q.value.trim();q.setAttribute('aria-expanded',String(!p.hidden));});
+      r.addEventListener('keydown',function(e){
+        var l=liens(), i=l.indexOf(document.activeElement);
+        if(e.key==='ArrowDown'){e.preventDefault();(l[i+1]||l[0]).focus();}
+        else if(e.key==='ArrowUp'){e.preventDefault();if(i<=0)q.focus();else l[i-1].focus();}
+        else if(e.key==='Escape'){p.hidden=true;q.setAttribute('aria-expanded','false');q.focus();}
+      });
+      r.addEventListener('click',function(e){if(e.target.closest('a'))e.preventDefault();});
+    })();
+  </script>
+</div>

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "RepertoirePartage",
+  "kind": "sample",
+  "description": "Demandes fictives du jeu d'essai (repertoire-partage).",
+  "rows": [
+    {
+      "_ref": "repertoire-partage-agent-sud-1-soumise",
+      "demandeur": "AG-SUD-1",
+      "nomRepertoire": "Partage Direction 2",
+      "droitDemande": "LECTURE",
+      "responsableRepertoire": "DIR-2",
+      "motif": "Consultation des notes de service de la Direction 2.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-21"
+    },
+    {
+      "_ref": "repertoire-partage-agent-est-1-en-cours",
+      "demandeur": "AG-EST-1",
+      "nomRepertoire": "Partage Site Est — planning",
+      "droitDemande": "ECRITURE",
+      "responsableRepertoire": "CH-EST",
+      "dateFin": "2027-12-31",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-08",
+      "agentTraitant": "AS-1",
+      "observations": "Droits en cours d'ouverture."
+    },
+    {
+      "_ref": "repertoire-partage-agent-nord-2-traitee",
+      "demandeur": "AG-NORD-2",
+      "nomRepertoire": "Partage Service logistique et moyens",
+      "droitDemande": "LECTURE",
+      "responsableRepertoire": "CH-LOGI",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-02",
+      "agentTraitant": "CH-SECU",
+      "observations": "Droit en lecture ouvert le 9 décembre 2026.",
+      "dateTraitement": "2026-12-09"
+    },
+    {
+      "_ref": "repertoire-partage-agent-est-2-brouillon",
+      "demandeur": "AG-EST-2",
+      "nomRepertoire": "Partage Direction 3",
+      "droitDemande": "CONTROLE_TOTAL",
+      "statut": "BROUILLON"
+    }
+  ]
+}

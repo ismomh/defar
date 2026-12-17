@@ -1,0 +1,1 @@
+{ "events": { "SalleFermee": { "version": 1, "entity": "Salle", "visibility": "app", "payload": { "nom": { "type": "text" } } } } }

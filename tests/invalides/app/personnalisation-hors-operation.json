@@ -1,0 +1,1 @@
+{ "name": "salles", "label": "Salles", "version": "0.1.0", "target": { "generator": "jmix" }, "modules": { "catalog": [{ "name": "rh-socle", "version": "^1.4" }] }, "customizations": { "rh-socle": { "remove": ["screens.agent-carriere"] } } }

@@ -1,0 +1,1 @@
+{ "type": "workflow", "entity": "Demande", "stateField": "statut", "initial": "BROUILLON", "transitions": [{ "id": "accepter", "from": "BROUILLON", "to": "ACCEPTEE", "approval": "c" }], "approvals": { "c": { "steps": [{ "name": "Chef de service", "label": "Chef", "approver": { "role": "chef" } }] } } }

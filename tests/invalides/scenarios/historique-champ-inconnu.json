@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Historique", "steps": [{ "as": "awa", "read": "reunion", "expect": { "history": [{ "kind": "step", "etape": "chef" }] } }] }] }

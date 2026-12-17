@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Construction d'un îlot C# seul contre le socle (verifierIlot de cible.js, premier contrôle de l'atelier) :
+      dotnet build Defar.Outils.VerificationIlot.csproj -p:Ilot=<fichier.cs> [-p:Aides="<a.cs>;<b.cs>"]
+    Aides : fichiers d'aide du même dossier (classes sans [Ilot]), compilés avec lui.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Defar.Outils.VerificationIlot</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../socle/Defar.Socle/Defar.Socle.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(Ilot)" Condition="'$(Ilot)' != ''" />
+    <Compile Include="$(Aides)" Condition="'$(Aides)' != ''" />
+  </ItemGroup>
+
+</Project>

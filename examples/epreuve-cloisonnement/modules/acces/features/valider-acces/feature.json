@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "valider-acces",
+  "label": "Valider les demandes d'accès",
+  "description": "Valider ou refuser les demandes d'accès soumises aux locaux du site Nord ; les autres applications de l'organisation lisent les demandes soumises par une API.",
+  "menu": [
+    { "id": "demandes-a-valider", "label": "Demandes à valider", "icon": "check", "category": "Accès aux locaux", "screen": "demandes-a-valider" }
+  ],
+  "api": [
+    {
+      "id": "demandes-soumises",
+      "label": "Demandes d'accès soumises",
+      "operation": "list",
+      "entity": "DemandeAcces",
+      "fields": ["objet", "zone", "dateAcces", "statut"],
+      "filter": "demandesSoumises",
+      "sort": ["dateAcces"]
+    }
+  ]
+}

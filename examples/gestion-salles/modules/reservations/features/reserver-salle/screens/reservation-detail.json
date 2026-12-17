@@ -1,0 +1,137 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-detail",
+  "title": "Réservation",
+  "template": "form",
+  "entity": "Reservation",
+  "content": [
+    {
+      "heading": {
+        "title": "Réservation",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Général",
+              "active": true,
+              "content": [
+                {
+                  "field": {
+                    "bind": "objet"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "salle"
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "debut"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fin"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "duree"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "demandeur"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Participants",
+              "content": [
+                {
+                  "field": {
+                    "bind": "participants",
+                    "hint": "Ne doit pas dépasser la capacité de la salle"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "commentaire"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Rejeter",
+              "transition": "rejeter"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Valider",
+              "transition": "valider"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler la réservation",
+              "transition": "annuler"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

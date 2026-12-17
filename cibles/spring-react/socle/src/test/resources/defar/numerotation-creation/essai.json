@@ -1,0 +1,1224 @@
+{
+  "clock": "2027-01-11T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études (fictive)",
+      "login": "A001",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études (fictif)",
+      "login": "A002",
+      "roles": [
+        "chef-service"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, magasinière, sans spécimen de signature (fictive)",
+      "login": "A003",
+      "roles": [
+        "magasinier"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, contrôleur et administrateur (fictif)",
+      "login": "A004",
+      "roles": [
+        "controleur",
+        "administrateur"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, agent du service logistique (fictive)",
+      "login": "A005",
+      "roles": [
+        "demandeur"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "materiel:Equipement",
+      "rows": [
+        {
+          "code": "VID-01",
+          "libelle": "Vidéoprojecteur portable",
+          "inventaire": "EQ-001"
+        },
+        {
+          "code": "PER-02",
+          "libelle": "Perceuse à percussion",
+          "inventaire": "EQ-002"
+        },
+        {
+          "code": "ECH-03",
+          "libelle": "Échelle télescopique",
+          "inventaire": "EQ-003"
+        }
+      ]
+    },
+    {
+      "entity": "materiel:Specimen",
+      "rows": [
+        {
+          "titulaire": "A001",
+          "image": {
+            "resource": "38cb9c797f4b08244fb9f22e6a17feb3da8501592898d424e125c9e23512f020",
+            "name": "specimen-a001.png",
+            "mediaType": "image/png"
+          }
+        },
+        {
+          "titulaire": "A002",
+          "image": {
+            "resource": "9da526739c1c3b970072a48103845653e88b79dc3fe6fed783364fbd6b5c9ed5",
+            "name": "specimen-a002.png",
+            "mediaType": "image/png"
+          }
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "materiel:apercu-du-brouillon",
+      "label": "Awa saisit une demande de sortie : l'aperçu du bon reprend la demande, mis en forme, et porte « Document non définitif »",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:screens.sortie-detail"
+      ],
+      "steps": [
+        {
+          "label": "Awa saisit sa demande ; l'aperçu montre la demande, sans visa, sans signature et sans code",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0001",
+            "equipement": "VID-01",
+            "quantite": 2,
+            "urgent": true,
+            "priorite": "HAUTE",
+            "dateSortie": "2027-01-15",
+            "motif": "Présentation fictive au comité"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "A001"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "reference": "DS-2027-0001",
+                "demandeur": "Awa Diop",
+                "service": "Service des études",
+                "equipement": "Vidéoprojecteur portable",
+                "quantite": "2",
+                "urgent": true,
+                "priorite": "Haute",
+                "date_sortie": "15/01/2027",
+                "motif": "Présentation fictive au comité",
+                "signature_demandeur": null,
+                "date_soumission": null,
+                "visa_chef": null,
+                "visa_chef_signature": null,
+                "statut_document": "Document non définitif",
+                "code": null,
+                "cadre_reserve_magasin": null
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:apercu-des-valeurs-par-defaut",
+      "label": "Une demande saisie avec ses valeurs par défaut : quantité 1, case « Urgent » décochée, priorité normale",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0002",
+            "equipement": "PER-02",
+            "dateSortie": "2027-02-01",
+            "motif": "Travaux fictifs"
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "quantite": "1",
+                "urgent": false,
+                "priorite": "Normale",
+                "service": "Service logistique",
+                "equipement": "Perceuse à percussion",
+                "date_sortie": "01/02/2027"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:modification-dans-l-apercu",
+      "label": "L'aperçu suit la demande : un motif modifié en brouillon y paraît à la lecture suivante",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0003",
+            "equipement": "ECH-03",
+            "dateSortie": "2027-01-20",
+            "motif": "Premier motif fictif"
+          }
+        },
+        {
+          "label": "Awa reprend le motif, sur deux lignes",
+          "as": "awa",
+          "update": "sortie",
+          "with": {
+            "motif": "Motif fictif repris\nsur deux lignes"
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "motif": "Motif fictif repris\nsur deux lignes",
+                "equipement": "Échelle télescopique"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:signature-du-demandeur",
+      "label": "À la soumission, l'aperçu porte la signature d'Awa, rendue depuis son spécimen, et l'heure de la soumission",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0004",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Formation fictive"
+          },
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "moussa"
+            ],
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "signature_demandeur": {
+                  "by": {
+                    "persona": "awa"
+                  }
+                },
+                "date_soumission": "11/01/2027 08:00",
+                "visa_chef": null,
+                "statut_document": "Document non définitif"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:demandeur-sans-specimen",
+      "label": "Mariama n'a pas de spécimen au registre : l'emplacement de sa signature reste vide, et les valeurs le disent",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0005",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-18",
+            "motif": "Entretien fictif"
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "signature_demandeur": {
+                  "image": null,
+                  "by": {
+                    "persona": "mariama"
+                  }
+                },
+                "demandeur": "Mariama Ba"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-a-la-soumission",
+      "label": "La demande reçoit son numéro de sortie à la soumission, pas à la saisie ; les numéros se suivent d'une demandeuse à l'autre",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Saisie : pas encore de numéro",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "premiere",
+          "with": {
+            "reference": "DS-2027-0101",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "numero": null
+            }
+          }
+        },
+        {
+          "label": "Soumission : premier numéro de l'année",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "premiere",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "label": "Mariama saisit et soumet d'un coup : le numéro suivant",
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "seconde",
+          "with": {
+            "reference": "DS-2027-0102",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-garde-apres-un-refus",
+      "label": "Refusée, reprise et soumise à nouveau, la demande garde son numéro ; la demande suivante prend le numéro d'après, sans trou",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:roles.chef",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0103",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "sortie",
+          "with": {
+            "motifRefus": "Date à revoir (fictif)"
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "reprendre",
+          "on": "sortie"
+        },
+        {
+          "label": "Nouvelle soumission : le numéro est gardé",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "autre",
+          "with": {
+            "reference": "DS-2027-0104",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0002"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-apres-une-demande-chargee",
+      "label": "Une demande déjà numérotée « DS-2027-0041 » dans les données : la soumission suivante prend « DS-2027-0042 »",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "given": [
+        {
+          "entity": "materiel:DemandeSortie",
+          "rows": [
+            {
+              "reference": "DS-2026-0900",
+              "numero": "DS-2027-0041",
+              "equipement": "VID-01",
+              "dateSortie": "2027-01-08",
+              "motif": "Demande reprise (fictive)",
+              "demandeur": "A005",
+              "statut": "REFUSEE",
+              "motifRefus": "Doublon (fictif)"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0105",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0042"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:numero-au-passage-de-l-annee",
+      "label": "La numérotation repart à 1 au premier jour de l'année dans le fuseau de l'application (Europe/Paris), pas en UTC",
+      "at": "2027-12-31T23:00",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.attributes.numero"
+      ],
+      "steps": [
+        {
+          "label": "Le 31 décembre à 23 h : numéro de 2027",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "decembre",
+          "with": {
+            "reference": "DS-2027-0106",
+            "equipement": "VID-01",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2027-0001"
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "wait": "PT1H30M"
+        },
+        {
+          "label": "Le 1er janvier à 0 h 30 à Paris (23 h 30 le 31 décembre en UTC) : premier numéro de 2028",
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "janvier",
+          "with": {
+            "reference": "DS-2028-0001",
+            "equipement": "PER-02",
+            "dateSortie": "2028-01-03",
+            "motif": "Séminaire fictif"
+          },
+          "expect": {
+            "values": {
+              "numero": "DS-2028-0001"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
+      "id": "materiel:visa-du-chef-dans-l-apercu",
+      "label": "Moussa vise la demande : l'aperçu porte son visa, l'heure et sa signature ; le visa du magasin reste vide tant qu'il n'est pas donné",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef",
+        "materiel:screens.sortie-a-viser"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0011",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Réunion fictive"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "fatou"
+            ],
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": {
+                  "persona": "moussa"
+                },
+                "visa_chef_date": "11/01/2027 08:00",
+                "visa_chef_signature": {
+                  "by": {
+                    "persona": "moussa"
+                  }
+                },
+                "visa_magasin": null,
+                "issue_magasin": null,
+                "visa_magasin_signature": null,
+                "statut_document": "Document non définitif",
+                "code": null
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:bon-produit-a-la-validation",
+      "label": "Au visa du magasin, la demande est validée et son bon de sortie est produit, définitif, attaché à la demande, avec un code qui se vérifie",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef",
+        "materiel:roles.magasinier",
+        "materiel:screens.sorties-a-viser"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0012",
+            "equipement": "ECH-03",
+            "quantite": 3,
+            "dateSortie": "2027-01-19",
+            "motif": "Inventaire fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "label": "Fatou vise à son tour : le bon est produit dans la transaction",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "reference": "DS-2027-0012",
+                "quantite": "3",
+                "signature_demandeur": {
+                  "by": {
+                    "persona": "awa"
+                  }
+                },
+                "visa_chef": {
+                  "persona": "moussa"
+                },
+                "visa_magasin": {
+                  "persona": "fatou"
+                },
+                "issue_magasin": "Accord",
+                "visa_magasin_signature": {
+                  "image": null,
+                  "by": {
+                    "persona": "fatou"
+                  }
+                },
+                "statut_document": "Document définitif",
+                "code": {
+                  "resolves": true
+                },
+                "cadre_reserve_magasin": null
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:apercu-apres-validation",
+      "label": "Après la validation, l'aperçu s'obtient toujours, dans tout état : il reste « non définitif » et sans code",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0013",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Atelier fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "awa",
+          "read": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "statut_document": "Document non définitif",
+                "code": null,
+                "issue_magasin": "Accord"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:refus-par-le-chef",
+      "label": "Moussa refuse la demande avec un motif : son visa paraît dans l'aperçu, le magasin n'a rien décidé",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0014",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-15",
+            "motif": "Chantier fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "sortie",
+          "with": {
+            "motifRefus": "Matériel réservé ailleurs (fictif)"
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": {
+                  "persona": "moussa"
+                },
+                "visa_magasin": null,
+                "issue_magasin": null
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:refus-sans-motif",
+      "label": "Un refus sans motif est rejeté : la demande reste soumise",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0015",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-15",
+            "motif": "Chantier fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "sortie",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "moussa",
+          "read": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:dernier-tour-apres-un-refus",
+      "label": "Refusée par le magasin puis reprise et soumise à nouveau un jour plus tard : l'aperçu ne montre que le nouveau tour, et le bon produit aussi",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.magasinier",
+        "materiel:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0016",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-25",
+            "motif": "Séminaire fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "refuser",
+          "on": "sortie",
+          "with": {
+            "motifRefus": "Stock insuffisant (fictif)"
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": {
+                  "persona": "moussa"
+                },
+                "visa_magasin": {
+                  "persona": "fatou"
+                },
+                "issue_magasin": "Refus"
+              }
+            }
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "reprendre",
+          "on": "sortie"
+        },
+        {
+          "as": "awa",
+          "wait": "P1D"
+        },
+        {
+          "label": "Nouveau tour : les étapes ne sont pas encore décidées, la soumission est celle du jour",
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "visa_chef": null,
+                "visa_magasin": null,
+                "issue_magasin": null,
+                "date_soumission": "12/01/2027 08:00"
+              }
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "issue_magasin": "Accord",
+                "visa_chef_date": "12/01/2027 08:00",
+                "date_soumission": "12/01/2027 08:00"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:bon-de-mariama-sans-specimen",
+      "label": "Bon produit pour une demandeuse sans spécimen : sa signature reste vide, celle du chef est rendue",
+      "holdout": true,
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.magasinier"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0017",
+            "equipement": "ECH-03",
+            "dateSortie": "2027-01-21",
+            "motif": "Rangement fictif"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "demandeur": "Mariama Ba",
+                "service": "Service logistique",
+                "signature_demandeur": {
+                  "image": null,
+                  "by": {
+                    "persona": "mariama"
+                  }
+                },
+                "visa_chef_signature": {
+                  "by": {
+                    "persona": "moussa"
+                  }
+                },
+                "statut_document": "Document définitif",
+                "code": {
+                  "resolves": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:equipement-renomme-dans-l-apercu",
+      "label": "Un équipement renommé paraît sous son nouveau libellé dans l'aperçu, lu au moment du rendu",
+      "covers": [
+        "materiel:features.gerer-specimens",
+        "materiel:roles.administrateur",
+        "materiel:screens.equipement-detail"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0021",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Démonstration fictive"
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "materiel:Equipement",
+            "key": "VID-01"
+          },
+          "with": {
+            "libelle": "Vidéoprojecteur de salle"
+          }
+        },
+        {
+          "as": "awa",
+          "read": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "equipement": "Vidéoprojecteur de salle"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens"
+    },
+    {
+      "id": "materiel:bon-fige-apres-renommage",
+      "label": "Le bon produit est figé : un équipement renommé ensuite garde son ancien libellé dans le bon, pas dans l'aperçu",
+      "covers": [
+        "materiel:features.gerer-specimens",
+        "materiel:roles.administrateur",
+        "materiel:roles.controleur"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0022",
+            "equipement": "PER-02",
+            "dateSortie": "2027-01-15",
+            "motif": "Réparation fictive"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "materiel:Equipement",
+            "key": "PER-02"
+          },
+          "with": {
+            "libelle": "Perceuse sans fil"
+          }
+        },
+        {
+          "as": "ibrahima",
+          "read": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "equipement": "Perceuse à percussion",
+                "statut_document": "Document définitif"
+              }
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "read": "sortie",
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "equipement": "Perceuse sans fil",
+                "statut_document": "Document non définitif"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens"
+    },
+    {
+      "id": "materiel:inventaire-a-la-creation",
+      "label": "Un équipement reçoit son numéro d'inventaire à la création, après les numéros du jeu d'essai (EQ-001 à EQ-003)",
+      "covers": [
+        "materiel:features.gerer-specimens",
+        "materiel:roles.administrateur",
+        "materiel:entities.Equipement.attributes.inventaire"
+      ],
+      "steps": [
+        {
+          "as": "ibrahima",
+          "create": "materiel:Equipement",
+          "name": "tablette",
+          "with": {
+            "code": "TAB-04",
+            "libelle": "Tablette de saisie"
+          },
+          "expect": {
+            "values": {
+              "inventaire": "EQ-004"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "create": "materiel:Equipement",
+          "name": "scie",
+          "with": {
+            "code": "SCI-05",
+            "libelle": "Scie circulaire"
+          },
+          "expect": {
+            "values": {
+              "inventaire": "EQ-005"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": "tablette",
+          "with": {
+            "inventaire": "EQ-999"
+          },
+          "expect": {
+            "refused": "attribute-not-writable"
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens"
+    },
+    {
+      "id": "materiel:registre-des-specimens",
+      "label": "L'administrateur tient le registre des spécimens ; un demandeur n'y a pas accès",
+      "covers": [
+        "materiel:features.gerer-specimens",
+        "materiel:roles.administrateur",
+        "materiel:screens.specimen-list",
+        "materiel:screens.equipement-list"
+      ],
+      "steps": [
+        {
+          "as": "ibrahima",
+          "list": "materiel:Specimen",
+          "expect": {
+            "count": 2
+          }
+        },
+        {
+          "as": "awa",
+          "list": "materiel:Specimen",
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:gerer-specimens"
+    }
+  ]
+}

@@ -1,0 +1,223 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "versement-especes-detail",
+  "title": "Bordereau de versement d'espèces",
+  "template": "form",
+  "entity": "VersementEspeces",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Finances",
+          "Versement d'espèces",
+          "Bordereau de versement d'espèces"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Bordereau de versement d'espèces",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Validée",
+          "En cours",
+          "Traitée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "demandeur"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateVersement"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "montant"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "origineFonds"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "precisionOrigine"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "compteCredite"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "content": "Annuler",
+              "transition": "annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Valider",
+              "transition": "valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Refuser",
+              "transition": "refuser"
+            }
+          },
+          {
+            "button": {
+              "content": "Prendre en charge",
+              "transition": "prendre-en-charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Clore le traitement",
+              "transition": "traiter"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Rejeter",
+              "transition": "rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

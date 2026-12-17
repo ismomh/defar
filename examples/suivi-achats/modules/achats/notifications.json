@@ -1,0 +1,53 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "demande-approuvee": {
+      "label": "Demande approuvée",
+      "entity": "DemandeAchat",
+      "channels": ["inApp", "email"],
+      "subject": "Votre demande « {{objet}} » est approuvée",
+      "body": "Montant : {{total}} F CFA. Elle est transmise au service des achats.",
+      "screen": "demande-detail"
+    },
+    "demande-refusee": {
+      "label": "Demande refusée",
+      "entity": "DemandeAchat",
+      "channels": ["inApp", "email"],
+      "subject": "Votre demande « {{objet}} » est refusée",
+      "body": "Motif : {{motifRefus}}. Vous pouvez la corriger et la soumettre de nouveau.",
+      "screen": "demande-detail"
+    },
+    "demande-commandee": {
+      "label": "Commande passée",
+      "entity": "DemandeAchat",
+      "channels": ["inApp"],
+      "subject": "Votre demande « {{objet}} » est commandée",
+      "body": "Bon de commande {{referenceCommande}} chez {{fournisseur.raisonSociale}} ; livraison prévue le {{livraisonPrevue}}.",
+      "screen": "demande-detail"
+    },
+    "demande-recue": {
+      "label": "Livraison complète",
+      "entity": "DemandeAchat",
+      "channels": ["inApp", "email"],
+      "subject": "La livraison de « {{objet}} » est complète",
+      "body": "Statut de la demande : {{statut}}.",
+      "screen": "demande-detail"
+    },
+    "demande-a-commander": {
+      "label": "Demande à commander",
+      "event": "DemandeApprouvee",
+      "channels": ["inApp"],
+      "subject": "À commander : {{objet}}",
+      "body": "{{montant}} F CFA, catégorie {{categorie}}, demandée par {{demandeur}} ({{structure}}).",
+      "screen": "commande-list"
+    },
+    "fournisseur-desactive": {
+      "label": "Fournisseur désactivé",
+      "event": "FournisseurModifie",
+      "channels": ["inApp", "email"],
+      "subject": "Le fournisseur {{raisonSociale}} n'est plus actif",
+      "body": "Code {{code}} : il ne peut plus être retenu pour une commande.",
+      "screen": "fournisseur-list"
+    }
+  }
+}

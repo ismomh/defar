@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/screen/v1.json",
+  "title": "Écran",
+  "description": "Écran d'une fonctionnalité (fichier features/<nom>/screens/<id>.json). Le contenu reprend le format JSON de la librairie de wireframes wf (nœud = chaîne HTML ou objet à une seule clé, le nom du composant), avec les ajouts de la plateforme : composant field, attributs bind, transition, operation et roles, agrégats (group, measure, limit), calendrier (from, to, lane, color).",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "description": "Identifiant unique dans le module ; c'est aussi le nom du fichier.", "$ref": "../module/v1.json#/$defs/kebabName" },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "template": {
+      "description": "Modèle d'écran de départ.",
+      "enum": ["list", "form", "masterDetail", "dashboard", "wizard", "calendar"]
+    },
+    "entity": { "description": "Entité du module affichée par l'écran ; les bind s'y rapportent.", "$ref": "../domain/v1.json#/$defs/typeName" },
+    "content": { "$ref": "#/$defs/content" }
+  },
+  "required": ["id", "title", "template", "content"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "description": "Seul un tableau de bord peut se passer d'entité.",
+      "if": { "properties": { "template": { "not": { "const": "dashboard" } } }, "required": ["template"] },
+      "then": { "required": ["entity"] }
+    }
+  ],
+
+  "$defs": {
+    "content": {
+      "description": "Chaîne (HTML), nœud, ou liste de nœuds et de lignes de tableau.",
+      "anyOf": [
+        { "type": "string" },
+        { "$ref": "#/$defs/component" },
+        {
+          "type": "array",
+          "items": { "anyOf": [{ "$ref": "#/$defs/node" }, { "$ref": "#/$defs/cells" }] }
+        }
+      ]
+    },
+    "node": {
+      "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/component" }]
+    },
+    "cells": {
+      "description": "Ligne de tableau : cellules (HTML).",
+      "type": "array",
+      "items": { "type": ["string", "number"] }
+    },
+    "component": {
+      "description": "Objet à une seule clé : le nom du composant wf (préfixe wf- facultatif), field, ou un composant de projet préfixé (ex. app-timeslots).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/body" },
+      "allOf": [
+        {
+          "description": "Un field est toujours relié à un attribut du domaine.",
+          "if": { "required": ["field"] },
+          "then": { "properties": { "field": { "type": "object", "allOf": [{ "required": ["bind"], "message": "un field doit être relié à un attribut du domaine par bind" }] } } }
+        },
+        {
+          "description": "Un calendrier place ses éléments par from.",
+          "if": { "required": ["calendar"] },
+          "then": { "properties": { "calendar": { "type": "object", "allOf": [{ "required": ["from"], "message": "un calendrier place ses éléments par from (début), et to (fin) facultatif" }] } } }
+        }
+      ]
+    },
+    "body": {
+      "anyOf": [
+        { "type": "null" },
+        { "type": "boolean" },
+        { "type": "string", "description": "Contenu (HTML)" },
+        { "type": "array", "description": "Contenu (nœuds)", "items": { "anyOf": [{ "$ref": "#/$defs/node" }, { "$ref": "#/$defs/cells" }] } },
+        { "$ref": "#/$defs/attributes" }
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "properties": {
+        "content": { "$ref": "#/$defs/content" },
+        "slots": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "$ref": "#/$defs/content" }
+        },
+        "bind": {
+          "description": "Ajout de la plateforme : attribut (ou chemin à travers des relations, ex. salle.nom) de l'entité de l'écran ; liste pour les colonnes d'un tableau ou d'une liste.",
+          "oneOf": [
+            { "$ref": "#/$defs/bindPath" },
+            { "type": "array", "items": { "$ref": "#/$defs/bindPath" }, "minItems": 1, "uniqueItems": true }
+          ]
+        },
+        "transition": { "description": "Ajout de la plateforme : transition du workflow déclenchée par le bouton.", "type": "string", "minLength": 1 },
+        "operation": {
+          "description": "Ajout de la plateforme : opération déclenchée par le bouton.",
+          "enum": ["create", "save", "delete", "cancel", "export", "print"]
+        },
+        "roles": {
+          "description": "Ajout de la plateforme : rôles du module qui voient le composant.",
+          "type": "array",
+          "items": { "$ref": "../module/v1.json#/$defs/kebabName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "screen": {
+          "description": "Ajout de la plateforme : écran du module ouvert par le bouton, le lien ou une ligne du tableau.",
+          "$ref": "../module/v1.json#/$defs/kebabName"
+        },
+        "entity": {
+          "description": "Ajout de la plateforme : entité du module affichée par le composant, quand ce n'est pas celle de l'écran (tableau de bord).",
+          "$ref": "../domain/v1.json#/$defs/typeName"
+        },
+        "relation": {
+          "description": "Ajout de la plateforme : relation vers plusieurs éléments de l'entité de l'écran, dont le tableau affiche les éléments liés.",
+          "$ref": "../domain/v1.json#/$defs/memberName"
+        },
+        "filter": {
+          "description": "Ajout de la plateforme : règle de type filter qui restreint les lignes d'un tableau, d'une liste ou d'un indicateur.",
+          "$ref": "../rules/v1.json#/$defs/ruleRef"
+        },
+        "sort": {
+          "description": "Ajout de la plateforme : tri initial ; chemins d'attributs, préfixés par - pour un tri décroissant. En mode agrégé (measure), colonnes de group ou de measure (month:dateDebut, -sum:joursOuvres).",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^-?(count|((countDistinct|sum|avg|min|max|day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "group": {
+          "description": "Ajout de la plateforme (agrégats) : regroupements d'un tableau ou d'un graphique, 1 ou 2, le premier le plus large ; chemin, ou granularité:chemin pour une date (day, month, year).",
+          "oneOf": [
+            { "$ref": "#/$defs/groupColumn" },
+            { "type": "array", "items": { "$ref": "#/$defs/groupColumn" }, "minItems": 1, "maxItems": 2, "uniqueItems": true }
+          ]
+        },
+        "measure": {
+          "description": "Ajout de la plateforme (agrégats) : mesures calculées pour chaque groupe ; count, ou fonction:chemin (countDistinct, sum, avg, min, max). Le composant passe en mode agrégé.",
+          "oneOf": [
+            { "$ref": "#/$defs/measureColumn" },
+            { "type": "array", "items": { "$ref": "#/$defs/measureColumn" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }
+          ]
+        },
+        "limit": {
+          "description": "Ajout de la plateforme (agrégats) : nombre de groupes rendus, après le tri.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "search": {
+          "description": "Ajout de la plateforme : attributs de texte dans lesquels la zone de recherche du tableau cherche.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/bindPath" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "filters": {
+          "description": "Ajout de la plateforme : attributs et relations proposés comme filtres au-dessus du tableau.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/bindPath" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "when": {
+          "description": "Ajout de la plateforme : règle de type condition ; le composant n'est affiché que si elle est vraie.",
+          "$ref": "../rules/v1.json#/$defs/ruleRef"
+        },
+        "from": {
+          "description": "Ajout de la plateforme (calendrier) : attribut direct date ou date-heure qui donne le début de chaque élément.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "to": {
+          "description": "Ajout de la plateforme (calendrier) : attribut direct, du même type que from, qui donne la fin (incluse pour une date, exclue pour une date-heure) ; absent ou vide : un jour ou un instant.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "lane": {
+          "description": "Ajout de la plateforme (calendrier) : chemin dont chaque valeur fait une ligne ; le calendrier devient un planning.",
+          "$ref": "#/$defs/bindPath"
+        },
+        "color": {
+          "description": "Ajout de la plateforme (calendrier) : chemin vers une énumération ; couleur de l'élément selon le rang de la valeur dans sa déclaration.",
+          "$ref": "#/$defs/bindPath"
+        }
+      },
+      "patternProperties": {
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when|group|measure|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "not": { "required": ["transition", "operation"] }, "message": "un bouton déclenche soit une transition, soit une opération, pas les deux" },
+        { "not": { "required": ["bind", "measure"] }, "message": "un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux" },
+        { "not": { "required": ["from", "measure"] }, "message": "un composant est soit un calendrier (from), soit un agrégat (measure), pas les deux" }
+      ],
+      "dependentRequired": { "group": ["measure"], "limit": ["measure"], "to": ["from"], "lane": ["from"], "color": ["from"] }
+    },
+    "groupColumn": {
+      "description": "Colonne de regroupement : chemin, ou granularité:chemin (day, month, year).",
+      "type": "string",
+      "pattern": "^((day|month|year):)?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
+    },
+    "measureColumn": {
+      "description": "Colonne de mesure : count, ou fonction:chemin (countDistinct, sum, avg, min, max).",
+      "type": "string",
+      "pattern": "^(count|(countDistinct|sum|avg|min|max):[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*)$"
+    },
+    "bindPath": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$"
+    },
+    "value": {
+      "description": "Valeur d'attribut wf : chaîne ou nombre ; true = attribut booléen présent ; liste = valeurs jointes par |.",
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "array", "items": { "type": ["string", "number"] } }
+      ]
+    }
+  }
+}

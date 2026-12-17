@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande de fournitures",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "COMMANDEE", "label": "Commandée" },
+        { "code": "CLASSEE", "label": "Classée sans suite" }
+      ]
+    }
+  },
+  "entities": {
+    "DemandeFourniture": {
+      "label": { "singular": "Demande de fournitures", "plural": "Demandes de fournitures" },
+      "description": "Une demande d'un article, en une quantité, pour une date de besoin.",
+      "display": "article",
+      "attributes": {
+        "article": { "type": "text", "required": true, "maxLength": 200 },
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1 },
+        "dateBesoin": { "label": "Date de besoin", "type": "date", "required": true },
+        "service": { "label": "Service demandeur", "type": "text", "maxLength": 100 },
+        "statut": { "type": "enum", "enum": "StatutDemande", "default": "BROUILLON", "readOnly": true },
+        "numeroCommande": { "label": "Numéro de commande", "description": "Rendu par le fournisseur quand il accepte la commande.", "type": "text", "readOnly": true },
+        "livraisonPrevue": { "label": "Livraison prévue", "description": "Date annoncée par le fournisseur.", "type": "date", "readOnly": true }
+      }
+    }
+  }
+}

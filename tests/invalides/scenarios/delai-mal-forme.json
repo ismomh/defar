@@ -1,0 +1,1 @@
+{ "scenarios": [{ "id": "s", "label": "Attend", "steps": [{ "wait": "3 jours" }] }] }

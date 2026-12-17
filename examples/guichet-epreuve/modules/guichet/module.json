@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "guichet",
+  "label": "Guichet",
+  "description": "Socle commun du guichet de formulaires : catalogue des formulaires, fiches des agents (fonction, poste, dates, site) et registre des spécimens de signature. Les six modules de famille en dépendent.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "entities.Structure"
+      ]
+    }
+  ],
+  "exports": {
+    "entities": {
+      "Formulaire": "read",
+      "FicheAgent": "read"
+    },
+    "roles": [
+      "usager",
+      "gestionnaire-fiches",
+      "registre",
+      "administrateur",
+      "pilote"
+    ]
+  },
+  "features": [
+    "catalogue-formulaires",
+    "mon-dossier",
+    "administrer-formulaires",
+    "tenir-fiches",
+    "registre-specimens",
+    "pilotage-guichet"
+  ]
+}

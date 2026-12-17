@@ -1,0 +1,101 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SIRH de la direction",
+    "version": "1.0.0",
+    "description": "Contrat réduit : seule l'opération utilisée par l'application est gardée."
+  },
+  "paths": {
+    "/absences": {
+      "post": {
+        "operationId": "declarerAbsence",
+        "summary": "Déclarer une absence",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Absence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Absence enregistrée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accuse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Déclaration refusée (agent inconnu, période incohérente)"
+          }
+        },
+        "security": [
+          {
+            "sirhOauth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sirhOauth": {
+        "type": "oauth2",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://sirh.example/oauth/token",
+            "scopes": {}
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Absence": {
+        "type": "object",
+        "required": [
+          "matricule",
+          "debut",
+          "fin"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "matricule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "debut": {
+            "type": "string",
+            "format": "date"
+          },
+          "fin": {
+            "type": "string",
+            "format": "date"
+          },
+          "nature": {
+            "type": "string",
+            "enum": [
+              "ANNUEL",
+              "MALADIE",
+              "EXCEPTIONNEL"
+            ]
+          }
+        }
+      },
+      "Accuse": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

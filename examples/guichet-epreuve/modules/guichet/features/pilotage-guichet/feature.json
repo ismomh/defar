@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "pilotage-guichet",
+  "label": "Pilotage du guichet",
+  "description": "Vue d'ensemble du catalogue (formulaires par famille, réservés à un site, à tableau) et des agents par site.",
+  "menu": [
+    {
+      "id": "tableau-de-bord",
+      "label": "Tableau de bord du guichet",
+      "icon": "chart",
+      "category": "Pilotage",
+      "screen": "tableau-de-bord-guichet"
+    }
+  ]
+}

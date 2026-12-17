@@ -1,0 +1,20 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande de fournitures",
+  "template": "form",
+  "entity": "Demande",
+  "content": [
+    { "heading": { "title": "Demande de fournitures", "content": [{ "field": { "bind": "statut" } }] } },
+    { "row": { "content": [{ "field": { "bind": "numero" } }, { "field": { "bind": "numeroAncien" } }, { "field": { "bind": "origine" } }] } },
+    { "field": { "bind": "objet" } },
+    { "row": { "content": [{ "field": { "bind": "categorie" } }, { "field": { "bind": "montant" } }, { "field": { "bind": "urgent" } }] } },
+    { "row": { "content": [{ "field": { "bind": "dateBesoin" } }, { "field": { "bind": "dateOrigine" } }, { "field": { "bind": "demandeur" } }] } },
+    { "field": { "bind": "motifRefus" } },
+    { "row": { "align": "end", "content": [
+      { "button": { "content": "Enregistrer", "operation": "save" } },
+      { "button": { "primary": true, "content": "Soumettre", "transition": "soumettre" } },
+      { "button": { "content": "Valider", "transition": "valider" } },
+      { "button": { "content": "Refuser", "transition": "refuser" } } ] } }
+  ]
+}

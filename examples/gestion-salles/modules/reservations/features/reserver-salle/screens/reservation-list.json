@@ -1,0 +1,50 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reservation-list",
+  "title": "Mes réservations",
+  "template": "list",
+  "entity": "Reservation",
+  "content": [
+    {
+      "heading": {
+        "title": "Mes réservations",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle réservation",
+              "operation": "create",
+              "screen": "reservation-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "objet",
+          "salle",
+          "debut",
+          "fin",
+          "statut"
+        ],
+        "filter": "mesReservations",
+        "sort": [
+          "-debut"
+        ],
+        "search": [
+          "objet"
+        ],
+        "filters": [
+          "statut",
+          "salle"
+        ],
+        "screen": "reservation-detail",
+        "paged": true,
+        "empty": "Aucune réservation"
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "SituationFamille",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "situation-famille-agent-nord-1-soumise",
+      "demandeur": "AG-NORD-1",
+      "fiche": {
+        "ref": "fiche-agent-nord-1"
+      },
+      "situationMatrimoniale": "MARIE",
+      "dateEvenement": "2026-12-12",
+      "membres": [
+        {
+          "nomComplet": "Conjoint de l'Agent Nord 1",
+          "lienParente": "CONJOINT",
+          "aCharge": true
+        }
+      ],
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-20"
+    },
+    {
+      "_ref": "situation-famille-agent-sud-1-en-cours",
+      "demandeur": "AG-SUD-1",
+      "fiche": {
+        "ref": "fiche-agent-sud-1"
+      },
+      "situationMatrimoniale": "MARIE",
+      "dateEvenement": "2026-11-28",
+      "motif": "Naissance d'un enfant.",
+      "membres": [
+        {
+          "nomComplet": "Conjoint de l'Agent Sud 1",
+          "lienParente": "CONJOINT"
+        },
+        {
+          "nomComplet": "Enfant 1 de l'Agent Sud 1",
+          "lienParente": "ENFANT",
+          "dateNaissance": "2026-11-28",
+          "aCharge": true
+        }
+      ],
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-03",
+      "agentTraitant": "GP-SUD",
+      "observations": "Acte de naissance reçu, mise à jour du dossier en cours."
+    },
+    {
+      "_ref": "situation-famille-agent-est-2-refusee",
+      "demandeur": "AG-EST-2",
+      "fiche": {
+        "ref": "fiche-agent-est-2"
+      },
+      "situationMatrimoniale": "SEPARE",
+      "dateEvenement": "2026-10-15",
+      "statut": "REFUSEE",
+      "dateSoumission": "2026-12-08",
+      "motifRefus": "Le justificatif de séparation n'est pas joint."
+    },
+    {
+      "_ref": "situation-famille-directeur-3-traitee",
+      "demandeur": "DIR-3",
+      "fiche": {
+        "ref": "fiche-directeur-3"
+      },
+      "situationMatrimoniale": "DIVORCE",
+      "dateEvenement": "2026-09-30",
+      "membres": [
+        {
+          "nomComplet": "Enfant 1 du Directeur 3",
+          "lienParente": "ENFANT",
+          "dateNaissance": "2014-05-02",
+          "aCharge": true
+        }
+      ],
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-01",
+      "agentTraitant": "GP-1",
+      "observations": "Situation de famille mise à jour.",
+      "dateTraitement": "2026-12-10"
+    }
+  ]
+}

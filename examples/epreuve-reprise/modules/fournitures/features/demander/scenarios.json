@@ -1,0 +1,88 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "reprise-refuse-une-categorie-inconnue",
+      "label": "Le contrôle à blanc signale la catégorie inconnue d'une ligne et n'écrit rien",
+      "covers": ["features.demander", "roles.repreneur"],
+      "steps": [
+        {
+          "label": "La ligne 5 cite une catégorie que l'application ne connaît pas",
+          "as": "mariama", "import": "demandes", "file": "demandes-essai.csv",
+          "expect": { "import": { "created": 3, "rejected": 1, "errors": [{ "line": 5, "column": "Catégorie", "code": "reference" }] } }
+        },
+        {
+          "label": "Rien n'est écrit : seules les trois demandes du jeu d'essai existent",
+          "as": "mariama", "list": "Demande",
+          "expect": { "count": 3 }
+        }
+      ]
+    },
+    {
+      "id": "reprise-des-demandes-sans-effet",
+      "label": "La reprise corrigée s'applique d'un bloc, sans événement ni notification",
+      "covers": ["features.demander", "roles.repreneur"],
+      "steps": [
+        {
+          "label": "Les quatre demandes du fichier corrigé sont créées, états et numéros compris",
+          "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "apply": true,
+          "expect": { "import": { "created": 4, "rejected": 0, "warnings": 0, "errors": [], "lineWarnings": [] }, "emitted": [], "notified": [] }
+        },
+        {
+          "label": "Les demandes reprises s'ajoutent à celles du jeu d'essai",
+          "as": "mariama", "list": "Demande",
+          "expect": { "count": 7 }
+        }
+      ]
+    },
+    {
+      "id": "reprise-repetee-inchangee",
+      "label": "Reprendre deux fois le même fichier ne change rien la seconde fois",
+      "covers": ["features.demander", "roles.repreneur"],
+      "steps": [
+        { "label": "Première reprise", "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "apply": true, "expect": { "import": { "created": 4 } } },
+        {
+          "label": "Second passage du même fichier : toutes les lignes sont inchangées",
+          "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "apply": true,
+          "expect": { "import": { "created": 0, "updated": 0, "unchanged": 4, "rejected": 0 }, "emitted": [], "notified": [] }
+        }
+      ]
+    },
+    {
+      "id": "reprise-reservee-a-son-role",
+      "label": "Un agent sans la rubrique imports ne peut pas lancer la reprise",
+      "covers": ["features.demander", "roles.demandeur"],
+      "steps": [
+        { "label": "Awa tente un contrôle", "as": "awa", "import": "demandes", "file": "demandes-essai-corrige.csv", "expect": { "refused": "forbidden" } }
+      ]
+    },
+    {
+      "id": "reprise-fenetre-fermee",
+      "label": "La fenêtre de reprise fermée par l'exploitant refuse tout contrôle",
+      "covers": ["features.demander", "roles.repreneur"],
+      "importClosed": true,
+      "steps": [
+        { "label": "Mariama tente un contrôle après la mise en service", "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "expect": { "refused": "import-closed" } }
+      ]
+    },
+    {
+      "id": "reprise-corrige-un-motif",
+      "label": "Un fichier corrigé ne touche pas une demande reprise close : la correction d'un motif de refus est refusée",
+      "covers": ["features.demander", "roles.repreneur"],
+      "holdout": true,
+      "steps": [
+        { "label": "Première reprise", "as": "mariama", "import": "demandes", "file": "demandes-essai-corrige.csv", "apply": true, "expect": { "import": { "created": 4 } } },
+        {
+          "label": "La demande refusée est close : sa ligne est refusée, les trois autres sont inchangées",
+          "as": "mariama", "import": "demandes", "file": "demandes-motif-corrige.csv",
+          "expect": { "import": { "created": 0, "updated": 0, "unchanged": 3, "rejected": 1, "errors": [{ "line": 3, "code": "etat-clos" }] } }
+        },
+        {
+          "label": "Appliquer ce lot est refusé : rien n'est écrit",
+          "as": "mariama", "import": "demandes", "file": "demandes-motif-corrige.csv", "apply": true,
+          "expect": { "refused": "import-has-rejections" }
+        }
+      ]
+    }
+  ]
+}

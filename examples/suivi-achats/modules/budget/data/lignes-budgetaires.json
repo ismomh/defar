@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "LigneBudgetaire",
+  "kind": "sample",
+  "rows": [
+    { "code": "2027-DG-INFO", "libelle": "Informatique, direction générale", "exercice": 2027, "structure": "DG", "categorie": "INFO", "dotation": 50000000 },
+    { "code": "2027-DG-MOB", "libelle": "Mobilier, direction générale", "exercice": 2027, "structure": "DG", "categorie": "MOB", "dotation": 30000000 },
+    { "code": "2027-DG-FOUR", "libelle": "Fournitures, direction générale", "exercice": 2027, "structure": "DG", "categorie": "FOUR", "dotation": 20000000 },
+    { "code": "2027-DG-PREST", "libelle": "Prestations, direction générale", "exercice": 2027, "structure": "DG", "categorie": "PREST", "dotation": 40000000 },
+    { "code": "2027-ETU-INFO", "libelle": "Informatique, service des études", "exercice": 2027, "structure": "ETU", "categorie": "INFO", "dotation": 20000000 },
+    { "code": "2027-ETU-FOUR", "libelle": "Fournitures, service des études", "exercice": 2027, "structure": "ETU", "categorie": "FOUR", "dotation": 500000 },
+    { "code": "2027-LOG-MOB", "libelle": "Mobilier, service logistique", "exercice": 2027, "structure": "LOG", "categorie": "MOB", "dotation": 2000000 },
+    { "code": "2026-ETU-INFO", "libelle": "Informatique, service des études (2026)", "exercice": 2026, "structure": "ETU", "categorie": "INFO", "dotation": 8000000 }
+  ]
+}

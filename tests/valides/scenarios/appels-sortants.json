@@ -1,0 +1,25 @@
+{
+  "scenarios": [
+    {
+      "id": "declaration-sirh-reprise",
+      "label": "Le SIRH est indisponible deux fois ; la déclaration est reprise puis acceptée",
+      "services": { "sirh": { "declarerAbsence": [ { "status": 503 }, { "timeout": true }, { "status": 201, "body": { "reference": "ABS-2027-0042" } } ] } },
+      "steps": [
+        { "as": "awa", "create": "DemandeConge", "name": "demande", "transition": "soumettre",
+          "with": { "type": "ANNUEL", "dateDebut": "2027-02-01", "dateFin": "2027-02-05" } },
+        { "label": "Moussa valide : la déclaration part et échoue", "as": "moussa", "transition": "valider", "on": "demande",
+          "expect": { "emitted": ["DemandeValidee"],
+                      "called": [ { "service": "sirh", "operation": "declarerAbsence",
+                                    "body": { "matricule": "A001", "debut": "2027-02-01", "fin": "2027-02-05" }, "status": 503, "outcome": "retrying" } ] } },
+        { "wait": "PT1M", "expect": { "called": [ { "operation": "declarerAbsence", "status": null, "timeout": true, "outcome": "retrying" } ] } },
+        { "wait": "PT5M", "expect": { "called": [ { "service": "conges:sirh", "operation": "declarerAbsence", "status": 201, "outcome": "succeeded" } ], "emitted": ["AbsenceDeclaree"] } },
+        { "as": "khady", "read": "demande", "expect": { "values": { "referenceSirh": "ABS-2027-0042" } } }
+      ]
+    },
+    {
+      "id": "pas-de-declaration-sans-validation",
+      "label": "Un refus de validation ne déclare rien",
+      "steps": [ { "as": "awa", "transition": "valider", "on": "demande-soumise", "expect": { "refused": "forbidden", "called": [] } } ]
+    }
+  ]
+}

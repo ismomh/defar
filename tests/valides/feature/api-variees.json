@@ -1,0 +1,11 @@
+{
+  "name": "commandes",
+  "label": "Commandes",
+  "menu": [{ "id": "commandes", "label": "Commandes", "screen": "commande-list" }],
+  "api": [
+    { "id": "lire-commande", "operation": "read", "entity": "Commande" },
+    { "id": "annuler-commande", "operation": "transition", "entity": "Commande", "transition": "annuler", "inputs": { "motif": { "type": "text", "required": true } } },
+    { "id": "recalculer-tarifs", "operation": "custom", "description": "Recalcule les tarifs de toutes les commandes ouvertes", "outputs": { "nombre": { "type": "integer" } } },
+    { "id": "commandes-partenaire", "operation": "list", "entity": "Commande", "visibility": "external", "version": 2, "auth": "apiKey" }
+  ]
+}

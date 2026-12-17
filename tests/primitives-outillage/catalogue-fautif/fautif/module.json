@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "fautif",
+  "label": "Module fautif (tests)",
+  "description": "Module du catalogue de test : types dont les opérations et les migrations échouent de toutes les façons que l'outillage doit refuser (tests/primitives-outillage.test.js).",
+  "version": "1.0.0",
+  "elementTypes": {
+    "essai": {
+      "label": "Élément d'essai",
+      "version": 2,
+      "schema": "schemas/essai.schema.json",
+      "operations": "operations/essai.js",
+      "migrations": { "2": "migrations/essai-2.js" }
+    },
+    "trou": {
+      "label": "Élément sans migration",
+      "version": 2,
+      "schema": "schemas/trou.schema.json"
+    }
+  }
+}

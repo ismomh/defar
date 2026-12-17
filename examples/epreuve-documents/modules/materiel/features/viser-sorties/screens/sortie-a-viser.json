@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "sortie-a-viser",
+  "title": "Sortie à viser",
+  "template": "form",
+  "entity": "DemandeSortie",
+  "content": [
+    { "breadcrumb": { "items": ["Magasin", "Sorties à viser", "Demande"] } },
+    { "heading": { "title": "Demande de sortie", "content": [{ "field": { "bind": "statut" } }] } },
+    { "row": { "content": [{ "field": { "bind": "reference" } }, { "field": { "bind": "demandeur" } }] } },
+    { "row": { "content": [{ "field": { "bind": "equipement" } }, { "field": { "bind": "quantite" } }, { "field": { "bind": "dateSortie" } }] } },
+    { "field": { "bind": "motif" } },
+    { "field": { "bind": "motifRefus" } },
+    { "field": { "bind": "bonSigne" } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "primary": true, "content": "Viser", "transition": "valider" } },
+          { "button": { "content": "Refuser", "transition": "refuser" } }
+        ]
+      }
+    }
+  ]
+}

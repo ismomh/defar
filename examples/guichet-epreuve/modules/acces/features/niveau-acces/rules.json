@@ -1,0 +1,113 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesNiveauAcces": {
+      "label": "Mes demandes de niveau d'accès",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderNiveauAcces": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesNiveauAcces": {
+      "label": "Transmises à l'Antenne sécurité Nord",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefNiveauAcces": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "NiveauAcces",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "ficheDuDemandeurNiveauAcces": {
+      "label": "La fiche est celle du demandeur",
+      "usage": "validation",
+      "entity": "NiveauAcces",
+      "expr": {
+        "or": [
+          {
+            "!": [
+              {
+                "var": "fiche"
+              }
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "fiche.agent.matricule"
+              },
+              {
+                "var": "demandeur.matricule"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "La fiche choisie n'est pas celle du demandeur"
+    },
+    "demandeurDuSiteNord": {
+      "label": "Demandeur affecté au Site Nord",
+      "usage": "validation",
+      "entity": "NiveauAcces",
+      "description": "Palliatif : le site vient de la fiche du demandeur tenue par le Service du personnel ; la vraie condition de rattachement relève du chantier 4 (décision 12).",
+      "expr": {
+        "==": [
+          {
+            "var": "fiche.site"
+          },
+          "NORD"
+        ]
+      },
+      "message": "La demande de niveau d'accès est réservée aux agents du Site Nord"
+    }
+  }
+}

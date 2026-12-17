@@ -1,0 +1,45 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "rh-socle",
+  "label": "Socle RH",
+  "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
+  "version": "1.5.0",
+  "exports": {
+    "entities": {
+      "Agent": "read",
+      "Structure": "read"
+    },
+    "enums": [
+      "NiveauStructure"
+    ],
+    "roles": [
+      "lecteur",
+      "administrateur"
+    ],
+    "rules": [
+      "managerOf",
+      "sameStructureAs"
+    ],
+    "events": [
+      "AgentParti"
+    ]
+  },
+  "organization": {
+    "entity": "Structure",
+    "parent": "parent",
+    "level": "niveau",
+    "members": {
+      "entity": "Agent",
+      "structure": "structure"
+    }
+  },
+  "extensionPoints": {
+    "entities.Agent.attributes": "add",
+    "screens.agent-carriere": "hide"
+  },
+  "features": [
+    "consulter-agents",
+    "structures",
+    "agent-carriere"
+  ]
+}

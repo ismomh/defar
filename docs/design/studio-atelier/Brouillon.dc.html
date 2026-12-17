@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Brouillon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#0066CC;text-decoration:none}a:hover{color:#004C99}
+button{font:inherit}
+.nav:hover{background:#EBEBEF}
+</style>
+</helmet>
+<div style="min-height: 940px; display: flex; flex-direction: column; background: #FFFFFF; color: #1D1D1F; font-family: -apple-system, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased">
+
+<header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 16px 0 20px; border-bottom: 1px solid #E5E5EA; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+<span style="font-weight: 600">Gestion des salles</span><span style="color: #AEAEB2">/</span><span style="color: #6E6E73">Brouillon « Motif de rejet »</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: #3A3A3C"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34A853"></span>Modèle valide</span>
+<a href="#" style="height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 7px; color: #1D1D1F; border: 1px solid #D2D2D7"><svg width="12" height="12" viewBox="0 0 24 24" fill="#1D1D1F" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>Essayer</a>
+<a href="#" style="height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 7px; background: #1D1D1F; color: #FFFFFF; font-weight: 500">Demander une revue</a>
+</header>
+
+<div style="flex: 1 1 auto; display: flex; flex-wrap: wrap">
+<nav aria-label="Studio" style="{{ nav.style }}">
+<sc-for list="{{ nav.groups }}" as="g" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<sc-if value="{{ g.open }}" hint-placeholder-val="{{ true }}"><div style="padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: #6E6E73">{{ g.title }}</div></sc-if>
+<sc-if value="{{ g.closed }}" hint-placeholder-val="{{ false }}"><div style="height: 1px; background: #E0E0E5; margin: 2px 10px 8px"></div></sc-if>
+<sc-for list="{{ g.items }}" as="it" hint-placeholder-count="3">
+<a class="nav" href="{{ it.href }}" title="{{ it.label }}" aria-label="{{ it.aria }}" aria-current="{{ it.current }}" style="{{ it.style }}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ it.stroke }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="{{ it.d }}"></path></svg>
+<sc-if value="{{ it.open }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; white-space: nowrap">{{ it.label }}</span><span style="{{ it.badgeStyle }}">{{ it.badge }}</span></sc-if>
+<sc-if value="{{ it.dot }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #0071E3"></span></sc-if>
+</a>
+</sc-for>
+</div>
+</sc-for>
+<button type="button" onClick="{{ nav.toggle }}" aria-expanded="{{ nav.open }}" aria-label="{{ nav.toggleLabel }}" title="{{ nav.toggleLabel }}" style="{{ nav.toggleStyle }}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M4 5h16v14H4zM9.5 5v14"></path></svg>
+<sc-if value="{{ nav.open }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; text-align: left">Replier le panneau</span><span style="font-size: 11px; color: #6E6E73">⌘ \</span></sc-if>
+</button>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 36px 48px 48px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em">Brouillon « Motif de rejet »</h1>
+<p style="margin: 0; color: #6E6E73">Ouvert depuis la version 0.1.0. L'application publiée n'est pas touchée tant que la revue n'est pas faite.</p>
+</div>
+
+<sc-if value="{{ confirme }}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: #FFF6E8; flex-wrap: wrap">
+<span style="flex: 1 1 280px; color: #5C3A00">{{ alerte }}</span>
+<button type="button" onClick="{{ annuler }}" style="height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid #D2D2D7; background: #FFFFFF; color: #1D1D1F; cursor: pointer">Annuler</button>
+<button type="button" onClick="{{ appliquer }}" style="height: 30px; padding: 0 12px; border-radius: 7px; border: 0; background: #1D1D1F; color: #FFFFFF; cursor: pointer">Revenir</button>
+</div>
+</sc-if>
+
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{ etapes }}" as="e" hint-placeholder-count="3">
+<li style="display: flex; gap: 16px">
+<div style="display: flex; flex-direction: column; align-items: center; width: 14px; flex-shrink: 0">
+<span style="{{ e.point }}"></span>
+<span style="{{ e.trait }}"></span>
+</div>
+<div style="flex: 1; min-width: 0; padding-bottom: 24px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-size: 12px; color: #6E6E73">{{ e.quand }}</span>
+<span style="{{ e.titreStyle }}">{{ e.titre }}</span>
+<span style="color: #6E6E73">{{ e.detail }}</span>
+</div>
+<sc-if value="{{ e.actuelle }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; color: #0058B0; padding-top: 2px">Étape actuelle</span></sc-if>
+<sc-if value="{{ e.peutRevenir }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ e.revenir }}" style="height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid #D2D2D7; background: #FFFFFF; color: #1D1D1F; cursor: pointer">Revenir à cette étape</button></sc-if>
+</div>
+</li>
+</sc-for>
+</ol>
+</main>
+
+<aside aria-label="Depuis la version publiée" style="flex: 0 1 320px; min-width: 0; border-left: 1px solid #E5E5EA; background: #FBFBFD; padding: 36px 24px; display: flex; flex-direction: column; gap: 22px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #6E6E73">Depuis la version 0.1.0</h2>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; gap: 10px"><span style="color: #1E7A3A; width: 14px">+</span><span>Liste « Motif de rejet »</span></span>
+<span style="display: flex; gap: 10px"><span style="color: #1E7A3A; width: 14px">+</span><span>Réservation : champ Motif de rejet</span></span>
+<span style="display: flex; gap: 10px"><span style="color: #9A5200; width: 14px">~</span><span>Rejeter exige le motif</span></span>
+<span style="display: flex; gap: 10px"><span style="color: #9A5200; width: 14px">~</span><span>Écran Réservations à valider</span></span>
+<span style="display: flex; gap: 10px"><span style="color: #9A5200; width: 14px">~</span><span>Réservation : aide du commentaire</span></span>
+</div>
+<div style="height: 1px; background: #E5E5EA"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34A853"></span>Modèle valide, aucune anomalie</span>
+<span style="color: #6E6E73">Les scénarios seront rejoués à la demande de revue.</span>
+</div>
+<a href="#" style="height: 34px; border-radius: 8px; background: #0071E3; color: #FFFFFF; font-weight: 500; display: flex; align-items: center; justify-content: center">Demander une revue</a>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { replie: false, actuelle: 3, cible: null };
+  }
+  navigation(actif) {
+    const open = !this.state.replie;
+    const G = [
+      ['Projet', [
+        ['ensemble', 'Vue d’ensemble', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'Ensemble.dc.html', ''],
+        ['besoin', 'Besoin', 'M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17', 'Besoin.dc.html', '12'],
+        ['anomalies', 'Anomalies', 'M12 4l9 16H3zM12 10v4M12 17h.01', '#', '0']]],
+      ['Modèle', [
+        ['objets', 'Objets gérés', 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', '#', ''],
+        ['cycles', 'Cycles de vie', 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v3a3 3 0 0 0 3 3h4', '#', ''],
+        ['ecrans', 'Écrans', 'M3 5h18v12H3zM8 21h8M12 17v4', '#', ''],
+        ['droits', 'Droits', 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z', '#', '']]],
+      ['Travail', [
+        ['assistant', 'Assistant', 'M4 5h16v11H9l-5 4z', 'Assistant.dc.html', ''],
+        ['propositions', 'Propositions', 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2h4l1-2h5', 'Revue.dc.html', '1'],
+        ['brouillon', 'Brouillon', 'M6 4v16M18 8v3a4 4 0 0 1-4 4H6M18 4v.01', 'Brouillon.dc.html', '3 étapes']]]
+    ];
+    const groups = G.map(([title, items]) => ({
+      title, open, closed: !open,
+      items: items.map(([id, label, d, href, badge]) => {
+        const cur = id === actif;
+        const alerte = id === 'propositions' && badge;
+        return {
+          label, d, href, badge, open,
+          aria: label + (badge ? ' (' + badge + ')' : ''),
+          current: cur ? 'page' : undefined,
+          dot: !open && !!alerte,
+          stroke: cur ? '#1D1D1F' : '#3A3A3C',
+          style: 'position: relative; height: 32px; padding: 0 ' + (open ? '10px' : '0') + '; display: flex; align-items: center; justify-content: ' + (open ? 'flex-start' : 'center') + '; gap: 10px; border-radius: 7px; color: #1D1D1F' + (cur ? '; background: #E3E3E8; font-weight: 500' : ''),
+          badgeStyle: alerte ? 'min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #0071E3; color: #FFFFFF; font-size: 11px; display: inline-flex; align-items: center; justify-content: center' : 'color: #6E6E73; font-size: 12px'
+        };
+      })
+    }));
+    return {
+      groups, open,
+      toggle: () => this.setState({ replie: !this.state.replie }),
+      toggleLabel: open ? 'Replier le panneau' : 'Déplier le panneau',
+      style: 'flex: 0 0 ' + (open ? '216px' : '60px') + '; box-sizing: border-box; background: #F6F6F8; border-right: 1px solid #E5E5EA; padding: 14px ' + (open ? '10px' : '8px') + '; display: flex; flex-direction: column; gap: 18px; transition: flex-basis 180ms ease',
+      toggleStyle: 'margin-top: auto; height: 32px; padding: 0 ' + (open ? '10px' : '0') + '; display: flex; align-items: center; justify-content: ' + (open ? 'flex-start' : 'center') + '; gap: 10px; border: 0; border-radius: 7px; background: transparent; color: #3A3A3C; cursor: pointer'
+    };
+  }
+  renderVals() {
+    const E = [
+      [3, 'Aujourd’hui, 13:52', 'Proposition p1 acceptée', '5 changements sur 6 · hypothèse gardée, accès du demandeur écarté'],
+      [2, 'Aujourd’hui, 13:20', 'Écran Réservations à valider réorganisé', 'Carte Détail déplacée au-dessus de l’historique'],
+      [1, 'Aujourd’hui, 12:58', 'Brouillon ouvert', 'Depuis la version publiée 0.1.0']
+    ];
+    const act = this.state.actuelle;
+    const etapes = E.filter(([n]) => n <= act).map(([n, quand, titre, detail], i, arr) => ({
+      quand, titre, detail,
+      actuelle: n === act,
+      peutRevenir: n < act,
+      revenir: () => this.setState({ cible: n }),
+      titreStyle: 'font-weight: 500; font-size: 14px' + (this.state.cible !== null && n > this.state.cible ? '; color: #6E6E73; text-decoration: line-through' : ''),
+      point: 'width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; margin-top: 3px; ' + (n === act ? 'background: #0071E3' : 'background: #FFFFFF; border: 2px solid #C7C7CC'),
+      trait: i === arr.length - 1 ? 'flex: 1; width: 0' : 'flex: 1; width: 2px; background: #E5E5EA; margin: 4px 0'
+    }));
+    const c = this.state.cible;
+    const retirees = c === null ? 0 : act - c;
+    return {
+      nav: this.navigation('brouillon'),
+      etapes,
+      confirme: c !== null,
+      alerte: retirees === 1 ? 'Revenir à l’étape ' + c + ' retire la dernière étape. Elle reste consultable dans l’historique.' : 'Revenir à l’étape ' + c + ' retire les ' + retirees + ' dernières étapes. Elles restent consultables dans l’historique.',
+      annuler: () => this.setState({ cible: null }),
+      appliquer: () => this.setState({ actuelle: c, cible: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

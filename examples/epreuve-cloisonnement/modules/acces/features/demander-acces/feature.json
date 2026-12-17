@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demander-acces",
+  "label": "Demander un accès aux locaux",
+  "description": "Saisir une demande d'accès à une zone des locaux du site Nord, la soumettre au chef sécurité du site, suivre sa validation.",
+  "menu": [
+    { "id": "mes-demandes", "label": "Demandes d'accès", "icon": "file", "category": "Accès aux locaux", "screen": "demande-list" }
+  ]
+}

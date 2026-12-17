@@ -1,0 +1,117 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de congé",
+  "entity": "DemandeConge",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": [
+    "REFUSEE",
+    "ANNULEE"
+  ],
+  "editableStates": [
+    "BROUILLON"
+  ],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": "BROUILLON",
+      "to": "SOUMISE",
+      "roles": [
+        "demandeur"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateSoumission",
+            "value": {
+              "today": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "valider",
+      "label": "Valider",
+      "from": "SOUMISE",
+      "to": "VALIDEE",
+      "approval": "validation",
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "agent"
+            },
+            "template": "demande-validee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "refuser",
+      "label": "Refuser",
+      "from": "SOUMISE",
+      "to": "REFUSEE",
+      "roles": [
+        "drh"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "agent"
+            },
+            "template": "demande-refusee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler la demande",
+      "from": "VALIDEE",
+      "to": "ANNULEE",
+      "roles": [
+        "demandeur"
+      ],
+      "when": {
+        "rule": "annulable"
+      }
+    }
+  ],
+  "approvals": {
+    "validation": {
+      "label": "Validation de la demande",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "onNoApprover": "skip",
+      "steps": [
+        {
+          "label": "Chef de service",
+          "approver": {
+            "rule": "chefDeLAgent"
+          }
+        },
+        {
+          "label": "DRH",
+          "approver": {
+            "role": "drh"
+          },
+          "when": {
+            "rule": [
+              "plusDeJoursQue",
+              {
+                "seuil": 10
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

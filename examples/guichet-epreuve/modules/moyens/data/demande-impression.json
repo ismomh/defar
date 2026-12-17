@@ -1,0 +1,55 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeImpression",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "demande-impression-agent-est-1-soumise",
+      "demandeur": "AG-EST-1",
+      "titreDocument": "Guide d'accueil des nouveaux agents",
+      "nombreExemplaires": 40,
+      "nombrePages": 12,
+      "couleur": true,
+      "format": "A4",
+      "dateSouhaitee": "2027-01-15",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-22"
+    },
+    {
+      "_ref": "demande-impression-agent-sud-2-traitee",
+      "demandeur": "AG-SUD-2",
+      "titreDocument": "Plan d'évacuation du Bâtiment B",
+      "nombreExemplaires": 10,
+      "nombrePages": 1,
+      "couleur": true,
+      "format": "A3",
+      "dateSouhaitee": "2026-12-12",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-04",
+      "agentTraitant": "AL-SUD",
+      "observations": "Dix exemplaires remis au demandeur.",
+      "dateTraitement": "2026-12-08"
+    },
+    {
+      "_ref": "demande-impression-directeur-1-validee",
+      "demandeur": "DIR-1",
+      "titreDocument": "Rapport d'activité de la Direction 1",
+      "nombreExemplaires": 25,
+      "nombrePages": 48,
+      "couleur": false,
+      "format": "A4",
+      "dateSouhaitee": "2027-01-11",
+      "statut": "VALIDEE",
+      "dateSoumission": "2026-12-18"
+    },
+    {
+      "_ref": "demande-impression-agent-nord-1-brouillon",
+      "demandeur": "AG-NORD-1",
+      "titreDocument": "Note de service du Site Nord",
+      "nombreExemplaires": 30,
+      "nombrePages": 2,
+      "format": "A4",
+      "statut": "BROUILLON"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "expedition-courrier",
+  "label": "Expédition de courrier",
+  "description": "Demande d'expédition d'un ou plusieurs plis (courrier simple, recommandé ou express), validée par le chef puis prise en charge par le Service logistique et moyens, qui renseigne la référence de l'envoi.",
+  "menu": [
+    {
+      "id": "expedition-courrier",
+      "label": "Expédition de courrier",
+      "icon": "mail",
+      "category": "Moyens",
+      "screen": "expedition-courrier-list"
+    }
+  ]
+}

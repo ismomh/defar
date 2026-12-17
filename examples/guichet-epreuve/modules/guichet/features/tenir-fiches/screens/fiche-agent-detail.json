@@ -1,0 +1,86 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "fiche-agent-detail",
+  "title": "Fiche agent",
+  "template": "form",
+  "entity": "FicheAgent",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Fiches agents",
+          "Fiche"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Fiche agent"
+      }
+    },
+    {
+      "field": {
+        "bind": "agent"
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "fonction"
+            }
+          },
+          {
+            "field": {
+              "bind": "poste"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "dateEmbauche"
+            }
+          },
+          {
+            "field": {
+              "bind": "datePriseService"
+            }
+          },
+          {
+            "field": {
+              "bind": "site"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

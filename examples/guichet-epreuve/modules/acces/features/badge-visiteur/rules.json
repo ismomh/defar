@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesBadgeVisiteur": {
+      "label": "Mes demandes de badges visiteurs",
+      "usage": "filter",
+      "entity": "BadgeVisiteur",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderBadgeVisiteur": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "BadgeVisiteur",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesBadgeVisiteur": {
+      "label": "Transmises au Service sécurité",
+      "usage": "filter",
+      "entity": "BadgeVisiteur",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefBadgeVisiteur": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "BadgeVisiteur",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

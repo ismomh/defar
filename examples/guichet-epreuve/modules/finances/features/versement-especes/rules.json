@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesVersementEspeces": {
+      "label": "Mes bordereaux de versement d'espèces",
+      "usage": "filter",
+      "entity": "VersementEspeces",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderVersementEspeces": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "VersementEspeces",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesVersementEspeces": {
+      "label": "Transmises au Service trésorerie",
+      "usage": "filter",
+      "entity": "VersementEspeces",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefVersementEspeces": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "VersementEspeces",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

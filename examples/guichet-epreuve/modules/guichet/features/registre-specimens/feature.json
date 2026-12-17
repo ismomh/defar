@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "registre-specimens",
+  "label": "Registre des spécimens",
+  "description": "Déposer, remplacer et retirer les spécimens de signature des agents.",
+  "menu": [
+    {
+      "id": "specimens",
+      "label": "Spécimens de signature",
+      "icon": "edit",
+      "category": "Administration",
+      "screen": "specimen-list"
+    }
+  ]
+}

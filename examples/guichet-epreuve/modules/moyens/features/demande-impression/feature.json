@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "demande-impression",
+  "label": "Demande d'impression",
+  "description": "Demande d'impression d'un document par l'atelier du Service logistique et moyens : le fichier à imprimer est joint en pièce justificative avant la soumission, la demande est validée par le chef puis traitée par l'atelier.",
+  "menu": [
+    {
+      "id": "demande-impression",
+      "label": "Demande d'impression",
+      "icon": "file",
+      "category": "Moyens",
+      "screen": "demande-impression-list"
+    }
+  ]
+}

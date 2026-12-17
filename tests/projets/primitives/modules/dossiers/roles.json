@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "gestionnaire": { "label": "Gestionnaire", "features": ["suivre-dossiers"], "entities": { "Dossier": "write" } }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Engagement",
+  "kind": "sample",
+  "rows": [
+    { "_ref": "engagement-ordinateurs", "objet": "Renouvellement de cinq ordinateurs portables", "montant": 2250000, "dateEngagement": "2026-12-23", "ligne": "2027-ETU-INFO", "demande": { "ref": "ordinateurs" } },
+    { "_ref": "engagement-fauteuils", "objet": "Fauteuils de bureau ergonomiques", "montant": 340000, "dateEngagement": "2026-12-12", "ligne": "2027-LOG-MOB", "demande": { "ref": "fauteuils" } }
+  ]
+}

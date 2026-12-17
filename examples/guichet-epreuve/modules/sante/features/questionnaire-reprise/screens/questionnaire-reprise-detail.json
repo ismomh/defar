@@ -1,0 +1,288 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "questionnaire-reprise-detail",
+  "title": "Questionnaire de reprise",
+  "template": "form",
+  "entity": "QuestionnaireReprise",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Santé",
+          "Questionnaire de reprise",
+          "Demande"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Questionnaire de reprise",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stepper": {
+        "steps": [
+          "Brouillon",
+          "Soumise",
+          "Validée",
+          "En cours",
+          "Traitée"
+        ],
+        "current": 1
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "demandeur"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "fiche.fonction"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.poste"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.site"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "fiche.dateEmbauche"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateReprise"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dureeAbsenceJours"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "motifAbsence"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "symptomesPersistants"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "traitementEnCours"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "besoinAmenagement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "precisionsAmenagement",
+                    "rows": 3
+                  }
+                },
+                {
+                  "note": {
+                    "label": "Confidentialité",
+                    "content": "Les réponses sur l'absence et l'état de santé sont lues par le Service santé et par le chef qui valide, jamais par le pilotage."
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "avisReprise"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "operation": "delete",
+              "content": "Supprimer"
+            }
+          },
+          {
+            "button": {
+              "operation": "save",
+              "content": "Enregistrer"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "soumettre",
+              "content": "Soumettre"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "transition": "annuler",
+              "content": "Annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "valider",
+              "content": "Valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "refuser",
+              "content": "Refuser"
+            }
+          },
+          {
+            "button": {
+              "transition": "prendre-en-charge",
+              "content": "Prendre en charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "traiter",
+              "content": "Clore le traitement"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "rejeter",
+              "content": "Rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

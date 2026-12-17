@@ -1,0 +1,39 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "suivi-achats",
+  "label": "Suivi des achats",
+  "description": "Demandes d'achat d'un organisme : saisie par les agents, approbation selon le montant, engagement du budget, commande et réception.",
+  "version": "0.1.0",
+  "target": { "generator": "spring-react", "generatorVersion": "1.x", "options": { "basePackage": "org.exemple.achats", "packaging": "jar" } },
+  "locale": { "language": "fr", "timezone": "Africa/Dakar", "currency": "XOF" },
+  "designSystem": { "theme": "institutionnel", "primaryColor": "#14532D" },
+  "modules": {
+    "local": ["achats", "budget"],
+    "catalog": [
+      { "name": "rh-socle", "version": "^1.4" },
+      { "name": "business-lifecycle", "version": "^2.0" }
+    ]
+  },
+  "customizations": {
+    "rh-socle": { "hide": ["screens.agent-carriere"] }
+  },
+  "roles": {
+    "agent": { "label": "Agent", "description": "Tout agent peut déposer des demandes d'achat.", "includes": ["achats:demandeur"] },
+    "chef-service": { "label": "Chef de service", "description": "Dépose ses demandes et suit celles de son service.", "includes": ["achats:demandeur", "achats:responsable"] },
+    "acheteur": { "label": "Acheteur", "includes": ["achats:acheteur", "rh-socle:lecteur"] },
+    "controleur-budgetaire": { "label": "Contrôleur budgétaire", "includes": ["achats:controleur", "budget:gestionnaire"] },
+    "directeur": { "label": "Directeur", "includes": ["achats:directeur", "budget:lecteur"] },
+    "magasinier": { "label": "Magasinier", "includes": ["achats:receptionnaire"] },
+    "administrateur": { "label": "Administrateur", "includes": ["achats:administrateur", "rh-socle:administrateur"] }
+  },
+  "menu": [
+    { "group": "Achats", "items": ["achats:mes-demandes", "achats:demandes-a-approuver", "achats:commandes", "achats:receptions"] },
+    { "group": "Pilotage", "items": ["achats:pilotage-achats", "budget:tableau-de-bord-budget", "budget:lignes-budgetaires"] },
+    { "group": "Administration", "items": ["achats:fournisseurs", "achats:categories-achat", "achats:unites-mesure", "rh-socle:agents", "rh-socle:structures"] }
+  ],
+  "auth": {
+    "provider": "keycloak",
+    "user": { "entity": "rh-socle:Agent", "login": "matricule", "email": "email" }
+  },
+  "delivery": { "targets": ["compose"], "observability": "opentelemetry" }
+}

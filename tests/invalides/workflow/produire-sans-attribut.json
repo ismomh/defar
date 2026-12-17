@@ -1,0 +1,1 @@
+{ "type": "workflow", "entity": "Demande", "stateField": "etat", "initial": "A", "transitions": [{ "id": "valider", "from": "A", "to": "B", "onComplete": [{ "produce": { "document": "bon" } }] }] }

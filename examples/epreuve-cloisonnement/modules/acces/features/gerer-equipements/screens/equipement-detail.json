@@ -1,0 +1,23 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "equipement-detail",
+  "title": "Équipement",
+  "template": "form",
+  "entity": "Equipement",
+  "content": [
+    { "breadcrumb": { "items": ["Moyens", "Équipements", "Équipement"] } },
+    { "heading": { "title": "Équipement", "content": [{ "field": { "bind": "statut" } }] } },
+    { "row": { "content": [{ "field": { "bind": "libelle" } }, { "field": { "bind": "structure" } }] } },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          { "button": { "ghost": true, "content": "Supprimer", "operation": "delete" } },
+          { "button": { "content": "Enregistrer", "operation": "save" } },
+          { "button": { "content": "Expédier", "transition": "expedier" } },
+          { "button": { "content": "Réceptionner", "transition": "receptionner" } }
+        ]
+      }
+    }
+  ]
+}

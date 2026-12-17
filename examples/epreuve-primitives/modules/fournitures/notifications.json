@@ -1,0 +1,17 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "rappel-hebdomadaire": {
+      "label": "Rappel du lundi",
+      "event": "RappelHebdomadaire",
+      "subject": "Demandes de fournitures à commander",
+      "body": "Pensez à commander les demandes de fournitures soumises."
+    },
+    "commande-echouee": {
+      "label": "Commande échouée",
+      "event": "CommandeEchouee",
+      "subject": "La commande de {{quantite}} × {{article}} a échoué",
+      "body": "Le fournisseur a refusé la commande ou est resté indisponible ; elle reste dans la file des appels en échec."
+    }
+  }
+}

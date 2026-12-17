@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "niveau-acces",
+  "label": "Demande de niveau d'accès",
+  "description": "Demande d'un niveau d'accès aux zones du Site Nord (zones communes, techniques ou protégées), réservée aux agents de ce site : validée par le chef, puis par la sécurité, et traitée par l'Antenne sécurité Nord.",
+  "menu": [
+    {
+      "id": "niveau-acces",
+      "label": "Niveau d'accès",
+      "icon": "shield",
+      "category": "Accès",
+      "screen": "niveau-acces-list"
+    }
+  ]
+}

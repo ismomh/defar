@@ -1,0 +1,6 @@
+{
+  "name": "business-lifecycle",
+  "label": "Cycle de vie métier",
+  "version": "2.2.0",
+  "activation": { "label": "Cycle de vie et approbations", "level": "default", "requires": ["notifications"] }
+}

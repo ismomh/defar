@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "ordre-virement",
+  "label": "Ordre de virement",
+  "description": "Ordre de virement d'un service, détaillé bénéficiaire par bénéficiaire : validé par le chef du demandeur, visé par le Service contrôle, puis exécuté par le Service trésorerie.",
+  "menu": [
+    {
+      "id": "ordre-virement",
+      "label": "Ordre de virement",
+      "icon": "share",
+      "category": "Finances",
+      "screen": "ordre-virement-list"
+    }
+  ]
+}

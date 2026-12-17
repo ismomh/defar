@@ -1,0 +1,287 @@
+# Intégration continue de la fabrique.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fabrique:
+    name: Fabrique (schémas, validateur, moteur de référence, chaîne, assistant, maquettes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Dépendances de production (@pdfme/pdf-lib, fontkit, Ajv) : aucune faille élevée admise (décision 11 de docs/conception-documents.md).
+      - name: Audit des dépendances
+        run: npm audit --audit-level=high
+      - run: npm test
+      - name: Fabriquer les applications d'exemple (cible « reference »)
+        run: |
+          npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --sortie sortie/reference/gestion-salles
+          npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --sortie sortie/reference/suivi-achats
+          npm run fabriquer -- examples/conges --catalogue examples/catalogue --sortie sortie/reference/conges
+          # Application d'épreuve des primitives (defar-modele/2) ; aussi fabriquée sur spring-react par le job spring-react.
+          npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --sortie sortie/reference/epreuve-primitives
+          # Projet d'épreuve du cloisonnement (organization/1 et dataScope/1 : rôles réservés, portées, entités cloisonnées).
+          npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --sortie sortie/reference/epreuve-cloisonnement
+          # Projet d'épreuve des documents (documents/1 : rendu à la demande, document figé par produce, spécimens) ;
+          # aussi fabriqué sur spring-react par le job spring-react.
+          npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --sortie sortie/reference/epreuve-documents
+          # Projet d'épreuve de la reprise de données (import/1 : contrôle à blanc, application tout ou rien) ;
+          # aussi fabriqué sur spring-react par le job spring-react.
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --sortie sortie/reference/epreuve-reprise
+      - name: Bons de livraison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bons-de-livraison-reference
+          path: sortie/reference/*/bon-de-livraison.*
+          if-no-files-found: ignore
+
+  studio:
+    # Sans wf ni Playwright, les parcours du studio dans un navigateur s'ignorent : ce job les exige.
+    # wf est épinglé sur le tag v0.11.1 (menu repliable, wf-segmented, cases de wf-table nommées), version du registre src/wf-registre.json.
+    name: Studio dans un navigateur (wf 0.11, Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ismomh/wf
+          ref: v0.11.1
+          path: wf-clone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      # Avec les parties navigateur des autres tests du studio, sautées par le job « fabrique » (sans wf ni Chromium).
+      - run: >-
+          node --test tests/studio.test.js tests/studio-pages.test.js tests/studio-modele.test.js tests/studio-revue.test.js tests/studio-revue-brouillon.test.js
+          tests/studio-interface.test.js tests/studio-droits.test.js tests/studio-navigation.test.js tests/primitives-outillage.test.js
+          tests/assistant-capacites.test.js tests/studio-relecture-9.test.js tests/studio-saisie.test.js tests/studio-surfaces.test.js tests/studio-surfaces-droits.test.js tests/studio-surfaces-ecrans.test.js
+          tests/studio-documents.test.js tests/studio-historique-apercu.test.js tests/studio-reprises.test.js
+        env:
+          DEFAR_WF: ${{ github.workspace }}/wf-clone
+          DEFAR_NAVIGATEUR: obligatoire
+      # Banc du studio à l'échelle sur guichet-epreuve (docs/conception-studio-echelle.md, section 4 : chaque cible
+      # bloque à partir de son étape ; un temps, au-delà de son plafond) et signature du DOM des cinq projets de
+      # non-régression. Seul dans son étape, pour que les temps ne soient pas faussés par les autres tests ; toutes
+      # les mesures et leurs verdicts sont joints au job (fichier des temps).
+      - name: Studio à l'échelle (banc et signature du DOM)
+        run: node --test tests/studio-echelle.test.js
+        env:
+          DEFAR_WF: ${{ github.workspace }}/wf-clone
+          DEFAR_NAVIGATEUR: obligatoire
+          DEFAR_MESURES: ${{ runner.temp }}/studio-echelle/mesures.json
+      - name: Mesures du studio à l'échelle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesures-studio-echelle
+          path: ${{ runner.temp }}/studio-echelle/mesures.json
+          if-no-files-found: warn
+      # Sans copie locale de wf (ni --wf ni DEFAR_WF), la page charge wf.js et wf.css de jsdelivr
+      # à la version du registre : statut 200, version de wf, composants définis, aucun échec réseau.
+      - name: Studio servi par le CDN (wf à la version du registre)
+        run: node --test tests/studio-cdn.test.js
+        env:
+          DEFAR_CDN: obligatoire
+
+  client-web:
+    name: Client web générique
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: clients/web
+      - run: npm run build
+        working-directory: clients/web
+      - run: npm test
+        working-directory: clients/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: clients/web
+      - run: npm run e2e
+        working-directory: clients/web
+      - name: Rapport des parcours
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-client-web
+          path: clients/web/test-results
+          if-no-files-found: ignore
+
+  spring-react:
+    name: Cible spring-react (socle Java et applications fabriquées)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/postgres?user=defar
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Socle (mvn verify)
+        run: mvn -B -f cibles/spring-react/pom.xml install
+      - name: Fabriquer les applications d'exemple (cible « spring-react »)
+        run: |
+          npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles
+          npm run fabriquer -- examples/suivi-achats --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/suivi-achats
+          npm run fabriquer -- examples/conges --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/conges
+          npm run fabriquer -- examples/epreuve-primitives --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-primitives
+          npm run fabriquer -- examples/epreuve-cloisonnement --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-cloisonnement
+          npm run fabriquer -- examples/epreuve-documents --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-documents
+          npm run fabriquer -- examples/epreuve-reprise --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/epreuve-reprise
+      - name: Bons de livraison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bons-de-livraison-spring-react
+          path: sortie/spring-react/*/bon-de-livraison.*
+          if-no-files-found: ignore
+
+  keycloak:
+    # Authentification de production du socle Java contre un vrai Keycloak (mode dev, sans Docker) :
+    # gestion-salles fabriquée sans jeu d'essai, base neuve, royaume écrit depuis le modèle, vrais jetons.
+    # Keycloak est épinglé (DEFAR_KC_VERSION) : la distribution (~180 Mo, Maven Central, SHA-1 contrôlé) est
+    # mise en cache sous ~/.cache/defar/keycloak, sauvegardé seulement après un parcours réussi.
+    name: Cible spring-react contre un vrai Keycloak (parcours de production)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+      DEFAR_KC_VERSION: 26.8.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/defar/keycloak
+          key: keycloak-${{ runner.os }}-${{ env.DEFAR_KC_VERSION }}
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Client web (clients/web/dist, servi par l'application)
+        run: npm ci && npm run build
+        working-directory: clients/web
+      - name: Socle (mvn install, sans les tests joués par le job spring-react)
+        run: mvn -B -f cibles/spring-react/pom.xml install -DskipTests
+      - name: Keycloak local
+        run: cibles/spring-react/outils/keycloak-local.sh demarrer
+      - name: Parcours de production contre Keycloak
+        run: node cibles/spring-react/outils/parcours-keycloak.mjs
+      - name: Arrêter Keycloak
+        if: always()
+        run: cibles/spring-react/outils/keycloak-local.sh arreter
+      - name: Journaux (Keycloak, application)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-keycloak
+          path: |
+            ~/.cache/defar/keycloak/journal
+            build/keycloak/*/target/application.log
+          if-no-files-found: ignore
+
+  migrations:
+    # Migrations d'une version du modèle à l'autre, de bout en bout : gestion-salles fabriquée cinq fois avec un
+    # renommage accepté par le registre des propositions ; V3 = RENAME ; V4 porte une décision (note), tranchée par
+    # le script (colonne gardée) ; V5 sans RENAME, seule décision en attente, --strict sort 3 en la nommant ; V1 à V4
+    # appliquées à une base neuve, chacune seulement une fois tranchée (règle du callback Flyway).
+    name: Cible spring-react, migrations de bout en bout (renommages)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: defar
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defar" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DEFAR_PG_PORT: '5432'
+      DEFAR_PG_BIN: /usr/bin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - name: Socle (mvn install, sans les tests joués par le job spring-react)
+        run: mvn -B -f cibles/spring-react/pom.xml install -DskipTests
+      - name: Renommages de bout en bout
+        run: node cibles/spring-react/outils/renommages-bout-en-bout.mjs

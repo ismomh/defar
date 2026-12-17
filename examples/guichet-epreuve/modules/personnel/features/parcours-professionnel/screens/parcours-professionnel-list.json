@@ -1,0 +1,155 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "parcours-professionnel-list",
+  "title": "Parcours académique et professionnel",
+  "template": "list",
+  "entity": "ParcoursProfessionnel",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Personnel",
+          "Parcours académique et professionnel"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Parcours académiques et professionnels",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "parcours-professionnel-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouveau parcours"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "niveauEtudes",
+                      "dernierDiplome",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesParcoursProfessionnel",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "parcours-professionnel-detail",
+                    "paged": true,
+                    "empty": "Aucun parcours"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderParcoursProfessionnel",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "parcours-professionnel-detail",
+                    "empty": "Aucune demande à valider"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesParcoursProfessionnel",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "parcours-professionnel-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "parcours-professionnel-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

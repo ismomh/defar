@@ -1,0 +1,7 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": { "label": "Awa Diop, agent du service des études", "login": "A001", "roles": ["agent"] },
+    "fatou": { "label": "Fatou Ndiaye, gestionnaire des salles", "login": "A003", "roles": ["agent", "gestionnaire-salles"] }
+  }
+}

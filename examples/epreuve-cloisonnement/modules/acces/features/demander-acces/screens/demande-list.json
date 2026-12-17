@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-list",
+  "title": "Demandes d'accès",
+  "template": "list",
+  "entity": "DemandeAcces",
+  "content": [
+    { "breadcrumb": { "items": ["Accès aux locaux", "Demandes"] } },
+    {
+      "heading": {
+        "title": "Demandes d'accès aux locaux du site Nord",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "demande-detail" } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["objet", "zone", "dateAcces", "demandeur", "statut"],
+        "sort": ["-dateAcces"],
+        "search": ["objet"],
+        "filters": ["statut", "zone"],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

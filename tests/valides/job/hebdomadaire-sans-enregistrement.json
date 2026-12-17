@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/catalogue/planification/schemas/job/v1.json", "type": "job", "label": "Relancer les gestionnaires", "schedule": { "weekly": { "day": "monday", "at": "07:30" } }, "emit": "RelanceHebdomadaire" }

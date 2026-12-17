@@ -1,0 +1,66 @@
+{
+  "achats:roles.responsable.DemandeAchat": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-07T16:39:48.957Z",
+    "essais": 1,
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:39:48.954Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "0e7c50941094f73a52c2971578224f357178ddb775b7c6f5f79316775b265626",
+    "relecture": null
+  },
+  "achats:entities.DemandeAchat.attributes.joursOuvresAvantBesoin": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-07T16:38:08.984Z",
+    "essais": 1,
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:38:08.983Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "5f991e8433a955467667727c6ddb34265fc3ab0ce34b53dcaf2c08b432a082a7",
+    "relecture": null
+  },
+  "achats:rules.lignesSansDoublon": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-07T16:41:30.026Z",
+    "essais": 1,
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:41:30.024Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "45f10b1b5c58c9a6442d9f993dd8ea451f8d5f93ee29c3993e474aae23423dcf",
+    "relecture": null
+  },
+  "achats:api.solder-demande": {
+    "auteur": "agent de code",
+    "commande": "claude",
+    "date": "2026-12-07T16:43:04.942Z",
+    "essais": 1,
+    "tentatives": [
+      {
+        "tour": 1,
+        "essai": 1,
+        "date": "2026-12-07T16:43:04.941Z",
+        "issue": "accepté"
+      }
+    ],
+    "empreinte": "beeb83f4bc08cb033825eb23239fd7dfb592cf713cf70ca024cbfd44e2768836",
+    "relecture": null
+  }
+}

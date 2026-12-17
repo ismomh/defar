@@ -1,0 +1,56 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "salle-list",
+  "title": "Salles",
+  "template": "list",
+  "entity": "Salle",
+  "content": [
+    {
+      "heading": {
+        "title": "Salles",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Ajouter une salle",
+              "operation": "create",
+              "screen": "salle-detail"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "nom",
+          "type",
+          "capacite",
+          "active"
+        ],
+        "sort": [
+          "nom"
+        ],
+        "search": [
+          "nom",
+          "localisation"
+        ],
+        "filters": [
+          "type",
+          "active"
+        ],
+        "screen": "salle-detail",
+        "paged": true
+      }
+    }
+  ]
+}

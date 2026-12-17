@@ -1,0 +1,98 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesQuestionnaireVisiteur": {
+      "label": "Mes questionnaires visiteurs",
+      "usage": "filter",
+      "entity": "QuestionnaireVisiteur",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderQuestionnaireVisiteur": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "QuestionnaireVisiteur",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesQuestionnaireVisiteur": {
+      "label": "Transmises au Service santé",
+      "usage": "filter",
+      "entity": "QuestionnaireVisiteur",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefQuestionnaireVisiteur": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "QuestionnaireVisiteur",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "auMoinsUnVisiteurQuestionnaireVisiteur": {
+      "label": "Au moins un visiteur déclaré",
+      "usage": "condition",
+      "entity": "QuestionnaireVisiteur",
+      "description": "Un questionnaire visiteur ne se soumet qu'avec au moins un visiteur.",
+      "expr": {
+        ">": [
+          {
+            "reduce": [
+              {
+                "var": "visiteurs"
+              },
+              {
+                "+": [
+                  {
+                    "var": "accumulator"
+                  },
+                  1
+                ]
+              },
+              0
+            ]
+          },
+          0
+        ]
+      }
+    }
+  }
+}

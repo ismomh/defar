@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "visite-aptitude",
+  "label": "Demande de visite d'aptitude",
+  "description": "Demande d'une visite d'aptitude (embauche, poste à risque, travail en hauteur, conduite). Validée par le chef, puis le Service santé fixe la visite et rend l'avis d'aptitude.",
+  "menu": [
+    {
+      "id": "visite-aptitude",
+      "label": "Visite d'aptitude",
+      "icon": "list-check",
+      "category": "Santé",
+      "screen": "visite-aptitude-list"
+    }
+  ]
+}

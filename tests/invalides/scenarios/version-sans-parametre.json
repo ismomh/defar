@@ -1,0 +1,18 @@
+{
+  "scenarios": [
+    {
+      "id": "x",
+      "label": "X",
+      "steps": [
+        {
+          "as": "drh",
+          "version": 1,
+          "update": "d1",
+          "with": {
+            "jours": 3
+          }
+        }
+      ]
+    }
+  ]
+}

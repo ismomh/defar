@@ -1,0 +1,40 @@
+<!-- @dsCard group="Proposition" height=330 subtitle="Hypothèse ou hors demande : Garder / Écarter obligatoire" -->
+<div class="d">
+  <style>
+    .d{font-family:var(--font-sans);font-size:13px;line-height:1.45;color:var(--ink);background:var(--bg);padding:16px;max-width:400px;display:flex;flex-direction:column;gap:6px}
+    .h{padding:4px 12px 6px;display:flex;gap:8px;align-items:baseline}
+    .h b{font-size:11px;font-weight:600;color:var(--ink-secondary)}
+    .h span{font-size:11px;color:var(--changed)}
+    .p{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:var(--surface-muted)}
+    .tag{font-size:11px;font-weight:600}
+    .hyp{color:var(--assumption)}.hors{color:var(--changed)}
+    .a{font-weight:500}.b{color:var(--ink-secondary)}
+    .rail{align-self:flex-start;display:inline-flex;padding:2px;background:var(--surface-control);border-radius:8px}
+    .s{height:26px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--ink-tertiary);font:inherit;font-size:12px;cursor:pointer}
+    .s[aria-pressed="true"]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:var(--shadow-segment)}
+    .bar{display:flex;align-items:center;gap:10px;padding:12px;border-top:1px solid var(--hairline);margin-top:6px}
+    .bar span{flex:1;color:var(--ink-tertiary)}
+    .ok{height:32px;padding:0 14px;border-radius:var(--radius-md);border:0;font:inherit;font-weight:500;background:var(--surface-control);color:var(--ink-secondary)}
+    .ok:not(:disabled){background:var(--accent);color:var(--on-accent);cursor:pointer}
+  </style>
+  <div class="h"><b>À trancher</b><span id="reste">2 sur 2 en attente de votre décision</span></div>
+  <div class="p"><span class="tag hyp">Hypothèse de l'assistant</span><span class="a">Commentaire obligatoire si le motif est « Autre »</span><span class="b">La demande ne le dit pas.</span>
+    <div class="rail" role="group" aria-label="Commentaire obligatoire si le motif est Autre"><button class="s" type="button" aria-pressed="false">Garder</button><button class="s" type="button" aria-pressed="false">Écarter</button></div></div>
+  <div class="p"><span class="tag hors">Hors de la demande</span><span class="a">Ouvrir « Gérer les salles » au demandeur</span><span class="b">Pour consulter les motifs ; touche les droits.</span>
+    <div class="rail" role="group" aria-label="Ouvrir Gérer les salles au demandeur"><button class="s" type="button" aria-pressed="false">Garder</button><button class="s" type="button" aria-pressed="false">Écarter</button></div></div>
+  <div class="bar"><span id="etat">Tranchez les points en attente</span><button class="ok" id="ok" type="button" disabled>Accepter dans un brouillon</button></div>
+  <script>
+    const rails = [...document.querySelectorAll('.rail')];
+    const maj = () => {
+      const reste = rails.filter((r) => !r.querySelector('[aria-pressed="true"]')).length;
+      document.getElementById('reste').textContent = reste ? reste + ' sur 2 en attente de votre décision' : 'tout est tranché';
+      document.getElementById('etat').textContent = reste ? 'Tranchez les points en attente' : 'Prêt à accepter';
+      document.getElementById('ok').disabled = reste > 0;
+    };
+    rails.forEach((r) => r.addEventListener('click', (e) => {
+      const b = e.target.closest('.s'); if (!b) return;
+      r.querySelectorAll('.s').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      maj();
+    }));
+  </script>
+</div>

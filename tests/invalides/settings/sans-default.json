@@ -1,0 +1,11 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "seuil": {
+      "label": "Seuil",
+      "type": "integer",
+      "min": 1,
+      "max": 60
+    }
+  }
+}

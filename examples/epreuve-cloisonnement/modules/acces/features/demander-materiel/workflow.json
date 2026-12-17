@@ -1,0 +1,35 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de matériel",
+  "entity": "DemandeMateriel",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["ACCORDEE", "REFUSEE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur-materiel"] },
+    {
+      "id": "accorder", "label": "Accorder", "from": "SOUMISE", "to": "ACCORDEE", "approval": "accord",
+      "onComplete": [{ "notify": { "to": { "var": "demandeur" }, "template": "materiel-accorde" } }]
+    },
+    {
+      "id": "refuser", "label": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "roles": ["gestionnaire-materiel"],
+      "onComplete": [{ "notify": { "to": { "role": "responsable-materiel" }, "template": "materiel-refuse" } }]
+    }
+  ],
+  "approvals": {
+    "accord": {
+      "label": "Accord du gestionnaire des moyens du site",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "onNoApprover": "block",
+      "steps": [
+        {
+          "label": "Gestionnaire des moyens du site du demandeur", "approver": { "role": "gestionnaire-materiel" },
+          "timeout": "P5D", "onTimeout": "escalate", "escalateTo": { "rule": "responsablesDesMoyens" }
+        }
+      ]
+    }
+  }
+}

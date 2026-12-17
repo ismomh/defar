@@ -1,0 +1,11 @@
+{
+  "name": "rh-socle",
+  "label": "Socle RH",
+  "version": "1.5.0",
+  "organization": {
+    "entity": "Structure",
+    "parent": "parent",
+    "levels": "NiveauStructure",
+    "members": { "entity": "Agent", "structure": "structure" }
+  }
+}

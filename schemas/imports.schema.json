@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/imports/v1.json",
+  "title": "Reprises de données d'un module",
+  "description": "Reprises de données (fichier imports.json, à la racine du module ; docs/conception-reprise.md, sections 0 et 5) : chaque reprise fait entrer une fois, dans l'application en service, les enregistrements d'une entité venus d'un ancien outil, depuis un fichier CSV déposé par un opérateur habilité (rubrique imports de roles.json), contrôlé à blanc puis appliqué tout ou rien. Première version en CSV seul (section 0.8). Demande la capacité « import ».",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "imports": {
+      "type": "object",
+      "propertyNames": { "$ref": "../module/v1.json#/$defs/kebabName" },
+      "additionalProperties": { "$ref": "#/$defs/import" },
+      "minProperties": 1
+    }
+  },
+  "required": ["imports"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "importName": {
+      "description": "Nom d'une reprise du module (clé de imports.json), cité par la rubrique imports d'un rôle.",
+      "$ref": "../module/v1.json#/$defs/kebabName"
+    },
+    "header": {
+      "description": "Texte de l'en-tête d'une colonne du fichier, comparé exactement après forme NFC et retrait des blancs de début et de fin. C'est une donnée de l'ancien outil, jamais renommée.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(.*\\S)?$",
+      "message": "un en-tête de colonne ne commence ni ne finit par un blanc"
+    },
+    "source": {
+      "description": "Forme du fichier, déclarée et jamais devinée.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "Format du fichier. Première version : CSV seul (docs/conception-reprise.md, section 0.8).",
+          "const": "csv",
+          "message": "seul le format csv est pris en charge pour l'instant : l'opérateur enregistre l'export de l'ancien outil en CSV"
+        },
+        "encoding": { "description": "Encodage du fichier, décodé strictement.", "enum": ["utf-8", "windows-1252"], "default": "utf-8", "message": "encodage attendu : utf-8 ou windows-1252" },
+        "separator": { "description": "Séparateur des cellules.", "enum": [";", ",", "\t"], "default": ",", "message": "séparateur attendu : « ; », « , » ou une tabulation" },
+        "headerRow": { "description": "Numéro de la ligne physique d'en-tête (1 : la première ligne du fichier).", "type": "integer", "minimum": 1, "maximum": 100, "default": 1 }
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    },
+    "column": {
+      "description": "Ce que devient une colonne : le membre qu'elle remplit et, selon le type de ce membre, sa conversion (docs/metamodele.md, « Reprise de données »).",
+      "type": "object",
+      "properties": {
+        "member": { "description": "Attribut non calculé ou relation de l'entité visée.", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "dateFormat": { "description": "Format d'une date (ou de la partie date d'une date et heure).", "enum": ["YYYY-MM-DD", "DD/MM/YYYY", "DD-MM-YYYY", "DD.MM.YYYY", "MM/DD/YYYY"], "message": "format de date attendu parmi YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY et MM/DD/YYYY" },
+        "decimal": { "description": "Séparateur décimal d'un nombre décimal ou d'un montant.", "enum": [".", ","], "default": "." },
+        "thousands": { "description": "Séparateur de milliers d'un nombre : rien (défaut), espace, espace insécable, point ou virgule.", "enum": ["", " ", " ", ".", ","], "default": "" },
+        "true": { "description": "Textes qui valent vrai pour un booléen, comparés exactement.", "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+        "false": { "description": "Textes qui valent faux pour un booléen, comparés exactement.", "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+        "values": {
+          "description": "Table des valeurs d'une énumération ou d'un membre d'état : texte de l'ancien outil → code. Lue avant le code exact et le libellé exact.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "../domain/v1.json#/$defs/enumCode" },
+          "minProperties": 1
+        },
+        "split": { "description": "Séparateur des clés d'une relation vers plusieurs (« , » par défaut).", "type": "string", "minLength": 1, "maxLength": 3 }
+      },
+      "required": ["member"],
+      "additionalProperties": false
+    },
+    "constant": {
+      "description": "Valeur fixe d'un membre pour toutes les lignes : code d'énumération ou d'état, booléen, nombre, texte, ou clé de la cible d'une relation vers un.",
+      "type": ["string", "number", "boolean"]
+    },
+    "import": {
+      "type": "object",
+      "properties": {
+        "label": { "description": "Libellé de la reprise (page « Reprise de données », marque d'un enregistrement repris, bon de livraison).", "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "entity": { "description": "Entité visée : du module, ou d'une dépendance qui l'exporte en write.", "$ref": "../domain/v1.json#/$defs/entityRef" },
+        "source": { "$ref": "#/$defs/source" },
+        "match": {
+          "description": "Identité d'une ligne : par défaut la clé métier de l'entité ; sinon un attribut unique, ou exactement les champs d'une contrainte unique.",
+          "type": "array",
+          "items": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "onExisting": {
+          "description": "Ligne dont l'enregistrement existe avec d'autres valeurs : refusée (reject, défaut), ou modifiée (update) si cette reprise l'a écrit et que rien ne l'a touché depuis.",
+          "enum": ["reject", "update"],
+          "default": "reject"
+        },
+        "columns": {
+          "description": "Colonnes reprises, par texte d'en-tête. Une colonne du fichier absente d'ici est ignorée et nommée au compte rendu.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/header" },
+          "additionalProperties": { "$ref": "#/$defs/column" },
+          "minProperties": 1
+        },
+        "constants": {
+          "description": "Valeurs fixes de membres non repris en colonne.",
+          "type": "object",
+          "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "additionalProperties": { "$ref": "#/$defs/constant" },
+          "minProperties": 1
+        },
+        "states": {
+          "description": "Par membre d'état repris (en colonne ou en constante), les états admis, écrits sans transition. Obligatoire dès qu'un membre d'état est repris.",
+          "type": "object",
+          "propertyNames": { "$ref": "../domain/v1.json#/$defs/memberName" },
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "../domain/v1.json#/$defs/enumCode" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "minProperties": 1
+        },
+        "openCircuits": {
+          "description": "Ouvre le circuit d'approbation d'un enregistrement repris dans un état d'attente. L'ouvreur est l'opérateur ; author désigne l'auteur d'origine déclaré (relation reprise vers l'entité des utilisateurs), écarté des approbateurs et jamais présenté comme auteur authentifié.",
+          "type": "object",
+          "properties": {
+            "author": { "$ref": "../domain/v1.json#/$defs/memberName" }
+          },
+          "required": ["author"],
+          "additionalProperties": false
+        },
+        "exempt": {
+          "description": "Exemptions nommées, chacune en réserve au bon de livraison : notInPast d'un membre repris, règles validation nommées de l'entité du module. Les contrôles du noyau (droits, références, unicité, types et bornes, gardes de l'organisation) ne sont jamais exemptables.",
+          "type": "object",
+          "properties": {
+            "notInPast": { "type": "array", "items": { "$ref": "../domain/v1.json#/$defs/memberName" }, "minItems": 1, "uniqueItems": true },
+            "rules": { "type": "array", "items": { "$ref": "../rules/v1.json#/$defs/ruleName" }, "minItems": 1, "uniqueItems": true }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "unscoped": {
+          "description": "Entité cloisonnée : admet une ligne dont la structure est vide (enregistrement hors de toute portée restreinte), en réserve au bon. Sans elle, la ligne est refusée (hors-de-toute-portee).",
+          "const": "allow"
+        },
+        "correctClosed": {
+          "description": "Correction historique exceptionnelle : avec onExisting update, lève les états modifiables pour les seuls enregistrements que cette reprise a écrits et que rien n'a touchés depuis. Motif obligatoire, en réserve au bon ; l'état ne change jamais.",
+          "type": "object",
+          "properties": {
+            "reason": { "type": "string", "minLength": 1, "pattern": "\\S" }
+          },
+          "required": ["reason"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["label", "entity", "source", "columns"],
+      "additionalProperties": false
+    }
+  }
+}

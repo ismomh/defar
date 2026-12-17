@@ -1,0 +1,13 @@
+{
+  "id": "reservation-detail",
+  "title": "Réservation",
+  "template": "form",
+  "entity": "Reservation",
+  "content": [
+    { "field": { "bind": "objet", "hint": "200 caractères maximum" } },
+    { "select": { "bind": "salle", "label": "Salle de réunion" } },
+    { "list": { "bind": ["objet", "salle.nom"] } },
+    { "button": { "content": "Supprimer", "danger": true, "operation": "delete", "roles": ["gestionnaire"] } },
+    { "app-timeslots": { "slots-du-jour": ["08:00", "09:00"] } }
+  ]
+}

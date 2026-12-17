@@ -1,0 +1,54 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        { "code": "BROUILLON", "label": "Brouillon" },
+        { "code": "SOUMISE", "label": "Soumise" },
+        { "code": "VALIDEE", "label": "Validée" },
+        { "code": "REFUSEE", "label": "Refusée" }
+      ]
+    },
+    "OrigineDemande": {
+      "label": "Origine d'une demande",
+      "values": [
+        { "code": "SAISIE", "label": "Saisie dans l'application" },
+        { "code": "ANCIEN_REGISTRE", "label": "Ancien registre" }
+      ]
+    }
+  },
+  "entities": {
+    "CategorieFourniture": {
+      "label": { "singular": "Catégorie de fournitures", "plural": "Catégories de fournitures" },
+      "display": "libelle",
+      "key": "code",
+      "referenceList": true,
+      "attributes": {
+        "code": { "label": "Code", "type": "text", "required": true, "unique": true, "maxLength": 20 },
+        "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 100 }
+      }
+    },
+    "Demande": {
+      "label": { "singular": "Demande de fournitures", "plural": "Demandes de fournitures" },
+      "display": "objet",
+      "attributes": {
+        "numero": { "label": "Numéro", "type": "text", "description": "Attribué à la création ; une demande reprise garde son numéro.", "sequence": { "format": "DF-{year}-{n:4}" } },
+        "numeroAncien": { "label": "Numéro dans l'ancien registre", "type": "text", "unique": true, "maxLength": 20 },
+        "objet": { "label": "Objet", "type": "text", "required": true, "maxLength": 200 },
+        "dateOrigine": { "label": "Date de la demande d'origine", "type": "date" },
+        "dateBesoin": { "label": "Date du besoin", "type": "date", "required": true, "notInPast": true },
+        "montant": { "label": "Montant estimé", "type": "amount", "min": 0, "max": 1000000 },
+        "urgent": { "label": "Urgent", "type": "boolean", "default": false },
+        "statut": { "label": "Statut", "type": "enum", "enum": "StatutDemande", "default": "BROUILLON", "readOnly": true },
+        "origine": { "label": "Origine", "type": "enum", "enum": "OrigineDemande", "default": "SAISIE", "readOnly": true },
+        "motifRefus": { "label": "Motif du refus", "type": "text", "maxLength": 500 }
+      },
+      "relations": {
+        "demandeur": { "label": "Demandeur", "kind": "manyToOne", "target": "rh-socle:Agent", "required": true, "default": { "expr": { "currentUser": [] } } },
+        "categorie": { "label": "Catégorie", "kind": "manyToOne", "target": "CategorieFourniture", "required": true }
+      },
+      "behaviors": { "dataScope": "demandeur.structure" }
+    }
+  }
+}

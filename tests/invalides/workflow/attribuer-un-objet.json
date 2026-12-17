@@ -1,0 +1,1 @@
+{ "type": "workflow", "entity": "Demande", "stateField": "etat", "initial": "A", "transitions": [{ "id": "soumettre", "from": "A", "to": "B", "onComplete": [{ "assign": { "field": "numero" } }] }] }

@@ -1,0 +1,203 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui saisit ses demandes d'accès (répertoire, courrier partagé, badges visiteurs, restitution de badge) et suit leur traitement. La demande de niveau d'accès relève du rôle « Demandeur du Site Nord ».",
+      "features": [
+        "repertoire-partage",
+        "courrier-partage",
+        "badge-visiteur",
+        "restitution-badge"
+      ],
+      "entities": {
+        "RepertoirePartage": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesRepertoirePartage"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "BoiteCourrierPartagee": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesBoiteCourrierPartagee"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "BadgeVisiteur": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesBadgeVisiteur"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read",
+            "numeroBadges": "read"
+          }
+        },
+        "RestitutionBadge": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesRestitutionBadge"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "demandeur-nord": {
+      "label": "Demandeur du Site Nord",
+      "description": "Agent du Site Nord : seul à saisir une demande de niveau d'accès, réservée à ce site (palliatif en attendant la condition de rattachement du chantier 4).",
+      "features": [
+        "niveau-acces"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandesNiveauAcces"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Chef valideur",
+      "description": "Chef du demandeur : valide ou refuse en premier niveau les demandes qui l'attendent.",
+      "features": [
+        "niveau-acces",
+        "repertoire-partage",
+        "courrier-partage",
+        "badge-visiteur",
+        "restitution-badge"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderNiveauAcces"
+          }
+        },
+        "RepertoirePartage": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderRepertoirePartage"
+          }
+        },
+        "BoiteCourrierPartagee": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderBoiteCourrierPartagee"
+          }
+        },
+        "BadgeVisiteur": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderBadgeVisiteur"
+          }
+        },
+        "RestitutionBadge": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderRestitutionBadge"
+          }
+        }
+      }
+    },
+    "securite": {
+      "label": "Accord sécurité",
+      "description": "Chef du Service sécurité ou d'une antenne sécurité : donne l'accord de sécurité sur les niveaux d'accès et les badges visiteurs, après le chef. Ne voit que les demandes qui attendent sa décision.",
+      "features": [
+        "niveau-acces",
+        "badge-visiteur"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderNiveauAcces"
+          }
+        },
+        "BadgeVisiteur": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderBadgeVisiteur"
+          }
+        }
+      }
+    },
+    "traitant": {
+      "label": "Agent traitant du Service sécurité",
+      "description": "Agent du Service sécurité ou d'une antenne sécurité : prend en charge et traite les demandes d'accès validées. Voit toutes les demandes transmises, sans cloisonnement par site (chantier 4).",
+      "features": [
+        "niveau-acces",
+        "repertoire-partage",
+        "courrier-partage",
+        "badge-visiteur",
+        "restitution-badge"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesNiveauAcces"
+          }
+        },
+        "RepertoirePartage": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesRepertoirePartage"
+          }
+        },
+        "BoiteCourrierPartagee": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesBoiteCourrierPartagee"
+          }
+        },
+        "BadgeVisiteur": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesBadgeVisiteur"
+          }
+        },
+        "RestitutionBadge": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesRestitutionBadge"
+          }
+        }
+      }
+    },
+    "lecteur": {
+      "label": "Lecteur (pilotage)",
+      "description": "Suit toutes les demandes de la famille Accès, en lecture.",
+      "features": [
+        "niveau-acces",
+        "repertoire-partage",
+        "courrier-partage",
+        "badge-visiteur",
+        "restitution-badge"
+      ],
+      "entities": {
+        "NiveauAcces": "read",
+        "RepertoirePartage": "read",
+        "BoiteCourrierPartagee": "read",
+        "BadgeVisiteur": "read",
+        "RestitutionBadge": "read"
+      }
+    }
+  }
+}

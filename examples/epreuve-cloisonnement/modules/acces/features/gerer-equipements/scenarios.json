@@ -1,0 +1,56 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "equipements-du-site",
+      "label": "Le gestionnaire tient les équipements de son site : la création prend sa structure, hors du site elle est refusée",
+      "covers": ["features.gerer-equipements", "roles.gestionnaire-materiel", "screens.equipement-list", "screens.equipement-detail"],
+      "steps": [
+        {
+          "label": "Sans structure, l'équipement prend celle de qui le crée (relation directe du cloisonnement)",
+          "as": "yann", "create": "Equipement", "name": "defibrillateur", "with": { "libelle": "Défibrillateur" },
+          "expect": { "values": { "structure": "ANT-SEC-N", "statut": "EN_SERVICE" }, "can": ["update", "expedier"] }
+        },
+        {
+          "as": "yann", "create": "Equipement", "with": { "libelle": "Extincteur", "structure": "ANT-LOG-N" },
+          "expect": { "values": { "structure": "ANT-LOG-N" } }
+        },
+        {
+          "label": "Créer un équipement pour un autre site sort de sa portée",
+          "as": "yann", "create": "Equipement", "with": { "libelle": "Extincteur", "structure": "SITE-SUD" },
+          "expect": { "refused": "forbidden" }
+        },
+        {
+          "label": "Le déplacer vers un autre site aussi",
+          "as": "yann", "update": "eq-perceuse", "with": { "structure": "SITE-SUD" }, "expect": { "refused": "forbidden" }
+        },
+        { "as": "yann", "list": "Equipement", "expect": { "count": 5, "excludes": ["eq-groupe", "eq-radio", "eq-chariot"] } },
+        { "as": "zoe", "list": "Equipement", "expect": { "count": 2, "contains": ["eq-groupe", "eq-radio"] } },
+        {
+          "label": "Le demandeur voit les équipements de son site, sans les écrire",
+          "as": "lea", "list": "Equipement", "screen": "equipement-list", "expect": { "count": 5 }
+        },
+        { "as": "lea", "create": "Equipement", "with": { "libelle": "Escabeau" }, "expect": { "refused": "forbidden" } },
+        { "as": "marc", "list": "Equipement", "expect": { "count": 2, "contains": ["eq-perceuse"] } },
+        { "as": "nora", "list": "Equipement", "expect": { "count": 8 } }
+      ]
+    },
+    {
+      "id": "expedition-dans-le-site",
+      "label": "L'expédition renseigne la structure de tutelle (set) : permise tant qu'elle reste dans le site, refusée si elle sort l'équipement de la portée du gestionnaire",
+      "covers": ["roles.gestionnaire-materiel"],
+      "steps": [
+        {
+          "as": "yann", "transition": "expedier", "on": "eq-projecteur",
+          "expect": { "values": { "statut": "EN_TRANSFERT", "structure": "SITE-NORD" } }
+        },
+        {
+          "label": "Du site Nord même, la tutelle est la direction générale : hors de la portée du gestionnaire",
+          "as": "yann", "transition": "expedier", "on": "eq-escabeau",
+          "expect": { "refused": "forbidden", "values": { "statut": "EN_SERVICE", "structure": "SITE-NORD" } }
+        },
+        { "as": "yann", "transition": "receptionner", "on": "eq-projecteur", "expect": { "values": { "statut": "EN_SERVICE" } } }
+      ]
+    }
+  ]
+}

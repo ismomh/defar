@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-list",
+  "title": "Demandes de fournitures",
+  "template": "list",
+  "entity": "Demande",
+  "content": [
+    { "heading": { "title": "Demandes de fournitures", "content": [
+      { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "demande-detail" } } ] } },
+    { "table": { "bind": ["numero", "objet", "demandeur", "categorie", "dateBesoin", "statut"], "sort": ["numero"], "search": ["objet"], "filters": ["statut"], "screen": "demande-detail" } }
+  ]
+}

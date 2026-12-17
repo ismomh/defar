@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "Reservation",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "comite-direction", "objet": "Comité de direction", "salle": "Teranga", "demandeur": "A004",
+      "debut": "2027-01-06T09:00", "fin": "2027-01-06T12:00", "participants": 40, "statut": "VALIDEE"
+    },
+    {
+      "_ref": "point-projet", "objet": "Point projet SI", "salle": "Baobab", "demandeur": "A001",
+      "debut": "2027-01-05T10:00", "fin": "2027-01-05T11:00", "participants": 6, "statut": "SOUMISE"
+    },
+    {
+      "_ref": "atelier-budget", "objet": "Atelier budget", "salle": "Fromager", "demandeur": "A001",
+      "debut": "2027-01-07T14:00", "fin": "2027-01-07T16:00", "participants": 5, "statut": "BROUILLON"
+    },
+    {
+      "_ref": "formation-securite", "objet": "Formation sécurité incendie", "salle": "Flamboyant", "demandeur": "A005",
+      "debut": "2027-01-08T09:00", "fin": "2027-01-08T17:00", "participants": 25, "statut": "REJETEE",
+      "commentaire": "Salle en travaux cette semaine-là"
+    }
+  ]
+}

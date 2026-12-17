@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "structure-list",
+  "title": "Structures",
+  "template": "list",
+  "entity": "Structure",
+  "content": [
+    {
+      "heading": {
+        "title": "Structures"
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "code",
+          "libelle",
+          "parent",
+          "responsable"
+        ]
+      }
+    }
+  ]
+}

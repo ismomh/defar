@@ -1,0 +1,5 @@
+{
+  "requirements": [
+    { "id": "E1", "text": "La DRH change en service le seuil au-delà duquel elle valide.", "realizedBy": ["conges:settings.seuilValidationDrh", "conges:roles.drh"], "verifiedBy": ["conges:seuil-abaisse-par-la-drh"] }
+  ]
+}

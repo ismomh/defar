@@ -1,0 +1,53 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "equipement-renomme-dans-l-apercu",
+      "label": "Un équipement renommé paraît sous son nouveau libellé dans l'aperçu, lu au moment du rendu",
+      "covers": ["features.gerer-specimens", "roles.administrateur", "screens.equipement-detail"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "name": "sortie", "with": { "reference": "DS-2027-0021", "equipement": "VID-01", "dateSortie": "2027-01-15", "motif": "Démonstration fictive" } },
+        { "as": "ibrahima", "update": { "entity": "Equipement", "key": "VID-01" }, "with": { "libelle": "Vidéoprojecteur de salle" } },
+        { "as": "awa", "read": "sortie", "expect": { "document": { "name": "bon-de-sortie", "fields": { "equipement": "Vidéoprojecteur de salle" } } } }
+      ]
+    },
+    {
+      "id": "bon-fige-apres-renommage",
+      "label": "Le bon produit est figé : un équipement renommé ensuite garde son ancien libellé dans le bon, pas dans l'aperçu",
+      "covers": ["features.gerer-specimens", "roles.administrateur", "roles.controleur"],
+      "steps": [
+        { "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie", "with": { "reference": "DS-2027-0022", "equipement": "PER-02", "dateSortie": "2027-01-15", "motif": "Réparation fictive" } },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        { "as": "fatou", "transition": "valider", "on": "sortie" },
+        { "as": "ibrahima", "update": { "entity": "Equipement", "key": "PER-02" }, "with": { "libelle": "Perceuse sans fil" } },
+        {
+          "as": "ibrahima", "read": "sortie",
+          "expect": { "document": { "name": "bon-de-sortie", "produced": true, "fields": { "equipement": "Perceuse à percussion", "statut_document": "Document définitif" } } }
+        },
+        {
+          "as": "ibrahima", "read": "sortie",
+          "expect": { "document": { "name": "bon-de-sortie", "fields": { "equipement": "Perceuse sans fil", "statut_document": "Document non définitif" } } }
+        }
+      ]
+    },
+    {
+      "id": "inventaire-a-la-creation",
+      "label": "Un équipement reçoit son numéro d'inventaire à la création, après les numéros du jeu d'essai (EQ-001 à EQ-003)",
+      "covers": ["features.gerer-specimens", "roles.administrateur", "entities.Equipement.attributes.inventaire"],
+      "steps": [
+        { "as": "ibrahima", "create": "Equipement", "name": "tablette", "with": { "code": "TAB-04", "libelle": "Tablette de saisie" }, "expect": { "values": { "inventaire": "EQ-004" } } },
+        { "as": "ibrahima", "create": "Equipement", "name": "scie", "with": { "code": "SCI-05", "libelle": "Scie circulaire" }, "expect": { "values": { "inventaire": "EQ-005" } } },
+        { "as": "ibrahima", "update": "tablette", "with": { "inventaire": "EQ-999" }, "expect": { "refused": "attribute-not-writable" } }
+      ]
+    },
+    {
+      "id": "registre-des-specimens",
+      "label": "L'administrateur tient le registre des spécimens ; un demandeur n'y a pas accès",
+      "covers": ["features.gerer-specimens", "roles.administrateur", "screens.specimen-list", "screens.equipement-list"],
+      "steps": [
+        { "as": "ibrahima", "list": "Specimen", "expect": { "count": 2 } },
+        { "as": "awa", "list": "Specimen", "expect": { "refused": "forbidden" } }
+      ]
+    }
+  ]
+}

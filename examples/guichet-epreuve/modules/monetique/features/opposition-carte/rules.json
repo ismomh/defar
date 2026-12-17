@@ -1,0 +1,61 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesOppositionCarte": {
+      "label": "Mes demandes",
+      "usage": "filter",
+      "entity": "OppositionCarte",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderOppositionCarte": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "OppositionCarte",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesOppositionCarte": {
+      "label": "Transmises au Service cartes",
+      "usage": "filter",
+      "entity": "OppositionCarte",
+      "description": "Demandes validées, en cours, traitées, ou rejetées par le Service cartes.",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

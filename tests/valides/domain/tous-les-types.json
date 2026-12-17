@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "Commande": {
+      "label": { "singular": "Commande", "plural": "Commandes" },
+      "attributes": {
+        "numero": { "type": "text", "pattern": "^CMD-[0-9]+$", "unique": true },
+        "quantite": { "type": "integer", "min": 0, "max": 999 },
+        "taux": { "type": "decimal", "precision": 5, "scale": 2 },
+        "montant": { "type": "amount", "currency": "XOF", "scale": 0 },
+        "livraison": { "type": "date", "min": "2026-01-01", "notInPast": true },
+        "creneau": { "type": "time", "min": "08:00:00", "max": "18:00:00" },
+        "urgent": { "type": "boolean", "default": false },
+        "contact": { "type": "email" },
+        "telephone": { "type": "phone" },
+        "site": { "type": "url" },
+        "bon": { "type": "file", "accept": ["application/pdf", ".docx"], "maxSize": "10MB" },
+        "total": { "type": "amount", "computed": { "description": "Somme des montants des lignes", "toImplement": true } }
+      },
+      "relations": {
+        "lignes": { "kind": "oneToMany", "target": "LigneCommande", "composition": true, "inverse": "commande" },
+        "etiquettes": { "kind": "manyToMany", "target": "Etiquette" }
+      },
+      "constraints": [
+        { "rule": "between", "field": "quantite", "min": 1, "max": 100 },
+        { "rule": "greaterThan", "field": "montant", "value": 0, "message": "Le montant doit être positif" },
+        { "rule": "expr", "expr": { "<=": [{ "var": "taux" }, 100] }, "message": "Le taux ne peut dépasser 100 %" }
+      ],
+      "behaviors": { "softDelete": false, "history": true, "dataScope": "structure" }
+    },
+    "LigneCommande": {
+      "label": { "singular": "Ligne de commande", "plural": "Lignes de commande" },
+      "attributes": { "libelle": { "type": "text" } },
+      "relations": { "commande": { "kind": "manyToOne", "target": "Commande", "inverse": "lignes" } }
+    },
+    "Etiquette": {
+      "label": { "singular": "Étiquette", "plural": "Étiquettes" },
+      "referenceList": true,
+      "attributes": { "libelle": { "type": "text" } }
+    }
+  }
+}

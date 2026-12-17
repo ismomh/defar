@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "demandes": {
+      "label": "Demandes", "entity": "Demande",
+      "source": { "format": "xlsx" },
+      "columns": { "Objet": { "member": "objet" } }
+    }
+  }
+}

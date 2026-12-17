@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/catalogue/integrations/schemas/service/v1.json",
+  "type": "service",
+  "label": "Service de commande du fournisseur",
+  "description": "Reçoit les commandes de fournitures ; rend un numéro de commande et une date de livraison prévue.",
+  "contract": "contracts/fournisseur.openapi.json",
+  "timeout": "PT10S",
+  "retries": 5
+}

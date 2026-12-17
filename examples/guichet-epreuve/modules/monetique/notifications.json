@@ -1,0 +1,85 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "assistance-monetique-traitee": {
+      "label": "Demande traitée",
+      "entity": "AssistanceMonetique",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "assistance-monetique-detail"
+    },
+    "assistance-monetique-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "AssistanceMonetique",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "assistance-monetique-detail"
+    },
+    "personnalisation-cartes-traitee": {
+      "label": "Demande traitée",
+      "entity": "PersonnalisationCartes",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "personnalisation-cartes-detail"
+    },
+    "personnalisation-cartes-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "PersonnalisationCartes",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "personnalisation-cartes-detail"
+    },
+    "opposition-carte-traitee": {
+      "label": "Demande traitée",
+      "entity": "OppositionCarte",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "opposition-carte-detail"
+    },
+    "opposition-carte-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "OppositionCarte",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "opposition-carte-detail"
+    },
+    "mainlevee-opposition-traitee": {
+      "label": "Demande traitée",
+      "entity": "MainleveeOpposition",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "mainlevee-opposition-detail"
+    },
+    "mainlevee-opposition-rejetee": {
+      "label": "Demande rejetée",
+      "entity": "MainleveeOpposition",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est rejetée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "mainlevee-opposition-detail"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "reserver-salle",
+  "label": "Réserver une salle",
+  "description": "Créer une réservation, la soumettre et suivre ses demandes.",
+  "menu": [
+    { "id": "mes-reservations", "label": "Mes réservations", "icon": "calendar", "category": "Réservations", "screen": "reservation-list" }
+  ],
+  "api": [
+    {
+      "id": "creer-reservation",
+      "label": "Créer une réservation",
+      "operation": "create",
+      "entity": "Reservation",
+      "fields": ["objet", "salle", "debut", "fin", "participants"]
+    },
+    {
+      "id": "soumettre-reservation",
+      "operation": "transition",
+      "entity": "Reservation",
+      "transition": "soumettre"
+    }
+  ]
+}

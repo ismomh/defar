@@ -1,0 +1,101 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutEngagement": {
+      "label": "Statut d'un engagement",
+      "values": [
+        { "code": "ENGAGE", "label": "Engagé" },
+        { "code": "SOLDE", "label": "Soldé" },
+        { "code": "ANNULE", "label": "Annulé" }
+      ]
+    }
+  },
+  "entities": {
+    "Exercice": {
+      "label": { "singular": "Exercice", "plural": "Exercices" },
+      "display": "libelle",
+      "key": "annee",
+      "attributes": {
+        "annee": { "type": "integer", "required": true, "unique": true, "min": 2000, "max": 2100, "label": "Année" },
+        "libelle": { "type": "text", "required": true, "maxLength": 50, "label": "Libellé" },
+        "debut": { "type": "date", "required": true, "label": "Début" },
+        "fin": { "type": "date", "required": true },
+        "ouvert": { "type": "boolean", "default": true }
+      },
+      "constraints": [
+        { "rule": "after", "field": "fin", "than": "debut", "message": "La fin de l'exercice doit suivre son début" }
+      ],
+      "behaviors": { "softDelete": false }
+    },
+    "LigneBudgetaire": {
+      "label": { "singular": "Ligne budgétaire", "plural": "Lignes budgétaires" },
+      "description": "Dotation d'une structure pour une catégorie d'achat sur un exercice.",
+      "display": "code",
+      "key": "code",
+      "attributes": {
+        "code": { "type": "text", "required": true, "unique": true, "maxLength": 30, "pattern": "[0-9]{4}-[A-Z]{2,10}-[A-Z]{3,10}", "help": "Année, structure, catégorie (ex. 2027-ETU-INFO)." },
+        "libelle": { "type": "text", "maxLength": 150, "label": "Libellé" },
+        "dotation": { "type": "amount", "currency": "XOF", "required": true, "min": 0 },
+        "engage": {
+          "type": "amount", "currency": "XOF", "label": "Engagé",
+          "computed": {
+            "description": "Somme des engagements non annulés",
+            "expr": { "reduce": [
+              { "filter": [{ "var": "engagements" }, { "!=": [{ "var": "statut" }, "ANNULE"] }] },
+              { "+": [{ "var": "accumulator" }, { "var": "current.montant" }] },
+              0
+            ] }
+          }
+        },
+        "disponible": {
+          "type": "amount", "currency": "XOF",
+          "computed": { "description": "Dotation moins engagé", "expr": { "-": [{ "var": "dotation" }, { "var": "engage" }] } }
+        },
+        "tauxEngagement": {
+          "type": "decimal", "scale": 2, "label": "Taux d'engagement (%)",
+          "computed": { "description": "Part de la dotation engagée, en pourcentage", "expr": { "/": [{ "*": [{ "var": "engage" }, 100] }, { "var": "dotation" }] } }
+        }
+      },
+      "relations": {
+        "exercice": { "kind": "manyToOne", "target": "Exercice", "required": true },
+        "structure": { "kind": "manyToOne", "target": "rh-socle:Structure", "required": true },
+        "categorie": { "kind": "manyToOne", "target": "achats:CategorieAchat", "required": true, "label": "Catégorie d'achat" },
+        "engagements": { "kind": "oneToMany", "target": "Engagement", "inverse": "ligne" }
+      },
+      "constraints": [
+        { "rule": "unique", "fields": ["exercice", "structure", "categorie"], "message": "Il existe déjà une ligne pour cet exercice, cette structure et cette catégorie" }
+      ]
+    },
+    "Engagement": {
+      "label": { "singular": "Engagement", "plural": "Engagements" },
+      "description": "Montant réservé sur une ligne budgétaire pour une demande d'achat approuvée.",
+      "display": "objet",
+      "attributes": {
+        "objet": { "type": "text", "required": true, "maxLength": 200 },
+        "montant": { "type": "amount", "currency": "XOF", "required": true, "min": 0 },
+        "dateEngagement": { "type": "date", "required": true, "default": { "expr": { "today": [] } }, "label": "Date d'engagement" },
+        "statut": { "type": "enum", "enum": "StatutEngagement", "default": "ENGAGE" }
+      },
+      "relations": {
+        "ligne": { "kind": "manyToOne", "target": "LigneBudgetaire", "required": true, "inverse": "engagements", "label": "Ligne budgétaire" },
+        "demande": { "kind": "oneToOne", "target": "achats:DemandeAchat", "label": "Demande d'achat" }
+      }
+    },
+    "AlerteBudgetaire": {
+      "label": { "singular": "Alerte budgétaire", "plural": "Alertes budgétaires" },
+      "description": "Engagement important à examiner par le contrôle budgétaire.",
+      "display": "objet",
+      "attributes": {
+        "objet": { "type": "text", "required": true, "maxLength": 200 },
+        "montant": { "type": "amount", "currency": "XOF", "required": true },
+        "traitee": { "type": "boolean", "default": false, "label": "Traitée" },
+        "commentaire": { "type": "text", "multiline": true, "maxLength": 1000 }
+      },
+      "relations": {
+        "structure": { "kind": "manyToOne", "target": "rh-socle:Structure" },
+        "categorie": { "kind": "manyToOne", "target": "achats:CategorieAchat", "label": "Catégorie d'achat" }
+      },
+      "behaviors": { "softDelete": false, "optimisticLock": false }
+    }
+  }
+}

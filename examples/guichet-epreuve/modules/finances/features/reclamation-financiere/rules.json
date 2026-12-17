@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesReclamationFinanciere": {
+      "label": "Mes réclamations financières",
+      "usage": "filter",
+      "entity": "ReclamationFinanciere",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderReclamationFinanciere": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "ReclamationFinanciere",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesReclamationFinanciere": {
+      "label": "Transmises au Service trésorerie",
+      "usage": "filter",
+      "entity": "ReclamationFinanciere",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefReclamationFinanciere": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "ReclamationFinanciere",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

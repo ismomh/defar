@@ -1,0 +1,18 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "commander-fournitures",
+  "label": "Commander les fournitures",
+  "description": "Commander au fournisseur les demandes soumises : la commande part vers le service du fournisseur, son numéro et la date de livraison prévue sont rangés sur la demande ; un refus ou un échec définitif remet la demande à commander et prévient l'acheteur ; chaque lundi matin, l'acheteur reçoit un rappel.",
+  "menu": [
+    { "id": "demandes-a-commander", "label": "Demandes à commander", "icon": "box", "category": "Fournitures", "screen": "demande-commande-list" }
+  ],
+  "api": [
+    {
+      "id": "ranger-commande",
+      "label": "Ranger le numéro de commande et la livraison prévue",
+      "operation": "update",
+      "entity": "DemandeFourniture",
+      "fields": ["numeroCommande", "livraisonPrevue"]
+    }
+  ]
+}

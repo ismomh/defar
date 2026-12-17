@@ -1,0 +1,465 @@
+{
+  "operations": {
+    "lireDossier": {
+      "method": "GET", "path": "/dossiers/{numero}",
+      "pathParams": [{ "name": "numero", "required": true, "schema": { "type": "string" } }],
+      "queryParams": [
+        { "name": "etat", "required": false, "schema": { "type": "string", "enum": ["ouvert", "clos"] } },
+        { "name": "tags", "required": false, "schema": { "type": "array", "items": { "type": "string" } } },
+        { "name": "depuis", "required": false, "schema": { "type": "string", "format": "date-time" } },
+        { "name": "complet", "required": false, "schema": { "type": "boolean" } },
+        { "name": "seuil", "required": false, "schema": { "type": "number" } }
+      ],
+      "body": null,
+      "response": { "status": 200, "schema": { "type": "object" } }
+    },
+    "lirePiece": {
+      "method": "GET", "path": "/dossiers/{dossier}/pieces/{rang}",
+      "pathParams": [
+        { "name": "dossier", "required": true, "schema": { "type": "string" } },
+        { "name": "rang", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+      ],
+      "queryParams": [{ "name": "version", "required": true, "schema": { "type": "integer" } }],
+      "body": null,
+      "response": { "status": 200, "schema": null }
+    },
+    "creerDossier": {
+      "method": "POST", "path": "/dossiers",
+      "pathParams": [],
+      "queryParams": [{ "name": "simulation", "required": false, "schema": { "type": "boolean" } }],
+      "body": {
+        "type": "object", "required": ["objet"], "additionalProperties": false,
+        "properties": {
+          "objet": { "type": "string", "minLength": 1 },
+          "montant": { "type": "number", "minimum": 0 },
+          "ouvert": { "type": "string", "format": "date-time" },
+          "echeance": { "type": "string", "format": "date" },
+          "note": { "type": ["string", "null"] }
+        }
+      },
+      "response": { "status": 201, "schema": { "type": "object", "properties": { "numero": { "type": "string" } } } }
+    }
+  },
+
+  "valeurs": [
+    { "nom": "type : 1.0 est un entier", "schema": { "type": "integer" }, "valeur": 1.0, "conforme": true },
+    { "nom": "type : 1.5 n'est pas un entier", "schema": { "type": "integer" }, "valeur": 1.5, "conforme": false },
+    { "nom": "type : un entier est un nombre", "schema": { "type": "number" }, "valeur": 3, "conforme": true },
+    { "nom": "type : un booléen n'est pas un entier", "schema": { "type": "integer" }, "valeur": true, "conforme": false },
+    { "nom": "type : liste de types, null admis", "schema": { "type": ["string", "null"] }, "valeur": null, "conforme": true },
+    { "nom": "type : null refusé sans le type null", "schema": { "type": "string" }, "valeur": null, "conforme": false },
+    { "nom": "maxLength : compté en points de code, un émoji vaut un", "schema": { "type": "string", "maxLength": 1 }, "valeur": "😀", "conforme": true },
+    { "nom": "minLength : compté en points de code, un émoji ne vaut pas deux", "schema": { "type": "string", "minLength": 2 }, "valeur": "😀", "conforme": false },
+    { "nom": "maxLength : lettre accentuée composée d'un seul point de code", "schema": { "type": "string", "maxLength": 5 }, "valeur": "Élodi", "conforme": true },
+    { "nom": "pattern : motif respecté", "schema": { "type": "string", "pattern": "^[A-Z]{3}-\\d{4}$" }, "valeur": "REG-2027", "conforme": true },
+    { "nom": "pattern : motif non respecté", "schema": { "type": "string", "pattern": "^[A-Z]{3}-\\d{4}$" }, "valeur": "reg-2027", "conforme": false },
+    { "nom": "pattern : sans ancre, cherché n'importe où", "schema": { "type": "string", "pattern": "[0-9]{2}" }, "valeur": "ab12cd", "conforme": true },
+    { "nom": "pattern : propriété Unicode", "schema": { "type": "string", "pattern": "^\\p{L}+$" }, "valeur": "Élodie", "conforme": true },
+    { "nom": "format date : jour qui existe", "schema": { "type": "string", "format": "date" }, "valeur": "2028-02-29", "conforme": true },
+    { "nom": "format date : 30 février", "schema": { "type": "string", "format": "date" }, "valeur": "2027-02-30", "conforme": false },
+    { "nom": "format date : 29 février d'une année ordinaire", "schema": { "type": "string", "format": "date" }, "valeur": "2027-02-29", "conforme": false },
+    { "nom": "format date : chiffres manquants", "schema": { "type": "string", "format": "date" }, "valeur": "2027-1-4", "conforme": false },
+    { "nom": "format date : année sur quatre chiffres inférieure à 100", "schema": { "type": "string", "format": "date" }, "valeur": "0099-01-01", "conforme": true },
+    { "nom": "format date-time : avec décalage", "schema": { "type": "string", "format": "date-time" }, "valeur": "2027-01-04T10:00:00+01:00", "conforme": true },
+    { "nom": "format date-time : en UTC avec millisecondes", "schema": { "type": "string", "format": "date-time" }, "valeur": "2027-01-04T09:00:00.000Z", "conforme": true },
+    { "nom": "format date-time : sans décalage", "schema": { "type": "string", "format": "date-time" }, "valeur": "2027-01-04T10:00:00", "conforme": false },
+    { "nom": "format date-time : 24 heures", "schema": { "type": "string", "format": "date-time" }, "valeur": "2027-01-04T24:00:00Z", "conforme": false },
+    { "nom": "format date-time : jour qui n'existe pas", "schema": { "type": "string", "format": "date-time" }, "valeur": "2027-02-30T10:00:00Z", "conforme": false },
+    { "nom": "format : sans effet sur une valeur qui n'est pas un texte", "schema": { "format": "date" }, "valeur": 12, "conforme": true },
+    { "nom": "enum : hors de la liste", "schema": { "enum": ["ANNUEL", "MALADIE"] }, "valeur": "EXCEPTIONNEL", "conforme": false },
+    { "nom": "enum : 1 et 1.0 sont la même valeur", "schema": { "enum": [1, 2] }, "valeur": 1.0, "conforme": true },
+    { "nom": "minimum : borne incluse", "schema": { "type": "number", "minimum": 0 }, "valeur": 0, "conforme": true },
+    { "nom": "minimum : sous la borne", "schema": { "type": "number", "minimum": 0 }, "valeur": -0.01, "conforme": false },
+    { "nom": "maximum : au-dessus de la borne", "schema": { "type": "integer", "maximum": 10 }, "valeur": 11, "conforme": false },
+    { "nom": "required : propriété absente", "schema": { "type": "object", "required": ["objet"] }, "valeur": {}, "conforme": false },
+    { "nom": "required : propriété présente à null", "schema": { "type": "object", "required": ["objet"] }, "valeur": { "objet": null }, "conforme": true },
+    { "nom": "additionalProperties false : propriété non prévue", "schema": { "type": "object", "properties": { "a": {} }, "additionalProperties": false }, "valeur": { "a": 1, "b": 2 }, "conforme": false },
+    { "nom": "additionalProperties : schéma appliqué aux propriétés non prévues", "schema": { "type": "object", "additionalProperties": { "type": "integer" } }, "valeur": { "x": "1" }, "conforme": false },
+    { "nom": "additionalProperties absent : propriétés non prévues admises", "schema": { "type": "object", "properties": { "a": {} } }, "valeur": { "b": [1] }, "conforme": true },
+    { "nom": "items : chaque élément contrôlé", "schema": { "type": "array", "items": { "type": "string" } }, "valeur": ["a", 1], "conforme": false },
+    { "nom": "properties : propriété imbriquée contrôlée", "schema": { "type": "object", "properties": { "adresse": { "type": "object", "properties": { "cp": { "type": "string", "pattern": "^\\d{5}$" } } } } }, "valeur": { "adresse": { "cp": "7500" } }, "conforme": false },
+    { "nom": "schéma vide : toute valeur", "schema": {}, "valeur": { "n": [null, 1.5, "x"] }, "conforme": true }
+  ],
+
+  "motifs": [
+    { "nom": "motif : classe, quantificateurs fixes, ancres", "motif": "^[A-Z]{3}-\\d{4}$", "admis": true },
+    { "nom": "motif : sans quantificateur variable, sans ancre", "motif": "abc", "admis": true },
+    { "nom": "motif : un quantificateur variable ancré au début", "motif": "^\\d+$", "admis": true },
+    { "nom": "motif : quantificateur variable sans ancre de début", "motif": "\\d+$", "admis": false },
+    { "nom": "motif : deux quantificateurs variables dans une alternative", "motif": "^\\d*\\d*$", "admis": false },
+    { "nom": "motif : alternance au premier niveau, chaque alternative ancrée", "motif": "^[a-z]+$|^[0-9]{3}$", "admis": true },
+    { "nom": "motif : alternative variable sans ancre", "motif": "^[a-z]{2}$|[0-9]+", "admis": false },
+    { "nom": "motif : groupe", "motif": "^(a|b)$", "admis": false },
+    { "nom": "motif : quantificateur paresseux", "motif": "^a+?$", "admis": false },
+    { "nom": "motif : quantificateurs empilés", "motif": "^a**$", "admis": false },
+    { "nom": "motif : propriété Unicode", "motif": "^\\p{L}+$", "admis": true },
+    { "nom": "motif : caractère par son code", "motif": "^\\u00e9{2}$", "admis": true },
+    { "nom": "motif : intervalle borné variable, ancré", "motif": "^[0-9]{2,5}$", "admis": true },
+    { "nom": "motif : intervalle à bornes inversées", "motif": "^a{2,1}$", "admis": false },
+    { "nom": "motif : référence arrière", "motif": "^(a)\\1$", "admis": false },
+    { "nom": "motif : limite de mot", "motif": "^\\bmot$", "admis": false },
+    { "nom": "motif : classe vide", "motif": "^[]$", "admis": false },
+    { "nom": "motif : expression invalide", "motif": "^[a-z$", "admis": false },
+    { "nom": "motif : point quantifié, ancré", "motif": "^.*$", "admis": true }
+  ],
+
+  "contrats": [
+    {
+      "nom": "contrat : $ref cyclique refusé",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/noeuds": { "post": { "operationId": "creerNoeud", "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Noeud" } } } }, "responses": { "201": { "description": "créé" } } } } },
+        "components": { "schemas": { "Noeud": { "type": "object", "properties": { "enfant": { "$ref": "#/components/schemas/Noeud" } } } } }
+      },
+      "attendu": { "codes": ["contrat-hors-sous-ensemble"], "contient": "référence cyclique", "operations": [] }
+    },
+    {
+      "nom": "contrat : deux références vers le même schéma, sans cycle, admises",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/trajets": { "post": { "operationId": "creerTrajet", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "depart": { "$ref": "#/components/schemas/Lieu" }, "arrivee": { "$ref": "#/components/schemas/Lieu" } } } } } }, "responses": { "200": { "description": "ok" } } } } },
+        "components": { "schemas": { "Lieu": { "type": "object", "properties": { "ville": { "type": "string" } } } } }
+      },
+      "attendu": { "codes": [], "operations": ["creerTrajet"], "auth": { "kind": "none" } }
+    },
+    { "nom": "contrat : corps imbriqué sur 32 niveaux admis", "genere": { "chaine": 32 }, "attendu": { "codes": [], "operations": ["deposer"] } },
+    { "nom": "contrat : corps imbriqué sur 33 niveaux refusé", "genere": { "chaine": 33 }, "attendu": { "codes": ["contrat-hors-sous-ensemble"], "contient": "32 niveaux", "operations": [] } },
+    { "nom": "contrat : 8 191 schémas une fois les références résolues, admis", "genere": { "arbre": 12 }, "attendu": { "codes": [], "operations": ["deposer"] } },
+    { "nom": "contrat : 16 383 schémas une fois les références résolues, refusé", "genere": { "arbre": 13 }, "attendu": { "codes": ["contrat-hors-sous-ensemble"], "contient": "10000 schémas", "operations": [] } },
+    {
+      "nom": "contrat : motif hors du sous-ensemble refusé",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/codes/{code}": { "get": { "operationId": "lireCode", "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^(a+)+$" } }], "responses": { "200": { "description": "ok" } } } } }
+      },
+      "attendu": { "codes": ["contrat-hors-sous-ensemble"], "contient": "sans retour arrière", "operations": [] }
+    },
+    {
+      "nom": "contrat : OpenAPI 3.0 refusé",
+      "contrat": { "openapi": "3.0.3", "info": { "title": "t", "version": "1" }, "paths": {} },
+      "attendu": { "codes": ["contrat-hors-sous-ensemble"], "operations": [], "auth": null }
+    },
+    {
+      "nom": "authentification : bearer, exigence globale",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{ "jeton": [] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "jeton": { "type": "http", "scheme": "Bearer" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": { "kind": "bearer" } }
+    },
+    {
+      "nom": "authentification : basic",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/a": { "get": { "operationId": "lireA", "security": [{ "compte": [] }], "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "compte": { "type": "http", "scheme": "basic" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": { "kind": "basic" } }
+    },
+    {
+      "nom": "authentification : clé en en-tête",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{ "cle": [] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "cle": { "type": "apiKey", "in": "header", "name": "X-Api-Key" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": { "kind": "apiKey", "header": "X-Api-Key" } }
+    },
+    {
+      "nom": "authentification : clé en requête non prise en charge",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{ "cle": [] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "cle": { "type": "apiKey", "in": "query", "name": "cle" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": null }
+    },
+    {
+      "nom": "authentification : clé dans un en-tête réservé non prise en charge",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{ "cle": [] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "cle": { "type": "apiKey", "in": "header", "name": "Authorization" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": null }
+    },
+    {
+      "nom": "authentification : OAuth 2 client credentials, adresse du jeton reprise",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{ "oauth": ["absences"] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "oauth": { "type": "oauth2", "flows": { "clientCredentials": { "tokenUrl": "https://sirh.example/oauth/token", "scopes": { "absences": "absences" } } } } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": { "kind": "oauth2ClientCredentials", "tokenUrl": "https://sirh.example/oauth/token" } }
+    },
+    {
+      "nom": "authentification : une opération sans exigence n'empêche pas l'authentification des autres",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/a": { "get": { "operationId": "lireA", "security": [], "responses": { "200": { "description": "ok" } } }, "post": { "operationId": "creerA", "security": [{ "jeton": [] }], "responses": { "201": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "jeton": { "type": "http", "scheme": "bearer" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA", "creerA"], "auth": { "kind": "bearer" } }
+    },
+    {
+      "nom": "authentification : deux schémas différents selon les opérations",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/a": { "get": { "operationId": "lireA", "security": [{ "jeton": [] }], "responses": { "200": { "description": "ok" } } }, "post": { "operationId": "creerA", "security": [{ "compte": [] }], "responses": { "201": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "jeton": { "type": "http", "scheme": "bearer" }, "compte": { "type": "http", "scheme": "basic" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA", "creerA"], "auth": null }
+    },
+    {
+      "nom": "authentification : facultative non prise en charge",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "security": [{}, { "jeton": [] }],
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } },
+        "components": { "securitySchemes": { "jeton": { "type": "http", "scheme": "bearer" } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": null }
+    },
+    {
+      "nom": "authentification : aucune exigence",
+      "contrat": {
+        "openapi": "3.1.0", "info": { "title": "t", "version": "1" },
+        "paths": { "/a": { "get": { "operationId": "lireA", "responses": { "200": { "description": "ok" } } } } }
+      },
+      "attendu": { "codes": [], "operations": ["lireA"], "auth": { "kind": "none" } }
+    }
+  ],
+
+  "issues": [
+    { "nom": "issue : 200", "resultat": { "status": 200 }, "categorie": "succes", "tentative": 1, "retries": 5, "issue": "succeeded" },
+    { "nom": "issue : 201", "resultat": { "status": 201 }, "categorie": "succes", "tentative": 1, "retries": 5, "issue": "succeeded" },
+    { "nom": "issue : 204", "resultat": { "status": 204 }, "categorie": "succes", "tentative": 6, "retries": 5, "issue": "succeeded" },
+    { "nom": "issue : 301 n'est pas suivi", "resultat": { "status": 301 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 400", "resultat": { "status": 400 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 401 sans OAuth 2", "resultat": { "status": 401 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 401 avec OAuth 2, jeton à renouveler", "resultat": { "status": 401 }, "options": { "oauth2": true }, "categorie": "renouveler" },
+    { "nom": "issue : 401 avec OAuth 2, jeton déjà renouvelé", "resultat": { "status": 401 }, "options": { "oauth2": true, "renouvele": true }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 403", "resultat": { "status": 403 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 404", "resultat": { "status": 404 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 409", "resultat": { "status": 409 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 422", "resultat": { "status": 422 }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 408", "resultat": { "status": 408 }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 425", "resultat": { "status": 425 }, "categorie": "transitoire", "tentative": 2, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 429", "resultat": { "status": 429 }, "categorie": "transitoire", "tentative": 5, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 500, dernière reprise épuisée", "resultat": { "status": 500 }, "categorie": "transitoire", "tentative": 6, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 502", "resultat": { "status": 502 }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 503 sans reprise", "resultat": { "status": 503 }, "categorie": "transitoire", "tentative": 1, "retries": 0, "issue": "failed" },
+    { "nom": "issue : 504", "resultat": { "status": 504 }, "categorie": "transitoire", "tentative": 20, "retries": 20, "issue": "retrying" },
+    { "nom": "issue : délai dépassé", "resultat": { "timeout": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : erreur de réseau", "resultat": { "reseau": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : corps de réponse illisible", "resultat": { "status": 200, "illisible": true }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : corps de réponse trop gros", "resultat": { "status": 200, "tropGros": true }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : 503 au corps de plus de 1 Mo reste transitoire (corps lu pour un 2xx seulement)", "resultat": { "status": 503, "tropGros": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 503 au corps illisible reste transitoire", "resultat": { "status": 503, "illisible": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : 422 au corps de plus de 1 Mo, définitif", "resultat": { "status": 422, "tropGros": true }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" },
+    { "nom": "issue : point de jeton injoignable", "resultat": { "jeton": "injoignable" }, "options": { "oauth2": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : point de jeton en 503", "resultat": { "jeton": 503 }, "options": { "oauth2": true }, "categorie": "transitoire", "tentative": 1, "retries": 5, "issue": "retrying" },
+    { "nom": "issue : point de jeton en 401", "resultat": { "jeton": 401 }, "options": { "oauth2": true }, "categorie": "definitif", "tentative": 1, "retries": 5, "issue": "failed" }
+  ],
+
+  "delais": [
+    { "nom": "délai : après la première tentative", "tentative": 1, "ms": 60000 },
+    { "nom": "délai : après la deuxième", "tentative": 2, "ms": 300000 },
+    { "nom": "délai : après la troisième", "tentative": 3, "ms": 900000 },
+    { "nom": "délai : après la quatrième", "tentative": 4, "ms": 3600000 },
+    { "nom": "délai : après la cinquième", "tentative": 5, "ms": 14400000 },
+    { "nom": "délai : après la sixième, quatre heures encore", "tentative": 6, "ms": 14400000 },
+    { "nom": "délai : après la vingtième", "tentative": 20, "ms": 14400000 }
+  ],
+
+  "encodages": [
+    { "nom": "encodage : espace et barre oblique", "texte": "REG/2027 01", "attendu": "REG%2F2027%2001" },
+    { "nom": "encodage : caractères non réservés gardés", "texte": "Az09-._~", "attendu": "Az09-._~" },
+    { "nom": "encodage : caractères que encodeURIComponent laisse", "texte": "it's (1)*!", "attendu": "it%27s%20%281%29%2A%21" },
+    { "nom": "encodage : UTF-8 par octet", "texte": "é😀", "attendu": "%C3%A9%F0%9F%98%80" },
+    { "nom": "encodage : réservés de requête", "texte": "a=b&c?d#e+f", "attendu": "a%3Db%26c%3Fd%23e%2Bf" },
+    { "nom": "encodage : demi-paire de substitution refusée", "texte": "\ud800", "erreur": true }
+  ],
+
+  "jonctions": [
+    { "nom": "jonction : barre finale de l'adresse et barre initiale du chemin", "base": "https://sirh.example/api/", "chemin": "/absences", "attendu": "https://sirh.example/api/absences" },
+    { "nom": "jonction : ni l'une ni l'autre", "base": "https://sirh.example/api", "chemin": "absences", "attendu": "https://sirh.example/api/absences" },
+    { "nom": "jonction : sans préfixe de chemin, requête gardée", "base": "https://sirh.example", "chemin": "/absences?annee=2027", "attendu": "https://sirh.example/absences?annee=2027" },
+    { "nom": "jonction : barres en double réduites à une", "base": "https://sirh.example//", "chemin": "//absences", "attendu": "https://sirh.example/absences" }
+  ],
+
+  "requetes": [
+    {
+      "nom": "requête : paramètre de chemin encodé, requête dans l'ordre de with, null omis, liste répétée, instant en UTC",
+      "operation": "lireDossier", "fuseau": "Africa/Dakar",
+      "valeurs": { "numero": "REG/2027 01", "etat": null, "tags": ["a", "b c"], "depuis": "2027-01-04T10:00:00+01:00", "complet": true },
+      "attendu": { "method": "GET", "path": "/dossiers/REG%2F2027%2001?tags=a&tags=b%20c&depuis=2027-01-04T09%3A00%3A00.000Z&complet=true", "body": null }
+    },
+    {
+      "nom": "requête : l'ordre des paramètres de requête suit with, pas le contrat",
+      "operation": "lireDossier",
+      "valeurs": { "complet": false, "numero": "D1", "etat": "clos" },
+      "attendu": { "method": "GET", "path": "/dossiers/D1?complet=false&etat=clos", "body": null }
+    },
+    {
+      "nom": "requête : instant sans décalage lu dans le fuseau de l'application",
+      "operation": "lireDossier", "fuseau": "Europe/Paris",
+      "valeurs": { "numero": "D1", "depuis": "2027-07-01T10:00:00" },
+      "attendu": { "method": "GET", "path": "/dossiers/D1?depuis=2027-07-01T08%3A00%3A00.000Z", "body": null }
+    },
+    {
+      "nom": "requête : liste vide, aucun paramètre",
+      "operation": "lireDossier",
+      "valeurs": { "numero": "D1", "tags": [] },
+      "attendu": { "method": "GET", "path": "/dossiers/D1", "body": null }
+    },
+    { "nom": "requête : paramètre de chemin « .. » refusé", "operation": "lireDossier", "valeurs": { "numero": ".." }, "refus": true },
+    { "nom": "requête : paramètre de chemin « . » refusé", "operation": "lireDossier", "valeurs": { "numero": "." }, "refus": true },
+    { "nom": "requête : paramètre de chemin vide refusé", "operation": "lireDossier", "valeurs": { "numero": "" }, "refus": true },
+    { "nom": "requête : paramètre de chemin null refusé", "operation": "lireDossier", "valeurs": { "numero": null }, "refus": true },
+    { "nom": "requête : « ... » n'est pas un segment spécial", "operation": "lireDossier", "valeurs": { "numero": "..." }, "attendu": { "method": "GET", "path": "/dossiers/...", "body": null } },
+    { "nom": "requête : valeur hors de l'énumération refusée", "operation": "lireDossier", "valeurs": { "numero": "D1", "etat": "perdu" }, "refus": true },
+    { "nom": "requête : l'opération sans corps refuse une clé qui n'est pas un paramètre", "operation": "lireDossier", "valeurs": { "numero": "D1", "objet": "x" }, "refus": true },
+    {
+      "nom": "requête : entier en chemin, paramètre de requête obligatoire",
+      "operation": "lirePiece",
+      "valeurs": { "dossier": "D 1", "rang": 3, "version": 2 },
+      "attendu": { "method": "GET", "path": "/dossiers/D%201/pieces/3?version=2", "body": null }
+    },
+    { "nom": "requête : décimal en requête, sans exposant ni zéro de fin", "operation": "lireDossier", "valeurs": { "numero": "D1", "seuil": 12.50 }, "attendu": { "method": "GET", "path": "/dossiers/D1?seuil=12.5", "body": null } },
+    { "nom": "requête : petit décimal écrit sans exposant", "operation": "lireDossier", "valeurs": { "numero": "D1", "seuil": 0.0000001 }, "attendu": { "method": "GET", "path": "/dossiers/D1?seuil=0.0000001", "body": null } },
+    { "nom": "requête : très petit décimal écrit sans exposant", "operation": "lireDossier", "valeurs": { "numero": "D1", "seuil": -1.5e-10 }, "attendu": { "method": "GET", "path": "/dossiers/D1?seuil=-0.00000000015", "body": null } },
+    { "nom": "requête : grand nombre écrit en chiffres, sans exposant", "operation": "lireDossier", "valeurs": { "numero": "D1", "seuil": 1e21 }, "attendu": { "method": "GET", "path": "/dossiers/D1?seuil=1000000000000000000000", "body": null } },
+    { "nom": "requête : 12.0 s'écrit 12", "operation": "lireDossier", "valeurs": { "numero": "D1", "seuil": 12.0 }, "attendu": { "method": "GET", "path": "/dossiers/D1?seuil=12", "body": null } },
+    { "nom": "requête : grand entier en chemin écrit en chiffres", "operation": "lirePiece", "valeurs": { "dossier": "D1", "rang": 1e21, "version": 2 }, "attendu": { "method": "GET", "path": "/dossiers/D1/pieces/1000000000000000000000?version=2", "body": null } },
+    { "nom": "requête : paramètre de chemin sous le minimum refusé", "operation": "lirePiece", "valeurs": { "dossier": "D1", "rang": 0, "version": 2 }, "refus": true },
+    { "nom": "requête : paramètre de requête obligatoire null refusé", "operation": "lirePiece", "valeurs": { "dossier": "D1", "rang": 1, "version": null }, "refus": true },
+    {
+      "nom": "requête : corps des autres valeurs, null gardé, instant en UTC avec millisecondes",
+      "operation": "creerDossier", "fuseau": "Africa/Dakar",
+      "valeurs": { "objet": "Achat", "montant": 12.5, "ouvert": "2027-01-04T10:00:00Z", "echeance": "2027-02-28", "note": null },
+      "attendu": { "method": "POST", "path": "/dossiers", "body": { "objet": "Achat", "montant": 12.5, "ouvert": "2027-01-04T10:00:00.000Z", "echeance": "2027-02-28", "note": null } }
+    },
+    {
+      "nom": "requête : paramètre de requête à côté du corps",
+      "operation": "creerDossier",
+      "valeurs": { "simulation": true, "objet": "Achat" },
+      "attendu": { "method": "POST", "path": "/dossiers?simulation=true", "body": { "objet": "Achat" } }
+    },
+    {
+      "nom": "requête : null d'une propriété facultative non nullable omis du corps, null d'une propriété nullable gardé",
+      "operation": "creerDossier",
+      "valeurs": { "objet": "Achat", "montant": null, "echeance": null, "note": null },
+      "attendu": { "method": "POST", "path": "/dossiers", "body": { "objet": "Achat", "note": null } }
+    },
+    { "nom": "requête : null d'une propriété obligatoire non nullable refusé", "operation": "creerDossier", "valeurs": { "objet": null }, "refus": true },
+    { "nom": "requête : propriété obligatoire du corps absente refusée", "operation": "creerDossier", "valeurs": { "montant": 1 }, "refus": true },
+    { "nom": "requête : propriété non prévue du corps refusée", "operation": "creerDossier", "valeurs": { "objet": "Achat", "service": "achats" }, "refus": true },
+    { "nom": "requête : date qui n'existe pas refusée", "operation": "creerDossier", "valeurs": { "objet": "Achat", "echeance": "2027-02-30" }, "refus": true },
+    { "nom": "requête : nombre sous le minimum refusé", "operation": "creerDossier", "valeurs": { "objet": "Achat", "montant": -1 }, "refus": true },
+    { "nom": "requête : texte vide sous minLength refusé", "operation": "creerDossier", "valeurs": { "objet": "" }, "refus": true }
+  ],
+
+  "simulations": [
+    { "nom": "simulation : absente, 200 sans corps", "operation": "lireDossier", "requete": { "body": null }, "tentative": 1, "attendu": { "status": 200 } },
+    { "nom": "simulation : réponse avec corps", "operation": "creerDossier", "simulation": { "status": 201, "body": { "numero": "REG-2027-0001" } }, "requete": { "body": { "objet": "Achat" } }, "tentative": 1, "attendu": { "status": 201, "body": { "numero": "REG-2027-0001" } } },
+    { "nom": "simulation : la même réponse à chaque tentative", "operation": "lireDossier", "simulation": { "status": 503 }, "requete": { "body": null }, "tentative": 4, "attendu": { "status": 503 } },
+    { "nom": "simulation : liste, première tentative", "operation": "lireDossier", "simulation": [{ "status": 503 }, { "status": 503 }, { "status": 200, "body": {} }], "requete": { "body": null }, "tentative": 1, "attendu": { "status": 503 } },
+    { "nom": "simulation : liste, troisième tentative", "operation": "lireDossier", "simulation": [{ "status": 503 }, { "status": 503 }, { "status": 200, "body": {} }], "requete": { "body": null }, "tentative": 3, "attendu": { "status": 200, "body": {} } },
+    { "nom": "simulation : liste, la dernière réponse se répète", "operation": "lireDossier", "simulation": [{ "status": 503 }, { "status": 422 }], "requete": { "body": null }, "tentative": 5, "attendu": { "status": 422 } },
+    { "nom": "simulation : délai dépassé", "operation": "lireDossier", "simulation": [{ "timeout": true }, { "status": 200 }], "requete": { "body": null }, "tentative": 1, "attendu": { "timeout": true } },
+    { "nom": "simulation : corps de requête non conforme, 400 quelle que soit la simulation", "operation": "creerDossier", "simulation": { "status": 201 }, "requete": { "body": { "montant": 1 } }, "tentative": 1, "attendu": { "status": 400 } },
+    { "nom": "simulation : corps null gardé", "operation": "creerDossier", "simulation": { "status": 200, "body": null }, "requete": { "body": { "objet": "Achat" } }, "tentative": 1, "attendu": { "status": 200, "body": null } }
+  ],
+
+  "pointeurs": [
+    { "nom": "pointeur : propriété puis rang", "document": { "a": { "b": [10, 20] } }, "chemin": "/a/b/1", "attendu": 20 },
+    { "nom": "pointeur : ~1 désigne /", "document": { "x/y": 1 }, "chemin": "/x~1y", "attendu": 1 },
+    { "nom": "pointeur : ~0 désigne ~", "document": { "m~n": 2 }, "chemin": "/m~0n", "attendu": 2 },
+    { "nom": "pointeur : clé vide", "document": { "": 3 }, "chemin": "/", "attendu": 3 },
+    { "nom": "pointeur : chemin vide, le document entier", "document": { "a": 1 }, "chemin": "", "attendu": { "a": 1 } },
+    { "nom": "pointeur : valeur null présente", "document": { "a": null }, "chemin": "/a", "attendu": null },
+    { "nom": "pointeur : rang hors de la liste", "document": { "a": [1] }, "chemin": "/a/1", "absent": true },
+    { "nom": "pointeur : rang avec zéro initial", "document": { "a": [1, 2] }, "chemin": "/a/01", "absent": true },
+    { "nom": "pointeur : propriété absente", "document": { "a": {} }, "chemin": "/a/b", "absent": true },
+    { "nom": "pointeur : sans / initial", "document": { "a": 1 }, "chemin": "a", "absent": true },
+    { "nom": "pointeur : dans un texte", "document": { "a": "texte" }, "chemin": "/a/0", "absent": true }
+  ],
+
+  "conversions": [
+    { "nom": "conversion : texte", "valeur": "REG-1", "type": "text", "attendu": "REG-1" },
+    { "nom": "conversion : nombre vers texte refusé", "valeur": 12, "type": "text", "attendu": null },
+    { "nom": "conversion : adresse électronique", "valeur": "a@b.sn", "type": "email", "attendu": "a@b.sn" },
+    { "nom": "conversion : valeur d'énumération", "valeur": "ANNUEL", "type": "enum", "attendu": "ANNUEL" },
+    { "nom": "conversion : entier", "valeur": 12, "type": "integer", "attendu": 12 },
+    { "nom": "conversion : 12.0 est un entier", "valeur": 12.0, "type": "integer", "attendu": 12 },
+    { "nom": "conversion : 12.5 n'est pas un entier", "valeur": 12.5, "type": "integer", "attendu": null },
+    { "nom": "conversion : texte vers entier refusé", "valeur": "12", "type": "integer", "attendu": null },
+    { "nom": "conversion : décimal", "valeur": 12.5, "type": "decimal", "attendu": 12.5 },
+    { "nom": "conversion : montant", "valeur": 1500, "type": "amount", "attendu": 1500 },
+    { "nom": "conversion : date", "valeur": "2028-02-29", "type": "date", "attendu": "2028-02-29" },
+    { "nom": "conversion : date qui n'existe pas", "valeur": "2027-02-29", "type": "date", "attendu": null },
+    { "nom": "conversion : date mal formée", "valeur": "2027-1-4", "type": "date", "attendu": null },
+    { "nom": "conversion : instant avec décalage, rendu en UTC", "valeur": "2027-01-04T10:00:00+01:00", "type": "datetime", "attendu": "2027-01-04T09:00:00Z" },
+    { "nom": "conversion : instant en UTC avec millisecondes", "valeur": "2027-01-04T09:00:00.250Z", "type": "datetime", "attendu": "2027-01-04T09:00:00.250Z" },
+    { "nom": "conversion : instant sans décalage refusé", "valeur": "2027-01-04T10:00:00", "type": "datetime", "attendu": null },
+    { "nom": "conversion : date seule vers instant refusée", "valeur": "2027-01-04", "type": "datetime", "attendu": null },
+    { "nom": "conversion : décalage au format basique (+0100) refusé", "valeur": "2027-01-04T10:00:00+0100", "type": "datetime", "attendu": null },
+    { "nom": "conversion : décalage en heures seules (+01) refusé", "valeur": "2027-01-04T10:00:00+01", "type": "datetime", "attendu": null },
+    { "nom": "conversion : instant sans secondes refusé", "valeur": "2027-01-04T10:00Z", "type": "datetime", "attendu": null },
+    { "nom": "conversion : t et z minuscules refusés", "valeur": "2027-01-04t10:00:00z", "type": "datetime", "attendu": null },
+    { "nom": "conversion : instant d'un jour qui n'existe pas refusé", "valeur": "2027-02-30T10:00:00Z", "type": "datetime", "attendu": null },
+    { "nom": "conversion : fraction au-delà de la milliseconde tronquée", "valeur": "2027-01-04T10:00:00.123456Z", "type": "datetime", "attendu": "2027-01-04T10:00:00.123Z" },
+    { "nom": "conversion : fraction tronquée, pas arrondie", "valeur": "2027-01-04T10:00:00.9999-01:00", "type": "datetime", "attendu": "2027-01-04T11:00:00.999Z" },
+    { "nom": "conversion : décalage étendu négatif", "valeur": "2027-01-04T10:00:00-03:30", "type": "datetime", "attendu": "2027-01-04T13:30:00Z" },
+    { "nom": "conversion : heure sans secondes", "valeur": "08:30", "type": "time", "attendu": "08:30:00" },
+    { "nom": "conversion : heure avec secondes", "valeur": "08:30:15", "type": "time", "attendu": "08:30:15" },
+    { "nom": "conversion : 24:00 refusé", "valeur": "24:00", "type": "time", "attendu": null },
+    { "nom": "conversion : heure à fraction de seconde refusée", "valeur": "07:05:00.5", "type": "time", "attendu": null },
+    { "nom": "conversion : minute 60 refusée", "valeur": "08:60", "type": "time", "attendu": null },
+    { "nom": "conversion : heure à un chiffre refusée", "valeur": "8:30", "type": "time", "attendu": null },
+    { "nom": "conversion : heure avec décalage refusée", "valeur": "08:30:00Z", "type": "time", "attendu": null },
+    { "nom": "conversion : booléen", "valeur": false, "type": "boolean", "attendu": false },
+    { "nom": "conversion : texte vers booléen refusé", "valeur": "true", "type": "boolean", "attendu": null },
+    { "nom": "conversion : objet vers texte refusé", "valeur": { "a": 1 }, "type": "text", "attendu": null },
+    { "nom": "conversion : null reste null", "valeur": null, "type": "integer", "attendu": null },
+    { "nom": "conversion : type hors de la table", "valeur": "x", "type": "reference", "attendu": null }
+  ],
+
+  "charges": [
+    {
+      "nom": "charge : correspondance, propriété de même nom, champ absent, type non converti",
+      "corps": { "numero": "REG-1", "detail": { "date": "2027-01-04" }, "montant": "12" },
+      "champs": { "numero": { "type": "text" }, "date": { "type": "date" }, "absent": { "type": "text" }, "montant": { "type": "decimal" } },
+      "correspondance": { "date": "/detail/date" },
+      "attendu": { "numero": "REG-1", "date": "2027-01-04", "absent": null, "montant": null }
+    },
+    {
+      "nom": "charge : nom de champ échappé dans le pointeur par défaut",
+      "corps": { "a/b": 5, "c~d": true },
+      "champs": { "a/b": { "type": "integer" }, "c~d": { "type": "boolean" } },
+      "attendu": { "a/b": 5, "c~d": true }
+    },
+    {
+      "nom": "charge : réponse sans corps, tous les champs à null",
+      "corps": null,
+      "champs": { "numero": { "type": "text" } },
+      "attendu": { "numero": null }
+    },
+    {
+      "nom": "charge : la correspondance l'emporte sur la propriété de même nom",
+      "corps": { "numero": "local", "registre": { "numero": "REG-9" } },
+      "champs": { "numero": { "type": "text" } },
+      "correspondance": { "numero": "/registre/numero" },
+      "attendu": { "numero": "REG-9" }
+    }
+  ],
+
+  "configuration": [
+    { "nom": "configuration : module rh, service socle-paie", "module": "rh", "service": "socle-paie", "cle": "URL", "attendu": "DEFAR_SERVICE__RH__SOCLE_PAIE__URL" },
+    { "nom": "configuration : module rh-socle, service paie", "module": "rh-socle", "service": "paie", "cle": "URL", "attendu": "DEFAR_SERVICE__RH_SOCLE__PAIE__URL" },
+    { "nom": "configuration : service sirh, clé JETON_URL", "module": "conges", "service": "sirh", "cle": "JETON_URL", "attendu": "DEFAR_SERVICE__CONGES__SIRH__JETON_URL" },
+    { "nom": "configuration : service sirh-jeton, clé URL", "module": "conges", "service": "sirh-jeton", "cle": "URL", "attendu": "DEFAR_SERVICE__CONGES__SIRH_JETON__URL" },
+    { "nom": "configuration : préfixe seul", "module": "dossiers", "service": "registre", "attendu": "DEFAR_SERVICE__DOSSIERS__REGISTRE" }
+  ]
+}

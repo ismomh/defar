@@ -1,0 +1,2 @@
+{ "timers": [ { "id": "conges:classement", "module": "conges", "feature": "conges:saisir-demandes", "label": "x",
+  "schedule": { "frequency": "daily", "at": "02:00" }, "emit": "conges:DemandePerimee" } ] }

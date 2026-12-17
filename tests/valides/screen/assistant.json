@@ -1,0 +1,23 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-assistant",
+  "title": "Nouvelle demande d'achat",
+  "template": "wizard",
+  "entity": "DemandeAchat",
+  "content": [
+    { "wizard": {
+        "label": "Nouvelle demande d'achat",
+        "content": [
+          { "step": { "label": "Besoin", "description": "Ce que vous voulez acheter", "content": [{ "field": { "bind": "objet" } }, { "field": { "bind": "categorie" } }] } },
+          { "step": { "label": "Lignes", "content": [{ "table": { "relation": "lignes", "bind": ["designation", "quantite", "prixUnitaire"] } }] } },
+          { "step": { "label": "Devis", "when": "devisExige", "content": [{ "field": { "bind": "devis" } }] } },
+          { "step": { "label": "Récapitulatif", "content": [{ "field": { "bind": "objet" } }, { "field": { "bind": "total" } }] } }
+        ],
+        "slots": { "actions": [
+          { "button": { "ghost": true, "content": "Abandonner", "operation": "cancel" } },
+          { "button": { "content": "Enregistrer en brouillon", "operation": "save" } },
+          { "button": { "primary": true, "content": "Soumettre la demande", "transition": "soumettre" } }
+        ] }
+    } }
+  ]
+}

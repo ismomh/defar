@@ -1,0 +1,123 @@
+{
+  "fenetres": [
+    { "nom": "mois : janvier 2027", "vue": "month", "jour": "2027-01-04", "attendu": { "debut": "2027-01-01", "fin": "2027-01-31" } },
+    { "nom": "mois : février d'une année ordinaire", "vue": "month", "jour": "2027-02-15", "attendu": { "debut": "2027-02-01", "fin": "2027-02-28" } },
+    { "nom": "mois : février d'une année bissextile", "vue": "month", "jour": "2028-02-29", "attendu": { "debut": "2028-02-01", "fin": "2028-02-29" } },
+    { "nom": "mois : décembre, dernier jour", "vue": "month", "jour": "2026-12-31", "attendu": { "debut": "2026-12-01", "fin": "2026-12-31" } },
+    { "nom": "semaine : un lundi", "vue": "week", "jour": "2027-01-04", "attendu": { "debut": "2027-01-04", "fin": "2027-01-10" } },
+    { "nom": "semaine : un dimanche appartient à la semaine qui finit", "vue": "week", "jour": "2027-01-10", "attendu": { "debut": "2027-01-04", "fin": "2027-01-10" } },
+    { "nom": "semaine : à cheval sur deux années", "vue": "week", "jour": "2026-12-30", "attendu": { "debut": "2026-12-28", "fin": "2027-01-03" } },
+    { "nom": "semaine : un vendredi 1er janvier", "vue": "week", "jour": "2027-01-01", "attendu": { "debut": "2026-12-28", "fin": "2027-01-03" } },
+    { "nom": "semaine : à cheval sur deux mois", "vue": "week", "jour": "2027-03-31", "attendu": { "debut": "2027-03-29", "fin": "2027-04-04" } },
+    { "nom": "liste : la période de la vue mois par défaut", "vue": "list", "jour": "2027-01-04", "attendu": { "debut": "2027-01-01", "fin": "2027-01-31" } },
+    { "nom": "liste : la période de la vue semaine précédente", "vue": "list", "precedente": "week", "jour": "2027-01-06", "attendu": { "debut": "2027-01-04", "fin": "2027-01-10" } }
+  ],
+  "filtres": [
+    { "nom": "filtre : dates, fin obligatoire",
+      "periode": { "from": "dateDebut", "to": "dateFin", "type": "date", "toObligatoire": true }, "debut": "2027-01-01", "fin": "2027-01-31",
+      "attendu": { "and": [{ "<=": [{ "var": "dateDebut" }, "2027-01-31"] }, { ">=": [{ "var": "dateFin" }, "2027-01-01"] }] } },
+    { "nom": "filtre : dates, fin facultative",
+      "periode": { "from": "dateDebut", "to": "dateFin", "type": "date" }, "debut": "2027-01-01", "fin": "2027-01-31",
+      "attendu": { "and": [{ "<=": [{ "var": "dateDebut" }, "2027-01-31"] }, { "or": [{ ">=": [{ "var": "dateFin" }, "2027-01-01"] }, { "and": [{ "==": [{ "var": "dateFin" }, null] }, { ">=": [{ "var": "dateDebut" }, "2027-01-01"] }] }] }] } },
+    { "nom": "filtre : date seule",
+      "periode": { "from": "jour", "type": "date" }, "debut": "2027-01-04", "fin": "2027-01-10",
+      "attendu": { "<=": ["2027-01-04", { "var": "jour" }, "2027-01-10"] } },
+    { "nom": "filtre : dates-heures, fin obligatoire (bornes en heure locale, sans décalage)",
+      "periode": { "from": "debut", "to": "fin", "type": "datetime", "toObligatoire": true }, "debut": "2027-01-04", "fin": "2027-01-10",
+      "attendu": { "and": [{ "<": [{ "var": "debut" }, "2027-01-11T00:00"] }, { ">": [{ "var": "fin" }, "2027-01-04T00:00"] }] } },
+    { "nom": "filtre : dates-heures, fin facultative",
+      "periode": { "from": "debut", "to": "fin", "type": "datetime" }, "debut": "2027-01-04", "fin": "2027-01-10",
+      "attendu": { "and": [{ "<": [{ "var": "debut" }, "2027-01-11T00:00"] }, { "or": [{ ">": [{ "var": "fin" }, "2027-01-04T00:00"] }, { "and": [{ "==": [{ "var": "fin" }, null] }, { ">=": [{ "var": "debut" }, "2027-01-04T00:00"] }] }] }] } },
+    { "nom": "filtre : date-heure seule",
+      "periode": { "from": "debut", "type": "datetime" }, "debut": "2027-01-31", "fin": "2027-01-31",
+      "attendu": { "and": [{ ">=": [{ "var": "debut" }, "2027-01-31T00:00"] }, { "<": [{ "var": "debut" }, "2027-02-01T00:00"] }] } },
+    { "nom": "filtre : la borne de fin franchit l'année",
+      "periode": { "from": "debut", "to": "fin", "type": "datetime", "toObligatoire": true }, "debut": "2026-12-28", "fin": "2026-12-31",
+      "attendu": { "and": [{ "<": [{ "var": "debut" }, "2027-01-01T00:00"] }, { ">": [{ "var": "fin" }, "2026-12-28T00:00"] }] } }
+  ],
+  "requetes": [
+    { "nom": "requête : calendrier des absences de conges, janvier 2027",
+      "composant": { "from": "dateDebut", "to": "dateFin", "lane": "agent", "color": "statut", "bind": "type", "filter": "conges:absencesPrevues" },
+      "membres": { "dateDebut": { "type": "date", "required": true }, "dateFin": { "type": "date", "required": true } },
+      "debut": "2027-01-01", "fin": "2027-01-31",
+      "attendu": { "size": 200, "sort": "dateDebut", "fields": ["dateDebut", "dateFin", "agent", "statut", "type"],
+        "filter": { "and": [{ "rule": "conges:absencesPrevues" }, { "<=": [{ "var": "dateDebut" }, "2027-01-31"] }, { ">=": [{ "var": "dateFin" }, "2027-01-01"] }] } } },
+    { "nom": "requête : sans filtre ni lignes, texte en liste",
+      "composant": { "from": "debut", "bind": ["objet", "salle.nom"] },
+      "membres": { "debut": { "type": "datetime", "required": true } },
+      "debut": "2027-01-04", "fin": "2027-01-04",
+      "attendu": { "size": 200, "sort": "debut", "fields": ["debut", "objet", "salle.nom"],
+        "filter": { "and": [{ ">=": [{ "var": "debut" }, "2027-01-04T00:00"] }, { "<": [{ "var": "debut" }, "2027-01-05T00:00"] }] } } }
+  ],
+  "jours": [
+    { "nom": "jours : dates, fin incluse", "type": "date", "debut": "2027-01-29", "fin": "2027-02-02", "attendu": ["2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01", "2027-02-02"] },
+    { "nom": "jours : date, fin vide", "type": "date", "debut": "2027-01-29", "fin": null, "attendu": ["2027-01-29"] },
+    { "nom": "jours : date, fin antérieure au début", "type": "date", "debut": "2027-01-29", "fin": "2027-01-20", "attendu": ["2027-01-29"] },
+    { "nom": "jours : date-heure finissant à minuit ne touche pas le lendemain", "type": "datetime", "fuseau": "Africa/Dakar", "debut": "2027-01-04T09:00:00Z", "fin": "2027-01-05T00:00:00Z", "attendu": ["2027-01-04"] },
+    { "nom": "jours : date-heure sur deux jours", "type": "datetime", "fuseau": "Africa/Dakar", "debut": "2027-01-03T23:00:00Z", "fin": "2027-01-04T01:00:00Z", "attendu": ["2027-01-03", "2027-01-04"] },
+    { "nom": "jours : date-heure sans fin, un instant", "type": "datetime", "fuseau": "Africa/Dakar", "debut": "2027-01-04T09:00:00Z", "fin": null, "attendu": ["2027-01-04"] },
+    { "nom": "jours : date-heure dont la fin n'est pas après le début", "type": "datetime", "fuseau": "Africa/Dakar", "debut": "2027-01-04T09:00:00Z", "fin": "2027-01-04T09:00:00Z", "attendu": ["2027-01-04"] },
+    { "nom": "jours : dans le fuseau de l'application (Porto-Novo, UTC+1)", "type": "datetime", "fuseau": "Africa/Porto-Novo", "debut": "2027-01-04T23:30:00Z", "fin": "2027-01-05T00:30:00Z", "attendu": ["2027-01-05"] },
+    { "nom": "jours : passage à l'heure d'été à Paris (jour de 23 heures)", "type": "datetime", "fuseau": "Europe/Paris", "debut": "2027-03-27T23:00:00Z", "fin": "2027-03-28T22:00:00Z", "attendu": ["2027-03-28"] },
+    { "nom": "jours : minuit local à Paris en heure d'été", "type": "datetime", "fuseau": "Europe/Paris", "debut": "2027-03-28T21:00:00Z", "fin": "2027-03-28T22:00:00Z", "attendu": ["2027-03-28"] },
+    { "nom": "jours : retour à l'heure d'hiver à Auckland (jour de 25 heures)", "type": "datetime", "fuseau": "Pacific/Auckland", "debut": "2027-04-03T11:00:00Z", "fin": "2027-04-04T12:00:00Z", "attendu": ["2027-04-04"] },
+    { "nom": "jours : une heure après minuit local à Auckland", "type": "datetime", "fuseau": "Pacific/Auckland", "debut": "2027-04-04T12:00:00Z", "fin": "2027-04-04T13:00:00Z", "attendu": ["2027-04-05"] }
+  ],
+  "ordre": [
+    { "nom": "ordre : début croissant, puis fin décroissante, puis texte à la française, puis identifiant",
+      "elements": [
+        { "id": "e4", "debut": "2027-01-05", "fin": "2027-01-05", "texte": "b" },
+        { "id": "e2", "debut": "2027-01-04", "fin": "2027-01-04", "texte": "Été" },
+        { "id": "e1", "debut": "2027-01-04", "fin": "2027-01-06", "texte": "z" },
+        { "id": "e3", "debut": "2027-01-04", "fin": "2027-01-04", "texte": "ete" },
+        { "id": "e5", "debut": "2027-01-04", "fin": "2027-01-04", "texte": "été" },
+        { "id": "e6", "debut": "2027-01-04", "fin": null, "texte": "a" }
+      ],
+      "attendu": ["e1", "e6", "e3", "e2", "e5", "e4"] }
+  ],
+  "empilement": [
+    { "nom": "empilement : les chevauchements d'une ligne vont en sous-rangées, rangées gloutonnement dans l'ordre des éléments",
+      "elements": [
+        { "id": "a", "jours": ["2027-01-04", "2027-01-05", "2027-01-06"] },
+        { "id": "b", "jours": ["2027-01-05"] },
+        { "id": "d", "jours": ["2027-01-06", "2027-01-07"] },
+        { "id": "c", "jours": ["2027-01-07"] }
+      ],
+      "attendu": [["a", "c"], ["b", "d"]] },
+    { "nom": "empilement : sans chevauchement, une seule rangée",
+      "elements": [{ "id": "a", "jours": ["2027-01-04"] }, { "id": "b", "jours": ["2027-01-05"] }],
+      "attendu": [["a", "b"]] }
+  ],
+  "lignes": [
+    { "nom": "lignes : relations par texte d'affichage à la française, puis identifiant ; non renseigné en dernier",
+      "membre": { "kind": "relation" },
+      "valeurs": [{ "id": "s2", "_display": "Teranga" }, null, { "id": "s1", "_display": "Baobab" }, { "id": "s3", "_display": "Éden" }, { "id": "s1", "_display": "Baobab" }, { "id": "s0", "_display": "baobab" }],
+      "attendu": [{ "id": "s1", "_display": "Baobab" }, { "id": "s0", "_display": "baobab" }, { "id": "s3", "_display": "Éden" }, { "id": "s2", "_display": "Teranga" }, null] },
+    { "nom": "lignes : énumération dans l'ordre de déclaration",
+      "membre": { "kind": "attribute", "type": "enum", "enum": ["BROUILLON", "SOUMISE", "VALIDEE", "REJETEE"] },
+      "valeurs": ["VALIDEE", "SOUMISE", "VALIDEE"],
+      "attendu": ["SOUMISE", "VALIDEE"] },
+    { "nom": "lignes : booléen faux puis vrai",
+      "membre": { "kind": "attribute", "type": "boolean" },
+      "valeurs": [true, null, false],
+      "attendu": [false, true, null] },
+    { "nom": "lignes : textes à la française, insensibles à la casse et aux accents",
+      "membre": { "kind": "attribute", "type": "text" },
+      "valeurs": ["Zinder", "école", "Dakar", "", "Ecole"],
+      "attendu": ["Dakar", "Ecole", "école", "Zinder", null] },
+    { "nom": "lignes : nombres dans l'ordre naturel",
+      "membre": { "kind": "attribute", "type": "integer" },
+      "valeurs": [12, 2, 100],
+      "attendu": [2, 12, 100] },
+    { "nom": "lignes : aucun élément, aucune ligne",
+      "membre": { "kind": "relation" },
+      "valeurs": [],
+      "attendu": [] }
+  ],
+  "couleurs": [
+    { "nom": "couleurs : rang dans la déclaration", "code": "VALIDEE", "codes": ["BROUILLON", "SOUMISE", "VALIDEE", "REJETEE"], "attendu": 2 },
+    { "nom": "couleurs : modulo 6 au-delà de six valeurs", "code": "G", "codes": ["A", "B", "C", "D", "E", "F", "G"], "attendu": 0 },
+    { "nom": "couleurs : valeur vide, neutre", "code": null, "codes": ["A", "B"], "attendu": null },
+    { "nom": "couleurs : valeur inconnue, neutre", "code": "Z", "codes": ["A", "B"], "attendu": null }
+  ]
+}

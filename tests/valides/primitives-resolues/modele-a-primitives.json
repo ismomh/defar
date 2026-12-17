@@ -1,0 +1,33 @@
+{
+  "capabilities": ["element:rapports:report/1", "services/1", "systemTransitions/1", "timers/1"],
+  "timers": [
+    { "id": "conges:saisir-demandes/classement", "module": "conges", "feature": "conges:saisir-demandes",
+      "label": "Classer les brouillons périmés", "schedule": { "frequency": "daily", "at": "02:00" },
+      "emit": "conges:DemandePerimee", "forEach": { "entity": "conges:DemandeConge", "filter": "conges:brouillonsPerimes" },
+      "fingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "origin": { "type": "planification:job", "version": 1, "element": "conges:saisir-demandes/classement" } }
+  ],
+  "services": {
+    "conges:sirh": {
+      "id": "conges:sirh", "module": "conges", "feature": "conges:valider-demandes", "label": "SIRH de la direction",
+      "config": "DEFAR_SERVICE__CONGES__SIRH",
+      "auth": { "kind": "apiKey", "header": "X-Api-Key" }, "timeout": "PT10S", "retries": 5,
+      "operations": {
+        "declarerAbsence": { "method": "POST", "path": "/absences", "pathParams": [], "queryParams": [],
+          "body": { "type": "object", "properties": { "matricule": { "type": ["string", "null"], "minLength": 1, "maxLength": 10 } } },
+          "response": { "status": 201, "schema": { "type": "object", "properties": { "reference": { "type": "string" } } } } }
+      },
+      "origin": { "type": "integrations:service", "version": 1, "element": "conges:valider-demandes/sirh", "contract": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+    }
+  },
+  "subscriptions": [
+    { "id": "conges:classer-brouillon-perime", "module": "conges", "feature": "conges:saisir-demandes", "event": "conges:DemandePerimee",
+      "reaction": { "transition": "classer" } },
+    { "id": "conges:declarer-absence-sirh", "module": "conges", "feature": "conges:valider-demandes", "label": "Déclarer l'absence au SIRH",
+      "event": "conges:DemandeValidee",
+      "reaction": { "callService": { "service": "conges:sirh", "operation": "declarerAbsence", "with": { "matricule": { "var": "agent" } },
+                                     "onFailure": { "emit": "conges:DeclarationAbsenceEchouee" } } } },
+    { "id": "reservations:liberer-salles-agent-parti", "module": "reservations", "feature": "reservations:reserver-salle", "event": "rh-socle:AgentParti",
+      "reaction": { "toImplement": true, "element": "reservations:subscriptions.liberer-salles-agent-parti", "description": "Libérer les salles" } }
+  ]
+}

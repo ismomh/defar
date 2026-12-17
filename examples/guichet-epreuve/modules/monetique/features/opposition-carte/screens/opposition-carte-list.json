@@ -1,0 +1,160 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "opposition-carte-list",
+  "title": "Opposition de carte",
+  "template": "list",
+  "entity": "OppositionCarte",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Monétique",
+          "Opposition de carte"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Mises en opposition de cartes",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle opposition",
+              "operation": "create",
+              "screen": "opposition-carte-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifOpposition",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesOppositionCarte",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "opposition-carte-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À viser",
+              "roles": [
+                "controleur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifOpposition"
+                    ],
+                    "filter": "aValiderOppositionCarte",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "screen": "opposition-carte-detail",
+                    "empty": "Aucune demande en attente de votre décision"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "referenceCarte",
+                      "motifOpposition",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesOppositionCarte",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "opposition-carte-detail",
+                    "paged": true,
+                    "empty": "Aucune demande transmise au Service cartes"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "screen": "opposition-carte-detail",
+                    "paged": true
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

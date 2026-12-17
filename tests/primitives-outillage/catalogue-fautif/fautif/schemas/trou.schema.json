@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/catalogue/fautif/schemas/trou/v2.json",
+  "type": "object",
+  "properties": { "$schema": { "type": "string" }, "type": { "const": "trou" }, "label": { "type": "string" } },
+  "required": ["type", "label"],
+  "additionalProperties": false
+}

@@ -1,0 +1,15 @@
+{
+  "name": "rh-socle",
+  "label": "Socle RH",
+  "version": "1.5.0",
+  "exports": {
+    "entities": { "Agent": "read", "Structure": "read" },
+    "enums": ["NiveauStructure"]
+  },
+  "organization": {
+    "entity": "Structure",
+    "parent": "parent",
+    "level": "niveau",
+    "members": { "entity": "Agent", "structure": "structure" }
+  }
+}

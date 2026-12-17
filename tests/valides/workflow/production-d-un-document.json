@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Cycle de vie d'une demande de sortie",
+  "entity": "DemandeSortie",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": ["VALIDEE"],
+  "editableStates": ["BROUILLON"],
+  "transitions": [
+    { "id": "soumettre", "label": "Soumettre", "from": "BROUILLON", "to": "SOUMISE", "roles": ["demandeur"] },
+    {
+      "id": "valider", "label": "Valider", "from": "SOUMISE", "to": "VALIDEE", "approval": "visas",
+      "onComplete": [{ "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }]
+    },
+    { "id": "refuser", "label": "Refuser", "from": "SOUMISE", "to": "REFUSEE", "roles": ["chef", "magasinier"], "requires": ["motifRefus"] },
+    { "id": "reprendre", "label": "Reprendre", "from": "REFUSEE", "to": "BROUILLON", "roles": ["demandeur"] }
+  ],
+  "approvals": {
+    "visas": {
+      "label": "Visas de la sortie",
+      "mode": "sequential",
+      "onReject": "refuser",
+      "steps": [
+        { "name": "chef", "label": "Visa du chef de service", "approver": { "role": "chef" } },
+        { "name": "magasin", "label": "Visa du magasin", "approver": { "role": "magasinier" } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "sante",
+  "label": "Santé",
+  "description": "Famille Santé du guichet (fictif) : questionnaire de reprise, questionnaire d'accès au site, questionnaire visiteur et demande de visite d'aptitude. Chaque demande est validée par le chef du demandeur puis traitée par le Service santé ; le pilotage ne lit ni les réponses de santé ni les pièces.",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "guichet",
+      "uses": [
+        "entities.FicheAgent"
+      ]
+    },
+    {
+      "module": "rh-socle",
+      "version": "^1.4",
+      "uses": [
+        "entities.Agent",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.0",
+      "uses": [
+        "elementTypes.workflow",
+        "rules.awaitingDecision"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur",
+      "traitant",
+      "lecteur"
+    ]
+  },
+  "features": [
+    "questionnaire-reprise",
+    "questionnaire-acces-site",
+    "questionnaire-visiteur",
+    "visite-aptitude"
+  ]
+}

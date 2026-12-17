@@ -1,0 +1,300 @@
+// Composant « button » et ses ajouts de la plateforme : operation, transition, screen. Un bouton
+// n'apparaît que si son action est permise MAINTENANT sur l'enregistrement affiché ; une transition
+// dont seule la condition n'est pas remplie est montrée désactivée, avec son motif.
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
+import type { Enregistrement, Valeurs } from '../api/types';
+import { adresses, useApplication } from '../contexte';
+import { ecranDeListe, ecransDeLEntite, estFormulaire, transitionDe } from '../modele/modele';
+import { estVide } from '../modele/valeurs';
+import { useAssistant, useEcran } from './contexte';
+import { icone } from './icones';
+import { LoadingOutlined } from '@ant-design/icons';
+
+/**
+ * Attente dessinée par le client plutôt que par la propriété loading d'Ant Design, qui restait parfois
+ * active après la réponse et rendait le bouton sourd aux clics.
+ */
+const enAttente = (actif: boolean, icon: ReactNode) => ({ icon: actif ? <LoadingOutlined /> : icon, 'aria-busy': actif || undefined });
+import { booleen, texte, type Composant } from './noeuds';
+import { Contenu, texteDeContenu } from './Rendu';
+import { Saisie } from './Saisie';
+
+export function Bouton({ c }: { c: Composant }) {
+  const { meta } = useApplication();
+  const ecran = useEcran();
+  const assistant = useAssistant();
+  const naviguer = useNavigate();
+  const { modal, message } = App.useApp();
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [fenetre, setFenetre] = useState(false);
+
+  const operation = texte(c, 'operation');
+  const transition = texte(c, 'transition');
+  const ecranCible = texte(c, 'screen');
+  const ouvre = texte(c, 'opens');
+  const lien = texte(c, 'href');
+  const f = ecran.formulaire;
+  const enr = f?.enregistrement ?? null;
+  const libelle = texteDeContenu(c.contenu);
+
+  const apparence = {
+    type: booleen(c, 'primary') ? 'primary' as const : booleen(c, 'ghost') ? 'text' as const : 'default' as const,
+    danger: booleen(c, 'danger'),
+    block: booleen(c, 'block'),
+    icon: icone(texte(c, 'icon'), false),
+    // Occupé : une écriture du formulaire, ou la vérification d'une étape de l'assistant (double clic).
+    disabled: booleen(c, 'disabled') || (f?.occupation !== null && f?.occupation !== undefined) || Boolean(assistant?.occupe),
+    'aria-label': libelle === '' ? texte(c, 'title') ?? texte(c, 'icon') : undefined,
+    title: texte(c, 'title'),
+    // Repères stables pour les parcours automatisés : l'action que porte le bouton.
+    'data-operation': operation,
+    'data-transition': transition,
+  };
+  const contenu: ReactNode = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
+  const retourALaListe = () => {
+    const liste = estFormulaire(ecran.ecran) ? ecranDeListe(meta, ecran.ecran) : ecran.ref;
+    ecran.aller(liste ? adresses.ecran(liste) : adresses.accueil, { remplacer: true });
+  };
+  /**
+   * Après une création : l'écran du bouton (screen) s'il est servi ; depuis un assistant, sinon le premier
+   * écran de l'enregistrement (formulaire d'abord) ; depuis un formulaire, l'enregistrement dans ce formulaire.
+   */
+  const apresCreation = (cree: Enregistrement) => {
+    const cible = ecranCible && meta.screens[ecranCible] ? ecranCible
+      : ecran.ecran.template === 'wizard' && f ? ecransDeLEntite(meta, f.entite).find((r) => meta.screens[r]?.template !== 'wizard') ?? ecran.ref
+        : ecran.ref;
+    ecran.aller(estFormulaire(meta.screens[cible] ?? ecran.ecran) || meta.screens[cible]?.template === 'masterDetail' ? adresses.enregistrement(cible, cree.id) : adresses.ecran(cible), { remplacer: true });
+  };
+  /** Dans un assistant, un bouton de fin fait d'abord valider la dernière étape. */
+  const finPermise = async () => (assistant ? assistant.verifierLaFin() : true);
+
+  // ---- transition du workflow
+  if (transition) {
+    if (!f || f.chargement) return null;
+    const enCreation = f.creation;
+    if (!enCreation && !enr) return null;
+    const permis = enCreation ? f.permissionsDeCreation : enr!._allowed;
+    const permise = permis?.transitions.includes(transition) ?? false;
+    const motif = permis?.unavailable?.[transition];
+    // Non permise : masquée, sauf si l'utilisateur a le droit de la déclencher mais que sa condition
+    // n'est pas remplie (motif « condition ») : désactivée, le motif en infobulle. En création, les
+    // transitions permises sont celles qui partent de l'état initial (GET …/defaults, _allowed).
+    if (!permise && motif?.code !== 'condition') return null;
+    const definition = transitionDe(meta, f.entite, transition);
+    const exiges = definition?.transition.requires ?? [];
+    const terminale = definition ? definition.workflow.final.includes(definition.transition.to) : false;
+    const nom = libelle || definition?.transition.label || transition;
+    if (!permise && motif) {
+      return (
+        // Un bouton désactivé ne reçoit ni survol ni focus : l'infobulle s'accroche à son enveloppe,
+        // atteignable au clavier.
+        <Tooltip title={motif.message}>
+          <span className="df-transition-indisponible" tabIndex={0}>
+            <Button {...apparence} disabled aria-description={motif.message} data-motif={motif.code} data-regle={motif.rule}>{contenu ?? nom}</Button>
+          </span>
+        </Tooltip>
+      );
+    }
+    const executer = async (valeurs?: Valeurs): Promise<boolean> => {
+      if (!(await finPermise())) return false;
+      if (enCreation) {
+        // Création suivie de la transition, dans la même transaction : rien n'est créé au moindre refus.
+        const cree = await f.enregistrer({ transition, exiges: valeurs, dejaValide: assistant !== null });
+        if (!cree) return false;
+        message.success(`${nom} : action enregistrée`);
+        if (!cree._allowed) retourALaListe();
+        else apresCreation(cree);
+        return true;
+      }
+      const resultat = await f.declencher(transition, valeurs);
+      if (!resultat) return false;
+      message.success(resultat._approval ? `${nom} : votre accord est enregistré` : `${nom} : action enregistrée`);
+      // L'enregistrement a quitté la liste de l'écran, ou n'est plus visible : on revient à la liste.
+      if (!resultat._allowed || ecran.selection) retourALaListe();
+      return true;
+    };
+    const cliquer = () => {
+      if (exiges.length) setFenetre(true);
+      else if (terminale || apparence.danger) {
+        modal.confirm({
+          title: `${nom} ?`,
+          content: terminale ? 'Cette action est définitive.' : undefined,
+          okText: nom,
+          cancelText: 'Ne rien faire',
+          okButtonProps: { danger: true },
+          onOk: () => executer().then(() => undefined),
+        });
+      } else void executer();
+    };
+    return (
+      <>
+        <Button {...apparence} {...enAttente(f.occupation === transition, apparence.icon)} disabled={apparence.disabled && f.occupation !== transition} onClick={cliquer}>{contenu ?? nom}</Button>
+        {fenetre ? <FenetreDeTransition titre={nom} exiges={exiges} danger={apparence.danger} executer={executer} fermer={() => setFenetre(false)} /> : null}
+      </>
+    );
+  }
+
+  // ---- opération
+  if (operation === 'create') {
+    const cible = ecranCible && meta.screens[ecranCible] ? ecranCible : ecran.ref;
+    const entite = meta.screens[cible]?.entity ?? ecran.entite;
+    if (!entite || !meta.entities[entite]?.create) return null;
+    return <Button {...apparence} onClick={() => void naviguer(adresses.creation(cible))}>{contenu ?? 'Ajouter'}</Button>;
+  }
+  if (operation === 'save') {
+    if (!f || f.chargement || !(f.creation ? f.definition.create : enr?._allowed?.update)) return null;
+    const enregistrer = async () => {
+      if (!(await finPermise())) return;
+      const resultat = await f.enregistrer({ dejaValide: assistant !== null });
+      if (!resultat) return;
+      // Formulaire généré sur un écran de liste : on revient à la liste. Sinon on reste sur l'enregistrement
+      // (depuis un assistant : l'écran du bouton, ou le formulaire de l'enregistrement).
+      if (ecran.ecran.template === 'list') retourALaListe();
+      else if (f.creation) apresCreation(resultat);
+    };
+    return <Button {...apparence} {...enAttente(f.occupation === 'save', apparence.icon)} disabled={apparence.disabled && f.occupation !== 'save'} onClick={() => void enregistrer()}>{contenu ?? 'Enregistrer'}</Button>;
+  }
+  if (operation === 'delete') {
+    if (!f || !enr?._allowed?.delete) return null;
+    const supprimer = () => {
+      modal.confirm({
+        title: `Supprimer « ${enr._display ?? f.definition.label.singular} » ?`,
+        content: 'Cette suppression est définitive.',
+        okText: 'Supprimer',
+        cancelText: 'Conserver',
+        okButtonProps: { danger: true },
+        onOk: async () => { await f.supprimer(retourALaListe); },
+      });
+    };
+    return <Button {...apparence} danger {...enAttente(f.occupation === 'delete', apparence.icon)} disabled={apparence.disabled && f.occupation !== 'delete'} onClick={supprimer}>{contenu ?? 'Supprimer'}</Button>;
+  }
+  if (operation === 'cancel') {
+    if (!f) return null;
+    const annuler = () => {
+      if (ecran.selection && !f.creation) f.abandonner();
+      else {
+        const liste = estFormulaire(ecran.ecran) ? ecranDeListe(meta, ecran.ecran) : ecran.ref;
+        void naviguer(liste ? adresses.ecran(liste) : adresses.accueil);
+      }
+    };
+    return <Button {...apparence} onClick={annuler}>{contenu ?? 'Annuler'}</Button>;
+  }
+  if (operation === 'export') {
+    const exporter = async () => {
+      const liste = ecran.listePrincipale.current;
+      if (!liste) {
+        message.info("Cet écran n'a pas de liste à exporter");
+        return;
+      }
+      setExportEnCours(true);
+      try {
+        await liste.exporter();
+      } catch {
+        message.error("L'export n'a pas abouti");
+      } finally {
+        setExportEnCours(false);
+      }
+    };
+    return <Button {...apparence} {...enAttente(exportEnCours, apparence.icon)} disabled={apparence.disabled || exportEnCours} onClick={() => void exporter()}>{contenu ?? 'Exporter'}</Button>;
+  }
+  if (operation === 'print') return <Button {...apparence} onClick={() => window.print()}>{contenu ?? 'Imprimer'}</Button>;
+
+  // ---- navigation
+  if (ecranCible) {
+    const cible = meta.screens[ecranCible];
+    if (!cible) return null;
+    const versEnregistrement = estFormulaire(cible) && cible.entity === ecran.entite && f?.id;
+    return <Button {...apparence} onClick={() => void naviguer(versEnregistrement ? adresses.enregistrement(ecranCible, f.id!) : estFormulaire(cible) ? adresses.creation(ecranCible) : adresses.ecran(ecranCible))}>{contenu}</Button>;
+  }
+  if (ouvre) return <Button {...apparence} onClick={() => ecran.ouvrir(ouvre)}>{contenu}</Button>;
+  if (lien && /^(https?:|mailto:)/i.test(lien)) return <Button {...apparence} href={lien} target={texte(c, 'target') ?? '_blank'} rel="noopener noreferrer">{contenu}</Button>;
+  return <Button {...apparence}>{contenu}</Button>;
+}
+
+interface ProprietesDeFenetre {
+  titre: string;
+  exiges: string[];
+  danger: boolean;
+  executer(valeurs: Valeurs): Promise<boolean>;
+  fermer(): void;
+}
+
+/** Une transition exige des attributs : ils sont demandés ici, puis envoyés avec elle. */
+function FenetreDeTransition({ titre, exiges, danger, executer, fermer }: ProprietesDeFenetre) {
+  const { formulaire: f } = useEcran();
+  const [valeurs, setValeurs] = useState<Valeurs>(() => Object.fromEntries(exiges.map((nom) => [nom, f?.valeurs[nom] ?? null])));
+  const [manquants, setManquants] = useState<string[]>([]);
+  const [envoi, setEnvoi] = useState(false);
+  if (!f) return null;
+
+  // Erreurs que la fenêtre ne peut pas montrer sur ses champs : alertes générales et champs du formulaire.
+  // Elles s'affichent en tête ; celles des champs restent aussi sur le formulaire, à corriger fenêtre fermée.
+  const dansLaFenetre = (chemin: string) => exiges.some((nom) => chemin === nom || chemin.startsWith(`${nom}.`));
+  const horsFenetre = Object.entries(f.erreurs).filter(([chemin]) => !dansLaFenetre(chemin));
+  const enTete = [
+    ...f.alertes,
+    ...horsFenetre.flatMap(([chemin, messages]) => {
+      const libelle = f.definition.members[chemin.split('.')[0] ?? '']?.label ?? chemin;
+      return messages.map((m) => (m.includes(libelle) ? m : `${libelle} : ${m}`));
+    }),
+  ];
+
+  const valider = async () => {
+    const vides = exiges.filter((nom) => estVide(typeof valeurs[nom] === 'string' ? (valeurs[nom] as string).trim() : valeurs[nom]));
+    setManquants(vides);
+    if (vides.length) return;
+    setEnvoi(true);
+    const fait = await executer(valeurs);
+    setEnvoi(false);
+    if (fait) fermer();
+  };
+
+  return (
+    <Modal
+      open
+      title={titre}
+      okText={titre}
+      cancelText="Ne rien faire"
+      // Pas de `loading` d'Ant Design : il peut rester bloqué après la réponse (voir enAttente).
+      okButtonProps={{ danger, ...enAttente(envoi, undefined) }}
+      onOk={() => void valider()}
+      onCancel={fermer}
+      mask={{ closable: false }}
+      destroyOnHidden
+    >
+      <Form layout="vertical" component="div">
+        {enTete.length ? (
+          <Alert
+            className="df-alerte-de-tete"
+            type="error"
+            showIcon
+            title={enTete.join(' ')}
+            action={horsFenetre.length ? <Button size="small" onClick={fermer}>Fermer et corriger</Button> : undefined}
+          />
+        ) : null}
+        {exiges.map((nom, rang) => {
+          const membre = f.definition.members[nom];
+          if (!membre) return null;
+          const erreurs = manquants.includes(nom) ? [`« ${membre.label} » est obligatoire`] : f.erreurs[nom] ?? [];
+          const id = `df-transition-${nom}`;
+          return (
+            <Form.Item key={nom} label={membre.label} htmlFor={id} required validateStatus={erreurs.length ? 'error' : undefined} help={erreurs.length ? erreurs.join(' ') : undefined}>
+              <Saisie
+                id={id}
+                membre={{ ...membre, access: 'write' }}
+                entite={f.entite}
+                valeur={valeurs[nom]}
+                onChange={(v) => { setValeurs((avant) => ({ ...avant, [nom]: v })); setManquants((avant) => avant.filter((x) => x !== nom)); }}
+                invalide={erreurs.length > 0}
+                obligatoire
+                lignes={rang === 0 ? 3 : undefined}
+              />
+            </Form.Item>
+          );
+        })}
+      </Form>
+    </Modal>
+  );
+}

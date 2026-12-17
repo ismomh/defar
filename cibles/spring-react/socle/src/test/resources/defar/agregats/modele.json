@@ -1,0 +1,163 @@
+{
+  "format": "defar-modele/1",
+  "app": {
+    "name": "vecteurs",
+    "label": "Vecteurs des agrégats",
+    "version": "1.0.0",
+    "locale": {
+      "language": "fr",
+      "timezone": "UTC",
+      "currency": "XOF"
+    },
+    "auth": {}
+  },
+  "modules": {
+    "vecteurs": {
+      "name": "vecteurs",
+      "label": "Vecteurs",
+      "origin": "local"
+    }
+  },
+  "roles": {},
+  "menu": [],
+  "enums": {
+    "vecteurs:Categorie": {
+      "label": "Categorie",
+      "values": [
+        {
+          "code": "HAUTE",
+          "label": "HAUTE"
+        },
+        {
+          "code": "MOYENNE",
+          "label": "MOYENNE"
+        },
+        {
+          "code": "BASSE",
+          "label": "BASSE"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "vecteurs:Service": {
+      "module": "vecteurs",
+      "name": "Service",
+      "label": {
+        "singular": "Service",
+        "plural": "Services"
+      },
+      "display": "libelle",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "label": "Libellé",
+          "name": "libelle"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    },
+    "vecteurs:Ligne": {
+      "module": "vecteurs",
+      "name": "Ligne",
+      "label": {
+        "singular": "Ligne",
+        "plural": "Lignes"
+      },
+      "display": "libelle",
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false,
+        "history": false
+      },
+      "members": {
+        "libelle": {
+          "kind": "attribute",
+          "type": "text",
+          "label": "Libellé",
+          "name": "libelle"
+        },
+        "categorie": {
+          "kind": "attribute",
+          "type": "enum",
+          "enum": "vecteurs:Categorie",
+          "label": "Catégorie",
+          "name": "categorie"
+        },
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "label": "Quantité",
+          "name": "quantite"
+        },
+        "montant": {
+          "kind": "attribute",
+          "type": "amount",
+          "currency": "XOF",
+          "label": "Montant",
+          "name": "montant"
+        },
+        "taux": {
+          "kind": "attribute",
+          "type": "decimal",
+          "scale": 1,
+          "label": "Taux",
+          "name": "taux"
+        },
+        "jour": {
+          "kind": "attribute",
+          "type": "date",
+          "label": "Jour",
+          "name": "jour"
+        },
+        "instant": {
+          "kind": "attribute",
+          "type": "datetime",
+          "label": "Instant",
+          "name": "instant"
+        },
+        "actif": {
+          "kind": "attribute",
+          "type": "boolean",
+          "label": "Actif",
+          "name": "actif"
+        },
+        "service": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "vecteurs:Service",
+          "name": "service",
+          "label": "Service"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
+    }
+  },
+  "rules": {},
+  "moduleRoles": {},
+  "features": {},
+  "screens": {},
+  "workflows": [],
+  "events": {},
+  "subscriptions": [],
+  "notifications": {},
+  "elements": [],
+  "seed": [],
+  "toImplement": []
+}

@@ -1,0 +1,1 @@
+{ "entities": { "Salle": { "label": { "singular": "Salle", "plural": "Salles" }, "attributes": { "ouverture": { "type": "date", "min": "01/01/2026" } } } } }

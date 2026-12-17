@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "badge-visiteur",
+  "label": "Demande de badges visiteurs",
+  "description": "Demande de badges pour des visiteurs attendus sur un site, validée par le chef puis par la sécurité, et traitée par le Service sécurité qui remet les badges.",
+  "menu": [
+    {
+      "id": "badge-visiteur",
+      "label": "Badges visiteurs",
+      "icon": "users",
+      "category": "Accès",
+      "screen": "badge-visiteur-list"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "demande-validee": {
+      "label": "Demande validée",
+      "entity": "DemandeConge",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est validée",
+      "body": "{{type}} : {{joursOuvres}} jour(s) ouvré(s).",
+      "screen": "demande-detail"
+    },
+    "demande-refusee": {
+      "label": "Demande refusée",
+      "entity": "DemandeConge",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Votre demande de congé du {{dateDebut}} au {{dateFin}} est refusée",
+      "body": "Motif : {{motifRefus}}.",
+      "screen": "demande-detail"
+    },
+    "declaration-sirh-echouee": {
+      "label": "Déclaration au SIRH échouée",
+      "event": "DeclarationAbsenceEchouee",
+      "subject": "La déclaration au SIRH de l'absence de {{matricule}} a échoué",
+      "body": "La déclaration au SIRH de l'absence de {{matricule}} du {{debut}} au {{fin}} a échoué ; elle reste dans la file des appels en échec."
+    }
+  }
+}

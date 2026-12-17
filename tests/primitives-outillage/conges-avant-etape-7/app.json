@@ -1,0 +1,89 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "conges",
+  "label": "Gestion des congés",
+  "description": "Demandes de congés des agents d'une direction : saisie, calcul des jours ouvrés, contrôle du solde de congé annuel, validation par le chef de service et, au-delà de 10 jours ouvrés, par la DRH ; tableau de bord des absences du mois.",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "Africa/Dakar"
+  },
+  "modules": {
+    "local": [
+      "conges"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.4"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.0"
+      }
+    ]
+  },
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "description": "Tout agent saisit ses demandes de congé.",
+      "includes": [
+        "conges:demandeur"
+      ]
+    },
+    "chef-service": {
+      "label": "Chef de service",
+      "description": "Saisit ses propres demandes et valide celles de son service.",
+      "includes": [
+        "conges:demandeur",
+        "conges:responsable"
+      ]
+    },
+    "drh": {
+      "label": "DRH",
+      "description": "Saisit ses propres demandes, valide au-delà de 10 jours, voit tout, tient les soldes et consulte le fichier des agents.",
+      "includes": [
+        "conges:demandeur",
+        "conges:drh",
+        "rh-socle:lecteur"
+      ]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  },
+  "menu": [
+    {
+      "group": "Congés",
+      "items": [
+        "conges:mes-demandes",
+        "conges:demandes-a-valider",
+        "conges:demandes-du-service"
+      ]
+    },
+    {
+      "group": "Pilotage",
+      "items": [
+        "conges:absences-du-mois",
+        "conges:calendrier-absences"
+      ]
+    },
+    {
+      "group": "Administration",
+      "items": [
+        "conges:soldes",
+        "conges:jours-feries",
+        "rh-socle:agents",
+        "rh-socle:structures"
+      ]
+    }
+  ]
+}

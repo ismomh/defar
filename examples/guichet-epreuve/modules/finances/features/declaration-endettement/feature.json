@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "declaration-endettement",
+  "label": "Déclaration d'endettement",
+  "description": "Déclaration par l'agent de ses dettes en cours et de son revenu, à partir de sa fiche : visée par le Service contrôle (sans validation du chef), puis enregistrée par un gestionnaire finances.",
+  "menu": [
+    {
+      "id": "declaration-endettement",
+      "label": "Déclaration d'endettement",
+      "icon": "chart",
+      "category": "Finances",
+      "screen": "declaration-endettement-list"
+    }
+  ]
+}

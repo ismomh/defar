@@ -1,0 +1,23 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "planning-salles",
+  "title": "Planning des salles",
+  "template": "calendar",
+  "entity": "Reservation",
+  "content": [
+    { "heading": { "title": "Planning des salles", "subtitle": "Réservations soumises ou validées, salle par salle" } },
+    { "calendar": {
+        "id": "planning",
+        "label": "Planning des salles",
+        "from": "debut",
+        "to": "fin",
+        "lane": "salle",
+        "color": "statut",
+        "filter": "reservationsPlanifiees",
+        "filters": ["salle", "statut"],
+        "screen": "reservation-detail",
+        "view": "week",
+        "empty": "Aucune réservation sur la période"
+    } }
+  ]
+}

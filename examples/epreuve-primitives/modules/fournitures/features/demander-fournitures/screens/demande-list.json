@@ -1,0 +1,30 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-list",
+  "title": "Demandes de fournitures",
+  "template": "list",
+  "entity": "DemandeFourniture",
+  "content": [
+    { "breadcrumb": { "items": ["Fournitures", "Demandes"] } },
+    {
+      "heading": {
+        "title": "Demandes de fournitures",
+        "subtitle": "Les brouillons dont la date de besoin est passée sont classés sans suite chaque nuit",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Nouvelle demande", "operation": "create", "screen": "demande-detail" } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["article", "quantite", "dateBesoin", "service", "statut", "numeroCommande"],
+        "sort": ["-dateBesoin"],
+        "search": ["article", "service"],
+        "filters": ["statut"],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "rappel": { "label": "Rappel", "event": "RappelHebdomadaire", "subject": "Rappel hebdomadaire", "body": "Pensez à traiter les dossiers ouverts." },
+    "echec-enregistrement": { "label": "Échec d'enregistrement", "event": "EnregistrementEchoue", "subject": "Enregistrement échoué", "body": "Le dossier {{reference}} n'a pas pu être enregistré au registre." }
+  }
+}

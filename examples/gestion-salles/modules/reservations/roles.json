@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Agent qui réserve des salles pour ses réunions.",
+      "features": ["reserver-salle"],
+      "entities": {
+        "Reservation": {
+          "access": "write",
+          "filter": { "rule": "currentUser", "field": "demandeur", "description": "Un agent ne voit que ses réservations" }
+        },
+        "Salle": "read",
+        "TypeSalle": "read"
+      }
+    },
+    "gestionnaire": {
+      "label": "Gestionnaire des salles",
+      "description": "Confirme les réservations et administre les salles.",
+      "features": ["reserver-salle", "valider-reservation", "gerer-salles"],
+      "entities": {
+        "Reservation": "write",
+        "Salle": "write",
+        "TypeSalle": "write"
+      }
+    },
+    "directeur": {
+      "label": "Directeur",
+      "description": "Approuve les réservations de plus de 50 participants.",
+      "features": ["valider-reservation"],
+      "entities": {
+        "Reservation": "read",
+        "Salle": "read",
+        "TypeSalle": "read"
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesDemandePhotocopie": {
+      "label": "Mes demandes de photocopie",
+      "usage": "filter",
+      "entity": "DemandePhotocopie",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDemandePhotocopie": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DemandePhotocopie",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDemandePhotocopie": {
+      "label": "Transmises au Service logistique et moyens",
+      "usage": "filter",
+      "entity": "DemandePhotocopie",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDemandePhotocopie": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "DemandePhotocopie",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,460 @@
+{
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent du service des études",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, chef du service des études",
+      "login": "A002",
+      "roles": [
+        "chef"
+      ]
+    },
+    "fatou": {
+      "label": "Fatou Ndiaye, cheffe du service logistique",
+      "login": "A003",
+      "roles": [
+        "chef",
+        "agent"
+      ]
+    },
+    "ibrahima": {
+      "label": "Ibrahima Sow, directeur général",
+      "login": "A004",
+      "roles": [
+        "chef",
+        "administrateur"
+      ]
+    },
+    "mariama": {
+      "label": "Mariama Ba, opératrice de la reprise, au service logistique",
+      "login": "A005",
+      "roles": [
+        "operateur-reprise"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "fournitures:CategorieFourniture",
+      "rows": [
+        {
+          "code": "BUREAU",
+          "libelle": "Fournitures de bureau"
+        },
+        {
+          "code": "INFO",
+          "libelle": "Informatique"
+        }
+      ]
+    },
+    {
+      "entity": "fournitures:Demande",
+      "rows": [
+        {
+          "numero": "DF-2027-0001",
+          "objet": "Ramettes de papier",
+          "dateBesoin": "2027-01-20",
+          "demandeur": "A001",
+          "categorie": "BUREAU"
+        },
+        {
+          "numero": "DF-2027-0002",
+          "objet": "Clavier",
+          "dateBesoin": "2027-01-25",
+          "demandeur": "A003",
+          "categorie": "INFO"
+        },
+        {
+          "numero": "DF-2027-0003",
+          "objet": "Cartons d'archives",
+          "dateBesoin": "2027-01-28",
+          "demandeur": "M001",
+          "categorie": "BUREAU"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "A001",
+          "nomComplet": "Awa Diop",
+          "email": "awa.diop@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A002",
+          "nomComplet": "Moussa Fall",
+          "email": "moussa.fall@exemple.org",
+          "structure": "ETU"
+        },
+        {
+          "matricule": "A003",
+          "nomComplet": "Fatou Ndiaye",
+          "email": "fatou.ndiaye@exemple.org",
+          "structure": "LOG"
+        },
+        {
+          "matricule": "A004",
+          "nomComplet": "Ibrahima Sow",
+          "email": "ibrahima.sow@exemple.org",
+          "structure": "DG"
+        },
+        {
+          "matricule": "A005",
+          "nomComplet": "Mariama Ba",
+          "email": "mariama.ba@exemple.org",
+          "structure": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "DG",
+          "libelle": "Direction générale",
+          "responsable": "A004"
+        },
+        {
+          "code": "ETU",
+          "libelle": "Service des études",
+          "parent": "DG",
+          "responsable": "A002"
+        },
+        {
+          "code": "LOG",
+          "libelle": "Service logistique",
+          "parent": "DG",
+          "responsable": "A003"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "_ref": "magasin",
+          "code": "MAG",
+          "libelle": "Magasin central",
+          "parent": "LOG"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "_ref": "agent-oumar",
+          "matricule": "M001",
+          "nomComplet": "Oumar Kane",
+          "email": "oumar.kane@exemple.org",
+          "structure": "MAG"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "fournitures:reprise-refuse-une-categorie-inconnue",
+      "label": "Le contrôle à blanc signale la catégorie inconnue d'une ligne et n'écrit rien",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "label": "La ligne 5 cite une catégorie que l'application ne connaît pas",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "db2ce61f2ca7dc251015ee0b0d0135081097224e1f883b19a1cb0e9aae9d0ec4",
+            "name": "demandes-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "import": {
+              "created": 3,
+              "rejected": 1,
+              "errors": [
+                {
+                  "line": 5,
+                  "column": "Catégorie",
+                  "code": "reference"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Rien n'est écrit : seules les trois demandes du jeu d'essai existent",
+          "as": "mariama",
+          "list": "fournitures:Demande",
+          "expect": {
+            "count": 3
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-des-demandes-sans-effet",
+      "label": "La reprise corrigée s'applique d'un bloc, sans événement ni notification",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "label": "Les quatre demandes du fichier corrigé sont créées, états et numéros compris",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 4,
+              "rejected": 0,
+              "warnings": 0,
+              "errors": [],
+              "lineWarnings": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Les demandes reprises s'ajoutent à celles du jeu d'essai",
+          "as": "mariama",
+          "list": "fournitures:Demande",
+          "expect": {
+            "count": 7
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-repetee-inchangee",
+      "label": "Reprendre deux fois le même fichier ne change rien la seconde fois",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "label": "Première reprise",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "label": "Second passage du même fichier : toutes les lignes sont inchangées",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 0,
+              "unchanged": 4,
+              "rejected": 0
+            },
+            "emitted": [],
+            "notified": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-reservee-a-son-role",
+      "label": "Un agent sans la rubrique imports ne peut pas lancer la reprise",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.demandeur"
+      ],
+      "steps": [
+        {
+          "label": "Awa tente un contrôle",
+          "as": "awa",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-fenetre-fermee",
+      "label": "La fenêtre de reprise fermée par l'exploitant refuse tout contrôle",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.repreneur"
+      ],
+      "importClosed": true,
+      "steps": [
+        {
+          "label": "Mariama tente un contrôle après la mise en service",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "refused": "import-closed"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-corrige-un-motif",
+      "label": "Un fichier corrigé ne touche pas une demande reprise close : la correction d'un motif de refus est refusée",
+      "covers": [
+        "fournitures:features.demander",
+        "fournitures:roles.repreneur"
+      ],
+      "holdout": true,
+      "steps": [
+        {
+          "label": "Première reprise",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "b59f45c8c71f9fe3d611607134fba6e8aac1548e00caa2ae9aaca7934d887ba9",
+            "name": "demandes-essai-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 4
+            }
+          }
+        },
+        {
+          "label": "La demande refusée est close : sa ligne est refusée, les trois autres sont inchangées",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0b5e4b625a914b5ac0e846912dda737603b28e16f2fdf3354d07aec9bb30b4bd",
+            "name": "demandes-motif-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 0,
+              "unchanged": 3,
+              "rejected": 1,
+              "errors": [
+                {
+                  "line": 3,
+                  "code": "etat-clos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Appliquer ce lot est refusé : rien n'est écrit",
+          "as": "mariama",
+          "import": "fournitures:demandes",
+          "file": {
+            "resource": "0b5e4b625a914b5ac0e846912dda737603b28e16f2fdf3354d07aec9bb30b4bd",
+            "name": "demandes-motif-corrige.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "refused": "import-has-rejections"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:demander"
+    },
+    {
+      "id": "fournitures:reprise-des-categories",
+      "label": "Mariama reprend les catégories de l'ancien registre, exportées en Windows-1252 : les accents arrivent intacts",
+      "covers": [
+        "fournitures:features.categories",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "label": "Le contrôle puis l'application créent les deux catégories du fichier",
+          "as": "mariama",
+          "import": "fournitures:categories",
+          "file": {
+            "resource": "57518285540e4a3689788ab4adde00634c0d0b2520b1b73f102628494a70d00d",
+            "name": "categories-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 2,
+              "updated": 0,
+              "unchanged": 0,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "La catégorie reprise se retrouve par son libellé accentué",
+          "as": "mariama",
+          "list": "fournitures:CategorieFourniture",
+          "search": "ménager",
+          "expect": {
+            "count": 1
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:categories"
+    }
+  ]
+}

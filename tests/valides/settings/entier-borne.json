@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "seuilValidationDrh": {
+      "label": "Jours ouvrés au-delà desquels la DRH valide",
+      "description": "Une demande plus longue passe par la DRH après le chef de service.",
+      "type": "integer",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "unit": "jours ouvrés"
+    }
+  }
+}

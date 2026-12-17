@@ -1,0 +1,65 @@
+// Ce qu'un composant d'écran sait de l'écran qui le contient.
+import { createContext, useContext } from 'react';
+import type { Ecran, Reference } from '../api/types';
+import type { Formulaire } from '../ecrans/formulaire';
+import type { Noeud } from './noeuds';
+
+/** Tableau principal d'un écran : c'est lui qu'exporte le bouton « export » de l'écran. */
+export interface ListeExportable {
+  exporter(): Promise<void>;
+}
+
+export interface ContexteDEcran {
+  ref: Reference;
+  ecran: Ecran;
+  /** Entité à laquelle se rapportent les bind de l'écran. */
+  entite: Reference | null;
+  contenu: Noeud[];
+  /** Enregistrement affiché ou en cours de création ; null sur un écran sans enregistrement. */
+  formulaire: Formulaire | null;
+  /** Résultat des règles when, par règle ; null tant que le serveur n'a pas répondu. */
+  conditions: Record<string, boolean> | null;
+  /** Écran maître-détail : la ligne choisie devient l'enregistrement courant. */
+  selection: { id: string | null; choisir(id: string | null): void } | null;
+  listePrincipale: { current: ListeExportable | null };
+  /** Fenêtres et panneaux ouverts par un élément « opens ». */
+  ouverts: ReadonlySet<string>;
+  ouvrir(id: string): void;
+  fermer(id: string): void;
+  /** Navigue sans que la garde de saisie s'interpose (après un enregistrement, une suppression). */
+  aller(adresse: string, options?: { remplacer?: boolean }): void;
+}
+
+export const ContexteEcran = createContext<ContexteDEcran | null>(null);
+
+export function useEcran(): ContexteDEcran {
+  const ecran = useContext(ContexteEcran);
+  if (!ecran) throw new Error("ce composant se dessine à l'intérieur d'un écran");
+  return ecran;
+}
+
+/** Emplacement du composant : un champ dans un titre se réduit à sa valeur, un bouton dans un tableau est discret. */
+export type Emplacement = 'page' | 'titre';
+export const ContexteEmplacement = createContext<Emplacement>('page');
+export const useEmplacement = (): Emplacement => useContext(ContexteEmplacement);
+
+/**
+ * Assistant (modèle wizard) : étape affichée, étape où chaque membre se saisit, et vérification de la
+ * dernière étape avant un bouton de fin. Absent hors d'un assistant.
+ */
+export interface ContexteDAssistant {
+  courante: number;
+  /** Étape où se saisit un membre (la première qui le lie), ou null. */
+  etapeDe(membre: string): number | null;
+  /** Revient à l'étape d'un membre déjà saisi, pour le modifier. */
+  modifier(etape: number): void;
+  /**
+   * Valide la dernière étape (validate?step=N) ; en cas d'erreur, ramène à l'étape en cause et rend false.
+   * Rend aussi false, sans rien demander, si une vérification est déjà en cours (double clic).
+   */
+  verifierLaFin(): Promise<boolean>;
+  /** Une vérification d'étape est en cours : les boutons de fin sont désactivés. */
+  occupe: boolean;
+}
+export const ContexteAssistant = createContext<ContexteDAssistant | null>(null);
+export const useAssistant = (): ContexteDAssistant | null => useContext(ContexteAssistant);

@@ -1,0 +1,9 @@
+{
+  "requirements": [
+    { "id": "E1", "text": "Un agent réserve une salle.", "realizedBy": ["reservations:entities.Reservation"] }
+  ],
+  "assumptions": [
+    { "id": "H1", "text": "Une réservation se fait au quart d'heure.", "origin": "assistant", "status": "rejected", "rejectionReason": "Les créneaux sont libres." },
+    { "id": "H2", "text": "Une réservation annulée libère le créneau.", "origin": "assistant", "status": "rejected" }
+  ]
+}

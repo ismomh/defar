@@ -1,0 +1,51 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "AssistanceMonetique",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "assistance-monetique-agent-sud-2-brouillon",
+      "demandeur": "AG-SUD-2",
+      "typeIncident": "CODE_OUBLIE",
+      "referenceCarte": "CARTE-0217",
+      "dateIncident": "2027-01-03",
+      "description": "Code confidentiel de la carte de restauration oublié après les congés.",
+      "statut": "BROUILLON"
+    },
+    {
+      "_ref": "assistance-monetique-agent-est-2-soumise",
+      "demandeur": "AG-EST-2",
+      "typeIncident": "TERMINAL_EN_PANNE",
+      "emplacementTerminal": "Bâtiment B, restaurant, caisse 2",
+      "dateIncident": "2026-12-21",
+      "description": "Le terminal de paiement interne de la caisse 2 refuse toutes les cartes depuis ce matin.",
+      "statut": "SOUMISE",
+      "dateSoumission": "2026-12-21"
+    },
+    {
+      "_ref": "assistance-monetique-agent-nord-2-en-cours",
+      "demandeur": "AG-NORD-2",
+      "typeIncident": "CARTE_BLOQUEE",
+      "referenceCarte": "CARTE-0108",
+      "dateIncident": "2026-12-14",
+      "description": "Carte d'accès bloquée après trois essais au portique du Site Nord.",
+      "statut": "EN_COURS",
+      "dateSoumission": "2026-12-14",
+      "agentTraitant": "AC-1",
+      "observations": "Carte reçue, réinitialisation programmée."
+    },
+    {
+      "_ref": "assistance-monetique-agent-sud-1-traitee",
+      "demandeur": "AG-SUD-1",
+      "typeIncident": "CARTE_BLOQUEE",
+      "referenceCarte": "CARTE-0154",
+      "dateIncident": "2026-12-07",
+      "description": "Carte de paiement interne refusée au restaurant du Site Sud.",
+      "statut": "TRAITEE",
+      "dateSoumission": "2026-12-07",
+      "agentTraitant": "CH-CART",
+      "observations": "Carte débloquée et contrôlée sur le terminal.",
+      "dateTraitement": "2026-12-10"
+    }
+  ]
+}

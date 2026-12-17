@@ -1,0 +1,71 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandesBoiteCourrierPartagee": {
+      "label": "Mes demandes d'accès à une boîte de courrier partagée",
+      "usage": "filter",
+      "entity": "BoiteCourrierPartagee",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderBoiteCourrierPartagee": {
+      "label": "À valider par moi",
+      "usage": "filter",
+      "entity": "BoiteCourrierPartagee",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesBoiteCourrierPartagee": {
+      "label": "Transmises au Service sécurité",
+      "usage": "filter",
+      "entity": "BoiteCourrierPartagee",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefBoiteCourrierPartagee": {
+      "label": "Chef du demandeur",
+      "usage": "approver",
+      "entity": "BoiteCourrierPartagee",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    }
+  }
+}

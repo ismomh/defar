@@ -1,0 +1,159 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "questionnaire-visiteur-list",
+  "title": "Questionnaire visiteur",
+  "template": "list",
+  "entity": "QuestionnaireVisiteur",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Santé",
+          "Questionnaire visiteur"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Questionnaires visiteurs",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouveau questionnaire",
+              "operation": "create",
+              "screen": "questionnaire-visiteur-detail",
+              "roles": [
+                "demandeur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "dateSoumission",
+                      "dateVisite",
+                      "siteVisite",
+                      "nombreVisiteurs",
+                      "statut"
+                    ],
+                    "filter": "mesDemandesQuestionnaireVisiteur",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire",
+                    "screen": "questionnaire-visiteur-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "dateSoumission",
+                      "dateVisite"
+                    ],
+                    "filter": "aValiderQuestionnaireVisiteur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "empty": "Aucun questionnaire à valider",
+                    "screen": "questionnaire-visiteur-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "dateVisite",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesQuestionnaireVisiteur",
+                    "sort": [
+                      "dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "empty": "Aucun questionnaire transmis",
+                    "screen": "questionnaire-visiteur-detail"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Toutes",
+              "roles": [
+                "lecteur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "dateSoumission",
+                      "dateVisite",
+                      "statut"
+                    ],
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "filters": [
+                      "statut"
+                    ],
+                    "paged": true,
+                    "screen": "questionnaire-visiteur-detail"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

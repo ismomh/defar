@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "fiche-de-salle": {
+      "label": "Fiche de salle",
+      "entity": "Salle",
+      "template": "templates/Fiche de salle (2027).PDF"
+    }
+  }
+}

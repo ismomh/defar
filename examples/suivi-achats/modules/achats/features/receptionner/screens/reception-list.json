@@ -1,0 +1,28 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "reception-list",
+  "title": "Réceptions",
+  "template": "list",
+  "entity": "Reception",
+  "content": [
+    {
+      "heading": {
+        "title": "Réceptions",
+        "content": [
+          { "button": { "primary": true, "icon": "plus", "content": "Enregistrer une réception", "operation": "create", "screen": "reception-detail", "roles": ["receptionnaire"] } }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": ["numeroBon", "demande.objet", "dateReception", "complete", "receptionnaire.nomComplet"],
+        "sort": ["-dateReception"],
+        "search": ["numeroBon", "observations"],
+        "filters": ["complete"],
+        "screen": "reception-detail",
+        "paged": true,
+        "empty": "Aucune réception"
+      }
+    }
+  ]
+}

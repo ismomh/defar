@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/settings/v1.json",
+  "settings": {
+    "plafondSansDevis": {
+      "label": "Plafond d'un achat sans devis",
+      "type": "amount",
+      "default": 2000,
+      "min": 0,
+      "max": 100000,
+      "unit": "XOF"
+    },
+    "tauxDeMarge": {
+      "label": "Taux de marge",
+      "type": "decimal",
+      "default": 0.15,
+      "min": 0,
+      "max": 1
+    },
+    "validationDrh": {
+      "label": "Validation par la DRH",
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

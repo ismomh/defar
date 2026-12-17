@@ -1,0 +1,10 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeFourniture",
+  "kind": "sample",
+  "rows": [
+    { "_ref": "ramettes", "article": "Ramettes de papier A4", "quantite": 20, "dateBesoin": "2027-01-15", "service": "Études", "statut": "SOUMISE" },
+    { "_ref": "toner", "article": "Cartouches de toner", "quantite": 4, "dateBesoin": "2027-01-08", "service": "Logistique", "statut": "COMMANDEE", "numeroCommande": "CMD-2026-0412", "livraisonPrevue": "2027-01-06" },
+    { "_ref": "classeurs", "article": "Classeurs à levier", "quantite": 30, "dateBesoin": "2027-03-01", "service": "Études", "statut": "BROUILLON" }
+  ]
+}

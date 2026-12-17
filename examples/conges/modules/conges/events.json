@@ -1,0 +1,74 @@
+{
+  "$schema": "https://fabrique.local/schemas/events/v1.json",
+  "events": {
+    "DemandePerimee": {
+      "label": "Demande périmée",
+      "description": "Un brouillon dont la date de début est passée, relevé par le classement de nuit.",
+      "version": 1,
+      "entity": "DemandeConge",
+      "payload": {
+        "dateDebut": {
+          "type": "date",
+          "from": "dateDebut"
+        }
+      }
+    },
+    "DemandeValidee": {
+      "label": "Demande validée",
+      "description": "Une demande a franchi tout le circuit de validation.",
+      "version": 1,
+      "entity": "DemandeConge",
+      "payload": {
+        "agent": {
+          "type": "text",
+          "from": "agent",
+          "required": true,
+          "description": "Matricule de l'agent (clé métier)"
+        },
+        "type": {
+          "type": "enum",
+          "from": "type",
+          "required": true
+        },
+        "dateDebut": {
+          "type": "date",
+          "from": "dateDebut",
+          "required": true
+        },
+        "dateFin": {
+          "type": "date",
+          "from": "dateFin",
+          "required": true
+        }
+      }
+    },
+    "AbsenceDeclaree": {
+      "label": "Absence déclarée au SIRH",
+      "description": "Le SIRH a accepté la déclaration de l'absence et rendu sa référence.",
+      "version": 1,
+      "entity": "DemandeConge",
+      "payload": {
+        "referenceSirh": {
+          "type": "text"
+        }
+      }
+    },
+    "DeclarationAbsenceEchouee": {
+      "label": "Déclaration au SIRH échouée",
+      "description": "Le SIRH a refusé la déclaration, ou est resté indisponible après toutes les tentatives.",
+      "version": 1,
+      "entity": "DemandeConge",
+      "payload": {
+        "matricule": {
+          "type": "text"
+        },
+        "debut": {
+          "type": "date"
+        },
+        "fin": {
+          "type": "date"
+        }
+      }
+    }
+  }
+}

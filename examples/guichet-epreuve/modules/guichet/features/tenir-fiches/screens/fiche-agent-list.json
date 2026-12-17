@@ -1,0 +1,67 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "fiche-agent-list",
+  "title": "Fiches agents",
+  "template": "list",
+  "entity": "FicheAgent",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Administration",
+          "Fiches agents"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Fiches agents",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle fiche",
+              "operation": "create",
+              "screen": "fiche-agent-detail"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "icon": "download",
+              "content": "Exporter",
+              "operation": "export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "agent.matricule",
+          "agent.nomComplet",
+          "agent.structure.libelle",
+          "fonction",
+          "poste",
+          "site",
+          "dateEmbauche"
+        ],
+        "sort": [
+          "agent.nomComplet"
+        ],
+        "search": [
+          "fonction",
+          "poste"
+        ],
+        "filters": [
+          "site"
+        ],
+        "screen": "fiche-agent-detail",
+        "paged": true,
+        "empty": "Aucune fiche"
+      }
+    }
+  ]
+}

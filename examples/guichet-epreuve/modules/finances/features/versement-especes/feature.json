@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "versement-especes",
+  "label": "Bordereau de versement d'espèces",
+  "description": "Bordereau accompagnant un versement d'espèces à la caisse : validé par le chef du déposant, puis enregistré par le Service trésorerie.",
+  "menu": [
+    {
+      "id": "versement-especes",
+      "label": "Versement d'espèces",
+      "icon": "download",
+      "category": "Finances",
+      "screen": "versement-especes-list"
+    }
+  ]
+}

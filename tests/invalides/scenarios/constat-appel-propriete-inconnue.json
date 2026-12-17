@@ -1,0 +1,1 @@
+{ "scenarios": [ { "id": "x", "label": "x", "steps": [ { "wait": "PT1M", "expect": { "called": [ { "operation": "declarerAbsence", "attempt": 2 } ] } } ] } ] }

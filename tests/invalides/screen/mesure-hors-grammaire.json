@@ -1,0 +1,1 @@
+{ "id": "t", "title": "T", "template": "dashboard", "content": [{ "chart": { "entity": "DemandeConge", "group": "statut", "measure": "total:joursOuvres" } }] }

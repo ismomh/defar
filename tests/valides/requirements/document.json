@@ -1,0 +1,5 @@
+{
+  "requirements": [
+    { "id": "E1", "text": "Le magasin reçoit un bon de sortie vérifiable (fictif).", "realizedBy": ["materiel:documents.bon-de-sortie", "materiel:roles.magasinier"], "verifiedBy": ["materiel:bon-produit"] }
+  ]
+}
