@@ -1691,6 +1691,7 @@
             "schema": {
               "enum": [
                 "rejected",
+                "warnings",
                 "created",
                 "updated",
                 "unchanged",
@@ -2082,6 +2083,9 @@
           },
           "canDecide": {
             "type": "boolean"
+          },
+          "declaredAuthor": {
+            "$ref": "#/components/schemas/Utilisateur"
           },
           "steps": {
             "type": "array",

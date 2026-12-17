@@ -223,6 +223,8 @@ export function approbationEnCours(moteur, session, ref, id) {
       approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,
     })),
     canDecide: !session.systeme && attendUneEtape(moteur, session, a),
+    // Circuit ouvert par une reprise de données avec un auteur d'origine déclaré par le fichier, écarté des approbateurs.
+    ...(a.declaredAuthor ? { declaredAuthor: { login: a.declaredAuthor, label: moteur.nomDe(a.declaredAuthor) } } : {}),
   };
 }
 

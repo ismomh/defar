@@ -327,6 +327,10 @@ final class MoteurDeWorkflow {
         approbation.put("since", a.ouverteLe);
         approbation.put("steps", etapes);
         approbation.put("canDecide", !session.systeme() && attend(session, a));
+        // Circuit ouvert par une reprise de données avec un auteur d'origine déclaré, écarté des approbateurs.
+        if (a.auteurDeclare != null) {
+            approbation.put("declaredAuthor", utilisateur(a.auteurDeclare));
+        }
         return approbation;
     }
 

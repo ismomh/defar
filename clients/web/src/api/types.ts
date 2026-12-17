@@ -50,6 +50,8 @@ export interface MetaSession {
   moduleRoles: string[];
   userEntity: Reference | null;
   record: Lien | null;
+  /** Présent quand le modèle déclare une reprise de données : la session peut en lancer au moins une. */
+  imports?: boolean;
 }
 
 export type TypeAttribut =
@@ -228,6 +230,10 @@ export interface Approbation {
   since: string;
   steps: EtapeDApprobation[];
   canDecide: boolean;
+  /** Circuit ouvert par une reprise de données : l'auteur d'origine déclaré par le fichier, écarté des approbateurs. */
+  declaredAuthor?: Acteur | null;
+  /** « import » pour un circuit ouvert par une reprise de données. */
+  source?: string;
 }
 
 /**
@@ -252,6 +258,9 @@ export interface EntreeDHistorique {
   outcome?: 'approved' | 'rejected' | 'skipped' | 'cancelled';
   closedBy?: string;
   values?: Valeurs;
+  /** Entrée de création par une reprise de données (source import) : la reprise, son libellé et le lot. */
+  import?: string;
+  importLabel?: string;
   at: string;
   by: Acteur;
   source: string;
@@ -302,6 +311,8 @@ export interface Enregistrement {
   _audit?: { createdBy: Acteur; createdAt: string; updatedBy: Acteur; updatedAt: string };
   _allowed?: Permis;
   _approval?: Approbation | null;
+  /** Dernière reprise de données qui a écrit l'enregistrement (fiche d'une entité visée par une reprise). */
+  _import?: MarqueDeReprise | null;
   [membre: string]: unknown;
 }
 
@@ -449,6 +460,8 @@ export interface ProblemeJson {
   code?: string;
   detail?: string;
   errors?: ErreurDeChamp[];
+  /** Propriétés propres à un refus (lot d'un 422 import-rejected…). */
+  [propriete: string]: unknown;
 }
 
 // ---------------------------------------------------------------- mode essai
@@ -464,4 +477,115 @@ export interface PartieNonImplementee {
   usage: string;
   description: string | null;
   called: boolean;
+}
+
+// ---------------------------------------------------------------- reprise de données
+
+/** Fenêtre de la reprise, fixée par l'exploitant (DEFAR_REPRISE_DE_DONNEES_JUSQUA et son motif). */
+export interface FenetreDeReprise {
+  open: boolean;
+  until: string | null;
+  reason: string | null;
+}
+
+/** Colonne attendue dans le fichier d'une reprise, avec sa conversion déclarée. */
+export interface ColonneDeReprise {
+  header: string;
+  member: string;
+  label: string;
+  type: string;
+  required: boolean;
+  dateFormat?: string;
+  decimal?: string;
+  thousands?: string;
+  true?: string[];
+  false?: string[];
+  values?: Record<string, string>;
+  split?: string;
+}
+
+export type ExemptionDeReprise =
+  | { kind: 'notInPast'; member: string; label: string }
+  | { kind: 'rule'; rule: string; label: string };
+
+export interface ComptesDeLot {
+  created: number;
+  updated: number;
+  unchanged: number;
+  rejected: number;
+  warnings: number;
+}
+
+/** Reprise que la session peut lancer (GET /api/imports). */
+export interface Reprise {
+  /** « module:nom ». */
+  id: string;
+  label: string;
+  description?: string;
+  entity: Reference;
+  source: { format: string; encoding?: string; separator?: string; sheet?: string };
+  columns: ColonneDeReprise[];
+  exemptions: ExemptionDeReprise[];
+  after: string[];
+  lastApplied: { at: string; run: string; counts: ComptesDeLot } | null;
+}
+
+export interface ListeDesReprises {
+  window: FenetreDeReprise;
+  items: Reprise[];
+}
+
+export type IssueDeLigne = 'created' | 'updated' | 'unchanged' | 'rejected';
+
+/** Remarque sur une ligne : jamais de valeur de cellule. */
+export interface RemarqueDeLigne {
+  column?: string;
+  path: string;
+  code: string;
+  message: string;
+}
+
+export interface LigneDeLot {
+  line: number;
+  outcome: IssueDeLigne;
+  record?: string;
+  errors?: RemarqueDeLigne[];
+  warnings?: RemarqueDeLigne[];
+  closedCorrection?: boolean;
+}
+
+export type StatutDeLot = 'checked' | 'applied' | 'rejected';
+
+/** Lot d'une reprise : un fichier contrôlé, appliqué ou refusé à l'application. */
+export interface LotDeReprise {
+  id: string;
+  import: string;
+  label: string;
+  entity: Reference;
+  status: StatutDeLot;
+  by: Acteur;
+  checkedAt: string;
+  appliedAt: string | null;
+  rejectedAt?: string | null;
+  windowUntil: string | null;
+  file: { sha256: string; size: number; lines: number };
+  plan: { sha256: string };
+  counts: ComptesDeLot;
+  columns?: Record<string, { errors: number; warnings: number }>;
+  ignoredColumns?: string[];
+  exemptions?: ExemptionDeReprise[];
+  items?: LigneDeLot[];
+  page?: number;
+  size?: number;
+  total?: number;
+}
+
+/** Marque _import d'une fiche. */
+export interface MarqueDeReprise {
+  import: string;
+  label: string;
+  run: string;
+  outcome: 'created' | 'updated' | 'corrected';
+  at: string;
+  by: Acteur;
 }

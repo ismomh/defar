@@ -30,6 +30,9 @@ export const cles = {
   parametres: (cle: string) => [cle, 'donnees', 'parametres'] as const,
   historique: (cle: string, entite: string, id: string, page: number) => [cle, 'donnees', 'historique', entite, id, page] as const,
   journalDuParametre: (cle: string, ref: string, page: number) => [cle, 'donnees', 'parametres', 'journal', ref, page] as const,
+  reprises: (cle: string) => [cle, 'donnees', 'reprises'] as const,
+  lotsDeReprise: (cle: string, reprise: string) => [cle, 'donnees', 'reprises', reprise, 'lots'] as const,
+  lotDeReprise: (cle: string, reprise: string, lot: string, filtre: { outcome: string | null; column: string | null; page: number }) => [cle, 'donnees', 'reprises', reprise, 'lot', lot, filtre] as const,
   fichier: (cle: string, id: string) => [cle, 'donnees', 'fichier', id] as const,
   essai: (sujet: string) => ['essai', sujet] as const,
 };

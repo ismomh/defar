@@ -594,7 +594,7 @@ final class OpenApi {
                     op.put("responses", reponses(200, reponse("Lots", page(ref("LotDeReprise")))));
                 })));
         List<Object> parametresDuLot = new ArrayList<>(PAGINATION);
-        parametresDuLot.add(o("name", "outcome", "in", "query", "schema", o("enum", List.of("rejected", "created", "updated", "unchanged", "all"))));
+        parametresDuLot.add(o("name", "outcome", "in", "query", "schema", o("enum", List.of("rejected", "warnings", "created", "updated", "unchanged", "all"))));
         parametresDuLot.add(o("name", "column", "in", "query",
                 "description", "Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)", "schema", o("type", "string")));
         chemins.put("/api/imports/{module}/{name}/runs/{run}", o("parameters", cheminDuLot,
@@ -755,7 +755,7 @@ final class OpenApi {
         s.put("Approbation", o("type", "object",
                 "properties", o(
                         "transition", chaine, "transitionLabel", chaine, "circuit", chaine, "label", chaine,
-                        "since", instant, "canDecide", o("type", "boolean"),
+                        "since", instant, "canDecide", o("type", "boolean"), "declaredAuthor", ref("Utilisateur"),
                         "steps", o("type", "array",
                                 "items", o("type", "object", "required", List.of("label", "status"),
                                         "properties", o(

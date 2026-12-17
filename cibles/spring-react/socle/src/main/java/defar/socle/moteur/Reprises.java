@@ -670,15 +670,18 @@ public final class Reprises {
      * cette colonne).
      */
     private Map<String, Object> servirLot(Lot lot, Map<String, String> requete) {
-        String issue = requete.get("outcome") == null ? "rejected" : requete.get("outcome");
-        if (!"all".equals(issue) && !ISSUES.contains(issue)) {
-            throw Probleme.mauvaiseRequete("outcome : created, updated, unchanged, rejected, all");
+        // Sans outcome : les lignes refusées et celles qui portent un avertissement ; warnings : ces dernières seules.
+        String issue = requete.get("outcome") == null || requete.get("outcome").isEmpty() ? null : requete.get("outcome");
+        if (issue != null && !"all".equals(issue) && !"warnings".equals(issue) && !ISSUES.contains(issue)) {
+            throw Probleme.mauvaiseRequete("outcome : created, updated, unchanged, rejected, warnings, all");
         }
         List<Object> parametres = new ArrayList<>();
         parametres.add(Identifiants.uuid(lot.id));
         StringBuilder condition = new StringBuilder();
-        if ("rejected".equals(issue)) {
+        if (issue == null) {
             condition.append(" AND (\"issue\" = 'rejected' OR jsonb_array_length(\"avertissements\") > 0)");
+        } else if ("warnings".equals(issue)) {
+            condition.append(" AND jsonb_array_length(\"avertissements\") > 0");
         } else if (!"all".equals(issue)) {
             condition.append(" AND \"issue\" = ?");
             parametres.add(issue);

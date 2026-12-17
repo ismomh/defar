@@ -42,6 +42,15 @@ export const adresses = {
   taches: '/taches',
   notifications: '/notifications',
   parametres: '/parametres',
+  reprises: '/reprise',
+  /** Page d'une reprise de données (« module:nom »). */
+  reprise(id: string): string {
+    const i = id.indexOf(':');
+    return `/reprise/${encodeURIComponent(id.slice(0, i))}/${encodeURIComponent(id.slice(i + 1))}`;
+  },
+  lot(reprise: string, lot: string): string {
+    return `${adresses.reprise(reprise)}/lots/${encodeURIComponent(lot)}`;
+  },
   ecran(ref: string): string {
     const i = ref.indexOf(':');
     return `/e/${encodeURIComponent(ref.slice(0, i))}/${encodeURIComponent(ref.slice(i + 1))}`;

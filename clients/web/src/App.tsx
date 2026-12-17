@@ -30,6 +30,9 @@ dayjs.locale('fr');
 const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
 const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
 const PageParametres = lazy(() => import('./coquille/Parametres').then((m) => ({ default: m.PageParametres })));
+const PageDesReprises = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDesReprises })));
+const PageDUneReprise = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDUneReprise })));
+const PageDuLot = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDuLot })));
 const differee = (page: ReactNode) => <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} className="df-attente-de-page" />}>{page}</Suspense>;
 
 /** Langue, fuseau et devise de l'application, avec des replis sûrs. */
@@ -190,6 +193,10 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'taches', element: differee(<PageTaches />) },
         // Paramètres applicatifs : lisibles par tout utilisateur connecté ; l'entrée de menu suit meta.settings.
         { path: 'parametres', element: differee(<PageParametres />) },
+        // Reprise de données : réservée aux rôles qui citent une reprise ; l'entrée de menu suit session.imports.
+        { path: 'reprise', element: differee(<PageDesReprises />) },
+        { path: 'reprise/:module/:nom', element: differee(<PageDUneReprise />) },
+        { path: 'reprise/:module/:nom/lots/:lot', element: differee(<PageDuLot />) },
         { path: 'notifications', element: <PageNotifications /> },
         { path: '*', element: <PageDErreur sorte="introuvable" /> },
       ],

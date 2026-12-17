@@ -316,7 +316,7 @@ const COMPOSANTS = {
     type: 'object',
     properties: {
       transition: { type: 'string' }, transitionLabel: { type: 'string' }, circuit: { type: 'string' }, label: { type: 'string' },
-      since: { type: 'string', format: 'date-time' }, canDecide: { type: 'boolean' },
+      since: { type: 'string', format: 'date-time' }, canDecide: { type: 'boolean' }, declaredAuthor: REF('Utilisateur'),
       steps: {
         type: 'array',
         items: {
@@ -646,7 +646,7 @@ function cheminsReprise() {
     '/api/imports': { get: op('reprises', 'Reprises de données que l\'utilisateur peut lancer, et la fenêtre', { responses: { 200: reponse('Fenêtre et reprises', { type: 'object', required: ['window', 'items'], properties: { window: { type: 'object', properties: { open: { type: 'boolean' }, until: { type: ['string', 'null'] }, reason: { type: ['string', 'null'], description: 'Motif donné par l\'exploitant à l\'ouverture' } } }, items: { type: 'array', items: REF('Reprise') } } }), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/check': { parameters: chemin, post: op('controlerReprise', 'Contrôle à blanc d\'un fichier : rien n\'est écrit', { requestBody: fichier(false), responses: { 201: reponse('Lot contrôlé', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs': { parameters: chemin, get: op('lotsDeReprise', 'Journal des lots, le plus récent d\'abord', { parameters: PAGINATION, responses: { 200: reponse('Lots', page(REF('LotDeReprise'))), default: PROBLEME } }) },
-    '/api/imports/{module}/{name}/runs/{run}': { parameters: lot, get: op('lotDeReprise', 'Un lot et son compte rendu', { parameters: [...PAGINATION, { name: 'outcome', in: 'query', schema: { enum: ['rejected', 'created', 'updated', 'unchanged', 'all'] } }, { name: 'column', in: 'query', description: 'Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)', schema: { type: 'string' } }], responses: { 200: reponse('Lot', REF('LotDeReprise')), default: PROBLEME } }) },
+    '/api/imports/{module}/{name}/runs/{run}': { parameters: lot, get: op('lotDeReprise', 'Un lot et son compte rendu', { parameters: [...PAGINATION, { name: 'outcome', in: 'query', schema: { enum: ['rejected', 'warnings', 'created', 'updated', 'unchanged', 'all'] } }, { name: 'column', in: 'query', description: 'Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)', schema: { type: 'string' } }], responses: { 200: reponse('Lot', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs/{run}/apply': { parameters: lot, post: op('appliquerReprise', 'Application tout ou rien du lot contrôlé, sur le même fichier et le plan confirmé', { requestBody: fichier(true), responses: { 200: reponse('Lot appliqué', REF('LotDeReprise')), default: PROBLEME } }) },
     '/api/imports/{module}/{name}/runs/{run}/report': { parameters: lot, get: op('compteRenduDeReprise', 'Compte rendu du lot en CSV, sans valeur du fichier', { responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }, default: PROBLEME } }) },
   };

@@ -564,11 +564,13 @@ function servirLot(moteur, lot, requete = null) {
   const { _seq, lignes, planLignes, ...reste } = lot;
   const sortie = { ...reste, by: personne(moteur, lot.by), columns: comptesParColonne(lignes) };
   if (!requete) return sortie;
-  const issue = requete.outcome ?? 'rejected';
-  if (issue !== 'all' && !ISSUES.includes(issue)) mauvaiseRequete(`outcome : ${[...ISSUES, 'all'].join(', ')}`);
+  // Sans outcome : les lignes refusées et celles qui portent un avertissement ; warnings : ces dernières seules.
+  const issue = typeof requete.outcome === 'string' && requete.outcome !== '' ? requete.outcome : null;
+  if (issue !== null && issue !== 'all' && issue !== 'warnings' && !ISSUES.includes(issue)) mauvaiseRequete(`outcome : ${[...ISSUES, 'warnings', 'all'].join(', ')}`);
   const colonne = typeof requete.column === 'string' && requete.column !== '' ? requete.column : null;
   const surLaColonne = (l) => !colonne || [...(l.errors ?? []), ...(l.warnings ?? [])].some((x) => x.column === colonne);
-  const choisies = lignes.filter((l) => (issue === 'all' || l.outcome === issue || (issue === 'rejected' && l.warnings)) && surLaColonne(l));
+  const retenue = (l) => issue === 'all' || (issue === null ? l.outcome === 'rejected' || Boolean(l.warnings) : issue === 'warnings' ? Boolean(l.warnings) : l.outcome === issue);
+  const choisies = lignes.filter((l) => retenue(l) && surLaColonne(l));
   const size = Math.min(Math.max(entierLu(requete.size) || 200, 1), 1000);
   const page = Math.max(entierLu(requete.page) || 1, 1);
   return { ...sortie, items: choisies.slice((page - 1) * size, page * size), page, size, total: choisies.length };
@@ -729,7 +731,7 @@ function lotDe(moteur, session, module, nom, id) {
   return lot;
 }
 
-/** GET /api/imports/{module}/{nom}/runs/{id} : le lot et son compte rendu (?outcome=rejected par défaut, all, …). */
+/** GET /api/imports/{module}/{nom}/runs/{id} : le lot et son compte rendu (sans outcome : refusées et avertissements ; rejected, warnings, all, …). */
 export function lot(moteur, session, module, nom, id, requete = {}) {
   return servirLot(moteur, lotDe(moteur, session, module, nom, id), requete);
 }

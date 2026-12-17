@@ -63,6 +63,7 @@ test('choix du panneau : scénarios ordinaires qui créent l\'objet, jamais tenu
 
 test('phrases des entrées : création, transition, étape, clôture (libellés figés), comme le client web', () => {
   assert.equal(phraseDeLEntree({ kind: 'created' }), 'Création');
+  assert.equal(phraseDeLEntree({ kind: 'created', source: 'import', import: 'fournitures:demandes', importLabel: 'Demandes de l\'ancien registre', to: 'SOUMISE', toLabel: 'Soumise' }), 'Créée par reprise « Demandes de l\'ancien registre » : état Soumise');
   assert.equal(phraseDeLEntree({ kind: 'transition', transition: 't', transitionLabel: 'Soumettre', from: 'A', fromLabel: 'Brouillon', to: 'B', toLabel: 'Soumise' }), '« Soumettre » : Brouillon → Soumise');
   assert.equal(phraseDeLEntree({ kind: 'step', step: 'chef', stepLabel: 'Visa du chef', circuitLabel: 'Visas', outcome: 'skipped' }), 'Étape « Visa du chef » (Visas) passée (non requise)');
   assert.equal(phraseDeLEntree({ kind: 'step', rank: 2, outcome: 'rejected' }), 'Étape « n° 2 » rejetée');

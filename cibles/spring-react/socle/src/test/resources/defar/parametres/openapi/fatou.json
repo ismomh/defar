@@ -2858,6 +2858,9 @@
           "canDecide": {
             "type": "boolean"
           },
+          "declaredAuthor": {
+            "$ref": "#/components/schemas/Utilisateur"
+          },
           "steps": {
             "type": "array",
             "items": {
