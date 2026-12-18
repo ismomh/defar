@@ -186,6 +186,19 @@ describe('reprise de données (moteur de référence)', () => {
     assert.deepEqual(codes(sans.controler(fichier(L1)).corps), ['2:notInPast']);
   });
 
+  // Règle confirmée le 18 décembre 2026 (section 0.9) : l'exemption ne vaut que pour l'écriture par la reprise. Une
+  // modification ordinaire de l'enregistrement repris rejuge les contrôles des membres qu'elle change.
+  test('exemption limitée à la reprise : une modification ultérieure de la date rejuge notInPast, pas celle d\'un autre membre', () => {
+    const env = demarrer();
+    reprendre(env, fichier(L1));
+    const avant = env.parAncien('R-001');
+    assert.equal(avant.dateBesoin, '2026-03-15');
+    const objet = env.moteur.valider(D, avant, { ...avant, objet: 'Chaises pliantes (lot de 10)' });
+    assert.deepEqual(objet.map((e) => e.code), []);
+    const date = env.moteur.valider(D, avant, { ...avant, dateBesoin: '2026-03-16' });
+    assert.deepEqual(date.map((e) => [e.path, e.code]), [['dateBesoin', 'notInPast']]);
+  });
+
   test('cloisonnement : structure vide refusée, sauf unscoped: allow (avertissement)', () => {
     const donnees = [{ entity: 'rh-socle:Agent', rows: [{ matricule: 'X999', nomComplet: 'Agent sans structure', email: 'x999@exemple.org' }] }];
     const ligne = 'R-040;;Stylos;;20/06/2026;X999;BUREAU;;Non;Validée;';
