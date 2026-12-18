@@ -1,0 +1,310 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Tooltip, theme as antTheme } from 'antd';
+import frFR from 'antd/locale/fr_FR';
+import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined } from '@ant-design/icons';
+import 'dayjs/locale/fr';
+import dayjs from 'dayjs';
+import { ACCENTS, themeAntd, variablesCss, type Densite } from './jetons';
+import { DEMANDE, FOURNISSEUR, type Entite } from './modele';
+import { DEMANDES, FOURNISSEURS, PERSONAS, aTraiterPar, actionsPermises, CIRCUIT, AUJOURDHUI } from './donnees';
+import { DataGrid, appliquer, etatInitial, TAILLE_PAGE, type EtatListe } from './composants/DataGrid';
+import { RecordDetail } from './composants/RecordDetail';
+import { Nouveau, Personne, Touche } from './composants/petits';
+import { Direction } from './Direction';
+import * as f from './format';
+
+dayjs.locale('fr');
+
+type Ecran = 'demandes' | 'fournisseurs' | 'direction';
+
+export default function App() {
+  const [themeChoisi, setThemeChoisi] = useState<'clair' | 'sombre' | 'systeme'>('clair');
+  const [densite, setDensite] = useState<Densite>('compacte');
+  const [accentCle, setAccentCle] = useState('bleu');
+  const [personaCle, setPersonaCle] = useState('moussa');
+  const systemeSombre = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = themeChoisi === 'systeme' ? (systemeSombre ? 'sombre' : 'clair') : themeChoisi;
+  const accent = ACCENTS[accentCle];
+  const cfg = useMemo(() => themeAntd(theme, accent, densite, { dark: antTheme.darkAlgorithm, compact: antTheme.compactAlgorithm, defaut: antTheme.defaultAlgorithm }), [theme, accent, densite]);
+
+  // Paramètres d'adresse pour les captures (?theme=sombre&densite=confortable&persona=fatou&ecran=…&peek=D1&mode=page)
+  const params = new URLSearchParams(location.search);
+  useEffect(() => {
+    if (params.get('theme')) setThemeChoisi(params.get('theme') as any);
+    if (params.get('densite')) setDensite(params.get('densite') as any);
+    if (params.get('accent')) setAccentCle(params.get('accent')!);
+    if (params.get('persona')) setPersonaCle(params.get('persona')!);
+  }, []);
+
+  useLayoutEffect(() => {
+    const v = variablesCss(theme, accent, densite);
+    for (const [k, val] of Object.entries(v)) document.documentElement.style.setProperty(k, val);
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.densite = densite;
+  }, [theme, accent, densite]);
+
+  return (
+    <ConfigProvider theme={cfg as any} locale={frFR}>
+      <AntApp>
+        <Prototype {...{ themeChoisi, setThemeChoisi, densite, setDensite, accentCle, setAccentCle, personaCle, setPersonaCle, theme, params }} />
+      </AntApp>
+    </ConfigProvider>
+  );
+}
+
+function Prototype(p: any) {
+  const { modal, message } = AntApp.useApp();
+  const moi = PERSONAS.find((x) => x.cle === p.personaCle)!;
+  const [ecran, setEcran] = useState<Ecran>((p.params.get('ecran') as Ecran) || 'demandes');
+  const [menuReplie, setMenuReplie] = useState(false);
+  const [demandes, setDemandes] = useState(() => DEMANDES.map((d) => ({ ...d })));
+  const [fournisseurs] = useState(() => FOURNISSEURS.map((d) => ({ ...d })));
+  const entite: Entite = ecran === 'fournisseurs' ? FOURNISSEUR : DEMANDE;
+  const lignesBrutes = ecran === 'fournisseurs' ? fournisseurs : demandes;
+  const lignes = useMemo(() => lignesBrutes.filter((d: any) => moi.cle !== 'fatou' || ecran !== 'demandes' || d.demandeur === moi.nom).map((d: any) => ({ ...d, _aTraiterPar: ecran === 'demandes' ? aTraiterPar(d) : undefined })), [lignesBrutes, moi, ecran]);
+
+  const vueDefaut = (e: Entite) => (e === DEMANDE ? (moi.cle === 'fatou' ? 'miennes' : moi.cle === 'moussa' ? 'atraiter' : 'toutes') : e.vues[0].cle);
+  const [etats, setEtats] = useState<Record<string, EtatListe>>({});
+  const cleEtat = `${ecran}:${moi.cle}`;
+  const etat = etats[cleEtat] ?? (p.params.get('filtres') === 'demo' && ecran === 'demandes'
+    ? { ...etatInitial(entite, 'toutes'), filtres: [
+        { id: 1, cle: 'etat', op: 'est', valeur: ['attente', 'validee'] },
+        { id: 2, cle: 'montant', op: 'ge', valeur: 500000 },
+        { id: 3, cle: 'site', op: 'est', valeur: ['Dakar'] },
+        { id: 4, cle: 'dateBesoin', op: 'lt', valeur: new Date(2027, 0, 31) },
+      ] }
+    : etatInitial(entite, vueDefaut(entite)));
+  const majEtat = (e: Partial<EtatListe>) => { setEtats((x) => ({ ...x, [cleEtat]: { ...etat, ...e } })); simulerActualisation(); };
+
+  const [peekId, setPeekId] = useState<string | undefined>(p.params.get('peek') || undefined);
+  const [mode, setMode] = useState<'liste' | 'page'>((p.params.get('mode') as any) || 'liste');
+  const [largeurPeek, setLargeurPeek] = useState(() => Number(localStorage.getItem('df-largeur-peek')) || 560);
+  const [saisie, setSaisie] = useState<Record<string, any> | null>(null);
+  const [enCours, setEnCours] = useState<string | undefined>();
+  const [chargement, setChargement] = useState(true);
+  const [actualisation, setActualisation] = useState(false);
+  const defilement = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const positionListe = useRef(0);
+
+  useEffect(() => { const t = setTimeout(() => setChargement(false), p.params.get('chargement') ? 1e9 : 700); return () => clearTimeout(t); }, [ecran]);
+  const tAct = useRef<any>();
+  function simulerActualisation() { setActualisation(true); clearTimeout(tAct.current); tAct.current = setTimeout(() => setActualisation(false), 450); }
+
+  const ordre = useMemo(() => appliquer(entite, lignes, etat, moi).map((r: any) => r.id), [entite, lignes, etat, moi]);
+  const enregistrement = lignes.find((r: any) => r.id === peekId);
+
+  // Garde de saisie : changer de dossier ou fermer demande confirmation si une saisie n'est pas enregistrée.
+  const garder = (suite: () => void) => {
+    if (!saisie) return suite();
+    modal.confirm({
+      title: 'Abandonner vos modifications ?',
+      content: 'Votre saisie sur cette fiche n’est pas enregistrée.',
+      okText: 'Abandonner', okButtonProps: { danger: true }, cancelText: 'Continuer la saisie',
+      onOk: () => { setSaisie(null); suite(); },
+    });
+  };
+  const ouvrir = (id: string) => { if (id === peekId) return; garder(() => setPeekId(id)); };
+  const fermer = () => garder(() => setPeekId(undefined));
+  const voisin = (pas: number) => {
+    const i = ordre.indexOf(peekId!);
+    const j = i + pas;
+    if (j < 0 || j >= ordre.length) return;
+    garder(() => {
+      setPeekId(ordre[j]);
+      const pageCible = Math.floor(j / TAILLE_PAGE) + 1;
+      if (pageCible !== etat.page) majEtat({ page: pageCible });
+      requestAnimationFrame(() => document.querySelector(`tr[data-row-key="${ordre[j]}"]`)?.scrollIntoView({ block: 'nearest' }));
+    });
+  };
+  const pleinePage = (id: string) => garder(() => { positionListe.current = defilement.current?.scrollTop ?? 0; setPeekId(id); setMode('page'); defilement.current?.scrollTo({ top: 0 }); });
+  const retourListe = () => garder(() => { setMode('liste'); requestAnimationFrame(() => { defilement.current?.scrollTo({ top: positionListe.current }); (document.querySelector(`tr[data-row-key="${peekId}"]`) as HTMLElement)?.focus({ preventScroll: true }); }); });
+
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => {
+      const cible = e.target as HTMLElement;
+      if (cible.closest('input, textarea, [contenteditable], .ant-select, .ant-picker, .ant-modal')) return;
+      if (document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
+      if (mode === 'liste' && peekId) {
+        if (e.key === 'Escape') { e.preventDefault(); fermer(); }
+        else if (e.key === 'j' || (e.key === 'ArrowDown' && cible.closest('.df-peek'))) { e.preventDefault(); voisin(1); }
+        else if (e.key === 'k' || (e.key === 'ArrowUp' && cible.closest('.df-peek'))) { e.preventDefault(); voisin(-1); }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); message.info('Palette de commandes : cible future (lot L5-3).'); }
+    };
+    addEventListener('keydown', touche);
+    return () => removeEventListener('keydown', touche);
+  });
+
+  // Actions : la réussite n'est montrée qu'après la réponse du serveur (simulée ici à 700 ms).
+  const serveur = (cle: string, faire: () => void, texte: string) => {
+    setEnCours(cle);
+    setTimeout(() => { faire(); setEnCours(undefined); message.success(texte); }, 700);
+  };
+  const majDemande = (id: string, m: (d: any) => any) => setDemandes((ds) => ds.map((d) => (d.id === id ? m({ ...d, _historique: [...d._historique] }) : d)));
+  const agir = (id: string, action: string) => {
+    const d = demandes.find((x) => x.id === id)!;
+    const a = actionsPermises(d, moi).find((x) => x.cle === action);
+    if (!a || a.refusee) return;
+    const ref = d.reference;
+    const acte = (x: any, o: any) => { x._historique.push({ quand: new Date(AUJOURDHUI.getTime() + 60000 * (x._historique.length + 3)), qui: moi.nom, ...o }); x._version++; return x; };
+    if (action === 'approuver') {
+      modal.confirm({
+        title: `Approuver ${ref} ?`, icon: null,
+        content: <div><p style={{ margin: '0 0 8px' }}>Étape « {CIRCUIT[d.etape].etape} ». Votre décision sera tracée à votre nom.</p><Input.TextArea placeholder="Commentaire (facultatif)" autoSize={{ minRows: 2 }} /></div>,
+        okText: 'Approuver', cancelText: 'Annuler',
+        onOk: () => serveur('approuver', () => majDemande(id, (x) => {
+          acte(x, { action: `Approuver · ${CIRCUIT[x.etape].etape}` });
+          if (x.etape < 2) x.etape++; else { x.etat = 'validee'; acte(x, { qui: 'Système', action: 'Valider', de: 'En attente', vers: 'Validée' }); }
+          return x;
+        }), `${ref} approuvée. Étape suivante : ${d.etape < 2 ? CIRCUIT[d.etape + 1].etape : 'validée'}.`),
+      });
+    } else if (action === 'refuser') {
+      let motif = '';
+      const m = modal.confirm({
+        title: `Refuser ${ref} ?`, icon: null,
+        content: <MotifRefus onChange={(v) => { motif = v; m.update({ okButtonProps: { danger: true, disabled: !v.trim() } }); }} />,
+        okText: 'Refuser', okButtonProps: { danger: true, disabled: true }, cancelText: 'Annuler',
+        onOk: () => serveur('refuser', () => majDemande(id, (x) => acte(Object.assign(x, { etat: 'refusee', motif }), { action: `Refuser · ${CIRCUIT[x.etape].etape}`, de: 'En attente', vers: 'Refusée', motif })), `${ref} refusée.`),
+      });
+    } else if (action === 'supprimer') {
+      modal.confirm({ title: `Supprimer ${ref} ?`, content: 'Le brouillon sera supprimé définitivement.', okText: 'Supprimer', okButtonProps: { danger: true }, cancelText: 'Annuler',
+        onOk: () => serveur('supprimer', () => { setDemandes((ds) => ds.filter((x) => x.id !== id)); setPeekId(undefined); }, `${ref} supprimée.`) });
+    } else {
+      const libelles: Record<string, [string, string, string]> = { soumettre: ['Soumettre', 'Brouillon', 'En attente'], commander: ['Commander', 'Validée', 'Commandée'], receptionner: ['Réceptionner', 'Commandée', 'Réceptionnée'], retirer: ['Retirer', 'En attente', 'Brouillon'] };
+      const [lib, de, vers] = libelles[action];
+      serveur(action, () => majDemande(id, (x) => acte(Object.assign(x, { etat: a.vers, etape: a.vers === 'attente' ? 0 : x.etape }), { action: lib, de, vers })), `${ref} : ${de} → ${vers}.`);
+    }
+  };
+  const enregistrer = () => serveur('enregistrer', () => { majDemande(peekId!, (x) => Object.assign(x, { objet: saisie!.objet, justification: saisie!.justification, dateBesoin: saisie!.dateBesoin })); setSaisie(null); }, 'Modifications enregistrées.');
+
+  const taches = demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).length;
+  const position = peekId ? ordre.indexOf(peekId) : -1;
+
+  const fiche = enregistrement && (
+    <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} conteneur={mode === 'page' ? 'page' : 'peek'} />
+  );
+
+  const menuItems = [
+    { type: 'group' as const, label: menuReplie ? null : 'Achats', children: [
+      { key: 'demandes', icon: <FileTextOutlined />, label: 'Demandes d’achat' },
+      { key: 'commandes', icon: <ShoppingCartOutlined />, label: 'Commandes' },
+      { key: 'receptions', icon: <InboxOutlined />, label: 'Réceptions' },
+    ] },
+    { type: 'group' as const, label: menuReplie ? null : 'Référentiels', children: [
+      { key: 'fournisseurs', icon: <ShopOutlined />, label: 'Fournisseurs' },
+      { key: 'categories', icon: <TagsOutlined />, label: 'Catégories' },
+    ] },
+    { type: 'group' as const, label: menuReplie ? null : 'Pilotage', children: [{ key: 'pilotage', icon: <BarChartOutlined />, label: 'Tableau de bord' }] },
+    { type: 'group' as const, label: menuReplie ? null : 'Maquette', children: [{ key: 'direction', icon: <BgColorsOutlined />, label: 'Direction visuelle' }] },
+  ];
+
+  const menuPersonne = {
+    items: [
+      { key: 'id', label: <div className="df-menu-personne"><b>{moi.nom}</b><span className="df-discret">{moi.role}</span></div>, disabled: true },
+      { type: 'divider' as const },
+      { key: 'theme', label: <div className="df-pop-ligne" onClick={(e) => e.stopPropagation()}><span>Thème</span><Segmented size="small" value={p.themeChoisi} onChange={p.setThemeChoisi} options={[{ value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }, { value: 'systeme', label: 'Système' }]} /></div> },
+      { key: 'densite', label: <div className="df-pop-ligne" onClick={(e) => e.stopPropagation()}><span>Densité</span><Segmented size="small" value={p.densite} onChange={p.setDensite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} /></div> },
+      { type: 'divider' as const },
+      { key: 'sortir', icon: <LogoutOutlined />, label: 'Se déconnecter' },
+    ],
+  };
+
+  return (
+    <div className="df-racine">
+      <div className="df-barre-maquette" role="region" aria-label="Réglages de la maquette">
+        <span className="df-barre-maquette-titre">Maquette UX-RT</span>
+        <label>Persona <Select size="small" variant="borderless" value={p.personaCle} onChange={(v) => { garder(() => { p.setPersonaCle(v); setPeekId(undefined); setMode('liste'); }); }} options={PERSONAS.map((x) => ({ value: x.cle, label: `${x.nom} · ${x.role}` }))} popupMatchSelectWidth={false} /></label>
+        <label>Thème <Segmented size="small" value={p.themeChoisi} onChange={p.setThemeChoisi} options={[{ value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }, { value: 'systeme', label: 'Système' }]} /></label>
+        <label>Densité <Segmented size="small" value={p.densite} onChange={p.setDensite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} /></label>
+        <label>Projet <Segmented size="small" value={p.accentCle} onChange={p.setAccentCle} options={[{ value: 'bleu', label: 'Bleu #1F4E79' }, { value: 'vert', label: 'Vert #1E6B3A' }]} /></label>
+      </div>
+      <Layout className="df-app">
+        <Layout.Sider className="df-menu" width={232} collapsedWidth={56} collapsed={menuReplie} trigger={null} theme={p.theme === 'sombre' ? 'dark' : 'light'}>
+          <div className="df-marque">
+            <span className="df-logo" aria-hidden>{p.accentCle === 'bleu' ? 'A' : 'A'}</span>
+            {!menuReplie && <span className="df-marque-nom">Achats</span>}
+          </div>
+          <Menu mode="inline" selectedKeys={[ecran]} items={menuItems} inlineCollapsed={menuReplie}
+            onClick={({ key }) => { if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
+          <Button type="text" className="df-replier" icon={menuReplie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setMenuReplie(!menuReplie)} aria-label={menuReplie ? 'Déplier le menu' : 'Replier le menu'}>{!menuReplie && 'Replier'}</Button>
+        </Layout.Sider>
+        <Layout>
+          <Layout.Header className="df-entete">
+            <Breadcrumb items={ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : [
+              { title: ecran === 'fournisseurs' ? 'Référentiels' : 'Achats' },
+              mode === 'page' && enregistrement ? { title: <a onClick={retourListe}>{entite.pluriel}</a> } : { title: entite.pluriel },
+              ...(mode === 'page' && enregistrement ? [{ title: enregistrement[entite.reference!] }] : []),
+            ]} />
+            <span className="df-espace" />
+            <button className="df-recherche-globale" onClick={() => message.info('Palette de commandes : cible future (lot L5-3).')}>
+              <SearchOutlined /> <span>Rechercher ou aller à…</span> <Touche>Ctrl</Touche><Touche>K</Touche> <Nouveau />
+            </button>
+            <Tooltip title="Mes tâches"><Badge count={taches} size="small" offset={[-4, 4]}><Button type="text" icon={<CheckSquareOutlined />} aria-label={`Mes tâches : ${taches}`}>{taches > 0 ? 'Mes tâches' : ''}</Button></Badge></Tooltip>
+            <Tooltip title="Notifications"><Badge dot><Button type="text" icon={<BellOutlined />} aria-label="Notifications, 1 nouvelle" /></Badge></Tooltip>
+            <Dropdown menu={menuPersonne} trigger={['click']} placement="bottomRight"><button className="df-bouton-personne" aria-label={`Menu de ${moi.nom}`}><Personne nom={moi.nom} taille={24} /></button></Dropdown>
+          </Layout.Header>
+          <div className="df-zone" ref={zone}>
+            <div className="df-defilement" ref={defilement}>
+              {ecran === 'direction' ? <Direction /> : mode === 'page' && enregistrement ? (
+                <div className="df-page-fiche">
+                  <div className="df-retour">
+                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={retourListe}>{entite.pluriel}</Button>
+                    <span className="df-espace" />
+                    <span className="df-discret">{position >= 0 ? `${f.nombre(position + 1)} sur ${f.pluriel(ordre.length, entite.unite)}` : 'Hors de la vue en cours'}</span>
+                    <Button type="text" icon={<UpOutlined />} disabled={position <= 0} onClick={() => voisin(-1)} aria-label="Précédente" />
+                    <Button type="text" icon={<DownOutlined />} disabled={position < 0 || position >= ordre.length - 1} onClick={() => voisin(1)} aria-label="Suivante" />
+                  </div>
+                  {fiche}
+                </div>
+              ) : (
+                <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
+                  agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
+                  conteneur={() => defilement.current!} avance={() => message.info('Filtres avancés ET / OU : présentés à l’étape suivante de la maquette.')} />
+              )}
+            </div>
+            <Drawer
+              className="df-peek"
+              open={mode === 'liste' && !!enregistrement && ecran !== 'direction'}
+              mask={false}
+              getContainer={() => zone.current!}
+              rootStyle={{ position: 'absolute' }}
+              placement="right"
+              size={largeurPeek}
+              resizable={{ onResize: (s) => setLargeurPeek(s), onResizeEnd: () => localStorage.setItem('df-largeur-peek', String(largeurPeek)) }}
+              closable={false}
+              focusable={{ trap: false }}
+              keyboard={false}
+              styles={{ header: { padding: '8px 12px' }, body: { padding: 0 } }}
+              title={enregistrement && (
+                <div className="df-peek-barre">
+                  <Tooltip title={<>Précédente <Touche>K</Touche></>}><Button size="small" type="text" icon={<UpOutlined />} disabled={position <= 0} onClick={() => voisin(-1)} aria-label="Précédente" /></Tooltip>
+                  <Tooltip title={<>Suivante <Touche>J</Touche></>}><Button size="small" type="text" icon={<DownOutlined />} disabled={position < 0 || position >= ordre.length - 1} onClick={() => voisin(1)} aria-label="Suivante" /></Tooltip>
+                  <span className="df-discret df-peek-position">{position >= 0 ? `${f.nombre(position + 1)} sur ${f.nombre(ordre.length)}` : 'Hors de la vue en cours'}</span>
+                  <span className="df-espace" />
+                  <Tooltip title="Ouvrir en Split View (étape suivante de la maquette)"><Button size="small" type="text" icon={<ColumnWidthOutlined />} aria-label="Ouvrir en Split View" onClick={() => message.info('Split View : présenté à l’étape suivante de la maquette.')} /></Tooltip>
+                  <Tooltip title="Ouvrir en pleine page"><Button size="small" type="text" icon={<ExpandOutlined />} aria-label="Ouvrir en pleine page" onClick={() => pleinePage(enregistrement.id)} /></Tooltip>
+                  <Tooltip title={<>Fermer <Touche>Échap</Touche></>}><Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fermer le panneau" onClick={fermer} /></Tooltip>
+                </div>
+              )}
+            >
+              {fiche}
+            </Drawer>
+          </div>
+        </Layout>
+      </Layout>
+    </div>
+  );
+}
+
+function MotifRefus({ onChange }: { onChange: (v: string) => void }) {
+  const [v, setV] = useState('');
+  const [touche, setTouche] = useState(false);
+  return (
+    <div>
+      <p style={{ margin: '0 0 8px' }}>Le motif est obligatoire : il sera transmis au demandeur et tracé dans l’historique.</p>
+      <Input.TextArea autoFocus status={touche && !v.trim() ? 'error' : undefined} placeholder="Motif du refus" autoSize={{ minRows: 3 }} value={v} onBlur={() => setTouche(true)} onChange={(e) => { setV(e.target.value); onChange(e.target.value); }} aria-required />
+      {touche && !v.trim() && <div className="df-erreur-champ">Indiquez le motif du refus.</div>}
+    </div>
+  );
+}
