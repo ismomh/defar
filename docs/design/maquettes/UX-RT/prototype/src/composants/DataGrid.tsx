@@ -66,6 +66,7 @@ interface Props {
   actualisation: boolean;
   conteneur: () => HTMLElement;
   avance: () => void;
+  creer?: () => void;
 }
 
 export function DataGrid(p: Props) {
@@ -82,7 +83,7 @@ export function DataGrid(p: Props) {
   useEffect(() => { const t = setTimeout(() => recherche !== etat.recherche && majEtat({ recherche, page: 1 }), 250); return () => clearTimeout(t); }, [recherche]);
 
   const attr = (cle: string) => entite.attributs.find((a) => a.cle === cle)!;
-  const peutCreer = moi.cle !== 'moussa';
+  const peutCreer = moi.cle !== 'moussa' && !!entite.creer;
 
   const itemsMenuLigne = (r: any) => {
     const actions = entite.etats ? actionsPermises(r, moi) : [];
@@ -161,7 +162,7 @@ export function DataGrid(p: Props) {
         ] }}>
           <Button icon={<MoreOutlined />} aria-label="Autres actions" />
         </Dropdown>
-        {peutCreer && <Button type="primary" icon={<PlusOutlined />}>{entite.creer}</Button>}
+        {peutCreer && <Button type="primary" icon={<PlusOutlined />} onClick={p.creer}>{entite.creer}</Button>}
       </div>
     </div>
   );
@@ -235,7 +236,7 @@ export function DataGrid(p: Props) {
       <InboxOutlined className="df-etat-vide-icone" aria-hidden />
       <div className="df-etat-vide-titre">{entite.feminin ? 'Aucune' : 'Aucun'} {entite.unite[0]} dans cette vue</div>
       <div className="df-discret">{peutCreer ? `Créez ${entite.feminin ? 'la première' : 'le premier'} : ${entite.feminin ? 'elle apparaîtra' : 'il apparaîtra'} ici.` : 'Rien ne vous attend pour l’instant.'}</div>
-      {peutCreer && <Button type="primary" icon={<PlusOutlined />} style={{ marginTop: 12 }}>{entite.creer}</Button>}
+      {peutCreer && <Button type="primary" icon={<PlusOutlined />} style={{ marginTop: 12 }} onClick={p.creer}>{entite.creer}</Button>}
     </div>
   ) : (
     <div className="df-etat-vide">

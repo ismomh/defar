@@ -13,6 +13,7 @@ import { Nouveau, Personne, Touche } from './composants/petits';
 import { Direction } from './Direction';
 import { ChoisirADroite, ListeCompacte, MesTaches, SelecteurConteneur, type Conteneur } from './composants/Conteneurs';
 import * as f from './format';
+import { FormulaireCourt, FormulaireLong, commencer, saisieVide, sale, total, modifie, type Conflit, type Erreurs } from './composants/Formulaires';
 
 dayjs.locale('fr');
 
@@ -85,6 +86,10 @@ function Prototype(p: any) {
   const conflitMontre = useRef(false);
   const [largeurPeek, setLargeurPeek] = useState(() => { try { return Number(localStorage.getItem('df-largeur-peek')) || 560; } catch { return 560; } });
   const [saisie, setSaisie] = useState<Record<string, any> | null>(null);
+  const [creation, setCreation] = useState<null | 'centre' | 'page'>(null);
+  const [conflit, setConflit] = useState<Conflit | undefined>();
+  const [erreursServeur, setErreursServeur] = useState<Erreurs>({});
+  const conflitD3 = useRef(false);
   const [enCours, setEnCours] = useState<string | undefined>();
   const [chargement, setChargement] = useState(true);
   const [actualisation, setActualisation] = useState(false);
@@ -100,13 +105,15 @@ function Prototype(p: any) {
   const enregistrement = lignes.find((r: any) => r.id === peekId);
 
   // Garde de saisie : changer de dossier ou fermer demande confirmation si une saisie n'est pas enregistrée.
+  const oublier = () => { setSaisie(null); setCreation(null); setConflit(undefined); setErreursServeur({}); };
   const garder = (suite: () => void) => {
-    if (!saisie) return suite();
+    if (!sale(saisie)) { if (saisie) oublier(); return suite(); }
     modal.confirm({
       title: 'Abandonner vos modifications ?',
-      content: 'Votre saisie sur cette fiche n’est pas enregistrée.',
+      content: saisie!._nouveau ? 'Votre nouvelle demande n’a pas encore été enregistrée : elle sera perdue.' : 'Votre saisie sur cette fiche n’est pas enregistrée.',
+      centered: true,
       okText: 'Abandonner', okButtonProps: { danger: true }, cancelText: 'Continuer la saisie',
-      onOk: () => { setSaisie(null); suite(); },
+      onOk: () => { oublier(); suite(); },
     });
   };
   const ouvrir = (id: string) => { if (id === peekId) return; garder(() => setPeekId(id)); };
@@ -220,14 +227,70 @@ function Prototype(p: any) {
       serveur(action, () => majDemande(id, (x) => acte(Object.assign(x, { etat: a.vers, etape: a.vers === 'attente' ? 0 : x.etape }), { action: lib, de, vers })), `${ref} : ${de} → ${vers}.`);
     }
   };
-  const enregistrer = () => serveur('enregistrer', () => { majDemande(peekId!, (x) => Object.assign(x, { objet: saisie!.objet, justification: saisie!.justification, dateBesoin: saisie!.dateBesoin })); setSaisie(null); }, 'Modifications enregistrées.');
+  // Enregistrer une modification. La première sur DEM-003 rencontre une version plus récente (409) : rien n'est perdu.
+  const champsEnregistres = (x: any, v: any) => Object.assign(x, { objet: v.objet, categorie: v.categorie, site: v.site, dateBesoin: v.dateBesoin, urgente: v.urgente, fournisseur: v.fournisseur, justification: v.justification,
+    lignes: v.lignes.map(({ _cle, ...l }: any) => l), pieces: v.pieces.filter((p: any) => p.etat === 'fait').map((p: any) => ({ nom: p.nom, taille: p.taille })), montant: total(v) });
+  const enregistrer = () => {
+    if (peekId === 'D3' && !conflitD3.current) {
+      conflitD3.current = true;
+      setEnCours('enregistrer');
+      setTimeout(() => {
+        setEnCours(undefined);
+        // Version enregistrée entre-temps (depuis le téléphone de la demandeuse) : date du besoin et justification.
+        const leur = { dateBesoin: new Date(2027, 0, 15), justification: 'Renouvellement annuel des licences de bureautique et de comptabilité ; échéance du contrat au 31/01/2027.' };
+        majDemande('D3', (x) => { Object.assign(x, leur); x._historique.push({ quand: new Date(2026, 11, 18, 9, 41), qui: 'Fatou Sow', action: 'Modifier · depuis l’application mobile' }); x._version++; return x; });
+        const repris: string[] = [];
+        setSaisie((sx: any) => {
+          const n = { ...sx, _initial: { ...sx._initial } };
+          for (const [c, v] of Object.entries(leur)) if (!modifie(sx, c)) { n[c] = v; n._initial[c] = v; repris.push(c); } else n._initial[c] = v;
+          return n;
+        });
+        setConflit({ qui: 'Vous l’avez enregistrée depuis l’application mobile', quand: new Date(2026, 11, 18, 9, 41), valeurs: leur, repris });
+      }, 700);
+      return;
+    }
+    serveur('enregistrer', () => { majDemande(peekId!, (x) => { champsEnregistres(x, saisie); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier' }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
+  };
+  const resoudre = (choix: Record<string, 'moi' | 'eux'>) => {
+    const v = { ...saisie! };
+    for (const [c, qui] of Object.entries(choix)) if (qui === 'eux') v[c] = conflit!.valeurs[c];
+    setConflit(undefined);
+    serveur('enregistrer', () => { majDemande(peekId!, (x) => { champsEnregistres(x, v); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier' }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
+  };
+  const abandonner = () => { oublier(); message.info('Votre saisie est abandonnée ; la fiche affiche la version enregistrée.'); };
+
+  // Création. Le brouillon n'existe qu'après la réponse du serveur ; la soumission peut être refusée par une règle du modèle.
+  const nouvelle = () => garder(() => { setEcran('demandes'); setPeekId(undefined); setMode('liste'); setSaisie(commencer(saisieVide(moi), true)); setCreation('centre'); });
+  const creer = (soumettre: boolean) => {
+    const v = saisie!;
+    setEnCours(soumettre ? 'soumettre' : creation === 'centre' ? 'enregistrer' : 'brouillon');
+    setTimeout(() => {
+      setEnCours(undefined);
+      if (soumettre && v.categorie === 'Mobilier' && total(v) > 2000000) {
+        setErreursServeur({ lignes: `Le total (${f.montant(total(v))}) dépasse le plafond de ${f.montant(2000000)} fixé pour le mobilier. Réduisez les lignes ou scindez la demande.` });
+        return;
+      }
+      const n = Math.max(...demandes.map((d) => Number(d.id.slice(1)))) + 1;
+      const t0 = new Date(AUJOURDHUI.getTime() + 2 * 60000);
+      const d: any = { id: 'D' + n, reference: 'DEM-' + String(n).padStart(3, '0'), etat: soumettre ? 'attente' : 'brouillon', etape: soumettre ? 0 : undefined, demandeur: moi.nom, dateDemande: AUJOURDHUI, _version: 1,
+        _historique: [{ quand: t0, qui: moi.nom, action: 'Créer', vers: 'Brouillon' }, ...(soumettre ? [{ quand: t0, qui: moi.nom, action: 'Soumettre', de: 'Brouillon', vers: 'En attente' }] : [])] };
+      champsEnregistres(d, { lignes: [], pieces: [], ...v });
+      setDemandes((ds) => [d, ...ds]);
+      const depuis = creation;
+      oublier();
+      setPeekId(d.id);
+      setMode(depuis === 'page' ? 'page' : 'liste');
+      if (depuis === 'page') { origine.current = 'liste'; requestAnimationFrame(() => defilement.current?.scrollTo({ top: 0 })); }
+      message.success(soumettre ? `${d.reference} soumise : elle attend la décision du chef de service.` : `${d.reference} créée en brouillon.`);
+    }, 700);
+  };
 
   const vues = (cle: string) => entite.vues.find((v) => v.cle === cle)?.libelle ?? entite.pluriel;
   const taches = demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).length;
   const position = peekId ? ordre.indexOf(peekId) : -1;
 
   const fiche = enregistrement && (
-    <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} conteneur={mode === 'page' ? 'page' : mode === 'liste' ? 'peek' : mode} />
+    <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} annuler={() => garder(() => {})} pleinePage={() => aller('page')} conflit={conflit} resoudre={resoudre} abandonner={abandonner} conteneur={mode === 'page' ? 'page' : mode === 'liste' ? 'peek' : mode} />
   );
 
   const menuItems = [
@@ -277,7 +340,7 @@ function Prototype(p: any) {
         </Layout.Sider>
         <Layout>
           <Layout.Header className="df-entete">
-            <Breadcrumb items={ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
+            <Breadcrumb items={creation === 'page' ? [{ title: 'Achats' }, { title: <a onClick={() => garder(() => {})}>{DEMANDE.pluriel}</a> }, { title: 'Nouvelle demande' }] : ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
               { title: ecran === 'fournisseurs' ? 'Référentiels' : 'Achats' },
               ...(mode === 'split' || (mode === 'page' && origine.current === 'split') ? [{ title: entite.pluriel }] : []),
               mode === 'page' && enregistrement ? { title: <a onClick={retourListe}>{origine.current === 'split' ? vues(etat.vue) : entite.pluriel}</a> } : { title: mode === 'split' ? vues(etat.vue) : entite.pluriel },
@@ -293,7 +356,30 @@ function Prototype(p: any) {
           </Layout.Header>
           <div className="df-zone" ref={zone}>
             <div className={`df-defilement${mode === 'split' && ecran === 'demandes' ? ' df-sans-defilement' : ''}`} ref={defilement}>
-              {ecran === 'direction' ? <Direction /> : ecran === 'taches' ? (
+              {creation === 'page' && saisie ? (
+                <div className="df-page-fiche">
+                  <div className="df-retour">
+                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => garder(() => {})}>{DEMANDE.pluriel}</Button>
+                  </div>
+                  <article className="df-fiche df-fiche-page">
+                    <header className="df-fiche-entete">
+                      <div className="df-fiche-surtitre"><span className="df-reference">Nouvelle demande</span><span className="df-etat df-ton-neutre">Pas encore enregistrée</span></div>
+                      <h2 className="df-fiche-titre">{saisie.objet?.trim() || 'Demande d’achat sans objet'}</h2>
+                    </header>
+                    <div className="df-fiche-colonnes">
+                      <div className="df-fiche-principale">
+                        <FormulaireLong mode="creation" s={saisie} setSaisie={setSaisie} enCours={enCours} enregistrer={creer} annuler={() => garder(() => {})} erreursServeur={erreursServeur} effacerServeur={() => Object.keys(erreursServeur).length && setErreursServeur({})} />
+                      </div>
+                      <aside className="df-fiche-suivi">
+                        <section><h3 className="df-h3">Après la soumission</h3>
+                          <ol className="df-circuit-a-venir">{CIRCUIT.map((c) => <li key={c.etape}><b>{c.etape}</b><Personne nom={c.qui} taille={18} discret /></li>)}</ol>
+                          <p className="df-discret">Vous serez prévenue à chaque décision. Tant qu’elle est en attente, vous pouvez retirer la demande.</p>
+                        </section>
+                      </aside>
+                    </div>
+                  </article>
+                </div>
+              ) : ecran === 'direction' ? <Direction /> : ecran === 'taches' ? (
                 <MesTaches demandes={demandes} moi={moi} entite={DEMANDE} ouvrir={(id) => { const d = demandes.find((x) => x.id === id); ouvrirSplit(aTraiterPar(d) === moi.nom ? 'atraiter' : 'miennes', id); }} traiterALaSuite={() => ouvrirSplit('atraiter', demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).sort((a, b) => b.dateDemande - a.dateDemande)[0]?.id)} />
               ) : mode === 'split' ? (
                 <Splitter className="df-split" onResize={(t) => setTailleSplit(t[0])}>
@@ -337,7 +423,7 @@ function Prototype(p: any) {
                 <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
                   autreConteneur={(id, c) => (id === peekId ? aller(c, id) : garder(() => aller(c, id)))}
                   agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
-                  conteneur={() => defilement.current!} avance={() => message.info('Filtres avancés ET / OU : présentés à l’étape suivante de la maquette.')} />
+                  creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} avance={() => message.info('Filtres avancés ET / OU : présentés à l’étape suivante de la maquette.')} />
               )}
             </div>
             <Drawer
@@ -377,6 +463,10 @@ function Prototype(p: any) {
                 </div>
               )}>
               {mode === 'centre' && fiche}
+            </Modal>
+            <Modal className="df-centre" open={creation === 'centre'} width={560} centered footer={null} closable={false} onCancel={() => garder(() => {})} destroyOnHidden
+              title={<div className="df-peek-barre"><span className="df-centre-titre">Nouvelle demande d’achat</span><span className="df-espace" /><Tooltip title={<>Fermer <Touche>Échap</Touche></>}><Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fermer" onClick={() => garder(() => {})} /></Tooltip></div>}>
+              {creation === 'centre' && saisie && <FormulaireCourt mode="creation" s={saisie} setSaisie={setSaisie} enCours={enCours} valider={() => creer(false)} annuler={() => garder(() => {})} pleinePage={() => { setCreation('page'); defilement.current?.scrollTo({ top: 0 }); }} />}
             </Modal>
           </div>
         </Layout>

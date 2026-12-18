@@ -1,12 +1,12 @@
 // RecordDetail : UNE fiche métier, quatre conteneurs (Side Peek, Split View, Center Peek, pleine page).
 // La mise en page suit la largeur du conteneur (requêtes de conteneur CSS), pas l'écran.
 import { useState } from 'react';
-import { Alert, Button, DatePicker, Dropdown, Form, Input, Steps, Tabs, Timeline, Tooltip } from 'antd';
+import { Alert, Button, Dropdown, Steps, Tabs, Timeline, Tooltip } from 'antd';
 import { MoreOutlined, PaperClipOutlined, DownloadOutlined, CheckOutlined, CloseOutlined, ClockCircleOutlined, MinusOutlined, LinkOutlined, CopyOutlined, PrinterOutlined, HistoryOutlined, EditOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import type { Entite } from '../modele';
 import { actionsPermises, CIRCUIT, type Persona } from '../donnees';
 import { Personne, StatusBadge, Valeur } from './petits';
+import { FormulaireCourt, FormulaireLong, commencer, valeursDe, type Conflit } from './Formulaires';
 import * as f from '../format';
 
 interface Props {
@@ -18,10 +18,14 @@ interface Props {
   saisie?: Record<string, any> | null;
   setSaisie: (s: Record<string, any> | null) => void;
   enregistrer: () => void;
+  annuler: () => void;                // abandonner la saisie (avec la garde)
+  pleinePage: () => void;             // poursuivre la saisie en pleine page
+  conflit?: Conflit; resoudre?: (choix: any) => void; abandonner?: () => void;
   conteneur: 'peek' | 'split' | 'centre' | 'page';
 }
 
-export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie, enregistrer, conteneur }: Props) {
+export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie, enregistrer, annuler, pleinePage, conflit, resoudre, abandonner, conteneur }: Props) {
+  const modifier = () => setSaisie(commencer(valeursDe(r)));
   const [onglet, setOnglet] = useState('details');
   const actions = entite.etats ? actionsPermises(r, moi) : [];
   const principale = actions.find((a) => a.principale);
@@ -30,7 +34,10 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
   const proprietes = entite.attributs.filter((a) => a.propriete && a.cle !== 'etat');
   const large = conteneur === 'page';
 
-  const boutonAction = (a: any, primaire: boolean) => {
+  const boutonAction = (a0: any, primaire: boolean) => {
+    // Pendant une saisie, l'action du cycle de vie attend l'enregistrement : une seule action d'accent, celle du formulaire.
+    const a = saisie ? { ...a0, refusee: a0.refusee ?? 'Enregistrez ou annulez d’abord vos modifications.' } : a0;
+    primaire = primaire && !saisie;
     const b = (
       <Button key={a.cle} type={primaire ? 'primary' : 'default'} danger={a.danger && !primaire} disabled={!!a.refusee || (!!enCours && enCours !== a.cle)} loading={enCours === a.cle} onClick={() => agir(a.cle)}
         icon={a.cle === 'approuver' ? <CheckOutlined /> : a.cle === 'refuser' ? <CloseOutlined /> : undefined}>
@@ -49,7 +56,7 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
       { key: 'dupliquer', label: 'Dupliquer', icon: <CopyOutlined /> },
       { key: 'imprimer', label: 'Imprimer', icon: <PrinterOutlined /> },
     ],
-    onClick: ({ key }: any) => (key === 'modifier' ? setSaisie({ objet: r[entite.titre], justification: r.justification, dateBesoin: r.dateBesoin }) : ['lien', 'dupliquer', 'imprimer'].includes(key) ? null : agir(key)),
+    onClick: ({ key }: any) => (key === 'modifier' ? modifier() : ['lien', 'dupliquer', 'imprimer'].includes(key) ? null : agir(key)),
   };
 
   const enTete = (
@@ -63,32 +70,17 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
       <div className="df-fiche-actions">
         {principale && boutonAction(principale, true)}
         {secondaires.filter((a) => a.cle === 'refuser').map((a) => boutonAction(a, false))}
-        {peutModifier && !saisie && <Button icon={<EditOutlined />} onClick={() => setSaisie({ objet: r[entite.titre], justification: r.justification, dateBesoin: r.dateBesoin })}>Modifier</Button>}
+        {peutModifier && !saisie && <Button icon={<EditOutlined />} onClick={modifier}>Modifier</Button>}
         <Dropdown trigger={['click']} menu={menu} placement="bottomRight"><Button icon={<MoreOutlined />} aria-label="Autres actions" /></Dropdown>
       </div>
-      {principale?.refusee && <div className="df-motif-refus" role="note"><MinusOutlined aria-hidden /> {principale.libelle} : {principale.refusee}</div>}
+      {principale?.refusee && !saisie && <div className="df-motif-refus" role="note"><MinusOutlined aria-hidden /> {principale.libelle} : {principale.refusee}</div>}
       {r.etat === 'refusee' && r.motif && <Alert type="error" showIcon style={{ marginTop: 12 }} title={<span><b>Refusée</b> · motif : {r.motif}</span>} />}
     </header>
   );
 
-  const formulaire = saisie && (
-    <Form layout="vertical" className="df-form-court" requiredMark="optional" onFinish={enregistrer}>
-      <Form.Item label="Objet" required validateStatus={!saisie.objet ? 'error' : undefined} help={!saisie.objet ? 'L’objet est obligatoire.' : undefined}>
-        <Input value={saisie.objet} onChange={(e) => setSaisie({ ...saisie, objet: e.target.value })} />
-      </Form.Item>
-      <Form.Item label="Date du besoin">
-        <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} value={saisie.dateBesoin ? dayjs(saisie.dateBesoin) : undefined} onChange={(v) => setSaisie({ ...saisie, dateBesoin: v?.toDate() })} />
-      </Form.Item>
-      <Form.Item label="Justification">
-        <Input.TextArea autoSize={{ minRows: 3 }} value={saisie.justification} onChange={(e) => setSaisie({ ...saisie, justification: e.target.value })} />
-      </Form.Item>
-      <div className="df-form-pied">
-        <span className="df-discret">Modifications non enregistrées</span>
-        <Button onClick={() => setSaisie(null)}>Annuler</Button>
-        <Button type="primary" htmlType="submit" disabled={!saisie.objet} loading={enCours === 'enregistrer'}>Enregistrer</Button>
-      </div>
-    </Form>
-  );
+  const formulaire = saisie && (large
+    ? <FormulaireLong mode="modification" s={saisie} setSaisie={setSaisie} enCours={enCours} enregistrer={() => enregistrer()} annuler={annuler} conflit={conflit} resoudre={resoudre} abandonner={abandonner} />
+    : <FormulaireCourt mode="modification" s={saisie} setSaisie={setSaisie} enCours={enCours} valider={enregistrer} annuler={annuler} pleinePage={pleinePage} conflit={conflit} resoudre={resoudre} abandonner={abandonner} />);
 
   const props = (
     <dl className="df-proprietes">
@@ -184,9 +176,10 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
         {enTete}
         <div className="df-fiche-colonnes">
           <div className="df-fiche-principale">
-            {formulaire || sections.details}
-            {lignes && <section><h3 className="df-h3">Lignes <span className="df-compte-vue">{compte.lignes}</span></h3>{lignes}</section>}
-            {pieces && <section><h3 className="df-h3">Pièces jointes <span className="df-compte-vue">{compte.pieces}</span></h3>{pieces}</section>}
+            {formulaire}
+            {!formulaire && sections.details}
+            {!formulaire && lignes && <section><h3 className="df-h3">Lignes <span className="df-compte-vue">{compte.lignes}</span></h3>{lignes}</section>}
+            {!formulaire && pieces && <section><h3 className="df-h3">Pièces jointes <span className="df-compte-vue">{compte.pieces}</span></h3>{pieces}</section>}
           </div>
           <aside className="df-fiche-suivi">
             {approbation && <section><h3 className="df-h3">Approbation</h3>{approbation}</section>}
