@@ -78,7 +78,7 @@ function Prototype(p: any) {
 
   const [peekId, setPeekId] = useState<string | undefined>(p.params.get('peek') || undefined);
   const [mode, setMode] = useState<'liste' | 'page'>((p.params.get('mode') as any) || 'liste');
-  const [largeurPeek, setLargeurPeek] = useState(() => Number(localStorage.getItem('df-largeur-peek')) || 560);
+  const [largeurPeek, setLargeurPeek] = useState(() => { try { return Number(localStorage.getItem('df-largeur-peek')) || 560; } catch { return 560; } });
   const [saisie, setSaisie] = useState<Record<string, any> | null>(null);
   const [enCours, setEnCours] = useState<string | undefined>();
   const [chargement, setChargement] = useState(true);
@@ -271,7 +271,7 @@ function Prototype(p: any) {
               rootStyle={{ position: 'absolute' }}
               placement="right"
               size={largeurPeek}
-              resizable={{ onResize: (s) => setLargeurPeek(s), onResizeEnd: () => localStorage.setItem('df-largeur-peek', String(largeurPeek)) }}
+              resizable={{ onResize: (s) => setLargeurPeek(s), onResizeEnd: () => { try { localStorage.setItem('df-largeur-peek', String(largeurPeek)); } catch {} } }}
               closable={false}
               focusable={{ trap: false }}
               keyboard={false}
