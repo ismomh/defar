@@ -641,13 +641,13 @@ Une **reprise** fait entrer une fois, dans une application neuve, des enregistre
 }
 ```
 
-- `entity` : une entité du module, ou d'une dépendance qui l'**exporte en `write`** (premier effet du niveau d'un export ; `rh-socle` 1.6.0 exporte ainsi `Agent` et `Structure`).
+- `entity` : une entité du module, ou d'une dépendance qui l'**exporte en `write`** (premier effet du niveau d'un export : consentement du module fournisseur, qui n'accorde aucun droit ; aucun `rh-socle` exporté en `write` n'est encore au catalogue d'exemples).
 - `source` : format, encodage (`utf-8` par défaut), séparateur (`,` par défaut), ligne d'en-tête (`headerRow`, 1 par défaut), déclarés et jamais devinés.
 - `match` : identité d'une ligne ; par défaut la clé métier, sinon un attribut unique ou exactement les champs d'une contrainte unique.
 - `columns` (par texte d'en-tête) et `constants` : les membres remplis, avec leur conversion (tableau ci-dessous). Un attribut calculé, un fichier, une relation inverse, un membre caché au rôle qui écrit l'entité ne se reprennent pas.
 - `onExisting` : `reject` (défaut) ou `update`, qui ne modifie que les enregistrements que cette reprise a écrits et que rien n'a touchés depuis.
 - `states` : les états admis de chaque membre d'état repris, **écrits sans transition**, sans action ni événement. Un état qui attend une approbation demande `openCircuits`, dont `author` (une relation reprise vers les utilisateurs) est écarté des approbateurs comme l'ouvreur.
-- `exempt` : exemptions nommées, chacune en réserve au bon : `notInPast` d'un membre repris, règles `validation` nommées de l'entité du module. Cela déroge, pour la reprise seule, à l'application d'office des règles `validation`.
+- `exempt` : exemptions nommées, chacune en réserve au bon : `notInPast` d'un membre repris, règles `validation` nommées de l'entité du module. Cela déroge, pour la reprise seule, à l'application d'office des règles `validation` : une modification ultérieure de l'enregistrement rejuge les contrôles des membres qu'elle change (et toujours une règle à implémenter). Aucune exemption sur l'entité d'une dépendance.
 - `unscoped: "allow"` : admet, sur une entité cloisonnée, une ligne dont la structure est vide (sinon refusée, `hors-de-toute-portee`). La structure n'est jamais prise de l'opérateur.
 - `correctClosed: { reason }` : avec `update`, corrige des enregistrements clos que cette reprise a écrits (réserve au bon).
 

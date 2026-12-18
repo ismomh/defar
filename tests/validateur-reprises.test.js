@@ -80,6 +80,24 @@ describe('validation des reprises de données', () => {
       }), { code: 'reprise-entite-en-lecture', chemin: '/imports/categories/entity' });
       assert.match(message, /lecture seule/);
     });
+    // Règle confirmée le 18 décembre 2026 (section 0.9) : l'export en write est le consentement du module fournisseur ;
+    // il ouvre la reprise, sans exemption possible ni droit pour qui que ce soit.
+    const versStructure = (p) => {
+      p.modules.get('rh-socle').module.exports.entities.Structure = 'write';
+      four(p).module.dependsOn[0].uses.push('entities.Structure');
+      reprise(p, 'categories').entity = 'rh-socle:Structure';
+      reprise(p, 'categories').columns = { Code: { member: 'code' }, Libellé: { member: 'libelle' } };
+    };
+    test('entité d\'une dépendance exportée en write : admise, le droit restant celui des rôles du fournisseur', () => {
+      const { anomalies } = verifier(versStructure);
+      assert.deepEqual(anomalies.filter((a) => a.gravite === 'erreur' && a.code.startsWith('reprise-')), [], formaterAnomalies(anomalies));
+    });
+    test('exemption sur l\'entité d\'une dépendance exportée en write : reprise-exemption', () => {
+      const { anomalies } = verifier((p) => { versStructure(p); reprise(p, 'categories').exempt = { rules: ['inconnue'] }; });
+      const erreurs = anomalies.filter((a) => a.gravite === 'erreur');
+      assert.deepEqual(erreurs.map((a) => [a.code, a.chemin]), [['reprise-exemption', '/imports/categories/exempt']], formaterAnomalies(anomalies));
+      assert.match(erreurs[0].message, /aucune règle du module fournisseur ne s'exempte/);
+    });
   });
 
   describe('identité et membres', () => {

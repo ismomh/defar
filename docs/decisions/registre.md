@@ -63,6 +63,15 @@ Avant d'ajouter un concept, un opérateur, un type ou une propriété, la concep
 | Documents, historique, référence séquentielle, 21 décisions | 14 déc. 2026 (réalisées le 15) | `docs/conception-documents.md` | **confirmées le 15 déc. 2026** (synthèse adoptée), décision 15 comprise ; précisions : numérotation sans numéro perdu mais trou après suppression et saut après reprise ; un PDF figé n'est pas une protection cryptographique |
 | Décision 8 amendée (spécimen déposé par un `field` d'un écran `form`) | 15 déc. 2026 | `docs/conception-documents.md` | **confirmée le 15 déc. 2026** comme reproduction visuelle seulement, jamais signature ni preuve de consentement ; réserve avant usage réel : frontière de confiance des parties à implémenter |
 
+### 3.3 Points de relecture tranchés sur recommandation, à la demande d'Ismaël (18 décembre 2026)
+
+Ismaël a demandé, le 18 décembre 2026, une recommandation pour chacune des deux règles de la reprise restées à relire, et son application. Les deux sont retenues ; aucun principe n'est modifié.
+
+| Décision | Statut | Source | Principes |
+|---|---|---|---|
+| Une règle `validation` s'applique d'office, sauf exemption nommée par une reprise (`notInPast` d'un membre repris, règles `validation` de l'entité du module), en réserve au bon ; **précisé** : l'exemption ne vaut que pour l'écriture par la reprise, une modification ultérieure rejuge les contrôles touchés | **confirmée le 18 déc. 2026** | `docs/conception-reprise.md`, section 0.9 | P-01, P-13, P-16, P-18 |
+| L'entité d'une dépendance ne se reprend que si son module l'exporte en `write`, sans exemption possible ; **précisé** : `write` est le consentement du fournisseur pour une écriture par un mécanisme du noyau (aujourd'hui la seule reprise), il n'accorde aucun droit ; tout autre usage demandera sa décision | **confirmée le 18 déc. 2026** ; écart corrigé : `rh-socle` 1.6.0 annoncé mais jamais livré, chemin désormais éprouvé au validateur, pas encore à l'exécution | `docs/conception-reprise.md`, section 0.9 | P-09, P-13, P-19, P-20 |
+
 ## 4. Décisions de la mission (validées le 15 décembre 2026, avec amendements)
 
 Chaque fiche : contexte, options, recommandation, conséquences, principes. Les décisions **DA-02, DA-04, DA-06 et DA-13** engagent fortement l'avenir.
