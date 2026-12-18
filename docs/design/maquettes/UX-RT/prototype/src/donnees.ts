@@ -109,7 +109,8 @@ for (let i = 0; i < 240; i++) {
   const lignes = lignesPour(categorie, f.montant);
   const etat = f.etat ?? choisir(ETATS_POIDS);
   const demandeur = f.demandeur ?? (i % 9 === 2 ? 'Fatou Sow' : i % 13 === 5 ? 'Moussa Ndiaye' : choisir(PERSONNES));
-  const dateDemande = jours(-Math.floor(i * 0.9 + alea() * 6) - (etat === 'brouillon' ? 0 : 3));
+  // Les dossiers en attente sont récents (une à trois semaines) ; les autres s'étalent sur l'année.
+  const dateDemande = etat === 'attente' && !f.objet ? jours(-2 - Math.floor(alea() * 20)) : jours(-Math.floor(i * 0.9 + alea() * 6) - (etat === 'brouillon' ? 0 : 3));
   const objetBase = OBJETS[categorie][Math.floor(alea() * OBJETS[categorie].length)][0];
   const d: any = {
     id: 'D' + (i + 1),

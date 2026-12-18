@@ -1,7 +1,7 @@
 // DataGrid générique : en-tête de page, vues, barre d'outils, pastilles de filtres, tableau, menu de ligne.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Dropdown, Input, Pagination, Popover, Segmented, Select, Skeleton, Table, Tabs, Tooltip } from 'antd';
-import { MoreOutlined, PlusOutlined, SearchOutlined, SortAscendingOutlined, SlidersOutlined, ExportOutlined, PrinterOutlined, ArrowUpOutlined, ArrowDownOutlined, ExpandOutlined, LinkOutlined, LayoutOutlined, ThunderboltFilled, HolderOutlined, ReloadOutlined, InboxOutlined } from '@ant-design/icons';
+import { MoreOutlined, PlusOutlined, SearchOutlined, SortAscendingOutlined, SlidersOutlined, ExportOutlined, PrinterOutlined, ArrowUpOutlined, ArrowDownOutlined, ExpandOutlined, LinkOutlined, LayoutOutlined, ThunderboltFilled, BorderOuterOutlined, ColumnWidthOutlined, HolderOutlined, ReloadOutlined, InboxOutlined } from '@ant-design/icons';
 import type { Entite } from '../modele';
 import { BoutonFiltrer, FilterChip, filtreParDefaut, satisfait, type Filtre } from './filtres';
 import { Nouveau, Personne, StatusBadge, Touche, Valeur } from './petits';
@@ -57,6 +57,7 @@ interface Props {
   activeId?: string;
   ouvrir: (id: string) => void;
   pleinePage: (id: string) => void;
+  autreConteneur: (id: string, c: 'centre' | 'split') => void;
   splitView?: (id: string) => void;
   agir: (id: string, action: string) => void;
   densite: string;
@@ -87,6 +88,8 @@ export function DataGrid(p: Props) {
     const actions = entite.etats ? actionsPermises(r, moi) : [];
     return [
       { key: 'ouvrir', label: 'Ouvrir dans le panneau', icon: <LayoutOutlined />, extra: 'Entrée' },
+      { key: 'centre', label: 'Ouvrir au centre', icon: <BorderOuterOutlined /> },
+      { key: 'split', label: 'Ouvrir en Split View', icon: <ColumnWidthOutlined /> },
       { key: 'page', label: 'Ouvrir en pleine page', icon: <ExpandOutlined /> },
       { key: 'lien', label: 'Copier le lien', icon: <LinkOutlined /> },
       ...(actions.length ? [{ type: 'divider' as const }] : []),
@@ -102,6 +105,7 @@ export function DataGrid(p: Props) {
     setMenuContexte(null);
     if (key === 'ouvrir') p.ouvrir(r.id);
     else if (key === 'page') p.pleinePage(r.id);
+    else if (key === 'centre' || key === 'split') p.autreConteneur(r.id, key);
     else if (key === 'lien') navigator.clipboard?.writeText(`${location.origin}/achats/${entite.cle}s/${r[entite.reference!]}`).catch(() => {});
     else if (key.startsWith('action:')) p.agir(r.id, key.slice(7));
   };

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Tooltip, theme as antTheme } from 'antd';
+import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Splitter, Tooltip, theme as antTheme } from 'antd';
 import frFR from 'antd/locale/fr_FR';
 import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined } from '@ant-design/icons';
 import 'dayjs/locale/fr';
@@ -11,11 +11,13 @@ import { DataGrid, appliquer, etatInitial, TAILLE_PAGE, type EtatListe } from '.
 import { RecordDetail } from './composants/RecordDetail';
 import { Nouveau, Personne, Touche } from './composants/petits';
 import { Direction } from './Direction';
+import { ChoisirADroite, ListeCompacte, MesTaches, SelecteurConteneur, type Conteneur } from './composants/Conteneurs';
 import * as f from './format';
 
 dayjs.locale('fr');
 
-type Ecran = 'demandes' | 'fournisseurs' | 'direction';
+type Ecran = 'demandes' | 'fournisseurs' | 'direction' | 'taches';
+type Mode = 'liste' | 'centre' | 'split' | 'page';
 
 export default function App() {
   const [themeChoisi, setThemeChoisi] = useState<'clair' | 'sombre' | 'systeme'>('clair');
@@ -73,11 +75,14 @@ function Prototype(p: any) {
         { id: 3, cle: 'site', op: 'est', valeur: ['Dakar'] },
         { id: 4, cle: 'dateBesoin', op: 'lt', valeur: new Date(2027, 0, 31) },
       ] }
-    : etatInitial(entite, vueDefaut(entite)));
+    : etatInitial(entite, (ecran === 'demandes' && p.params.get('vue')) || vueDefaut(entite)));
   const majEtat = (e: Partial<EtatListe>) => { setEtats((x) => ({ ...x, [cleEtat]: { ...etat, ...e } })); simulerActualisation(); };
 
   const [peekId, setPeekId] = useState<string | undefined>(p.params.get('peek') || undefined);
-  const [mode, setMode] = useState<'liste' | 'page'>((p.params.get('mode') as any) || 'liste');
+  const [mode, setMode] = useState<Mode>((p.params.get('mode') as any) || 'liste');
+  const origine = useRef<Mode>('liste');
+  const [tailleSplit, setTailleSplit] = useState<number | string>('38%');
+  const conflitMontre = useRef(false);
   const [largeurPeek, setLargeurPeek] = useState(() => { try { return Number(localStorage.getItem('df-largeur-peek')) || 560; } catch { return 560; } });
   const [saisie, setSaisie] = useState<Record<string, any> | null>(null);
   const [enCours, setEnCours] = useState<string | undefined>();
@@ -117,14 +122,29 @@ function Prototype(p: any) {
       requestAnimationFrame(() => document.querySelector(`tr[data-row-key="${ordre[j]}"]`)?.scrollIntoView({ block: 'nearest' }));
     });
   };
-  const pleinePage = (id: string) => garder(() => { positionListe.current = defilement.current?.scrollTop ?? 0; setPeekId(id); setMode('page'); defilement.current?.scrollTo({ top: 0 }); });
-  const retourListe = () => garder(() => { setMode('liste'); requestAnimationFrame(() => { defilement.current?.scrollTo({ top: positionListe.current }); (document.querySelector(`tr[data-row-key="${peekId}"]`) as HTMLElement)?.focus({ preventScroll: true }); }); });
+  // Passage d'un conteneur à l'autre : même dossier, même état de liste, même saisie en cours (aucune garde).
+  const aller = (c: Conteneur, id = peekId) => {
+    const cible: Mode = c === 'peek' ? 'liste' : c;
+    if (cible === 'page') { origine.current = mode === 'split' ? 'split' : 'liste'; if (mode !== 'split') positionListe.current = defilement.current?.scrollTop ?? 0; }
+    setPeekId(id);
+    setMode(cible);
+    if (cible === 'page') defilement.current?.scrollTo({ top: 0 });
+    if (cible === 'liste' && mode === 'page') requestAnimationFrame(() => defilement.current?.scrollTo({ top: positionListe.current }));
+  };
+  const pleinePage = (id: string) => (id === peekId ? aller('page', id) : garder(() => aller('page', id)));
+  const retourListe = () => { const o = origine.current; setMode(o); if (o === 'liste') requestAnimationFrame(() => { defilement.current?.scrollTo({ top: positionListe.current }); (document.querySelector(`tr[data-row-key="${peekId}"]`) as HTMLElement)?.focus({ preventScroll: true }); }); };
+  const ouvrirSplit = (vue?: string, id?: string) => garder(() => { setEcran('demandes'); if (vue) setEtats((x) => ({ ...x, [`demandes:${moi.cle}`]: { ...(x[`demandes:${moi.cle}`] ?? etatInitial(DEMANDE, vue)), vue, page: 1 } })); setPeekId(id); setMode('split'); });
 
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       const cible = e.target as HTMLElement;
       if (cible.closest('input, textarea, [contenteditable], .ant-select, .ant-picker, .ant-modal')) return;
       if (document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
+      if (mode === 'split') {
+        if (e.key === 'j') { e.preventDefault(); peekId ? voisin(1) : ordre[0] && setPeekId(ordre[0]); }
+        else if (e.key === 'k') { e.preventDefault(); voisin(-1); }
+        else if (e.key === 'Escape' && peekId) { e.preventDefault(); fermer(); }
+      }
       if (mode === 'liste' && peekId) {
         if (e.key === 'Escape') { e.preventDefault(); fermer(); }
         else if (e.key === 'j' || (e.key === 'ArrowDown' && cible.closest('.df-peek'))) { e.preventDefault(); voisin(1); }
@@ -139,7 +159,14 @@ function Prototype(p: any) {
   // Actions : la réussite n'est montrée qu'après la réponse du serveur (simulée ici à 700 ms).
   const serveur = (cle: string, faire: () => void, texte: string) => {
     setEnCours(cle);
-    setTimeout(() => { faire(); setEnCours(undefined); message.success(texte); }, 700);
+    const i = ordre.indexOf(peekId!);
+    const suivant = ordre.filter((x) => x !== peekId)[Math.max(0, i)];
+    setTimeout(() => {
+      faire(); setEnCours(undefined);
+      // En Split View, la décision prise, le dossier suivant s'ouvre.
+      if (mode === 'split' && ['approuver', 'refuser'].includes(cle)) { setPeekId(suivant); message.success(suivant ? `${texte} Dossier suivant ouvert.` : `${texte} Vous avez tout traité.`); }
+      else message.success(texte);
+    }, 700);
   };
   const majDemande = (id: string, m: (d: any) => any) => setDemandes((ds) => ds.map((d) => (d.id === id ? m({ ...d, _historique: [...d._historique] }) : d)));
   const agir = (id: string, action: string) => {
@@ -148,6 +175,23 @@ function Prototype(p: any) {
     if (!a || a.refusee) return;
     const ref = d.reference;
     const acte = (x: any, o: any) => { x._historique.push({ quand: new Date(AUJOURDHUI.getTime() + 60000 * (x._historique.length + 3)), qui: moi.nom, ...o }); x._version++; return x; };
+    if (action === 'approuver' && id === 'D4' && !conflitMontre.current) {
+      // Traitée par quelqu'un d'autre pendant la lecture : le serveur refuse (409), la fiche est rechargée, rien n'est perdu.
+      modal.confirm({
+        title: `Approuver ${ref} ?`, icon: null, okText: 'Approuver', cancelText: 'Annuler',
+        content: <p style={{ margin: 0 }}>Étape « {CIRCUIT[d.etape].etape} ». Votre décision sera tracée à votre nom.</p>,
+        onOk: () => {
+          conflitMontre.current = true;
+          setEnCours('approuver');
+          setTimeout(() => {
+            setEnCours(undefined);
+            majDemande(id, (x) => acte(Object.assign(x, { etat: 'brouillon' }), { qui: 'Oumar Fall', action: 'Retirer', de: 'En attente', vers: 'Brouillon' }));
+            modal.warning({ title: `${ref} a changé pendant que vous la lisiez`, content: 'Oumar Fall a retiré sa demande à 9 h 41 : elle est revenue en brouillon. Votre approbation n’a pas été enregistrée. La fiche affichée est à jour.', okText: 'Compris' });
+          }, 700);
+        },
+      });
+      return;
+    }
     if (action === 'approuver') {
       modal.confirm({
         title: `Approuver ${ref} ?`, icon: null,
@@ -178,16 +222,18 @@ function Prototype(p: any) {
   };
   const enregistrer = () => serveur('enregistrer', () => { majDemande(peekId!, (x) => Object.assign(x, { objet: saisie!.objet, justification: saisie!.justification, dateBesoin: saisie!.dateBesoin })); setSaisie(null); }, 'Modifications enregistrées.');
 
+  const vues = (cle: string) => entite.vues.find((v) => v.cle === cle)?.libelle ?? entite.pluriel;
   const taches = demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).length;
   const position = peekId ? ordre.indexOf(peekId) : -1;
 
   const fiche = enregistrement && (
-    <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} conteneur={mode === 'page' ? 'page' : 'peek'} />
+    <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} conteneur={mode === 'page' ? 'page' : mode === 'liste' ? 'peek' : mode} />
   );
 
   const menuItems = [
     { type: 'group' as const, label: menuReplie ? null : 'Achats', children: [
       { key: 'demandes', icon: <FileTextOutlined />, label: 'Demandes d’achat' },
+      ...(moi.cle !== 'fatou' ? [{ key: 'atraiter', icon: <ColumnWidthOutlined />, label: <span className="df-menu-compte">À traiter <span>{f.nombre(taches)}</span></span> }] : []),
       { key: 'commandes', icon: <ShoppingCartOutlined />, label: 'Commandes' },
       { key: 'receptions', icon: <InboxOutlined />, label: 'Réceptions' },
     ] },
@@ -225,32 +271,62 @@ function Prototype(p: any) {
             <span className="df-logo" aria-hidden>{p.accentCle === 'bleu' ? 'A' : 'A'}</span>
             {!menuReplie && <span className="df-marque-nom">Achats</span>}
           </div>
-          <Menu mode="inline" selectedKeys={[ecran]} items={menuItems} inlineCollapsed={menuReplie}
-            onClick={({ key }) => { if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
+          <Menu mode="inline" selectedKeys={[ecran === 'demandes' && mode === 'split' && etat.vue === 'atraiter' ? 'atraiter' : ecran]} items={menuItems} inlineCollapsed={menuReplie}
+            onClick={({ key }) => { if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
           <Button type="text" className="df-replier" icon={menuReplie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setMenuReplie(!menuReplie)} aria-label={menuReplie ? 'Déplier le menu' : 'Replier le menu'}>{!menuReplie && 'Replier'}</Button>
         </Layout.Sider>
         <Layout>
           <Layout.Header className="df-entete">
-            <Breadcrumb items={ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : [
+            <Breadcrumb items={ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
               { title: ecran === 'fournisseurs' ? 'Référentiels' : 'Achats' },
-              mode === 'page' && enregistrement ? { title: <a onClick={retourListe}>{entite.pluriel}</a> } : { title: entite.pluriel },
+              ...(mode === 'split' || (mode === 'page' && origine.current === 'split') ? [{ title: entite.pluriel }] : []),
+              mode === 'page' && enregistrement ? { title: <a onClick={retourListe}>{origine.current === 'split' ? vues(etat.vue) : entite.pluriel}</a> } : { title: mode === 'split' ? vues(etat.vue) : entite.pluriel },
               ...(mode === 'page' && enregistrement ? [{ title: enregistrement[entite.reference!] }] : []),
             ]} />
             <span className="df-espace" />
             <button className="df-recherche-globale" onClick={() => message.info('Palette de commandes : cible future (lot L5-3).')}>
               <SearchOutlined /> <span>Rechercher ou aller à…</span> <Touche>Ctrl</Touche><Touche>K</Touche> <Nouveau />
             </button>
-            <Tooltip title="Mes tâches"><Badge count={taches} size="small" offset={[-4, 4]}><Button type="text" icon={<CheckSquareOutlined />} aria-label={`Mes tâches : ${taches}`}>{taches > 0 ? 'Mes tâches' : ''}</Button></Badge></Tooltip>
+            <Tooltip title="Mes tâches"><Badge count={taches} size="small" offset={[-4, 4]}><Button type="text" icon={<CheckSquareOutlined />} aria-label={`Mes tâches : ${taches}`} onClick={() => garder(() => { setEcran('taches'); setPeekId(undefined); setMode('liste'); })}>{taches > 0 ? 'Mes tâches' : ''}</Button></Badge></Tooltip>
             <Tooltip title="Notifications"><Badge dot><Button type="text" icon={<BellOutlined />} aria-label="Notifications, 1 nouvelle" /></Badge></Tooltip>
             <Dropdown menu={menuPersonne} trigger={['click']} placement="bottomRight"><button className="df-bouton-personne" aria-label={`Menu de ${moi.nom}`}><Personne nom={moi.nom} taille={24} /></button></Dropdown>
           </Layout.Header>
           <div className="df-zone" ref={zone}>
-            <div className="df-defilement" ref={defilement}>
-              {ecran === 'direction' ? <Direction /> : mode === 'page' && enregistrement ? (
+            <div className={`df-defilement${mode === 'split' && ecran === 'demandes' ? ' df-sans-defilement' : ''}`} ref={defilement}>
+              {ecran === 'direction' ? <Direction /> : ecran === 'taches' ? (
+                <MesTaches demandes={demandes} moi={moi} entite={DEMANDE} ouvrir={(id) => { const d = demandes.find((x) => x.id === id); ouvrirSplit(aTraiterPar(d) === moi.nom ? 'atraiter' : 'miennes', id); }} traiterALaSuite={() => ouvrirSplit('atraiter', demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).sort((a, b) => b.dateDemande - a.dateDemande)[0]?.id)} />
+              ) : mode === 'split' ? (
+                <Splitter className="df-split" onResize={(t) => setTailleSplit(t[0])}>
+                  <Splitter.Panel size={tailleSplit} min={300} max="60%">
+                    <ListeCompacte entite={entite} lignes={appliquer(entite, lignes, etat, moi)} activeId={peekId} ouvrir={ouvrir} titre={vues(etat.vue)}
+                      vues={entite.vues.filter((v) => !v.pour || v.pour.includes(moi.cle)).map((v) => ({ cle: v.cle, libelle: v.libelle, compte: appliquer(entite, lignes, { ...etat, vue: v.cle, filtres: [], recherche: '' }, moi).length }))}
+                      vue={etat.vue} setVue={(vue) => majEtat({ vue })} recherche={etat.recherche} setRecherche={(recherche) => majEtat({ recherche })} />
+                  </Splitter.Panel>
+                  <Splitter.Panel>
+                    <div className="df-split-fiche">
+                      {enregistrement ? (
+                        <>
+                          <div className="df-peek-barre df-split-barre">
+                            <Tooltip title={<>Précédente <Touche>K</Touche></>}><Button size="small" type="text" icon={<UpOutlined />} disabled={position <= 0} onClick={() => voisin(-1)} aria-label="Précédente" /></Tooltip>
+                            <Tooltip title={<>Suivante <Touche>J</Touche></>}><Button size="small" type="text" icon={<DownOutlined />} disabled={position < 0 || position >= ordre.length - 1} onClick={() => voisin(1)} aria-label="Suivante" /></Tooltip>
+                            <span className="df-discret df-peek-position">{position >= 0 ? `${f.nombre(position + 1)} sur ${f.nombre(ordre.length)}` : 'Hors de la vue en cours'}</span>
+                            <span className="df-espace" />
+                            <SelecteurConteneur actuel="split" choisir={(c) => aller(c)} />
+                            <Tooltip title={<>Fermer la fiche <Touche>Échap</Touche></>}><Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fermer la fiche" onClick={fermer} /></Tooltip>
+                          </div>
+                          {fiche}
+                        </>
+                      ) : <ChoisirADroite entite={entite} nombre={ordre.length} premier={() => setPeekId(ordre[0])} />}
+                    </div>
+                  </Splitter.Panel>
+                </Splitter>
+              ) : mode === 'page' && enregistrement ? (
                 <div className="df-page-fiche">
                   <div className="df-retour">
-                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={retourListe}>{entite.pluriel}</Button>
+                    <Button type="text" icon={<ArrowLeftOutlined />} onClick={retourListe}>{origine.current === 'split' ? `Retour à « ${vues(etat.vue)} »` : entite.pluriel}</Button>
                     <span className="df-espace" />
+                    <SelecteurConteneur actuel="page" choisir={(c) => aller(c)} />
+                    <span className="df-separateur-v" />
                     <span className="df-discret">{position >= 0 ? `${f.nombre(position + 1)} sur ${f.pluriel(ordre.length, entite.unite)}` : 'Hors de la vue en cours'}</span>
                     <Button type="text" icon={<UpOutlined />} disabled={position <= 0} onClick={() => voisin(-1)} aria-label="Précédente" />
                     <Button type="text" icon={<DownOutlined />} disabled={position < 0 || position >= ordre.length - 1} onClick={() => voisin(1)} aria-label="Suivante" />
@@ -259,6 +335,7 @@ function Prototype(p: any) {
                 </div>
               ) : (
                 <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
+                  autreConteneur={(id, c) => (id === peekId ? aller(c, id) : garder(() => aller(c, id)))}
                   agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
                   conteneur={() => defilement.current!} avance={() => message.info('Filtres avancés ET / OU : présentés à l’étape suivante de la maquette.')} />
               )}
@@ -282,14 +359,25 @@ function Prototype(p: any) {
                   <Tooltip title={<>Suivante <Touche>J</Touche></>}><Button size="small" type="text" icon={<DownOutlined />} disabled={position < 0 || position >= ordre.length - 1} onClick={() => voisin(1)} aria-label="Suivante" /></Tooltip>
                   <span className="df-discret df-peek-position">{position >= 0 ? `${f.nombre(position + 1)} sur ${f.nombre(ordre.length)}` : 'Hors de la vue en cours'}</span>
                   <span className="df-espace" />
-                  <Tooltip title="Ouvrir en Split View (étape suivante de la maquette)"><Button size="small" type="text" icon={<ColumnWidthOutlined />} aria-label="Ouvrir en Split View" onClick={() => message.info('Split View : présenté à l’étape suivante de la maquette.')} /></Tooltip>
-                  <Tooltip title="Ouvrir en pleine page"><Button size="small" type="text" icon={<ExpandOutlined />} aria-label="Ouvrir en pleine page" onClick={() => pleinePage(enregistrement.id)} /></Tooltip>
+                  <SelecteurConteneur actuel="peek" choisir={(c) => aller(c)} />
                   <Tooltip title={<>Fermer <Touche>Échap</Touche></>}><Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fermer le panneau" onClick={fermer} /></Tooltip>
                 </div>
               )}
             >
-              {fiche}
+              {mode === 'liste' && fiche}
             </Drawer>
+            <Modal className="df-centre" open={mode === 'centre' && !!enregistrement} width={760} centered footer={null} closable={false}
+              onCancel={() => garder(() => { setMode('liste'); setPeekId(undefined); })} destroyOnHidden
+              title={enregistrement && (
+                <div className="df-peek-barre">
+                  <span className="df-discret df-peek-position">{entite.libelle}</span>
+                  <span className="df-espace" />
+                  <SelecteurConteneur actuel="centre" choisir={(c) => aller(c)} />
+                  <Tooltip title={<>Fermer <Touche>Échap</Touche></>}><Button size="small" type="text" icon={<CloseOutlined />} aria-label="Fermer" onClick={() => garder(() => { setMode('liste'); setPeekId(undefined); })} /></Tooltip>
+                </div>
+              )}>
+              {mode === 'centre' && fiche}
+            </Modal>
           </div>
         </Layout>
       </Layout>
