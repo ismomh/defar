@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Splitter, Tooltip, theme as antTheme } from 'antd';
 import frFR from 'antd/locale/fr_FR';
-import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined, MenuOutlined, ReloadOutlined } from '@ant-design/icons';
 import 'dayjs/locale/fr';
 import dayjs from 'dayjs';
 import { ACCENTS, themeAntd, variablesCss, type Densite } from './jetons';
@@ -13,6 +13,7 @@ import { Nouveau, Personne, Touche } from './composants/petits';
 import { Direction } from './Direction';
 import { ChoisirADroite, ListeCompacte, MesTaches, SelecteurConteneur, type Conteneur } from './composants/Conteneurs';
 import * as f from './format';
+import { EtatErreur, BandeauPartiel, SqueletteFiche, SIMULATIONS, type Simulation } from './composants/Etats';
 import { FormulaireCourt, FormulaireLong, commencer, saisieVide, sale, total, modifie, type Conflit, type Erreurs } from './composants/Formulaires';
 
 dayjs.locale('fr');
@@ -56,7 +57,16 @@ export default function App() {
 }
 
 function Prototype(p: any) {
-  const { modal, message } = AntApp.useApp();
+  const { modal, message, notification } = AntApp.useApp();
+  // États simulés (sélecteur de la barre de maquette) et format d'écran (bureau, tablette ≤ 1024 px, téléphone ≤ 600 px).
+  const [simuler, setSimuler] = useState<Simulation>((p.params.get('simuler') as Simulation) || (p.params.get('chargement') ? 'chargement' : 'normal'));
+  const [listeRetablie, setListeRetablie] = useState(false);
+  const [relance, setRelance] = useState(false);
+  const [largeur, setLargeur] = useState(innerWidth);
+  useEffect(() => { const r = () => setLargeur(innerWidth); addEventListener('resize', r); return () => removeEventListener('resize', r); }, []);
+  const format = largeur <= 600 ? 'telephone' : largeur <= 1024 ? 'tablette' : 'bureau';
+  const etroit = format !== 'bureau';
+  const [menuMobile, setMenuMobile] = useState(false);
   const moi = PERSONAS.find((x) => x.cle === p.personaCle)!;
   const [ecran, setEcran] = useState<Ecran>((p.params.get('ecran') as Ecran) || 'demandes');
   const [menuReplie, setMenuReplie] = useState(false);
@@ -64,7 +74,7 @@ function Prototype(p: any) {
   const [fournisseurs] = useState(() => FOURNISSEURS.map((d) => ({ ...d })));
   const entite: Entite = ecran === 'fournisseurs' ? FOURNISSEUR : DEMANDE;
   const lignesBrutes = ecran === 'fournisseurs' ? fournisseurs : demandes;
-  const lignes = useMemo(() => lignesBrutes.filter((d: any) => moi.cle !== 'fatou' || ecran !== 'demandes' || d.demandeur === moi.nom).map((d: any) => ({ ...d, _aTraiterPar: ecran === 'demandes' ? aTraiterPar(d) : undefined })), [lignesBrutes, moi, ecran]);
+  const lignes = useMemo(() => (simuler === 'vide' && ecran === 'demandes' ? [] : lignesBrutes).filter((d: any) => moi.cle !== 'fatou' || ecran !== 'demandes' || d.demandeur === moi.nom).map((d: any) => ({ ...d, _aTraiterPar: ecran === 'demandes' ? aTraiterPar(d) : undefined })), [lignesBrutes, moi, ecran, simuler]);
 
   const vueDefaut = (e: Entite) => (e === DEMANDE ? (moi.cle === 'fatou' ? 'miennes' : moi.cle === 'moussa' ? 'atraiter' : 'toutes') : e.vues[0].cle);
   const [etats, setEtats] = useState<Record<string, EtatListe>>({});
@@ -97,7 +107,11 @@ function Prototype(p: any) {
   const zone = useRef<HTMLDivElement>(null);
   const positionListe = useRef(0);
 
-  useEffect(() => { const t = setTimeout(() => setChargement(false), p.params.get('chargement') ? 1e9 : 700); return () => clearTimeout(t); }, [ecran]);
+  useEffect(() => { setChargement(true); setListeRetablie(false); const t = setTimeout(() => setChargement(false), simuler === 'chargement' ? 1e9 : 700); return () => clearTimeout(t); }, [ecran, simuler]);
+  const erreurListe = simuler === 'reseau' && !listeRetablie && ecran !== 'direction';
+  const reessayerListe = () => { setRelance(true); setTimeout(() => { setRelance(false); setListeRetablie(true); }, 900); };
+  // Sur tablette et téléphone, panneau latéral, centre et Split View deviennent « liste puis fiche en pleine page ».
+  useEffect(() => { if (etroit && (mode === 'split' || mode === 'centre')) { origine.current = 'liste'; setMode(peekId ? 'page' : 'liste'); } }, [etroit, mode]);
   const tAct = useRef<any>();
   function simulerActualisation() { setActualisation(true); clearTimeout(tAct.current); tAct.current = setTimeout(() => setActualisation(false), 450); }
 
@@ -116,7 +130,10 @@ function Prototype(p: any) {
       onOk: () => { oublier(); suite(); },
     });
   };
-  const ouvrir = (id: string) => { if (id === peekId) return; garder(() => setPeekId(id)); };
+  const ouvrir = (id: string) => {
+    if (etroit) { garder(() => { origine.current = 'liste'; positionListe.current = defilement.current?.scrollTop ?? 0; setPeekId(id); setMode('page'); defilement.current?.scrollTo({ top: 0 }); }); return; }
+    if (id === peekId) return; garder(() => setPeekId(id));
+  };
   const fermer = () => garder(() => setPeekId(undefined));
   const voisin = (pas: number) => {
     const i = ordre.indexOf(peekId!);
@@ -140,7 +157,7 @@ function Prototype(p: any) {
   };
   const pleinePage = (id: string) => (id === peekId ? aller('page', id) : garder(() => aller('page', id)));
   const retourListe = () => { const o = origine.current; setMode(o); if (o === 'liste') requestAnimationFrame(() => { defilement.current?.scrollTo({ top: positionListe.current }); (document.querySelector(`tr[data-row-key="${peekId}"]`) as HTMLElement)?.focus({ preventScroll: true }); }); };
-  const ouvrirSplit = (vue?: string, id?: string) => garder(() => { setEcran('demandes'); if (vue) setEtats((x) => ({ ...x, [`demandes:${moi.cle}`]: { ...(x[`demandes:${moi.cle}`] ?? etatInitial(DEMANDE, vue)), vue, page: 1 } })); setPeekId(id); setMode('split'); });
+  const ouvrirSplit = (vue?: string, id?: string) => garder(() => { setEcran('demandes'); if (vue) setEtats((x) => ({ ...x, [`demandes:${moi.cle}`]: { ...(x[`demandes:${moi.cle}`] ?? etatInitial(DEMANDE, vue)), vue, page: 1 } })); setPeekId(id); setMode(etroit ? (id ? 'page' : 'liste') : 'split'); });
 
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
@@ -165,6 +182,26 @@ function Prototype(p: any) {
 
   // Actions : la réussite n'est montrée qu'après la réponse du serveur (simulée ici à 700 ms).
   const serveur = (cle: string, faire: () => void, texte: string) => {
+    setEnCours(cle);
+    if (simuler === 'reseau' || simuler === 'session') {
+      // Échec simulé : rien n'est modifié, l'action est proposée à nouveau, jamais présentée comme faite.
+      const mode = simuler;
+      setTimeout(() => {
+        setEnCours(undefined);
+        const k = 'echec-' + cle;
+        const relancer = () => { notification.destroy(k); setSimuler('normal'); setTimeout(() => serveurNormal(cle, faire, texte), 0); };
+        if (mode === 'reseau') notification.error({ key: k, duration: 0, placement: 'bottomRight', title: 'Action non enregistrée', description: 'Le serveur ne répond pas. Rien n’a été modifié ; votre saisie est gardée.', actions: <Button size="small" type="primary" icon={<ReloadOutlined />} onClick={relancer}>Réessayer</Button> });
+        else modal.confirm({
+          title: 'Votre session a expiré', icon: null, okText: 'Se reconnecter', cancelText: 'Plus tard', centered: true,
+          content: <p style={{ margin: 0 }}>Pour votre sécurité, vous avez été déconnecté après une période d’inactivité. Votre action n’a pas été envoyée et votre saisie est conservée : après reconnexion, elle sera envoyée à nouveau.</p>,
+          onOk: () => new Promise<void>((ok) => setTimeout(() => { ok(); setSimuler('normal'); serveurNormal(cle, faire, texte); }, 900)),
+        });
+      }, 700);
+      return;
+    }
+    serveurNormal(cle, faire, texte);
+  };
+  const serveurNormal = (cle: string, faire: () => void, texte: string) => {
     setEnCours(cle);
     const i = ordre.indexOf(peekId!);
     const suivant = ordre.filter((x) => x !== peekId)[Math.max(0, i)];
@@ -310,23 +347,24 @@ function Prototype(p: any) {
   const taches = demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).length;
   const position = peekId ? ordre.indexOf(peekId) : -1;
 
-  const fiche = enregistrement && (
+  const fiche = enregistrement && (simuler === 'chargement' ? <SqueletteFiche /> :
     <RecordDetail entite={entite} r={enregistrement} moi={moi} agir={(a) => agir(enregistrement.id, a)} enCours={enCours} saisie={saisie} setSaisie={setSaisie} enregistrer={enregistrer} annuler={() => garder(() => {})} pleinePage={() => aller('page')} conflit={conflit} resoudre={resoudre} abandonner={abandonner} conteneur={mode === 'page' ? 'page' : mode === 'liste' ? 'peek' : mode} />
   );
 
+  const replie = menuReplie || format === 'tablette';
   const menuItems = [
-    { type: 'group' as const, label: menuReplie ? null : 'Achats', children: [
+    { type: 'group' as const, label: replie ? null : 'Achats', children: [
       { key: 'demandes', icon: <FileTextOutlined />, label: 'Demandes d’achat' },
       ...(moi.cle !== 'fatou' ? [{ key: 'atraiter', icon: <ColumnWidthOutlined />, label: <span className="df-menu-compte">À traiter <span>{f.nombre(taches)}</span></span> }] : []),
       { key: 'commandes', icon: <ShoppingCartOutlined />, label: 'Commandes' },
       { key: 'receptions', icon: <InboxOutlined />, label: 'Réceptions' },
     ] },
-    { type: 'group' as const, label: menuReplie ? null : 'Référentiels', children: [
+    { type: 'group' as const, label: replie ? null : 'Référentiels', children: [
       { key: 'fournisseurs', icon: <ShopOutlined />, label: 'Fournisseurs' },
       { key: 'categories', icon: <TagsOutlined />, label: 'Catégories' },
     ] },
-    { type: 'group' as const, label: menuReplie ? null : 'Pilotage', children: [{ key: 'pilotage', icon: <BarChartOutlined />, label: 'Tableau de bord' }] },
-    { type: 'group' as const, label: menuReplie ? null : 'Maquette', children: [{ key: 'direction', icon: <BgColorsOutlined />, label: 'Direction visuelle' }] },
+    { type: 'group' as const, label: replie ? null : 'Pilotage', children: [{ key: 'pilotage', icon: <BarChartOutlined />, label: 'Tableau de bord' }] },
+    { type: 'group' as const, label: replie ? null : 'Maquette', children: [{ key: 'direction', icon: <BgColorsOutlined />, label: 'Direction visuelle' }] },
   ];
 
   const menuPersonne = {
@@ -341,26 +379,34 @@ function Prototype(p: any) {
   };
 
   return (
-    <div className="df-racine">
+    <div className={`df-racine df-format-${format}`}>
       <div className="df-barre-maquette" role="region" aria-label="Réglages de la maquette">
         <span className="df-barre-maquette-titre">Maquette UX-RT</span>
         <label>Persona <Select size="small" variant="borderless" value={p.personaCle} onChange={(v) => { garder(() => { p.setPersonaCle(v); setPeekId(undefined); setMode('liste'); }); }} options={PERSONAS.map((x) => ({ value: x.cle, label: `${x.nom} · ${x.role}` }))} popupMatchSelectWidth={false} /></label>
         <label>Thème <Segmented size="small" value={p.themeChoisi} onChange={p.setThemeChoisi} options={[{ value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }, { value: 'systeme', label: 'Système' }]} /></label>
         <label>Densité <Segmented size="small" value={p.densite} onChange={p.setDensite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} /></label>
+        <label>État <Select size="small" variant="borderless" value={simuler} onChange={(v) => garder(() => { setSimuler(v); setPeekId(v === 'chargement' ? peekId : undefined); setMode('liste'); })} options={SIMULATIONS} popupMatchSelectWidth={false} /></label>
         <label>Projet <Segmented size="small" value={p.accentCle} onChange={p.setAccentCle} options={[{ value: 'bleu', label: 'Bleu #1F4E79' }, { value: 'vert', label: 'Vert #1E6B3A' }]} /></label>
       </div>
       <Layout className="df-app">
-        <Layout.Sider className="df-menu" width={232} collapsedWidth={56} collapsed={menuReplie} trigger={null} theme={p.theme === 'sombre' ? 'dark' : 'light'}>
+        {format !== 'telephone' && <Layout.Sider className="df-menu" width={232} collapsedWidth={56} collapsed={menuReplie || format === 'tablette'} trigger={null} theme={p.theme === 'sombre' ? 'dark' : 'light'}>
           <div className="df-marque">
             <span className="df-logo" aria-hidden>{p.accentCle === 'bleu' ? 'A' : 'A'}</span>
-            {!menuReplie && <span className="df-marque-nom">Achats</span>}
+            {!replie && <span className="df-marque-nom">Achats</span>}
           </div>
-          <Menu mode="inline" selectedKeys={[ecran === 'demandes' && mode === 'split' && etat.vue === 'atraiter' ? 'atraiter' : ecran]} items={menuItems} inlineCollapsed={menuReplie}
+          <Menu mode="inline" selectedKeys={[ecran === 'demandes' && mode === 'split' && etat.vue === 'atraiter' ? 'atraiter' : ecran]} items={menuItems} inlineCollapsed={replie}
             onClick={({ key }) => { if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
-          <Button type="text" className="df-replier" icon={menuReplie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setMenuReplie(!menuReplie)} aria-label={menuReplie ? 'Déplier le menu' : 'Replier le menu'}>{!menuReplie && 'Replier'}</Button>
-        </Layout.Sider>
+          {format === 'bureau' && <Button type="text" className="df-replier" icon={menuReplie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setMenuReplie(!menuReplie)} aria-label={menuReplie ? 'Déplier le menu' : 'Replier le menu'}>{!menuReplie && 'Replier'}</Button>}
+        </Layout.Sider>}
+        {format === 'telephone' && (
+          <Drawer className="df-menu-mobile" open={menuMobile} onClose={() => setMenuMobile(false)} placement="left" size={280} title={<span className="df-marque"><span className="df-logo" aria-hidden>A</span><span className="df-marque-nom">Achats</span></span>} styles={{ body: { padding: 0 } }}>
+            <Menu mode="inline" selectedKeys={[ecran]} items={menuItems}
+              onClick={({ key }) => { setMenuMobile(false); if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
+          </Drawer>
+        )}
         <Layout>
           <Layout.Header className="df-entete">
+            {format === 'telephone' && <Button type="text" icon={<MenuOutlined />} aria-label="Ouvrir le menu" onClick={() => setMenuMobile(true)} />}
             <Breadcrumb items={creation === 'page' ? [{ title: 'Achats' }, { title: <a onClick={() => garder(() => {})}>{DEMANDE.pluriel}</a> }, { title: 'Nouvelle demande' }] : ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
               { title: ecran === 'fournisseurs' ? 'Référentiels' : 'Achats' },
               ...(mode === 'split' || (mode === 'page' && origine.current === 'split') ? [{ title: entite.pluriel }] : []),
@@ -371,13 +417,17 @@ function Prototype(p: any) {
             <button className="df-recherche-globale" onClick={() => message.info('Palette de commandes : cible future (lot L5-3).')}>
               <SearchOutlined /> <span>Rechercher ou aller à…</span> <Touche>Ctrl</Touche><Touche>K</Touche> <Nouveau />
             </button>
-            <Tooltip title="Mes tâches"><Badge count={taches} size="small" offset={[-4, 4]}><Button type="text" icon={<CheckSquareOutlined />} aria-label={`Mes tâches : ${taches}`} onClick={() => garder(() => { setEcran('taches'); setPeekId(undefined); setMode('liste'); })}>{taches > 0 ? 'Mes tâches' : ''}</Button></Badge></Tooltip>
+            <Tooltip title="Mes tâches"><Badge count={taches} size="small" offset={[-4, 4]}><Button type="text" icon={<CheckSquareOutlined />} aria-label={`Mes tâches : ${taches}`} onClick={() => garder(() => { setEcran('taches'); setPeekId(undefined); setMode('liste'); })}>{taches > 0 && format !== 'telephone' ? 'Mes tâches' : ''}</Button></Badge></Tooltip>
             <Tooltip title="Notifications"><Badge dot><Button type="text" icon={<BellOutlined />} aria-label="Notifications, 1 nouvelle" /></Badge></Tooltip>
             <Dropdown menu={menuPersonne} trigger={['click']} placement="bottomRight"><button className="df-bouton-personne" aria-label={`Menu de ${moi.nom}`}><Personne nom={moi.nom} taille={24} /></button></Dropdown>
           </Layout.Header>
           <div className="df-zone" ref={zone}>
             <div className={`df-defilement${mode === 'split' && ecran === 'demandes' ? ' df-sans-defilement' : ''}`} ref={defilement}>
-              {creation === 'page' && saisie ? (
+              {simuler === 'refuse' && ecran === 'demandes' ? (
+                <div className="df-page-fiche">
+                  <EtatErreur type="refuse" quoi="DEM-001" retour={() => setSimuler('normal')} />
+                </div>
+              ) : creation === 'page' && saisie ? (
                 <div className="df-page-fiche">
                   <div className="df-retour">
                     <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => garder(() => {})}>{DEMANDE.pluriel}</Button>
@@ -444,12 +494,15 @@ function Prototype(p: any) {
                 <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
                   autreConteneur={(id, c) => (id === peekId ? aller(c, id) : garder(() => aller(c, id)))}
                   agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
-                  creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} traiterUn={traiterUn} key={cleEtat} />
+                  creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} traiterUn={traiterUn} key={cleEtat} format={format}
+                  erreur={erreurListe ? <EtatErreur type="reseau" quoi={`les ${entite.pluriel.toLowerCase()}`} reessayer={reessayerListe} enCours={relance} /> : undefined}
+                  bandeau={simuler === 'partiel' && ecran === 'demandes' ? <BandeauPartiel texte="L’annuaire ne répond pas : les demandeurs ne s’affichent pas. Les autres informations sont à jour." reessayer={() => { setSimuler('normal'); }} /> : undefined}
+                  indisponibles={simuler === 'partiel' && ecran === 'demandes' ? ['demandeur'] : []} />
               )}
             </div>
             <Drawer
               className="df-peek"
-              open={mode === 'liste' && !!enregistrement && ecran !== 'direction'}
+              open={mode === 'liste' && !!enregistrement && ecran !== 'direction' && !etroit}
               mask={false}
               getContainer={() => zone.current!}
               rootStyle={{ position: 'absolute' }}

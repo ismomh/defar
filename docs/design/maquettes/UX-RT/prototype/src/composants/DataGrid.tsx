@@ -1,7 +1,7 @@
 // DataGrid générique : en-tête de page, vues, barre d'outils, pastilles de filtres, tableau, menu de ligne.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { App as AntApp, Button, Checkbox, Dropdown, Input, Modal, Pagination, Popover, Progress, Segmented, Select, Skeleton, Table, Tabs, Tooltip } from 'antd';
-import { MoreOutlined, PlusOutlined, SearchOutlined, SortAscendingOutlined, SlidersOutlined, ExportOutlined, PrinterOutlined, ArrowUpOutlined, ArrowDownOutlined, ExpandOutlined, LinkOutlined, LayoutOutlined, ThunderboltFilled, BorderOuterOutlined, ColumnWidthOutlined, HolderOutlined, ReloadOutlined, InboxOutlined, UserOutlined, DownOutlined, RightOutlined, CloseOutlined, CheckOutlined, SaveOutlined, UpOutlined } from '@ant-design/icons';
+import { App as AntApp, Button, Checkbox, Drawer, Dropdown, Input, Modal, Pagination, Popover, Progress, Segmented, Select, Skeleton, Table, Tabs, Tooltip } from 'antd';
+import { MoreOutlined, PlusOutlined, SearchOutlined, SortAscendingOutlined, SlidersOutlined, ExportOutlined, PrinterOutlined, ArrowUpOutlined, ArrowDownOutlined, ExpandOutlined, LinkOutlined, LayoutOutlined, ThunderboltFilled, BorderOuterOutlined, ColumnWidthOutlined, HolderOutlined, ReloadOutlined, InboxOutlined, UserOutlined, DownOutlined, RightOutlined, CloseOutlined, CheckOutlined, SaveOutlined, UpOutlined, FilterOutlined, WarningOutlined } from '@ant-design/icons';
 import type { Entite } from '../modele';
 import { BoutonFiltrer, FilterChip, PastilleAvance, filtreParDefaut, nouvelId, phraseGroupe, satisfait, satisfaitGroupe, type Filtre, type Groupe } from './filtres';
 import { Nouveau, Personne, StatusBadge, Touche, Valeur } from './petits';
@@ -78,6 +78,10 @@ interface Props {
   creer?: () => void;
   // Actions de masse : une requête par enregistrement, le serveur juge chacune.
   traiterUn?: (id: string, action: string, motif: string | undefined, rang: number) => Promise<{ ok: boolean; raison?: string }>;
+  format?: 'bureau' | 'tablette' | 'telephone';
+  erreur?: any;                 // état d'erreur rendu à la place du tableau
+  bandeau?: any;                // bandeau d'affichage partiel
+  indisponibles?: string[];     // attributs que le serveur n'a pas pu fournir
 }
 
 export function DataGrid(p: Props) {
@@ -264,7 +268,7 @@ export function DataGrid(p: Props) {
       return {
         key: c, dataIndex: c, title: a.libelle, width: a.largeur, align: droite ? 'right' : 'left', ellipsis: true,
         sorter: true, sortOrder: etat.tri[0]?.cle === c ? (etat.tri[0].sens === 'asc' ? 'ascend' : 'descend') : null,
-        render: (v: any) => (a.type === 'etat' ? <StatusBadge entite={entite} valeur={v} /> : a.type === 'personne' ? <Personne nom={v} /> : <Valeur attribut={a} valeur={v} entite={entite} />),
+        render: (v: any) => (p.indisponibles?.includes(c) ? <span className="df-indisponible"><WarningOutlined aria-hidden /> indisponible</span> : a.type === 'etat' ? <StatusBadge entite={entite} valeur={v} /> : a.type === 'personne' ? <Personne nom={v} /> : <Valeur attribut={a} valeur={v} entite={entite} />),
       };
     }),
     {
@@ -284,7 +288,7 @@ export function DataGrid(p: Props) {
       <div>
         <h1 className="df-titre-page">{entite.pluriel}</h1>
         <div className="df-compte" aria-live="polite">
-          {p.chargement ? 'Chargement…' : f.pluriel(total, entite.unite)}
+          {p.chargement ? 'Chargement…' : p.erreur ? 'Non chargées' : f.pluriel(total, entite.unite)}
           {p.actualisation && <span className="df-actualise"><ReloadOutlined spin /> Actualisation</span>}
         </div>
       </div>
@@ -295,7 +299,7 @@ export function DataGrid(p: Props) {
         ] }}>
           <Button icon={<MoreOutlined />} aria-label="Autres actions" />
         </Dropdown>
-        {peutCreer && <Button type="primary" icon={<PlusOutlined />} onClick={p.creer}>{entite.creer}</Button>}
+        {peutCreer && (p.format === 'telephone' ? <Button type="primary" shape="circle" icon={<PlusOutlined />} onClick={p.creer} aria-label={entite.creer} /> : <Button type="primary" icon={<PlusOutlined />} onClick={p.creer}>{entite.creer}</Button>)}
       </div>
     </div>
   );
@@ -353,7 +357,71 @@ export function DataGrid(p: Props) {
     </div>
   );
 
-  const barre = (
+  const telephone = p.format === 'telephone';
+  const [feuille, setFeuille] = useState(false);
+  const nbFiltres = etat.filtres.length + (etat.avance ? 1 : 0);
+  const barreTelephone = (
+    <div className="df-barre-outils">
+      <Input className="df-recherche" allowClear prefix={<SearchOutlined />} placeholder="Rechercher…" value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher" />
+      <Button icon={<FilterOutlined />} onClick={() => setFeuille(true)} aria-label={`Filtres et tri${nbFiltres ? `, ${nbFiltres} actifs` : ''}`}>{nbFiltres ? f.nombre(nbFiltres) : null}</Button>
+    </div>
+  );
+  // Feuille du bas : filtres et tri sur téléphone, mêmes pastilles et même éditeur que sur ordinateur.
+  const feuilleFiltres = telephone && (
+    <Drawer className="df-feuille" open={feuille} onClose={() => setFeuille(false)} placement="bottom" size="auto" title="Filtres et tri"
+      footer={<Button type="primary" block onClick={() => setFeuille(false)}>Afficher {f.pluriel(total, entite.unite)}</Button>}>
+      <div className="df-feuille-corps">
+        <div className="df-pop-sous">Filtres</div>
+        <div className="df-pastilles df-pastilles-pile">
+          {etat.avance && <PastilleAvance entite={entite} g={etat.avance} valeursConnues={(cle) => [...new Set(p.lignes.map((x) => x[cle]).filter(Boolean))].sort() as string[]} maj={(avance) => majEtat({ avance })} effacer={() => majEtat({ avance: undefined })} />}
+          {etat.filtres.map((fl) => (
+            <FilterChip key={fl.id} entite={entite} fl={fl} ouvertInitial={fl.id === etat.ouvrirFiltre}
+              valeursConnues={(cle) => [...new Set(p.lignes.map((x) => x[cle]).filter(Boolean))].sort() as string[]}
+              maj={(n) => majEtat({ filtres: etat.filtres.map((x) => (x.id === n.id ? n : x)), page: 1, ouvrirFiltre: undefined })}
+              retirer={() => majEtat({ filtres: etat.filtres.filter((x) => x.id !== fl.id), page: 1 })} />
+          ))}
+          {!nbFiltres && <span className="df-discret">Aucun filtre.</span>}
+        </div>
+        <div className="df-feuille-ligne">
+          <BoutonFiltrer entite={entite} avance={() => message.info('Le filtre avancé (ET / OU) se règle sur ordinateur ou tablette.')} ajouter={(cle) => { const id = ++idFiltre.current; majEtat({ filtres: [...etat.filtres, filtreParDefaut(attr(cle), id)], ouvrirFiltre: id, page: 1 }); }} />
+          {nbFiltres > 0 && <Button type="link" onClick={() => majEtat({ filtres: [], avance: undefined, page: 1 })}>Réinitialiser</Button>}
+        </div>
+        <div className="df-pop-sous">Trier par</div>
+        <div className="df-feuille-ligne">
+          <Select style={{ flex: 1 }} value={etat.tri[0]?.cle} onChange={(cle) => majEtat({ tri: [{ cle, sens: etat.tri[0]?.sens ?? 'desc' }] })} options={entite.attributs.filter((a) => a.type !== 'texte' || a.cle === entite.titre).map((a) => ({ value: a.cle, label: a.libelle }))} aria-label="Trier par" />
+          <Segmented value={etat.tri[0]?.sens ?? 'desc'} onChange={(sens: any) => majEtat({ tri: [{ cle: etat.tri[0]?.cle ?? entite.titre, sens }] })} options={[{ value: 'asc', icon: <ArrowUpOutlined />, title: 'Croissant' }, { value: 'desc', icon: <ArrowDownOutlined />, title: 'Décroissant' }]} />
+        </div>
+      </div>
+    </Drawer>
+  );
+  // Liste en lignes riches (cartes) sur téléphone : référence, état, objet, personne, date du besoin, montant.
+  const attrPersonne = entite.attributs.find((a) => a.type === 'personne');
+  const attrDate = entite.attributs.find((a) => a.cle === 'dateBesoin') ?? entite.attributs.find((a) => a.type === 'date');
+  const cartes = (
+    <ul className="df-cartes" aria-label={entite.pluriel}>
+      {page.map((r: any) => (
+        <li key={r.id}>
+          <button className={`df-carte${r.id === p.activeId ? ' df-carte-active' : ''}`} onClick={() => p.ouvrir(r.id)}>
+            <span className="df-carte-haut">
+              {entite.reference && <span className="df-reference">{r[entite.reference]}</span>}
+              {r.urgente && <ThunderboltFilled className="df-urgente" aria-label="Urgente" />}
+              <span className="df-espace" />
+              {entite.etats && <StatusBadge entite={entite} valeur={r.etat} />}
+            </span>
+            <span className="df-carte-titre">{r[entite.titre]}</span>
+            <span className="df-carte-bas">
+              {attrPersonne && (p.indisponibles?.includes(attrPersonne.cle) ? <span className="df-indisponible"><WarningOutlined aria-hidden /> indisponible</span> : <Personne nom={r[attrPersonne.cle]} taille={18} />)}
+              {attrDate && r[attrDate.cle] && <span className="df-discret df-nombre">{f.date(r[attrDate.cle])}</span>}
+              <span className="df-espace" />
+              {attrMontant && <span className="df-nombre df-carte-montant">{f.montant(r[attrMontant.cle])}</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const barre = telephone ? barreTelephone : (
     <div className="df-barre-outils">
       <Input className="df-recherche" allowClear prefix={<SearchOutlined />} placeholder={`Rechercher par ${[entite.reference && 'référence', 'objet'].filter(Boolean).join(' ou ')}…`.replace('objet', entite.attributs.find((a) => a.cle === entite.titre)!.libelle.toLowerCase())} value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher" />
       <BoutonFiltrer entite={entite} avance={() => {
@@ -490,10 +558,10 @@ export function DataGrid(p: Props) {
       {enTete}
       <Tabs className="df-vues" activeKey={etat.vue} onChange={choisirVue}
         items={[
-          ...vues.map((v) => ({ key: v.cle, label: <span>{v.libelle} <span className="df-compte-vue">{f.nombre(compteVue(v.cle))}</span></span> })),
+          ...vues.map((v) => ({ key: v.cle, label: <span>{v.libelle} {!p.erreur && !p.chargement && <span className="df-compte-vue">{f.nombre(compteVue(v.cle))}</span>}</span> })),
           ...vuesPerso.map((v) => ({ key: 'perso:' + v.id, label: <span className="df-onglet-perso"><UserOutlined aria-label="Vue personnelle" /> {v.nom} <span className="df-compte-vue">{f.nombre(appliquer(entite, p.lignes, { ...etat, ...v, recherche: '' } as any, moi).length)}</span></span> })),
         ]}
-        tabBarExtraContent={modifiee ? (
+        tabBarExtraContent={telephone ? null : modifiee ? (
           <span className="df-vue-modifiee" role="status">
             <span className="df-point-modifie" aria-hidden /> Vue modifiée
             <Button size="small" type="text" onClick={retablir}>Rétablir</Button>
@@ -513,12 +581,14 @@ export function DataGrid(p: Props) {
           </span>
         ) : <span className="df-vues-note">Vues de l’analyste <Nouveau titre="Vues métier déclarées dans le modèle : nouvelle notion d’écran, fiche EXT-02 à instruire (DT-4)" /></span>} />
       {barre}
-      {pastilles}
+      {p.bandeau}
+      {!telephone && pastilles}
+      {feuilleFiltres}
       {banniere}
       <div className={`df-cadre-table${p.actualisation ? ' df-actualisation' : ''}`}>
-        {p.chargement ? (
-          <SqueletteTable colonnes={etat.colonnes.length + 1} />
-        ) : (
+        {p.erreur && !p.chargement ? p.erreur : p.chargement ? (
+          telephone ? <SqueletteCartes /> : <SqueletteTable colonnes={etat.colonnes.length + 1} />
+        ) : telephone ? (total === 0 ? etatVide : cartes) : (
           <Table
             rowKey="id"
             size="middle"
@@ -526,7 +596,7 @@ export function DataGrid(p: Props) {
             dataSource={donnees}
             pagination={false}
             tableLayout="fixed"
-            scroll={{ x: 900 }}
+            scroll={{ x: Math.max(900, 300 + colonnes.reduce((t, c) => t + (c.width ?? 0), 0)) }}   // la colonne titre garde au moins 300 px ; au-delà, défilement horizontal
             sticky={{ getContainer: p.conteneur }}
             showSorterTooltip={false}
             locale={{ emptyText: etatVide }}
@@ -555,7 +625,7 @@ export function DataGrid(p: Props) {
           />
         )}
       </div>
-      {!p.chargement && total > TAILLE_PAGE && !attrGroupe && (
+      {!p.chargement && !p.erreur && total > TAILLE_PAGE && !attrGroupe && (
         <div className="df-pagination">
           <span className="df-discret">{f.nombre((etat.page - 1) * TAILLE_PAGE + 1)}–{f.nombre(Math.min(total, etat.page * TAILLE_PAGE))} sur {f.pluriel(total, entite.unite)}</span>
           <Pagination size="small" current={etat.page} pageSize={TAILLE_PAGE} total={total} showSizeChanger={false} onChange={(page) => { majEtat({ page }); p.conteneur().scrollTo({ top: 0 }); }} />
@@ -570,7 +640,7 @@ export function DataGrid(p: Props) {
       <div className="df-aide-clavier df-discret">
         <Touche>↑</Touche><Touche>↓</Touche> parcourir · <Touche>Entrée</Touche> ouvrir · <Touche>X</Touche> sélectionner · <Touche>Maj</Touche>+clic plage · <Touche>Maj</Touche>+<Touche>F10</Touche> menu de la ligne
       </div>
-      {choisis.length > 0 && barreMasse()}
+      {choisis.length > 0 && !telephone && barreMasse()}
     </div>
   );
 }
@@ -618,6 +688,20 @@ function ResumeMasse({ entite, eligibles, ignores, motif }: { entite: Entite; el
         <Input.TextArea autoFocus aria-required placeholder="Motif du refus" autoSize={{ minRows: 2 }} value={v} status={touche && !v.trim() ? 'error' : undefined} onBlur={() => setTouche(true)} onChange={(e) => { setV(e.target.value); motif(e.target.value); }} />
         {touche && !v.trim() && <div className="df-erreur-champ">Indiquez le motif du refus.</div>}
       </>}
+    </div>
+  );
+}
+
+function SqueletteCartes() {
+  return (
+    <div className="df-squelette" aria-busy="true" aria-label="Chargement de la liste">
+      {Array.from({ length: 7 }).map((_, l) => (
+        <div className="df-squelette-carte" key={l}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}><Skeleton.Input active size="small" style={{ width: 70, minWidth: 70, height: 10 }} /><Skeleton.Input active size="small" style={{ width: 80, minWidth: 80, height: 14 }} /></div>
+          <Skeleton.Input active size="small" style={{ width: 160 + ((l * 41) % 90), minWidth: 120, height: 12, marginTop: 8 }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}><Skeleton.Input active size="small" style={{ width: 110, minWidth: 110, height: 10 }} /><Skeleton.Input active size="small" style={{ width: 90, minWidth: 90, height: 10 }} /></div>
+        </div>
+      ))}
     </div>
   );
 }

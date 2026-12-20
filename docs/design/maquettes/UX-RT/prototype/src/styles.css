@@ -355,3 +355,63 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-nom-vue { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .df-nom-vue p { margin: 4px 0 0; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .df-barre-masse { transition: none; } }
+
+/* ---------------------------------------------------------------- Étape 5 : états, tablette, téléphone */
+.df-etat-erreur { padding: 56px 16px; text-align: center; max-width: 460px; margin: 0 auto; }
+.df-etat-erreur p { margin: 4px 0 16px; font-size: 13px; }
+.df-bandeau-partiel { margin-bottom: 10px; }
+.df-indisponible { color: var(--df-texteDiscret); font-style: italic; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+.df-indisponible .anticon { color: var(--df-attention); font-style: normal; }
+.df-squelette-fiche { padding: 16px; }
+.df-squelette-carte { padding: 12px 14px; border-bottom: 1px solid var(--df-bordure); }
+
+/* Cartes (téléphone) */
+.df-cartes { list-style: none; margin: 0; padding: 0; }
+.df-carte { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-bottom: 1px solid var(--df-bordure); cursor: pointer; }
+.df-carte:hover { background: var(--df-survol); }
+.df-carte:focus-visible { outline: 2px solid var(--df-focus); outline-offset: -2px; }
+.df-carte-active { background: var(--df-accent-doux); }
+.df-carte-haut, .df-carte-bas { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.df-carte-titre { font-weight: 500; font-size: 14px; line-height: 1.35; }
+.df-carte-montant { font-weight: 600; font-size: 13px; }
+.df-feuille .ant-drawer-content { border-radius: 14px 14px 0 0; }
+.df-feuille-corps { display: flex; flex-direction: column; gap: 10px; }
+.df-feuille-ligne { display: flex; gap: 8px; align-items: center; }
+.df-pastilles-pile { padding-bottom: 0; }
+
+/* Tablette et téléphone : une fiche à la fois, actions en bas */
+.df-format-tablette .df-selecteur-conteneur, .df-format-telephone .df-selecteur-conteneur, .df-format-tablette .df-separateur-v, .df-format-telephone .df-separateur-v { display: none; }
+.df-format-tablette .df-fiche-page .df-fiche-actions, .df-format-telephone .df-fiche-page .df-fiche-actions {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--df-eleve); border-top: 1px solid var(--df-bordure); box-shadow: 0 -6px 16px -10px rgba(0,0,0,.3); justify-content: flex-end;
+}
+.df-format-tablette .df-page-fiche, .df-format-telephone .df-page-fiche { padding-bottom: 88px; }
+.df-format-tablette .df-fiche-colonnes { grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; }
+.df-format-tablette .df-datagrid { padding: 16px; }
+
+.df-format-telephone .df-barre-maquette { gap: 8px 12px; padding: 4px 10px; }
+.df-format-telephone .df-entete { padding-inline: 4px 10px; }
+.df-format-telephone .df-entete .ant-breadcrumb, .df-format-telephone .df-recherche-globale span, .df-format-telephone .df-recherche-globale .df-touche, .df-format-telephone .df-recherche-globale .df-nouveau { display: none; }
+.df-format-telephone .df-datagrid { padding: 12px 0 16px; }
+.df-format-telephone .df-entete-page, .df-format-telephone .df-vues, .df-format-telephone .df-barre-outils, .df-format-telephone .df-pastilles, .df-format-telephone .df-bandeau-partiel { margin-inline: 12px; }
+.df-format-telephone .df-vues-note, .df-format-telephone .df-aide-clavier { display: none; }
+.df-format-telephone .df-cadre-table { border-radius: 0; border-inline: 0; }
+.df-format-telephone .df-barre-outils .df-recherche { flex: 1; width: auto; }
+.df-format-telephone .df-page-fiche { padding: 4px 14px 96px; }
+.df-format-telephone .df-fiche-colonnes { grid-template-columns: 1fr; gap: 12px; }
+.df-format-telephone .df-fiche-principale { padding: 12px; }
+.df-format-telephone .df-proprietes { grid-template-columns: 1fr; }
+.df-format-telephone .df-fiche-page .df-fiche-titre { font-size: 19px; }
+.df-format-telephone .df-fiche-actions .ant-btn { flex: 1; }
+.df-format-telephone .df-table-saisie { display: block; overflow-x: auto; }
+.df-format-telephone .df-form-pied-long { margin-inline: -12px; padding-inline: 12px; flex-wrap: wrap; }
+.df-format-telephone .df-form-pied-long > .df-discret { flex-basis: 100%; }
+.df-format-telephone .df-pagination { padding-inline: 12px; flex-direction: column; gap: 8px; }
+.df-format-telephone .df-barre-maquette { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+.df-format-telephone .df-barre-maquette label { flex: none; }
+.df-format-telephone .df-recherche-globale { width: 32px; min-width: 0; padding: 0; justify-content: center; border-color: transparent; background: none; margin-left: auto; }
+.df-format-telephone .df-entete .df-espace { display: none; }
+.df-format-telephone .df-fiche-actions .ant-btn.ant-btn-icon-only { flex: none; }
+.df-format-telephone .df-table-lignes:not(.df-table-saisie) { display: block; overflow-x: auto; white-space: nowrap; }
+.df-format-telephone .df-form-pied-long .ant-btn { flex: 1 1 40%; }
+.df-format-telephone .df-form-pied-long .ant-btn-primary { flex-basis: 100%; order: -1; }
