@@ -304,3 +304,54 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 @container (max-width: 520px) { .df-grille-champs { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .df-grille-champs { grid-template-columns: 1fr; } }
 .df-centre .ant-modal-body > .df-form-court { padding: 4px 16px 0; margin-top: 0; }
+
+/* ---------------------------------------------------------------- Étape 4 : sélection, masse, ET/OU, affichage, vues personnelles */
+.df-col-sel { padding-inline: 8px 0 !important; }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-selectionnee > td { background: color-mix(in srgb, var(--df-accent-doux) 70%, transparent) !important; }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-selectionnee > td:first-child { box-shadow: inset 2px 0 0 var(--df-accent); }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-groupe > td { background: var(--df-fond) !important; padding-block: 6px !important; }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-plus > td { padding-block: 2px !important; }
+.df-groupe-entete { display: flex; align-items: center; gap: 10px; }
+.df-groupe-bascule { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 2px 4px; border-radius: 6px; cursor: pointer; color: var(--df-texte); font: inherit; }
+.df-groupe-bascule:hover { background: var(--df-survol); }
+.df-groupe-bascule:focus-visible { outline: 2px solid var(--df-focus); outline-offset: 1px; }
+.df-groupe-somme { margin-left: auto; font-size: 12px; padding-right: 56px; }
+.df-groupe-plus { padding-left: 28px; }
+.df-banniere-selection { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; padding: 6px 10px; margin-bottom: 8px; border-radius: 8px; background: var(--df-accent-doux); }
+.df-barre-masse { position: sticky; bottom: 16px; z-index: 5; margin: 12px auto 0; width: fit-content; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--df-eleve); border: 1px solid var(--df-bordure); box-shadow: var(--df-ombreMenu, 0 8px 24px rgba(0,0,0,.18)); }
+.df-masse-compte { font-size: 13px; white-space: nowrap; }
+.df-masse-n { opacity: .85; }
+.df-masse-progres { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }
+.df-liste-masse { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.df-liste-masse li { margin-bottom: 4px; }
+.df-liste-masse .df-reference { margin-right: 6px; }
+.df-resume-masse p { margin: 0 0 6px; }
+.df-masse-ignorees { margin-top: 10px !important; }
+.df-liste-colonnes { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
+.df-liste-colonnes li { padding: 2px 0; border-radius: 6px; }
+.df-liste-colonnes li[draggable="true"] { cursor: grab; }
+.df-poignee { color: var(--df-texteDiscret); }
+.df-invisible { visibility: hidden; }
+/* Filtre avancé */
+.df-avance { width: 680px; max-width: calc(100vw - 48px); display: flex; flex-direction: column; gap: 10px; }
+.df-avance-titre { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.df-avance-phrase-tete { font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.df-avance-corps { display: flex; flex-direction: column; gap: 6px; }
+.df-cond { display: grid; grid-template-columns: 44px 170px 150px minmax(0, 1fr) 28px; gap: 6px; align-items: center; }
+.df-cond-lien { font-size: 12px; color: var(--df-texteDiscret); text-align: right; padding-right: 4px; }
+.df-cond-valeur { min-width: 0; }
+.df-sous-groupe { margin-left: 50px; padding: 8px; border: 1px dashed var(--df-bordureChamp); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--df-fond); }
+.df-sous-groupe .df-cond { grid-template-columns: 44px 150px 140px minmax(0, 1fr) 28px; }
+.df-sous-groupe-entete { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-left: -50px; }
+.df-sous-groupe-entete > .df-cond-lien { width: 44px; }
+.df-avance-ajouts { display: flex; gap: 8px; }
+.df-avance-lecture { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--df-fond); }
+.df-pastille-avance .df-pastille-corps { gap: 6px; }
+.df-phrase-filtre { flex-basis: 100%; font-size: 12px; }
+/* Vues personnelles */
+.df-onglet-perso .anticon { margin-right: 2px; }
+.df-vue-modifiee { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.df-point-modifie { width: 7px; height: 7px; border-radius: 50%; background: var(--df-attention); display: inline-block; }
+.df-nom-vue { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.df-nom-vue p { margin: 4px 0 0; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .df-barre-masse { transition: none; } }

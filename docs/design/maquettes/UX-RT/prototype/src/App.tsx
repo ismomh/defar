@@ -230,6 +230,27 @@ function Prototype(p: any) {
   // Enregistrer une modification. La première sur DEM-003 rencontre une version plus récente (409) : rien n'est perdu.
   const champsEnregistres = (x: any, v: any) => Object.assign(x, { objet: v.objet, categorie: v.categorie, site: v.site, dateBesoin: v.dateBesoin, urgente: v.urgente, fournisseur: v.fournisseur, justification: v.justification,
     lignes: v.lignes.map(({ _cle, ...l }: any) => l), pieces: v.pieces.filter((p: any) => p.etat === 'fait').map((p: any) => ({ nom: p.nom, taille: p.taille })), montant: total(v) });
+  // Action de masse, un enregistrement à la fois : le serveur peut en refuser un (ici, la troisième demande approuvée
+  // a été retirée par son demandeur pendant le traitement). Rien n'est annoncé comme fait avant sa réponse.
+  const echecMasse = useRef(false);
+  const traiterUn = (id: string, action: string, motif: string | undefined, rang: number) => new Promise<{ ok: boolean; raison?: string }>((fin) => setTimeout(() => {
+    const d = demandes.find((x) => x.id === id)!;
+    const trace = (x: any, o: any) => { x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, ...o }); x._version++; return x; };
+    if (action === 'approuver' && rang === 2 && !echecMasse.current) {
+      echecMasse.current = true;
+      majDemande(id, (x) => trace(Object.assign(x, { etat: 'brouillon' }), { qui: x.demandeur, action: 'Retirer', de: 'En attente', vers: 'Brouillon' }));
+      return fin({ ok: false, raison: `${d.demandeur} l’a retirée pendant le traitement : elle est revenue en brouillon, votre approbation n’a pas été enregistrée.` });
+    }
+    if (action === 'supprimer') setDemandes((ds) => ds.filter((x) => x.id !== id));
+    else majDemande(id, (x) => {
+      if (action === 'approuver') { trace(x, { action: `Approuver · ${CIRCUIT[x.etape].etape}` }); if (x.etape < 2) x.etape++; else { x.etat = 'validee'; trace(x, { qui: 'Système', action: 'Valider', de: 'En attente', vers: 'Validée' }); } return x; }
+      if (action === 'refuser') return trace(Object.assign(x, { etat: 'refusee', motif }), { action: `Refuser · ${CIRCUIT[x.etape].etape}`, de: 'En attente', vers: 'Refusée', motif });
+      const t: Record<string, [string, string, string, string]> = { soumettre: ['Soumettre', 'Brouillon', 'En attente', 'attente'], commander: ['Commander', 'Validée', 'Commandée', 'commandee'], receptionner: ['Réceptionner', 'Commandée', 'Réceptionnée', 'receptionnee'], retirer: ['Retirer', 'En attente', 'Brouillon', 'brouillon'] };
+      const [lib, de, vers, etat] = t[action];
+      return trace(Object.assign(x, { etat, etape: etat === 'attente' ? 0 : x.etape }), { action: lib, de, vers });
+    });
+    fin({ ok: true });
+  }, 280));
   const enregistrer = () => {
     if (peekId === 'D3' && !conflitD3.current) {
       conflitD3.current = true;
@@ -285,7 +306,7 @@ function Prototype(p: any) {
     }, 700);
   };
 
-  const vues = (cle: string) => entite.vues.find((v) => v.cle === cle)?.libelle ?? entite.pluriel;
+  const vues = (cle: string) => entite.vues.find((v) => v.cle === cle)?.libelle ?? (cle.startsWith('perso:') ? 'Vue personnelle' : entite.pluriel);
   const taches = demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).length;
   const position = peekId ? ordre.indexOf(peekId) : -1;
 
@@ -423,7 +444,7 @@ function Prototype(p: any) {
                 <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
                   autreConteneur={(id, c) => (id === peekId ? aller(c, id) : garder(() => aller(c, id)))}
                   agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
-                  creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} avance={() => message.info('Filtres avancés ET / OU : présentés à l’étape suivante de la maquette.')} />
+                  creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} traiterUn={traiterUn} key={cleEtat} />
               )}
             </div>
             <Drawer

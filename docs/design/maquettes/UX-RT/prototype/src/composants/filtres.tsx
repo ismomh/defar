@@ -1,7 +1,7 @@
 // FilterChip et éditeur de filtre : « Champ · opérateur · valeur », opérateurs selon le type, et seulement ceux-là.
 import { useMemo, useState } from 'react';
 import { Button, DatePicker, Dropdown, Input, InputNumber, Popover, Select, Space } from 'antd';
-import { CloseOutlined, FilterOutlined, SearchOutlined } from '@ant-design/icons';
+import { CloseOutlined, FilterOutlined, SearchOutlined, DeleteOutlined, PlusOutlined, PartitionOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Attribut, Entite } from '../modele';
 import { AUJOURDHUI } from '../donnees';
@@ -90,7 +90,7 @@ export function texteValeur(a: Attribut, fl: Filtre, entite: Entite): string {
   return un(x);
 }
 
-function EditeurValeur({ a, fl, maj, entite, valeursConnues }: { a: Attribut; fl: Filtre; maj: (v: any) => void; entite: Entite; valeursConnues: string[] }) {
+export function EditeurValeur({ a, fl, maj, entite, valeursConnues }: { a: Attribut; fl: Filtre; maj: (v: any) => void; entite: Entite; valeursConnues: string[] }) {
   const op = operateurs(a).find((o) => o.cle === fl.op)!;
   if (op.sansValeur) return null;
   const options = a.type === 'etat' ? entite.etats!.map((e) => ({ value: e.cle, label: e.libelle })) : (a.valeurs ?? valeursConnues).map((v) => ({ value: v, label: v }));
@@ -181,4 +181,108 @@ export function BoutonFiltrer({ entite, ajouter, avance }: { entite: Entite; ajo
 export function filtreParDefaut(a: Attribut, id: number): Filtre {
   const op = a.type === 'montant' || a.type === 'nombre' ? 'ge' : a.type === 'date' ? 'lt' : operateurs(a)[0].cle;
   return { id, cle: a.cle, op, valeur: a.type === 'booleen' ? true : undefined };
+}
+
+// ---------------------------------------------------------------- Filtre avancé (ET / OU)
+// Un groupe racine, des conditions et au plus un niveau de sous-groupes : assez pour « A et (B ou C) »,
+// pas davantage, pour que la phrase reste lisible par un non-informaticien.
+
+export interface Groupe { id: number; lien: 'et' | 'ou'; conditions: (Filtre | Groupe)[] }
+export const estGroupe = (x: any): x is Groupe => !!x && Array.isArray(x.conditions);
+let prochainId = 1000;
+export const nouvelId = () => ++prochainId;
+
+export function satisfaitGroupe(r: any, g: Groupe, entite: Entite): boolean {
+  const res = g.conditions.map((c) => (estGroupe(c) ? satisfaitGroupe(r, c, entite) : satisfait(r, c, entite.attributs.find((a) => a.cle === c.cle)!)));
+  if (!res.length) return true;
+  return g.lien === 'et' ? res.every(Boolean) : res.some(Boolean);
+}
+
+export function phraseCondition(c: Filtre, entite: Entite) {
+  const a = entite.attributs.find((x) => x.cle === c.cle)!;
+  const op = operateurs(a).find((o) => o.cle === c.op)!;
+  const v = texteValeur(a, c, entite);
+  return `${a.libelle} ${op.libelle}${v ? ' ' + v : ''}`;
+}
+export function phraseGroupe(g: Groupe, entite: Entite, racine = true): string {
+  const morceaux = g.conditions.map((c) => (estGroupe(c) ? (c.conditions.length > 1 ? `(${phraseGroupe(c, entite, false)})` : phraseGroupe(c, entite, false)) : phraseCondition(c, entite)));
+  return morceaux.join(g.lien === 'et' ? ' et ' : ' ou ') || (racine ? 'aucune condition' : '');
+}
+export const nombreConditions = (g: Groupe): number => g.conditions.reduce((n, c) => n + (estGroupe(c) ? nombreConditions(c) : 1), 0);
+
+function majDans(g: Groupe, id: number, fn: (x: any) => any): Groupe {
+  return { ...g, conditions: g.conditions.map((c) => (c.id === id ? fn(c) : estGroupe(c) ? majDans(c, id, fn) : c)).filter(Boolean) as any };
+}
+
+function LigneCondition({ c, entite, maj, retirer, prefixe, valeursConnues }: { c: Filtre; entite: Entite; maj: (c: Filtre) => void; retirer: () => void; prefixe: any; valeursConnues: (cle: string) => string[] }) {
+  const a = entite.attributs.find((x) => x.cle === c.cle)!;
+  return (
+    <div className="df-cond">
+      <span className="df-cond-lien">{prefixe}</span>
+      <Select size="small" className="df-cond-champ" value={c.cle} aria-label="Champ" showSearch={{ optionFilterProp: 'label' }}
+        onChange={(cle) => maj(filtreParDefaut(entite.attributs.find((x) => x.cle === cle)!, c.id))}
+        options={entite.attributs.filter((x) => x.filtrable).map((x) => ({ value: x.cle, label: x.libelle }))} />
+      <Select size="small" className="df-cond-op" value={c.op} aria-label="Opérateur" onChange={(op) => maj({ ...c, op, valeur: op === 'entre' ? [] : undefined })}
+        options={operateurs(a).map((o) => ({ value: o.cle, label: o.libelle }))} />
+      <div className="df-cond-valeur"><EditeurValeur a={a} fl={c} entite={entite} maj={(valeur) => maj({ ...c, valeur })} valeursConnues={valeursConnues(a.cle)} /></div>
+      <Button size="small" type="text" icon={<DeleteOutlined />} aria-label={`Retirer la condition ${a.libelle}`} onClick={retirer} />
+    </div>
+  );
+}
+
+export function EditeurAvance({ entite, g, maj, effacer, fermer, valeursConnues }: { entite: Entite; g: Groupe; maj: (g: Groupe) => void; effacer: () => void; fermer: () => void; valeursConnues: (cle: string) => string[] }) {
+  const premier = entite.attributs.find((a) => a.filtrable && a.type === 'etat') ?? entite.attributs.find((a) => a.filtrable)!;
+  const lienSelect = (x: Groupe, sous: boolean) => (
+    <Select size="small" variant="filled" value={x.lien} aria-label={sous ? 'Lien du groupe' : 'Lien des conditions'} popupMatchSelectWidth={false} onChange={(lien) => maj(sous ? majDans(g, x.id, (y) => ({ ...y, lien })) : { ...g, lien })}
+      options={[{ value: 'et', label: sous ? 'toutes' : 'toutes' }, { value: 'ou', label: 'au moins une' }]} />
+  );
+  const lignes = (x: Groupe, sous: boolean) => x.conditions.map((c, i) => {
+    const prefixe = i === 0 ? 'Où' : x.lien === 'et' ? 'et' : 'ou';
+    if (estGroupe(c)) return (
+      <div className="df-sous-groupe" key={c.id}>
+        <div className="df-sous-groupe-entete">
+          <span className="df-cond-lien">{prefixe}</span>
+          <span>{lienSelect(c, true)} de ces conditions :</span>
+          <span className="df-espace" />
+          <Button size="small" type="text" icon={<DeleteOutlined />} aria-label="Retirer ce groupe" onClick={() => maj(majDans(g, c.id, () => null))} />
+        </div>
+        {lignes(c, true)}
+        <Button size="small" type="link" icon={<PlusOutlined />} onClick={() => maj(majDans(g, c.id, (y) => ({ ...y, conditions: [...y.conditions, filtreParDefaut(premier, nouvelId())] })))}>Ajouter une condition au groupe</Button>
+      </div>
+    );
+    return <LigneCondition key={c.id} c={c} entite={entite} prefixe={prefixe} valeursConnues={valeursConnues} maj={(n) => maj(majDans(g, c.id, () => n))} retirer={() => maj(majDans(g, c.id, () => null))} />;
+  });
+  return (
+    <div className="df-avance" role="dialog" aria-label="Filtre avancé">
+      <div className="df-avance-titre"><PartitionOutlined aria-hidden /> Filtre avancé <Nouveau titre="Nouveau : le runtime ne combine pas encore les filtres en ET / OU (DT-11)" /></div>
+      <div className="df-avance-phrase-tete">Afficher les {entite.unite[1]} qui remplissent {lienSelect(g, false)} les conditions suivantes :</div>
+      <div className="df-avance-corps">{lignes(g, false)}</div>
+      <div className="df-avance-ajouts">
+        <Button size="small" icon={<PlusOutlined />} onClick={() => maj({ ...g, conditions: [...g.conditions, filtreParDefaut(premier, nouvelId())] })}>Ajouter une condition</Button>
+        <Button size="small" icon={<PartitionOutlined />} onClick={() => maj({ ...g, conditions: [...g.conditions, { id: nouvelId(), lien: g.lien === 'et' ? 'ou' : 'et', conditions: [filtreParDefaut(premier, nouvelId()), filtreParDefaut(premier, nouvelId())] }] })}>Ajouter un groupe</Button>
+      </div>
+      <div className="df-avance-lecture"><span className="df-discret">En clair : </span>{phraseGroupe(g, entite)}</div>
+      <div className="df-editeur-pied">
+        <Button type="text" size="small" danger onClick={effacer}>Effacer le filtre avancé</Button>
+        <Button size="small" onClick={fermer}>Fermer</Button>
+      </div>
+    </div>
+  );
+}
+
+export function PastilleAvance({ entite, g, maj, effacer, ouvertInitial, valeursConnues }: { entite: Entite; g: Groupe; maj: (g: Groupe) => void; effacer: () => void; ouvertInitial?: boolean; valeursConnues: (cle: string) => string[] }) {
+  const [ouvert, setOuvert] = useState(!!ouvertInitial);
+  const n = nombreConditions(g);
+  return (
+    <span className="df-pastille df-pastille-avance">
+      <Popover content={<EditeurAvance entite={entite} g={g} maj={maj} effacer={effacer} fermer={() => setOuvert(false)} valeursConnues={valeursConnues} />} trigger="click" open={ouvert} onOpenChange={(o) => { if (!o && document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)')) return; setOuvert(o); }} placement="bottomLeft" arrow={false}>
+        <button className="df-pastille-corps" aria-label={`Filtre avancé : ${phraseGroupe(g, entite)}. Modifier`}>
+          <PartitionOutlined aria-hidden />
+          <span className="df-pastille-champ">Filtre avancé</span>
+          <span className="df-pastille-valeur">{f.pluriel(n, ['condition', 'conditions'])}</span>
+        </button>
+      </Popover>
+      <button className="df-pastille-retirer" aria-label="Retirer le filtre avancé" onClick={effacer}><CloseOutlined /></button>
+    </span>
+  );
 }
