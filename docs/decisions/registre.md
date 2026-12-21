@@ -165,6 +165,39 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Statut :** validée le 15 déc. 2026, amendée : exigence abstraite sur une opération sensible (pas seulement une transition), point d'extension conceptuel seulement ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
 - **Recommandation :** ne rien concevoir avant une exigence métier ; noter qu'elle prendrait la forme d'une exigence d'assurance sur une transition, vérifiée côté serveur avec l'IAM (RFC 9470), jamais d'un code saisi dans l'application.
 
+## 4 bis. Décisions UX du runtime
+
+### DA-15 — Suivi d'un dossier : situation, circuit et historique distincts
+- **Statut :** décision UX validée le 21 déc. 2026 (trois composants, pas de fusion du circuit et de l'historique) ; décisions complémentaires D-S1 à D-S6 **validées par Ismaël le 21 déc. 2026** ([conception-suivi-approbations.md](../design/ux-rt/conception-suivi-approbations.md), section 9) :
+  - D-S1 : la situation est toujours en tête de fiche, dans tous les conteneurs, et ne porte pas l'action d'accent ;
+  - D-S2 : le circuit ne figure jamais dans l'historique, l'historique ne contient jamais d'étape à venir ;
+  - D-S3 : « n sur N » seulement pour un circuit linéaire sans condition en suspens ;
+  - D-S4 : historique par pas de 20, sans défilement infini, du plus récent au plus ancien ;
+  - D-S5 : refus définitif et retour pour correction se distinguent par l'état cible de `onReject`, sans propriété nouvelle ;
+  - D-S6 : les ajouts au contrat (E1 à E9) sont additifs et passent chacun par la référence avant `spring-react` ; ordre conseillé : E3, E5, E6.
+- **Contexte :** la fiche d'un enregistrement à cycle de vie mêlait un panneau d'approbation (`Steps`) et un historique repliable ; le circuit contient du futur, l'historique est un constat en ajout seul (décisions 1 et 2 de `conception-documents.md`).
+- **Options :** (a) un seul fil chronologique avec les étapes à venir ; (b) circuit et historique fusionnés en onglets ; (c) trois composants : situation propre à la personne, circuit (passé, présent, futur), historique (passé seul).
+- **Recommandation et raison :** (c), retenue. Le journal reste probant, le futur reste lisible, la situation dit à chacun ce qu'on attend de lui.
+- **Conséquences :** aucune notion nouvelle au métamodèle ; ajouts additifs au contrat (E1 à E9 de la conception : plusieurs circuits, échéance, raison d'une étape ignorée, tour, ordre et filtre de `_history`, relances et escalades, version décidée) ; modifications de champs à l'historique par DA-05 ; délégation au chantier 20 ; la décision 2 (pas de droit propre à l'historique) est gardée (contradiction C2).
+- **Principes :** client sans règle métier (le serveur dit qui décide) ; accessibilité (état jamais à la couleur seule) ; grille EXT-02 : mécanismes existants suffisants (question 1), quorum « k parmi n » écarté faute de besoin récurrent (question 2).
+- **Preuves attendues :** maquette UX-RT étape 6 (quinze cas, 26 captures) ; au lot UX, tests de bout en bout du client sur `suivi-achats` et `epreuve-documents` ; chaque ajout au contrat avec ses vecteurs et sa famille de contrôles.
+
+### DA-16 — Thème d'organisation distinct du thème standard
+- **Statut :** **validée par Ismaël le 21 déc. 2026**, décisions V1 à V5 et points P1, P2 ([conception-theme-bceao.md](../design/ux-rt/conception-theme-bceao.md), sections 2, 3 et 8) :
+  - V1 : la palette actuelle est retenue pour le thème BCEAO (avec les deux ajustements d'accessibilité) ; elle n'est pas présentée comme la charte officielle certifiée ;
+  - V2 : les thèmes sont définis par l'organisation, qui en désigne un par défaut ; chaque application peut avoir un thème différent, pris parmi ceux de l'organisation, sinon elle reçoit le thème par défaut ;
+  - P1 : l'application ne porte que le nom de son thème (`designSystem.theme`) ; les valeurs restent chez l'organisation ; un nom inconnu au démarrage donne le thème par défaut et une remarque à l'exploitant, jamais un échec ;
+  - P2 : un thème qui fixe une marque l'emporte sur `designSystem.primaryColor`, relevé par le validateur ; le thème standard laisse le projet choisir son accent ;
+  - V3 : attention en orangé brûlé #B54708 dans le thème BCEAO, distinct de la marque (1,61:1) et conforme partout ;
+  - V4 : propriété facultative `entete` d'un écran `form` ou `detail`, à concevoir au métamodèle (grille EXT-02 en section 5 de la conception) ;
+  - V5 : logo neutre tant qu'aucun logo autorisé n'est fourni, jamais redessiné ; un logo reçu passe par `designSystem.logo`.
+- **Contexte :** une organisation (BCEAO) veut ses couleurs dans les applications fabriquées, sans les imposer au cœur ni aux autres organisations ; seule une palette de travail non officielle est disponible, aucun logo autorisé.
+- **Options :** (a) couleurs dans `app.json` de chaque projet ; (b) thème d'organisation fixé par l'exploitant, au-dessus des jetons standard ; (c) thème codé dans le client.
+- **Recommandation et raison :** (b), précisée par V2 : thèmes définis par l'organisation, un thème par défaut, choix possible d'un thème par application. Les valeurs des thèmes restent hors du modèle ; les jetons minimaux du projet (décision 10 des documents) ne changent pas.
+- **Conséquences :** lecture d'un thème d'exploitation par le socle, servi par `/api/meta/public` ; contrastes vérifiés (deux ajustements de la palette de travail) ; aucune bibliothèque nouvelle ; logo neutre tant qu'aucun asset n'est autorisé.
+- **Principes :** modèle indépendant de la cible et de l'exploitation ; accessibilité (WCAG 2.2 AA, état jamais à la couleur seule) ; grille EXT-02 : mécanisme existant examiné (jetons du thème, décision 10), insuffisant pour un niveau organisation.
+- **Preuves attendues :** maquette UX-RT étape 7 (comparaison à composition identique, 21 captures) ; au lot, contrôle des contrastes en CI sur les deux thèmes.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
