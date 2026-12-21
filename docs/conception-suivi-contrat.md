@@ -1,6 +1,6 @@
 # Suivi des approbations : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique
 
-> **Statut :** proposée le 21 décembre 2026, **à valider par Ismaël avant tout code**.
+> **Statut :** proposée le 21 décembre 2026, **validée par Ismaël le 21 décembre 2026** (« Valider et réaliser » : questions Q1 à Q4 de la section 7 tranchées comme recommandé : `dueAt` aussi dans les tâches, `round` aussi dans les entrées de l'historique, `400` pour un `kind` inconnu, durées fixes sans jours ouvrés) ; **réalisée le 21 décembre 2026, étapes 1 à 3** (note « Réalisation » en fin de document).
 > **Origine :** écarts E3, E5 et E6 de [`docs/design/ux-rt/conception-suivi-approbations.md`](design/ux-rt/conception-suivi-approbations.md) (section 6). Décision D-S6 (DA-15) : ajouts **additifs** au contrat, d'abord dans la référence, puis dans `spring-react`.
 > **Périmètre :** le contrat (`docs/contrat-api.md`), le moteur de référence (`src/execution/`), `spring-react` et leurs OpenAPI. Il ne touche ni au métamodèle, ni au modèle résolu, ni au client web : les trois composants du suivi viendront à un lot UX à part.
 
@@ -107,3 +107,12 @@ Le client pourrait contourner E5 et E6 en lisant tout l'historique. Mais l'histo
 2. **Q2.** `round` dans les entrées de l'historique, calculé au moment de servir (décision 5) : oui, ou seulement dans `_approval`, le client reconstituant les tours précédents par `run` ?
 3. **Q3.** Refus en `400` d'un `kind` inconnu (décision 7), plutôt qu'une valeur ignorée : d'accord ?
 4. **Q4.** Durées fixes, sans jours ouvrés (décision 1) : on garde pour l'instant ? Un calendrier des jours ouvrés serait une notion nouvelle, à concevoir à part.
+
+## 8. Réalisation (21 décembre 2026)
+
+1. **Référence** : `echeanceDe` et `toursDe` (`src/execution/workflow.js`) ; `parametresDeLecture`, `round` à la lecture et `order`, `kind` avant la pagination (`src/execution/historique.js`) ; schémas `Approbation`, `Tache`, `EntreeHistorique` et paramètres `ordreHistorique`, `sortesHistorique` (`src/execution/openapi.js`) ; tests `tests/execution-suivi-contrat.test.js`. `dueAt` s'écrit comme `since` (`isoDe` : sans millisecondes nulles).
+2. **`spring-react`** : `MoteurDeWorkflow.echeance`, `Approbations.tours` (lecture de `defar_approbation`, sans colonne nouvelle), `Historique.lire` (contrôle des paramètres avant l'accès, filtre et inversion en mémoire sur les lignes déjà lues, comme la pagination ; l'étape 2 prévoyait `ORDER BY "rang" DESC` et le filtre en SQL : la lecture de tout le journal d'un enregistrement reste nécessaire pour `total`, et un journal par enregistrement est court), `OpenApi` ; tests `HistoriqueTest`, `ProcessusTest`, OpenAPI par persona régénérées par `outils/modeles-de-test.sh` et comparées par `EcartsDuContratTest` et `ParametresApplicatifsTest`.
+3. **Fabrication** : famille `historique` étendue (après chaque acte : `asc` par défaut, `desc` inverse exact, `kind=step,closed` sous-ensemble ordonné et `total`, `400`, `round` des entrées et de `_approval`), attendus déduits du journal lu et jamais du moteur de référence (le « round égal à celui de l'oracle » de la section 5 devient « round déduit de l'ordre des `run` », plus strict et sans oracle) ; trois mutants dans `tests/fabrication-documents.test.js` (order ignoré, kind ignoré, tours comptés à partir de 0). `dotnet-react`, en pause : une ligne à son `AVANCEMENT.md`.
+
+Pas de capacité nouvelle, pas de changement du métamodèle ni du modèle résolu. Les composants du suivi dans le client web restent au lot UX.
+

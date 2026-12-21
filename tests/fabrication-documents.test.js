@@ -84,7 +84,40 @@ describe('famille « historique »', () => {
       /qui a décidé une étape .* lit encore sa fiche et son historique/]) {
       assert.match(descriptions, motif);
     }
-    assert.match((await controler(achats)).controles.map((c) => c.description).join('\n'), /garde le nom du moment de l'acte quand la personne est renommée ensuite/);
+    const achatsDecrits = (await controler(achats)).controles.map((c) => c.description).join('\n');
+    assert.match(achatsDecrits, /garde le nom du moment de l'acte quand la personne est renommée ensuite/);
+    // Lecture de l'historique (docs/conception-suivi-contrat.md, E5 et E6).
+    for (const motif of [/order=desc rend exactement l'inverse de order=asc/, /kind=step,closed rend les seules étapes et clôtures/,
+      /un order ou un kind inconnu est refusé \(400\)/, /chaque étape et clôture porte le tour \(round\) de son circuit/, /le circuit en cours porte son run et son tour/]) {
+      assert.match(achatsDecrits, motif);
+    }
+  });
+
+  /** Routeur dont la lecture de l'historique est altérée : `requete` réécrit les paramètres, `corps` la réponse. */
+  const lectureAlteree = ({ requete = (q) => q, corps = (c) => c }) => (traiter) => (appel) => {
+    const historique = appel.methode === 'GET' && /\/_history$/.test(appel.chemin);
+    const r = traiter(historique ? { ...appel, requete: requete({ ...(appel.requete ?? {}) }) } : appel);
+    return r.status === 200 && appel.methode === 'GET' && appel.chemin.startsWith('/api/data/') ? { ...r, corps: corps(r.corps, historique) } : r;
+  };
+
+  test('mutant « order ignoré » : order=desc rend l\'ordre d\'écriture, et une valeur inconnue passe', async () => {
+    const bilan = await controler(achats, { envelopper: lectureAlteree({ requete: ({ order: _o, ...q }) => q }) });
+    assert.ok(echoue(bilan, /order=desc rend exactement l'inverse de order=asc/), echecs(bilan).join('\n'));
+    assert.ok(echoue(bilan, /un order ou un kind inconnu est refusé \(400\)/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « kind ignoré » : le filtre rend toutes les entrées', async () => {
+    const bilan = await controler(achats, { envelopper: lectureAlteree({ requete: ({ kind: _k, ...q }) => q }) });
+    assert.ok(echoue(bilan, /kind=step,closed rend les seules étapes et clôtures/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « tours comptés à partir de 0 » : round décalé dans l\'historique et dans _approval', async () => {
+    const decaler = (x) => (x && typeof x.round === 'number' ? { ...x, round: x.round - 1 } : x);
+    const bilan = await controler(achats, {
+      envelopper: lectureAlteree({ corps: (c, historique) => (historique ? { ...c, items: c.items.map(decaler) } : c?._approval ? { ...c, _approval: decaler(c._approval) } : c) }),
+    });
+    assert.ok(echoue(bilan, /chaque étape et clôture porte le tour \(round\) de son circuit/), echecs(bilan).join('\n'));
+    assert.ok(echoue(bilan, /le circuit en cours porte son run et son tour/), echecs(bilan).join('\n'));
   });
 
   test('mutant « nom résolu à la lecture » : le renommage après l\'acte se voit dans le journal', async () => {
