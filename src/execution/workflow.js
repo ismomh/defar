@@ -2,7 +2,7 @@
 // (docs/execution.md, « Workflow »). Un circuit s'ouvre quand un enregistrement entre dans l'état de
 // départ d'une transition soumise à approbation ; il vit dans la table _approvals.
 import { estVrai } from '../evaluation.js';
-import { estObjet, vide, sansVide, dureeEnMs, ENTITE } from './commun.js';
+import { estObjet, vide, sansVide, dureeEnMs, isoDe, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
@@ -37,7 +37,7 @@ function echeanceDe(moteur, def, openedAt) {
   const delai = dureeEnMs(def.timeout);
   if (!delai || !openedAt) return {};
   const due = Date.parse(openedAt) + delai;
-  return { dueAt: new Date(due).toISOString(), late: moteur.maintenant() >= due };
+  return { dueAt: isoDe(due), late: moteur.maintenant() >= due };
 }
 /** L'étape figée attend-elle une décision de ce login (sans regarder ses rôles) ? */
 const attendLogin = (etape, login) => etape.status === 'pending' && login !== null && login !== undefined && etape.approvers.includes(login);

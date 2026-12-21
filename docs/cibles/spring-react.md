@@ -105,9 +105,14 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
   `GET /api/data/{module}/{entité}/{id}/_history` les sert à qui lit l'enregistrement, par la règle de la fiche
   (`Lecture.visible` : `404`, ou `403` sans droit sur l'entité ; ancien approbateur et portée compris), valeurs
   filtrées par le niveau de lecture et liens `{ id, _display }` comme la fiche, paginé (50 par défaut, 200 au
-  plus) ; `POST /api/essai/observer` avec `history: true` sert le journal sans contrôle de droits. Une entité sans
+  plus), avec `order=desc` (inverse exact, avant la pagination) et `kind` (sortes retenues, avant la pagination ;
+  valeur inconnue refusée en `400` avant le contrôle d'accès), et `round` après `run` dans les entrées `step` et
+  `closed`, calculé à la lecture par `Approbations.tours` sur `defar_approbation`, jamais stocké
+  ([`conception-suivi-contrat.md`](../conception-suivi-contrat.md), E5 et E6) ; `POST /api/essai/observer` avec `history: true` sert le journal sans contrôle de droits. Une entité sans
   workflow n'a pas la route (`404`). L'OpenAPI décrit la route (`historique.<n>`), le schéma `EntreeHistorique`
-  et le paramètre `tailleHistorique`, comme la référence. Les colonnes `etat_depart`, `etat_arrivee` et
+  et les paramètres `tailleHistorique`, `ordreHistorique` et `sortesHistorique`, comme la référence. `_approval`
+  porte `run` et `round`, et son étape attendue `dueAt` et `late` quand elle déclare un délai ; une tâche porte
+  `dueAt` dans le même cas (`MoteurDeWorkflow.echeance`, E3). Les colonnes `etat_depart`, `etat_arrivee` et
   `etape_ouverte_le` gardent `from`, `to` et `openedAt`, que la liste de la conception ne nommait pas. La table
   n'est jamais purgée (conservation : chantier 23).
   **Migration** d'une base de tables du système en version 5 ou moins : la migration suivante crée la table et

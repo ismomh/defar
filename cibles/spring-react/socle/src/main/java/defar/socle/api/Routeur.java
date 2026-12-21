@@ -166,7 +166,8 @@ public final class Routeur {
             if (!moteur.processus().aUnHistorique(ref)) {
                 throw Probleme.introuvable("« " + c.p().get("entite") + " » n'a pas de cycle de vie, donc pas d'historique");
             }
-            return Reponse.ok(moteur.processus().historique(c.session(), ref, c.p().get("id"), c.requete().get("page"), c.requete().get("size")));
+            return Reponse.ok(moteur.processus().historique(c.session(), ref, c.p().get("id"), c.requete().get("page"), c.requete().get("size"),
+                    c.requete().get("order"), c.requete().get("kind")));
         });
         // Document d'un enregistrement à la demande (docs/contrat-api.md, « Documents ») : le PDF « non définitif », ou
         // ses valeurs canoniques avec format=values. Le segment _documents ne peut pas être un nom de membre.

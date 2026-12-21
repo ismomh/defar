@@ -180,7 +180,7 @@ class MigrationDeLHistoriqueTest {
         // Le journal servi par le moteur du modèle nouveau garde le motif, sous le nom nouveau.
         Moteur moteur = new Moteur(v2, new Magasin(jdbc, new DataSourceTransactionManager(source), v2), new Ilots(List.of()), MoteurDeProcessus::new, null);
         MoteurDeProcessus processus = (MoteurDeProcessus) moteur.processus();
-        Map<?, ?> servi = processus.historique(Session.SYSTEME, ENTITE, reservation.toString(), null, null);
+        Map<?, ?> servi = processus.historique(Session.SYSTEME, ENTITE, reservation.toString(), null, null, null, null);
         Map<?, ?> entree = (Map<?, ?>) ((List<?>) servi.get("items")).get(0);
         assertEquals(Map.of("motif", "Salle trop grande"), entree.get("values"), entree.toString());
         assertEquals(Map.of("motif", "Salle trop grande"), processus.observerHistorique(ENTITE, reservation.toString()).get(0).get("values"));

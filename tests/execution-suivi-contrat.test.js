@@ -31,7 +31,7 @@ async function achats() {
   return { ...ctx, appel, ok, demande, lire, historique };
 }
 
-const plus = (iso, ms) => new Date(Date.parse(iso) + ms).toISOString();
+const plus = (iso, ms) => new Date(Date.parse(iso) + ms).toISOString().replace('.000Z', 'Z');
 const JOUR = 24 * 3600 * 1000;
 
 describe('échéance d’une étape (E3)', () => {

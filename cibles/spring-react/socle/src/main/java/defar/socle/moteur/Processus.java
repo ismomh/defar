@@ -126,7 +126,7 @@ public interface Processus {
      * Historique d'un enregistrement servi à l'utilisateur ({@code GET …/{id}/_history}) : {@code { items, page, size,
      * total }}, permis à qui lit l'enregistrement ; {@code 404} pour une entité sans cycle de vie.
      */
-    Map<String, Object> historique(Session session, String entite, String id, String page, String taille);
+    Map<String, Object> historique(Session session, String entite, String id, String page, String taille, String ordre, String sortes);
 
     /** Mode essai : toutes les entrées de l'historique, sans contrôle de droits, même d'un enregistrement supprimé. */
     List<Map<String, Object>> observerHistorique(String entite, String id);

@@ -118,14 +118,16 @@ class HistoriqueTest {
                 Arrays.asList("transition", "valider", null, fatou),
                 Arrays.asList("closed", "circuit-validation", "approved", fatou)), items.stream().map(HistoriqueTest::resume).toList());
         // Forme d'une entrée, dans l'ordre de la référence ; run désigne le circuit ouvert.
-        assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "rank", "stepLabel", "openedAt", "outcome", "at", "by", "source"),
+        assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "round", "rank", "stepLabel", "openedAt", "outcome", "at", "by", "source"),
                 new ArrayList<>(items.get(2).keySet()));
-        assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "outcome", "closedBy", "at", "by", "source"), new ArrayList<>(items.get(6).keySet()));
+        assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "round", "outcome", "closedBy", "at", "by", "source"), new ArrayList<>(items.get(6).keySet()));
         assertEquals(List.of("kind", "transition", "transitionLabel", "from", "fromLabel", "to", "toLabel", "at", "by", "source"),
                 new ArrayList<>(items.get(1).keySet()));
         assertEquals(Arrays.asList(null, "Système"), Arrays.asList(((Map<?, ?>) items.get(4).get("by")).get("login"), ((Map<?, ?>) items.get(4).get("by")).get("label")));
         assertEquals("valider", items.get(6).get("closedBy"));
         assertEquals(items.get(2).get("run"), items.get(6).get("run"));
+        assertEquals(1, items.get(2).get("round"));
+        assertEquals(1, items.get(6).get("round"));
         assertTrue(items.stream().allMatch(e -> "engine".equals(e.get("source"))));
     }
 
@@ -203,6 +205,37 @@ class HistoriqueTest {
         Reponse p2 = historique("awa", id, Map.of("page", "2", "size", "1"));
         assertEquals(Arrays.asList(2, 1, 2, "transition"), Arrays.asList(valeur(p2, "page"), valeur(p2, "size"), valeur(p2, "total"), valeur(p2, "items.0.kind")));
         assertEquals(200, valeur(historique("awa", id, Map.of("size", "1000")), "size"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void orderDescInverseExactementAvantLaPaginationEtKindFiltreAvantLaPagination() {
+        String id = reservation("awa", 8);
+        reussie("awa", id, "soumettre", null);
+        reussie("moussa", id, "valider", null);
+        reussie("fatou", id, "valider", null);
+        List<Map<String, Object>> asc = entrees("awa", id);
+        assertEquals(asc, items(historique("awa", id, Map.of("order", "asc"))));
+        List<Map<String, Object>> desc = new ArrayList<>(asc);
+        java.util.Collections.reverse(desc);
+        assertEquals(desc, items(historique("awa", id, Map.of("order", "desc"))));
+        Reponse page = historique("awa", id, Map.of("order", "desc", "page", "2", "size", "2"));
+        assertEquals(desc.subList(2, 4), items(page));
+        assertEquals(7, valeur(page, "total"));
+        Reponse filtre = historique("awa", id, Map.of("kind", " step, closed "));
+        assertEquals(asc.stream().filter(e -> List.of("step", "closed").contains(e.get("kind"))).toList(), items(filtre));
+        assertEquals(4, valeur(filtre, "total"));
+        Reponse dernier = historique("awa", id, Map.of("kind", "transition", "order", "desc", "size", "1"));
+        assertEquals(Arrays.asList("valider", 2), Arrays.asList(valeur(dernier, "items.0.transition"), valeur(dernier, "total")));
+    }
+
+    @Test
+    void unOrderOuUnKindInconnuEstRefuseAvantToutControleDAcces() {
+        String id = reservation("awa", 8);
+        for (Map<String, String> requete : List.of(Map.of("order", "recent"), Map.of("kind", "etape"), Map.of("kind", ""), Map.of("kind", "step,inconnu"))) {
+            assertEquals(400, historique("awa", id, requete).statut(), requete::toString);
+            assertEquals(400, historique("ibrahima", "00000000-0000-0000-0000-000000000000", requete).statut(), requete::toString);
+        }
     }
 
     @Test
