@@ -33,7 +33,13 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
   const principale = actions.find((a) => a.principale);
   const secondaires = actions.filter((a) => !a.principale && a.cle !== 'modifier');
   const peutModifier = actions.some((a) => a.cle === 'modifier') || (!entite.etats && moi.cle === 'oumar');
-  const proprietes = entite.attributs.filter((a) => a.propriete && a.cle !== 'etat');
+  const attribut = (cle: string) => entite.attributs.find((a) => a.cle === cle);
+  const dansLEntete = (cles?: string[]) => (cles ?? []).map(attribut).filter((a): a is NonNullable<typeof a> => !!a && r[a.cle] !== undefined && r[a.cle] !== null && r[a.cle] !== '');
+  const sousTitre = dansLEntete(entite.entete?.sousTitre);
+  const valeursPrioritaires = dansLEntete(entite.entete?.valeurs);
+  // Les valeurs déjà dans l'en-tête ne se répètent pas dans les propriétés.
+  const enTeteCles = new Set([...(entite.entete?.sousTitre ?? []), ...(entite.entete?.valeurs ?? []), ...(entite.entete?.marques ?? [])]);
+  const proprietes = entite.attributs.filter((a) => a.propriete && a.cle !== 'etat' && !enTeteCles.has(a.cle));
   const large = conteneur === 'page';
   // Une seule projection du dossier pour les trois composants de suivi : ils ne peuvent pas se contredire.
   const suivi = useMemo(() => (entite.etats ? projeterDemande(r, moi) : projeterSimple(r)), [r, moi, entite]);
@@ -71,9 +77,17 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
       <div className="df-fiche-surtitre">
         {entite.reference && <span className="df-reference">{r[entite.reference]}</span>}
         {entite.etats && <StatusBadge entite={entite} valeur={r.etat} />}
-        {r.urgente && <span className="df-etiquette-urgente">Urgente</span>}
+        {(entite.entete?.marques ?? []).filter((c) => r[c]).map((c) => <span key={c} className="df-etiquette-urgente">{attribut(c)?.libelle}</span>)}
       </div>
       <h2 className="df-fiche-titre">{r[entite.titre]}</h2>
+      {sousTitre.length > 0 && <div className="df-fiche-sous-titre">{sousTitre.map((a) => <span key={a.cle}>{a.type === 'personne' || a.type === 'liste' || a.type === 'texte' ? String(r[a.cle]) : <Valeur attribut={a} valeur={r[a.cle]} entite={entite} />}</span>)}</div>}
+      {valeursPrioritaires.length > 0 && (
+        <dl className="df-valeurs-prioritaires">
+          {valeursPrioritaires.map((a, i) => (
+            <div key={a.cle} className={i === 0 ? 'df-valeur-premiere' : undefined}><dt>{a.libelle}</dt><dd><Valeur attribut={a} valeur={r[a.cle]} entite={entite} /></dd></div>
+          ))}
+        </dl>
+      )}
       <div className="df-fiche-actions">
         {principale && boutonAction(principale, true)}
         {secondaires.filter((a) => a.cle === 'refuser').map((a) => boutonAction(a, false))}

@@ -13,7 +13,7 @@ body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; background: 
 .df-separateur { height: 1px; background: var(--df-bordure); margin: 6px 0; }
 
 /* Barre de réglages de la maquette (remplace la bande « Mode essai » pendant la revue) */
-.df-barre-maquette { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 4px 16px; font-size: 12px; background: var(--df-enfonce); border-bottom: 1px solid var(--df-bordure); color: var(--df-texteDiscret); }
+.df-barre-maquette { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 4px 16px; font-size: 12px; background: var(--df-enfonce); border-bottom: 1px solid var(--df-bordure); color: var(--df-texteDiscret); }
 .df-barre-maquette label { display: inline-flex; align-items: center; gap: 6px; }
 .df-barre-maquette-titre { font-weight: 600; color: var(--df-texte); }
 
@@ -168,7 +168,7 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-fiche-principale { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 10px; padding: 16px 20px; }
 .df-h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; display: flex; gap: 6px; align-items: center; }
 .df-fiche-suivi .df-h3:first-child { margin-top: 0; }
-@media (max-width: 960px) { .df-fiche-colonnes { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .df-fiche-colonnes { grid-template-columns: minmax(0, 1fr); } }
 
 /* Direction visuelle */
 .df-direction { padding: 24px; max-width: 1280px; }
@@ -307,8 +307,7 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 
 /* ---------------------------------------------------------------- Étape 4 : sélection, masse, ET/OU, affichage, vues personnelles */
 .df-col-sel { padding-inline: 8px 0 !important; }
-.df-cadre-table .ant-table-tbody > tr.df-ligne-selectionnee > td { background: color-mix(in srgb, var(--df-accent-doux) 70%, transparent) !important; }
-.df-cadre-table .ant-table-tbody > tr.df-ligne-selectionnee > td:first-child { box-shadow: inset 2px 0 0 var(--df-accent); }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-selectionnee > td { background: color-mix(in srgb, var(--df-accent-doux) 70%, var(--df-panneau)) !important; }
 .df-cadre-table .ant-table-tbody > tr.df-ligne-groupe > td { background: var(--df-fond) !important; padding-block: 6px !important; }
 .df-cadre-table .ant-table-tbody > tr.df-ligne-plus > td { padding-block: 2px !important; }
 .df-groupe-entete { display: flex; align-items: center; gap: 10px; }
@@ -398,7 +397,8 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-format-telephone .df-cadre-table { border-radius: 0; border-inline: 0; }
 .df-format-telephone .df-barre-outils .df-recherche { flex: 1; width: auto; }
 .df-format-telephone .df-page-fiche { padding: 4px 14px 96px; }
-.df-format-telephone .df-fiche-colonnes { grid-template-columns: 1fr; gap: 12px; }
+.df-format-telephone .df-fiche-colonnes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.df-format-telephone .df-bloc:has(> .df-table-lignes) { overflow-x: auto; }
 .df-format-telephone .df-fiche-principale { padding: 12px; }
 .df-format-telephone .df-proprietes { grid-template-columns: 1fr; }
 .df-format-telephone .df-fiche-page .df-fiche-titre { font-size: 19px; }
@@ -596,3 +596,28 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-format-telephone .df-situation-bouton.df-seulement-etroit { display: inline-flex !important; }
 .df-format-telephone .df-depliable.df-seulement-etroit:not([hidden]) { display: grid !important; }
 .df-format-telephone .df-aside-circuit { display: none; }
+
+/* ---------------------------------------------------------------- Étape 7 : thème d'organisation, liste et en-tête de fiche */
+/* Ligne ouverte ≠ lignes cochées. Ouverte : fond neutre enfoncé, barre d'accent de 3 px, titre souligné d'un repère « ouverte ».
+   Cochée : fond d'accent doux et case cochée, sans barre. Les deux peuvent se cumuler. */
+.df-cadre-table .ant-table-tbody > tr.df-ligne-active > td { background: var(--df-enfonce) !important; }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-active > td:first-child { box-shadow: inset 3px 0 0 var(--df-accent); }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-active.df-ligne-selectionnee > td { background: color-mix(in srgb, var(--df-accent-doux) 70%, var(--df-enfonce)) !important; }
+.df-cadre-table .ant-table-tbody > tr.df-ligne-active .df-titre-ligne { font-weight: 600; }
+.df-ouverte { font-size: 11px; color: var(--df-texteDiscret); border: 1px solid var(--df-bordureChamp); border-radius: 4px; padding: 0 4px; line-height: 16px; flex: none; }
+.df-compteur-filtres { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--df-accent); color: var(--df-sur-accent); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.df-filtrer-actif { border-color: var(--df-accent) !important; color: var(--df-accent) !important; }
+
+/* Marque d'appoint (thème d'organisation) : filet décoratif seulement, jamais un état ni du texte. */
+[data-organisation="bceao"] .df-entete { box-shadow: inset 0 3px 0 var(--df-marque); }
+[data-organisation="bceao"] .df-marque { box-shadow: inset 0 3px 0 var(--df-marque); }
+
+/* En-tête de fiche piloté par les métadonnées : sous-titre et valeurs prioritaires */
+.df-fiche-sous-titre { color: var(--df-texteDiscret); font-size: 13px; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; }
+.df-fiche-sous-titre > span + span::before { content: '·'; margin-right: 6px; }
+.df-valeurs-prioritaires { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0 0; }
+.df-valeurs-prioritaires > div { min-width: 0; }
+.df-valeurs-prioritaires dt { font-size: 11px; color: var(--df-texteDiscret); text-transform: none; }
+.df-valeurs-prioritaires dd { margin: 0; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.df-valeur-premiere dd { font-size: 18px; }
+.df-format-telephone .df-valeurs-prioritaires { gap: 6px 16px; }

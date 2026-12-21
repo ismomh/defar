@@ -7,8 +7,8 @@ C'est une **maquette, pas le produit**. Les données sont fictives et en mémoir
 ## Ouvrir la maquette
 
 - **`maquette-UX-RT.html`** : un seul fichier autonome (police Inter embarquée, aucun accès réseau). Il s'ouvre directement dans un navigateur.
-- La **barre de maquette** en haut de l'écran permet de choisir la persona (Fatou Sow, demandeuse ; Moussa Ndiaye, valideur ; Oumar Fall, gestionnaire des achats), le thème (clair, sombre, système), la densité (compacte, confortable), l'état simulé du serveur et le projet. Le projet change la couleur d'accent : bleu #1F4E79 ou vert #1E6B3A.
-- Paramètres d'adresse, utiles pour revenir à un écran précis : `persona`, `theme`, `densite`, `accent`, `ecran` (`demandes`, `fournisseurs`, `taches`, `direction`, `suivi`), `peek`, `mode` (`split`, `centre`, `page`), `vue`, `filtres=demo` et `simuler`. `simuler` vaut `normal`, `chargement`, `vide`, `reseau`, `session`, `refuse` ou `partiel`.
+- La **barre de maquette** en haut de l'écran permet de choisir la persona (Fatou Sow, demandeuse ; Moussa Ndiaye, valideur ; Oumar Fall, gestionnaire des achats), le thème (clair, sombre, système), l'organisation (standard ou BCEAO), la densité (compacte, confortable), l'état simulé du serveur et le projet. Le projet change la couleur d'accent : bleu #1F4E79 ou vert #1E6B3A.
+- Paramètres d'adresse, utiles pour revenir à un écran précis : `persona`, `theme`, `densite`, `accent`, `organisation`, `ecran` (`demandes`, `fournisseurs`, `taches`, `direction`, `suivi`), `peek`, `mode` (`split`, `centre`, `page`), `vue`, `filtres=demo` et `simuler`. `simuler` vaut `normal`, `chargement`, `vide`, `reseau`, `session`, `refuse` ou `partiel`.
 - Pour reconstruire : dans `prototype/`, lancer `npm install` puis `npm run build`, et copier `dist/index.html` vers `maquette-UX-RT.html`. Pour le mode développement : `npm run dev`.
 
 ## Écrans et captures
@@ -104,6 +104,23 @@ Décision UX validée (DA-15) : situation, circuit et historique en trois compos
 | 09 à 11 | Téléphone : situation, circuit déplié, historique |
 | 12 à 25 | Cas limites : brouillon et circuit prévu, attente vue du demandeur, valideur ayant statué, étapes parallèles, plusieurs tâches, délégation, refus définitif, modification après approbation, étapes automatique et ignorée, bloquée (téléphone), annulée, circuit modifié, sans circuit, historique vu par l'auditrice |
 | 26 | Panneau en sombre |
+
+### Étape 7 : thème d'organisation BCEAO, liste et en-tête de fiche (`captures/etape-7/`)
+
+Conception : [`docs/design/ux-rt/conception-theme-bceao.md`](../../ux-rt/conception-theme-bceao.md) (proposée, DA-16). Réglage « Organisation » de la barre de maquette, adresse `?organisation=bceao`. Palette de **travail, non officielle** ; aucun logo officiel. Les changements de la liste et de la fiche valent pour les deux thèmes (les captures des étapes 1 à 5 montrent l'état antérieur).
+
+| N° | Écran (standard 01 à 08, BCEAO 09 à 16, mêmes données) |
+|---|---|
+| 01, 09 | Liste : compteur de filtres actifs sur « Filtrer », « Effacer les filtres » |
+| 02, 10 | Vue « À traiter » : « Traiter à la suite », deux lignes cochées ; plus d'entrée « À traiter » dans le menu |
+| 03, 11 | Détail latéral : ligne ouverte (« Ouverte ») distincte des lignes cochées ; en-tête déclaré (sous-titre, valeurs prioritaires) |
+| 04, 12 | Historique volumineux (105 entrées) d'une demande à valider |
+| 05, 13 | Vue partagée |
+| 06, 14 | Pleine page avec le circuit |
+| 07, 15 | Téléphone : liste |
+| 08, 16 | Téléphone : fiche |
+| 17 | BCEAO en sombre (non exigé : accent éclairci, surfaces standard) |
+| 18 à 21 | Planches de comparaison côte à côte : liste, détail latéral, pleine page, téléphone |
 
 ## Choix faits
 

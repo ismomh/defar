@@ -78,6 +78,7 @@ interface Props {
   creer?: () => void;
   // Actions de masse : une requête par enregistrement, le serveur juge chacune.
   traiterUn?: (id: string, action: string, motif: string | undefined, rang: number) => Promise<{ ok: boolean; raison?: string }>;
+  traiterALaSuite?: () => void;  // vue « À traiter » : ouvrir la première en vue partagée
   format?: 'bureau' | 'tablette' | 'telephone';
   erreur?: any;                 // état d'erreur rendu à la place du tableau
   bandeau?: any;                // bandeau d'affichage partiel
@@ -259,6 +260,7 @@ export function DataGrid(p: Props) {
           {entite.reference && <span className="df-reference">{r[entite.reference]}</span>}
           <span className="df-titre-ligne">{r[entite.titre]}</span>
           {r.urgente && <Tooltip title="Urgente"><ThunderboltFilled className="df-urgente" aria-label="Urgente" /></Tooltip>}
+          {r.id === p.activeId && <span className="df-ouverte">Ouverte</span>}
         </span>
       ),
     },
@@ -299,6 +301,7 @@ export function DataGrid(p: Props) {
         ] }}>
           <Button icon={<MoreOutlined />} aria-label="Autres actions" />
         </Dropdown>
+        {p.traiterALaSuite && etat.vue === 'atraiter' && total > 0 && p.format !== 'telephone' && <Button icon={<ColumnWidthOutlined />} onClick={p.traiterALaSuite}>Traiter à la suite</Button>}
         {peutCreer && (p.format === 'telephone' ? <Button type="primary" shape="circle" icon={<PlusOutlined />} onClick={p.creer} aria-label={entite.creer} /> : <Button type="primary" icon={<PlusOutlined />} onClick={p.creer}>{entite.creer}</Button>)}
       </div>
     </div>
@@ -424,7 +427,7 @@ export function DataGrid(p: Props) {
   const barre = telephone ? barreTelephone : (
     <div className="df-barre-outils">
       <Input className="df-recherche" allowClear prefix={<SearchOutlined />} placeholder={`Rechercher par ${[entite.reference && 'référence', 'objet'].filter(Boolean).join(' ou ')}…`.replace('objet', entite.attributs.find((a) => a.cle === entite.titre)!.libelle.toLowerCase())} value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher" />
-      <BoutonFiltrer entite={entite} avance={() => {
+      <BoutonFiltrer entite={entite} actifs={nbFiltres} avance={() => {
         const premier = entite.attributs.find((a) => a.filtrable && a.type === 'etat') ?? entite.attributs.find((a) => a.filtrable)!;
         if (!etat.avance) majEtat({ avance: { id: nouvelId(), lien: 'et', conditions: etat.filtres.length ? etat.filtres : [filtreParDefaut(premier, nouvelId())] }, filtres: [], page: 1 });
         setOuvrirAv((n) => n + 1);
@@ -449,7 +452,7 @@ export function DataGrid(p: Props) {
           maj={(n) => majEtat({ filtres: etat.filtres.map((x) => (x.id === n.id ? n : x)), page: 1, ouvrirFiltre: undefined })}
           retirer={() => majEtat({ filtres: etat.filtres.filter((x) => x.id !== fl.id), page: 1, ouvrirFiltre: undefined })} />
       ))}
-      <Button type="link" size="small" onClick={() => majEtat({ filtres: [], avance: undefined, page: 1 })}>Réinitialiser</Button>
+      <Button type="link" size="small" icon={<CloseOutlined />} onClick={() => majEtat({ filtres: [], avance: undefined, page: 1 })}>Effacer les filtres</Button>
       {etat.avance && <div className="df-phrase-filtre"><span className="df-discret">Affiché : </span>{f.pluriel(total, entite.unite)} où {phraseGroupe({ id: 0, lien: 'et', conditions: [...(etat.avance.conditions.length ? [etat.avance] : []), ...etat.filtres] }, entite)}</div>}
     </div>
   );
@@ -609,7 +612,8 @@ export function DataGrid(p: Props) {
             }}
             onRow={(r: any) => (r._groupe !== undefined || r._plus !== undefined ? {} : {
               tabIndex: 0,
-              'aria-selected': r.id === p.activeId,
+              'aria-selected': selection.has(r.id),
+              'aria-current': r.id === p.activeId ? 'true' : undefined,
               onClick: (e: any) => { if ((e.target as HTMLElement).closest('button,a,.ant-dropdown,.df-col-sel')) return; if (e.shiftKey || e.metaKey || e.ctrlKey) { e.preventDefault(); basculer(r.id, e.shiftKey); return; } p.ouvrir(r.id); },
               onContextMenu: (e) => { e.preventDefault(); setMenuContexte({ x: e.clientX, y: e.clientY, id: r.id }); },
               onKeyDown: (e) => {

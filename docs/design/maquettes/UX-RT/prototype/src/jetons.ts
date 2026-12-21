@@ -20,6 +20,19 @@ export const ACCENTS: Record<string, Accent> = {
   vert: { nom: 'Vert #1E6B3A', clair: '#1E6B3A', clairDoux: '#E7F3EB', sombre: '#7CC796', sombreDoux: '#18291F', surSombre: '#0B1F12' },
 };
 
+// Thème d'organisation : couche fixée à l'installation ou à l'organisation (jamais dans le cœur ni dans le modèle).
+// Il remplace des surfaces, la marque et l'accent ; les couleurs métier (succès, attention, erreur, info) restent
+// sémantiques et distinctes de la marque. « standard » ne remplace rien.
+export interface Organisation {
+  cle: string;
+  nom: string;
+  accent?: Accent;                                   // marque principale ; verrouille l'accent du projet
+  marque?: string;                                   // couleur d'appoint décorative (jamais un état, jamais du texte)
+  clair?: Partial<Record<keyof typeof SURFACES.clair, string>>;
+  sombre?: Partial<Record<keyof typeof SURFACES.clair, string>>;
+  note?: string;
+}
+
 export const SURFACES = {
   clair: {
     fond: '#F6F7F9',          // fond de l'application
@@ -63,6 +76,38 @@ export const SURFACES = {
   },
 };
 
+
+export const ORGANISATIONS: Record<string, Organisation> = {
+  standard: { cle: 'standard', nom: 'Standard' },
+  // Palette de TRAVAIL, non officielle : proposition UX inspirée de l'identité publique, à remplacer par la charte
+  // interne si elle existe. Aucun logo officiel : le logo neutre de l'application est gardé.
+  bceao: {
+    cle: 'bceao',
+    nom: 'BCEAO (palette de travail)',
+    accent: { nom: 'Brun #654331', clair: '#654331', clairDoux: '#F5EEE8', sombre: '#D2AE96', sombreDoux: '#2A211C', surSombre: '#1A120D' },
+    marque: '#E8AD19',
+    clair: {
+      fond: '#F7F8FA', panneau: '#FFFFFF', eleve: '#FFFFFF', survol: '#F2F4F7', enfonce: '#EAECF0',
+      texte: '#1D2939',
+      texteDiscret: '#5F6879',   // #667085 proposé, assombri : 4,33:1 seulement sur le fond doux de la marque
+      texteDesactive: '#98A2B3',
+      bordure: '#E4E7EC',
+      bordureChamp: '#7B8496',   // 3,76:1 sur blanc (la bordure #E4E7EC ne sert qu'aux séparations)
+      focus: '#2563EB',          // le focus reste une fonction, pas une couleur de marque (5,17:1)
+      succes: '#18794E', succesDoux: '#E7F4EE',
+      attention: '#92400E', attentionDoux: '#FDF2E2',
+      erreur: '#B42318', erreurDoux: '#FDECEA',
+      info: '#245A80', infoDoux: '#E8F0F7',
+      neutre: '#5F6879', neutreDoux: '#F2F4F7',
+    },
+    note: 'Sombre : surfaces sombres standard, accent brun éclairci (non fourni par la palette de travail).',
+  },
+};
+
+export function surfaces(theme: Theme, org: Organisation) {
+  return { ...SURFACES[theme], ...(org[theme] ?? {}) } as typeof SURFACES.clair;
+}
+
 export const ESPACES = [4, 8, 12, 16, 24, 32];
 export const RAYONS = { petit: 4, moyen: 6, grand: 10 };
 export const MOUVEMENT = { court: 100, moyen: 180, long: 240, courbe: 'cubic-bezier(.2,.8,.2,1)' };
@@ -74,14 +119,15 @@ export const DENSITES = {
 
 export const POLICE = `'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
 
-export function variablesCss(theme: Theme, accent: Accent, densite: Densite): Record<string, string> {
-  const s = SURFACES[theme];
+export function variablesCss(theme: Theme, accent: Accent, densite: Densite, org: Organisation = ORGANISATIONS.standard): Record<string, string> {
+  const s = surfaces(theme, org);
   const d = DENSITES[densite];
   const v: Record<string, string> = {};
   for (const [k, val] of Object.entries(s)) v[`--df-${k}`] = String(val);
   v['--df-accent'] = theme === 'clair' ? accent.clair : accent.sombre;
   v['--df-accent-doux'] = theme === 'clair' ? accent.clairDoux : accent.sombreDoux;
   v['--df-sur-accent'] = theme === 'clair' ? '#FFFFFF' : accent.surSombre;
+  v['--df-marque'] = org.marque ?? 'transparent';
   v['--df-ligne'] = d.ligne + 'px';
   v['--df-police'] = d.police + 'px';
   v['--df-cellule'] = d.cellule + 'px';
@@ -93,8 +139,8 @@ export function variablesCss(theme: Theme, accent: Accent, densite: Densite): Re
 }
 
 // Projection vers Ant Design 6 : un ConfigProvider, aucun composant enveloppé.
-export function themeAntd(theme: Theme, accent: Accent, densite: Densite, algos: { dark: any; compact: any; defaut: any }) {
-  const s = SURFACES[theme];
+export function themeAntd(theme: Theme, accent: Accent, densite: Densite, algos: { dark: any; compact: any; defaut: any }, org: Organisation = ORGANISATIONS.standard) {
+  const s = surfaces(theme, org);
   const d = DENSITES[densite];
   const couleurAccent = theme === 'clair' ? accent.clair : accent.sombre;
   return {

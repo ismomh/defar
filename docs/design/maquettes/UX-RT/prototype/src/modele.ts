@@ -31,6 +31,12 @@ export interface Entite {
   vues: Vue[];
   sections: string[];        // onglets de la fiche
   creer?: string;            // libellé de l'action de création
+  // En-tête de la fiche, déclaré par l'analyste (proposition, conception-theme-bceao.md) : rien n'y est codé en dur.
+  entete?: {
+    sousTitre?: string[];      // attributs lus en une phrase sous le titre
+    valeurs?: string[];        // valeurs prioritaires, la première mise en avant
+    marques?: string[];        // booléens montrés en étiquette quand ils sont vrais
+  };
 }
 
 export const ETATS_DEMANDE: Etat[] = [
@@ -54,6 +60,7 @@ export const DEMANDE: Entite = {
   reference: 'reference',
   titre: 'objet',
   creer: 'Nouvelle demande',
+  entete: { sousTitre: ['demandeur', 'site', 'categorie'], valeurs: ['montant', 'dateBesoin', 'fournisseur'], marques: ['urgente'] },
   attributs: [
     { cle: 'reference', libelle: 'Référence', type: 'reference', filtrable: false },
     { cle: 'objet', libelle: 'Objet', type: 'texte', filtrable: true, colonne: true, largeur: undefined },
@@ -88,6 +95,7 @@ export const FOURNISSEUR: Entite = {
   reference: 'code',
   titre: 'raisonSociale',
   creer: 'Nouveau fournisseur',
+  entete: { sousTitre: ['categorie', 'ville'], valeurs: ['commande2026', 'contact', 'depuis'] },
   attributs: [
     { cle: 'code', libelle: 'Code', type: 'reference' },
     { cle: 'raisonSociale', libelle: 'Raison sociale', type: 'texte', filtrable: true, colonne: true, largeur: 300 },

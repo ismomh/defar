@@ -147,7 +147,7 @@ export function FilterChip({ entite, fl, maj, retirer, ouvertInitial, valeursCon
   );
 }
 
-export function BoutonFiltrer({ entite, ajouter, avance }: { entite: Entite; ajouter: (cle: string) => void; avance: () => void }) {
+export function BoutonFiltrer({ entite, ajouter, avance, actifs = 0 }: { entite: Entite; ajouter: (cle: string) => void; avance: () => void; actifs?: number }) {
   const [q, setQ] = useState('');
   const [ouvert, setOuvert] = useState(false);
   const champs = useMemo(() => entite.attributs.filter((a) => a.filtrable && a.libelle.toLowerCase().includes(q.toLowerCase())), [entite, q]);
@@ -173,7 +173,7 @@ export function BoutonFiltrer({ entite, ajouter, avance }: { entite: Entite; ajo
         onClick: ({ key }) => { setOuvert(false); setQ(''); if (key === '_avance') avance(); else ajouter(key); },
       }}
     >
-      <Button icon={<FilterOutlined />}>Filtrer</Button>
+      <Button icon={<FilterOutlined />} className={actifs ? 'df-filtrer-actif' : undefined} aria-label={actifs ? `Filtrer, ${actifs} ${actifs > 1 ? 'filtres actifs' : 'filtre actif'}` : undefined}>Filtrer{actifs ? <span className="df-compteur-filtres" aria-hidden>{actifs}</span> : null}</Button>
     </Dropdown>
   );
 }

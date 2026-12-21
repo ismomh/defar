@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Splitter, Tooltip, theme as antTheme } from 'antd';
 import frFR from 'antd/locale/fr_FR';
-import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, ApartmentOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined, MenuOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, ApartmentOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, TagsOutlined, MenuOutlined, ReloadOutlined } from '@ant-design/icons';
 import 'dayjs/locale/fr';
 import dayjs from 'dayjs';
-import { ACCENTS, themeAntd, variablesCss, type Densite } from './jetons';
+import { ACCENTS, ORGANISATIONS, themeAntd, variablesCss, type Densite } from './jetons';
 import { DEMANDE, FOURNISSEUR, type Entite } from './modele';
 import { DEMANDES, FOURNISSEURS, PERSONAS, aTraiterPar, actionsPermises, CIRCUIT, AUJOURDHUI } from './donnees';
 import { DataGrid, appliquer, etatInitial, TAILLE_PAGE, type EtatListe } from './composants/DataGrid';
@@ -27,11 +27,14 @@ export default function App() {
   const [themeChoisi, setThemeChoisi] = useState<'clair' | 'sombre' | 'systeme'>('clair');
   const [densite, setDensite] = useState<Densite>('compacte');
   const [accentCle, setAccentCle] = useState('bleu');
+  const [organisationCle, setOrganisationCle] = useState('standard');
+  const organisation = ORGANISATIONS[organisationCle] ?? ORGANISATIONS.standard;
   const [personaCle, setPersonaCle] = useState('moussa');
   const systemeSombre = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
   const theme = themeChoisi === 'systeme' ? (systemeSombre ? 'sombre' : 'clair') : themeChoisi;
-  const accent = ACCENTS[accentCle];
-  const cfg = useMemo(() => themeAntd(theme, accent, densite, { dark: antTheme.darkAlgorithm, compact: antTheme.compactAlgorithm, defaut: antTheme.defaultAlgorithm }), [theme, accent, densite]);
+  // Un thème d'organisation qui porte une marque verrouille l'accent du projet (décision à valider, conception-theme-bceao.md).
+  const accent = organisation.accent ?? ACCENTS[accentCle];
+  const cfg = useMemo(() => themeAntd(theme, accent, densite, { dark: antTheme.darkAlgorithm, compact: antTheme.compactAlgorithm, defaut: antTheme.defaultAlgorithm }, organisation), [theme, accent, densite, organisation]);
 
   // Paramètres d'adresse pour les captures (?theme=sombre&densite=confortable&persona=fatou&ecran=…&peek=D1&mode=page)
   const params = new URLSearchParams(location.search);
@@ -39,20 +42,22 @@ export default function App() {
     if (params.get('theme')) setThemeChoisi(params.get('theme') as any);
     if (params.get('densite')) setDensite(params.get('densite') as any);
     if (params.get('accent')) setAccentCle(params.get('accent')!);
+    if (params.get('organisation')) setOrganisationCle(params.get('organisation')!);
     if (params.get('persona')) setPersonaCle(params.get('persona')!);
   }, []);
 
   useLayoutEffect(() => {
-    const v = variablesCss(theme, accent, densite);
+    const v = variablesCss(theme, accent, densite, organisation);
     for (const [k, val] of Object.entries(v)) document.documentElement.style.setProperty(k, val);
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.densite = densite;
-  }, [theme, accent, densite]);
+    document.documentElement.dataset.organisation = organisation.cle;
+  }, [theme, accent, densite, organisation]);
 
   return (
     <ConfigProvider theme={cfg as any} locale={frFR}>
       <AntApp>
-        <Prototype {...{ themeChoisi, setThemeChoisi, densite, setDensite, accentCle, setAccentCle, personaCle, setPersonaCle, theme, params }} />
+        <Prototype {...{ themeChoisi, setThemeChoisi, densite, setDensite, accentCle, setAccentCle, organisationCle, setOrganisationCle, personaCle, setPersonaCle, theme, params }} />
       </AntApp>
     </ConfigProvider>
   );
@@ -357,7 +362,6 @@ function Prototype(p: any) {
   const menuItems = [
     { type: 'group' as const, label: replie ? null : 'Achats', children: [
       { key: 'demandes', icon: <FileTextOutlined />, label: 'Demandes d’achat' },
-      ...(moi.cle !== 'fatou' ? [{ key: 'atraiter', icon: <ColumnWidthOutlined />, label: <span className="df-menu-compte">À traiter <span>{f.nombre(taches)}</span></span> }] : []),
       { key: 'commandes', icon: <ShoppingCartOutlined />, label: 'Commandes' },
       { key: 'receptions', icon: <InboxOutlined />, label: 'Réceptions' },
     ] },
@@ -388,7 +392,10 @@ function Prototype(p: any) {
         <label>Thème <Segmented size="small" value={p.themeChoisi} onChange={p.setThemeChoisi} options={[{ value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }, { value: 'systeme', label: 'Système' }]} /></label>
         <label>Densité <Segmented size="small" value={p.densite} onChange={p.setDensite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} /></label>
         <label>État <Select size="small" variant="borderless" value={simuler} onChange={(v) => garder(() => { setSimuler(v); setPeekId(v === 'chargement' ? peekId : undefined); setMode('liste'); })} options={SIMULATIONS} popupMatchSelectWidth={false} /></label>
-        <label>Projet <Segmented size="small" value={p.accentCle} onChange={p.setAccentCle} options={[{ value: 'bleu', label: 'Bleu #1F4E79' }, { value: 'vert', label: 'Vert #1E6B3A' }]} /></label>
+        <label>Organisation <Segmented size="small" value={p.organisationCle} onChange={p.setOrganisationCle} options={[{ value: 'standard', label: 'Standard' }, { value: 'bceao', label: 'BCEAO' }]} /></label>
+        <Tooltip title={p.organisationCle !== 'standard' ? 'Accent fixé par le thème d’organisation' : undefined}>
+          <label>Projet <Segmented size="small" disabled={p.organisationCle !== 'standard'} value={p.accentCle} onChange={p.setAccentCle} options={[{ value: 'bleu', label: 'Bleu' }, { value: 'vert', label: 'Vert' }]} /></label>
+        </Tooltip>
       </div>
       <Layout className="df-app">
         {format !== 'telephone' && <Layout.Sider className="df-menu" width={232} collapsedWidth={56} collapsed={menuReplie || format === 'tablette'} trigger={null} theme={p.theme === 'sombre' ? 'dark' : 'light'}>
@@ -496,6 +503,7 @@ function Prototype(p: any) {
                 <DataGrid entite={entite} lignes={lignes} moi={moi} etat={etat} majEtat={majEtat} activeId={peekId} ouvrir={ouvrir} pleinePage={pleinePage}
                   autreConteneur={(id, c) => (id === peekId ? aller(c, id) : garder(() => aller(c, id)))}
                   agir={agir} densite={p.densite} setDensite={p.setDensite} chargement={chargement} actualisation={actualisation}
+                  traiterALaSuite={ecran === 'demandes' ? () => ouvrirSplit('atraiter', lignes.filter((d: any) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).sort((a: any, b: any) => b.dateDemande - a.dateDemande)[0]?.id) : undefined}
                   creer={ecran === 'demandes' ? nouvelle : () => message.info('Création d’un fournisseur : hors du périmètre de cette maquette.')} conteneur={() => defilement.current!} traiterUn={traiterUn} key={cleEtat} format={format}
                   erreur={erreurListe ? <EtatErreur type="reseau" quoi={`les ${entite.pluriel.toLowerCase()}`} reessayer={reessayerListe} enCours={relance} /> : undefined}
                   bandeau={simuler === 'partiel' && ecran === 'demandes' ? <BandeauPartiel texte="L’annuaire ne répond pas : les demandeurs ne s’affichent pas. Les autres informations sont à jour." reessayer={() => { setSimuler('normal'); }} /> : undefined}

@@ -167,6 +167,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** client sans règle métier (le serveur dit qui décide) ; accessibilité (état jamais à la couleur seule) ; grille EXT-02 : mécanismes existants suffisants (question 1), quorum « k parmi n » écarté faute de besoin récurrent (question 2).
 - **Preuves attendues :** maquette UX-RT étape 6 (quinze cas, 26 captures) ; au lot UX, tests de bout en bout du client sur `suivi-achats` et `epreuve-documents` ; chaque ajout au contrat avec ses vecteurs et sa famille de contrôles.
 
+### DA-16 — Thème d'organisation distinct du thème standard
+- **Statut :** proposée le 21 déc. 2026 ([conception-theme-bceao.md](../design/ux-rt/conception-theme-bceao.md)) ; décisions V1 à V5 à valider (palette officielle, périmètre du thème, ton d'attention, en-tête déclaré, logo).
+- **Contexte :** une organisation (BCEAO) veut ses couleurs dans les applications fabriquées, sans les imposer au cœur ni aux autres organisations ; seule une palette de travail non officielle est disponible, aucun logo autorisé.
+- **Options :** (a) couleurs dans `app.json` de chaque projet ; (b) thème d'organisation fixé par l'exploitant, au-dessus des jetons standard ; (c) thème codé dans le client.
+- **Recommandation et raison :** (b). Le modèle reste indépendant de l'organisation, le thème standard reste le défaut, les jetons minimaux du projet (décision 10 des documents) ne changent pas.
+- **Conséquences :** lecture d'un thème d'exploitation par le socle, servi par `/api/meta/public` ; contrastes vérifiés (deux ajustements de la palette de travail) ; aucune bibliothèque nouvelle ; logo neutre tant qu'aucun asset n'est autorisé.
+- **Principes :** modèle indépendant de la cible et de l'exploitation ; accessibilité (WCAG 2.2 AA, état jamais à la couleur seule) ; grille EXT-02 : mécanisme existant examiné (jetons du thème, décision 10), insuffisant pour un niveau organisation.
+- **Preuves attendues :** maquette UX-RT étape 7 (comparaison à composition identique, 21 captures) ; au lot, contrôle des contrastes en CI sur les deux thèmes.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
