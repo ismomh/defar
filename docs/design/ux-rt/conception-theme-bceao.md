@@ -50,7 +50,7 @@ Le calcul a été fait sur les valeurs, avec la formule de luminance relative de
 | Point | Avant | Proposition faite dans la maquette |
 |---|---|---|
 | « À traiter » en trois endroits | entrée de menu « À traiter » (vue partagée), onglet « À traiter » de la liste, « Mes tâches » dans l'en-tête | **L'entrée de menu disparaît.** « Mes tâches » reste la boîte de réception transverse (tous modules). L'onglet « À traiter » reste une vue de l'analyste sur l'entité, et il gagne un bouton « Traiter à la suite » qui ouvre la vue partagée sur la première demande. |
-| Ligne ouverte et lignes cochées | même fond d'accent doux et même barre | **Ligne ouverte** : fond neutre enfoncé, barre de 3 px, titre en gras, repère « Ouverte », `aria-current`. **Lignes cochées** : fond d'accent doux opaque, case cochée, `aria-selected`. Les deux peuvent se cumuler. |
+| Ligne ouverte et lignes cochées | même fond d'accent doux et même barre | **Ligne ouverte** : fond neutre enfoncé, titre en gras, repère « Ouverte », `aria-current`, sans barre latérale. **Lignes cochées** : fond d’accent doux opaque, case cochée, `aria-selected`. Les deux peuvent se cumuler. |
 | Filtres actifs | pastilles seulement | compteur sur « Filtrer » (« Filtrer 4 », nom accessible « 4 filtres actifs ») et lien « Effacer les filtres » (était « Réinitialiser ») |
 | Colonnes et préférences | « Affichage », vue personnelle | gardés (étape 4) |
 

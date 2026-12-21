@@ -103,7 +103,6 @@ body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; background: 
 .df-cadre-table .ant-table-tbody > tr { cursor: pointer; }
 .df-cadre-table .ant-table-tbody > tr:focus-visible { outline: 2px solid var(--df-focus); outline-offset: -2px; }
 .df-cadre-table .ant-table-tbody > tr.df-ligne-active > td { background: var(--df-accent-doux) !important; }
-.df-cadre-table .ant-table-tbody > tr.df-ligne-active > td:first-child { box-shadow: inset 2px 0 0 var(--df-accent); }
 .df-cellule-titre { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .df-reference { font-size: 12px; color: var(--df-texteDiscret); font-variant-numeric: tabular-nums; flex: none; }
 .df-titre-ligne { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -215,7 +214,7 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-liste-compacte-pied { padding: 8px 16px; border-top: 1px solid var(--df-bordure); }
 .df-ligne-riche { padding: 9px 16px; border-bottom: 1px solid var(--df-bordure); cursor: pointer; display: flex; flex-direction: column; gap: 5px; outline-offset: -2px; }
 .df-ligne-riche:hover { background: var(--df-survol); }
-.df-ligne-riche-active, .df-ligne-riche-active:hover { background: var(--df-accent-doux); box-shadow: inset 3px 0 0 var(--df-accent); }
+.df-ligne-riche-active, .df-ligne-riche-active:hover { background: var(--df-enfonce); }
 .df-ligne-riche-haut, .df-ligne-riche-bas { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .df-ligne-riche-bas { font-size: 12px; }
 .df-ligne-riche-bas .df-etat { height: 20px; font-size: 11px; }
@@ -434,31 +433,27 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 
 /* ======================================================================= Suivi : situation, circuit, historique */
 /* Situation du dossier (WorkflowSummary) : une bande compacte sous les actions, jamais une grande carte. */
-.df-situation { margin-top: 12px; border: 1px solid var(--df-bordure); border-left: 3px solid var(--df-neutre); border-radius: 8px; background: var(--df-panneau); padding: 8px 10px; }
+.df-situation { margin-top: 12px; border: none; border-radius: 8px; background: var(--df-survol); padding: 10px 12px; }
 .df-situation-ligne { display: flex; align-items: flex-start; gap: 10px; }
-.df-situation-icone { flex: none; font-size: 16px; margin-top: 2px; color: var(--df-neutre); }
+.df-situation-icone { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 13px; margin-top: -1px; color: var(--df-neutre); background: var(--df-neutreDoux); }
 .df-situation-texte { flex: 1; min-width: 0; }
 .df-situation-titre { font-weight: 600; color: var(--df-texte); line-height: 1.35; }
 .df-situation-details, .df-situation-echeance { font-size: 12.5px; color: var(--df-texteDiscret); line-height: 1.45; margin-top: 1px; }
 .df-situation-echeance.df-retard, .df-retard { color: var(--df-attention); font-weight: 500; }
 .df-situation-fin { display: flex; align-items: center; gap: 6px; flex: none; }
 .df-situation-bouton.ant-btn { font-size: 12.5px; padding-inline: 6px; color: var(--df-texteDiscret); }
-.df-situation-motif { margin: 8px 0 0 26px; padding: 6px 10px; border-left: 2px solid var(--df-bordureChamp); background: var(--df-survol); border-radius: 0 6px 6px 0; font-size: 13px; color: var(--df-texte); }
+.df-situation-motif { margin: 8px 0 0 34px; padding: 0; font-size: 13px; color: var(--df-texte); }
 .df-situation-motif-libelle { display: block; font-size: 12px; font-weight: 600; color: var(--df-texteDiscret); margin-bottom: 2px; }
-.df-situation-afaire { margin: 6px 0 0 26px; padding-left: 16px; font-size: 13px; }
+.df-situation-afaire { margin: 6px 0 0 34px; padding-left: 16px; font-size: 13px; }
 .df-situation-afaire li { margin: 1px 0; }
-.df-situation-actions-autorisees { margin: 6px 0 0 26px; font-size: 12.5px; color: var(--df-texteDiscret); }
-.df-situation-attendu { border-left-color: var(--df-accent); background: var(--df-accent-doux); border-color: color-mix(in srgb, var(--df-accent) 35%, var(--df-bordure)); }
-.df-situation-attendu .df-situation-icone { color: var(--df-accent); }
-.df-situation-info { border-left-color: var(--df-attention); }
-.df-situation-info .df-situation-icone { color: var(--df-attention); }
-.df-situation-succes { border-left-color: var(--df-succes); }
-.df-situation-succes .df-situation-icone { color: var(--df-succes); }
-.df-situation-erreur { border-left-color: var(--df-erreur); }
-.df-situation-erreur .df-situation-icone { color: var(--df-erreur); }
-.df-situation-retour, .df-situation-bloque { border-left-color: var(--df-attention); background: var(--df-attentionDoux); }
-.df-situation-retour .df-situation-icone, .df-situation-bloque .df-situation-icone { color: var(--df-attention); }
-.df-situation-brouillon .df-situation-icone { color: var(--df-texteDiscret); }
+.df-situation-actions-autorisees { margin: 6px 0 0 34px; font-size: 12.5px; color: var(--df-texteDiscret); }
+.df-situation-attendu { background: var(--df-accent-doux); }
+.df-situation-attendu .df-situation-icone { color: var(--df-sur-accent); background: var(--df-accent); }
+.df-situation-info .df-situation-icone { color: var(--df-attention); background: var(--df-attentionDoux); }
+.df-situation-succes .df-situation-icone { color: var(--df-succes); background: var(--df-succesDoux); }
+.df-situation-erreur .df-situation-icone { color: var(--df-erreur); background: var(--df-erreurDoux); }
+.df-situation-retour .df-situation-icone, .df-situation-bloque .df-situation-icone { color: var(--df-attention); background: var(--df-attentionDoux); }
+.df-situation-brouillon .df-situation-icone { color: var(--df-texteDiscret); background: var(--df-neutreDoux); }
 /* Dépliage du circuit : hauteur animée par la grille, coupée si le mouvement est réduit. */
 .df-depliable { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--df-moyen) var(--df-courbe); }
 .df-depliable.df-deplie { grid-template-rows: 1fr; }
@@ -568,7 +563,7 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-galerie-lien { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--df-texte); line-height: 1.35; }
 .df-galerie-lien:hover { background: var(--df-survol); }
 .df-galerie-lien:focus-visible { outline: 2px solid var(--df-focus); outline-offset: 1px; }
-.df-galerie-lien.df-actif { background: var(--df-accent-doux); color: var(--df-accent); font-weight: 500; box-shadow: inset 2px 0 0 var(--df-accent); }
+.df-galerie-lien.df-actif { background: var(--df-enfonce); color: var(--df-texte); font-weight: 600; }
 .df-galerie-scene { flex: 1; min-width: 0; padding: 20px 24px 40px; }
 .df-galerie-barre { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .df-galerie-illustre { font-size: 13px; color: var(--df-texteDiscret); max-width: 900px; }
@@ -585,12 +580,12 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-galerie-circuit-seul summary { cursor: pointer; color: var(--df-texteDiscret); margin-bottom: 8px; }
 .df-fiche-resume { font-size: 13px; color: var(--df-texteDiscret); margin: 2px 0 10px; }
 .df-galerie-telephone .df-situation-ligne { flex-wrap: wrap; }
-.df-galerie-telephone .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 26px; }
+.df-galerie-telephone .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 34px; }
 .df-galerie-telephone .df-etape-details > div { grid-template-columns: 1fr; gap: 0; }
 .df-galerie-telephone .df-journal-filtres .ant-select { flex: 1; }
 @media (max-width: 900px) { .df-galerie { flex-direction: column; } .df-galerie-cas { position: static; width: auto; max-height: none; border-right: none; border-bottom: 1px solid var(--df-bordure); } .df-galerie-colonnes { grid-template-columns: 1fr; } .df-galerie-scene { padding: 12px; } }
 /* Situation dans un panneau étroit ou sur téléphone : la progression passe sous le texte. */
-@container (max-width: 520px) { .df-situation-ligne { flex-wrap: wrap; } .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 26px; } }
+@container (max-width: 520px) { .df-situation-ligne { flex-wrap: wrap; } .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 34px; } }
 /* Pleine page : le circuit vit dans la colonne de suivi ; sur téléphone (une colonne), il se déplie depuis la situation. */
 .df-seulement-etroit { display: none !important; }
 .df-format-telephone .df-situation-bouton.df-seulement-etroit { display: inline-flex !important; }
@@ -598,10 +593,9 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-format-telephone .df-aside-circuit { display: none; }
 
 /* ---------------------------------------------------------------- Étape 7 : thème d'organisation, liste et en-tête de fiche */
-/* Ligne ouverte ≠ lignes cochées. Ouverte : fond neutre enfoncé, barre d'accent de 3 px, titre souligné d'un repère « ouverte ».
-   Cochée : fond d'accent doux et case cochée, sans barre. Les deux peuvent se cumuler. */
+/* Ligne ouverte ≠ lignes cochées. Ouverte : fond neutre enfoncé, titre en gras, repère « Ouverte » (aucune barre latérale).
+   Cochée : fond d'accent doux et case cochée. Les deux peuvent se cumuler. */
 .df-cadre-table .ant-table-tbody > tr.df-ligne-active > td { background: var(--df-enfonce) !important; }
-.df-cadre-table .ant-table-tbody > tr.df-ligne-active > td:first-child { box-shadow: inset 3px 0 0 var(--df-accent); }
 .df-cadre-table .ant-table-tbody > tr.df-ligne-active.df-ligne-selectionnee > td { background: color-mix(in srgb, var(--df-accent-doux) 70%, var(--df-enfonce)) !important; }
 .df-cadre-table .ant-table-tbody > tr.df-ligne-active .df-titre-ligne { font-weight: 600; }
 .df-ouverte { font-size: 11px; color: var(--df-texteDiscret); border: 1px solid var(--df-bordureChamp); border-radius: 4px; padding: 0 4px; line-height: 16px; flex: none; }
@@ -621,3 +615,5 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-valeurs-prioritaires dd { margin: 0; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
 .df-valeur-premiere dd { font-size: 18px; }
 .df-format-telephone .df-valeurs-prioritaires { gap: 6px 16px; }
+.df-situation .df-etape-details { background: var(--df-panneau); }
+.df-situation .df-circuit-groupe { background: var(--df-panneau); border-color: transparent; }

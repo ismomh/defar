@@ -51,6 +51,8 @@ Raisons : le circuit est une **projection** (il contient des étapes qui n'ont p
 6. Actions que la personne peut faire, rappelées en clair (« Vous pouvez approuver ou refuser ») ; les boutons restent dans la barre d'actions de la fiche (un seul accent).
 7. Sur un écran étroit : bouton « Circuit » (`aria-expanded`) qui déplie le circuit sur place.
 
+**Forme.** Un encadré plat, sans bordure ni barre latérale colorée (choix d'Ismaël du 21 décembre 2026) : fond neutre discret, ou fond d'accent doux quand une décision est attendue ; le ton se lit à l'icône dans sa pastille ronde et au titre, jamais à un filet de couleur.
+
 **Variantes (ton).** `attendu` (accent), `info`, `succes`, `erreur`, `retour`, `bloque`, `neutre`, `brouillon`. La personne qui a déjà statué lit « Vous avez approuvé le … » sans appel à agir ; plusieurs tâches actives sont annoncées (« 2 décisions vous attendent »).
 
 **Accessibilité.** Titre en `role="status"` quand une décision est attendue (annoncé une fois à l'ouverture, pas à chaque rendu) ; icônes `aria-hidden` doublées d'un texte.
