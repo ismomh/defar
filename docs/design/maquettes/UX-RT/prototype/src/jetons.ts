@@ -95,7 +95,7 @@ export const ORGANISATIONS: Record<string, Organisation> = {
       bordureChamp: '#7B8496',   // 3,76:1 sur blanc (la bordure #E4E7EC ne sert qu'aux séparations)
       focus: '#2563EB',          // le focus reste une fonction, pas une couleur de marque (5,17:1)
       succes: '#18794E', succesDoux: '#E7F4EE',
-      attention: '#92400E', attentionDoux: '#FDF2E2',
+      attention: '#B54708', attentionDoux: '#FDF2E2',   // V3 : orangé, distinct de la marque (#92400E proposé, trop proche du brun)
       erreur: '#B42318', erreurDoux: '#FDECEA',
       info: '#245A80', infoDoux: '#E8F0F7',
       neutre: '#5F6879', neutreDoux: '#F2F4F7',

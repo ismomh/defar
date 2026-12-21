@@ -1,6 +1,6 @@
 # Thème d'organisation BCEAO et ergonomie de la liste et de la fiche
 
-> **Statut :** proposition ; **V1 et V2 tranchées par Ismaël le 21 décembre 2026** (section 8), V3 à V5 à valider. Ce document ne change rien au runtime de production et n'ajoute aucune bibliothèque d'interface.
+> **Statut :** **décisions V1 à V5 et points P1 et P2 tranchés par Ismaël le 21 décembre 2026** (section 8). Le reste (écarts, plan) est à instruire lot par lot. Ce document ne change rien au runtime de production et n'ajoute aucune bibliothèque d'interface.
 > **Maquette :** `docs/design/maquettes/UX-RT/`, étape 7 : barre de maquette, réglage « Organisation : Standard ou BCEAO », adresse `?organisation=bceao`. Captures dans `docs/design/maquettes/UX-RT/captures/etape-7/`, avec les planches 18 à 21 qui comparent les deux thèmes à composition identique.
 > **Registre :** [DA-16](../../decisions/registre.md#da-16--thème-dorganisation-distinct-du-thème-standard) (proposée).
 
@@ -19,9 +19,9 @@
 ## 2. Architecture du thème
 
 - **Décision V2 (21 décembre 2026).** Les thèmes sont **définis par l'organisation**, qui en désigne **un par défaut**. Chaque **application** peut avoir un thème différent, choisi parmi ceux de l'organisation ; sans choix, elle reçoit le thème par défaut. Le thème standard de defar reste le défaut d'une organisation qui n'en définit aucun.
-- **Points d'application de V2, à confirmer :**
-  - **P1. Où l'application nomme son thème.** Proposition : par son nom seul dans le modèle (`designSystem.theme`, par exemple `"bceao"`), les valeurs restant hors du modèle, chez l'organisation. Comme la clé de structure d'un rôle `for`, le nom est une donnée de l'organisation : contrôlé à chaque démarrage, un nom inconnu fait démarrer l'application sur le thème par défaut avec une remarque à l'exploitant (jamais un échec). L'analyste le choisit dans une liste fournie par l'installation.
-  - **P2. Accent du projet.** Proposition : un thème qui fixe une marque l'emporte sur `designSystem.primaryColor`, et le validateur le relève ; un thème sans marque (le standard) laisse le projet choisir son accent. C'est le comportement de la maquette.
+- **Points d'application de V2, confirmés le 21 décembre 2026 :**
+  - **P1. Où l'application nomme son thème.** Par son nom seul dans le modèle (`designSystem.theme`, par exemple `"bceao"`), les valeurs restant hors du modèle, chez l'organisation. Comme la clé de structure d'un rôle `for`, le nom est une donnée de l'organisation : contrôlé à chaque démarrage, un nom inconnu fait démarrer l'application sur le thème par défaut avec une remarque à l'exploitant (jamais un échec). L'analyste le choisit dans une liste fournie par l'installation.
+  - **P2. Accent du projet.** Un thème qui fixe une marque l'emporte sur `designSystem.primaryColor`, et le validateur le relève ; un thème sans marque (le standard) laisse le projet choisir son accent. C'est le comportement de la maquette.
 - **Niveaux, du plus général au plus précis** :
   1. jetons standard ;
   2. thème choisi par l'application parmi ceux de l'organisation, ou le thème par défaut de l'organisation (surfaces, marque, accent, couleurs d'état ajustées) ;
@@ -41,13 +41,15 @@ Le calcul a été fait sur les valeurs, avec la formule de luminance relative de
 | Texte discret retenu | **#5F6879** | panneau / fond de marque | 5,61 / 4,88 | conforme (ajustement) |
 | Marque | #654331 | panneau / fond de marque | 8,75 / 7,61 | conforme |
 | Texte sur bouton | #FFFFFF | marque / survol #4C3023 | 8,75 / 11,97 | conforme |
-| Succès, erreur, attention, info | #18794E, #B42318, #92400E, #245A80 | panneau | 5,41 / 6,57 / 7,09 / 7,37 | conformes ; sur leurs fonds doux, 4,78 à 6,41 |
+| Succès, erreur, info | #18794E, #B42318, #245A80 | panneau | 5,41 / 6,57 / 7,37 | conformes ; sur leurs fonds doux, 4,78 à 6,40 |
+| Attention proposée | #92400E | panneau | 7,09 | conforme, mais trop proche de la marque (1,23:1 entre eux) |
+| **Attention retenue (V3)** | **#B54708** | panneau / fond / fond doux #FDF2E2 / fond de marque | 5,43 / 5,11 / 4,90 / 4,72 | conforme ; 1,61:1 avec la marque, nettement plus orangé |
 | Doré | #E8AD19 | panneau | **2,01** | décoratif seulement (exempté) ; jamais du texte ni un élément informatif |
 | Bordure | #E4E7EC | panneau | 1,24 | séparations seulement (décoratives) |
 | Contour de champ | **#7B8496** (ajouté) | panneau / fond | 3,76 / 3,54 | conforme (3:1 pour un élément non textuel) |
 | Focus | #2563EB (standard, gardé) | panneau | 5,17 | conforme ; le focus est une fonction, pas une couleur de marque |
 
-**Point de vigilance.** La marque #654331 et l'attention #92400E sont deux bruns proches (1,23:1 entre eux). La maquette ne s'en remet jamais à la couleur : une attention porte toujours une icône et un mot (« En retard », « En attente »), et la marque ne sert qu'aux actions et au choix courant. Si la charte officielle le permet, un ton d'attention plus orangé lèverait l'ambiguïté (**V3**).
+**Point de vigilance, levé par V3.** La marque #654331 et l'attention proposée #92400E étaient deux bruns proches (1,23:1). L'attention passe à un orangé brûlé, #B54708, qui reste conforme partout et se distingue de la marque ; une attention porte en outre toujours une icône et un mot.
 
 ## 4. Ergonomie de la liste (DataGrid)
 
@@ -70,7 +72,7 @@ Le calcul a été fait sur les valeurs, avec la formule de luminance relative de
   - Ordre de l'en-tête : référence, état et marques, puis titre, sous-titre en une phrase, et valeurs prioritaires (la première mise en avant).
   - Une valeur déjà dans l'en-tête ne se répète pas dans les propriétés.
   - Sans `entete`, la fiche garde la forme des étapes précédentes.
-  - Au métamodèle, ce serait une propriété facultative d'un écran `form` ou `detail` (grille EXT-02 : besoin récurrent, sur toutes les fiches ; lisible par un analyste ; sans effet sur l'exécution ni sur la sécurité, les valeurs passant par le même filtre que la fiche). C'est la **décision à valider V4**.
+  - Au métamodèle, ce serait une propriété facultative d'un écran `form` ou `detail` (grille EXT-02 : besoin récurrent, sur toutes les fiches ; lisible par un analyste ; sans effet sur l'exécution ni sur la sécurité, les valeurs passant par le même filtre que la fiche). Retenue (V4, 21 décembre 2026).
 - **Actions accessibles.**
   - Sur ordinateur : la barre d'actions de l'en-tête.
   - Sur tablette et téléphone : la barre collante du bas.
@@ -93,15 +95,15 @@ Sur téléphone, la fiche en pleine page débordait à droite : la grille `1fr` 
 
 ## 8. Décisions à valider
 
-1. **V1. Tranchée le 21 décembre 2026 :** la palette actuelle est retenue (avec les deux ajustements de la section 3).
-2. **V2. Tranchée le 21 décembre 2026 :** thèmes définis par l'organisation, un thème par défaut, un thème possible par application (section 2) ; points P1 et P2 à confirmer.
-3. **V3.** Le ton d'attention, à distinguer davantage de la marque si la charte le permet.
-4. **V4.** La propriété `entete` au métamodèle.
-5. **V5.** Le logo : asset autorisé à recevoir, sinon logo neutre.
+1. **V1. Tranchée :** la palette actuelle est retenue (avec les ajustements de la section 3), sans être présentée comme la charte officielle certifiée.
+2. **V2. Tranchée :** thèmes définis par l'organisation, un thème par défaut, un thème possible par application (section 2) ; **P1** (le modèle ne porte que le nom du thème, nom inconnu : thème par défaut et remarque à l'exploitant) et **P2** (un thème à marque l'emporte sur l'accent du projet, relevé par le validateur) confirmés.
+3. **V3. Tranchée :** attention en orangé brûlé #B54708 dans le thème BCEAO (section 3), appliqué à la maquette.
+4. **V4. Tranchée :** propriété facultative `entete` (sous-titre, valeurs prioritaires, marques) d'un écran `form` ou `detail`, à concevoir au métamodèle avec son validateur, la référence, le client et une surface du studio ; sans elle, l'en-tête reste celui d'aujourd'hui.
+5. **V5. Tranchée :** logo neutre tant qu'aucun logo autorisé n'est fourni par l'organisation ; jamais redessiné ; un logo reçu passe par `designSystem.logo` (ressource `assets/`).
 
 ## 9. Plan d'implémentation progressif
 
 1. **Client seul, sans risque** : ligne ouverte et lignes cochées (T4), compteur et « Effacer les filtres » (T5), retrait de l'entrée « À traiter » (T3).
 2. **Thème d'organisation** (T1), d'abord avec le seul thème standard pour valider la mécanique, puis BCEAO (V1 et V2 tranchées) et le choix d'un thème par application (P1, P2) ; contrôle automatique des contrastes en CI (axe) sur les deux thèmes.
-3. **En-tête déclaré** (T2) après V4 : schéma, validateur, référence, client, puis surface du studio.
+3. **En-tête déclaré** (T2, V4 retenue) : schéma, validateur, référence, client, puis surface du studio.
 4. **Suivi** (DA-15) en parallèle, sur le contrat actuel, puis avec les ajouts E2 à E8.

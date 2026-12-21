@@ -174,10 +174,14 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves attendues :** maquette UX-RT étape 6 (quinze cas, 26 captures) ; au lot UX, tests de bout en bout du client sur `suivi-achats` et `epreuve-documents` ; chaque ajout au contrat avec ses vecteurs et sa famille de contrôles.
 
 ### DA-16 — Thème d'organisation distinct du thème standard
-- **Statut :** proposée le 21 déc. 2026 ([conception-theme-bceao.md](../design/ux-rt/conception-theme-bceao.md)) ; **V1 et V2 tranchées par Ismaël le 21 déc. 2026** :
+- **Statut :** **validée par Ismaël le 21 déc. 2026**, décisions V1 à V5 et points P1, P2 ([conception-theme-bceao.md](../design/ux-rt/conception-theme-bceao.md), sections 2, 3 et 8) :
   - V1 : la palette actuelle est retenue pour le thème BCEAO (avec les deux ajustements d'accessibilité) ; elle n'est pas présentée comme la charte officielle certifiée ;
   - V2 : les thèmes sont définis par l'organisation, qui en désigne un par défaut ; chaque application peut avoir un thème différent, pris parmi ceux de l'organisation, sinon elle reçoit le thème par défaut ;
-  - restent à trancher : V3 (ton d'attention), V4 (en-tête déclaré), V5 (logo), et les points d'application de V2 (P1 et P2 de la conception).
+  - P1 : l'application ne porte que le nom de son thème (`designSystem.theme`) ; les valeurs restent chez l'organisation ; un nom inconnu au démarrage donne le thème par défaut et une remarque à l'exploitant, jamais un échec ;
+  - P2 : un thème qui fixe une marque l'emporte sur `designSystem.primaryColor`, relevé par le validateur ; le thème standard laisse le projet choisir son accent ;
+  - V3 : attention en orangé brûlé #B54708 dans le thème BCEAO, distinct de la marque (1,61:1) et conforme partout ;
+  - V4 : propriété facultative `entete` d'un écran `form` ou `detail`, à concevoir au métamodèle (grille EXT-02 en section 5 de la conception) ;
+  - V5 : logo neutre tant qu'aucun logo autorisé n'est fourni, jamais redessiné ; un logo reçu passe par `designSystem.logo`.
 - **Contexte :** une organisation (BCEAO) veut ses couleurs dans les applications fabriquées, sans les imposer au cœur ni aux autres organisations ; seule une palette de travail non officielle est disponible, aucun logo autorisé.
 - **Options :** (a) couleurs dans `app.json` de chaque projet ; (b) thème d'organisation fixé par l'exploitant, au-dessus des jetons standard ; (c) thème codé dans le client.
 - **Recommandation et raison :** (b), précisée par V2 : thèmes définis par l'organisation, un thème par défaut, choix possible d'un thème par application. Les valeurs des thèmes restent hors du modèle ; les jetons minimaux du projet (décision 10 des documents) ne changent pas.

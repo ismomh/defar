@@ -107,7 +107,7 @@ Décision UX validée (DA-15) : situation, circuit et historique en trois compos
 
 ### Étape 7 : thème d'organisation BCEAO, liste et en-tête de fiche (`captures/etape-7/`)
 
-Conception : [`docs/design/ux-rt/conception-theme-bceao.md`](../../ux-rt/conception-theme-bceao.md) (proposée, DA-16). Réglage « Organisation » de la barre de maquette, adresse `?organisation=bceao` : il simule le thème choisi par l'application parmi ceux de l'organisation (V2, 21 décembre 2026). Palette retenue (V1), non présentée comme la charte officielle ; aucun logo officiel. Les changements de la liste et de la fiche valent pour les deux thèmes (les captures des étapes 1 à 5 montrent l'état antérieur).
+Conception : [`docs/design/ux-rt/conception-theme-bceao.md`](../../ux-rt/conception-theme-bceao.md) (DA-16, validée le 21 décembre 2026 : V1 à V5). Réglage « Organisation » de la barre de maquette, adresse `?organisation=bceao` : il simule le thème choisi par l'application parmi ceux de l'organisation (V2, 21 décembre 2026). Palette retenue (V1), non présentée comme la charte officielle ; aucun logo officiel. Les changements de la liste et de la fiche valent pour les deux thèmes (les captures des étapes 1 à 5 montrent l'état antérieur).
 
 | N° | Écran (standard 01 à 08, BCEAO 09 à 16, mêmes données) |
 |---|---|
