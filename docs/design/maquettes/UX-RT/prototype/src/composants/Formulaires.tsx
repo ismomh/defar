@@ -137,16 +137,47 @@ function Champ({ cle, s, maj, err, toucher, niveau }: ChampProps) {
 }
 
 // Lignes : composition éditable, montant calculé, total.
-function EditeurLignes({ s, setSaisie, erreurs, toucher }: { s: any; setSaisie: any; erreurs: Erreurs; toucher: (c: string) => void }) {
+function EditeurLignes({ s, setSaisie, erreurs, toucher, compact = false }: { s: any; setSaisie: any; erreurs: Erreurs; toucher: (c: string) => void; compact?: boolean }) {
   const lignes = s.lignes ?? [];
   const majLigne = (i: number, cle: string, v: any) => setSaisie((x: any) => x && ({ ...x, lignes: x.lignes.map((l: any, j: number) => (j === i ? { ...l, [cle]: v } : l)) }));
   const ajouter = () => {
     const cle = Math.max(0, ...lignes.map((l: any) => l._cle)) + 1;
     setSaisie((x: any) => x && ({ ...x, lignes: [...x.lignes, { _cle: cle, designation: '', quantite: 1, prixUnitaire: undefined }] }));
-    setTimeout(() => document.getElementById(`champ-ligne-${lignes.length}-designation`)?.focus(), 30);
+    setTimeout(() => { const el = document.getElementById(`champ-ligne-${lignes.length}-designation`); el?.focus(); el?.scrollIntoView({ block: 'nearest' }); }, 30);
   };
   const retirer = (i: number) => setSaisie((x: any) => x && ({ ...x, lignes: x.lignes.filter((_: any, j: number) => j !== i) }));
   const nombre = { formatter: (v: any) => (v === undefined || v === null || v === '' ? '' : f.nombre(Number(v))), parser: (v: any) => (v ? Number(String(v).replace(/[^\d]/g, '')) : undefined) as any };
+  if (compact) return (
+    // Panneau étroit : une carte par ligne (désignation, puis quantité, prix et montant), même saisie qu'en pleine page.
+    <div className="df-bloc df-lignes-compactes">
+      {lignes.map((l: any, i: number) => {
+        const e = (c: string) => erreurs[`ligne-${i}-${c}`];
+        const errs = ['designation', 'quantite', 'prixUnitaire'].map(e).filter(Boolean);
+        return (
+          <fieldset key={l._cle} className={'df-ligne-carte' + (errs.length ? ' df-ligne-en-erreur' : '')}>
+            <legend className="df-visuel-cache">Ligne {i + 1}</legend>
+            <div className="df-ligne-carte-haut">
+              <span className="df-ligne-num" aria-hidden>{i + 1}</span>
+              <Input {...aria(`ligne-${i}-designation`, e('designation'))} aria-label={`Désignation, ligne ${i + 1}`} placeholder="Désignation" value={l.designation} onBlur={() => toucher(`ligne-${i}-designation`)} onChange={(ev) => majLigne(i, 'designation', ev.target.value)} />
+              <Button type="text" size="small" icon={<DeleteOutlined />} aria-label={`Retirer la ligne ${i + 1}`} onClick={() => retirer(i)} />
+            </div>
+            <div className="df-ligne-carte-bas">
+              <label>Quantité<InputNumber {...aria(`ligne-${i}-quantite`, e('quantite'))} aria-label={`Quantité, ligne ${i + 1}`} min={0} value={l.quantite} {...nombre} onBlur={() => toucher(`ligne-${i}-quantite`)} onChange={(v) => majLigne(i, 'quantite', v)} /></label>
+              <label>Prix unitaire (FCFA)<InputNumber {...aria(`ligne-${i}-prixUnitaire`, e('prixUnitaire'))} aria-label={`Prix unitaire, ligne ${i + 1}`} min={0} value={l.prixUnitaire} {...nombre} onBlur={() => toucher(`ligne-${i}-prixUnitaire`)} onChange={(v) => majLigne(i, 'prixUnitaire', v)} /></label>
+              <span className="df-ligne-montant"><span className="df-discret">Montant</span><span className="df-nombre">{l.quantite && l.prixUnitaire ? f.montant(l.quantite * l.prixUnitaire) : '—'}</span></span>
+            </div>
+            {errs.map((t) => <div key={t} className="df-erreur-champ"><ExclamationCircleOutlined aria-hidden /> {t}</div>)}
+          </fieldset>
+        );
+      })}
+      {!lignes.length && <div className="df-discret df-lignes-vide">Aucune ligne pour l’instant.</div>}
+      <div className="df-lignes-pied">
+        <Button id="champ-lignes" className="df-ajouter-ligne" icon={<PlusOutlined />} onClick={ajouter}>Ajouter une ligne</Button>
+        <span>Total <strong className="df-nombre" aria-live="polite">{f.montant(total(s))}</strong></span>
+      </div>
+      <Erreur id="lignes" texte={erreurs.lignes} />
+    </div>
+  );
   return (
     <div className="df-bloc">
       <table className="df-table-lignes df-table-saisie">
@@ -278,7 +309,7 @@ interface CourtProps {
   conflit?: Conflit; resoudre?: any; abandonner?: () => void;
 }
 export function FormulaireCourt({ mode, s, setSaisie, enCours, valider: envoyer, annuler, pleinePage, conflit, resoudre, abandonner }: CourtProps) {
-  const champs = mode === 'creation' ? ['objet', 'categorie', 'site', 'dateBesoin', 'urgente'] : ['objet', 'dateBesoin', 'justification'];
+  const champs = mode === 'creation' ? ['objet', 'categorie', 'site', 'dateBesoin', 'urgente'] : ['objet', 'dateBesoin', 'lignes', 'justification'];
   const [tente, setTente] = useState(0);
   const [touches, setTouches] = useState<Set<string>>(new Set());
   const erreurs = valider(s, false, champs);
@@ -289,9 +320,14 @@ export function FormulaireCourt({ mode, s, setSaisie, enCours, valider: envoyer,
   return (
     <form className="df-form df-form-court" noValidate onSubmit={(e) => { e.preventDefault(); soumettre(); }}>
       {conflit && <ConflictNotice s={s} conflit={conflit} resoudre={resoudre} abandonner={abandonner!} enCours={enCours} />}
-      {champs.map((c) => <Champ key={c} cle={c} s={s} maj={maj} err={vues[c]} toucher={toucher} niveau={c === 'objet' || (mode === 'creation' && (c === 'categorie' || c === 'site')) ? 'obligatoire' : c === 'dateBesoin' ? 'soumettre' : 'facultatif'} />)}
+      {champs.map((c) => c === 'lignes' ? (
+        <div key={c} className="df-champ">
+          <div className="df-champ-libelle" id="lib-lignes">Lignes <span className="df-discret">· {f.pluriel((s.lignes ?? []).length, ['ligne', 'lignes'])}</span></div>
+          <EditeurLignes compact s={s} setSaisie={setSaisie} erreurs={vues} toucher={toucher} />
+        </div>
+      ) : <Champ key={c} cle={c} s={s} maj={maj} err={vues[c]} toucher={toucher} niveau={c === 'objet' || (mode === 'creation' && (c === 'categorie' || c === 'site')) ? 'obligatoire' : c === 'dateBesoin' ? 'soumettre' : 'facultatif'} />)}
       <div className="df-aide df-aide-suite">
-        {mode === 'creation' ? 'Vous ajouterez les lignes et les pièces jointes une fois le brouillon créé, ou ' : 'Lignes, fournisseur et pièces jointes : '}
+        {mode === 'creation' ? 'Vous ajouterez les lignes et les pièces jointes une fois le brouillon créé, ou ' : 'Fournisseur et pièces jointes : '}
         <a href="#" onClick={(e) => { e.preventDefault(); pleinePage(); }}><ExpandOutlined aria-hidden /> {mode === 'creation' ? 'continuez en pleine page' : 'continuer en pleine page'}</a>{mode === 'creation' ? ' sans rien perdre.' : ', votre saisie vous suit.'}
       </div>
       <div className="df-form-pied">

@@ -57,10 +57,11 @@ Les captures sont à l'échelle 2, à 1440 × 900 sauf mention contraire.
 | 08 | Justification requise au-delà d'un seuil |
 | 09, 10 | Soumission en cours (aucun faux succès), puis demande soumise |
 | 11 | Refus par une règle du serveur (422), rendu sur le champ |
-| 12 | Modifier dans le panneau |
+| 12 | Modifier dans le panneau, lignes comprises |
 | 13 | Conflit (409) : la saisie est gardée, choix champ par champ |
 | 14, 15 | Modifier en pleine page ; pleine page sombre avec erreurs |
 | 16 | Nouvelle demande, projet vert, densité confortable |
+| 17 à 19 | Lignes dans « Modifier » du panneau : une carte par ligne, « Ajouter une ligne », erreur sur la ligne, total à jour ; en sombre confortable |
 
 ### Étape 4 : sélection, masse, filtres ET/OU, affichage, vue personnelle (`captures/etape-4/`)
 

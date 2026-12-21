@@ -415,3 +415,19 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-format-telephone .df-table-lignes:not(.df-table-saisie) { display: block; overflow-x: auto; white-space: nowrap; }
 .df-format-telephone .df-form-pied-long .ant-btn { flex: 1 1 40%; }
 .df-format-telephone .df-form-pied-long .ant-btn-primary { flex-basis: 100%; order: -1; }
+
+/* Lignes dans le formulaire court (panneau, centre, Split View) : une carte par ligne */
+.df-lignes-compactes { display: flex; flex-direction: column; gap: 8px; }
+.df-ligne-carte { margin: 0; padding: 8px 10px; border: 1px solid var(--df-bordure); border-radius: 8px; background: var(--df-panneau); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.df-ligne-carte.df-ligne-en-erreur { border-color: var(--df-erreur); }
+.df-ligne-carte-haut { display: flex; align-items: center; gap: 8px; }
+.df-ligne-num { flex: none; width: 20px; height: 20px; border-radius: 10px; background: var(--df-survol); color: var(--df-texteDiscret); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.df-ligne-carte-bas { display: grid; grid-template-columns: 88px 1fr auto; gap: 8px; align-items: end; padding-left: 28px; }
+.df-ligne-carte-bas label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--df-texteDiscret); min-width: 0; }
+.df-ligne-carte-bas .ant-input-number { width: 100%; }
+.df-ligne-montant { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; min-width: 96px; padding-bottom: 5px; }
+.df-ligne-montant .df-nombre { font-size: 13px; color: var(--df-texte); }
+.df-ligne-carte .df-erreur-champ { padding-left: 28px; }
+.df-lignes-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.df-lignes-pied .df-ajouter-ligne { margin-top: 0; }
+.df-lignes-compactes .df-lignes-vide { padding: 8px 0; }
