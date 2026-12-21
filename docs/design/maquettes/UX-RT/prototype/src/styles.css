@@ -431,3 +431,168 @@ tr:hover .df-bouton-ligne, tr:focus-within .df-bouton-ligne, tr:focus .df-bouton
 .df-lignes-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .df-lignes-pied .df-ajouter-ligne { margin-top: 0; }
 .df-lignes-compactes .df-lignes-vide { padding: 8px 0; }
+
+/* ======================================================================= Suivi : situation, circuit, historique */
+/* Situation du dossier (WorkflowSummary) : une bande compacte sous les actions, jamais une grande carte. */
+.df-situation { margin-top: 12px; border: 1px solid var(--df-bordure); border-left: 3px solid var(--df-neutre); border-radius: 8px; background: var(--df-panneau); padding: 8px 10px; }
+.df-situation-ligne { display: flex; align-items: flex-start; gap: 10px; }
+.df-situation-icone { flex: none; font-size: 16px; margin-top: 2px; color: var(--df-neutre); }
+.df-situation-texte { flex: 1; min-width: 0; }
+.df-situation-titre { font-weight: 600; color: var(--df-texte); line-height: 1.35; }
+.df-situation-details, .df-situation-echeance { font-size: 12.5px; color: var(--df-texteDiscret); line-height: 1.45; margin-top: 1px; }
+.df-situation-echeance.df-retard, .df-retard { color: var(--df-attention); font-weight: 500; }
+.df-situation-fin { display: flex; align-items: center; gap: 6px; flex: none; }
+.df-situation-bouton.ant-btn { font-size: 12.5px; padding-inline: 6px; color: var(--df-texteDiscret); }
+.df-situation-motif { margin: 8px 0 0 26px; padding: 6px 10px; border-left: 2px solid var(--df-bordureChamp); background: var(--df-survol); border-radius: 0 6px 6px 0; font-size: 13px; color: var(--df-texte); }
+.df-situation-motif-libelle { display: block; font-size: 12px; font-weight: 600; color: var(--df-texteDiscret); margin-bottom: 2px; }
+.df-situation-afaire { margin: 6px 0 0 26px; padding-left: 16px; font-size: 13px; }
+.df-situation-afaire li { margin: 1px 0; }
+.df-situation-actions-autorisees { margin: 6px 0 0 26px; font-size: 12.5px; color: var(--df-texteDiscret); }
+.df-situation-attendu { border-left-color: var(--df-accent); background: var(--df-accent-doux); border-color: color-mix(in srgb, var(--df-accent) 35%, var(--df-bordure)); }
+.df-situation-attendu .df-situation-icone { color: var(--df-accent); }
+.df-situation-info { border-left-color: var(--df-attention); }
+.df-situation-info .df-situation-icone { color: var(--df-attention); }
+.df-situation-succes { border-left-color: var(--df-succes); }
+.df-situation-succes .df-situation-icone { color: var(--df-succes); }
+.df-situation-erreur { border-left-color: var(--df-erreur); }
+.df-situation-erreur .df-situation-icone { color: var(--df-erreur); }
+.df-situation-retour, .df-situation-bloque { border-left-color: var(--df-attention); background: var(--df-attentionDoux); }
+.df-situation-retour .df-situation-icone, .df-situation-bloque .df-situation-icone { color: var(--df-attention); }
+.df-situation-brouillon .df-situation-icone { color: var(--df-texteDiscret); }
+/* Dépliage du circuit : hauteur animée par la grille, coupée si le mouvement est réduit. */
+.df-depliable { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--df-moyen) var(--df-courbe); }
+.df-depliable.df-deplie { grid-template-rows: 1fr; }
+.df-depliable-interieur { overflow: hidden; min-height: 0; }
+.df-deplie .df-depliable-interieur { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--df-bordure); }
+
+/* Marques d'étape : une icône dans une pastille, la forme dit l'état autant que la couleur. */
+.df-puce { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; box-sizing: border-box; background: var(--df-panneau); }
+.df-puce-mini { width: 14px; height: 14px; font-size: 10px; }
+.df-puce-succes { color: var(--df-succes); }
+.df-puce-erreur { color: var(--df-erreur); }
+.df-puce-attente { color: var(--df-attention); border: 2px solid var(--df-attention); font-size: 11px; box-shadow: 0 0 0 3px var(--df-attentionDoux); }
+.df-puce-mini.df-puce-attente { border-width: 1.5px; font-size: 8px; box-shadow: none; }
+.df-puce-avenir { border: 1.5px solid var(--df-bordureChamp); }
+.df-puce-conditionnelle { border: 1.5px dashed var(--df-bordureChamp); color: var(--df-texteDiscret); font-size: 11px; }
+.df-puce-mini.df-puce-conditionnelle { font-size: 8px; }
+.df-puce-retour, .df-puce-bloque { color: var(--df-attention); }
+.df-puce-neutre { color: var(--df-texteDesactive); }
+
+.df-progression { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--df-texteDiscret); white-space: nowrap; }
+.df-progression-puces { display: inline-flex; align-items: center; gap: 3px; }
+.df-progression-groupe { display: inline-flex; gap: 2px; padding: 1px 3px; border: 1px solid var(--df-bordure); border-radius: 10px; }
+.df-progression-texte { font-variant-numeric: tabular-nums; }
+
+/* Circuit d'approbation (ApprovalFlow) : un stepper vertical compact ; détails à la demande. */
+.df-circuit-entete { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.df-circuit-titre { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.df-circuit-sous { font-size: 12px; color: var(--df-texteDiscret); }
+.df-circuit-tours { margin-top: 6px; align-self: flex-start; max-width: 100%; overflow-x: auto; }
+.df-circuit-note { font-size: 12.5px; padding: 6px 8px; border-radius: 6px; background: var(--df-infoDoux); color: var(--df-texte); margin-bottom: 8px; }
+.df-circuit-etapes, .df-circuit-groupe-etapes { list-style: none; margin: 0; padding: 0; }
+.df-etape-circuit { position: relative; display: flex; gap: 10px; padding-bottom: 10px; }
+.df-etape-circuit:not(:last-child)::before { content: ''; position: absolute; left: 9.5px; top: 22px; bottom: 0; width: 1px; background: var(--df-bordure); }
+.df-circuit-etapes > .df-etape-circuit:last-child { padding-bottom: 0; }
+.df-etape-corps { flex: 1; min-width: 0; }
+.df-etape-tete { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 8px; width: 100%; border-radius: 4px; }
+.df-etape-tete:focus-visible { outline: 2px solid var(--df-focus); outline-offset: 2px; }
+.df-etape-libelle { font-weight: 500; color: var(--df-texte); }
+.df-etape-statut { font-size: 12px; color: var(--df-texteDiscret); }
+.df-etape-attente .df-etape-statut, .df-etape-bloquee .df-etape-statut, .df-etape-retour .df-etape-statut { color: var(--df-attention); font-weight: 500; }
+.df-etape-refusee .df-etape-statut { color: var(--df-erreur); font-weight: 500; }
+.df-etape-chevron { margin-left: auto; font-size: 10px; color: var(--df-texteDiscret); }
+.df-etape-resume { font-size: 12.5px; color: var(--df-texteDiscret); margin-top: 1px; }
+.df-etape-avenir .df-etape-libelle, .df-etape-conditionnelle .df-etape-libelle, .df-etape-annulee .df-etape-libelle, .df-etape-ignoree .df-etape-libelle { color: var(--df-texteDiscret); font-weight: 400; }
+.df-etape-annulee .df-etape-libelle, .df-etape-invalidee .df-etape-libelle { text-decoration: line-through; text-decoration-color: var(--df-texteDesactive); }
+.df-etape-details { margin: 6px 0 2px; padding: 6px 8px; background: var(--df-survol); border-radius: 6px; font-size: 12.5px; display: grid; gap: 3px; }
+.df-etape-details > div { display: grid; grid-template-columns: 104px 1fr; gap: 8px; }
+.df-etape-details dt { color: var(--df-texteDiscret); }
+.df-etape-details dd { margin: 0; color: var(--df-texte); min-width: 0; }
+.df-etape-details .df-etape-lien { grid-template-columns: 1fr; }
+.df-etape-details .df-etape-lien .ant-btn { padding: 0; height: auto; justify-self: start; }
+.df-etape-personnes { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.df-circuit-groupe { border: 1px solid var(--df-bordure); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.df-circuit-groupe-entete { font-size: 12.5px; color: var(--df-texteDiscret); margin-bottom: 8px; display: flex; gap: 6px; align-items: baseline; }
+.df-circuit-groupe-entete b { color: var(--df-texte); font-weight: 600; }
+.df-circuit-groupe-icone { font-weight: 700; color: var(--df-texteDiscret); }
+.df-circuit-passage { font-size: 12px; color: var(--df-texteDiscret); border-top: 1px dashed var(--df-bordure); padding-top: 6px; margin-top: 2px; }
+.df-circuit-complet.ant-btn { padding: 0; margin-top: 6px; }
+
+/* Historique (ActivityTimeline) : du plus récent au plus ancien, groupé par jour, détails à la demande. */
+.df-journal-filtres { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.df-journal-filtres .ant-segmented { max-width: 100%; overflow-x: auto; }
+.df-journal-jour + .df-journal-jour { margin-top: 10px; }
+.df-journal-date { position: sticky; top: 0; z-index: 1; margin: 0 0 4px; padding: 3px 0; font-size: 12px; font-weight: 600; color: var(--df-texteDiscret); background: var(--df-panneau); }
+.df-journal-liste { list-style: none; margin: 0; padding: 0; }
+.df-evenement { display: flex; gap: 10px; padding: 5px 4px; border-radius: 6px; outline: none; }
+.df-evenement:focus-visible { box-shadow: 0 0 0 2px var(--df-focus); }
+.df-evenement-surligne { background: var(--df-accent-doux); animation: df-surligne 1.6s var(--df-courbe) 1; }
+@keyframes df-surligne { from { box-shadow: 0 0 0 2px var(--df-accent); } to { box-shadow: 0 0 0 2px transparent; } }
+.df-evenement-icone { flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: var(--df-survol); color: var(--df-texteDiscret); margin-top: 1px; }
+.df-categorie-approbation { background: var(--df-succesDoux); color: var(--df-succes); }
+.df-evenement-refus .df-evenement-icone { background: var(--df-erreurDoux); color: var(--df-erreur); }
+.df-evenement-retour .df-evenement-icone, .df-categorie-systeme { background: var(--df-attentionDoux); color: var(--df-attention); }
+.df-categorie-cycle { background: var(--df-infoDoux); color: var(--df-info); }
+.df-evenement-corps { flex: 1; min-width: 0; }
+.df-evenement-ligne { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.df-evenement-phrase { flex: 1 1 200px; min-width: 0; color: var(--df-texte); line-height: 1.4; }
+.df-evenement-phrase b { font-weight: 600; }
+.df-evenement-heure { margin-left: auto; font-size: 12px; color: var(--df-texteDiscret); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.df-evenement-tour { font-size: 11px; color: var(--df-texteDiscret); border: 1px solid var(--df-bordure); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.df-evenement-resume { font-size: 12.5px; color: var(--df-texteDiscret); margin-top: 1px; }
+.df-evenement-deplier { all: unset; cursor: pointer; font-size: 12px; color: var(--df-accent); margin-top: 2px; display: inline-flex; gap: 4px; align-items: center; border-radius: 4px; }
+.df-evenement-deplier:focus-visible { outline: 2px solid var(--df-focus); outline-offset: 2px; }
+.df-evenement-deplier .anticon { font-size: 9px; }
+.df-evenement-details { margin-top: 6px; }
+.df-table-changements { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+.df-table-changements th, .df-table-changements td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--df-bordure); vertical-align: top; overflow-wrap: anywhere; }
+.df-table-changements thead th { font-weight: 500; color: var(--df-texteDiscret); }
+.df-table-changements tbody th { font-weight: 500; width: 32%; }
+.df-table-changements .df-avant { color: var(--df-texteDiscret); text-decoration: line-through; text-decoration-color: var(--df-texteDesactive); }
+.df-changements-lignes { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: grid; gap: 2px; }
+.df-ligne-op { display: inline-block; min-width: 64px; font-weight: 500; }
+.df-ligne-ajout .df-ligne-op { color: var(--df-succes); }
+.df-ligne-retrait .df-ligne-op { color: var(--df-erreur); }
+.df-masques { font-size: 12px; margin-top: 4px; }
+.df-journal-plus.ant-btn { margin-top: 10px; }
+.df-journal-fin { font-size: 12px; margin-top: 10px; text-align: center; }
+.df-journal-vide { padding: 12px 0; }
+@media (prefers-reduced-motion: reduce) { .df-depliable { transition: none; } .df-evenement-surligne { animation: none; } }
+
+/* Galerie des cas du suivi (écran de maquette) */
+.df-galerie { display: flex; gap: 0; min-height: 100%; align-items: stretch; }
+.df-galerie-cas { flex: none; width: 250px; padding: 20px 12px 24px 20px; border-right: 1px solid var(--df-bordure); position: sticky; top: 0; align-self: flex-start; max-height: calc(100vh - 80px); overflow-y: auto; }
+.df-galerie-titre { font-weight: 600; font-size: 15px; }
+.df-galerie-intro { font-size: 12.5px; margin: 4px 0 12px; }
+.df-galerie-groupe { font-size: 11.5px; font-weight: 600; color: var(--df-texteDiscret); margin: 12px 0 4px; }
+.df-galerie-lien { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--df-texte); line-height: 1.35; }
+.df-galerie-lien:hover { background: var(--df-survol); }
+.df-galerie-lien:focus-visible { outline: 2px solid var(--df-focus); outline-offset: 1px; }
+.df-galerie-lien.df-actif { background: var(--df-accent-doux); color: var(--df-accent); font-weight: 500; box-shadow: inset 2px 0 0 var(--df-accent); }
+.df-galerie-scene { flex: 1; min-width: 0; padding: 20px 24px 40px; }
+.df-galerie-barre { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.df-galerie-illustre { font-size: 13px; color: var(--df-texteDiscret); max-width: 900px; }
+.df-galerie-illustre b { color: var(--df-texte); }
+.df-galerie-reglages { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 12.5px; color: var(--df-texteDiscret); }
+.df-galerie-reglages label { display: inline-flex; align-items: center; gap: 6px; }
+.df-galerie-fiche { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 10px; padding: 16px 20px 20px; margin: 0 auto; transition: max-width var(--df-moyen) var(--df-courbe); }
+.df-galerie-page { max-width: 1120px; margin: 0; }
+.df-galerie-panneau { max-width: 480px; margin: 0; }
+.df-galerie-telephone { max-width: 390px; margin: 0; padding: 12px 14px 16px; }
+.df-galerie-colonnes { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; margin-top: 20px; }
+.df-galerie-section { margin-top: 18px; }
+.df-galerie-circuit-seul { margin-top: 10px; font-size: 13px; }
+.df-galerie-circuit-seul summary { cursor: pointer; color: var(--df-texteDiscret); margin-bottom: 8px; }
+.df-fiche-resume { font-size: 13px; color: var(--df-texteDiscret); margin: 2px 0 10px; }
+.df-galerie-telephone .df-situation-ligne { flex-wrap: wrap; }
+.df-galerie-telephone .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 26px; }
+.df-galerie-telephone .df-etape-details > div { grid-template-columns: 1fr; gap: 0; }
+.df-galerie-telephone .df-journal-filtres .ant-select { flex: 1; }
+@media (max-width: 900px) { .df-galerie { flex-direction: column; } .df-galerie-cas { position: static; width: auto; max-height: none; border-right: none; border-bottom: 1px solid var(--df-bordure); } .df-galerie-colonnes { grid-template-columns: 1fr; } .df-galerie-scene { padding: 12px; } }
+/* Situation dans un panneau étroit ou sur téléphone : la progression passe sous le texte. */
+@container (max-width: 520px) { .df-situation-ligne { flex-wrap: wrap; } .df-situation-fin { width: 100%; justify-content: space-between; padding-left: 26px; } }
+/* Pleine page : le circuit vit dans la colonne de suivi ; sur téléphone (une colonne), il se déplie depuis la situation. */
+.df-seulement-etroit { display: none !important; }
+.df-format-telephone .df-situation-bouton.df-seulement-etroit { display: inline-flex !important; }
+.df-format-telephone .df-depliable.df-seulement-etroit:not([hidden]) { display: grid !important; }
+.df-format-telephone .df-aside-circuit { display: none; }

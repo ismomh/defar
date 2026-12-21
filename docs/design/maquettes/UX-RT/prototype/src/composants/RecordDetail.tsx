@@ -1,10 +1,12 @@
 // RecordDetail : UNE fiche métier, quatre conteneurs (Side Peek, Split View, Center Peek, pleine page).
 // La mise en page suit la largeur du conteneur (requêtes de conteneur CSS), pas l'écran.
-import { useState } from 'react';
-import { Alert, Button, Dropdown, Steps, Tabs, Timeline, Tooltip } from 'antd';
-import { MoreOutlined, PaperClipOutlined, DownloadOutlined, CheckOutlined, CloseOutlined, ClockCircleOutlined, MinusOutlined, LinkOutlined, CopyOutlined, PrinterOutlined, HistoryOutlined, EditOutlined } from '@ant-design/icons';
+import { useMemo, useState } from 'react';
+import { Button, Dropdown, Tabs, Tooltip } from 'antd';
+import { MoreOutlined, PaperClipOutlined, DownloadOutlined, CheckOutlined, CloseOutlined, MinusOutlined, LinkOutlined, CopyOutlined, PrinterOutlined, HistoryOutlined, EditOutlined, ApartmentOutlined } from '@ant-design/icons';
 import type { Entite } from '../modele';
-import { actionsPermises, CIRCUIT, type Persona } from '../donnees';
+import { actionsPermises, type Persona } from '../donnees';
+import { projeterDemande, projeterSimple } from '../suivi';
+import { CircuitDApprobation, JournalDActivite, SituationDuDossier } from './Suivi';
 import { Personne, StatusBadge, Valeur } from './petits';
 import { FormulaireCourt, FormulaireLong, commencer, valeursDe, type Conflit } from './Formulaires';
 import * as f from '../format';
@@ -33,6 +35,11 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
   const peutModifier = actions.some((a) => a.cle === 'modifier') || (!entite.etats && moi.cle === 'oumar');
   const proprietes = entite.attributs.filter((a) => a.propriete && a.cle !== 'etat');
   const large = conteneur === 'page';
+  // Une seule projection du dossier pour les trois composants de suivi : ils ne peuvent pas se contredire.
+  const suivi = useMemo(() => (entite.etats ? projeterDemande(r, moi) : projeterSimple(r)), [r, moi, entite]);
+  const [circuitDeplie, setCircuitDeplie] = useState(false);
+  const [surligne, setSurligne] = useState<string | undefined>();
+  const voirEvenement = (id: string) => { setSurligne(undefined); setTimeout(() => setSurligne(id), 0); if (!large) setOnglet('historique'); };
 
   const boutonAction = (a0: any, primaire: boolean) => {
     // Pendant une saisie, l'action du cycle de vie attend l'enregistrement : une seule action d'accent, celle du formulaire.
@@ -74,7 +81,12 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
         <Dropdown trigger={['click']} menu={menu} placement="bottomRight"><Button icon={<MoreOutlined />} aria-label="Autres actions" /></Dropdown>
       </div>
       {principale?.refusee && !saisie && <div className="df-motif-refus" role="note"><MinusOutlined aria-hidden /> {principale.libelle} : {principale.refusee}</div>}
-      {r.etat === 'refusee' && r.motif && <Alert type="error" showIcon style={{ marginTop: 12 }} title={<span><b>Refusée</b> · motif : {r.motif}</span>} />}
+      {suivi.situation && (
+        <SituationDuDossier s={suivi.situation} circuit={suivi.circuit} compacte={!large}
+          deplie={circuitDeplie} setDeplie={setCircuitDeplie} seulementEtroit={large}>
+          {suivi.circuit && <CircuitDApprobation circuit={suivi.circuit} precedents={suivi.precedents} voirEvenement={voirEvenement} pleinePage={pleinePage} />}
+        </SituationDuDossier>
+      )}
     </header>
   );
 
@@ -119,55 +131,15 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
     </div>
   );
 
-  const approbation = entite.etats && (
-    <div className="df-bloc">
-      <Steps orientation="vertical" size="small" current={r.etat === 'attente' ? r.etape : r.etat === 'brouillon' ? -1 : 3}
-        items={CIRCUIT.map((c, i) => {
-          const acte = r._historique.find((h: any) => h.action.endsWith(c.etape));
-          const refus = acte?.action.startsWith('Refuser');
-          const status = refus ? 'error' : acte ? 'finish' : r.etat === 'attente' && r.etape === i ? 'process' : 'wait';
-          return {
-            status,
-            icon: refus ? <CloseOutlined /> : acte ? <CheckOutlined /> : status === 'process' ? <ClockCircleOutlined /> : undefined,
-            title: c.etape,
-            content: (
-              <div className="df-etape">
-                <Personne nom={c.qui} taille={18} discret={!acte} />
-                <div className="df-discret">
-                  {acte ? `${refus ? 'Refusée' : 'Approuvée'} le ${f.dateLongue(acte.quand)}` : status === 'process' ? 'En attente de sa décision' : r.etat === 'refusee' ? 'Non sollicité' : 'À venir'}
-                </div>
-                {acte?.motif && <div className="df-motif">« {acte.motif} »</div>}
-              </div>
-            ),
-          };
-        })} />
-    </div>
-  );
-
-  const historique = (
-    <div className="df-bloc">
-      <Timeline items={[...r._historique].reverse().map((h: any) => ({
-        color: h.action.startsWith('Refuser') ? 'red' : h.vers ? 'blue' : 'gray',
-        title: <span className="df-discret">{f.dateLongue(h.quand)}</span>,
-        content: (
-          <div className="df-acte">
-            <b>{h.action.split(' · ')[0]}</b>
-            {h.de && <> : {h.de} → {h.vers}</>}
-            {!h.de && h.action.includes(' · ') && <> · {h.action.split(' · ')[1]}</>}
-            <span className="df-discret">, par {h.qui}</span>
-            {h.motif && <div className="df-motif">Motif : {h.motif}</div>}
-          </div>
-        ),
-      }))} />
-    </div>
-  );
+  const circuit = suivi.circuit && <CircuitDApprobation circuit={suivi.circuit} precedents={suivi.precedents} voirEvenement={voirEvenement} />;
+  const historique = suivi.journal.length > 0 && <JournalDActivite evenements={suivi.journal} surligne={surligne} versions />;
 
   const sections: Record<string, any> = {
     details: <>{props}{r.justification && <div className="df-bloc"><div className="df-libelle-bloc">Justification</div><p className="df-texte">{r.justification}</p></div>}</>,
-    lignes, pieces, approbation, historique,
+    lignes, pieces, historique,
   };
-  const cles: Record<string, string> = { 'Détails': 'details', 'Lignes': 'lignes', 'Pièces jointes': 'pieces', 'Approbation': 'approbation', 'Historique': 'historique' };
-  const compte: Record<string, number | undefined> = { lignes: r.lignes?.length, pieces: r.pieces?.length };
+  const cles: Record<string, string> = { 'Détails': 'details', 'Lignes': 'lignes', 'Pièces jointes': 'pieces', 'Historique': 'historique' };
+  const compte: Record<string, number | undefined> = { lignes: r.lignes?.length, pieces: r.pieces?.length, historique: suivi.journal.length || undefined };
 
   if (large) {
     // Pleine page : deux colonnes, contenu principal et colonne de suivi.
@@ -182,8 +154,8 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
             {!formulaire && pieces && <section><h3 className="df-h3">Pièces jointes <span className="df-compte-vue">{compte.pieces}</span></h3>{pieces}</section>}
           </div>
           <aside className="df-fiche-suivi">
-            {approbation && <section><h3 className="df-h3">Approbation</h3>{approbation}</section>}
-            <section><h3 className="df-h3"><HistoryOutlined /> Historique</h3>{historique}</section>
+            {circuit && <section className="df-aside-circuit"><h3 className="df-h3"><ApartmentOutlined /> Circuit d’approbation</h3>{circuit}</section>}
+            {historique && <section><h3 className="df-h3"><HistoryOutlined /> Historique <span className="df-compte-vue">{suivi.journal.length}</span></h3>{historique}</section>}
           </aside>
         </div>
       </article>
@@ -195,7 +167,7 @@ export function RecordDetail({ entite, r, moi, agir, enCours, saisie, setSaisie,
       {enTete}
       {formulaire || (
         <Tabs className="df-fiche-onglets" size="small" activeKey={onglet} onChange={setOnglet}
-          items={entite.sections.map((s) => ({ key: cles[s], label: <span>{s}{compte[cles[s]] !== undefined && <span className="df-compte-vue">{compte[cles[s]]}</span>}</span>, children: sections[cles[s]] }))} />
+          items={entite.sections.filter((s) => cles[s] && sections[cles[s]]).map((s) => ({ key: cles[s], label: <span>{s}{compte[cles[s]] !== undefined && <span className="df-compte-vue">{compte[cles[s]]}</span>}</span>, children: sections[cles[s]] }))} />
       )}
     </article>
   );

@@ -156,6 +156,17 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Statut :** validée le 15 déc. 2026, amendée : exigence abstraite sur une opération sensible (pas seulement une transition), point d'extension conceptuel seulement ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
 - **Recommandation :** ne rien concevoir avant une exigence métier ; noter qu'elle prendrait la forme d'une exigence d'assurance sur une transition, vérifiée côté serveur avec l'IAM (RFC 9470), jamais d'un code saisi dans l'application.
 
+## 4 bis. Décisions UX du runtime
+
+### DA-15 — Suivi d'un dossier : situation, circuit et historique distincts
+- **Statut :** décision UX validée le 21 déc. 2026 (trois composants, pas de fusion du circuit et de l'historique) ; spécification, écarts et décisions complémentaires D-S1 à D-S6 **proposés** dans [conception-suivi-approbations.md](../design/ux-rt/conception-suivi-approbations.md).
+- **Contexte :** la fiche d'un enregistrement à cycle de vie mêlait un panneau d'approbation (`Steps`) et un historique repliable ; le circuit contient du futur, l'historique est un constat en ajout seul (décisions 1 et 2 de `conception-documents.md`).
+- **Options :** (a) un seul fil chronologique avec les étapes à venir ; (b) circuit et historique fusionnés en onglets ; (c) trois composants : situation propre à la personne, circuit (passé, présent, futur), historique (passé seul).
+- **Recommandation et raison :** (c), retenue. Le journal reste probant, le futur reste lisible, la situation dit à chacun ce qu'on attend de lui.
+- **Conséquences :** aucune notion nouvelle au métamodèle ; ajouts additifs au contrat (E1 à E9 de la conception : plusieurs circuits, échéance, raison d'une étape ignorée, tour, ordre et filtre de `_history`, relances et escalades, version décidée) ; modifications de champs à l'historique par DA-05 ; délégation au chantier 20 ; la décision 2 (pas de droit propre à l'historique) est gardée (contradiction C2).
+- **Principes :** client sans règle métier (le serveur dit qui décide) ; accessibilité (état jamais à la couleur seule) ; grille EXT-02 : mécanismes existants suffisants (question 1), quorum « k parmi n » écarté faute de besoin récurrent (question 2).
+- **Preuves attendues :** maquette UX-RT étape 6 (quinze cas, 26 captures) ; au lot UX, tests de bout en bout du client sur `suivi-achats` et `epreuve-documents` ; chaque ajout au contrat avec ses vecteurs et sa famille de contrôles.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

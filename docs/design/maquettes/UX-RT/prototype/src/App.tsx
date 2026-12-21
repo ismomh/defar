@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { App as AntApp, Badge, Breadcrumb, Button, ConfigProvider, Drawer, Dropdown, Input, Layout, Menu, Modal, Segmented, Select, Splitter, Tooltip, theme as antTheme } from 'antd';
 import frFR from 'antd/locale/fr_FR';
-import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined, MenuOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BellOutlined, CheckSquareOutlined, CloseOutlined, ExpandOutlined, FileTextOutlined, ShopOutlined, AppstoreOutlined, BarChartOutlined, InboxOutlined, ShoppingCartOutlined, UpOutlined, DownOutlined, SearchOutlined, ApartmentOutlined, MenuFoldOutlined, MenuUnfoldOutlined, BgColorsOutlined, LogoutOutlined, ColumnWidthOutlined, TagsOutlined, MenuOutlined, ReloadOutlined } from '@ant-design/icons';
 import 'dayjs/locale/fr';
 import dayjs from 'dayjs';
 import { ACCENTS, themeAntd, variablesCss, type Densite } from './jetons';
@@ -11,14 +11,16 @@ import { DataGrid, appliquer, etatInitial, TAILLE_PAGE, type EtatListe } from '.
 import { RecordDetail } from './composants/RecordDetail';
 import { Nouveau, Personne, Touche } from './composants/petits';
 import { Direction } from './Direction';
+import { GalerieSuivi } from './GalerieSuivi';
 import { ChoisirADroite, ListeCompacte, MesTaches, SelecteurConteneur, type Conteneur } from './composants/Conteneurs';
 import * as f from './format';
 import { EtatErreur, BandeauPartiel, SqueletteFiche, SIMULATIONS, type Simulation } from './composants/Etats';
+import { changementsDe } from './suivi';
 import { FormulaireCourt, FormulaireLong, commencer, saisieVide, sale, total, modifie, type Conflit, type Erreurs } from './composants/Formulaires';
 
 dayjs.locale('fr');
 
-type Ecran = 'demandes' | 'fournisseurs' | 'direction' | 'taches';
+type Ecran = 'demandes' | 'fournisseurs' | 'direction' | 'suivi' | 'taches';
 type Mode = 'liste' | 'centre' | 'split' | 'page';
 
 export default function App() {
@@ -108,7 +110,7 @@ function Prototype(p: any) {
   const positionListe = useRef(0);
 
   useEffect(() => { setChargement(true); setListeRetablie(false); const t = setTimeout(() => setChargement(false), simuler === 'chargement' ? 1e9 : 700); return () => clearTimeout(t); }, [ecran, simuler]);
-  const erreurListe = simuler === 'reseau' && !listeRetablie && ecran !== 'direction';
+  const erreurListe = simuler === 'reseau' && !listeRetablie && ecran !== 'direction' && ecran !== 'suivi';
   const reessayerListe = () => { setRelance(true); setTimeout(() => { setRelance(false); setListeRetablie(true); }, 900); };
   // Sur tablette et téléphone, panneau latéral, centre et Split View deviennent « liste puis fiche en pleine page ».
   useEffect(() => { if (etroit && (mode === 'split' || mode === 'centre')) { origine.current = 'liste'; setMode(peekId ? 'page' : 'liste'); } }, [etroit, mode]);
@@ -307,13 +309,13 @@ function Prototype(p: any) {
       }, 700);
       return;
     }
-    serveur('enregistrer', () => { majDemande(peekId!, (x) => { champsEnregistres(x, saisie); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier' }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
+    serveur('enregistrer', () => { majDemande(peekId!, (x) => { const c = changementsDe(x, saisie); champsEnregistres(x, saisie); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier', ...c }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
   };
   const resoudre = (choix: Record<string, 'moi' | 'eux'>) => {
     const v = { ...saisie! };
     for (const [c, qui] of Object.entries(choix)) if (qui === 'eux') v[c] = conflit!.valeurs[c];
     setConflit(undefined);
-    serveur('enregistrer', () => { majDemande(peekId!, (x) => { champsEnregistres(x, v); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier' }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
+    serveur('enregistrer', () => { majDemande(peekId!, (x) => { const c = changementsDe(x, v); champsEnregistres(x, v); x._historique.push({ quand: new Date(Math.max(AUJOURDHUI.getTime(), ...x._historique.map((h: any) => +h.quand)) + 60000), qui: moi.nom, action: 'Modifier', ...c }); x._version++; return x; }); oublier(); }, 'Modifications enregistrées.');
   };
   const abandonner = () => { oublier(); message.info('Votre saisie est abandonnée ; la fiche affiche la version enregistrée.'); };
 
@@ -364,7 +366,7 @@ function Prototype(p: any) {
       { key: 'categories', icon: <TagsOutlined />, label: 'Catégories' },
     ] },
     { type: 'group' as const, label: replie ? null : 'Pilotage', children: [{ key: 'pilotage', icon: <BarChartOutlined />, label: 'Tableau de bord' }] },
-    { type: 'group' as const, label: replie ? null : 'Maquette', children: [{ key: 'direction', icon: <BgColorsOutlined />, label: 'Direction visuelle' }] },
+    { type: 'group' as const, label: replie ? null : 'Maquette', children: [{ key: 'direction', icon: <BgColorsOutlined />, label: 'Direction visuelle' }, { key: 'suivi', icon: <ApartmentOutlined />, label: 'Suivi des approbations' }] },
   ];
 
   const menuPersonne = {
@@ -395,19 +397,19 @@ function Prototype(p: any) {
             {!replie && <span className="df-marque-nom">Achats</span>}
           </div>
           <Menu mode="inline" selectedKeys={[ecran === 'demandes' && mode === 'split' && etat.vue === 'atraiter' ? 'atraiter' : ecran]} items={menuItems} inlineCollapsed={replie}
-            onClick={({ key }) => { if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
+            onClick={({ key }) => { if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction', 'suivi'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); setChargement(key !== 'direction' && key !== 'suivi'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
           {format === 'bureau' && <Button type="text" className="df-replier" icon={menuReplie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={() => setMenuReplie(!menuReplie)} aria-label={menuReplie ? 'Déplier le menu' : 'Replier le menu'}>{!menuReplie && 'Replier'}</Button>}
         </Layout.Sider>}
         {format === 'telephone' && (
           <Drawer className="df-menu-mobile" open={menuMobile} onClose={() => setMenuMobile(false)} placement="left" size={280} title={<span className="df-marque"><span className="df-logo" aria-hidden>A</span><span className="df-marque-nom">Achats</span></span>} styles={{ body: { padding: 0 } }}>
             <Menu mode="inline" selectedKeys={[ecran]} items={menuItems}
-              onClick={({ key }) => { setMenuMobile(false); if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
+              onClick={({ key }) => { setMenuMobile(false); if (key === 'atraiter') ouvrirSplit('atraiter'); else if (['demandes', 'fournisseurs', 'direction', 'suivi'].includes(key)) garder(() => { setEcran(key as Ecran); setPeekId(undefined); setMode('liste'); }); else message.info('Écran hors du périmètre de cette maquette.'); }} />
           </Drawer>
         )}
         <Layout>
           <Layout.Header className="df-entete">
             {format === 'telephone' && <Button type="text" icon={<MenuOutlined />} aria-label="Ouvrir le menu" onClick={() => setMenuMobile(true)} />}
-            <Breadcrumb items={creation === 'page' ? [{ title: 'Achats' }, { title: <a onClick={() => garder(() => {})}>{DEMANDE.pluriel}</a> }, { title: 'Nouvelle demande' }] : ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
+            <Breadcrumb items={creation === 'page' ? [{ title: 'Achats' }, { title: <a onClick={() => garder(() => {})}>{DEMANDE.pluriel}</a> }, { title: 'Nouvelle demande' }] : ecran === 'direction' ? [{ title: 'Maquette' }, { title: 'Direction visuelle' }] : ecran === 'suivi' ? [{ title: 'Maquette' }, { title: 'Suivi des approbations' }] : ecran === 'taches' ? [{ title: 'Mes tâches' }] : [
               { title: ecran === 'fournisseurs' ? 'Référentiels' : 'Achats' },
               ...(mode === 'split' || (mode === 'page' && origine.current === 'split') ? [{ title: entite.pluriel }] : []),
               mode === 'page' && enregistrement ? { title: <a onClick={retourListe}>{origine.current === 'split' ? vues(etat.vue) : entite.pluriel}</a> } : { title: mode === 'split' ? vues(etat.vue) : entite.pluriel },
@@ -450,7 +452,7 @@ function Prototype(p: any) {
                     </div>
                   </article>
                 </div>
-              ) : ecran === 'direction' ? <Direction /> : ecran === 'taches' ? (
+              ) : ecran === 'direction' ? <Direction /> : ecran === 'suivi' ? <GalerieSuivi casInitial={p.params.get('cas') ?? undefined} /> : ecran === 'taches' ? (
                 <MesTaches demandes={demandes} moi={moi} entite={DEMANDE} ouvrir={(id) => { const d = demandes.find((x) => x.id === id); ouvrirSplit(aTraiterPar(d) === moi.nom ? 'atraiter' : 'miennes', id); }} traiterALaSuite={() => ouvrirSplit('atraiter', demandes.filter((d) => aTraiterPar(d) === moi.nom && d.demandeur !== moi.nom).sort((a, b) => b.dateDemande - a.dateDemande)[0]?.id)} />
               ) : mode === 'split' ? (
                 <Splitter className="df-split" onResize={(t) => setTailleSplit(t[0])}>
@@ -502,7 +504,7 @@ function Prototype(p: any) {
             </div>
             <Drawer
               className="df-peek"
-              open={mode === 'liste' && !!enregistrement && ecran !== 'direction' && !etroit}
+              open={mode === 'liste' && !!enregistrement && ecran !== 'direction' && ecran !== 'suivi' && !etroit}
               mask={false}
               getContainer={() => zone.current!}
               rootStyle={{ position: 'absolute' }}

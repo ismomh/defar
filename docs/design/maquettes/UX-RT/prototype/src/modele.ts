@@ -76,7 +76,7 @@ export const DEMANDE: Entite = {
     { cle: 'brouillons', libelle: 'Brouillons', filtre: (r) => r.etat === 'brouillon', pour: ['fatou'] },
     { cle: 'refusees', libelle: 'Refusées', filtre: (r) => r.etat === 'refusee' },
   ],
-  sections: ['Détails', 'Lignes', 'Pièces jointes', 'Approbation', 'Historique'],
+  sections: ['Détails', 'Lignes', 'Pièces jointes', 'Historique'],
 };
 
 export const FOURNISSEUR: Entite = {

@@ -62,7 +62,7 @@ Légende : **D** disponible, **A** à améliorer, **N** à concevoir, **R** diff
 | Center Peek | `modal` de wf, même limite | **N** |
 | Pleine page | Écran `form` / `detail` à son adresse | **D** |
 | Passage d'un conteneur à l'autre sans perte | Garde de sortie avec saisie (`useGarde`) | **A** |
-| Fiche commune (en-tête, état, actions, sections, approbation, historique, documents) | `PageEcran.tsx` : titre, alertes, panneau d'approbation, documents, historique repliable, audit | **A** : la mise en page dépend de l'écran ; pas d'en-tête de fiche normalisé |
+| Fiche commune (en-tête, état, actions, sections, approbation, historique, documents) | `PageEcran.tsx` : titre, alertes, panneau d'approbation, documents, historique repliable, audit | **A** : la mise en page dépend de l'écran ; pas d'en-tête de fiche normalisé. Suivi : trois composants distincts (situation, circuit, historique), DA-15 et `ux-rt/conception-suivi-approbations.md` |
 | Formulaires : validation à blanc, erreurs aux champs, 409, 422, garde | `formulaire.ts` : `validate`, `PATCH` avec `_version`, 409 propose de recharger, erreurs de composition | **D** ; **A** : barre d'actions collante, conflit montré côte à côte |
 | Assistant multi-étapes | `wizard` : étapes dans l'adresse, validation par étape, 390 px | **D** |
 | Squelettes, erreurs, accès refusé, 401 | `Skeleton` pour la fiche, pages d'erreur, retour à la connexion | **A** : squelette de liste absent, actualisation peu visible |

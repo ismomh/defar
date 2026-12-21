@@ -7,8 +7,8 @@ C'est une **maquette, pas le produit**. Les données sont fictives et en mémoir
 ## Ouvrir la maquette
 
 - **`maquette-UX-RT.html`** : un seul fichier autonome (police Inter embarquée, aucun accès réseau). Il s'ouvre directement dans un navigateur.
-- La **barre de maquette** en haut de l'écran permet de choisir la persona (Fatou Sow, demandeuse ; Awa Diop, gestionnaire), le thème (clair, sombre, système), la densité (compacte, confortable), l'état simulé du serveur et le projet. Le projet change la couleur d'accent : bleu #1F4E79 ou vert #1E6B3A.
-- Paramètres d'adresse, utiles pour revenir à un écran précis : `persona`, `theme`, `densite`, `accent`, `ecran`, `peek`, `mode` (`split`, `centre`, `page`), `vue`, `filtres=demo` et `simuler`. `simuler` vaut `normal`, `chargement`, `vide`, `reseau`, `session`, `refuse` ou `partiel`.
+- La **barre de maquette** en haut de l'écran permet de choisir la persona (Fatou Sow, demandeuse ; Moussa Ndiaye, valideur ; Oumar Fall, gestionnaire des achats), le thème (clair, sombre, système), la densité (compacte, confortable), l'état simulé du serveur et le projet. Le projet change la couleur d'accent : bleu #1F4E79 ou vert #1E6B3A.
+- Paramètres d'adresse, utiles pour revenir à un écran précis : `persona`, `theme`, `densite`, `accent`, `ecran` (`demandes`, `fournisseurs`, `taches`, `direction`, `suivi`), `peek`, `mode` (`split`, `centre`, `page`), `vue`, `filtres=demo` et `simuler`. `simuler` vaut `normal`, `chargement`, `vide`, `reseau`, `session`, `refuse` ou `partiel`.
 - Pour reconstruire : dans `prototype/`, lancer `npm install` puis `npm run build`, et copier `dist/index.html` vers `maquette-UX-RT.html`. Pour le mode développement : `npm run dev`.
 
 ## Écrans et captures
@@ -88,6 +88,23 @@ Les captures sont à l'échelle 2, à 1440 × 900 sauf mention contraire.
 | 11, 12 | Tablette 1024 px : liste, puis fiche avec ses actions en bas |
 | 13 à 18 | Téléphone 390 px : liste en cartes, filtres dans une feuille, fiche avec ses actions en bas, menu, formulaire avec erreurs, thème sombre |
 
+### Étape 6 : suivi des approbations et historique (`captures/etape-6/`)
+
+Décision UX validée (DA-15) : situation, circuit et historique en trois composants distincts. Conception : [`docs/design/ux-rt/conception-suivi-approbations.md`](../../ux-rt/conception-suivi-approbations.md). L'écran « Suivi des approbations » de la maquette (menu Maquette, adresse `?ecran=suivi&cas=…&largeur=page|panneau|telephone&persona=…`) présente quinze cas sur une fiche fictive, vus par chaque personne concernée.
+
+| N° | Écran |
+|---|---|
+| 01 | Panneau : « Votre décision est attendue », en retard (DEM-004, Moussa Ndiaye) |
+| 02, 03 | Circuit déplié, deux tours ; tour 1 « Retourné pour correction » consultable |
+| 04 | « Voir dans l'historique » : l'entrée est chargée, dépliée et surlignée |
+| 05 | Historique : modification dépliée (avant, après, lignes ajoutées et retirées) |
+| 06 | Pleine page : situation en tête, circuit en colonne de droite, historique |
+| 07 | La même demande vue par son demandeur |
+| 08 | Tablette |
+| 09 à 11 | Téléphone : situation, circuit déplié, historique |
+| 12 à 25 | Cas limites : brouillon et circuit prévu, attente vue du demandeur, valideur ayant statué, étapes parallèles, plusieurs tâches, délégation, refus définitif, modification après approbation, étapes automatique et ignorée, bloquée (téléphone), annulée, circuit modifié, sans circuit, historique vu par l'auditrice |
+| 26 | Panneau en sombre |
+
 ## Choix faits
 
 - **Une fiche, quatre conteneurs.** La fiche (`RecordDetail`) est la même dans le Side Peek, la Split View, le Center Peek et la pleine page. Le passage de l'un à l'autre garde le dossier, la liste (filtres, ligne active, défilement) et la saisie en cours.
@@ -119,8 +136,9 @@ Les captures sont à l'échelle 2, à 1440 × 900 sauf mention contraire.
 | BulkBar | `DataGrid.tsx` | `Button`, `Modal` | partiellement possible, en cours, compte rendu, motif |
 | StatusBadge | `petits.tsx` | élément propre aux jetons (style d'un `Tag`) | une icône et un texte par état |
 | RecordDetail | `RecordDetail.tsx`, `Conteneurs.tsx`, `App.tsx` | panneau propre sans voile (Side Peek), `Splitter`, `Modal`, page | SidePeek, SplitView, CenterPeek, FullPage ; lecture, saisie, chargement |
-| ApprovalPanel | `RecordDetail.tsx` | `Steps` | étapes, qui, quand, motif ; action refusée expliquée |
-| Timeline | `RecordDetail.tsx` | `Timeline` | phrases « Soumettre : Brouillon → En attente, par … » |
+| SituationDuDossier (WorkflowSummary) | `composants/Suivi.tsx` | élément propre, `Button` | tons attendu, info, succès, refus, retour, bloqué, neutre, brouillon ; progression ; circuit dépliable sur écran étroit |
+| CircuitDApprobation (ApprovalFlow) | `composants/Suivi.tsx` | liste ordonnée propre, `Segmented` | tours, séquence, parallèle, condition, délégation, échéance, étape invalidée ; « Voir dans l'historique » |
+| JournalDActivite (ActivityTimeline) | `composants/Suivi.tsx` | `Segmented`, `Select`, `Button` | par jour, du plus récent au plus ancien, filtres, pas de 20, modifications dépliables, entrée ciblée |
 | FileUpload | `Formulaires.tsx` | `Upload`, `Progress` | progression, refus (taille, type), retrait |
 | EmptyState | `DataGrid.tsx`, `Conteneurs.tsx` | élément propre (icône, phrase, action) | liste vide, aucun résultat, Split View sans sélection |
 | Skeleton | `DataGrid.tsx`, `Etats.tsx` | `Skeleton` | lignes, cartes, fiche |

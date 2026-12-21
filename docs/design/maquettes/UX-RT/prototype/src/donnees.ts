@@ -184,3 +184,34 @@ export function lisible(d: any, moi: Persona) {
 }
 
 export const ETAPES_LIBELLES = CIRCUIT;
+
+// DEM-004 : dossier à l'historique volumineux, retourné pour correction puis soumis de nouveau, en retard à l'étape
+// du chef de service (Moussa Ndiaye) : la situation reste lisible en tête de fiche quelle que soit la longueur du journal.
+(() => {
+  const d = DEMANDES[3];
+  const h: any[] = [];
+  const t = (j: number, hh: number, mm: number) => { const x = jours(-j); x.setHours(hh, mm, 0, 0); return x; };
+  h.push({ quand: t(46, 8, 40), qui: d.demandeur, action: 'Créer', vers: 'Brouillon' });
+  const champs: [string, string, string][][] = [
+    [['Justification', '—', 'Entretien annuel du parc'], ['Site', 'Abidjan', 'Dakar']],
+    [['Date du besoin', '15/01/2027', '30/01/2027']],
+    [['Fournisseur pressenti', '—', 'Garage du Plateau'], ['Urgente', 'Non', 'Oui'], ['Objet', 'Maintenance', 'Maintenance des véhicules']],
+    [['Justification', 'Entretien annuel du parc', 'Entretien annuel du parc (6 véhicules)']],
+  ];
+  for (let i = 0; i < 96; i++) {
+    const j = 45 - Math.floor(i / 3);
+    if (i % 11 === 4) h.push({ quand: t(j, 9 + (i % 8), (i * 7) % 60), qui: d.demandeur, action: 'Joindre · devis-' + (i + 1) + '.pdf' });
+    else if (i % 7 === 2) h.push({ quand: t(j, 9 + (i % 8), (i * 7) % 60), qui: d.demandeur, action: 'Modifier', lignes: [{ op: 'modif', texte: `Vidange et filtres · ${i % 5 + 1} × 45 000 FCFA → ${i % 5 + 2} × 45 000 FCFA` }], champs: [] });
+    else h.push({ quand: t(j, 9 + (i % 8), (i * 7) % 60), qui: i % 9 === 0 ? 'Aïssatou Ba' : d.demandeur, action: 'Modifier', champs: champs[i % champs.length] });
+  }
+  h.push({ quand: t(12, 10, 5), qui: d.demandeur, action: 'Soumettre', de: 'Brouillon', vers: 'En attente' });
+  h.push({ quand: t(11, 11, 20), qui: 'Moussa Ndiaye', action: 'Approuver · Chef de service' });
+  h.push({ quand: t(9, 15, 2), qui: 'Mariam Traoré', action: 'Retourner · Contrôle budgétaire', de: 'En attente', vers: 'Brouillon', motif: 'Joindre les trois devis comparatifs et ventiler le montant par véhicule.' });
+  h.push({ quand: t(8, 9, 14), qui: d.demandeur, action: 'Modifier', lignes: [{ op: 'ajout', texte: 'Pneumatiques · 4 × 60 000 FCFA' }, { op: 'retrait', texte: 'Forfait divers · 1 × 35 000 FCFA' }], champs: [['Justification', 'Entretien annuel du parc (6 véhicules)', 'Entretien annuel ; ventilation par véhicule jointe']] });
+  h.push({ quand: t(8, 9, 20), qui: d.demandeur, action: 'Joindre · devis-comparatifs.pdf' });
+  h.push({ quand: t(6, 16, 45), qui: d.demandeur, action: 'Soumettre', de: 'Brouillon', vers: 'En attente' });
+  h.push({ quand: t(3, 16, 45), qui: 'Système', action: 'Relancer · Chef de service', vers: 'Moussa Ndiaye' });
+  h.push({ quand: t(0, 8, 0), qui: 'Système', action: 'Relancer · Chef de service', vers: 'Moussa Ndiaye' });
+  d._historique = h;
+  d.etape = 0;
+})();
