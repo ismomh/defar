@@ -5,6 +5,8 @@
 // avec lui) et fige la personne (login et nom) et les libellés au moment de l'acte. Le journal n'est jamais
 // purgé ; un enregistrement chargé (jeu d'essai, données de référence, given) n'y écrit rien.
 import { estObjet, entierLu } from './commun.js';
+import { mauvaiseRequete } from './probleme.js';
+import { toursDe } from './workflow.js';
 
 const A_UN = new Set(['manyToOne', 'oneToOne']);
 
@@ -13,6 +15,26 @@ export const TABLE = '_history';
 /** Taille de page par défaut et maximale de GET …/{id}/_history (docs/contrat-api.md, « Historique »). */
 export const TAILLE_PAR_DEFAUT = 50;
 export const TAILLE_MAXIMALE = 200;
+
+/** Sortes d'entrées que le paramètre kind peut retenir (docs/conception-suivi-contrat.md, décision 7). */
+export const SORTES = ['created', 'transition', 'step', 'closed'];
+
+/**
+ * Paramètres order et kind de GET …/_history, contrôlés avant tout accès (une valeur inconnue est un 400,
+ * quels que soient les droits) : { desc, sortes } (sortes : null sans filtre).
+ */
+export function parametresDeLecture(requete = {}) {
+  const order = requete.order ?? 'asc';
+  if (order !== 'asc' && order !== 'desc') mauvaiseRequete('order admis : asc ou desc');
+  let sortes = null;
+  if (requete.kind !== undefined) {
+    const lues = String(requete.kind).split(',').map((x) => x.trim()).filter(Boolean);
+    const inconnues = lues.filter((x) => !SORTES.includes(x));
+    if (!lues.length || inconnues.length) mauvaiseRequete(`kind admis : ${SORTES.join(', ')}, séparés par des virgules`);
+    sortes = new Set(lues);
+  }
+  return { desc: order === 'desc', sortes };
+}
 
 /** L'entité a-t-elle un cycle de vie (au moins un workflow) ? */
 export const aUnCycleDeVie = (moteur, ref) => (moteur.workflowsDe.get(ref) ?? []).length > 0;
@@ -134,9 +156,16 @@ function valeursExigeesDe(moteur, a, t) {
 export const entreesDe = (moteur, ref, id) => moteur.magasin.tous(TABLE).filter((x) => x.entity === ref && x.record === id);
 
 /** Forme servie d'une entrée : sans ses champs internes, valeurs mises en forme par presenterValeurs. */
-function servir(entree, presenterValeurs) {
+function servir(entree, presenterValeurs, tours) {
   const { id: _id, entity: _e, record: _r, _seq, values, ...reste } = entree;
   const sortie = { ...reste };
+  // Numéro du tour, après run (décision 5) ; absent si le circuit est inconnu du moteur.
+  if ((sortie.kind === 'step' || sortie.kind === 'closed') && tours?.has(sortie.run)) {
+    const avecTour = {};
+    for (const [k, v] of Object.entries(sortie)) { avecTour[k] = v; if (k === 'run') avecTour.round = tours.get(v); }
+    for (const k of Object.keys(sortie)) delete sortie[k];
+    Object.assign(sortie, avecTour);
+  }
   if (values !== undefined) {
     const lues = presenterValeurs(values);
     if (Object.keys(lues).length) sortie.values = lues;
@@ -151,9 +180,13 @@ function servir(entree, presenterValeurs) {
  * par la même règle (visible : 404, ou 403 sans aucun droit sur l'entité), ancien approbateur et portée compris.
  * Les valeurs sont filtrées par le niveau de lecture du membre, comme dans la fiche ; une valeur qui désigne un
  * enregistrement lié est servie comme le lien de la fiche ({ id, _display }), jamais avec les membres de la cible.
- * Paginé (page à partir de 1, size 50 par défaut, 200 au plus), le plus ancien d'abord.
+ * Paginé (page à partir de 1, size 50 par défaut, 200 au plus), le plus ancien d'abord, ou le plus récent
+ * d'abord avec order=desc ; kind retient certaines sortes, avant la pagination (total compte les retenues).
+ * Les entrées step et closed portent round, le numéro du tour, calculé ici et jamais stocké
+ * (docs/conception-suivi-contrat.md, décisions 5 à 7).
  */
 export function lire(moteur, session, ref, id, requete = {}) {
+  const { desc, sortes } = parametresDeLecture(requete);
   const { acces } = moteur.visible(session, ref, id);
   const e = moteur.modele.entities[ref];
   const presenterValeurs = (valeurs) => {
@@ -165,7 +198,9 @@ export function lire(moteur, session, ref, id, requete = {}) {
     }
     return sortie;
   };
-  const toutes = entreesDe(moteur, ref, id).map((x) => servir(x, presenterValeurs));
+  const tours = toursDe(moteur, ref, id);
+  const toutes = entreesDe(moteur, ref, id).filter((x) => !sortes || sortes.has(x.kind)).map((x) => servir(x, presenterValeurs, tours));
+  if (desc) toutes.reverse();
   const size = Math.min(Math.max(entierLu(requete.size) || TAILLE_PAR_DEFAUT, 1), TAILLE_MAXIMALE);
   const page = Math.max(entierLu(requete.page) || 1, 1);
   return { items: toutes.slice((page - 1) * size, page * size), page, size, total: toutes.length };
