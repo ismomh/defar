@@ -1,6 +1,6 @@
 # Thème d'organisation BCEAO et ergonomie de la liste et de la fiche
 
-> **Statut :** proposition, **à valider par Ismaël**. Ce document ne change rien au runtime de production et n'ajoute aucune bibliothèque d'interface.
+> **Statut :** proposition ; **V1 et V2 tranchées par Ismaël le 21 décembre 2026** (section 8), V3 à V5 à valider. Ce document ne change rien au runtime de production et n'ajoute aucune bibliothèque d'interface.
 > **Maquette :** `docs/design/maquettes/UX-RT/`, étape 7 : barre de maquette, réglage « Organisation : Standard ou BCEAO », adresse `?organisation=bceao`. Captures dans `docs/design/maquettes/UX-RT/captures/etape-7/`, avec les planches 18 à 21 qui comparent les deux thèmes à composition identique.
 > **Registre :** [DA-16](../../decisions/registre.md#da-16--thème-dorganisation-distinct-du-thème-standard) (proposée).
 
@@ -9,7 +9,7 @@
 | Demande | Réponse de la maquette |
 |---|---|
 | Thème BCEAO distinct du thème standard, jamais imposé dans le cœur | **Thème d'organisation** : une couche de jetons choisie à l'installation ou par organisation (`ORGANISATIONS` de `prototype/src/jetons.ts`). Le cœur et le modèle n'en savent rien, et le thème standard reste celui par défaut. |
-| Palette de travail **non officielle** | Les valeurs fournies sont reprises telles quelles, et deux d'entre elles sont ajustées pour l'accessibilité (section 3). Elles sont toujours libellées « palette de travail » : aucune n'est présentée comme une valeur officielle. |
+| Palette de travail **non officielle** | Les valeurs fournies sont reprises telles quelles, et deux d'entre elles sont ajustées pour l'accessibilité (section 3). **Retenue pour le thème BCEAO (V1, 21 décembre 2026)**, sans être présentée comme la charte officielle certifiée. |
 | Logo officiel | **Non utilisé, non redessiné.** Le logo neutre de l'application (« A ») est gardé. Un asset autorisé, fourni par l'organisation, viendrait par `designSystem.logo` (ressource `assets/`, décision 10 de `conception-documents.md`). |
 | Couleurs métier découplées de la marque | Succès, attention, erreur et info restent des jetons sémantiques. La marque ne sert jamais à dire un état. |
 | Doré avec parcimonie | Le doré n'apparaît qu'en filet décoratif de 3 px en haut de l'en-tête et du bloc du logo. Il n'est jamais du texte ni un état, et ne peut donc pas être confondu avec un avertissement. |
@@ -18,13 +18,17 @@
 
 ## 2. Architecture du thème
 
-- **Trois niveaux, du plus général au plus précis** :
+- **Décision V2 (21 décembre 2026).** Les thèmes sont **définis par l'organisation**, qui en désigne **un par défaut**. Chaque **application** peut avoir un thème différent, choisi parmi ceux de l'organisation ; sans choix, elle reçoit le thème par défaut. Le thème standard de defar reste le défaut d'une organisation qui n'en définit aucun.
+- **Points d'application de V2, à confirmer :**
+  - **P1. Où l'application nomme son thème.** Proposition : par son nom seul dans le modèle (`designSystem.theme`, par exemple `"bceao"`), les valeurs restant hors du modèle, chez l'organisation. Comme la clé de structure d'un rôle `for`, le nom est une donnée de l'organisation : contrôlé à chaque démarrage, un nom inconnu fait démarrer l'application sur le thème par défaut avec une remarque à l'exploitant (jamais un échec). L'analyste le choisit dans une liste fournie par l'installation.
+  - **P2. Accent du projet.** Proposition : un thème qui fixe une marque l'emporte sur `designSystem.primaryColor`, et le validateur le relève ; un thème sans marque (le standard) laisse le projet choisir son accent. C'est le comportement de la maquette.
+- **Niveaux, du plus général au plus précis** :
   1. jetons standard ;
-  2. thème d'organisation (surfaces, marque, accent, couleurs d'état ajustées) ;
+  2. thème choisi par l'application parmi ceux de l'organisation, ou le thème par défaut de l'organisation (surfaces, marque, accent, couleurs d'état ajustées) ;
   3. accent du projet (`designSystem.primaryColor`).
-- **Verrouillage de l'accent.** Un thème d'organisation qui porte une marque verrouille l'accent du projet : dans la maquette, le sélecteur « Projet » est désactivé et l'infobulle explique pourquoi. C'est la **décision à valider V2**. L'option inverse laisse le projet garder son accent sur les surfaces de l'organisation.
+- **Verrouillage de l'accent.** Un thème qui porte une marque verrouille l'accent du projet : dans la maquette, le sélecteur « Projet » est désactivé et l'infobulle explique pourquoi (point P2).
 - **Un seul point d'entrée.** Les jetons d'Ant Design 6 sont projetés par un seul `ConfigProvider` (`themeAntd`), et les variables CSS `--df-*` par `variablesCss`. Aucun composant n'est enveloppé, aucune bibliothèque n'est ajoutée.
-- **Où le configurer** (proposition) : par l'exploitant (variable `DEFAR_THEME_ORGANISATION` ou fichier de thème à côté de l'image), jamais dans `app.json`. Le modèle reste indépendant de l'organisation qui l'exécute, et les jetons minimaux du projet (décision 10) ne changent pas. Le thème est servi au client par `/api/meta/public`, comme le logo et la police aujourd'hui.
+- **Où vivent les thèmes** (proposition) : les définitions (valeurs) chez l'organisation, livrées avec l'installation par l'exploitant, jamais dans `app.json` ; l'application ne porte que le nom du thème choisi (P1). Les jetons minimaux du projet (décision 10) ne changent pas. Le thème est servi au client par `/api/meta/public`, comme le logo et la police aujourd'hui.
 
 ## 3. Palette et contrastes (WCAG 2.2 AA)
 
@@ -89,8 +93,8 @@ Sur téléphone, la fiche en pleine page débordait à droite : la grille `1fr` 
 
 ## 8. Décisions à valider
 
-1. **V1.** La palette : la palette de travail reste provisoire jusqu'à la remise d'une charte interne ou de jetons officiels. Qui les fournit ?
-2. **V2.** Le périmètre du thème : installation entière ou organisation ; verrouillage de l'accent du projet ou non.
+1. **V1. Tranchée le 21 décembre 2026 :** la palette actuelle est retenue (avec les deux ajustements de la section 3).
+2. **V2. Tranchée le 21 décembre 2026 :** thèmes définis par l'organisation, un thème par défaut, un thème possible par application (section 2) ; points P1 et P2 à confirmer.
 3. **V3.** Le ton d'attention, à distinguer davantage de la marque si la charte le permet.
 4. **V4.** La propriété `entete` au métamodèle.
 5. **V5.** Le logo : asset autorisé à recevoir, sinon logo neutre.
@@ -98,6 +102,6 @@ Sur téléphone, la fiche en pleine page débordait à droite : la grille `1fr` 
 ## 9. Plan d'implémentation progressif
 
 1. **Client seul, sans risque** : ligne ouverte et lignes cochées (T4), compteur et « Effacer les filtres » (T5), retrait de l'entrée « À traiter » (T3).
-2. **Thème d'organisation** (T1), d'abord avec le seul thème standard pour valider la mécanique, puis BCEAO quand V1 et V2 sont tranchées ; contrôle automatique des contrastes en CI (axe) sur les deux thèmes.
+2. **Thème d'organisation** (T1), d'abord avec le seul thème standard pour valider la mécanique, puis BCEAO (V1 et V2 tranchées) et le choix d'un thème par application (P1, P2) ; contrôle automatique des contrastes en CI (axe) sur les deux thèmes.
 3. **En-tête déclaré** (T2) après V4 : schéma, validateur, référence, client, puis surface du studio.
 4. **Suivi** (DA-15) en parallèle, sur le contrat actuel, puis avec les ajouts E2 à E8.

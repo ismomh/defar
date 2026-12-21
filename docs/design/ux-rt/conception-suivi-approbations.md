@@ -1,6 +1,6 @@
 # Suivi des approbations et historique d'un dossier : standard UX du runtime
 
-> **Statut :** décision UX **validée par Ismaël le 21 décembre 2026** (trois composants distincts : pas de fusion du circuit et de l'historique). Cette conception, elle, est **proposée** : spécification des composants, compatibilité, écarts du runtime et décisions complémentaires sont à valider. Registre : [DA-15](../../decisions/registre.md#da-15--suivi-dun-dossier--situation-circuit-et-historique-distincts).
+> **Statut :** décision UX **validée par Ismaël le 21 décembre 2026** (trois composants distincts : pas de fusion du circuit et de l'historique). Décisions complémentaires D-S1 à D-S6 **validées par Ismaël le 21 décembre 2026** (section 9). La spécification des composants et les ajouts au contrat restent à instruire chantier par chantier. Registre : [DA-15](../../decisions/registre.md#da-15--suivi-dun-dossier--situation-circuit-et-historique-distincts).
 > **Maquette :** `docs/design/maquettes/UX-RT/`, étape 6 (fiche des demandes d'achat et écran « Suivi des approbations » de la maquette, quinze cas). Captures : `docs/design/maquettes/UX-RT/captures/etape-6/`.
 > **Ce document ne change rien au runtime de production.** Les écarts relevés (section 6) sont des propositions additives, à instruire chantier par chantier.
 
@@ -157,18 +157,18 @@ Tous ces ajouts sont **additifs** au contrat (`docs/contrat-api.md`) : un client
 - Les valeurs avant et après d'une modification passent par le même filtre que la fiche ; un champ illisible est compté, jamais montré.
 - Les commentaires et motifs sont du texte : affichés échappés, jamais interprétés.
 
-## 9. Décisions complémentaires proposées
+## 9. Décisions complémentaires (validées le 21 décembre 2026)
 
 1. **D-S1.** La situation est toujours en tête de fiche, dans tous les conteneurs, et ne porte pas l'action d'accent.
 2. **D-S2.** Le circuit ne figure jamais dans l'historique ; l'historique ne contient jamais d'étape à venir.
 3. **D-S3.** « n sur N » seulement pour un circuit linéaire sans condition en suspens.
 4. **D-S4.** Historique par pas de 20, sans défilement infini, du plus récent au plus ancien.
 5. **D-S5.** Refus et retour se distinguent par l'état cible de `onReject`, sans propriété nouvelle.
-6. **D-S6.** Les ajouts au contrat de la section 6 sont additifs et passent chacun par la référence avant `spring-react`.
+6. **D-S6.** Les ajouts au contrat de la section 6 sont additifs et passent chacun par la référence avant `spring-react` ; on commence par E3 (échéance), E5 (tour) et E6 (ordre et filtre de l'historique).
 
 ## 10. Prochaines étapes
 
-1. Validation de cette conception et des décisions D-S1 à D-S6.
+1. ~~Validation des décisions D-S1 à D-S6~~ : faite le 21 décembre 2026.
 2. Lot UX du client web : remplacer `PanneauDApprobation` et `PanneauDHistorique` par les trois composants, sur le contrat actuel (sans E1 à E13 : repères absents plutôt que simulés).
 3. Ajouts au contrat E2 à E8, dans la référence, puis `spring-react`, avec vecteurs et famille de contrôles.
 4. E9, E12 et E1 avec le chantier 8 et DA-05 ; E11 avec le chantier 20 ; E10 et E13 à instruire sur un besoin.
