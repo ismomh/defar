@@ -181,3 +181,15 @@ describe('OpenAPI', () => {
     assert.deepEqual(parametre(op.parameters[2]).schema.enum, ['asc', 'desc']);
   });
 });
+
+describe('comparaison avec l’exécution de référence', () => {
+  test('run, identifiant d’un circuit propre à chaque moteur, est ignoré comme id ; round est comparé', async () => {
+    const { sansIdentifiants, premierEcart } = await import('../src/fabrication/controles/contexte.js');
+    const lu = (run, round) => ({ id: '00000000-0000-4000-8000-000000000001', _approval: { circuit: 'visa', run, round } });
+    const a = lu('00000000-0000-4000-8000-000000000001', 1);
+    assert.equal(premierEcart(sansIdentifiants(a), sansIdentifiants(lu('af7df0f9-78ec-4a12-9edf-417001c8ecab', 1))), null);
+    assert.match(premierEcart(sansIdentifiants(a), sansIdentifiants(lu('af7df0f9-78ec-4a12-9edf-417001c8ecab', 2))), /_approval\.round/);
+    // Un run qui n'est pas un identifiant technique reste comparé.
+    assert.ok(premierEcart(sansIdentifiants({ run: 'a' }), sansIdentifiants({ run: 'b' })));
+  });
+});

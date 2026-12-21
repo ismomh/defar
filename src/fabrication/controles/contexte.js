@@ -86,13 +86,16 @@ export const requeteAgregat = (corps) => ({
 
 // Un identifiant technique, éventuellement suivi d'un rang (tâche « <uuid>.0 »).
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.\d+)?$/i;
-/** Une réponse sans ses identifiants techniques, clés triées : deux applications n'attribuent pas les mêmes. */
+/**
+ * Une réponse sans ses identifiants techniques, clés triées : deux applications n'attribuent pas les mêmes.
+ * Sont retirés `id` et `run` (identifiant d'un circuit ouvert, dans `_approval` et l'historique) qui valent un UUID.
+ */
 export function sansIdentifiants(valeur) {
   if (Array.isArray(valeur)) return valeur.map(sansIdentifiants);
   if (valeur === null || typeof valeur !== 'object') return valeur;
   const copie = {};
   for (const cle of Object.keys(valeur).sort()) {
-    if (cle === 'id' && typeof valeur[cle] === 'string' && UUID.test(valeur[cle])) continue;
+    if ((cle === 'id' || cle === 'run') && typeof valeur[cle] === 'string' && UUID.test(valeur[cle])) continue;
     copie[cle] = sansIdentifiants(valeur[cle]);
   }
   return copie;
