@@ -143,6 +143,10 @@ describe('contrôles des voies d\'accès, vérifiés par mutation', () => {
       transport: (t) => async (methode, chemin, o) => { const r = await t(methode, chemin, o); return chemin.endsWith('/read') && r.status === 404 ? { status: 204, corps: null } : r; },
     });
     pris(lue, /ne marque pas lue une notification de/);
+    const ouverte = await controler('gestion-salles', ['personnel'], {
+      transport: (t) => async (methode, chemin, o) => { const r = await t(methode, chemin, o); return methode === 'GET' && r.status === 404 && /^\/api\/notifications\/[^/]+$/.test(chemin) ? { status: 200, corps: {} } : r; },
+    });
+    pris(ouverte, /ne lit pas une notification de/);
   });
 });
 

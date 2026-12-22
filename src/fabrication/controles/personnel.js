@@ -2,7 +2,7 @@
 // que les personas peuvent déclencher sont jouées une fois chacune, puis :
 //  - les tâches de l'enregistrement sont exactement chez les personnes attendues (awaiting, POST /api/essai/observer) ;
 //  - les compteurs (…/count) sont ceux des listes ;
-//  - chacun ne voit que ses notifications, et ne marque lue que les siennes (404 sinon).
+//  - chacun ne voit que ses notifications, en liste comme une à une, et ne marque lue que les siennes (404 sinon).
 import { cheminDe, dire } from './contexte.js';
 import { valeursExigees } from './historique.js';
 
@@ -36,7 +36,11 @@ export async function controlerPersonnel({ modele, personas, appel, noter, reini
     const [id] = siennes;
     const marquer = (persona) => appel('POST', `/api/notifications/${id}/read`, { persona: persona.id });
     const etranger = [...recues].find(([, s]) => !s.has(id))?.[0];
+    const lue = await appel('GET', `/api/notifications/${id}`, { persona: destinataire.id });
+    noter(`${quoi}, ${destinataire.id} lit sa notification (200)`, lue.status === 200 && lue.corps?.id === id, `réponse : ${dire(lue)}`);
     if (etranger) {
+      const vue = await appel('GET', `/api/notifications/${id}`, { persona: etranger.id });
+      noter(`${quoi}, ${etranger.id} ne lit pas une notification de ${destinataire.id} (404)`, vue.status === 404, `réponse : ${dire(vue)}`);
       const r = await marquer(etranger);
       noter(`${quoi}, ${etranger.id} ne marque pas lue une notification de ${destinataire.id} (404)`, r.status === 404, `réponse : ${dire(r)}`);
     }

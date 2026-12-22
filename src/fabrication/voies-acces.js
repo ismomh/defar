@@ -37,6 +37,7 @@ export const VOIES = [
   { methode: 'GET', motif: 'tasks/count', acces: 'connecte', controles: ['personnel'] },
   { methode: 'GET', motif: 'notifications', acces: 'connecte', controles: ['personnel'] },
   { methode: 'GET', motif: 'notifications/count', acces: 'connecte', controles: ['personnel'] },
+  { methode: 'GET', motif: 'notifications/:id', acces: 'connecte', controles: ['personnel', 'courriels'] },
   { methode: 'POST', motif: 'notifications/:id/read', acces: 'connecte', controles: ['personnel'] },
   { methode: 'POST', motif: 'files', acces: 'connecte', controles: ['fichiers'] },
   { methode: 'GET', motif: 'files/:id', acces: 'droits', controles: ['fichiers', 'documents'] },

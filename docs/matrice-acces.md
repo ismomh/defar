@@ -35,6 +35,7 @@ Toute voie qui n'est pas servie à tous répond `401` sans authentification (fam
 | `GET` | `/api/tasks/count` | le nombre des mêmes | `personnel`, `anonyme` |
 | `GET` | `/api/notifications` | les siennes | `personnel`, `anonyme` |
 | `GET` | `/api/notifications/count` | le nombre des siennes non lues | `personnel`, `anonyme` |
+| `GET` | `/api/notifications/:id` | la sienne, où mène le lien d'un courriel ; celle d'autrui est introuvable | `personnel`, `courriels`, `anonyme` |
 | `POST` | `/api/notifications/:id/read` | la sienne ; celle d'autrui est introuvable | `personnel`, `anonyme` |
 | `POST` | `/api/files` | toute personne connectée ; type et taille de l'attribut nommé | `fichiers`, `anonyme` |
 | `GET` | `/api/files/:id` | son déposant, ou qui lit l'attribut sur un enregistrement qui le porte ; jamais un spécimen de signature | `fichiers`, `documents`, `anonyme` |
