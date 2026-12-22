@@ -95,7 +95,12 @@ public final class Nommage {
     /** Colonne d'un attribut enregistré, ou d'une relation portée par l'entité. */
     public static String colonne(Membre membre) {
         boolean lien = membre.estRelation() || membre.type().estFichier();
-        return abreger(minuscules(membre.nom()) + (lien ? "_id" : ""));
+        return colonne(membre.nom(), lien);
+    }
+
+    /** Colonne d'un membre désigné par son nom, sans son modèle (base d'une version précédente). */
+    public static String colonne(String nom, boolean lien) {
+        return abreger(minuscules(nom) + (lien ? "_id" : ""));
     }
 
     /** Table de liaison d'une relation à plusieurs-plusieurs, du côté qui la porte. */
