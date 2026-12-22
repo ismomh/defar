@@ -626,6 +626,77 @@ function cheminsParametres() {
   };
 }
 
+/** Remplacement d'un approbateur absent (docs/contrat-api.md, « Remplacements ») : schémas propres et champs ajoutés. */
+function composantsRemplacements() {
+  const avec = (schema, plus) => ({ ...schema, properties: { ...schema.properties, ...plus } });
+  const approbation = structuredClone(COMPOSANTS.Approbation);
+  Object.assign(approbation.properties.steps.items.properties, {
+    onBehalfOf: REF('Utilisateur'),
+    approvers: { type: 'array', items: { type: 'object', required: ['login', 'label'], properties: { login: { type: 'string' }, label: { type: 'string' }, replacedBy: { type: 'array', items: REF('Utilisateur') } } } },
+  });
+  return {
+    Approbation: approbation,
+    EntreeHistorique: avec(COMPOSANTS.EntreeHistorique, { onBehalfOf: REF('Utilisateur') }),
+    Tache: avec(COMPOSANTS.Tache, { onBehalfOf: REF('Utilisateur') }),
+    Remplacement: {
+      type: 'object',
+      required: ['id', 'absent', 'replacement', 'from', 'to', 'modules', 'status', 'replacementAbsent', 'createdBy', 'createdAt', 'canStop'],
+      properties: {
+        id: { type: 'string' }, absent: REF('Utilisateur'), replacement: REF('Utilisateur'),
+        from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' },
+        modules: { type: ['array', 'null'], items: { type: 'string' }, description: 'Modules concernés ; null : tous' },
+        status: { enum: ['upcoming', 'active', 'ended', 'stopped'] },
+        replacementAbsent: { type: 'boolean', description: 'Le remplaçant est lui-même remplacé sur une partie de la période' },
+        createdBy: REF('Utilisateur'), createdAt: { type: 'string', format: 'date-time' },
+        stoppedBy: REF('Utilisateur'), stoppedAt: { type: 'string', format: 'date-time' }, canStop: { type: 'boolean' },
+      },
+    },
+    NouveauRemplacement: {
+      type: 'object',
+      required: ['replacement', 'from', 'to'],
+      properties: {
+        absent: { type: 'string', description: 'Personne absente ; réservé à qui gère les remplacements, sinon soi-même' },
+        replacement: { type: 'string' }, from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' },
+        modules: { type: 'array', items: { type: 'string' }, minItems: 1 },
+      },
+      additionalProperties: false,
+    },
+  };
+}
+
+function cheminsRemplacements() {
+  const op = (id, resume, plus) => operation(id, resume, 'remplacements', plus);
+  const texte = (name, description, plus = {}) => ({ name, in: 'query', schema: { type: 'string', ...plus }, description });
+  return {
+    '/api/replacements': {
+      get: op('remplacements', "Remplacements donnés et reçus par l'utilisateur", {
+        parameters: [texte('scope', 'managed : ceux qui touchent les modules dont il gère les remplacements', { enum: ['managed'] }), ...PAGINATION],
+        responses: { 200: reponse("Remplacements, le début le plus récent d'abord", page(REF('Remplacement'))), default: PROBLEME },
+      }),
+      post: op('declarerRemplacement', 'Nomme un remplaçant pour une période', {
+        requestBody: { required: true, content: json(REF('NouveauRemplacement')) },
+        responses: { 201: reponse('Remplacement déclaré', REF('Remplacement')), default: PROBLEME },
+      }),
+    },
+    '/api/replacements/candidates': {
+      get: op('candidatsAuRemplacement', "Personnes de l'annuaire qu'un circuit admettrait comme remplaçant", {
+        parameters: [
+          texte('q', 'Nom ou identifiant cherché, deux lettres au moins'),
+          texte('modules', 'Modules visés, séparés par des virgules ; tous par défaut'),
+          texte('role', 'replacement (par défaut), ou absent : la personne à remplacer, réservé à qui gère les remplacements', { enum: ['replacement', 'absent'] }),
+        ],
+        responses: { 200: reponse('Personnes trouvées, vingt au plus', { type: 'object', required: ['items'], properties: { items: { type: 'array', items: REF('Utilisateur') } } }), default: PROBLEME },
+      }),
+    },
+    '/api/replacements/{id}/stop': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      post: op('arreterRemplacement', 'Met fin à un remplacement en cours ou à venir', {
+        responses: { 200: reponse('Remplacement arrêté', REF('Remplacement')), default: PROBLEME },
+      }),
+    },
+  };
+}
+
 /** Reprise de données (docs/conception-reprise.md, section 7) : schémas, décrits seulement à qui une reprise est permise. */
 const PERSONNE = { type: 'object', required: ['login', 'label'], properties: { login: { type: ['string', 'null'] }, label: { type: 'string' } } };
 const COMPOSANTS_REPRISE = {
@@ -772,6 +843,11 @@ export function documentOpenApi(meta, apis, { essai = false, reprises = [], enti
   if (meta.settings !== undefined) {
     Object.assign(schemas, COMPOSANTS_PARAMETRES);
     Object.assign(paths, cheminsParametres());
+  }
+  // Remplacement d'un approbateur : chemins, schémas et champs onBehalfOf et replacedBy, seulement si un circuit en admet.
+  if (meta.replacements !== undefined) {
+    Object.assign(schemas, composantsRemplacements());
+    Object.assign(paths, cheminsRemplacements());
   }
   // Reprise de données : la marque _import au schéma de lecture de chaque entité visée, pour qui la lit ; chemins et
   // schémas des reprises seulement pour qui en a une permise (docs/conception-reprise.md, section 7).

@@ -79,8 +79,8 @@
           "properties": {
             "step": { "description": "Étape nommée : <circuit>.<nom> (le circuit d'un workflow de l'entité).", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
             "show": {
-              "description": "by : nom de la personne qui a décidé ; at : instant de la décision ; outcome : issue (Accord, Refus, Étape passée) ; signature : spécimen de la personne (registre specimens).",
-              "enum": ["by", "at", "outcome", "signature"]
+              "description": "by : nom de la personne qui a décidé ; at : instant de la décision ; onBehalfOf : nom de la personne remplacée, vide si la décision a été prise en son propre nom ; outcome : issue (Accord, Refus, Étape passée) ; signature : spécimen de la personne (registre specimens).",
+              "enum": ["by", "onBehalfOf", "at", "outcome", "signature"]
             }
           },
           "required": ["step", "show"],
@@ -91,8 +91,8 @@
           "properties": {
             "transition": { "description": "Identifiant d'une transition d'un workflow de l'entité.", "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
             "show": {
-              "description": "by : nom de la personne qui l'a franchie la dernière fois ; at : instant ; signature : son spécimen (registre specimens).",
-              "enum": ["by", "at", "signature"]
+              "description": "by : nom de la personne qui l'a franchie la dernière fois ; onBehalfOf : nom de la personne remplacée, vide sinon ; at : instant ; signature : son spécimen (registre specimens).",
+              "enum": ["by", "onBehalfOf", "at", "signature"]
             }
           },
           "required": ["transition", "show"],

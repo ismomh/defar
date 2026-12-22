@@ -346,4 +346,21 @@ class AnnuairePersistantTest {
         assertEquals(1, lignes(), "purgée à l'inscription suivante");
         assertNull(a.annuaire().trouver("G001"));
     }
+
+    /** Une personne citée par un remplacement en cours ou à venir est gardée jusqu'à sa fin (docs/conception-remplacements.md, D13). */
+    @Test
+    void uneConservationGardeLesPersonnesDUnRemplacementEnCours() {
+        Moteur a = instanceAvecConservation(Duration.ofDays(30));
+        a.inscrire(null, "G001", "Gaëlle", List.of("gestionnaire-salles"));
+        a.inscrire(null, "G002", "Gora", List.of("gestionnaire-salles"));
+        a.inscrire(null, "G003", "Gnilane", List.of("gestionnaire-salles"));
+        base.update("INSERT INTO defar_remplacement (id, absent, remplacant, du, au, cree_par, cree_le) VALUES"
+                + " (gen_random_uuid(), 'G001', 'G002', '2026-12-08', '2027-01-15', 'G001', now())");
+        horloge.avancer(Duration.ofDays(36));
+        assertEquals(List.of("G001", "G002"), a.membresDuRole(GESTIONNAIRE));
+        a.inscrire(null, "D001", "Daouda", List.of("gestionnaire-salles"));
+        assertEquals(3, lignes(), "seule G003 est oubliée");
+        horloge.avancer(Duration.ofDays(5));
+        assertEquals(List.of("D001"), a.membresDuRole(GESTIONNAIRE), "le remplacement est fini depuis deux jours");
+    }
 }

@@ -1,0 +1,30 @@
+{
+  "type": "workflow",
+  "entity": "Demande",
+  "stateField": "etat",
+  "initial": "A",
+  "transitions": [
+    {
+      "id": "valider",
+      "from": "A",
+      "to": "B",
+      "approval": "circuit"
+    }
+  ],
+  "approvals": {
+    "circuit": {
+      "delegation": {
+        "role": "chef",
+        "user": "A001"
+      },
+      "steps": [
+        {
+          "label": "Chef",
+          "approver": {
+            "role": "chef"
+          }
+        }
+      ]
+    }
+  }
+}

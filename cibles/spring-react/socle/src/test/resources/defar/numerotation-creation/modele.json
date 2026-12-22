@@ -1,6 +1,7 @@
 {
   "format": "defar-modele/2",
   "capabilities": [
+    "delegation/1",
     "documents/1",
     "excludedApprovers/1",
     "sequences/1"
@@ -56,7 +57,7 @@
       "name": "business-lifecycle",
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-      "version": "2.6.0",
+      "version": "2.7.0",
       "origin": "catalog"
     }
   },
@@ -2091,6 +2092,7 @@
           "excludeApprovers": [
             "beneficiaire"
           ],
+          "delegation": {},
           "steps": [
             {
               "name": "chef",
@@ -2148,7 +2150,7 @@
       "description": "Bon remis au magasin : la demande, les visas du chef de service et du magasin, les signatures rendues depuis le registre des spécimens, le statut du document et son code de vérification.",
       "entity": "materiel:DemandeSortie",
       "template": {
-        "resource": "9c28d779b6eeea45bc766776cb8596fdc20e6b1268ff09a4218eb0978ce9653f",
+        "resource": "68fe4d94db63bec97da605e4c4bbe7630d3fa9395149057a7768ea5e6239fa41",
         "name": "bon-de-sortie.pdf",
         "inventory": {
           "pages": 2,
@@ -2360,7 +2362,7 @@
               "multiline": true
             },
             {
-              "name": "statut_document",
+              "name": "visa_chef_pour",
               "type": "text",
               "page": 2,
               "rect": [
@@ -2371,12 +2373,34 @@
               ]
             },
             {
-              "name": "code",
+              "name": "visa_magasin_pour",
               "type": "text",
               "page": 2,
               "rect": [
                 209.5,
                 603.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "statut_document",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                575.5,
+                301,
+                19
+              ]
+            },
+            {
+              "name": "code",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                547.5,
                 161,
                 19
               ]
@@ -2453,6 +2477,14 @@
           "step": "visas.magasin",
           "show": "signature"
         },
+        "visa_chef_pour": {
+          "step": "visas.chef",
+          "show": "onBehalfOf"
+        },
+        "visa_magasin_pour": {
+          "step": "visas.magasin",
+          "show": "onBehalfOf"
+        },
         "statut_document": {
           "status": true
         },
@@ -2493,6 +2525,34 @@
       ],
       "subject": "Relance : votre décision est attendue pour {{_display}}",
       "body": "Étape « {{_step}} » — {{_entity}} « {{_display}} », en attente depuis le {{_since}}."
+    },
+    "replacement-started": {
+      "id": "replacement-started",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Début d'un remplacement",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Vous remplacez {{_absent}}",
+      "body": "Du {{_from}} au {{_to}}, vous pouvez décider à la place de {{_absent}}. Demandes déjà en attente : {{_pending}}."
+    },
+    "replacement-changed": {
+      "id": "replacement-changed",
+      "builtin": true,
+      "entity": null,
+      "event": null,
+      "screen": null,
+      "label": "Remplacement déclaré ou arrêté",
+      "channels": [
+        "inApp",
+        "email"
+      ],
+      "subject": "Remplacement de {{_absent}} par {{_replacement}}",
+      "body": "{{_change}} par {{_by}}. Période prévue : du {{_from}} au {{_to}}."
     }
   },
   "elements": [],

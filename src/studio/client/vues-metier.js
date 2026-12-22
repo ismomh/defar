@@ -111,9 +111,16 @@ export const caseReprises = (l) => {
   return `<span class="studio-case-changee"><strong>${cellule(p.apres ?? 'aucune')}</strong> <wf-badge variant="warning">modifié</wf-badge> <span class="studio-petit">avant : ${cellule(p.avant ?? 'aucune')}</span></span>`;
 };
 
+/** Rôle qui nomme un remplaçant pour un approbateur absent (docs/conception-remplacements.md, D5), si m.avecRemplacements. */
+export const caseRemplacements = (l) => {
+  const p = l.remplacements;
+  if (!p?.marque) return cellule(p?.apres ?? p?.avant ?? '—');
+  return `<span class="studio-case-changee"><strong>${cellule(p.apres ?? 'Non')}</strong> <wf-badge variant="warning">modifié</wf-badge></span>`;
+};
+
 function matriceFonctionnalites(m) {
-  const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
-  const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''} | ${l.cases.map((c) => (c.marque
+  const colonnes = ['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...(m.avecRemplacements ? ['Remplacements'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)];
+  const lignes = m.lignes.map((l) => `    ${caseRole(l, { renomme: true })}${m.avecPortee ? `${badgeReserve(l)} | ${casePortee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''}${m.avecRemplacements ? ` | ${caseRemplacements(l)}` : ''} | ${l.cases.map((c) => (c.marque
       ? `<span class="studio-case-changee"><strong>${c.apres ? 'Oui' : 'Non'}</strong> <wf-badge variant="${c.marque === 'accorde' ? 'success' : 'error'}">${c.marque === 'accorde' ? 'accordé' : 'retiré'}</wf-badge></span>`
       : (c.apres ? 'Oui' : '—'))).join(' | ')}`);
   return `<wf-heading level="3" title="Rôles et fonctionnalités" subtitle="Qui accède à quoi"></wf-heading>

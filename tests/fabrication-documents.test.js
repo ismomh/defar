@@ -524,7 +524,7 @@ describe('section « Documents » du bon et approbation du rendu', async () => {
     assert.deepEqual(d.roles.map((r) => r.role), ['materiel:demandeur', 'materiel:chef', 'materiel:magasinier']);
     assert.deepEqual(d.productions, [{ transition: 'valider', libelle: 'Valider', attribut: 'bonSigne' }]);
     assert.deepEqual(d.signatures, ['signature_demandeur', 'visa_chef_signature', 'visa_magasin_signature']);
-    assert.deepEqual({ lies: d.gabarit.lies, vides: d.gabarit.vides }, { lies: 19, vides: 1 });
+    assert.deepEqual({ lies: d.gabarit.lies, vides: d.gabarit.vides }, { lies: 21, vides: 1 });
     const md = documentsEnMarkdown(section).join('\n');
     assert.match(md, /## Documents/);
     assert.match(md, /approuvé, par Analyste fictif le 2026-12-15/);

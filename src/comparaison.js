@@ -99,7 +99,7 @@ const PROPRIETES_WORKFLOW = {
 };
 const PROPRIETES_TRANSITION = { ...COMMUNES, id: ['identifiant', 'm'] };
 const PROPRIETES_CIRCUIT = {
-  ...COMMUNES, mode: ['mode', 'm'], onReject: ['transition en cas de refus', 'f'], onNoApprover: ['conduite sans approbateur', 'f'], excludeApprovers: ['personnes écartées des approbateurs', 'fp'], steps: ['étapes', 'fp'],
+  ...COMMUNES, mode: ['mode', 'm'], onReject: ['transition en cas de refus', 'f'], onNoApprover: ['conduite sans approbateur', 'f'], delegation: ['remplacement d\'un approbateur absent', 'm'], excludeApprovers: ['personnes écartées des approbateurs', 'fp'], steps: ['étapes', 'fp'],
 };
 const PROPRIETES_ETAPE = {
   ...COMMUNES, approver: ['approbateur', 'm'], timeout: ['délai', 'm'], onTimeout: ['conduite à l\'échéance', 'f'], when: ['condition', 'f'],
@@ -639,9 +639,14 @@ const COMPARATEURS = {
         for (const d of (a.imports ?? []).filter((x) => !(b.imports ?? []).includes(x))) {
           emettre({ nature: 'suppression', chemin: pointeur('roles', nom, 'imports', a.imports.indexOf(d)), resume: `Le rôle ${guillemets(libelle)} ne peut plus lancer la reprise ${guillemets(libelleReprise(d))}.` });
         }
-        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents', 'imports'] });
+        // Remplacements d'approbateurs que le rôle gère (rubrique replacements, docs/conception-remplacements.md, D5).
+        if (Boolean(a.replacements) !== Boolean(b.replacements)) {
+          emettre({ nature: b.replacements ? 'ajout' : 'suppression', chemin: pointeur('roles', nom, 'replacements'),
+            resume: `Le rôle ${guillemets(libelle)} ${b.replacements ? 'peut désormais nommer un remplaçant à la place d\'une personne absente' : 'ne peut plus nommer de remplaçant à la place d\'une personne absente'}.` });
+        }
+        const proprietes = phrasesProprietes(COMMUNES, a, b, { ignorer: ['features', 'entities', 'settings', 'for', 'scope', 'documents', 'imports', 'replacements'] });
         if (proprietes.length) {
-          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined, imports: undefined });
+          const sans = (r) => ({ ...r, features: undefined, entities: undefined, settings: undefined, for: undefined, scope: undefined, documents: undefined, imports: undefined, replacements: undefined });
           emettre({ nature: 'modification', chemin: pointeur('roles', nom), resume: `Modification du rôle ${guillemets(libelle)} : ${proprietes.join(' ; ')}.`,
             technique: technique(sans(a), sans(b), 'roles', nom) });
         }
@@ -1277,6 +1282,7 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
     modification: (nom, a, b) => {
       const C = guillemets(b.label ?? nom);
       const lisible = (k, v) => (k === 'onReject' ? (apres.transitions ?? []).find((t) => t.id === v)?.label ?? v
+        : k === 'delegation' ? (v?.role ? `par le rôle ${guillemets(L.role(module, v.role))}` : v ? 'par tout utilisateur' : 'non admis')
         : k === 'excludeApprovers' ? (v ?? []).map((r) => L.membre(module, entite, r)) : v);
       const proprietes = phrasesProprietes(PROPRIETES_CIRCUIT, a, b, { ignorer: ['steps'], lisible });
       if (proprietes.length) {

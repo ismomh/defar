@@ -78,6 +78,9 @@ function consigner(moteur, ref, id, session, entree, source = 'engine') {
   });
 }
 
+/** Personne remplacée par l'auteur d'une décision (docs/conception-remplacements.md, D11), figée comme by ; undefined sinon. */
+const remplacee = (moteur, login) => (login ? { login, label: moteur.nomDe(login) } : undefined);
+
 /** Création d'un enregistrement, par une personne ou le système. */
 export function creation(moteur, ref, enr, session) {
   consigner(moteur, ref, enr.id, session, { kind: 'created' });
@@ -100,7 +103,7 @@ export function creationParReprise(moteur, ref, enr, session, { reprise, lot }) 
 }
 
 /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
-export function transition(moteur, session, ref, w, t, depart, apres) {
+export function transition(moteur, session, ref, w, t, depart, apres, { pour = null } = {}) {
   consigner(moteur, ref, apres.id, session, {
     kind: 'transition',
     transition: t.id,
@@ -109,16 +112,18 @@ export function transition(moteur, session, ref, w, t, depart, apres) {
     fromLabel: libelleEtat(moteur, ref, w, depart),
     to: t.to,
     toLabel: libelleEtat(moteur, ref, w, t.to),
+    onBehalfOf: remplacee(moteur, pour),
     values: valeursExigees(t, apres),
   });
 }
 
 /**
  * Décision d'une étape (rang i du circuit a) : outcome approved, rejected ou skipped. openedAt : instant où
- * l'étape est devenue attendue (null pour une étape passée sans l'avoir jamais été). valeurs : celles d'un
+ * l'étape est devenue attendue (null pour une étape passée sans l'avoir jamais été). pour : la personne
+ * remplacée par qui décide. valeurs : celles d'un
  * accord (attributs exigés par la transition du circuit). Une étape passée l'est par le système.
  */
-export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs } = {}) {
+export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs, pour = null } = {}) {
   const { t, circuit } = definitionDuCircuit(moteur, a);
   const def = circuit.steps[i];
   consigner(moteur, a.entity, a.record, outcome === 'skipped' ? moteur.SYSTEME : session, {
@@ -131,6 +136,7 @@ export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs
     stepLabel: def.label,
     openedAt,
     outcome,
+    onBehalfOf: remplacee(moteur, pour),
     values: outcome === 'approved' ? valeurs ?? valeursExigeesDe(moteur, a, t) : undefined,
   });
 }

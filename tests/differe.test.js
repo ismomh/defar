@@ -100,33 +100,6 @@ const SONDES = {
     },
   },
 
-  'approval.delegation': {
-    avec: (p) => { workflow(p).approvals['circuit-validation'].delegation = true; },
-    sans: () => {},
-    async constater() {
-      const parcours = async (muter) => {
-        const { appel, modele } = await demarrerMute(muter);
-        const soumise = appel('GET', RESERVATIONS, 'moussa', null, { size: '200' }).corps.items.find((x) => x.objet === 'Point projet SI');
-        return {
-          modele,
-          reponses: [
-            soumise,
-            appel('GET', '/api/tasks', 'moussa').corps,
-            appel('POST', `${RESERVATIONS}/${soumise.id}/transitions/deleguer`, 'moussa', {}).status,
-            appel('POST', `${RESERVATIONS}/${soumise.id}/delegate`, 'moussa', { to: 'A003' }).status,
-          ],
-        };
-      };
-      const avec = await parcours(this.avec);
-      const sans = await parcours(this.sans);
-      // La résolution ne recopie pas delegation dans le circuit : aucune cible ne peut la lire.
-      const circuit = avec.modele.workflows.find((w) => w.approvals?.['circuit-validation']).approvals['circuit-validation'];
-      assert.equal(circuit.delegation, undefined);
-      assert.deepEqual(avec.reponses, sans.reponses);
-      assert.ok(avec.reponses.slice(2).every((statut) => statut === 404 || statut === 405), `aucune délégation possible : ${avec.reponses.slice(2)}`);
-    },
-  },
-
   'events.delivery.retries': {
     avec: () => {},
     sans: sansLivraison('retries'),
@@ -239,7 +212,6 @@ describe('validation et relevé', () => {
     const projet = muter((p) => {
       ajouterComportement('Salle', { history: true })(p);
       ajouterComportement('Reservation', { history: true })(p);
-      SONDES['approval.delegation'].avec(p);
       SONDES.customizations.avec(p);
     });
     const { anomalies, releve } = verifierProjet(projet);
@@ -247,7 +219,6 @@ describe('validation et relevé', () => {
     assert.deepEqual(releve.differees.map((d) => `${d.notion} ${d.fichier} ${d.chemin}`), [
       'behaviors.history modules/reservations/domain.json /entities/Salle/behaviors/history',
       'behaviors.history modules/reservations/domain.json /entities/Reservation/behaviors/history',
-      'approval.delegation modules/reservations/features/reserver-salle/workflow.json /approvals/circuit-validation/delegation',
       'events.delivery.retries modules/reservations/events.json /events/ReservationValidee/delivery/retries',
       'events.delivery.deadLetter modules/reservations/events.json /events/ReservationValidee/delivery/deadLetter',
       'customizations app.json /customizations/rh-socle/add',
@@ -295,5 +266,25 @@ describe('sonde inversée : behaviors.dataScope est exécuté', () => {
     assert.ok(avec.page.items.length > 0, 'Fatou lit les réservations de sa structure');
     assert.ok(avec.page.items.length < sans.page.items.length, `moins de réservations lues : ${avec.page.items.length} sur ${sans.page.items.length}`);
     for (const x of avec.page.items) assert.equal(agents.get(reservations.get(x.id).demandeur), sienne, x.objet);
+  });
+});
+
+// Sonde inversée de approval.delegation : la notion est exécutée depuis le remplacement d'un approbateur absent
+// (docs/conception-remplacements.md, D14). Le détail est dans tests/remplacements.test.js.
+describe('sonde inversée : approval.delegation est exécuté', () => {
+  test('un circuit qui l\'admet requiert delegation/1 et ouvre la demande au remplaçant', async () => {
+    const parcours = async (muter) => {
+      const { appel, modele } = await demarrerMute(muter);
+      const declare = appel('POST', '/api/replacements', 'moussa', { replacement: 'A005', from: '2027-01-04', to: '2027-01-05' }).status;
+      return { modele, declare, taches: appel('GET', '/api/tasks', 'mariama').corps.items };
+    };
+    const avec = await parcours((p) => { workflow(p).approvals['circuit-validation'].delegation = true; });
+    const sans = await parcours(() => {});
+    assert.ok(avec.modele.capabilities.includes('delegation/1'));
+    assert.equal(avec.declare, 201);
+    assert.ok(avec.taches.length > 0 && avec.taches.every((t) => t.onBehalfOf.login === 'A002'));
+    assert.equal(sans.modele.capabilities, undefined, 'un modèle sans l\'option ne change pas');
+    assert.equal(sans.declare, 404);
+    assert.deepEqual(sans.taches, []);
   });
 });

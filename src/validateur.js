@@ -28,6 +28,7 @@ import { verifierEssaiDuCloisonnement } from './validateur-essai-cloisonnement.j
 import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressources.js';
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
 import { verifierReprises } from './validateur-reprises.js';
+import { verifierRemplacements } from './validateur-remplacements.js';
 import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
 import { verifierFiltres, problemeDuChampUtilisateur, problemeDePersonne, estUtilisateurCourant } from './validateur-filtres.js';
 
@@ -128,6 +129,7 @@ class Verification {
       this.verifierRoles(m);
       verifierDocuments(this, m);
       verifierReprises(this, m);
+      verifierRemplacements(this, m);
       verifierNumerotation(this, m);
       verifierParametres(this, m);
       verifierFiltres(this, m);
