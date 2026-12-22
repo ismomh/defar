@@ -38,7 +38,8 @@ import { verificationPartagee } from './verification.js';
 import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
-import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
+import { etatDuBesoin } from './besoin.js';
+import { creerPassages } from './passages.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
@@ -55,12 +56,6 @@ import { choixDeLApercu } from './fiche-document.js';
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const TAILLE_MAX = 2 * 1024 * 1024;
-
-/**
- * Empreinte qui décide si les scénarios joués valent encore : le modèle sans le besoin (requirements.json),
- * qui ne change pas le comportement (confirmer une hypothèse ne rend pas les résultats caducs).
- */
-const empreinteDuJeu = (espace) => empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => f !== 'requirements.json')), ressources: espace.ressources });
 
 const fermerServeur = (s) => {
   const ferme = new Promise((ok) => s.close(ok));
@@ -282,7 +277,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (type === 'propositions' || type === 'fin') veille.verifier();
   };
   const conversations = creerConversations({ session, catalogue, moteur: creerMoteurIA(moteur, optionsMoteur), limites, signaler });
-  let jeu = null; // derniers scénarios joués : { empreinte, date, resultats, … }
+  const passages = creerPassages(); // derniers passages des scénarios, tant que le studio tourne
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
   const baseWf = libLocale ? '/wf/' : CDN_WF;
@@ -1238,17 +1233,13 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/besoin') {
       const espace = session.actualiser();
       // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
-      return { ...etatDuBesoin(espace, jeu && jeu.empreinte === empreinteDuJeu(espace) ? jeu : null), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
       const corps = await lireCorps(req);
       const espace = session.actualiser();
-      const empreinte = empreinteDuJeu(espace);
-      const r = await jouerLesScenarios(espace, { scenario: typeof corps.scenario === 'string' ? corps.scenario : undefined });
-      // Un seul scénario rejoué complète les résultats précédents du même état du modèle.
-      const resultats = corps.scenario && jeu?.empreinte === empreinte ? new Map([...jeu.resultats, ...r.resultats]) : r.resultats;
-      jeu = { ...r, resultats, empreinte, date: new Date().toISOString() };
-      return { ...etatDuBesoin(espace, jeu), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      await passages.jouer(espace, typeof corps.scenario === 'string' ? corps.scenario : undefined);
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     m = /^\/api\/hypotheses\/([A-Za-z][A-Za-z0-9-]*)\/(confirmer|rejeter)$/.exec(chemin);
     if (methode === 'POST' && m) {

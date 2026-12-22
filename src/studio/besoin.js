@@ -30,9 +30,10 @@ export function scenariosDeLEspace(espace) {
 
 /**
  * Joue les scénarios de l'espace sur le moteur de référence (tous, tenus à l'écart compris, ou un seul).
- * Rend { valide, resultats: Map id → { ok, erreur?, etape?, ecarts? }, absentes, erreurs? }.
+ * Rend { valide, resultats: Map id → { ok, erreur?, etape?, ecarts?, etapes? }, absentes, erreurs? } ; `detail` : le
+ * compte rendu détaillé de chaque étape (`etapes`).
  */
-export async function jouerLesScenarios(espace, { scenario } = {}) {
+export async function jouerLesScenarios(espace, { scenario, detail = false } = {}) {
   const projet = await chargerProjet(espace.dossier, { catalogue: espace.catalogue ?? undefined, fs: systemeDeFichiers(espace) });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) return { valide: false, resultats: new Map(), absentes: [], erreurs: anomalies.filter((a) => a.gravite === 'erreur').map((a) => a.message) };
@@ -42,10 +43,10 @@ export async function jouerLesScenarios(espace, { scenario } = {}) {
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();
-  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis, ressources });
+  const bilan = await jouerScenarios({ modele, essai, transport: transportLocal(creerApi(moteur)), scenarios: choisis, ressources, detail });
   const resultats = new Map(bilan.resultats.map((r) => {
     const etape = r.etapes?.find((e) => !e.ok);
-    return [r.id, { ok: r.ok, ...(r.erreur ? { erreur: r.erreur } : {}), ...(etape ? { etape: etape.index, ecarts: etape.erreurs } : {}) }];
+    return [r.id, { ok: r.ok, ...(r.erreur ? { erreur: r.erreur } : {}), ...(etape ? { etape: etape.index, ecarts: etape.erreurs } : {}), ...(detail ? { etapes: r.etapes } : {}) }];
   }));
   return { valide: true, resultats, absentes };
 }
@@ -79,9 +80,12 @@ function libelleElement(espace, reference) {
   return reference;
 }
 
+/** Résultat sans le compte rendu de ses étapes, que la page « Besoin » ne montre pas. */
+const sansDetail = (r) => { const { etapes, ...court } = r ?? { ok: null }; return court; };
+
 /**
  * État du besoin pour la page : énoncé, exigences (éléments, scénarios et verdict), hypothèses, liste des
- * scénarios. `jeu` : résultat de jouerLesScenarios sur ce même espace, ou null (pas encore joués).
+ * scénarios. `jeu` : résultats encore à jour (`aJour` de passages.js), ou null (rien n'a été joué).
  */
 export function etatDuBesoin(espace, jeu = null) {
   const doc = espace.fichiers.get('requirements.json');
@@ -106,7 +110,7 @@ export function etatDuBesoin(espace, jeu = null) {
     enonce: doc?.statement ?? null,
     exigences,
     hypotheses,
-    scenarios: [...connus.values()].map((s) => ({ ...s, ...(resultat(s.id) ?? { ok: null }) })),
+    scenarios: [...connus.values()].map((s) => ({ ...s, ...sansDetail(resultat(s.id)) })),
     joue: jeu ? { date: jeu.date ?? null, valide: jeu.valide, erreurs: jeu.erreurs ?? [], absentes: jeu.absentes ?? [], partiel: jeu.partiel ?? false } : null,
     compteurs: {
       exigences: exigences.length,
