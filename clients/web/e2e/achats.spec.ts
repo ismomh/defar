@@ -47,7 +47,7 @@ test('demande en brouillon : étapes du workflow, radio liée, validation crois�
   // Les lignes d'une composition se saisissent sur place (entité enfant servie avec son parent).
   await expect(tableau.getByRole('textbox', { name: 'Désignation, ligne 1' })).toHaveValue('Ramette A4 80 g');
   await expect(tableau.getByRole('spinbutton', { name: 'Quantité, ligne 1' })).toHaveValue('50');
-  await expect(champ(page, 'total')).toContainText(/229\s500\sF\sCFA/);
+  await expect(page.locator('[data-en-tete="total"]')).toContainText(/229\s500\sF\sCFA/);
 
   // Une ligne ajoutée, une quantité décimale ; une erreur portée par une ligne s'affiche sur sa cellule.
   await tableau.getByRole('button', { name: 'Ajouter une ligne' }).click();
@@ -62,14 +62,14 @@ test('demande en brouillon : étapes du workflow, radio liée, validation crois�
   await expect(message(page, 'Modifications enregistrées')).toBeVisible();
   // Montant de la ligne et total recalculés par le serveur : 229 500 + 2,5 × 1 250 = 232 625.
   await expect(rangees.nth(2)).toContainText(/3\s125\sF\sCFA/);
-  await expect(champ(page, 'total')).toContainText(/232\s625\sF\sCFA/);
+  await expect(page.locator('[data-en-tete="total"]')).toContainText(/232\s625\sF\sCFA/);
 
   // Retrait d'une ligne.
   await tableau.getByRole('button', { name: 'Retirer la ligne 3' }).click();
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(message(page, 'Modifications enregistrées')).toBeVisible();
   await expect(rangees).toHaveCount(2);
-  await expect(champ(page, 'total')).toContainText(/229\s500\sF\sCFA/);
+  await expect(page.locator('[data-en-tete="total"]')).toContainText(/229\s500\sF\sCFA/);
 });
 
 test('circuit à plusieurs étapes : la tâche du contrôle budgétaire, le visa, la suite du circuit', async ({ page }) => {

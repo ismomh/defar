@@ -252,6 +252,12 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`screen`** : `views` (`$defs/listView`, de deux à huit) dans les attributs ajoutés. `open` n'a pas de définition propre : wf l'emploie déjà, avec un autre sens, sur `accordion` et `dropdown` ; ses quatre valeurs sur un tableau ou une liste sont contrôlées par le validateur (`ouverture-invalide`).
 - **`scenarios`** : `view` sur une étape `list`, avec `screen`.
 
+## En-tête d'une fiche
+
+[`conception-en-tete-de-fiche.md`](conception-en-tete-de-fiche.md) (22 décembre 2026).
+
+- **`screen`** : `header` (`$defs/header`), à la racine de l'écran et non dans `content`, qui reste au format de wf. Au moins une partie ; bornes de un à quatre éléments (trois pour `marks`), sans doublon. Le modèle d'écran et le type des valeurs sont contrôlés par le validateur.
+
 ## Export d'un tableau
 
 Étape 1 de [`conception-rapports.md`](conception-rapports.md) (22 décembre 2026).

@@ -421,6 +421,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
 - **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
 
+### DA-34 — En-tête déclaré d'une fiche
+- **Statut :** principe **validé par Ismaël le 21 déc. 2026** (V4 de la [conception du thème](../design/ux-rt/conception-theme-bceao.md)), détail par délégation le 22 déc. 2026 ([conception](../conception-en-tete-de-fiche.md)), réalisée le même jour hors saisie dans le studio. Ismaël peut revenir dessus.
+- **Contexte :** principal écart restant avec la maquette UX-RT, validée (`docs/design/ux-rt/comparaison-l5-2.md`) ; suite de DA-16, plan de la conception du thème, point 3.
+- **Options :** (a) déduire les valeurs importantes de leur type ; (b) un composant de plus dans le contenu ; (c) une propriété `header` de l'écran `form`, écrite par l'analyste.
+- **Recommandation et raison :** (c). (a) se trompe dès que l'objet a deux dates ; (b) sort du vocabulaire de wf.
+- **Conséquences :** propriété facultative et de pur affichage ; ni le contrat, ni les serveurs, ni les droits ne changent.
+- **Principes :** P-04, P-20 ; aucun n'est modifié.
+- **Preuves :** `tests/en-tete.test.js`, tests et parcours du client web.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

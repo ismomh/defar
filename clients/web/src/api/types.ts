@@ -161,6 +161,14 @@ export interface AttributsBruts {
 
 export type ModeleDEcran = 'list' | 'form' | 'masterDetail' | 'dashboard' | 'wizard' | 'calendar';
 
+/** En-tête d'une fiche : chemins d'attributs de l'entité de l'écran (docs/conception-en-tete-de-fiche.md). */
+export interface EnTeteDEcran {
+  reference?: string;
+  subtitle?: string[];
+  values?: string[];
+  marks?: string[];
+}
+
 export interface Ecran {
   module: string;
   feature: Reference;
@@ -169,6 +177,7 @@ export interface Ecran {
   description?: string;
   template: ModeleDEcran;
   entity?: Reference | null;
+  header?: EnTeteDEcran;
   content: ContenuBrut;
 }
 

@@ -78,7 +78,8 @@ async function lireAuChemin(api: Api, meta: MetaApplication, entite: Reference |
   return null;
 }
 
-function useValeurLiee(entite: Reference | null, valeurs: Valeurs | undefined, chemin: string, actif: boolean): unknown {
+/** Valeur au bout d'un chemin, lue sur l'élément lié quand l'enregistrement ne la porte pas. */
+export function useValeurLiee(entite: Reference | null, valeurs: Valeurs | undefined, chemin: string, actif: boolean): unknown {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
   const premier = chemin.split('.')[0]!;

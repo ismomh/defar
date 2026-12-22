@@ -4,6 +4,7 @@
   "title": "Demande d'achat",
   "template": "form",
   "entity": "DemandeAchat",
+  "header": {"subtitle": ["demandeur", "demandeur.structure", "categorie"], "values": ["total", "dateBesoin", "fournisseur"]},
   "content": [
     {
       "breadcrumb": {
