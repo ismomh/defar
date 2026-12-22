@@ -129,6 +129,7 @@
         "import": { "description": "Contrôle à blanc d'un fichier d'import d'essai par cette reprise (nom court, reprise du module, ou « module:nom », imports.json) : POST /api/imports/{module}/{nom}/check ; avec apply, le lot est ensuite appliqué sur le plan rendu.", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
         "file": { "description": "Avec import : fichier d'import d'essai, rangé dans le dossier imports/ du module de la reprise (nom du fichier seul).", "type": "string", "pattern": "^[^/\\\\]+\\.(csv|xlsx)$", "message": "nom de fichier attendu, sans dossier, en .csv ou .xlsx (ex. demandes-essai.csv)" },
         "apply": { "description": "Avec import : contrôle puis application du lot (POST …/runs/{id}/apply avec le plan rendu) ; le constat porte alors sur l'application.", "type": "boolean" },
+        "replace": { "$ref": "#/$defs/replacement" },
         "emit": { "description": "Simule l'arrivée de cet événement (du module ou « module:Evenement »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
         "on": { "description": "Instance concernée par la transition, l'événement, ou la validation d'une étape en modification.", "$ref": "#/$defs/target" },
         "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
@@ -207,10 +208,30 @@
         { "required": ["wait"] },
         { "required": ["emit"] },
         { "required": ["setting", "value"] },
-        { "required": ["import", "file"] }
+        { "required": ["import", "file"] },
+        { "required": ["replace"] }
       ],
-      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, export, validate, wait, emit, setting (avec value), import (avec file)",
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, export, validate, wait, emit, setting (avec value), import (avec file), replace",
       "dependentRequired": { "view": ["list", "screen"], "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"] },
+      "additionalProperties": false
+    },
+    "replacement": {
+      "description": "Remplacement d'un approbateur absent (docs/scenarios.md, « Remplacement ») : le persona nomme par son remplaçant du jour from au jour to compris (POST /api/replacements), pour lui-même ou, s'il gère les remplacements, pour une autre personne (for) ; avec stop, il met fin au remplacement déclaré ou à venir de la même personne.",
+      "type": "object",
+      "properties": {
+        "by": { "description": "Persona du remplaçant.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "for": { "description": "Persona de la personne absente ; par défaut, celui qui agit.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "from": { "description": "Premier jour, AAAA-MM-JJ.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "to": { "description": "Dernier jour, compris, AAAA-MM-JJ.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "modules": { "description": "Modules concernés ; par défaut, tous (ou tous ceux que gère le persona, avec for).", "type": "array", "items": { "$ref": "../module/v1.json#/$defs/kebabName" }, "minItems": 1, "uniqueItems": true },
+        "stop": { "const": true }
+      },
+      "required": ["by"],
+      "oneOf": [
+        { "required": ["from", "to"], "not": { "required": ["stop"] } },
+        { "required": ["stop"], "not": { "anyOf": [{ "required": ["from"] }, { "required": ["to"] }, { "required": ["modules"] }] } }
+      ],
+      "message": "un remplacement se déclare avec by, from et to, ou s'arrête avec by et stop",
       "additionalProperties": false
     },
     "expect": {
@@ -360,7 +381,7 @@
       "additionalProperties": false
     },
     "historyEntry": {
-      "description": "Entrée attendue de l'historique : seuls les champs cités sont comparés. by s'écrit par persona, ou { \"system\": true } pour le système ; une valeur qui désigne un enregistrement lié, par sa clé métier ou { \"ref\": nom }.",
+      "description": "Entrée attendue de l'historique : seuls les champs cités sont comparés. by s'écrit par persona (comme onBehalfOf), ou { \"system\": true } pour le système ; une valeur qui désigne un enregistrement lié, par sa clé métier ou { \"ref\": nom }.",
       "type": "object",
       "properties": {
         "kind": { "enum": ["created", "transition", "step", "closed"] },
@@ -384,6 +405,13 @@
           "oneOf": [
             { "type": "object", "properties": { "persona": { "$ref": "../module/v1.json#/$defs/kebabName" } }, "required": ["persona"], "additionalProperties": false },
             { "type": "object", "properties": { "system": { "const": true } }, "required": ["system"], "additionalProperties": false }
+          ]
+        },
+        "onBehalfOf": {
+          "description": "Persona que remplaçait l'auteur de la décision ; null : il a décidé en son nom.",
+          "oneOf": [
+            { "type": "object", "properties": { "persona": { "$ref": "../module/v1.json#/$defs/kebabName" } }, "required": ["persona"], "additionalProperties": false },
+            { "type": "null" }
           ]
         },
         "source": { "enum": ["engine"] }

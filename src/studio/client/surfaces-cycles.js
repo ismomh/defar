@@ -306,7 +306,7 @@ ${champ({ cle: `${k}:mode`, type: 'choix', label: 'Les étapes se font', valeur:
 ${champ({ cle: `${k}:quorum`, type: 'choix', label: 'Pour approuver une étape', valeur: c.quorum ?? 'all', options: optionsDe(QUORUMS), saisie: op({ quorum: '$' }) })}
 ${champ({ cle: `${k}:onReject`, type: 'choix', label: 'Refuser déclenche', valeur: c.onReject ?? null, placeholder: 'Aucune transition', options: transitions, saisie: op({ onReject: '$' }) })}
 ${champ({ cle: `${k}:onNoApprover`, type: 'choix', label: 'Quand une étape n\'a aucun approbateur', valeur: c.onNoApprover ?? 'block', options: optionsDe(SANS_APPROBATEUR), saisie: op({ onNoApprover: '$' }) })}
-${champ({ cle: `${k}:delegation`, type: 'case', label: 'Un approbateur peut déléguer', valeur: c.delegation === true, defaut: false, saisie: op({ delegation: '$' }) })}
+${champ({ cle: `${k}:delegation`, type: 'case', label: 'Une personne absente peut être remplacée', valeur: Boolean(c.delegation), defaut: false, saisie: op({ delegation: '$' }) })}
 ${champ({ cle: `${k}:allowSelfApproval`, type: 'case', label: 'Le demandeur peut approuver lui-même', valeur: c.allowSelfApproval === true, defaut: false, saisie: op({ allowSelfApproval: '$' }) })}
 ${ecartes}
 </div>

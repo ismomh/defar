@@ -282,7 +282,7 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
@@ -290,6 +290,7 @@ export const CAPACITES_D_EXECUTION = ['dataScope/1', 'documents/1', 'excludedApp
  * (un document, un spécimen renderOnly ou une action produce, docs/conception-documents.md, décision 19), sequences/1
  * (une référence séquentielle : propriété sequence d'un attribut ou action assign, même décision),
  * excludedApprovers/1 (un circuit qui écarte des personnes, docs/conception-exclusion-approbateurs.md, décision 11),
+ * delegation/1 (un circuit qui admet un remplaçant, docs/conception-remplacements.md, D14),
  * exports/1 (un bouton d'export qui désigne son tableau par target, docs/conception-rapports.md, décision R1),
  * stepDurations/1 (un composant agrégé de source « steps », même document, décision R6),
  * organization/1 (un rôle de module réservé à une structure par for, docs/conception-cloisonnement.md,
@@ -315,6 +316,8 @@ export function capacitesRequises(modele) {
     || (modele.workflows ?? []).some((w) => w.transitions.some((t) => (t.onComplete ?? []).some((a) => a.assign !== undefined)))) requises.add('sequences/1');
   // excludedApprovers/1 : un socle qui ignorerait l'option laisserait approuver une personne écartée.
   if ((modele.workflows ?? []).some((w) => Object.values(w.approvals ?? {}).some((c) => c.excludeApprovers))) requises.add('excludedApprovers/1');
+  // delegation/1 : un socle qui ignorerait l'option n'ouvrirait la demande à aucun remplaçant.
+  if ((modele.workflows ?? []).some((w) => Object.values(w.approvals ?? {}).some((c) => c.delegation))) requises.add('delegation/1');
   // exports/1 : un socle qui ignorerait target exporterait le tableau principal à la place du tableau désigné.
   if (Object.values(modele.screens ?? {}).some((s) => designeUnTableauAExporter(s.content))) requises.add('exports/1');
   // stepDurations/1 : un socle qui ignorerait source compterait les enregistrements à la place des étapes.

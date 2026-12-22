@@ -167,7 +167,13 @@
         "label": { "type": "string" },
         "mode": { "enum": ["sequential", "parallel"], "default": "sequential" },
         "quorum": { "description": "En parallèle : tous les approbateurs, ou un seul suffit.", "enum": ["all", "any"], "default": "all" },
-        "delegation": { "description": "Un approbateur peut déléguer.", "type": "boolean" },
+        "delegation": {
+          "description": "Un approbateur absent peut être remplacé pendant une période (business-lifecycle 2.7.0 ; docs/conception-remplacements.md) : true, par tout utilisateur de l'application ; { role }, par un porteur de ce rôle du module, dont la portée couvre l'enregistrement. Absent ou false : personne ne décide à sa place.",
+          "oneOf": [
+            { "type": "boolean" },
+            { "type": "object", "properties": { "role": { "$ref": "#/$defs/role" } }, "required": ["role"], "additionalProperties": false }
+          ]
+        },
         "onReject": { "description": "Transition qu'un approbateur déclenche pour refuser ; elle clôt le circuit.", "$ref": "#/$defs/id" },
         "onNoApprover": { "description": "Quand une étape ne trouve aucun approbateur : block (l'étape attend, par défaut) ou skip (l'étape est passée).", "enum": ["block", "skip"], "default": "block" },
         "allowSelfApproval": {

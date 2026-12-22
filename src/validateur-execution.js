@@ -3,7 +3,7 @@
 // scénarios d'acceptation. Chaque fonction reçoit la vérification en cours (classe Verification de
 // validateur.js) et y ajoute ses anomalies.
 import { CANAL_COURRIEL } from './courriels.js';
-import { NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
+import { NOTIFICATIONS_DES_REMPLACEMENTS, NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesDeLaSource, accesProjet, composantParId, verifierSource } from './validateur-agregats.js';
@@ -16,7 +16,7 @@ import { verifierFichierDEssai } from './validateur-ressources.js';
 import { verifierEtapesDeReprise } from './validateur-reprises.js';
 
 /** Notifications produites par le moteur de workflow lui-même, sans modèle dans le projet. */
-export const NOTIFICATIONS_INTEGREES = new Set(Object.keys(MODELES_INTEGRES));
+export const NOTIFICATIONS_INTEGREES = new Set([...Object.keys(MODELES_INTEGRES), ...Object.keys(NOTIFICATIONS_DES_REMPLACEMENTS)]);
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -526,7 +526,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'wait', 'emit', 'setting'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'wait', 'emit', 'setting', 'replace'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -648,6 +648,15 @@ export function verifierScenarios(v, m) {
         if (action === 'aggregate') verifierEtapeAgregat(v, m, etape.aggregate, fichier, [...cheminEtape, 'aggregate']);
         if (action === 'calendar') verifierEtapeCalendrier(v, m, etape.calendar, fichier, [...cheminEtape, 'calendar']);
         if (action === 'export') verifierEtapeExport(v, m, etape.export, fichier, [...cheminEtape, 'export']);
+        if (action === 'replace') {
+          for (const cle of ['by', 'for']) {
+            const nom = etape.replace[cle];
+            if (nom !== undefined && personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...cheminEtape, 'replace', cle), `« ${nom} » n'est pas un persona du jeu d'essai`);
+          }
+          (etape.replace.modules ?? []).forEach((nom, k) => {
+            if (!v.projet.modules.has(nom)) v.erreur('reference-inconnue', fichier, pointeur(...cheminEtape, 'replace', 'modules', k), `« ${nom} » n'est pas un module du projet`);
+          });
+        }
         if (action === 'validate') {
           const nomEntite = verifierEtapeValidation(v, m, etape.validate, fichier, [...cheminEtape, 'validate']);
           if (etape.on !== undefined) visee = cibler(etape.on, pointeur(...cheminEtape, 'on'));
@@ -782,8 +791,9 @@ function verifierConstatHistorique(v, m, history, visee, { fichier, personas, ch
   }
   entrees.forEach((entree, k) => {
     const chemin = [...base, k];
-    if (entree.by?.persona !== undefined && personas && !personas[entree.by.persona]) {
-      v.erreur('persona-inconnu', fichier, pointeur(...chemin, 'by', 'persona'), `« ${entree.by.persona} » n'est pas un persona du jeu d'essai`);
+    for (const cle of ['by', 'onBehalfOf']) {
+      const nom = entree[cle]?.persona;
+      if (nom !== undefined && personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...chemin, cle, 'persona'), `« ${nom} » n'est pas un persona du jeu d'essai`);
     }
     for (const cle of ['transition', 'closedBy']) {
       if (entree[cle] === undefined || (cle === 'closedBy' && entree[cle] === 'deleted') || !visee || visee.m !== m) continue;
