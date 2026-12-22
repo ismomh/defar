@@ -26,6 +26,11 @@ describe("erreurs de validation d'une écriture", () => {
     expect(r.alertes).toEqual(['« Client » est obligatoire', 'Livraison : ne peut pas être dans le passé', 'La commande dépasse le budget']);
   });
 
+  it("remonte en alerte l'erreur d'un champ de l'écran que l'utilisateur ne peut pas lire : il n'y est pas dessiné", () => {
+    const r = repartirErreurs([{ path: 'salaire', code: 'required', message: 'est obligatoire' }], definition, new Set(['objet', 'salaire']));
+    expect(r).toEqual({ erreurs: {}, alertes: ['Salaire : est obligatoire'] });
+  });
+
   it("nomme lisiblement un champ absent du modèle", () => {
     expect(repartirErreurs([{ path: 'dateLimite', code: 'x', message: 'invalide' }], undefined, new Set()).alertes).toEqual(['Date limite : invalide']);
   });

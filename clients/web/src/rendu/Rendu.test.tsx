@@ -192,6 +192,26 @@ describe('ajouts de la plateforme', () => {
     expect(container.querySelector('[data-champ="note"] .df-valeur')?.textContent).toBe('—');
   });
 
+  it("fait disparaître ce que l'utilisateur n'a pas le droit de lire, au lieu de l'afficher vide", () => {
+    const ecran = [{ field: { bind: 'objet' } }, { field: { bind: 'salaire' } }, { field: { bind: 'client.chiffre' } }, { field: { bind: 'client.nom' } }, { field: { bind: 'note' } }, { stat: { label: 'Salaire', bind: 'salaire' } }];
+    const champs = (c: HTMLElement) => [...c.querySelectorAll('[data-champ]')].map((e) => e.getAttribute('data-champ'));
+    const { container, unmount } = dessiner(ecran, { enregistrement: COMMANDE });
+    expect(champs(container)).toEqual(['objet', 'client.nom', 'note']);
+    expect(container.textContent).not.toContain('Salaire');
+    unmount();
+    // Un approbateur désigné reçoit l'enregistrement entier : ce qui est servi se montre, même vide.
+    const approbateur = dessiner(ecran, { enregistrement: { ...COMMANDE, salaire: null } });
+    expect(champs(approbateur.container)).toEqual(['objet', 'salaire', 'client.nom', 'note']);
+  });
+
+  it("retire d'un tableau la colonne que l'utilisateur ne peut pas lire, en gardant les titres des autres", async () => {
+    const { container } = dessiner([{ table: { bind: ['objet', 'salaire', 'client.chiffre', 'total'], columns: ['Demande', 'Paie', 'CA', 'Coût'] } }], {
+      reponses: { 'GET /api/data/atelier/Commande': { items: [COMMANDE], page: 1, size: 50, total: 1 } },
+    });
+    await waitFor(() => expect(container.querySelectorAll('tbody tr.ant-table-row')).toHaveLength(1));
+    expect([...container.querySelectorAll('th')].map((e) => e.textContent)).toEqual(['Demande', 'Coût', 'Actions']);
+  });
+
   it("écrit un décimal sans zéros imposés et arrondit la saisie à l'échelle du modèle", () => {
     const { container, formulaire } = dessiner([{ field: { bind: 'taux' } }], { enregistrement: { ...COMMANDE, taux: 50 } });
     const saisie = container.querySelector('[data-champ="taux"] input') as HTMLInputElement;
