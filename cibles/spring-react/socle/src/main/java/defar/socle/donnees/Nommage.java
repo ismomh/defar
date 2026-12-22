@@ -83,6 +83,8 @@ public final class Nommage {
 
     /** File des courriels : une ligne par notification à envoyer, sans texte ni adresse (chantier 17). */
     public static final String TABLE_COURRIELS = "defar_courriel";
+    /** Remplacements d'approbateurs absents. */
+    public static final String TABLE_REMPLACEMENTS = "defar_remplacement";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

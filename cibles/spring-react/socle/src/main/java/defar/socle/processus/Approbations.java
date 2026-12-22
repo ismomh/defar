@@ -132,32 +132,59 @@ final class Approbations {
     /**
      * L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? Le
      * circuit doit porter sur cette entité : la règle ne dépend pas de l'unicité des identifiants entre entités.
+     *
+     * @param aRemplace compter aussi les étapes qu'il a décidées à la place d'un approbateur
      */
-    boolean estApprobateur(String login, String entite, String enregistrement) {
+    boolean estApprobateur(String login, String entite, String enregistrement, boolean aRemplace) {
         UUID id = Identifiants.uuid(enregistrement);
+        List<Object> parametres = new ArrayList<>();
+        parametres.add(entite);
+        parametres.add(id);
+        String condition = comprend("", login, aRemplace, parametres);
         return id != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE
-                + " WHERE \"entite\" = ? AND \"enregistrement\" = ? AND \"etapes\" @> CAST(? AS jsonb))", Boolean.class, entite, id, designe(login)));
+                + " WHERE \"entite\" = ? AND \"enregistrement\" = ? AND " + condition + ")", Boolean.class, parametres.toArray()));
+    }
+
+    /** Condition « une étape désigne l'utilisateur » ou, si {@code aRemplace}, « il en a décidé une » ; ajoute ses paramètres. */
+    private static String comprend(String alias, String login, boolean aRemplace, List<Object> parametres) {
+        String inclusion = alias + "\"etapes\" @> CAST(? AS jsonb)";
+        parametres.add(designe(login));
+        if (!aRemplace) {
+            return inclusion;
+        }
+        parametres.add(Json.ecrire(List.of(Map.of("by", login))));
+        return "(" + inclusion + " OR " + inclusion + ")";
     }
 
     /** L'utilisateur est-il, ou a-t-il été, approbateur désigné d'au moins un circuit d'une entité ? */
-    boolean estApprobateurSur(String login, String entite) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE + " WHERE \"entite\" = ? AND \"etapes\" @> CAST(? AS jsonb))",
-                Boolean.class, entite, designe(login)));
+    boolean estApprobateurSur(String login, String entite, boolean aRemplace) {
+        List<Object> parametres = new ArrayList<>(List.of(entite));
+        String condition = comprend("", login, aRemplace, parametres);
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM " + TABLE + " WHERE \"entite\" = ? AND " + condition + ")",
+                Boolean.class, parametres.toArray()));
     }
 
     /**
      * Condition SQL « l'utilisateur est approbateur désigné d'un circuit de cette ligne ». {@code ligneALigne} : la base
      * l'évalue sur chaque ligne parcourue ({@code OFFSET 0} l'empêche de lire d'avance tous les circuits de l'utilisateur).
      */
-    Fragment conditionApprobateur(String login, Requete requete, boolean ligneALigne) {
+    Fragment conditionApprobateur(String login, Requete requete, boolean ligneALigne, boolean aRemplace) {
+        List<Object> parametres = new ArrayList<>(List.of(requete.entite().ref()));
+        String condition = comprend("a.", login, aRemplace, parametres);
         return new Fragment("EXISTS (SELECT 1 FROM " + TABLE + " a WHERE a.\"entite\" = ? AND a.\"enregistrement\" = " + requete.colonne(Nommage.ID)
-                + " AND a.\"etapes\" @> CAST(? AS jsonb)" + (ligneALigne ? " OFFSET 0)" : ")"), List.of(requete.entite().ref(), designe(login)));
+                + " AND " + condition + (ligneALigne ? " OFFSET 0)" : ")"), parametres);
     }
 
-    /** Circuits ouverts dont une étape ouverte compte l'utilisateur parmi ses approbateurs, dans l'ordre d'ouverture, sans verrou. */
-    List<Approbation> ouvertesPour(String login) {
-        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " AND \"etapes\" @> CAST(? AS jsonb) ORDER BY \"rang\"",
-                (ligne, n) -> approbation(ligne), attendue(login));
+    /** Condition SQL « cette ligne est l'un de ces enregistrements ». */
+    static Fragment parmi(List<String> enregistrements, Requete requete) {
+        return new Fragment(requete.colonne(Nommage.ID) + " = ANY (CAST(? AS uuid[]))", List.of(Identifiants.tableau(enregistrements)));
+    }
+
+    /** Circuits ouverts dont une étape ouverte compte l'une de ces personnes parmi ses approbateurs, dans l'ordre d'ouverture, sans verrou. */
+    List<Approbation> ouvertesPour(List<String> logins) {
+        String attendues = logins.stream().map(login -> "\"etapes\" @> CAST(? AS jsonb)").collect(Collectors.joining(" OR "));
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " AND (" + attendues + ") ORDER BY \"rang\"",
+                (ligne, n) -> approbation(ligne), logins.stream().map(Approbations::attendue).toArray());
     }
 
     /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
