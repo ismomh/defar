@@ -102,6 +102,8 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 | `DELETE /api/data/{module}/{Entité}/{id}` | Suppression (logique si l'entité a `softDelete`) → `204` |
 | `GET /api/data/{module}/{Entité}/{id}/{relation}` | Liste des enregistrements liés (`oneToMany`, `manyToMany`), mêmes paramètres qu'une liste |
 | `GET /api/data/{module}/{Entité}/{id}/_history` | Historique des actes du cycle de vie de l'enregistrement (entité qui a un workflow), le plus ancien d'abord sauf `order=desc`, filtrable par `kind` (voir « Historique ») ; le segment `_history` ne peut pas être un nom de membre (`^[a-z][A-Za-z0-9]*$`) et ne se confond pas avec une relation |
+| `GET /api/data/{module}/{Entité}/{id}/_changes` | Journal des modifications de l'enregistrement et de ses lignes (entité suivie, `behaviors.history`), réservé aux rôles qui ont le droit `history` (voir « Journal des modifications ») |
+| `GET /api/data/{module}/{Entité}/_changes?kind=…` | Suppressions (`deleted`) et exports (`exported`) de l'entité, aux rôles qui ont ce droit sans filtre et sur toutes les structures ; `kind` obligatoire |
 | `GET /api/data/{module}/{Entité}/{id}/_documents/{nom}` | Document à la demande (PDF « Document non définitif »), ou ses valeurs canoniques avec `?format=values` (voir « Documents ») ; le segment `_documents` ne peut pas être un nom de membre |
 | `GET /api/data/{module}/{Entité}/aggregate` | Agrégat : groupes et mesures calculés sur les enregistrements visibles (voir « Agrégat ») |
 | `GET /api/data/{module}/{Entité}/defaults` | Valeurs par défaut d'un nouvel enregistrement, pour un formulaire de création (sans `id`), et `_allowed` d'un enregistrement neuf (voir « Valeurs par défaut ») |
@@ -313,6 +315,31 @@ Une entrée :
   - suppression : `closed cancelled` avec `closedBy: "deleted"`.
 
   Une étape encore attendue quand le circuit est clos par une autre transition ou une suppression n'a pas d'entrée. Un enregistrement chargé (jeu d'essai, données de référence, `given`) n'a pas d'entrée pour ce qui précède son chargement, ni pour les étapes passées à l'ouverture d'un circuit pendant ce chargement.
+
+### Journal des modifications
+
+Servi si le modèle requiert `changes/1` ([`conception-journal-probant.md`](conception-journal-probant.md) ; [`execution.md`](execution.md), « Journal des modifications »). Les deux routes rendent `{ "items", "page", "size", "total" }` (`size` : 50 par défaut, 200 au plus), les plus anciennes d'abord, ou l'inverse exact avec `order=desc`. `kind` filtre avant la pagination : `created`, `updated`, `deleted` pour un enregistrement ; `deleted`, `exported` pour une entité. Une autre valeur : `400`, avant le contrôle d'accès.
+
+```json
+{
+  "kind": "updated", "entity": "acces:Equipement",
+  "record": { "id": "…", "key": null, "label": "Échelle" },
+  "values": [
+    { "name": "libelle", "label": "Libellé", "before": "Échele", "after": "Échelle" },
+    { "name": "structure", "label": "Structure", "before": { "id": "…", "label": "Antenne sécurité Nord" }, "after": { "id": "…", "label": "Antenne logistique Nord" } }
+  ],
+  "roles": [{ "name": "acces:gestionnaire-materiel", "label": "Gestionnaire des moyens du site" }],
+  "at": "2026-12-22T09:30:00", "by": { "login": "N102", "label": "Yann Exemple" }, "source": "user"
+}
+```
+
+- `values` : absent d'une création et d'une suppression logique ; `before` seul à la suppression d'un enregistrement qui disparaît ; `{ "name", "label", "concealed": true }` pour une valeur tue. Un fichier vaut `{ "name", "sha256" }`, une liste de liens `[{ "id", "label" }]`.
+- `parent` : `{ "entity", "id", "label" }`, sur l'entrée d'une ligne contenue.
+- `transition` et `transitionLabel`, `onBehalfOf`, `roles` : quand ils ont un sens, comme dans l'historique.
+- `source` : `user`, `system`, `reaction` (avec `subscription`) ou `import` (avec `import`, `importLabel` et `run`).
+- Une entrée `exported` n'a pas de `record` : `screen`, `screenLabel`, `format`, `lines`, `filters` (`[{ "name", "label" }]`) et `search`.
+- `request` : la référence de la requête (`X-Request-Id`), quand la cible en rend une.
+- `/api/meta/app` : `changes: true` sur une entité dont l'utilisateur lit le journal. L'OpenAPI décrit alors les deux routes et le schéma `EntreeModification`.
 
 ## Notifications et fichiers
 
@@ -606,7 +633,7 @@ Un profil d'exécution réservé aux essais et à la vérification (**jamais act
 | `GET /api/essai/horloge` | Lit l'horloge sans la changer → `{ "instant", "frozen" }` (`frozen` : figée ; sinon elle suit l'heure réelle) |
 | `POST /api/essai/horloge` `{ "instant" }` ou `{ "avancer": "P1D" }` | Fige l'horloge à un instant (`null` ou absent, `{}` : la libère) ou l'avance d'une durée (composantes entières seulement : `PT1.5S` est refusé, `400`), puis fait le **passage** : échéances d'approbation (relances, escalades), recalage des minuteurs si l'horloge a reculé avant leur dernière échéance traitée (ramenée à la dernière échéance inférieure ou égale à l'instant, sans exécution : recalée exactement sur une échéance, celle-ci reste traitée), minuteurs échus, puis livraison des événements et tentatives d'appel dues jusqu'à épuisement (au plus 500 tentatives : la 501e fait répondre `500`) → `{ "instant", "frozen" }`. Le corps est un objet (absent, `null` ou autre chose : `400`) ; `avancer`, dès qu'il est présent (même `null`), l'emporte sur `instant` et doit être une durée en chiffres ASCII qui ne porte pas l'horloge au-delà de l'an 9999 (`400` sinon) ; `instant` est un texte ou `null` (`400` sinon) |
 | `POST /api/essai/evenement` `{ "event", "payload", "record"? }` | Émet un événement comme le ferait un tiers, et le livre → `202` `{ "id" }`. Événement inconnu ou absent : `404`, d'abord ; `payload` absent vaut `{}`, `null` ou autre chose qu'un objet est refusé (`400`), un champ qui n'est pas déclaré par l'événement aussi (`400`) ; `record`, s'il est présent, est un texte (`400` sinon) |
-| `POST /api/essai/observer` `{ "entity", "id", "paths", "history"? }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }`. Avec `"history": true`, la réponse porte aussi `history` : toutes les entrées de son historique (voir « Historique »), même supprimé, valeurs non filtrées et liens `{ "id", "key", "_display" }` ; c'est ce que lit le constat `history` des scénarios. Avec `"document": { "name", "produced"? }`, la réponse porte `document` : les valeurs canoniques du document (calculées comme le système, ou, avec `produced: true`, lues dans le `valeurs.json` du dernier document figé attaché, `null` s'il n'y en a pas) ; c'est ce que lit le constat `document` |
+| `POST /api/essai/observer` `{ "entity", "id", "paths", "history"?, "changes"? }` | Valeurs d'un enregistrement **sans contrôle de droits** → `{ "exists", "values": { chemin: valeur }, "awaiting": [identifiants de connexion des approbateurs attendus] }` ; un enregistrement lié y figure comme `{ "id", "key", "_display" }`. Avec `"history": true`, la réponse porte aussi `history` : toutes les entrées de son historique (voir « Historique »), même supprimé, valeurs non filtrées et liens `{ "id", "key", "_display" }` ; c'est ce que lit le constat `history` des scénarios. Avec `"changes": true`, `changes` : toutes les entrées du journal des modifications de l'enregistrement et de ses lignes, valeurs non filtrées, liens avec leur clé métier ; c'est ce que lit le constat `changes`. Avec `"document": { "name", "produced"? }`, la réponse porte `document` : les valeurs canoniques du document (calculées comme le système, ou, avec `produced: true`, lues dans le `valeurs.json` du dernier document figé attaché, `null` s'il n'y en a pas) ; c'est ce que lit le constat `document` |
 | `GET /api/essai/evenements?depuis=n` | Événements émis depuis la réinitialisation, à partir du rang `n` → `{ "items": [{ "id", "event", "version", "entity", "record", "payload", "at" }], "total" }` |
 | `GET /api/essai/notifications?depuis=n` | Notifications produites → `{ "items": [{ "id", "to", "template", "label", "channels", "subject", "body", "entity", "record", "screen", "at" }], "total" }` (`to` : identifiant de connexion) |
 | `GET /api/essai/courriels?depuis=n` | Courriels composés, jamais envoyés, un par notification au canal `email` → `{ "items": [{ "notification", "to", "template", "at", "status", "address", "subject", "text" }], "total" }` ; `status` vaut `composed`, ou `no-address` (les trois derniers champs à `null`) ([`execution.md`](execution.md), « Courriels ») |

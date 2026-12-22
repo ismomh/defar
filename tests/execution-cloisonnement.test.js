@@ -392,7 +392,7 @@ describe('cloisonnement : résolution et chargeur', () => {
   test('/2 avec les deux capacités ; dataScope en segments ; scope dans moduleRoles', () => {
     const { modele } = resolu;
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['dataScope/1', 'delegation/1', 'organization/1', 'settings/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'dataScope/1', 'delegation/1', 'organization/1', 'settings/1']);
     assert.deepEqual(capacitesRequises(modele).filter((c) => /organization|dataScope/.test(c)), ['dataScope/1', 'organization/1']);
   });
 

@@ -1918,6 +1918,118 @@
       "feature": "acces:demander-materiel"
     },
     {
+      "id": "acces:trace-des-lignes",
+      "label": "Les lignes d'une demande se suivent avec elle ; le texte de l'objet, qui peut dire une raison personnelle, n'est pas gardé",
+      "covers": [
+        "acces:entities.DemandeMateriel",
+        "acces:entities.LigneMateriel"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "create": "acces:DemandeMateriel",
+          "name": "siege",
+          "with": {
+            "objet": "Siège adapté",
+            "quantite": 1,
+            "lignes": [
+              {
+                "designation": "Siège",
+                "quantite": 1
+              }
+            ]
+          },
+          "expect": {
+            "changes": [
+              {
+                "kind": "created",
+                "by": {
+                  "persona": "lea"
+                },
+                "roles": [
+                  "acces:demandeur-materiel"
+                ]
+              },
+              {
+                "kind": "created",
+                "entity": "LigneMateriel",
+                "by": {
+                  "persona": "lea"
+                },
+                "roles": [
+                  "acces:demandeur-materiel"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "as": "lea",
+          "update": "siege",
+          "with": {
+            "objet": "Siège",
+            "quantite": 2,
+            "equipementsConcernes": [
+              {
+                "ref": "eq-escabeau"
+              }
+            ],
+            "lignes": [
+              {
+                "designation": "Repose-pieds",
+                "quantite": 1
+              }
+            ]
+          },
+          "expect": {
+            "changes": {
+              "last": [
+                {
+                  "kind": "updated",
+                  "by": {
+                    "persona": "lea"
+                  },
+                  "values": {
+                    "objet": {
+                      "concealed": true
+                    },
+                    "quantite": {
+                      "before": 1,
+                      "after": 2
+                    },
+                    "equipementsConcernes": {
+                      "before": [],
+                      "after": [
+                        {
+                          "ref": "eq-escabeau"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "kind": "created",
+                  "entity": "LigneMateriel",
+                  "by": {
+                    "persona": "lea"
+                  }
+                },
+                {
+                  "kind": "deleted",
+                  "entity": "LigneMateriel",
+                  "by": {
+                    "persona": "lea"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
       "id": "acces:equipements-du-site",
       "label": "Le gestionnaire tient les équipements de son site : la création prend sa structure, hors du site elle est refusée",
       "covers": [
@@ -2113,6 +2225,158 @@
           "expect": {
             "values": {
               "statut": "EN_SERVICE"
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:gerer-equipements"
+    },
+    {
+      "id": "acces:trace-des-modifications",
+      "label": "Le journal garde chaque modification d'un équipement : la valeur d'avant, celle d'après, qui et à quel titre ; une écriture refusée n'y laisse rien",
+      "covers": [
+        "acces:entities.Equipement",
+        "acces:roles.gestionnaire-materiel"
+      ],
+      "steps": [
+        {
+          "as": "yann",
+          "create": "acces:Equipement",
+          "name": "echelle",
+          "with": {
+            "libelle": "Échele"
+          },
+          "expect": {
+            "changes": [
+              {
+                "kind": "created",
+                "by": {
+                  "persona": "yann"
+                },
+                "roles": [
+                  "acces:gestionnaire-materiel"
+                ],
+                "source": "user"
+              }
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "update": "echelle",
+          "with": {
+            "libelle": "Échelle",
+            "structure": "ANT-LOG-N"
+          },
+          "expect": {
+            "changes": {
+              "last": [
+                {
+                  "kind": "updated",
+                  "by": {
+                    "persona": "yann"
+                  },
+                  "roles": [
+                    "acces:gestionnaire-materiel"
+                  ],
+                  "values": {
+                    "libelle": {
+                      "before": "Échele",
+                      "after": "Échelle"
+                    },
+                    "structure": {
+                      "before": "ANT-SEC-N",
+                      "after": "ANT-LOG-N"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "Refusée, la modification ne laisse aucune trace",
+          "as": "yann",
+          "update": "echelle",
+          "with": {
+            "structure": "SITE-SUD"
+          },
+          "expect": {
+            "refused": "forbidden",
+            "changes": [
+              {
+                "kind": "created"
+              },
+              {
+                "kind": "updated"
+              }
+            ]
+          }
+        },
+        {
+          "label": "L'expédition pose la structure : le journal cite la transition, l'historique dit l'état",
+          "as": "yann",
+          "transition": "expedier",
+          "on": "echelle",
+          "expect": {
+            "changes": {
+              "last": [
+                {
+                  "kind": "updated",
+                  "transition": "expedier",
+                  "values": {
+                    "structure": {
+                      "before": "ANT-LOG-N",
+                      "after": "SITE-NORD"
+                    }
+                  }
+                }
+              ]
+            },
+            "history": {
+              "last": [
+                {
+                  "kind": "transition",
+                  "transition": "expedier",
+                  "to": "EN_TRANSFERT"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "label": "La réception ne change que l'état : rien de plus au journal",
+          "as": "yann",
+          "transition": "receptionner",
+          "on": "echelle",
+          "expect": {
+            "changes": [
+              {
+                "kind": "created"
+              },
+              {
+                "kind": "updated"
+              },
+              {
+                "kind": "updated"
+              }
+            ]
+          }
+        },
+        {
+          "as": "yann",
+          "delete": "echelle",
+          "expect": {
+            "changes": {
+              "last": [
+                {
+                  "kind": "deleted",
+                  "by": {
+                    "persona": "yann"
+                  }
+                }
+              ]
             }
           }
         }

@@ -1,0 +1,19 @@
+{
+  "scenarios": [
+    {
+      "id": "s",
+      "label": "Trace",
+      "steps": [
+        {
+          "as": "awa",
+          "read": "reunion",
+          "expect": {
+            "changes": {
+              "last": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

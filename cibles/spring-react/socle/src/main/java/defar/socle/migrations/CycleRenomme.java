@@ -173,8 +173,9 @@ public record CycleRenomme(Map<String, String> transitions, Map<String, String> 
      * les circuits, qu'elles citent sous leur ancien nom.
      *
      * @param historique la base a-t-elle déjà la table de l'historique (tables du système, version 6) ?
+     * @param modifications a-t-elle déjà celle du journal des modifications (version 15) ?
      */
-    List<String> instructions(String entite, boolean historique) {
+    List<String> instructions(String entite, boolean historique, boolean modifications) {
         List<String> instructions = new ArrayList<>();
         if (historique) {
             etapes.forEach((circuit, noms) -> instructions.add(suivre(Nommage.TABLE_HISTORIQUE, "etape", noms, entite,
@@ -187,6 +188,9 @@ public record CycleRenomme(Map<String, String> transitions, Map<String, String> 
             if (!circuits.isEmpty()) {
                 instructions.add(suivre(table, "circuit", circuits, entite, ""));
             }
+        }
+        if (modifications && !transitions.isEmpty()) {
+            instructions.add(suivre(Nommage.TABLE_MODIFICATIONS, "transition", transitions, entite, ""));
         }
         return instructions;
     }

@@ -202,6 +202,25 @@ function cheminsEntite(meta, ref, e) {
     };
   }
 
+  // Journal des modifications (docs/contrat-api.md, « Journal des modifications ») : décrit à qui le lit.
+  if (e.changes) {
+    const entrees = page(REF('EntreeModification'));
+    const parametres = [PARAMETRE('page'), PARAMETRE('tailleHistorique'), PARAMETRE('ordreHistorique')];
+    chemins[`${base}/{id}/_changes`] = {
+      parameters: [id],
+      get: operation(`modifications.${n}`, `Modifications : ${libelle}`, e.module, {
+        parameters: [...parametres, { name: 'kind', in: 'query', schema: { type: 'string' }, description: 'Sortes retenues, séparées par des virgules : created, updated, deleted' }],
+        responses: { 200: reponse('Entrées du journal de l\'enregistrement et de ceux qu\'il contient', entrees), default: PROBLEME },
+      }),
+    };
+    chemins[`${base}/_changes`] = {
+      get: operation(`suppressions.${n}`, `Suppressions et exports : ${libelle}`, e.module, {
+        parameters: [...parametres, { name: 'kind', in: 'query', required: true, schema: { type: 'string' }, description: 'deleted, exported, ou les deux séparées par une virgule' }],
+        responses: { 200: reponse('Entrées du journal de l\'entité', entrees), default: PROBLEME },
+      }),
+    };
+  }
+
   // Documents à la demande de l'entité (docs/contrat-api.md, « Documents ») : le PDF, ou ses valeurs canoniques.
   for (const d of e.documents ?? []) {
     chemins[`${base}/{id}/_documents/${d.name}`] = {
@@ -373,6 +392,32 @@ const COMPOSANTS = {
       roles: { type: 'array', items: { type: 'object', required: ['name', 'label'], properties: { name: { type: 'string' }, label: { type: 'string' } } } },
       values: { type: 'object' },
       at: { type: 'string' }, by: REF('Utilisateur'), source: { type: 'string', enum: ['engine', 'reconstitue', 'import', 'update'] },
+    },
+  },
+  EntreeModification: {
+    type: 'object',
+    required: ['kind', 'entity', 'at', 'by', 'source'],
+    properties: {
+      kind: { type: 'string', enum: ['created', 'updated', 'deleted', 'exported'] },
+      entity: { type: 'string' },
+      record: { type: 'object', required: ['id', 'key', 'label'], properties: { id: { type: 'string' }, key: {}, label: { type: ['string', 'null'] } } },
+      parent: { type: 'object', required: ['entity', 'id', 'label'], properties: { entity: { type: 'string' }, id: { type: 'string' }, label: { type: ['string', 'null'] } } },
+      transition: { type: 'string' }, transitionLabel: { type: 'string' },
+      roles: { type: 'array', items: { type: 'object', required: ['name', 'label'], properties: { name: { type: 'string' }, label: { type: 'string' } } } },
+      values: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['name', 'label'],
+          properties: { name: { type: 'string' }, label: { type: 'string' }, before: {}, after: {}, concealed: { type: 'boolean', description: 'La valeur a changé, sans être gardée' } },
+        },
+      },
+      screen: { type: 'string' }, screenLabel: { type: 'string' }, format: { type: 'string' }, lines: { type: 'integer' }, search: { type: 'boolean' },
+      filters: { type: 'array', items: { type: 'object', required: ['name', 'label'], properties: { name: { type: 'string' }, label: { type: 'string' } } } },
+      at: { type: 'string' }, by: REF('Utilisateur'), onBehalfOf: REF('Utilisateur'),
+      source: { type: 'string', enum: ['user', 'import', 'reaction', 'system'] },
+      import: { type: 'string' }, importLabel: { type: 'string' }, run: { type: 'string' }, subscription: { type: 'string' },
+      request: { type: 'string', description: "Référence de la requête, qui mène au journal technique de l'application" },
     },
   },
   CorpsTransition: { type: 'object', properties: { values: { type: 'object' }, _version: { type: 'integer' } } },

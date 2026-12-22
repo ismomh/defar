@@ -32,6 +32,9 @@ export const ROUTES_GARDEES = {
   // Aucune : une référence séquentielle est un attribut servi comme un texte, sans route propre
   // (docs/conception-documents.md, section 5) ; rien n'en reste.
   sequences: [],
+  // Aucune : …/_changes n'est servie que si une entité est suivie (behaviors.history), ce qu'une capacité désactivée
+  // interdit (docs/conception-journal-probant.md, J2) ; le journal déjà écrit reste en base.
+  changes: [],
 };
 
 const NIVEAUX = { core: 'cœur', default: 'par défaut', onDemand: 'au besoin' };

@@ -134,6 +134,10 @@ final class Meta {
         sortie.put("update", droits.stream().anyMatch(Droits::modifier));
         sortie.put("delete", droits.stream().anyMatch(Droits::supprimer));
         sortie.put("workflows", e.workflows());
+        // Journal des modifications (docs/contrat-api.md) : présent si un rôle de la session le lit.
+        if (moteur.journal().lecteur(session, e.ref())) {
+            sortie.put("changes", true);
+        }
         // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
         // sur un enregistrement se lit dans son _allowed.documents.
         List<Map<String, Object>> documents = new java.util.ArrayList<>();
@@ -176,6 +180,7 @@ final class Meta {
             Map<String, Object> membre = new LinkedHashMap<>(m.definition());
             membre.remove("computed");
             membre.remove("hidden");
+            membre.remove("historyValues");
             if (m.estCalcule()) {
                 membre.put("computed", true);
             }

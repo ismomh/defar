@@ -20,6 +20,7 @@ import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { HORS_CHAMP_ENVOI, HORS_CHAMP_REMISE, decrireCourriels } from './bon-courriels.js';
 import { decrireHistorique } from './bon-historique.js';
+import { decrireJournal } from './bon-journal.js';
 import { decrireRemplacements } from './bon-remplacements.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
@@ -355,6 +356,9 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     // Historique des actes (docs/conception-documents.md, section 10) : ligne fixe dès qu'une entité a un cycle de vie.
     const historique = decrireHistorique({ modele });
     if (historique.section) bon.historique = historique.section;
+    // Journal des modifications (docs/conception-journal-probant.md) : objets suivis, qui le lit, deux lignes fixes.
+    const journal = decrireJournal({ modele });
+    if (journal.section) bon.journal = journal.section;
     // Remplacements d'un approbateur absent (docs/conception-remplacements.md, section 7).
     const remplacements = decrireRemplacements({ modele, essai });
     if (remplacements.section) bon.remplacements = remplacements.section;

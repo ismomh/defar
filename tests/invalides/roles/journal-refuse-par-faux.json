@@ -1,0 +1,13 @@
+{
+  "roles": {
+    "controleur": {
+      "label": "Contrôleur",
+      "entities": {
+        "Demande": {
+          "access": "read",
+          "history": false
+        }
+      }
+    }
+  }
+}

@@ -224,6 +224,10 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/import', 'reprise'),
     ref('/scenarios/*/steps/*/expect/history/*/roles/*', 'role-qualifie'),
     ref('/scenarios/*/steps/*/expect/history/last/*/roles/*', 'role-qualifie'),
+    ref('/scenarios/*/steps/*/expect/changes/*/roles/*', 'role-qualifie'),
+    ref('/scenarios/*/steps/*/expect/changes/last/*/roles/*', 'role-qualifie'),
+    ref('/scenarios/*/steps/*/expect/changes/*/entity', 'entite'),
+    ref('/scenarios/*/steps/*/expect/changes/last/*/entity', 'entite'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [
@@ -787,6 +791,13 @@ export function renommerDansEspace(espace, cible) {
               const baseHistorique = Array.isArray(historique) ? [...base, 'expect', 'history'] : [...base, 'expect', 'history', 'last'];
               (Array.isArray(entrees) ? entrees : []).forEach((entree, j) => {
                 reecrireValeurs(fichier, entree?.values, visee, [...baseHistorique, String(j), 'values'], { chemins: true });
+              });
+              // Constat changes : de même, sur l'entité de l'entrée quand elle porte sur un enregistrement contenu.
+              const modifications = etape.expect?.changes;
+              const lues = Array.isArray(modifications) ? modifications : modifications?.last;
+              const baseModifications = [...base, 'expect', 'changes', ...(Array.isArray(modifications) ? [] : ['last'])];
+              (Array.isArray(lues) ? lues : []).forEach((entree, j) => {
+                reecrireValeurs(fichier, entree?.values, entree?.entity ? resoudre(entree.entity, moduleFichier) : visee, [...baseModifications, String(j), 'values']);
               });
               (etape.expect?.hidden ?? []).forEach((nom, j) => {
                 if (entiteCible(visee) && nom === cible.ancien) noter(fichier, [...base, 'expect', 'hidden', String(j)], nom, cible.nouveau);

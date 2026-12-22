@@ -73,33 +73,6 @@ async function echecsDeLaReaction(muter) {
  * constater(), qui prouve l'absence d'effet. Pour retries et deadLetter, gestion-salles les écrit déjà.
  */
 const SONDES = {
-  'behaviors.history': {
-    avec: ajouterComportement('Salle', { history: true }),
-    sans: () => {},
-    async constater() {
-      const parcours = async (muter) => {
-        const { appel, modele } = await demarrerMute(muter);
-        const salle = appel('GET', SALLES, 'fatou', null, { size: '1' }).corps.items[0];
-        const modifiee = appel('PATCH', `${SALLES}/${salle.id}`, 'fatou', { _version: salle._version, capacite: 14 });
-        assert.equal(modifiee.status, 200, JSON.stringify(modifiee.corps));
-        return {
-          modele,
-          reponses: [
-            modifiee.corps,
-            appel('GET', `${SALLES}/${salle.id}`, 'fatou').corps,
-            appel('GET', `${SALLES}/${salle.id}/history`, 'fatou').status,
-            appel('GET', `${SALLES}/${salle.id}/versions`, 'fatou').status,
-          ],
-        };
-      };
-      const avec = await parcours(this.avec);
-      const sans = await parcours(this.sans);
-      assert.equal(avec.modele.entities['reservations:Salle'].behaviors.history, true, 'la notion atteint le modèle résolu');
-      assert.deepEqual(avec.reponses, sans.reponses);
-      assert.deepEqual(avec.reponses.slice(2), [404, 404], 'aucun historique servi');
-    },
-  },
-
   'events.delivery.retries': {
     avec: () => {},
     sans: sansLivraison('retries'),
@@ -210,15 +183,11 @@ describe('validation et relevé', () => {
 
   test('notions sans effet : au relevé, par notion et par lieu, sans anomalie', () => {
     const projet = muter((p) => {
-      ajouterComportement('Salle', { history: true })(p);
-      ajouterComportement('Reservation', { history: true })(p);
       SONDES.customizations.avec(p);
     });
     const { anomalies, releve } = verifierProjet(projet);
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
     assert.deepEqual(releve.differees.map((d) => `${d.notion} ${d.fichier} ${d.chemin}`), [
-      'behaviors.history modules/reservations/domain.json /entities/Salle/behaviors/history',
-      'behaviors.history modules/reservations/domain.json /entities/Reservation/behaviors/history',
       'events.delivery.retries modules/reservations/events.json /events/ReservationValidee/delivery/retries',
       'events.delivery.deadLetter modules/reservations/events.json /events/ReservationValidee/delivery/deadLetter',
       'customizations app.json /customizations/rh-socle/add',
@@ -286,5 +255,28 @@ describe('sonde inversée : approval.delegation est exécuté', () => {
     assert.equal(sans.modele.capabilities, undefined, 'un modèle sans l\'option ne change pas');
     assert.equal(sans.declare, 404);
     assert.deepEqual(sans.taches, []);
+  });
+});
+
+// Sonde inversée de behaviors.history : la notion est exécutée depuis le journal des modifications
+// (docs/conception-journal-probant.md, J2). Le détail est dans tests/execution-journal.test.js.
+describe('sonde inversée : behaviors.history est exécuté', () => {
+  test('une modification laisse une entrée, lue par qui a le droit history ; sans la notion, la route n\'existe pas', async () => {
+    const parcours = async (muter) => {
+      const { appel, modele } = await demarrerMute((p) => { muter(p); });
+      const salle = appel('GET', SALLES, 'fatou', null, { size: '1' }).corps.items[0];
+      assert.equal(appel('PATCH', `${SALLES}/${salle.id}`, 'fatou', { _version: salle._version, capacite: salle.capacite + 1 }).status, 200);
+      return { modele, capacite: salle.capacite, lue: appel('GET', `${SALLES}/${salle.id}/_changes`, 'fatou') };
+    };
+    const avec = await parcours((p) => {
+      ajouterComportement('Salle', { history: true })(p);
+      res(p).roles.roles.gestionnaire.entities.Salle = { access: 'write', history: true };
+    });
+    const sans = await parcours(() => {});
+    assert.ok(avec.modele.capabilities.includes('changes/1'));
+    assert.equal(avec.lue.status, 200, JSON.stringify(avec.lue.corps));
+    assert.deepEqual(avec.lue.corps.items.map((x) => [x.kind, x.values]), [['updated', [{ name: 'capacite', label: 'Capacité', before: avec.capacite, after: avec.capacite + 1 }]]]);
+    assert.equal(sans.modele.capabilities, undefined, 'un modèle sans la notion ne change pas');
+    assert.equal(sans.lue.status, 404);
   });
 });

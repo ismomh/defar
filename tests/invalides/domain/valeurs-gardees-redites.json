@@ -1,0 +1,32 @@
+{
+  "entities": {
+    "Demande": {
+      "label": {
+        "singular": "Demande",
+        "plural": "Demandes"
+      },
+      "attributes": {
+        "objet": {
+          "label": "Objet",
+          "type": "text"
+        },
+        "motif": {
+          "label": "Motif",
+          "type": "text",
+          "historyValues": true
+        }
+      },
+      "relations": {
+        "beneficiaire": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Bénéficiaire",
+          "historyValues": false
+        }
+      },
+      "behaviors": {
+        "history": true
+      }
+    }
+  }
+}

@@ -41,7 +41,7 @@ describe('application d\'épreuve du cloisonnement', () => {
   test('résolue en defar-modele/2 avec organization/1 et dataScope/1 : trois rôles réservés au site Nord, cinq rôles à portée', async () => {
     const { modele } = await preparer();
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['dataScope/1', 'delegation/1', 'organization/1', 'settings/1']);
+    assert.deepEqual(modele.capabilities, ['changes/1', 'dataScope/1', 'delegation/1', 'organization/1', 'settings/1']);
     assert.deepEqual(modele.organization, {
       module: 'rh-socle', entity: 'rh-socle:Structure', parent: 'parent', level: 'niveau', members: { entity: 'rh-socle:Agent', structure: 'structure' },
     });
@@ -79,7 +79,7 @@ describe('application d\'épreuve du cloisonnement', () => {
   test('tous les scénarios sont verts sur la référence', async () => {
     const { modele, essai, transport } = await preparer();
     const bilan = await jouerScenarios({ modele, essai, transport });
-    assert.equal(bilan.total, 20);
+    assert.equal(bilan.total, 22);
     // Les quatre de la relecture de l'étape 3 vivent dans une fonctionnalité à part (suivre-escalades).
     for (const nom of ['escalade-au-responsable-du-site', 'refus-notifie-au-responsable', 'approbateur-mute', 'organigramme-de-sa-propre-structure']) {
       assert.ok(bilan.resultats.some((r) => r.ok && r.id === `acces:${nom}`), nom);
