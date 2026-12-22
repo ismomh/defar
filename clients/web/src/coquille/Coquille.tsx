@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu, Segmented } from 'antd';
-import { CarryOutOutlined, CloudUploadOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
+import { CarryOutOutlined, CloudUploadOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, MetaSession, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { cles, initiales, ressourceDuTheme } from '../outils';
@@ -85,6 +85,7 @@ function FilDAriane() {
   if (pathname === adresses.taches) elements.push({ key: 'taches', title: 'Mes tâches' });
   else if (pathname === adresses.notifications || pathname.startsWith(`${adresses.notifications}/`)) elements.push({ key: 'notifications', title: 'Notifications' });
   else if (pathname === adresses.parametres) elements.push({ key: 'parametres', title: 'Paramètres' });
+  else if (pathname === adresses.remplacements) elements.push({ key: 'remplacements', title: 'Remplacements' });
   else if (pathname === adresses.reprises) elements.push({ key: 'reprise', title: 'Reprise de données' });
   else if (pathname.startsWith(`${adresses.reprises}/`)) {
     elements.push({ key: 'reprise', title: <Link to={adresses.reprises}>Reprise de données</Link> });
@@ -225,7 +226,10 @@ export function Coquille() {
               <Dropdown
                 trigger={['click']}
                 placement="bottomRight"
-                menu={{ items: [{ key: 'deconnexion', icon: <LogoutOutlined aria-hidden />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() }] }}
+                menu={{ items: [
+                  ...(meta.replacements ? [{ key: 'remplacements', icon: <UserSwitchOutlined aria-hidden />, label: 'Remplacements', onClick: () => void naviguer(adresses.remplacements) }] : []),
+                  { key: 'deconnexion', icon: <LogoutOutlined aria-hidden />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() },
+                ] }}
                 popupRender={(menu) => (
                   <div className="df-compte-carte df-surgissant">
                     <span className="df-utilisateur-detail">{session.label}<br /><span className="df-discret">{session.login}{session.roles.length ? ` · ${session.roles.join(', ')}` : ''}</span></span>

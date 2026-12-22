@@ -80,6 +80,25 @@ Page générique `/parametres` (`coquille/Parametres.tsx`, logique dans `modele/
 - Les libellés d'une énumération viennent de `enums` de `/api/meta/app`, qui sert aussi celles des
   paramètres ; à défaut, le code s'affiche.
 
+### Remplacements
+
+Page générique `/remplacements` (`coquille/Remplacements.tsx`, phrases et calculs dans `modele/remplacements.ts` ;
+[`conception-remplacements.md`](conception-remplacements.md), maquette [UX-I](design/maquettes/UX-I/README.md)), ouverte depuis le
+menu de la personne, hors de toute fonctionnalité :
+
+- Elle n'existe que si `/api/meta/app` porte la clé `replacements` (un circuit au moins admet un remplaçant).
+- « Nommer un remplaçant » : une personne trouvée par recherche, deux dates, et les modules concernés s'il y en a plusieurs. La
+  recherche écarte la personne elle-même et qui n'a pas le rôle demandé ; les refus du serveur s'affichent sous leur champ.
+- Arrêter un remplacement se confirme dans sa ligne ; qui remplace peut l'arrêter aussi.
+- Qui a le droit de gérer les remplacements a deux vues, « Ceux que je gère » (nommer à la place d'autrui) et « Les miens »
+  (`?vue=miens` ; `&nommer=1` ouvre le formulaire).
+- « Mes tâches » dit qui l'on remplace et jusqu'à quand (`BandeauDesRemplacements.tsx`), et pour qui chaque tâche attend. Une tâche
+  dont aucun écran du profil ne montre la demande le dit, sans lien.
+- La fiche, le circuit et l'historique nomment les deux personnes : qui a décidé, et qui a été remplacé.
+- **Boutons de décision.** Remplacer quelqu'un ne donne aucun écran de plus (décision D1). Si l'écran du remplaçant n'a pas les
+  boutons d'accord et de refus, le bandeau « Votre décision est attendue » les porte (`decisionsSansBouton`), et seulement
+  ceux que le serveur lui permet.
+
 ### Reprise de données
 
 Page générique `/reprise` (maquette UX-R1, validée par Ismaël le 17 décembre 2026 avec corrections ; contrat :
@@ -322,8 +341,8 @@ Servir le client construit : `node bin/essayer.js examples/gestion-salles -c exa
 Les parcours Playwright lancent eux-mêmes trois serveurs de référence (gestion-salles sur 18101,
 suivi-achats sur 18103, conges sur 18105) et exigent une console du navigateur sans erreur ni avertissement.
 
-Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) (celles du lot L5-1, avant et après, commencent par `l5-1-` ; les
-autres datent d'avant ce lot) : choix du persona, liste,
+Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) (celles du lot L5-1, avant et après, commencent par `l5-1-` ; celles des
+remplacements par `remplacements-` ; les autres datent d'avant ce lot) : choix du persona, liste,
 erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,
 demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats) ; tableau de bord
 agrégé à 1280 et 390 px (conges) ; planning des salles (semaine, vue Liste à 390 px), calendrier des
@@ -331,6 +350,8 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 ## Limites
 
+- Remplacements : si aucun écran du profil du remplaçant n'affiche l'entité, il voit la tâche mais ne peut pas ouvrir la demande. L'analyste
+  réserve alors le remplacement à un rôle qui a cet écran (`delegation: { role }`).
 - Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, ni de regroupement (lot L5-3 et chantier 21). L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement. Une liste bornée (`maxItems`) dit « 10 lignes au plus. »
@@ -348,7 +369,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 Les pages et les composants lourds sont chargés à la demande (`import()`), avec un squelette pendant le
 chargement : la page d'écran et son registre de composants (`App.tsx`, `rendu/index.ts` enregistré par
-`PageEcran`), « Mes tâches », « Paramètres », la barre du mode essai (seulement pour une application à l'essai), la
+`PageEcran`), « Mes tâches », « Paramètres », « Remplacements », la barre du mode essai (seulement pour une application à l'essai), la
 bibliothèque OIDC (seulement au premier appel du fournisseur d'identité), les agrégats et graphiques, le
 calendrier, l'assistant. React, le routeur et TanStack Query forment un morceau à part (`react`), stable
 d'une version du client à l'autre. Ant Design n'est pas regroupé : un groupe le chargerait en entier dès la

@@ -97,7 +97,7 @@ function JournalDeLEnregistrement({ entite, id, version }: { entite: Reference; 
           return (
             <li key={`${page}-${i}`} className="df-historique-entree" data-kind={entree.kind} data-outcome={entree.outcome}>
               <span className="df-historique-phrase">{phraseDeLEntree(entree, items)}</span>
-              <span className="df-discret"> — {entree.by.label}, le {formaterInstant(entree.at, region.fuseau)}</span>
+              <span className="df-discret"> — {entree.by.label}{entree.onBehalfOf ? `, en remplacement de ${entree.onBehalfOf.label}` : ''}, le {formaterInstant(entree.at, region.fuseau)}</span>
               {valeurs.length ? <ul className="df-historique-valeurs">{valeurs.map((v) => <li key={v}>{v}</li>)}</ul> : null}
             </li>
           );
