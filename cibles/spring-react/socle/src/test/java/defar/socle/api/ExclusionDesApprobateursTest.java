@@ -195,6 +195,8 @@ class ExclusionDesApprobateursTest {
     void skipPasseToujoursLEtapeDontLAuteurEstLeSeulApprobateur() {
         demarrer(c -> c.put("steps", List.of(etape(GESTIONNAIRE))));
         assertEquals("VALIDEE", lire(demander("fatou", "A005"), "awa", "statut"));
+        // Auteur et bénéficiaire à la fois : l'option l'emporte, l'étape attend.
+        assertEquals("SOUMISE", lire(demander("fatou", "A003"), "awa", "statut"));
     }
 
     @Test

@@ -51,8 +51,9 @@ const definition = (moteur, a) => {
  * approbateurs que par des rôles de module (approver: { role } et, après escalade, escalateTo: { role }),
  * l'utilisateur doit encore porter l'un d'eux dans la session de la requête : un rôle réservé à une structure
  * (for) qu'il a perdu en changeant de rattachement ne lui laisse plus décider. Une désignation par personne
- * ({ user }) ou par règle ({ rule }) reste acquise, sauf à la personne que le circuit écarte (excludeApprovers) (docs/execution.md, « Approbateur désigné par rôle » ;
- * même règle que MoteurDeWorkflow.attend(session, a, i) de spring-react).
+ * ({ user }) ou par règle ({ rule }) reste acquise, sauf à la personne que le circuit écarte
+ * (excludeApprovers ; docs/execution.md, « Approbateur désigné par rôle » et « Personne écartée » ; même
+ * règle que MoteurDeWorkflow.attend(session, a, i) de spring-react).
  */
 function attend(moteur, session, a, i) {
   const etape = a.steps[i];
@@ -336,14 +337,14 @@ const exclus = (moteur, circuit, vue) => new Set((circuit.excludeApprovers ?? []
 
 /**
  * Approbateurs désignés (approver ou escalateTo), moins l'auteur de la demande (sauf allowSelfApproval) et les personnes
- * écartées par le circuit : { logins, videParExclusion } ; videParExclusion : il n'en reste aucun, mais il y en aurait
- * sans excludeApprovers.
+ * écartées par le circuit : { logins, videParExclusion } ; videParExclusion : il n'en reste aucun, et l'une des
+ * personnes désignées est écartée par excludeApprovers (fût-elle aussi l'auteur : l'option l'emporte).
  */
 function designer(moteur, circuit, approbateur, a, vue) {
-  const admis = resoudreApprobateurs(moteur, approbateur, vue).filter((login) => !ecarte(circuit, a, login));
+  const designes = resoudreApprobateurs(moteur, approbateur, vue);
   const ecartes = exclus(moteur, circuit, vue);
-  const logins = admis.filter((login) => !ecartes.has(login));
-  return { logins, videParExclusion: !logins.length && admis.length > 0 };
+  const logins = designes.filter((login) => !ecarte(circuit, a, login) && !ecartes.has(login));
+  return { logins, videParExclusion: !logins.length && designes.some((login) => ecartes.has(login)) };
 }
 const approbateursDe = (moteur, circuit, etape, a, vue) => designer(moteur, circuit, etape.approver, a, vue).logins;
 

@@ -472,7 +472,8 @@ final class MoteurDeWorkflow {
      * Approbateurs désignés.
      *
      * @param logins          ceux qui restent, l'auteur et les personnes écartées retirés
-     * @param videParExclusion il n'en reste aucun, mais il y en aurait sans {@code excludeApprovers}
+     * @param videParExclusion il n'en reste aucun, et une personne désignée est écartée par {@code excludeApprovers} (fût-elle
+     *                         aussi l'auteur : l'option l'emporte)
      */
     private record Designation(List<String> logins, boolean videParExclusion) {
     }
@@ -498,11 +499,11 @@ final class MoteurDeWorkflow {
      * d'une reprise (sauf auto-approbation permise) et les personnes écartées par le circuit.
      */
     private Designation designer(Circuit circuit, Map<String, Object> approbateur, String ouvertePar, String auteurDeclare, Vue vue) {
-        List<String> admis = resoudreApprobateurs(approbateur, vue).stream()
-                .filter(login -> circuit.autoApprobation() || !login.equals(ouvertePar) && !login.equals(auteurDeclare)).toList();
+        List<String> designes = resoudreApprobateurs(approbateur, vue);
         Set<String> exclus = exclus(circuit, vue);
-        List<String> logins = admis.stream().filter(login -> !exclus.contains(login)).toList();
-        return new Designation(logins, logins.isEmpty() && !admis.isEmpty());
+        List<String> logins = designes.stream().filter(login -> !exclus.contains(login)
+                && (circuit.autoApprobation() || !login.equals(ouvertePar) && !login.equals(auteurDeclare))).toList();
+        return new Designation(logins, logins.isEmpty() && designes.stream().anyMatch(exclus::contains));
     }
 
     private Designation designer(Circuit circuit, Map<String, Object> approbateur, Approbation a, Vue vue) {

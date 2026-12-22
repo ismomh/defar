@@ -126,6 +126,13 @@ describe('exécution', () => {
     assert.equal(auteur.lire(auteur.demander('mariama', 'fatou')).statut, 'VALIDEE');
   });
 
+  test('auteur, bénéficiaire et seul approbateur à la fois : skip ne passe pas l\'étape, l\'option l\'emporte', () => {
+    const s = preparer(uneEtape({ role: 'gestionnaire' }));
+    const id = s.demander('fatou', 'fatou');
+    assert.deepEqual(s.etapes(id), [['pending', []]]);
+    assert.equal(s.lire(id).statut, 'SOUMISE');
+  });
+
   test('demande faite pour quelqu\'un d\'autre : le gestionnaire approuve comme avant', () => {
     const s = preparer();
     const id = s.demander('moussa');
