@@ -3879,6 +3879,31 @@
               "fournisseur"
             ],
             "screen": "achats:demande-detail",
+            "open": "split",
+            "views": [
+              {
+                "name": "tout-le-suivi",
+                "label": "Tout le suivi"
+              },
+              {
+                "name": "a-commander",
+                "label": "À commander",
+                "filter": "achats:aCommander",
+                "sort": [
+                  "dateBesoin"
+                ]
+              },
+              {
+                "name": "en-livraison",
+                "label": "En livraison",
+                "filter": "achats:commandesEnCours"
+              },
+              {
+                "name": "en-retard",
+                "label": "En retard",
+                "filter": "achats:enRetard"
+              }
+            ],
             "paged": true,
             "empty": "Aucune commande à traiter"
           }

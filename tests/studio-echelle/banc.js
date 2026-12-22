@@ -177,6 +177,27 @@ export async function mesurerScenarios(studio) {
   return { ms: r.ms };
 }
 
+/**
+ * Écrans et scénarios sans l'assistant (docs/conception-ecrans-scenarios.md, section 11) : un scénario joué seul avec
+ * son compte rendu détaillé, et l'écran préparé après un choix de « Créer un écran » (médianes de 3).
+ */
+export async function mesurerSansAssistant(studio) {
+  const { module, fonctionnalite, id } = (await appeler(studio, 'GET', '/api/scenarios')).corps.scenarios.find((s) => !s.holdout);
+  const attendre = async (nom, methode, chemin, corps) => {
+    const ms = [];
+    for (let i = 0; i < 3; i += 1) {
+      const r = await appeler(studio, methode, chemin, typeof corps === 'function' ? corps(i) : corps);
+      if (r.status !== 200) throw new Error(`${nom} : ${r.status} ${JSON.stringify(r.corps).slice(0, 200)}`);
+      ms.push(r.ms);
+    }
+    return mediane(ms);
+  };
+  return {
+    scenario: await attendre('scénario', 'POST', '/api/scenarios/jouer', { scenario: `${module}:${id}` }),
+    preparer: await attendre('préparer', 'POST', '/api/ecrans/preparer', (i) => ({ module, fonctionnalite, forme: ['list', 'form', 'dashboard'][i] })),
+  };
+}
+
 /** Propositions du banc, par projet : le renommage d'une entité très citée, et deux lignes sur un formulaire. */
 export const PROPOSITIONS = {
   'guichet-epreuve': {

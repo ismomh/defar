@@ -22,6 +22,7 @@ import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
 import { contexteDesSources, phraseAvecArticle } from './phrases-documents.js';
+import { attenteChangee } from './etapes-scenario.js';
 import {
   lexiqueDesSources, phraseDeLaReprise, phraseDeLaSource, phraseDeColonne, phraseDeValeurFixe, phraseDesEtats, phraseDeLIdentite,
   phraseDeLExistant, phraseDesCircuits, phrasesDesExemptions,
@@ -86,7 +87,7 @@ const PROPRIETES_ECRAN = { ...COMMUNES, template: ['gabarit', 'm'], entity: ['en
 const PROPRIETES_COMPOSANT = {
   ...COMMUNES, subtitle: ['sous-titre', 'm'], content: ['texte', 'm'], hint: ['indication', 'f'], placeholder: ['texte indicatif', 'm'],
   bind: ['donnée affichée', 'f'], transition: ['transition', 'f'], operation: ['opération', 'f'], screen: ['écran ouvert', 'm'],
-  roles: ['rôles autorisés', 'mp'], when: ['condition d\'affichage', 'f'], filter: ['filtre', 'm'], sort: ['tri', 'm'], search: ['recherche', 'f'],
+  views: ['vues', 'fp'], open: ['ouverture des lignes', 'f'], roles: ['rôles autorisés', 'mp'], when: ['condition d\'affichage', 'f'], filter: ['filtre', 'm'], sort: ['tri', 'm'], search: ['recherche', 'f'],
   filters: ['filtres', 'mp'], entity: ['entité', 'f'], relation: ['relation', 'f'], required: ['obligatoire', 'm'], readOnly: ['lecture seule', 'f'],
   primary: ['style principal', 'm'], danger: ['style danger', 'm'], empty: ['message si vide', 'm'], selectable: ['sélection des lignes', 'f'],
   cols: ['nombre de colonnes', 'm'], icon: ['icône', 'f'], variant: ['variante', 'f'], rows: ['nombre de lignes', 'm'], value: ['valeur', 'f'],
@@ -966,9 +967,21 @@ const COMPARATEURS = {
         const phrases = phrasesProprietes(PROPRIETES_DIVERSES, a, b, { ignorer: ['steps'] });
         if (!egal(a.steps, b.steps)) {
           const ops = aligner(a.steps, b.steps).filter((o) => o.op !== 'egal');
-          const n = (op) => ops.filter((o) => o.op === op).length;
-          phrases.push(...[n('ajout') && `${pluriel(n('ajout'), 'étape ajoutée', 'étapes ajoutées')}`, n('suppression') && `${pluriel(n('suppression'), 'étape retirée', 'étapes retirées')}`,
-            n('paire') && `${pluriel(n('paire'), 'étape modifiée', 'étapes modifiées')}`].filter(Boolean));
+          // Une étape retirée d'un rang et retrouvée telle quelle à un autre est déplacée.
+          const ajouts = ops.filter((o) => o.op === 'ajout');
+          const retraits = ops.filter((o) => o.op === 'suppression');
+          const deplacees = retraits.filter((o) => {
+            const k = ajouts.findIndex((x) => egal(a.steps[o.i], b.steps[x.j]));
+            if (k >= 0) ajouts.splice(k, 1);
+            return k >= 0;
+          }).length;
+          const paires = ops.filter((o) => o.op === 'paire');
+          const attentes = paires.filter((o) => attenteChangee(a.steps[o.i], b.steps[o.j])).map((o) => o.j + 1);
+          phrases.push(...[ajouts.length && pluriel(ajouts.length, 'étape ajoutée', 'étapes ajoutées'),
+            retraits.length - deplacees && pluriel(retraits.length - deplacees, 'étape retirée', 'étapes retirées'),
+            deplacees && pluriel(deplacees, 'étape déplacée', 'étapes déplacées'),
+            paires.length && pluriel(paires.length, 'étape modifiée', 'étapes modifiées'),
+            attentes.length && `ce qu'on attend change ${attentes.length > 1 ? 'aux étapes' : 'à l\'étape'} ${attentes.join(', ')}`].filter(Boolean));
         }
         sortie({ nature: 'modification', bloc, fichier, chemin: pointeur('scenarios', i), resume: `Modification du scénario ${guillemets(b.label ?? id)}${deuxPoints(phrases)}.`, technique: technique(a, b, 'scenarios', i) });
       },

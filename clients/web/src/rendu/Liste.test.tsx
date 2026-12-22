@@ -107,6 +107,44 @@ describe('liste et fiche à côté', () => {
   });
 });
 
+describe('vues de la liste', () => {
+  const vue = (nom: RegExp) => screen.findByRole('button', { name: nom });
+  const ouverte = () => within(screen.getByRole('group', { name: 'Vues de la liste' })).getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+
+  it("ajoute la règle et le tri de la vue, l'écrit dans l'adresse et garde les filtres posés", async () => {
+    const { lieu, derniereListe } = ouvrir('/e/atelier/commande-vues?page=2&tri=-budget&f.statut=est:SOUMISE');
+    await waitFor(() => expect(ouverte()).toEqual(['Toutes24']));
+    expect(JSON.parse(derniereListe().get('filter')!)).toEqual({ '==': [{ var: 'statut' }, 'SOUMISE'] });
+    fireEvent.click(await vue(/^À valider/));
+    await waitFor(() => expect(lieu()).toBe('/e/atelier/commande-vues?vue=a-valider&f.statut=est:SOUMISE'));
+    await waitFor(() => expect(derniereListe().get('sort')).toBe('livraison'));
+    expect(JSON.parse(derniereListe().get('filter')!)).toEqual({ and: [{ rule: 'atelier:aValider' }, { '==': [{ var: 'statut' }, 'SOUMISE'] }] });
+    expect(derniereListe().get('screen')).toBe('atelier:commande-vues');
+    fireEvent.click(await vue(/^Toutes/));
+    await waitFor(() => expect(lieu()).toBe('/e/atelier/commande-vues?f.statut=est:SOUMISE'));
+  });
+
+  it("ouvre la vue de l'adresse, et la première si elle est inconnue", async () => {
+    ouvrir('/e/atelier/commande-vues?vue=closes');
+    await waitFor(() => expect(ouverte()).toEqual(['Closes4']));
+    document.body.innerHTML = '';
+    const { derniereListe } = ouvrir('/e/atelier/commande-vues?vue=perdue');
+    await waitFor(() => expect(ouverte()).toEqual(['Toutes24']));
+    expect(derniereListe().get('filter')).toBeNull();
+  });
+
+  it("ouvre la fiche où l'écran le propose, jusqu'à ce que la personne choisisse", async () => {
+    ouvrir('/e/atelier/commande-vues');
+    fireEvent.click(await ligne(String(premiere._display)));
+    const fiche = await screen.findByRole('complementary', { name: /^Fiche/ });
+    expect(fiche.className).toContain('df-panneau-partage');
+    expect(affichage.lire().ecrans).toEqual({});
+    fireEvent.click(within(fiche).getByRole('button', { name: 'Au centre' }));
+    expect(await screen.findByRole('dialog', { name: /^Fiche/ })).toBeTruthy();
+    expect(affichage.lire().ecrans['atelier:commande-vues']?.conteneur).toBe('centre');
+  });
+});
+
 describe('conteneurs de la fiche', () => {
   const objet = (dans: HTMLElement = document.body) => within(dans).getByRole('textbox', { name: /Objet/ }) as HTMLInputElement;
   const nom = `Fiche ${String(premiere._display)}`;
@@ -207,7 +245,7 @@ describe('colonnes réglées', () => {
 
   it('relit des colonnes gardées et écarte ce qui est mal formé', () => {
     const lu = relireAffichage('{"ecrans":{"a:b":{"colonnes":{"ordre":["x",3,"x"],"masquees":"y","largeurs":{"x":120,"y":4}}}}}');
-    expect(lu.ecrans['a:b']).toEqual({ conteneur: 'cote', colonnes: { ordre: ['x'], masquees: [], largeurs: { x: 120 } } });
+    expect(lu.ecrans['a:b']).toEqual({ colonnes: { ordre: ['x'], masquees: [], largeurs: { x: 120 } } });
   });
 });
 

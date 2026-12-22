@@ -18,6 +18,7 @@ import { analyserColonne, libelleColonne, listeDe } from '../agregats.js';
 import { libelleParDefaut } from '../resolution.js';
 import { cellule, echapper, elementDeListe, etiqueter, serialiser } from '../maquettes/html.js';
 import { AJOUTS_PLATEFORME, decomposer } from '../maquettes/ecran.js';
+import { avecReperes, reperer } from '../maquettes/reperes.js';
 import { ajouterConditions, lecteurEtiquettes } from './etiquettes.js';
 
 const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
@@ -149,11 +150,13 @@ function traduireContenu(contenu, ctx, { rangees = false } = {}) {
   });
 }
 
-/** Un nœud du modèle → nœud wf (avec sa pastille s'il est marqué), ou null. */
+/** Un nœud du modèle → nœud wf (avec son repère, et sa pastille s'il est marqué), ou null. */
 function traduireNoeud(n, ctx) {
   const d = decomposer(n);
-  if (!d) return null;
-  const [nom, corps] = d;
+  return d ? reperer(d[1], traduireComposant(n, d, ctx)) : null;
+}
+
+function traduireComposant(n, [nom, corps], ctx) {
   const entite = entiteLocale(corps, ctx);
   const sous = { ...ctx, entite };
   let rendu;
@@ -256,12 +259,13 @@ function lecteur(espace) {
  * HTML wf d'une version d'un écran, avec ses pastilles et ses étiquettes. marques : Map nœud → { n, nature, titre }.
  * Rend aussi les conditions de l'écran (rôles et règles de `when`, chacune une fois) pour la légende liée.
  */
-function rendreEcran(espace, fichier, doc, marques) {
+function rendreEcran(espace, fichier, doc, marques, reperes = false) {
   const [, module, , id] = RE_ECRAN.exec(fichier);
   const lire = lecteur(espace);
   const conditions = [];
   const ctx = { L: libelles(lire), lire, module, entite: typeof doc.entity === 'string' ? doc.entity : null, marques, ongletOuvert: null, etiquettes: lecteurEtiquettes(lire), conditions };
-  const contenu = traduireContenu(Array.isArray(doc.content) ? doc.content : listeDe(doc.content), ctx) ?? [];
+  const source = Array.isArray(doc.content) ? doc.content : listeDe(doc.content);
+  const contenu = traduireContenu(reperes ? avecReperes(source) : source, ctx) ?? [];
   const problemes = [];
   const html = serialiser({ device: { type: 'desktop', url: `${module}/${id}`, content: contenu } }, { registre: REGISTRE, signaler: (p) => problemes.push(p) });
   return { html, problemes, conditions };
@@ -275,7 +279,7 @@ const proprietesEcran = (changements, fichier) => changements.filter((c) => c.fi
  * concernés numérotés comme leurs pastilles, et les changements de l'écran lui-même. Avec `tout` (vues de
  * l'état seul), tous les écrans, sans marque ; chacun dit aussi son entité et son modèle d'écran.
  */
-export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null } = {}) {
+export function rendusEcrans(avant, apres, changements = [], { tout = false, filtre = null, reperes = false } = {}) {
   const fichiers = [...new Set([...avant.fichiers.keys(), ...apres.fichiers.keys()])].filter((f) => RE_ECRAN.test(f) && (!filtre || filtre(f))).sort();
   const resultats = [];
   for (const fichier of fichiers) {
@@ -297,8 +301,8 @@ export function rendusEcrans(avant, apres, changements = [], { tout = false, fil
         if (m.apres && !marquesApres.has(m.apres)) marquesApres.set(m.apres, { n, nature: m.nature, titre });
       }
     }
-    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant) : null;
-    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres) : null;
+    const ra = estObjet(a) && !identiques ? rendreEcran(avant, fichier, a, marquesAvant, reperes) : null;
+    const rb = estObjet(b) ? rendreEcran(apres, fichier, b, marquesApres, reperes) : null;
     const L = libelles(lecteurEspace(b ? apres : avant));
     resultats.push({
       fichier,

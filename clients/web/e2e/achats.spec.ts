@@ -126,8 +126,8 @@ test('maître-détail : liste et fiche côte à côte, circuit avec la fiche, la
 
 test('vue partagée : lignes serrées, et le dossier suivant s\'ouvre quand une action fait sortir la ligne', async ({ page }) => {
   await connecter(page, 'fatou', '/e/achats/commande-list');
-  await page.getByRole('button', { name: /^Actions sur Fauteuils/ }).click();
-  await page.getByRole('menuitem', { name: 'Ouvrir en vue partagée' }).click();
+  // L'écran propose la vue partagée (open) : un simple clic suffit.
+  await page.getByRole('link', { name: /^Fauteuils/ }).click();
   const serrees = page.locator('.df-serrees > li');
   await expect(serrees).toHaveCount(2);
   const fiche = page.getByRole('complementary', { name: /^Fiche/ });
@@ -149,10 +149,26 @@ test('vue partagée : lignes serrées, et le dossier suivant s\'ouvre quand une 
   await expect(page.locator('.df-tableau table').first()).toBeVisible();
 });
 
+test('vues des commandes : onglets comptés, adresse partageable, page lisible par tous', async ({ page }) => {
+  await connecter(page, 'fatou', '/e/achats/commande-list');
+  const vues = page.getByRole('group', { name: 'Vues de la liste' });
+  await expect(vues.getByRole('button')).toHaveText(['Tout le suivi2', 'À commander1', 'En livraison1', 'En retard0']);
+  await vues.getByRole('button', { name: /^À commander/ }).click();
+  await expect(page).toHaveURL(/\?vue=a-commander$/);
+  await expect(page.locator('.df-tableau').first().getByRole('link', { name: /^Renouvellement/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Fauteuils/ })).toHaveCount(0);
+  await verifierAccessibilite(page);
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
+  await vues.getByRole('button', { name: /^En retard/ }).click();
+  await expect(page.getByText('Aucun élément dans « En retard »')).toBeVisible();
+  await page.reload();
+  await expect(vues.getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('vue partagée : le dernier dossier traité ferme la fiche', async ({ page }) => {
   await connecter(page, 'fatou', '/e/achats/commande-list?f.statut=est:COMMANDEE');
-  await page.getByRole('button', { name: /^Actions sur Fauteuils/ }).click();
-  await page.getByRole('menuitem', { name: 'Ouvrir en vue partagée' }).click();
+  // L'écran propose la vue partagée (open) : un simple clic suffit.
+  await page.getByRole('link', { name: /^Fauteuils/ }).click();
   await expect(page.locator('.df-serrees > li')).toHaveCount(1);
   const fiche = page.getByRole('complementary', { name: /^Fiche/ });
   await fiche.getByRole('button', { name: 'Solder' }).click();

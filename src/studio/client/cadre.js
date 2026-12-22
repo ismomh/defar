@@ -11,7 +11,7 @@ import { ficheDe, libelleDansIndex } from './modele.js';
 
 export const PAGES = {
   accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', besoin: 'Besoin',
-  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles',
+  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
 };
 export { VUES_MODELE };
 
@@ -34,6 +34,7 @@ function filAriane(r) {
     const libelle = e.sorte === 'module' ? `Module ${libelleDansIndex(e)}` : e.sorte === 'membre' ? `${libelleDansIndex(e)} › ${libelleMembre(e)}` : e.sorte === 'droits' ? `Module ${libelleDansIndex(e)}` : libelleDansIndex(e);
     return [`${app}@#/`, `${PAGES[r.vue]}@#/modele/${r.vue}`, elementFil(libelle)].join('|');
   }
+  if (r.creation) return [`${app}@#/`, `${PAGES[r.vue]}@#/modele/${r.vue}`, r.vue === 'scenarios' ? 'Écrire un scénario' : 'Créer un écran'].join('|');
   return `${app}@#/|${PAGES[r.vue]}`;
 }
 

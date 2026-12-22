@@ -264,7 +264,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
 ### DA-29 — Vues d'une liste et mode d'ouverture d'une fiche
-- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)), sans code. Ismaël peut y revenir.
+- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)). **Réalisée le même jour dans le modèle et les applications**, reste la saisie dans le studio. Ismaël peut y revenir.
 - **Contexte :** suite de DT-4 (DA-18), qui renvoyait `views` et `open` au lot L5-2 et à une fiche EXT-02. L'analyste écrit aujourd'hui un écran par usage d'une même liste, et ne peut pas proposer où s'ouvre une fiche.
 - **Options :** (a) deux attributs facultatifs sur `table` et `list` ; (b) un écran par usage, comme aujourd'hui ; (c) attendre les vues enregistrées par l'utilisateur (L5-3).
 - **Recommandation et raison :** (a). (b) répète colonnes, droits et boutons, et perd la recherche en changeant d'écran ; (c) répond à un autre besoin, celui d'une personne et non du métier.
@@ -339,6 +339,25 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
+### DA-26 — Le studio se suffit sans l'assistant, sauf pour créer un écran ou un scénario
+- **Statut :** **par délégation le 22 déc. 2026** ; première moitié réalisée le même jour, seconde moitié par DA-28. Ismaël peut revenir dessus.
+- **Contexte :** l'édition directe (chantier 13) laissait à l'assistant les modules, les capacités, le menu, le jeu d'essai, les écrans nouveaux et les scénarios ; sur un module sans rôle, le premier ne pouvait pas se créer. Sans IA, un projet vide ne menait à rien.
+- **Options :** (a) des formulaires pour tout, d'un coup ; (b) d'abord ce qui n'est qu'une saisie, puis les écrans et les scénarios après une maquette ; (c) laisser l'assistant obligatoire.
+- **Recommandation et raison :** (b). Créer un écran ou un scénario est un geste de conception, pas une fiche à remplir : la règle « maquette validée avant le code » s'y applique. (c) rend un projet dépendant d'une IA que les règles d'usage (`docs/usage-ia.md`) n'admettent pas toujours.
+- **Choix associés :** deux pages (« Application », « Jeu d'essai ») plutôt que des gestes dispersés ; toute saisie reste une opération typée, gardée par l'empreinte de sa fiche et rangée au brouillon ; ce que livre le catalogue se lit seulement ; pas de dépôt de fichier d'essai dans ces formulaires.
+- **Conséquences :** sept opérations typées de plus (`docs/edition.md`), trois sortes de fiches ; ni le modèle ni le contrat ne changent.
+- **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
+
+### DA-28 — Créer un écran et un scénario dans le studio, sans l'assistant
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, en deux temps : la disposition de la création d'un écran avec la maquette, puis la conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md) (sa section 12), le même jour. Réalisation en neuf étapes et deux livraisons ; les deux livraisons (écrans, puis scénarios ; étapes 1 à 9) réalisées le 22 déc. 2026.
+- **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
+- **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
+- **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.
+- **Numéro :** écrite DA-24 sur la branche de la maquette, renumérotée le même jour (DA-24 est prise par la feuille de route).
+- **Autres choix validés :** les scénarios en vue du groupe « Modèle », la page Besoin gardant le lien avec les exigences ; deux composants nouveaux du système Atelier (rendu sélectionnable, étape de scénario) ; fond `surface-control` pour la ligne choisie d'une liste ; douze corrections à la maquette (R1 à R12) ; cinq opérations typées de scénario, ouvertes aussi à l'assistant avec signalement d'une attente modifiée ; gestes rares et situation de départ en lecture seule ; chantier mené tout de suite, avant d'ouvrir le Studio Web à un analyste.
+- **Conséquences :** aucune sur le modèle, le contrat ni les cibles. Avant toute surface de scénario, le journal des saisies joint à l'assistant doit taire les scénarios tenus à l'écart.
+- **Preuves attendues :** section 10 de la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+
 ## 4 sexies. Exploitation
 
 ### DA-27 — Installer, sauvegarder, superviser et livrer une application
@@ -366,6 +385,18 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Limite connue :** la liste d'une personne qui a signé près de 150 000 demandes prend environ 0,6 s (p95), pour un seuil de 0,5 s.
 - **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
 - **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
+
+## 4 septies. Processus
+
+### DA-32 — Remplacer un approbateur absent
+- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.
+- **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
+- **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
+- **Recommandation et raison :** (c). (a) donne bien plus que ce qui attend une décision ; (b) oblige à corriger les circuits ouverts au début, à la fin et à chaque arrêt.
+- **Autres choix :** le remplaçant s'ajoute, il n'y a pas de chaîne ; une personne qui décide en remplacement ne décide qu'une étape par tour ; `by` reste la personne qui a décidé, `onBehalfOf` dit pour qui ; dates obligatoires, aucun motif enregistré ; un intérim long se fait en changeant le titulaire, pas par un remplacement.
+- **Conséquences :** `business-lifecycle` 2.7.0, capacité `delegation/1`, une table du système, quatre routes, ajouts additifs au contrat ; aucun modèle existant ne change. `dotnet-react`, en pause, refusera ces modèles.
+- **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
+- **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
 
 ## 5. Modèle de fiche pour une décision future
 
