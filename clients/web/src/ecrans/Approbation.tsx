@@ -38,9 +38,13 @@ export function detailDEtape(etape: EtapeDApprobation, fuseau: string): string {
 export function PanneauDApprobation({ approbation }: { approbation: Approbation }) {
   const { region } = useSocle();
   const courante = approbation.steps.findIndex((e) => e.status === 'pending');
+  const attendue = approbation.canDecide ? approbation.steps[courante] : undefined;
   return (
     <Card className="df-approbation" size="small" title={<>Circuit d'approbation <span className="df-carte-sous-titre">{approbation.label}</span></>} extra={approbation.canDecide ? <Tag color="gold">Votre décision est attendue</Tag> : null}>
       <p className="df-discret df-approbation-depuis">« {approbation.transitionLabel} » demandé le {formaterInstant(approbation.since, region.fuseau)}</p>
+      {attendue ? (
+        <p className="df-approbation-etape">Étape qui vous attend : <strong>{attendue.label}</strong>{attendue.dueAt ? `, à décider avant le ${formaterInstant(attendue.dueAt, region.fuseau)}` : ''}</p>
+      ) : null}
       {approbation.declaredAuthor ? (
         <p className="df-approbation-auteur">
           Ouvert par la reprise de données. Auteur d'origine déclaré par le fichier : {approbation.declaredAuthor.label}, qui ne peut pas approuver cette demande.

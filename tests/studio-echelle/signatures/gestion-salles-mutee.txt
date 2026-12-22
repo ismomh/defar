@@ -1,4 +1,4 @@
-== anomalies 6b5fe909605d28b7 (173 éléments)
+== anomalies d0e6c9e395127854 (177 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -48,6 +48,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -172,7 +176,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi 512f9b1d1a542472 (347 éléments)
+== ecran-choisi d8f9a9bf6bccaaf3 (351 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -224,6 +228,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -520,7 +528,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente 147ea8029fd837fc (143 éléments)
+== propositions-en-attente d07b381d1601bdd7 (147 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -570,6 +578,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -664,7 +676,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 86fff1eaf4fe6025 (179 éléments)
+== revue 97855e35e1f00630 (183 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -719,6 +731,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge is-alert"] « 2 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]

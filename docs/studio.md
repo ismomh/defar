@@ -678,6 +678,30 @@ La page « Versions » (`#/versions`) prépare la mise à jour en cinq étapes ;
 - **Code** : `src/studio/client/etape-scenario.js` (calcul pur : une étape lue en champs, et l'inverse), `client/surfaces-scenarios.js` (formulaires), `src/studio/vocabulaire-scenario.js` (personas, objets, champs, transitions et enregistrements d'un module, `GET /api/scenarios/vocabulaire?module=`).
 - **Tests** : `tests/etape-scenario.test.js` (chaque étape des projets d'exemple se relit et se réécrit à l'identique), `tests/studio-scenarios.test.js`, et le parcours complet de `tests/studio-application.test.js` : d'un projet vide à un écran et un scénario vert, sans assistant ni JSON. Ce parcours a corrigé trois défauts du premier rôle applicatif : sa création était refusée dans un projet sans rôle, la page « Application » se croyait à jour après lui, et le rôle de module qu'il réunit n'était pas exporté (il l'est désormais dans la même saisie).
 
+### Bon de livraison (maquette UX-A)
+
+L'analyste fabrique, lit et signe le bon sans quitter le studio (`src/studio/bon.js`, `client/vue-bon.js`, adresse `#/bon`, entrée « Bon de livraison » du groupe « Projet »). Maquette validée le 22 décembre 2026 : `docs/design/maquettes/UX-A-B-C-L5/`.
+
+- **Fabriquer** : l'état montré par le studio (le brouillon s'il est ouvert) est copié sous `.defar/bon/`, puis vérifié par la chaîne de fabrication, sur l'exécution de référence, dans un processus à part (`bon-travailleur.js`) : on continue à travailler pendant ce temps, l'avancement arrive par le flux. Une seule fabrication à la fois. La fabrication pour une cible de production reste la commande `npm run fabriquer`.
+- **Lire** : verdict et frise des six vérifications, ce qui a échoué, réserves, ce que chaque vérification prouve, qui voit quelles structures, règles à développer, ce que le bon ne couvre pas. Chaque réserve a une phrase simple, sa conséquence et un lien vers l'endroit à regarder (`reserves.js`) ; le texte exact de la chaîne reste sous « Détail technique ». Une réserve que le studio ne sait pas dire garde ce texte, dans le groupe « Autres réserves ». **Toute phrase de réserve ajoutée à la chaîne demande donc son cas dans `reserves.js`.**
+- **Marquer « Lue »** : chaque réserve, une par une. Lue veut dire comprise, pas résolue.
+- **Signer** : l'analyste, puis le responsable applicatif, chacun par son nom. Le studio refuse tant qu'une réserve n'est pas lue, si le bon n'est pas conforme, s'il est périmé ou fait sur un brouillon ; le responsable ne signe pas un bon de l'aperçu, qui ne va pas en production. La signature garde le nom, la date et l'empreinte du modèle ; ce n'est pas une signature électronique, et le nom est déclaré, pas vérifié. Dans le Studio Web, c'est toujours le nom de la personne connectée, quel que soit le nom saisi.
+- **Périmer** : dès que le modèle change, le bon dit ce qui a changé et ne se signe plus. Un bon signé que remplace une nouvelle fabrication est gardé dans `.defar/bons/<id>.json`.
+- **Exporter** : une page HTML autonome, sans les scénarios tenus à l'écart ; « Bon détaillé » donne le Markdown de la chaîne, qui les cite et reste donc à l'analyste.
+
+La vue d'ensemble montre le dernier bon, ses réserves à lire dans « À traiter » et ses réserves ouvertes. API : `GET /api/bon`, `POST /api/bon/fabriquer`, `/api/bon/reserves` et `/api/bon/signer`, `GET /api/bon/page` et `/api/bon/detail` ; résumé `bon` de `GET /api/projet`, absent sans bon. Tests : `tests/studio-bon.test.js` (job « Studio dans un navigateur »).
+
+### Expliquer un droit (maquette UX-B)
+
+Second onglet de la vue « Droits » (`src/studio/explication.js`, `client/vue-explication.js`, adresse `#/modele/droits/@expliquer?personne=…&objet=…&action=…&enregistrement=…`). Une question en quatre choix : une personne du jeu d'essai, un objet, une action (lire, créer, modifier, supprimer, ou une transition) et un enregistrement, remplacé par la structure visée pour une création. La question tient dans l'adresse. Maquette validée le 22 décembre 2026 : `docs/design/maquettes/UX-A-B-C-L5/`.
+
+- **La réponse est celle du moteur de référence**, sur l'état montré par le studio (le brouillon s'il est ouvert). Le raisonnement la suit étape par étape : ses rôles, le droit sur l'objet, la structure, la condition sur les enregistrements, l'état, le circuit, la condition de la transition. La première étape qui bloque arrête l'examen ; les suivantes sont « non examinées ». Si le raisonnement ne retrouvait pas la réponse du moteur, la page donne la réponse sans étapes plutôt qu'une explication fausse ; les tests vérifient que ce n'est le cas pour aucune question des projets d'exemple. **Tout nouveau contrôle d'accès du moteur demande donc son étape dans `explication.js`.**
+- **Autour** : la personne et ses rôles, les structures couvertes (au-delà de trente, seulement celles qui comptent), ceux qui peuvent faire la même chose, et ce qui changerait la réponse : ouvrir le rôle, ou le demander à l'assistant. La page explique, elle n'accorde rien.
+- **« On ne sait pas »** : une règle à développer décide, et le studio ne l'exécute pas.
+- **Depuis la matrice** : « Expliquer », sur chaque ligne rôle et objet, ouvre la page avec un porteur du rôle et l'objet déjà choisis.
+
+API : `GET /api/modele/explication`. Tests : `tests/studio-explication.test.js` (job « Studio dans un navigateur »).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

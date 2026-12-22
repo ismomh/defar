@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Parcours complet : partez de la vue d’ensemble</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+.clair{--bg:#ffffff;--surface-sidebar:#f6f6f8;--surface-detail:#fbfbfd;--surface-muted:#f7f7f9;--surface-control:#ebebef;--surface-active:#e3e3e8;--ink:#1d1d1f;--ink-secondary:#6e6e73;--ink-tertiary:#3a3a3c;--ink-faint:#aeaeb2;--hairline:#e5e5ea;--hairline-soft:#f0f0f2;--control-border:#d2d2d7;--field-border:#86868b;--accent:#0071e3;--accent-ink:#0058b0;--accent-soft:#eaf2fd;--on-accent:#ffffff;--primary:#1d1d1f;--on-primary:#ffffff;--link:#0066cc;--added:#1e7a3a;--added-soft:#f1f8f3;--changed:#9a5200;--changed-soft:#fff6e8;--changed-ink:#5c3a00;--assumption:#5b3fb0;--removed:#b3261e;--status-ok:#34a853;--shadow-window:0 18px 40px -20px rgba(0,0,0,0.25);color-scheme:light}
+.sombre{--bg:#1c1c1e;--surface-sidebar:#232326;--surface-detail:#18181a;--surface-muted:#2a2a2d;--surface-control:#323235;--surface-active:#3a3a3d;--ink:#f5f5f7;--ink-secondary:#a1a1a6;--ink-tertiary:#d1d1d6;--ink-faint:#636366;--hairline:#38383a;--hairline-soft:#2c2c2e;--control-border:#48484a;--field-border:#7c7c80;--accent:#0a6fd8;--accent-ink:#64a8ff;--accent-soft:#1b2a3d;--on-accent:#ffffff;--primary:#f5f5f7;--on-primary:#1d1d1f;--link:#64a8ff;--added:#4cc774;--added-soft:#17281c;--changed:#f0a64a;--changed-soft:#33240f;--changed-ink:#ffd59a;--assumption:#b9a2ff;--removed:#ff6b61;--status-ok:#34c759;--shadow-window:0 18px 40px -20px rgba(0,0,0,0.6);color-scheme:dark}
+body{margin:0}a{color:var(--link)}a:hover{color:var(--accent-ink)}
+.at{font:400 13px/19px -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+.at *{box-sizing:border-box}.at button,.at input,.at select,.at textarea{font:inherit;color:inherit}
+.at h1,.at h2,.at h3,.at p,.at ul,.at ol{margin:0;padding:0}.at li{list-style:none}
+.at h1{font-size:19px;line-height:25px;font-weight:600;letter-spacing:-.015em}.at h2{font-size:15px;line-height:20px;font-weight:600}.at h3{font-size:13px;line-height:19px;font-weight:600}
+.at :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.i{color:var(--ink-secondary);font-size:12px;line-height:17px}.lb{font-size:11px;line-height:14px;font-weight:600;color:var(--ink-secondary)}
+.ok{color:var(--added)}.ko{color:var(--removed)}.mo{color:var(--changed)}.hy{color:var(--assumption)}.et{font-size:11px;line-height:14px;font-weight:600;white-space:nowrap}
+.r{display:flex;align-items:center;gap:8px}.r.w{flex-wrap:wrap}.p{display:flex;flex-direction:column}.g4{gap:4px}.g8{gap:8px}.g12{gap:12px}.g16{gap:16px}.g24{gap:24px}.f1{flex:1 1 auto;min-width:0}
+.b{height:32px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;border:1px solid var(--control-border);background:var(--bg);font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;flex-shrink:0}
+.b:hover{background:var(--surface-muted)}.b.a{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.b.n{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.b.d{background:var(--removed);border-color:var(--removed);color:var(--bg)}.b.t{border-color:transparent;background:transparent}.b.s{height:28px;padding:0 9px;font-size:12px}.b.c{width:28px;height:28px;padding:0}
+.b:disabled{background:var(--surface-control);border-color:var(--surface-control);color:var(--ink-secondary);cursor:not-allowed}
+.c{display:flex;flex-direction:column;gap:4px;min-width:0}.c>span:first-child{font-size:12px;line-height:17px;font-weight:500}
+.in,.at select{width:100%;height:32px;padding:0 10px;border:1px solid var(--field-border);border-radius:7px;background:var(--bg)}.at select{padding-right:6px}.in[aria-invalid=true]{border-color:var(--removed)}
+.k{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.k input{width:16px;height:16px;margin:1px 0 0;flex-shrink:0;accent-color:var(--accent)}
+.at input::placeholder{color:var(--ink-secondary)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.bo{background:var(--surface-muted);border:1px solid var(--hairline);border-radius:12px;padding:16px}.av{background:var(--changed-soft);color:var(--changed-ink);border-radius:9px;padding:10px 12px}.es{background:var(--added-soft);border-radius:9px;padding:10px 12px}
+.sg{display:inline-flex;padding:2px;background:var(--surface-control);border-radius:8px}.sg button{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink-tertiary);font-size:12px;cursor:pointer}.sg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lk{border:0;background:none;padding:0;color:var(--link)!important;cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left}
+.at svg{flex-shrink:0}.at details summary{cursor:pointer;color:var(--ink-secondary);font-size:12px}
+.fe{border:1px solid var(--hairline);border-radius:14px;background:var(--bg);box-shadow:var(--shadow-window);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.fe .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.ci{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid transparent;background:transparent;border-radius:9px;padding:6px 8px;min-width:0;width:100%}.ci:not(:disabled){cursor:pointer}.ci:not(:disabled):hover{background:var(--surface-muted)}.ci[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.ci.gh{border:1px dashed var(--field-border)}.ci.pl{grid-column:1/-1}
+.va{border:1px solid var(--control-border);border-radius:7px;min-height:32px;padding:5px 10px;background:var(--bg);overflow-wrap:anywhere}
+.ta{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--hairline);border-radius:12px}.ta th{font-weight:500;color:var(--ink-secondary);text-align:left;padding:4px;border-bottom:1px solid var(--hairline);font-size:12px}.ta td{padding:9px 12px;border-bottom:1px solid var(--hairline-soft);vertical-align:top}.ta tbody tr:last-child td{border-bottom:0}
+.on{display:flex;gap:4px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}.on button{border:0;border-bottom:2px solid transparent;background:none;height:34px;padding:0 12px;cursor:pointer;color:var(--ink-secondary)}.on button[aria-pressed=true]{color:var(--ink);font-weight:500;border-bottom-color:var(--accent)}
+.at [aria-current=page] .i,.at [aria-current=true] .i,.at [aria-pressed=true] .i,.at .vig.ou .i{color:var(--ink-tertiary)}
+.app{min-height:1000px;display:flex;flex-direction:column}.hd{height:52px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 16px 0 20px;border-bottom:1px solid var(--hairline)}
+.cp{flex:1 1 auto;display:flex;align-items:stretch;min-height:0}.nv{width:216px;flex-shrink:0;background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:14px 10px;display:flex;flex-direction:column;gap:20px}
+.nv button{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--ink-tertiary);cursor:pointer;text-align:left}.nv button:hover{background:var(--surface-control)}.nv button[aria-current=page]{background:var(--surface-active);color:var(--ink);font-weight:500}.nv.rp{width:60px}.nv.rp .tx{display:none}
+.co{width:264px;flex-shrink:0;border-right:1px solid var(--hairline);display:flex;flex-direction:column}.co .li{display:flex;flex-direction:column;width:100%;padding:7px 12px;border:0;border-radius:9px;background:transparent;text-align:left;cursor:pointer}.co .li:hover{background:var(--surface-muted)}.co .li[aria-current=page]{background:var(--surface-control);font-weight:500}
+.dt{flex:1 1 0;min-width:0;background:var(--surface-detail)}.cr{width:500px;flex-shrink:0;border-right:1px solid var(--hairline);display:flex;flex-direction:column}.cr.la{width:auto;flex:1 1 0}.cr.la .cx{max-width:760px;width:100%;margin:0 auto}
+.fo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fo button{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--control-border);border-radius:9px;background:var(--bg);text-align:left;cursor:pointer}.fo button:hover{background:var(--surface-muted)}.fo button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}.fo button:disabled{cursor:not-allowed;background:var(--surface-muted);border-style:dashed}.fo svg{color:var(--ink-secondary)}.fo button[aria-pressed=true] svg{color:var(--accent-ink)}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) 52px 62px;gap:8px;align-items:center;min-height:36px;padding:0 10px;border-bottom:1px solid var(--hairline-soft)}.lc:last-child{border-bottom:0}.lc.fm{grid-template-columns:minmax(0,1fr) 170px}.lc input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.cd{border:1px solid var(--hairline);border-radius:12px;overflow:hidden;background:var(--bg)}.barre{position:sticky;bottom:0;border-top:1px solid var(--hairline);background:var(--bg);padding:12px 24px}
+.og{display:grid;grid-template-columns:minmax(0,1fr) 312px;min-height:100%}.og>aside{border-left:1px solid var(--hairline);background:var(--bg);padding:20px 16px}
+.ar button.no{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;text-align:left;cursor:pointer}.ar button.no:hover{background:var(--surface-muted)}.ar button.no[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink);font-weight:500}.ar .no svg{color:var(--ink-secondary)}
+.me{position:absolute;right:0;top:36px;z-index:5;min-width:236px;padding:4px;background:var(--bg);border:1px solid var(--hairline);border-radius:9px;box-shadow:var(--shadow-window)}.me button{display:flex;flex-direction:column;width:100%;min-height:32px;justify-content:center;padding:5px 10px;border:0;border-radius:7px;background:transparent;text-align:left;cursor:pointer}.me button:hover{background:var(--surface-muted)}.me button:disabled{color:var(--ink-secondary);cursor:not-allowed}
+.sc{max-width:860px;padding:22px 32px 48px}.st{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border-bottom:1px solid var(--hairline-soft)}.st:last-child{border-bottom:0}.nu{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface-control);font-size:12px;font-weight:600}.nu.ok{background:var(--added-soft)}.nu.ko{background:var(--removed);color:var(--bg)}.nu.en{background:var(--accent);color:var(--on-accent)}
+.at2{display:flex;gap:8px;align-items:baseline}.ti{width:100%;border:1px solid var(--field-border);border-radius:7px;background:var(--bg);padding:7px 10px;font-size:15px!important;font-weight:600!important}
+.cote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.vd{border:1px dashed var(--field-border);border-radius:12px;padding:28px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.br{display:grid;grid-template-columns:150px minmax(0,1fr) 28px;gap:10px;align-items:center}.br i{height:14px;border-radius:3px;background:var(--accent);display:block}.pg{position:relative;height:32px;border-bottom:1px solid var(--hairline-soft)}.pg span{position:absolute;top:4px;height:24px;border-radius:5px;background:var(--accent-soft);color:var(--accent-ink);font-size:11px;line-height:24px;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rt{display:none}@media(max-width:1180px){.nv{width:60px}.nv .tx{display:none}.co{display:none}.rt{display:inline-flex}.cr{width:440px}.og{grid-template-columns:minmax(0,1fr) 290px}.hd .rech{display:none}.sc{padding-inline:24px}}
+@media(max-width:760px){.cp,.og{flex-direction:column;display:flex}.nv{display:none}.co,.cr,.cr.la{display:flex;width:100%;border-right:0}.hd .ett{display:none}.g2,.cote{grid-template-columns:minmax(0,1fr)}}
+.coupe{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg{max-width:1060px;padding:24px 32px 56px;display:flex;flex-direction:column;gap:24px}
+.dc2{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.li2{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--hairline-soft);min-height:44px}.li2:last-child{border-bottom:0}
+a.li2,button.li2{width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left;cursor:pointer;color:inherit;text-decoration:none}button.li2:hover{background:var(--surface-muted)}
+.fr{display:flex;list-style:none}.fr>li{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;position:relative;padding-right:10px}.fr>li+li::before{content:"";position:absolute;left:-100%;margin-left:24px;right:calc(100% + 8px);width:calc(100% - 32px);top:11px;height:1px;background:var(--hairline)}
+.nu.at0{color:var(--ink-secondary);background:var(--bg);border:1px solid var(--control-border)}
+.nu.ok{color:var(--added)}
+.nu.av0{background:var(--changed-soft);color:var(--changed)}
+.co a.li{color:inherit;text-decoration:none}
+.sec{scroll-margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 16px;border-bottom:1px solid var(--hairline-soft)}.res:last-child{border-bottom:0}
+.res>.k{align-self:start;font-weight:500}
+.gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 24px;align-items:start}.ca{display:flex;flex-direction:column;gap:10px}.vu{border:1px solid var(--hairline);border-radius:12px;background:var(--surface-detail);padding:18px;display:flex;flex-direction:column;gap:12px}.pl0{min-height:100vh;padding:40px 48px 48px}
+.sl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rep{font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.02em}
+.tour{animation:tour 1s linear infinite}@keyframes tour{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.tour{animation:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1180px){.dc2{grid-template-columns:minmax(0,1fr) 270px;gap:20px}.lg{padding-inline:24px}.sl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.gr{grid-template-columns:minmax(0,1fr)}.dc2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.fr{flex-direction:column;gap:10px}.fr>li{flex-direction:row;align-items:center}.fr>li+li::before{display:none}.lg{padding-inline:16px}.pl0{padding:24px 16px}.sl{grid-template-columns:minmax(0,1fr)}}
+.dc3{display:grid;grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}.cote-sc{border-left:1px solid var(--hairline);background:var(--bg);padding:24px 20px}
+.sg button:disabled{cursor:not-allowed;color:var(--ink-secondary)}
+@media(max-width:1180px){.dc3{grid-template-columns:minmax(0,1fr) 330px}}@media(max-width:900px){.dc3{grid-template-columns:minmax(0,1fr)}.cote-sc{border-left:0;border-top:1px solid var(--hairline)}}
+.app{min-height:100vh}.nu{flex-shrink:0}.at p.av,.at p.es,.at p.bo{padding:10px 12px}.co .li[aria-current=true]{background:var(--surface-control);font-weight:500}
+</style>
+</helmet>
+<div class="{{ racine }}">
+<header class="hd">
+<div class="r f1"><span style="font-weight: 600">{{ projet }}</span><span class="i">›</span><button type="button" class="b t s" onClick="{{ fil.aller }}">{{ fil.vue }}</button><sc-if value="{{ fil.nom }}" hint-placeholder-val="{{ true }}"><span class="i">›</span><span class="i coupe">{{ fil.nom }}</span></sc-if></div>
+<label class="rech r" style="width: 260px"><input class="in" type="search" aria-label="Rechercher dans le modèle" placeholder="Rechercher dans le modèle (touche /)"></label>
+<span class="ett r" style="gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--status-ok)"></span>Modèle valide</span>
+</header>
+<div class="cp">
+<nav class="nv" aria-label="Studio">
+<sc-for list="{{ nav }}" as="g" hint-placeholder-count="2"><div class="p" style="gap: 1px"><span class="lb tx" style="padding: 0 10px 6px">{{ g.t }}</span>
+<sc-for list="{{ g.items }}" as="n" hint-placeholder-count="2"><button type="button" aria-current="{{ n.cur }}" aria-label="{{ n.l }}" title="{{ n.l }}" onClick="{{ n.go }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.d }}"></path></svg><span class="f1 tx">{{ n.l }}</span><span class="i tx">{{ n.n }}</span></button></sc-for></div></sc-for>
+</nav>
+<sc-if value="{{ autre }}" hint-placeholder-val="{{ true }}"><div class="dt"><div class="sc p g8"><h1>{{ autre }}</h1><p class="i">Cette vue existe déjà dans le studio et ne change pas ici.</p></div></div></sc-if>
+<sc-if value="{{ ens }}" hint-placeholder-val="{{ true }}"><div class="dt"><div class="lg">
+<div class="p g4"><h1>{{ projet }}</h1><p class="i">Version 0.1.0 · 4 objets gérés, 8 écrans et 3 cycles de vie · {{ nbSc }} scénarios</p></div>
+<section class="fe" aria-label="Dernier bon de livraison">
+<div class="r w"><h2 class="f1">Dernier bon de livraison</h2><span class="et {{ v.cl }}">{{ v.t }}</span></div>
+<p>{{ v.phrase }}</p>
+<ol class="fr"><sc-for list="{{ rangs }}" as="g" hint-placeholder-count="2"><li><span class="nu {{ g.cl }}"><sc-if value="{{ g.ok }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{ g.ko }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if><sc-if value="{{ g.nb }}" hint-placeholder-val="{{ true }}">{{ g.i }}</sc-if></span><span><span style="font-weight: 500">{{ g.court }}</span><br><span class="i">{{ g.bilan }}</span></span></li></sc-for></ol>
+<div class="r w"><button type="button" class="b a" onClick="{{ ouvrirBon }}">Lire le bon</button><button type="button" class="b" onClick="{{ fabriquer }}">Fabriquer à nouveau</button><span class="i">{{ v.quand }}</span></div>
+</section>
+<div class="dc2">
+<div class="p g24">
+<section class="sec"><h2>À traiter</h2><div class="cd">
+<sc-if value="{{ aLire }}" hint-placeholder-val="{{ true }}"><button type="button" class="li2" onClick="{{ ouvrirReserves }}"><span class="f1"><span style="font-weight: 500">{{ aLireTxt }}</span><br><span class="i">La signature du bon attend cette lecture.</span></span><span class="et mo">À lire</span></button></sc-if>
+<button type="button" class="li2" onClick="{{ versPropositions }}"><span class="f1"><span style="font-weight: 500">Proposition « Demandes urgentes » à relire</span><br><span class="i">Quatre changements sont signalés parce qu’ils touchent un droit, une règle ou une attente.</span></span><span class="et mo">4 à trancher</span></button>
+<button type="button" class="li2" onClick="{{ ouvrirParties }}"><span class="f1"><span style="font-weight: 500">Trois règles à développer sans scénario</span><br><span class="i">Elles viennent du module « Ressources humaines ».</span></span><span class="et">Pour information</span></button>
+</div></section>
+<section class="sec"><h2>Réserves ouvertes</h2><div class="cd"><sc-for list="{{ resCourt }}" as="r" hint-placeholder-count="2"><button type="button" class="li2" onClick="{{ r.go }}"><span class="f1 coupe">{{ r.t }}</span><span class="i">{{ r.etat }}</span></button></sc-for></div></section>
+</div>
+<div class="p g24">
+<section class="sec"><h2>Le modèle</h2><div class="cd"><sc-for list="{{ chiffres }}" as="c" hint-placeholder-count="2"><button type="button" class="li2" onClick="{{ c.go }}"><span class="f1">{{ c.l }}</span><span style="font-weight: 600">{{ c.n }}</span></button></sc-for></div></section>
+<section class="sec"><h2>Vérifications courantes</h2><div class="cd"><div class="li2"><span class="f1">Modèle</span><span class="et ok">Valide, sans avertissement</span></div><div class="li2"><span class="f1">Scénarios</span><span class="et ok">19 réussis sur 19</span></div><div class="li2"><span class="f1">Hypothèses</span><span class="i">Aucune notée</span></div></div></section>
+</div></div>
+</div></div></sc-if>
+<sc-if value="{{ bon }}" hint-placeholder-val="{{ true }}">
+<nav class="co" aria-label="Sommaire du bon"><div class="p g4" style="padding: 16px 20px 10px"><h2>Bon de livraison</h2><span class="i">Version 0.1.0</span></div><div class="p" style="padding: 0 8px; gap: 1px"><sc-for list="{{ sommaire }}" as="s" hint-placeholder-count="2"><a class="li" href="{{ s.h }}"><span class="r"><span class="f1">{{ s.l }}</span><span class="et {{ s.cl }}">{{ s.n }}</span></span></a></sc-for></div></nav>
+<div class="dt"><div class="lg">
+<div class="r w" style="align-items: flex-start"><div class="p g4 f1"><h1>{{ v.titre }}</h1><p class="i">{{ v.quand }} · {{ v.auteur }}</p></div><button type="button" class="b" onClick="{{ exporter }}">Exporter la page</button><button type="button" class="b {{ clFab }}" disabled="{{ enCours }}" onClick="{{ fabriquer }}">Fabriquer à nouveau</button></div>
+<sc-if value="{{ exporte }}" hint-placeholder-val="{{ true }}"><p class="es" role="status">La page du bon est prête : bon-de-livraison-0.1.0.html. Les scénarios tenus à l’écart n’y figurent pas.</p></sc-if>
+<sc-if value="{{ perime }}" hint-placeholder-val="{{ true }}"><div class="av p g8" role="status"><span style="font-weight: 600">Ce bon ne décrit plus le modèle</span><span>Deux éléments ont changé depuis : la règle « Délai de prévenance respecté » et l’écran « Demande d’accès ». On ne peut plus le signer. Fabriquez à nouveau pour en obtenir un à jour.</span></div></sc-if>
+<section class="sec" id="resume"><div class="fe">
+<div class="r w"><span class="rep {{ v.cl }}">{{ v.t }}</span></div><p style="max-width: 70ch">{{ v.phrase }}</p>
+<ol class="fr" aria-live="polite"><sc-for list="{{ rangs }}" as="g" hint-placeholder-count="2"><li><span class="nu {{ g.cl }}"><sc-if value="{{ g.ok }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{ g.ko }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if><sc-if value="{{ g.tr }}" hint-placeholder-val="{{ true }}"><svg class="tour" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 4a8 8 0 0 1 8 8"></path></svg></sc-if><sc-if value="{{ g.nb }}" hint-placeholder-val="{{ true }}">{{ g.i }}</sc-if></span><span><span style="font-weight: 500">{{ g.court }}</span><br><span class="i">{{ g.bilan }}</span></span></li></sc-for></ol>
+</div></section>
+<sc-if value="{{ echec }}" hint-placeholder-val="{{ true }}"><section class="sec" id="echecs"><h2>Ce qui a échoué</h2><p class="i">Le modèle ne fait plus ce que cinq scénarios attendent. La fabrication s’est arrêtée là : les vérifications suivantes n’ont pas été faites.</p><div class="cd"><sc-for list="{{ echecs }}" as="e" hint-placeholder-count="2"><div class="li2" style="align-items: flex-start"><span class="nu ko" style="width: 20px; height: 20px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></span><span class="f1"><span style="font-weight: 500">{{ e.t }}</span><br>{{ e.p }}<br><span class="i">Attendu : {{ e.a }} · Obtenu : {{ e.o }}</span></span><button type="button" class="b s" onClick="{{ e.go }}">Ouvrir le scénario</button></div></sc-for></div></section></sc-if>
+<sc-if value="{{ montrerRes }}" hint-placeholder-val="{{ true }}"><section class="sec" id="reserves"><div class="r w"><h2 class="f1">Réserves à lire avant de signer</h2><span class="i">{{ luesTxt }}</span></div><p class="i" style="max-width: 74ch">Une réserve est un point que la fabrication n’a pas pu vérifier, ou que quelqu’un doit accepter en connaissance de cause. En la marquant lue, vous dites l’avoir comprise, pas qu’elle est résolue.</p>
+<sc-for list="{{ groupes }}" as="gr" hint-placeholder-count="2"><div class="p g8"><sc-if value="{{ gr.titre }}" hint-placeholder-val="{{ true }}"><button type="button" class="r b t s" style="align-self: flex-start" aria-expanded="{{ gr.ouvert }}" onClick="{{ gr.plier }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{ gr.fl }}"></path></svg>{{ gr.titre }} <span class="i">{{ gr.n }}</span></button></sc-if>
+<sc-if value="{{ gr.ouvert }}" hint-placeholder-val="{{ true }}"><div class="cd"><sc-for list="{{ gr.l }}" as="r" hint-placeholder-count="2"><div class="res"><div class="p g4"><h3>{{ r.t }}</h3><p>{{ r.p }}</p><p class="i">{{ r.s }}</p><div class="r w"><sc-for list="{{ r.liens }}" as="l" hint-placeholder-count="2"><button type="button" class="lk" onClick="{{ l.go }}">{{ l.l }}</button></sc-for></div></div><label class="k"><input type="checkbox" checked="{{ r.lue }}" onChange="{{ r.lire }}" disabled="{{ fige }}" aria-label="{{ r.aria }}"><span>Lue</span></label></div></sc-for></div></sc-if></div></sc-for></section></sc-if>
+<section class="sec" id="verifs"><h2>Ce qui a été vérifié</h2><div style="overflow-x: auto"><table class="ta"><thead><tr><th style="padding: 8px 12px">Vérification</th><th style="padding: 8px 12px">Ce que cela prouve</th><th style="padding: 8px 12px">Résultat</th></tr></thead><tbody><sc-for list="{{ rangs }}" as="g" hint-placeholder-count="2"><tr><td style="font-weight: 500">{{ g.l }}</td><td class="i">{{ g.preuve }}</td><td><span class="et {{ g.clt }}">{{ g.bilan }}</span></td></tr></sc-for></tbody></table></div>
+<sc-if value="{{ familles }}" hint-placeholder-val="{{ true }}"><details><summary>Le détail des 2 211 contrôles tirés du modèle</summary><div class="g2" style="margin-top: 10px; gap: 0 24px"><sc-for list="{{ listeF }}" as="f" hint-placeholder-count="2"><div class="r" style="padding: 5px 0; border-bottom: 1px solid var(--hairline-soft)"><span class="f1">{{ f.l }}</span><span>{{ f.n }}</span></div></sc-for></div></details></sc-if></section>
+<sc-if value="{{ court }}" hint-placeholder-val="{{ true }}">
+<section class="sec" id="cloison"><h2>Qui voit quelles structures</h2><div class="cd"><sc-for list="{{ cloison }}" as="c" hint-placeholder-count="2"><div class="li2"><span class="f1"><span style="font-weight: 500">{{ c.r }}</span></span><span style="width: 56%">{{ c.p }}</span></div></sc-for></div><p class="i">Contrôlé sur le jeu d’essai : 510 contrôles de cloisonnement et 320 de portée, tous réussis.</p></section>
+<section class="sec" id="parties"><h2>Règles à développer</h2><div class="cd"><sc-for list="{{ parties }}" as="p" hint-placeholder-count="2"><div class="li2"><span class="f1"><span style="font-weight: 500">{{ p.l }}</span><br><span class="i">{{ p.s }}</span></span><span class="et {{ p.cl }}">{{ p.e }}</span></div></sc-for></div></section>
+</sc-if>
+<section class="sec" id="hors"><h2>Ce que ce bon ne couvre pas</h2><ul class="p g4" style="max-width: 78ch"><sc-for list="{{ hors }}" as="h" hint-placeholder-count="2"><li class="r" style="align-items: baseline"><span class="i" aria-hidden="true">·</span><span>{{ h }}</span></li></sc-for></ul><sc-if value="{{ court }}" hint-placeholder-val="{{ true }}"><details><summary>Les 13 limites du cloisonnement par structure</summary><p class="i" style="margin-top: 8px; max-width: 78ch">Par exemple : le nom d’un enregistrement d’une autre structure reste affiché dans un lien, un ancien approbateur garde la lecture de ce qu’il a approuvé, et une personne n’a qu’une seule structure.</p></details></sc-if></section>
+<section class="sec" id="signer"><h2>Signatures</h2><div class="g2"><sc-for list="{{ signatures }}" as="s" hint-placeholder-count="2"><div class="bo p g8"><h3>{{ s.r }}</h3><p>{{ s.p }}</p><sc-if value="{{ s.fait }}" hint-placeholder-val="{{ true }}"><p class="ok" style="font-weight: 600">Signé par {{ s.qui }}, le 22 décembre 2026</p></sc-if><sc-if value="{{ s.libre }}" hint-placeholder-val="{{ true }}"><label class="c"><span>Nom du signataire</span><input class="in" value="{{ s.nom }}" onInput="{{ s.saisir }}" disabled="{{ s.off }}"></label><button type="button" class="b {{ s.clb }}" style="align-self: flex-start" disabled="{{ s.offb }}" onClick="{{ s.go }}">{{ s.b }}</button><p class="i">{{ s.why }}</p></sc-if></div></sc-for></div></section>
+</div></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"depart":{"editor":"text","default":""},"theme":{"editor":"enum","options":["clair","sombre"],"default":"clair"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+ base(vue, projet, n, aller) {
+  const I = { ensemble: ['Vue d’ensemble', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], bon: ['Bon de livraison', 'M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 4-4'], besoin: ['Besoin', 'M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17'], anomalies: ['Anomalies', 'M12 4l9 16H3zM12 10v4M12 17h.01'], objets: ['Objets gérés', 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'], cycles: ['Cycles de vie', 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v3a3 3 0 0 0 3 3h4'], ecrans: ['Écrans', 'M3 5h18v12H3zM8 21h8M12 17v4'], droits: ['Droits', 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z'], automatismes: ['Automatismes', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2'], scenarios: ['Scénarios', 'M5 4h14v16H5zM8.5 9l1.2 1.2L12 8M8.5 15l1.2 1.2L12 14M14.5 9.5h2M14.5 15.5h2'], assistant: ['Assistant', 'M4 5h16v11H9l-5 4z'], propositions: ['Propositions', 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2h4l1-2h5'], brouillon: ['Brouillon', 'M6 4v16M18 8v3a4 4 0 0 1-4 4H6M18 4v.01'] };
+  const it = (k) => ({ l: I[k][0], d: I[k][1], n: n[k] ?? '', cur: k === vue ? 'page' : 'false', go: () => aller(k) });
+  return { racine: 'at app ' + (this.props.theme === 'sombre' ? 'sombre' : 'clair'), projet, nav: [['Projet', ['ensemble', 'besoin', 'anomalies', 'bon']], ['Modèle', ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'scenarios']], ['Travail', ['assistant', 'propositions', 'brouillon']]].map(([t, l]) => ({ t, items: l.map(it) })), nomVue: I[vue][0] };
+ }
+
+ constructor(p) {
+  super(p); const d = p.depart ?? '';
+  this.state = { vue: d === '' ? 'ensemble' : 'bon', cas: ['dense', 'echec', 'perime'].includes(d) ? d : 'normal', run: d === 'encours' ? 3 : null, lues: d === 'signe' ? { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1 } : {}, plies: {}, noms: { a: d === 'signe' ? 'Analyste fictif' : '', r: '' }, sig: d === 'signe' ? { a: 'Analyste fictif' } : {}, exp: false, quand: '22 décembre 2026 à 16 h 50' };
+ }
+ componentWillUnmount() { clearInterval(this.t); }
+ fab() {
+  clearInterval(this.t);
+  this.setState({ vue: 'bon', cas: this.state.cas === 'dense' ? 'dense' : 'normal', run: 0, sig: {}, lues: {}, exp: false });
+  this.t = setInterval(() => this.setState((s) => { if (s.run === null || s.run >= 5) { clearInterval(this.t); return { run: null, quand: '22 décembre 2026 à 17 h 05' }; } return { run: s.run + 1 }; }), 900);
+ }
+ reserves(cas, aller) {
+  const l = (t, v) => ({ l: t, go: () => aller(v) });
+  if (cas !== 'dense') return [
+   ['Le module « Ressources humaines » n’est pas vérifié ici', 'Il se vérifie quand il est publié dans le catalogue. Trois de ses fonctionnalités et trois de ses règles ne sont jouées par aucun scénario de ce projet.', 'Vous acceptez de vous appuyer sur la version du catalogue.', [l('Voir les règles à développer', 'regles')]],
+   ['Le module « Cycle de vie et approbations » n’est pas vérifié ici', 'Sa page « Approbations » n’est jouée par aucun scénario de ce projet.', 'Les circuits de vos demandes, eux, le sont.', [l('Voir les cycles de vie', 'cycles')]],
+   ['Changer le délai de prévenance peut bloquer des demandes existantes', 'La règle « Délai de prévenance respecté » lit ce paramètre. Si le responsable du site l’augmente, une demande déjà enregistrée peut être refusée à sa prochaine modification.', 'Livré à 2 jours, réglable de 0 à 30.', [l('Ouvrir la règle', 'regles'), l('Ouvrir le paramètre', 'regles')]],
+   ['L’administrateur tient les droits de chacun', 'Ce rôle modifie l’organigramme et le rattachement des personnes, donc ce que chacun peut voir. La fabrication vérifie qu’il ne peut pas changer son propre rattachement, pas l’usage qu’il fait du reste.', 'Réservez ce rôle à des personnes de confiance.', [l('Expliquer un droit de ce rôle', 'droits')]],
+   ['Aucune application de production n’a été fabriquée', 'Ce bon vaut pour le modèle et son aperçu. Pour mettre en service, il faut fabriquer pour la cible de production.', 'Le responsable applicatif ne peut pas signer ce bon.', []]
+  ].map((r) => ({ t: r[0], p: r[1], s: r[2], liens: r[3], g: '' }));
+  const h = ['La DRH est Khady Sarr, cheffe d’un service rattaché à la direction générale.', 'Ibrahima Sow, directeur général, est le chef des chefs de service.', 'Le chef de service et la DRH posent aussi leurs propres congés.', 'La DRH lit le fichier des agents.', 'La DRH intervient au-delà de 10 jours ouvrés, quel que soit le type de congé.', 'La DRH peut refuser une demande à toute étape.', 'Une étape sans valideur est passée.', 'Un refus est définitif.', 'Seule une demande en brouillon est modifiable.', 'L’annulation est possible jusqu’à la veille du premier jour du congé.', 'Un solde par agent et par année civile, en jours ouvrés entiers.', 'Le contrôle du solde compte aussi les demandes soumises.', 'Une demande compte sur l’année de sa date de début.', 'Les congés maladie et exceptionnels ne sont pas décomptés du solde.', 'Un agent sans solde pour l’année n’a aucun droit.', 'Les jours fériés sont une liste tenue par la DRH.', 'Dans le tableau de bord, seules les demandes validées comptent.', 'Le chef de service voit son service et la DRH voit tout.', 'Une demande à cheval sur deux mois compte en entier dans chacun.', 'Le classement passe chaque nuit à 02:00, heure de Dakar.', 'La déclaration est reprise cinq fois, soit environ cinq heures.', 'Le seuil livré est de 10 jours ouvrés, réglable de 1 à 60.'];
+  const sans = [3, 8];
+  return h.map((t, i) => ({ g: 'Hypothèses à confirmer', t, p: sans.includes(i) ? 'Aucun scénario ne la vérifie.' : 'Vérifiée par au moins un scénario.', s: i > 18 ? 'Prise par l’analyste.' : 'Prise par l’assistant.', liens: [l('Ouvrir dans Besoin', 'besoin')] })).concat([
+   ['Service extérieur', 'Le service du personnel peut recevoir deux fois la même déclaration', 'Chaque envoi porte un numéro unique. Un service qui l’ignore peut enregistrer un doublon.', 'automatismes'],
+   ['Service extérieur', 'Un envoi en échec garde son contenu', 'Il peut contenir des données personnelles, jusqu’à ce que l’exploitant le traite.', 'automatismes'],
+   ['Traitements planifiés', 'Changer l’heure du classement peut faire sauter un passage', 'Un passage peut être sauté lors d’une mise à jour, jamais fait deux fois.', 'automatismes'],
+   ['Traitements planifiés', 'Renommer un traitement lui fait perdre son suivi', 'Il repart de zéro et peut manquer un passage.', 'automatismes'],
+   ['Textes', 'Des textes recopient « 10 jours ouvrés »', 'Quatre textes deviendront faux si la DRH change le seuil.', 'ecrans'],
+   ['Modules du catalogue', '« Ressources humaines » n’est pas vérifié ici', 'Il se vérifie à sa publication dans le catalogue.', 'regles'],
+   ['Modules du catalogue', '« Cycle de vie et approbations » n’est pas vérifié ici', 'Sa page « Approbations » n’est jouée par aucun scénario.', 'cycles'],
+   ['Cible', 'Aucune application de production n’a été fabriquée', 'Ce bon vaut pour le modèle et son aperçu.', '']
+  ].map((r) => ({ g: r[0], t: r[1], p: r[2], s: '', liens: r[3] ? [l('Voir l’élément', r[3])] : [] })));
+ }
+ renderVals() {
+  const S = this.state, dense = S.cas === 'dense', echec = S.cas === 'echec' && S.run === null, perime = S.cas === 'perime' && S.run === null, cours = S.run !== null;
+  const aller = (v) => this.setState({ vue: v });
+  const vues = { regles: 'Fonctionnalités et règles' };
+  const b = this.base(vues[S.vue] ? 'ensemble' : S.vue, dense ? 'Gestion des congés' : 'Demandes d’accès aux locaux', { bon: (dense ? 30 : 5) - Object.values(S.lues).filter(Boolean).length || '' }, aller);
+  if (vues[S.vue]) b.nav.forEach((g) => g.items.forEach((i) => { i.cur = 'false'; }));
+  const res = this.reserves(S.cas, aller), nl = res.filter((_, i) => S.lues[i]).length, tout = nl === res.length;
+  const D = dense ? ['35 réussis sur 35', '35 réussis sur 35', '1 029 réussis', '5 vérifiées sur 8'] : ['19 réussis sur 19', '19 réussis sur 19', '2 211 réussis', '1 vérifiée sur 4'];
+  const R = [['Modèle', 'Modèle valide', 'Le modèle est complet et cohérent.', 'Aucune erreur'], ['Scénarios', 'Scénarios sur l’aperçu', 'L’application fait ce que les scénarios attendent.', D[0]], ['Assemblage', 'Assemblage et démarrage', 'L’application se construit et démarre.', 'Réussi'], ['Application', 'Scénarios sur l’application', 'L’application fabriquée se comporte comme l’aperçu.', D[1]], ['Contrôles', 'Contrôles tirés du modèle', 'Les droits, les structures et les règles sont respectés, personne par personne.', D[2]], ['Règles', 'Règles à développer', 'Le code écrit pour cette application fait ce qui est demandé.', D[3]]];
+  const rangs = R.map((r, i) => {
+   let e = i === 5 ? 'av' : 'ok', bil = r[3];
+   if (cours) { e = i < S.run ? e : i === S.run ? 'tr' : 'no'; bil = i < S.run ? bil : i === S.run ? 'En cours' : 'En attente'; }
+   else if (echec && i === 1) { e = 'ko'; bil = '16 réussis sur 21'; } else if (echec && i > 1) { e = 'no'; bil = 'Non fait'; }
+   return { i: i + 1, court: r[0], l: r[1], preuve: r[2], bilan: bil, ok: e === 'ok', ko: e === 'ko', tr: e === 'tr', nb: e === 'no' || e === 'av', cl: { ok: 'ok', ko: 'ko', tr: 'en', no: 'at0', av: 'av0' }[e], clt: { ok: 'ok', ko: 'ko', av: 'mo' }[e] ?? '' };
+  });
+  const v = cours ? { t: 'Fabrication en cours', titre: 'Bon en préparation', cl: '', phrase: 'Vous pouvez continuer à travailler : le bon décrira le modèle tel qu’il était au lancement.' }
+   : echec ? { t: 'Non conforme', cl: 'ko', titre: 'Bon de la version 0.1.0', phrase: 'Cinq scénarios sur vingt et un échouent sur l’aperçu. Ce bon ne peut pas être signé.' }
+   : perime ? { t: 'Périmé', cl: 'mo', titre: 'Bon de la version 0.1.0', phrase: 'Il était conforme avec cinq réserves, mais le modèle a changé depuis.' }
+   : { t: 'Conforme avec réserves', cl: 'mo', titre: 'Bon de la version ' + '0.1.0', phrase: 'Tout ce qui pouvait être vérifié l’a été, sans échec. ' + (tout ? 'Les réserves sont lues : le bon peut être signé.' : nl ? 'Il reste ' + (res.length - nl) + ' réserve' + (res.length - nl > 1 ? 's' : '') + ' à lire avant de signer.' : (dense ? 'Trente' : 'Cinq') + ' réserves restent à lire avant de signer.') };
+  v.quand = 'Fabriqué le ' + S.quand; v.auteur = 'Aperçu, sans application de production';
+  const mk = (r, i) => ({ ...r, lue: !!S.lues[i], aria: 'Réserve lue : ' + r.t, lire: () => this.setState((s) => ({ lues: { ...s.lues, [i]: !s.lues[i] } })) });
+  const noms = [...new Set(res.map((r) => r.g))], rm = res.map(mk);
+  const groupes = noms.map((g, k) => { const l = rm.filter((r) => r.g === g), o = !g || (S.plies[g] ?? k === 0); return { titre: g, n: l.filter((r) => r.lue).length + ' lues sur ' + l.length, l, ouvert: o, fl: o ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7', plier: () => this.setState((s) => ({ plies: { ...s.plies, [g]: !o } })) }; });
+  const bloque = echec ? 'Un bon non conforme ne se signe pas.' : perime ? 'Un bon périmé ne se signe pas.' : cours ? 'Attendez la fin de la fabrication.' : !tout ? 'Il reste ' + (res.length - nl) + (res.length - nl > 1 ? ' réserves à marquer lues.' : ' réserve à marquer lue.') : '';
+  const sig = (k, r, p, motif) => ({ r, p, fait: !!S.sig[k], libre: !S.sig[k], qui: S.sig[k], nom: S.noms[k], saisir: (e) => { const x = e.target.value; this.setState((s) => ({ noms: { ...s.noms, [k]: x } })); }, off: !!motif, offb: !!motif || !S.noms[k].trim(), clb: k === 'a' ? 'a' : '', b: 'Signer', why: motif || 'La signature garde votre nom, la date et l’empreinte du modèle. Elle ne remplace pas une signature électronique.', go: () => this.setState((s) => ({ sig: { ...s.sig, [k]: s.noms[k].trim() } })) });
+  const versSection = (id) => () => { this.setState({ vue: 'bon' }); setTimeout(() => { const e = document.getElementById(id); if (e) e.scrollIntoView(); }, 60); };
+  const som = [['resume', 'Résultat', echec ? 'Échec' : '', 'ko'], ...(echec ? [['echecs', 'Ce qui a échoué', '5', 'ko']] : []), ...(!echec && !cours ? [['reserves', 'Réserves', nl + ' / ' + res.length, tout ? 'ok' : 'mo']] : []), ['verifs', 'Ce qui a été vérifié', ''], ...(dense || echec ? [] : [['cloison', 'Qui voit quelles structures', ''], ['parties', 'Règles à développer', '4']]), ['hors', 'Ce que ce bon ne couvre pas', ''], ['signer', 'Signatures', Object.keys(S.sig).length ? '1 / 2' : '']];
+  return { ...b, fil: { vue: vues[S.vue] ?? b.nomVue, aller: () => aller('ensemble'), nom: S.vue === 'bon' ? v.titre : '' }, ens: S.vue === 'ensemble', bon: S.vue === 'bon', autre: ['ensemble', 'bon'].includes(S.vue) ? '' : vues[S.vue] ?? b.nomVue,
+   nbSc: 19, v, rangs, clFab: perime ? 'a' : '', enCours: cours, fabriquer: () => this.fab(), ouvrirBon: () => aller('bon'), ouvrirReserves: versSection('reserves'), ouvrirParties: versSection('parties'), versPropositions: () => aller('propositions'),
+   aLire: !tout, aLireTxt: (res.length - nl) + ' réserve' + (res.length - nl > 1 ? 's' : '') + ' à lire', resCourt: rm.slice(0, 5).map((r) => ({ t: r.t, etat: r.lue ? 'Lue' : 'À lire', go: versSection('reserves') })),
+   chiffres: [['Objets gérés', 4, 'objets'], ['Écrans', 8, 'ecrans'], ['Règles', 10, 'regles'], ['Cycles de vie', 3, 'cycles'], ['Rôles', 9, 'droits'], ['Scénarios', 19, 'scenarios']].map(([l, n, k]) => ({ l, n, go: () => aller(k) })),
+   sommaire: som.map(([h, l, n, cl]) => ({ h: '#' + h, l, n, cl })), exporter: () => this.setState({ exp: true }), exporte: S.exp, perime, echec, fige: perime || cours || Object.keys(S.sig).length > 0,
+   echecs: [['Le même formulaire, sur le site Sud', 'Étape 3 : qui reçoit l’avis de refus.', 'Rita Fabre seule', 'Inès Robert, Marc Lefèvre et Rita Fabre'], ['Un refus sur une demande de l’antenne logistique du site Nord', 'Étape 2 : l’avis de refus.', 'Inès Robert et Marc Lefèvre', 'Inès Robert, Marc Lefèvre et Rita Fabre'], ['Laissée cinq jours sans décision, une demande est escaladée', 'Étape 2 : la demande de décision.', 'personne d’autre que les responsables de la structure', 'Rita Fabre la reçoit aussi'], ['Chaque forme de portée sur la liste des demandes', 'Étape 4 : le nombre de demandes visibles.', '4', '6'], ['Le gestionnaire tient les équipements de son site', 'Étape 9 : le nombre d’équipements visibles.', '2', '8']].map(([t, p, a, o]) => ({ t, p, a, o, go: () => aller('scenarios') })),
+   montrerRes: !echec && !cours, luesTxt: nl + ' lue' + (nl > 1 ? 's' : '') + ' sur ' + res.length, groupes, familles: !dense && !echec && !cours, court: !dense && !echec,
+   listeF: [['Droits', 645], ['Cloisonnement des données', 510], ['Transitions', 388], ['Portée des rôles', 320], ['Historique des actes', 159], ['Paramètres', 79], ['Création guidée', 38], ['Totaux affichés', 37], ['Règles de validation', 23], ['Accès sans connexion', 12]].map(([l, n]) => ({ l, n })),
+   cloison: [['Correspondant des moyens', 'Sa structure seulement'], ['Responsable des moyens d’une structure', 'Sa structure et celles qui en dépendent'], ['Gestionnaire des moyens du site', 'Tout son site'], ['Demandeur de matériel', 'Tout son site, et seulement ses propres demandes'], ['Contrôleur des moyens', 'Toutes les structures']].map(([r, p]) => ({ r, p })),
+   parties: [['Demandes en attente de ma décision', 'Fournie par la plateforme', 'Vérifiée', 'ok'], ['Supérieur hiérarchique', 'Module « Ressources humaines », aucun scénario ici', 'Non vérifiée ici', 'mo'], ['Même structure que moi', 'Module « Ressources humaines », aucun scénario ici', 'Non vérifiée ici', 'mo'], ['Ma structure', 'Module « Ressources humaines », aucun scénario ici', 'Non vérifiée ici', 'mo']].map(([l, s, e, cl]) => ({ l, s, e, cl })),
+   hors: ['La rapidité et la tenue en charge.', 'La sécurité du serveur et le réglage réel de la connexion.', 'L’envoi réel des courriels.', 'Le passage des données d’une version à la suivante.', 'Les formats de texte et bornes de dates qu’aucun scénario ne joue.'],
+   signatures: [sig('a', 'Analyste', 'Le modèle et ses scénarios disent ce qui est attendu.', bloque), sig('r', 'Responsable applicatif', 'L’application peut être mise en production.', bloque || 'Ce bon porte sur l’aperçu : la mise en production demande un bon fabriqué pour la cible de production.')] };
+ }
+}
+</script>
+</body>
+</html>

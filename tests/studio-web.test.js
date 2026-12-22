@@ -12,6 +12,8 @@ import { environnementDUnProjet } from '../src/studio-web/processus.js';
 import { nomTechnique } from '../src/studio-web/registre.js';
 import { creerRevisions } from '../src/studio-web/revisions.js';
 import { creerMagasin } from '../src/studio-web/sessions.js';
+import { ecrireZip } from '../src/tableur/ecrire-zip.js';
+import { ouvrirZip } from '../src/tableur/zip.js';
 import { compte, ouvrirBanc } from './studio-web/banc.js';
 
 const P = '/p/gestion-salles';
@@ -31,6 +33,13 @@ describe('Studio Web : réglages et briques', () => {
     assert.equal(lireConfiguration({ ...env, ...organisation }).comptes, true);
     assert.equal(lireConfiguration({ ...env, ...organisation, DEFAR_STUDIO_COMPTES: 'non' }).comptes, false);
     assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_COMPTES: 'non' }), /personne ne pourrait se connecter/);
+  });
+  test('l\'assistant : éteint sans clé ; avec elle, un plafond et un modèle au tarif connu', () => {
+    assert.equal(lireConfiguration(env).ia, null);
+    const ia = { ...env, DEFAR_STUDIO_IA_CLE: 'cle-secrete' };
+    for (const v of [undefined, '', '0', '-1', 'x']) assert.throws(() => lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: v }), (e) => /PLAFOND_MOIS/.test(e.message) && !e.message.includes('cle-secrete'));
+    assert.throws(() => lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: '20', DEFAR_STUDIO_IA_MODELE: 'inconnu' }), /tarif/);
+    assert.deepEqual(lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: '20' }).ia.plafondProjet, 20);
   });
   test('une session dure un temps borné, avec ou sans activité, et un billet ne sert qu\'une fois', () => {
     let t = 0;
@@ -226,6 +235,46 @@ describe('Studio Web : projets, membres et travail', () => {
     await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
   });
 
+  test('exporter puis importer : un projet neuf, ou un brouillon en différences, jamais un remplacement', async () => {
+    const G = '/studio/projets/gestion-salles';
+    const export1 = await qui.fatou.archive('GET', `${G}/archive`);
+    assert.equal(export1.status, 200, 'un lecteur exporte aussi');
+    assert.match(export1.entetes.get('content-disposition'), /^attachment; filename="gestion-salles-v\d+\.zip"$/);
+    assert.equal((await qui.paul.archive('GET', `${G}/archive`)).status, 404);
+    assert.equal((await qui.fatou.archive('GET', `${G}/archive?version=${'0'.repeat(40)}`)).status, 404);
+
+    // Ce projet contient du code : il n'entre pas comme projet neuf, et le code du projet présent n'est pas touché.
+    const refuse = await qui.awa.archive('POST', '/studio/projets/importer?libelle=Salles', export1.octets);
+    assert.deepEqual([refuse.status, refuse.corps.code], [422, 'archive-refusee']);
+    assert.match(refuse.corps.details[0], /contient du code/);
+    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, export1.octets)).corps.code, 'archive-refusee');
+
+    const { noms, lire } = ouvrirZip(export1.octets);
+    const sansCode = noms.filter((n) => !n.includes('/implementations/')).map((n) => [n, n.endsWith('/reservations/domain.json') ? lire(n).toString().replace('"singular": "Salle"', '"singular": "Salle de réunion"') : lire(n)]);
+    const archive = ecrireZip(sansCode);
+    const identique = ecrireZip(noms.filter((n) => !n.includes('/implementations/')).map((n) => [n, lire(n)]));
+    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, identique)).corps.code, 'version-identique');
+    for (const p of ['fatou', 'awa']) assert.deepEqual(await qui[p].archive('POST', `${G}/importer`, archive).then((x) => [x.status, x.corps.code]), [403, 'droit-insuffisant'], `${p} n'importe pas dans ce projet`);
+    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, archive, { origin: 'https://ailleurs.exemple' })).status, 403);
+    const avant = source('gestion-salles', 'modules/reservations/domain.json');
+    const brouillon = await qui.moussa.archive('POST', `${G}/importer`, archive);
+    assert.equal(brouillon.status, 201, JSON.stringify(brouillon.corps));
+    assert.match(brouillon.corps.changements.join('\n'), /Salle de réunion/);
+    assert.equal(source('gestion-salles', 'modules/reservations/domain.json'), avant);
+    assert.ok(existsSync(join(banc.donnees, 'projets/gestion-salles/.defar/brouillon/projet/modules/reservations/implementations')), 'le code du projet reste');
+    await qui.moussa.appeler('POST', `${P}/api/brouillon/abandonner`);
+    await qui.moussa.appeler('POST', `${G}/main`, { action: 'rendre' });
+
+    const neuf = await qui.awa.archive('POST', '/studio/projets/importer?libelle=Salles%20import%C3%A9es', archive);
+    assert.equal(neuf.status, 201, JSON.stringify(neuf.corps));
+    assert.deepEqual([neuf.corps.id, neuf.corps.droit], ['salles-importees', 'responsable']);
+    const { versions } = (await qui.awa.appeler('GET', '/studio/projets/salles-importees/versions')).corps;
+    assert.deepEqual(versions.map((v) => v.par.nom), ['Awa Exemple']);
+    assert.equal((await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).status, 200);
+    assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(21 * 1024 * 1024))).status, 413);
+    assert.ok(!existsSync(join(banc.donnees, 'projets/x')));
+  });
+
   test('sans brouillon, une décision en ouvre un au lieu d\'écrire dans le projet', async () => {
     assert.equal((await qui.awa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert, null);
     const avant = source('gestion-salles', 'modules/reservations/domain.json');
@@ -236,6 +285,18 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal(source('gestion-salles', 'modules/reservations/domain.json'), avant);
     assert.ok((await qui.awa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert);
     assert.equal((await qui.awa.appeler('POST', `${P}/api/brouillon/abandonner`)).status, 200);
+    await qui.awa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
+  });
+
+  test('le bon de livraison se signe au nom de la personne connectée, jamais d\'un nom saisi', async () => {
+    assert.equal((await qui.awa.appeler('POST', `${P}/api/bon/fabriquer`, {})).status, 202);
+    let etat;
+    do { await new Promise((f) => { setTimeout(f, 200); }); etat = (await qui.awa.appeler('GET', `${P}/api/bon`)).corps; } while (etat.enCours);
+    for (const r of etat.bon.groupes.flatMap((g) => g.reserves)) assert.equal((await qui.awa.appeler('POST', `${P}/api/bon/reserves`, { bon: etat.bon.id, reserve: r.id, lue: true })).status, 200);
+    const r = await qui.awa.appeler('POST', `${P}/api/bon/signer`, { bon: etat.bon.id, role: 'analyste', nom: 'Une Autre Personne' });
+    assert.equal(r.status, 200, r.texte);
+    const { signe } = r.corps.bon.signatures.find((s) => s.role === 'analyste');
+    assert.ok(signe.nom && signe.nom !== 'Une Autre Personne');
     await qui.awa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
   });
 
@@ -307,7 +368,7 @@ describe('Studio Web : projets, membres et travail', () => {
 
   test('le journal dit qui a fait quoi, sans contenu saisi', () => {
     const lignes = readFileSync(banc.registre.journalFichier, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    for (const acte of ['connexion', 'projet-cree', 'membre-defini', 'membre-retire', 'main-prise', 'main-reprise', 'publication', 'version-reprise', 'personne-ecartee']) assert.ok(lignes.some((l) => l.acte === acte), acte);
+    for (const acte of ['connexion', 'projet-cree', 'membre-defini', 'membre-retire', 'main-prise', 'main-reprise', 'publication', 'version-reprise', 'export', 'import', 'personne-ecartee']) assert.ok(lignes.some((l) => l.acte === acte), acte);
     assert.equal(lignes.find((l) => l.acte === 'publication').par.nom, 'Moussa Exemple');
     assert.ok(!JSON.stringify(lignes).includes('Étage'));
   });
