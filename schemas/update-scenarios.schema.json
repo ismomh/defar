@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/update-scenarios/v1.json",
+  "title": "Scénarios de mise à jour",
+  "description": "Cas concrets joués à cheval sur deux versions (fichier releases/scenarios.json) : des étapes sur la version en service, la mise à jour de la base, puis des étapes sur la nouvelle version. Ils ne valent que pour cette mise à jour et suivent la version à sa mise en service.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "from": { "description": "Version en service dont partent ces scénarios.", "type": "string", "minLength": 1 },
+    "scenarios": { "type": "array", "items": { "$ref": "#/$defs/scenario" }, "minItems": 1 }
+  },
+  "required": ["from", "scenarios"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "steps": { "type": "array", "items": { "$ref": "../scenarios/v1.json#/$defs/step" }, "minItems": 1 },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "id": { "description": "Identifiant unique dans le fichier.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "module": { "description": "Module dont les noms courts des étapes sont ceux.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "label": { "description": "Ce que le scénario démontre, en une phrase.", "type": "string", "minLength": 1 },
+        "at": { "description": "Date et heure de début (par défaut, l'horloge du jeu d'essai).", "$ref": "../scenarios/v1.json#/$defs/scenario/properties/at" },
+        "covers": {
+          "description": "Changements du plan de mise à jour que le scénario éprouve : leur « element » (mettre-a-jour --plan --json), par exemple reservations:validation.soumettre.",
+          "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true
+        },
+        "given": { "description": "Données ajoutées au jeu d'essai de la version en service, avec ses noms.", "$ref": "../scenarios/v1.json#/$defs/scenario/properties/given" },
+        "before": { "description": "Étapes jouées sur la version en service, avec ses noms.", "$ref": "#/$defs/steps" },
+        "after": { "description": "Étapes jouées sur la nouvelle version, avec les siens.", "$ref": "#/$defs/steps" }
+      },
+      "required": ["id", "module", "label", "before", "after"],
+      "additionalProperties": false
+    }
+  }
+}

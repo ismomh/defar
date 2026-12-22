@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/update-scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-en-cours",
+      "module": "reservations",
+      "label": "Une demande soumise avant la mise à jour finit comme prévu",
+      "covers": [
+        "reservations:validation.soumettre"
+      ],
+      "before": [
+        {
+          "as": "awa",
+          "read": "reunion"
+        }
+      ],
+      "after": [
+        {
+          "as": "awa",
+          "read": "reunion"
+        }
+      ]
+    }
+  ]
+}

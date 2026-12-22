@@ -25,17 +25,19 @@ import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourant
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
 import { vueMiseAJour } from './mise-a-jour.js';
-import { deciderAVenir, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
+import { deciderAVenir, deposerRepetition, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
 import { ErreurDecision } from '../mise-a-jour/decisions.js';
 import { comparer as comparerVersions, lireVersion } from '../versions.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
+import { creerRejeu, effetsSurLeJeuDEssai } from './rejeu.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { expliquerDroit } from './explication.js';
+import { choixDeCreation, essayerTraitement, exemplesDuFormat } from './fiche-automatisme.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
@@ -440,6 +442,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * « Ce que verra l'utilisateur » d'une proposition en attente, pour les lignes retenues (toutes sans
    * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
    */
+  const rejeu = creerRejeu({ catalogue });
   const apercus = new Map();
   async function apercuDe(id, indices, persona) {
     const p = session.proposition(id);
@@ -643,6 +646,25 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const contexte = await contexteDExecution(espace, catalogue);
     if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
     return expliquerDroit(contexte, espace, { persona: q.get('personne'), role: q.get('role'), entite: q.get('objet'), action: q.get('action'), enregistrement: q.get('enregistrement'), structure: q.get('structure') });
+  }
+
+  /**
+   * GET /api/automatismes/creation?module= : ce qu'il faut pour ajouter un automatisme ; /format?format= : ce que donne un
+   * modèle de numéro ; /essai?module=&fonctionnalite=&nom=&date= : prochains passages d'un traitement et enregistrements du jeu d'essai
+   * qu'il retiendrait à une date (maquette UX-L5, fiche-automatisme.js). Rien n'y est écrit.
+   */
+  async function automatisme(quoi, req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    if (quoi === 'format') return exemplesDuFormat((q.get('format') ?? '').slice(0, 200));
+    const { espace } = etatCourant();
+    if (quoi === 'creation') return choixDeCreation(espace, q.get('module'));
+    const date = q.get('date') || null;
+    if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) throw new ErreurHttp(400, 'la date de l\'essai s\'écrit AAAA-MM-JJ');
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
+    const r = essayerTraitement(contexte, { module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), nom: q.get('nom'), date });
+    if (!r) throw new ErreurHttp(404, 'ce traitement n\'existe pas dans le modèle actuel');
+    return r;
   }
 
   /**
@@ -1247,6 +1269,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       session.proposition(m[1]);
       return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
     }
+    // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
+    m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);
+    if (methode === 'GET' && m) {
+      const p = session.proposition(m[1]);
+      if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${m[1]} est ${p.statut} : ses scénarios ne se rejouent que tant qu'elle attend une décision`);
+      const espace = session.actualiser();
+      if (m[2] === 'effets') return { effets: await effetsSurLeJeuDEssai(espace, p, { catalogue }) };
+      return rejeu.jouer(espace, p, (indicesDe(req) ?? p.lignes.map((l) => l.indice)).filter((i) => i < p.operations.length));
+    }
     m = /^\/api\/propositions\/(p\d+)\/(revue|retours)$/.exec(chemin);
     if (methode === 'POST' && m) {
       const corps = await lireCorps(req);
@@ -1280,6 +1311,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
+    if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
@@ -1329,6 +1361,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/mise-a-jour') return miseAJourCourante(req);
     if (methode === 'POST' && chemin === '/api/mise-a-jour/decider') return deciderLaMiseAJour(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/mise-a-jour/preparer') return preparerLaVersion(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/repetition') {
+      const { rapport } = await lireCorps(req);
+      await session.section(() => deposerRepetition(session.dossier, rapport));
+      return repondreMiseAJour(await etatDeMiseAJour('projet'));
+    }
     if (methode === 'POST' && chemin === '/api/mise-a-jour/rouvrir') {
       await lireCorps(req);
       await session.section(() => rouvrirPreparation(session.dossier));

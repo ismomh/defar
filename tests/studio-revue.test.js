@@ -161,7 +161,7 @@ describe('page de revue (sans serveur)', () => {
   });
 
   test('contenu de la revue : demande, lignes, points à trancher avec leur raison, aperçu par persona, vues métier', () => {
-    for (const t of ['Dans le périmètre de la demande', 'À trancher (2)', 'Hors de la demande', 'touche autre chose que ce que la demande vise', 'Hypothèse de l&#39;assistant', 'la demande ne le dit pas : à confirmer', 'Ce que verra l\'utilisateur', 'Modèle : vues métier', 'Objets gérés', 'Cycles de vie', 'Droits', 'Retours déjà reçus', 'Lecture seule', 'en revue', 'Revue demandée le']) assert.ok(html.includes(t), t);
+    for (const t of ['Dans le périmètre de la demande', 'À regarder de près (2)', 'Hors de la demande', 'touche autre chose que ce que la demande vise', 'Hypothèse de l&#39;assistant', 'la demande ne le dit pas : à confirmer', 'Ce que verra l\'utilisateur', 'Modèle : vues métier', 'Objets gérés', 'Cycles de vie', 'Droits', 'Retours déjà reçus', 'Lecture seule', 'en revue', 'Revue demandée le']) assert.ok(html.includes(t), t);
     // Aperçu par écran : vu par un persona, les autres nommés ; écran sans page nommé ; indirects repliés ; persona en plus.
     for (const t of ['Écrans modifiés (1)', 'tel que le voit Awa', 'Le voient aussi : Moussa et &lt;script&gt;', 'Écrans touchés sans page à montrer (1)', 'Raison &lt;script&gt;', 'Écrans touchés indirectement (1)', '<summary>1 écran affiche un objet modifié</summary>', 'Touché par : objet « &lt;script&gt;', 'Vu aussi par Moussa', 'Pour Moussa', '3 composants ne sont pas affichés pour ce persona : 2 réservés à un autre rôle, 1 sous condition.', 'Affiché sous condition : &lt;script&gt;', 'Personas qui ne voient aucun écran touché', '4 écrans touchés, 2 montrés une fois chacun']) assert.ok(html.includes(t), t);
     // L'étiquette posée dans le rendu, sa description en info-bulle.
@@ -264,7 +264,7 @@ describe('API du studio : demander une revue, retours, téléchargement', () => 
     assert.doesNotMatch(html, /Vu aussi par/, 'aucun persona en plus sans demande');
     assert.ok(html.includes('Le voient aussi'), 'les autres personas qui voient l\'écran sont nommés');
     for (const x of apercu.personas.filter((y) => !y.visibles)) assert.ok(html.includes(x.label.replace(/'/g, '&#39;')), `sans écran : ${x.label}`);
-    for (const t of ['À trancher (2)', 'Hors de la demande', 'Hypothèse de l&#39;assistant', 'Modèle : vues métier', 'Motif de rejet', 'Gestion des salles']) assert.ok(html.includes(t), t);
+    for (const t of ['À regarder de près (2)', 'Hors de la demande', 'Hypothèse de l&#39;assistant', 'Modèle : vues métier', 'Motif de rejet', 'Gestion des salles']) assert.ok(html.includes(t), t);
     // La liste dit « en revue » sans changer le statut.
     const liste = await (await fetch(`${studio.base}/api/propositions`, { headers: h() })).json();
     assert.equal(liste.find((x) => x.id === p.id).statut, 'en attente');
@@ -534,6 +534,7 @@ test('navigateur : proposition périmée recalculée sur l\'état actuel ; accep
     // p2 : son fichier a changé, mais le rejeu à l'ouverture donne les mêmes lignes : en attente, « mise à jour ».
     await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
     await page.locator('[data-rejeu]').waitFor();
+    await page.locator('wf-button[data-action="revue-tout-garder"]').click();
     // Une saisie arrive pendant que l'analyste tape dans la recherche du haut : le flux relit la proposition (rejouée,
     // mêmes lignes, base mise à jour), mais la page ne la redessine pas sous la saisie. Le premier clic ne doit pas
     // accepter cette version jamais dessinée.

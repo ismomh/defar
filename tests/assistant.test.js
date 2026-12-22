@@ -65,7 +65,7 @@ describe('proposition et décision', () => {
     const session = ouvrirSession(dossier, { catalogue: CATALOGUE });
     const p = await session.proposer({ demande: DEMANDE, perimetre: PERIMETRE, operations: OPERATIONS });
     assert.equal(p.valide, true, JSON.stringify(p.introduites));
-    assert.deepEqual(p.lignes.map((l) => l.signalements), [[], [], ['ajouté par hypothèse'], ['hors périmètre']]);
+    assert.deepEqual(p.lignes.map((l) => l.signalements), [[], [], ['ajouté par hypothèse'], ['hors périmètre', 'sensible']]);
     assert.match(p.lignes[0].changements[0].resume, /Motif de rejet/);
     assert.match(p.lignes[3].changements[0].resume, /Demandeur|demandeur/);
     assert.equal(p.lignes[2].pourquoi, 'préciser un motif « autre »');

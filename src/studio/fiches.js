@@ -7,6 +7,7 @@
 // lus, et le jeu d'essai ne l'est que par ses propres fiches (`jeuEssai`, `donnees`, fiche-application.js).
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
+import { complementsDeLAutomatisme, ficheDeLaReaction, ficheDuNumero, numerosDuModule } from './fiche-automatisme.js';
 import { lecturesDuParametre, resoudre } from '../references.js';
 import { contenuElement, empreinteDocument } from '../empreintes.js';
 import { lecteurAvecCatalogue, libellesDesStructures, organisationDuProjet, texteChemin, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
@@ -25,11 +26,11 @@ import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcr
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees', 'numero', 'reaction'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication', 'application', 'jeuEssai']);
-const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario']);
+const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario', 'reaction']);
 
 /** Élément désigné par la requête (sorte, module, nom, fonctionnalite, cycle), contrôlé. */
 export function elementDemande(q) {
@@ -48,6 +49,7 @@ export function elementDemande(q) {
   if (sorte === 'module') e.nom = e.module;
   if (AVEC_FONCTIONNALITE.has(sorte)) exiger('fonctionnalite');
   if (sorte === 'transition') exiger('cycle');
+  if (sorte === 'numero') exiger('entite');
   if (sorte === 'regle' && get('fonctionnalite')) exiger('fonctionnalite');
   return e;
 }
@@ -175,12 +177,12 @@ export function ficheElement(espace, element, { index, modele = null }) {
 const moduleLocal = (espace, module) => espace.fichiers.has(`modules/${module}/module.json`) || [...espace.fichiers.keys()].some((f) => f.startsWith(`modules/${module}/`));
 
 function calculerFiche(espace, element, { index, modele = null }) {
-  const { sorte, module, nom, fonctionnalite, cycle } = element;
+  const { sorte, module, nom, fonctionnalite, cycle, entite } = element;
   const lire = lecteurEspace(espace);
   const L = libelles(lire);
   const local = moduleLocal(espace, module);
   const contenu = contenuElement(espace, element);
-  const entete = (label, extra = {}) => ({ sorte, ...(module ? { module } : {}), ...(fonctionnalite ? { fonctionnalite } : {}), ...(cycle ? { cycle } : {}), nom: element.nom ?? module, label, adresse: adresseDe(element), ...extra });
+  const entete = (label, extra = {}) => ({ sorte, ...(module ? { module } : {}), ...(fonctionnalite ? { fonctionnalite } : {}), ...(cycle ? { cycle } : {}), ...(entite ? { entite } : {}), nom: element.nom ?? module, label, adresse: adresseDe(element), ...extra });
   // Une règle citée est indexée par son nom dans le module : sa fonctionnalité ne sert qu'à la lire.
   const cite = sorte === 'regle' ? { sorte, module, nom } : element;
   const utilisePar = (options) => lignesUtilisePar(espace, index, cite, options);
@@ -419,7 +421,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
       const fichier = `modules/${module}/features/${fonctionnalite}/${nom}.json`;
       const { elements } = automatismes(espace, espace, [], { tout: true, filtre: (f) => f === fichier });
       const { fichier: _f, module: _m, fonctionnalite: _fct, nom: _n, label, nature, details, ...reste } = elements[0];
-      return { ...entete(label), ...reste, utilisePar: utilisePar() };
+      return { ...entete(label), ...reste, definition: contenu, ...complementsDeLAutomatisme(espace, element, contenu), utilisePar: utilisePar() };
+    }
+    case 'numero': case 'reaction': {
+      const f = sorte === 'numero' ? ficheDuNumero(espace, element) : ficheDeLaReaction(espace, element);
+      const { label, ...reste } = f;
+      // Un numéro est un champ de l'objet, une réaction un abonnement : c'est ce que l'index connaît d'eux.
+      const connu = sorte === 'numero' ? { sorte: 'membre', module, entite, nom } : { ...element, sorte: 'abonnement' };
+      return { ...entete(label), ...reste, utilisePar: lignesUtilisePar(espace, index, connu) };
     }
     case 'parametre': {
       const roles = Object.entries(lire(`modules/${module}/roles.json`)?.roles ?? {}).filter(([, d]) => d?.settings?.[nom] !== undefined).map(([r, d]) => ({ role: r, label: d?.label ?? r }));
@@ -516,6 +525,7 @@ function automatismesDuModule(espace, module) {
   const r = reactions.filter((x) => x.module === module);
   return {
     ...(elements.length ? { automatismes: elements.map(({ fonctionnalite, nom, label, typeLabel, phrase }) => ({ fonctionnalite, nom, label, typeLabel, phrase })) } : {}),
+    ...(numerosDuModule(espace, module).length ? { numeros: numerosDuModule(espace, module) } : {}),
     ...(r.length ? { reactions: r.map(({ fonctionnalite, id, label, phrase }) => ({ fonctionnalite, id, label, phrase })) } : {}),
   };
 }
