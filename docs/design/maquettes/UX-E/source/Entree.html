@@ -1,6 +1,12 @@
 <div class="at {{ theme }}" style="min-height: {{ hauteur }}; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; background: var(--side)">
 <main class="carte" style="width: 100%; max-width: 440px; padding: 36px 32px; display: flex; flex-direction: column; gap: 14px">
 <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</span>
-<div role="status" class="pile" style="gap: 6px"><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><p>{{ texte }}</p><sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}"><p class="det">{{ detail }}</p></sc-if></div>
-<button type="button" class="b acc" style="height: 40px; margin-top: 10px" onClick="{{ entrer }}">{{ bouton }}</button>
+<div class="pile" style="gap: 6px"><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><sc-if value="{{ texte }}" hint-placeholder-val="{{ true }}"><p>{{ texte }}</p></sc-if><sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}"><p class="det">{{ detail }}</p></sc-if></div>
+<sc-if value="{{ erreur }}" hint-placeholder-val="{{ false }}"><p class="note" id="en-erreur" role="alert" style="color: var(--removed)">{{ erreur }}</p></sc-if>
+<sc-if value="{{ enFormulaire }}" hint-placeholder-val="{{ true }}"><form style="display: flex; flex-direction: column; gap: 14px; margin: 0" onSubmit="{{ envoyer }}">
+<sc-for list="{{ champs }}" as="x" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="{{ x.id }}">{{ x.nom }}</label><input class="champ" style="min-height: 40px" id="{{ x.id }}" type="{{ x.type }}" autoComplete="{{ x.auto }}" value="{{ x.val }}" onChange="{{ x.ecrire }}" readOnly="{{ bloque }}" aria-invalid="{{ x.faux }}" aria-describedby="{{ x.decrit }}"><sc-if value="{{ x.aide }}" hint-placeholder-val="{{ false }}"><p class="det" id="{{ x.idAide }}">{{ x.aide }}</p></sc-if></div></sc-for>
+<button type="submit" class="b acc" style="height: 40px; margin-top: 6px" disabled="{{ bloque }}">{{ bouton }}</button>
+</form></sc-if>
+<sc-if value="{{ suite }}" hint-placeholder-val="{{ false }}"><button type="button" class="b" style="height: 40px" onClick="{{ suite.faire }}">{{ suite.nom }}</button></sc-if>
+<sc-if value="{{ aide }}" hint-placeholder-val="{{ true }}"><p class="det">{{ aide }}</p></sc-if>
 </main></div>

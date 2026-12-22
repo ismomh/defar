@@ -1,7 +1,7 @@
 import fs from 'fs'; import assert from 'assert';
 const S=new URL('./',import.meta.url).pathname;
 const ch=(f)=>new Function('DCLogic','window','document','navigator',fs.readFileSync(S+'commun.js','utf8')+fs.readFileSync(S+f,'utf8')+';return Component')(class{constructor(p){this.props=p}setState(x){Object.assign(this.state,typeof x==='function'?x(this.state):x)}},{},{},{});
-const [A,P,M,C,Pu,V,Me,Ad,E]=['Accueil','Projet','Main','Creation','Publication','Versions','Membres','Admin','Etat'].map(x=>ch(x+'.js'));
+const [En,A,P,M,C,Pu,V,Me,Ad,E]=['Entree','Accueil','Projet','Main','Creation','Publication','Versions','Membres','Admin','Etat'].map(x=>ch(x+'.js'));
 const m=new M({}); const v=()=>m.renderVals(); let proj,enfants={};
 const t={target:{}}, val=(x)=>({target:{value:x}}), pause=()=>new Promise(r=>setTimeout(r,950));
 const maj=(K,cle,pr)=>{if(!enfants[cle])enfants[cle]=new K(pr);else{enfants[cle].props=pr}return enfants[cle].renderVals()};
@@ -11,6 +11,16 @@ const quitter=()=>{proj=null;enfants={}};
 const accueil=()=>new A({personne:v().personne,monde:v().monde,onOuvrir:v().ouvrir,onNouveau:v().nouveau}).renderVals();
 const vu=n=>v().personnes.find(x=>x.nom.startsWith(n)).choisir(), ev=n=>v().evenements.find(x=>x.nom.startsWith(n)).jouer();
 const menu=()=>projet().menu.flatMap(g=>g.entrees.map(e=>e.nom)), clic=n=>projet().menu.flatMap(g=>g.entrees).find(e=>e.nom===n).aller();
+// connexion et mots de passe
+{ const f=(o={})=>{const x=new En(o); return {r:()=>x.renderVals(), ecrire:(i,t)=>x.renderVals().champs[i].ecrire(val(t)), envoi:()=>x.renderVals().envoyer({preventDefault(){}}), x}}; let ok=0; const onEntrer=()=>ok++;
+let g=f({onEntrer}); assert(!g.r().suite); g.envoi(); assert(g.r().erreur&&!ok); g.ecrire(0,'awa@exemple.test'); g.ecrire(1,'x'); assert(!g.r().erreur); g.envoi(); assert.equal(ok,1);
+g=f({organisation:true,onEntrer}); g.r().suite.faire(); assert.equal(ok,2); g=f({etat:'attente',onEntrer}); g.envoi(); assert(g.r().bloque&&ok===2); g=f({etat:'incorrect'}); assert(g.r().champs[0].val&&!g.r().champs[1].val);
+g=f({etat:'invitation',onEntrer}); g.ecrire(0,'court'); g.envoi(); assert(g.r().erreur.includes('12')); g.ecrire(0,'je suis Awa Exemple'); g.envoi(); assert(g.r().erreur.includes('nom')); g.ecrire(0,'quatre mots bien choisis'); g.envoi(); assert(g.r().erreur.includes('différentes')); g.ecrire(1,'quatre mots bien choisis'); g.envoi(); assert.equal(ok,3);
+g=f({etat:'lienExpire'}); g.r().suite.faire(); assert.equal(g.r().titre,'Se connecter');
+g=f({etat:'changer'}); g.envoi(); assert(g.r().erreur.includes('actuel')); g.ecrire(0,'z'); g.ecrire(1,'quatre mots bien choisis'); g.ecrire(2,'quatre mots bien choisis'); g.envoi(); assert(g.r().titre.includes('est changé'));
+const e={preventDefault(){}}, a=new Ad({}); let r=a.renderVals(); const n=r.personnes.length; r.admettre(e); assert(a.renderVals().aideClasse==='faute'); a.renderVals().ecrireNom(val('Khady Exemple')); a.renderVals().ecrireAdresse(val('awa@exemple.test')); a.renderVals().admettre(e); assert(a.renderVals().aide.includes('déjà')); a.renderVals().ecrireAdresse(val('khady@exemple.test')); a.renderVals().admettre(e); r=a.renderVals(); assert(r.lien&&r.personnes.length===n+1); const u1=r.lien.url; r.copier(); assert.equal(a.renderVals().lien.copier,'Copié'); a.renderVals().terminer(); assert(!a.renderVals().lien); a.renderVals().personnes[0].lier(); r=a.renderVals(); assert(r.lien.titre.includes('Awa')&&r.lien.url!==u1); assert(!r.personnes.find(x=>x.nom.startsWith('Oumar')).retirer); assert(!JSON.stringify(r.journal).includes('jeton'));
+const s=new P({seance:1}); s.renderVals().reconnecter(e); assert(s.renderVals().mdpFaux&&s.renderVals().seance); s.renderVals().ecrireMdp(val('x')); s.renderVals().reconnecter(e); assert(!s.renderVals().seance&&s.renderVals().texte.endsWith('trois jours.')); }
+v().evenements.find(x=>x.nom==='Trop d\'essais').jouer(); assert.equal(v().etatEntree,'attente'); v().evenements.find(x=>x.nom==='Connexion').jouer(); v().entrer(); v().motDePasse(); assert.equal(v().etatEntree,'changer'); v().retour(); assert(v().surAccueil); v().sortir();
 // connexion, création, publication, versions, repartir
 assert(v().surEntree); v().entrer(); assert(v().surAccueil); accueil().nouveau();
 let c=new C({personne:'awa',monde:v().monde,onCreer:v().creer}); c.renderVals().creer(); assert(c.renderVals().manque); c.renderVals().nommer(val('Demandes de matériel')); c.renderVals().departs[1].choisir(); assert(c.renderVals().surModele); c.renderVals().creer();

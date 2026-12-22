@@ -42,11 +42,17 @@ body{margin:0}
 <div class="at {{ theme }}" style="min-height: {{ hauteur }}; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; background: var(--side)">
 <main class="carte" style="width: 100%; max-width: 440px; padding: 36px 32px; display: flex; flex-direction: column; gap: 14px">
 <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</span>
-<div role="status" class="pile" style="gap: 6px"><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><p>{{ texte }}</p><sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}"><p class="det">{{ detail }}</p></sc-if></div>
-<button type="button" class="b acc" style="height: 40px; margin-top: 10px" onClick="{{ entrer }}">{{ bouton }}</button>
+<div class="pile" style="gap: 6px"><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><sc-if value="{{ texte }}" hint-placeholder-val="{{ true }}"><p>{{ texte }}</p></sc-if><sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}"><p class="det">{{ detail }}</p></sc-if></div>
+<sc-if value="{{ erreur }}" hint-placeholder-val="{{ false }}"><p class="note" id="en-erreur" role="alert" style="color: var(--removed)">{{ erreur }}</p></sc-if>
+<sc-if value="{{ enFormulaire }}" hint-placeholder-val="{{ true }}"><form style="display: flex; flex-direction: column; gap: 14px; margin: 0" onSubmit="{{ envoyer }}">
+<sc-for list="{{ champs }}" as="x" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="{{ x.id }}">{{ x.nom }}</label><input class="champ" style="min-height: 40px" id="{{ x.id }}" type="{{ x.type }}" autoComplete="{{ x.auto }}" value="{{ x.val }}" onChange="{{ x.ecrire }}" readOnly="{{ bloque }}" aria-invalid="{{ x.faux }}" aria-describedby="{{ x.decrit }}"><sc-if value="{{ x.aide }}" hint-placeholder-val="{{ false }}"><p class="det" id="{{ x.idAide }}">{{ x.aide }}</p></sc-if></div></sc-for>
+<button type="submit" class="b acc" style="height: 40px; margin-top: 6px" disabled="{{ bloque }}">{{ bouton }}</button>
+</form></sc-if>
+<sc-if value="{{ suite }}" hint-placeholder-val="{{ false }}"><button type="button" class="b" style="height: 40px" onClick="{{ suite.faire }}">{{ suite.nom }}</button></sc-if>
+<sc-if value="{{ aide }}" hint-placeholder-val="{{ true }}"><p class="det">{{ aide }}</p></sc-if>
 </main></div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "default": "clair", "options": ["clair", "sombre"]}, "etat": {"editor": "enum", "default": "connexion", "options": ["connexion", "refuse", "expiree"]}, "onEntrer": {"editor": null}, "$preview": {"width": 1440, "height": 900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "default": "clair", "options": ["clair", "sombre"]}, "etat": {"editor": "enum", "default": "connexion", "options": ["connexion", "incorrect", "attente", "invitation", "invitationFaute", "lienExpire", "changer", "changerFaute", "change", "expiree", "refuse"]}, "organisation": {"editor": "boolean", "default": false}, "onEntrer": {"editor": null}, "onRetour": {"editor": null}, "$preview": {"width": 1440, "height": 900}}'>
 const stopper = (e) => { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); };
 const NOMS = { awa: 'Awa Exemple', moussa: 'Moussa Exemple', fatou: 'Fatou Exemple', oumar: 'Oumar Exemple' };
 const DESC = 'Absence demandée par un agent pour une période.';
@@ -97,19 +103,39 @@ const SCENARIO = 'Au-delà de 10 jours ouvrés, la DRH valide après le chef de 
 function compte(c, moi, theme) {
   const f = () => c.setState((s) => ({ compte: !s.compte }));
   return { initiales: moi[0].toUpperCase() + 'E', personneNom: NOMS[moi], compteNom: 'Compte de ' + NOMS[moi], compteOuvert: !!c.state.compte, basculerCompte: f, echapCompte: (e) => { if (e.key === 'Escape' && c.state.compte) { stopper(e); f(); } },
-    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
+    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, versMotDePasse: () => { c.setState({ compte: false }); if (c.props.onMotDePasse) c.props.onMotDePasse(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
     autreTheme: theme === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre', changerTheme: () => { const t = theme === 'sombre' ? 'clair' : 'sombre'; if (c.props.onTheme) c.props.onTheme(t); c.setState({ theme: t, compte: false }); } };
 }
 function mesurer(c) { const m = () => { const l = c.racine ? c.racine.offsetWidth : 0; if (l && l !== c.state.l) c.setState({ l }); }; m(); if (window.ResizeObserver && c.racine) { c.ro = new ResizeObserver(m); c.ro.observe(c.racine); } }
 const deQui = (q) => (/^[AEIOUYH]/i.test(NOMS[q]) ? 'd\'' : 'de ') + NOMS[q];
 class Component extends DCLogic {
+  constructor(props) { super(props); this.state = this.depart(props); }
+  depart(p) {
+    const e = p.etat ?? 'connexion', faute = { incorrect: 'Identifiant ou mot de passe incorrect.', attente: 'Trop d\'essais. Vous pourrez réessayer à 10 h 53, dans 1 minute.', invitationFaute: 'Mot de passe refusé : 12 caractères au moins.', changerFaute: 'Le mot de passe actuel n\'est pas le bon.' }[e] ?? '';
+    const base = { invitationFaute: 'invitation', changerFaute: 'changer', incorrect: 'connexion', attente: 'connexion' }[e] ?? e;
+    return { etat: base, attente: e === 'attente', erreur: faute, v: { id: p.rempli || faute || e === 'expiree' ? (p.personne ?? 'awa') + '@exemple.test' : '', mdp: p.rempli && !faute ? 'une phrase fictive' : '', actuel: '', neuf: '', encore: '' } };
+  }
+  componentDidUpdate(avant) { if (avant.etat !== this.props.etat) this.setState(this.depart(this.props)); }
   renderVals() {
-    const p = this.props, e = {
-      connexion: { titre: 'Se connecter', texte: 'Retrouvez vos projets d\'application, depuis n\'importe quel poste.', bouton: 'Continuer avec mon organisation' },
-      refuse: { titre: 'Votre compte n\'est pas encore admis', texte: 'Votre organisation vous a bien reconnu, sous le nom Fatou Exemple, mais le studio ne vous est pas ouvert.', detail: 'Demandez l\'accès à l\'administrateur du studio, puis revenez ici.', bouton: 'Utiliser un autre compte' },
-      expiree: { titre: 'Votre session a expiré', texte: 'Votre brouillon est gardé, avec toutes vos saisies enregistrées.', detail: 'Après la connexion, vous reviendrez à Gestion des congés › Objets gérés › Demande de congé.', bouton: 'Se reconnecter' },
-    }[p.etat ?? 'connexion'];
-    return { theme: p.theme ?? 'clair', hauteur: p.hauteur ?? '100vh', detail: null, ...e, entrer: () => p.onEntrer && p.onEntrer() };
+    const p = this.props, s = this.state, v = s.v, qui = p.personne ?? 'awa', id = qui + '@exemple.test';
+    const entrer = () => p.onEntrer && p.onEntrer(), vers = (etat) => () => this.setState({ etat, erreur: '', attente: false, v: { ...v, mdp: '' } }), faute = (erreur) => this.setState({ erreur });
+    const choix = () => (v.neuf.length < 12 ? faute('Mot de passe refusé : 12 caractères au moins.') : NOMS[qui].split(' ').concat(qui).some((m) => m.length > 3 && v.neuf.toLowerCase().includes(m.toLowerCase())) ? faute('Mot de passe refusé : il ne doit contenir ni votre nom ni votre identifiant.') : v.neuf !== v.encore ? faute('Les deux saisies sont différentes.') : true);
+    const C = { id: ['Identifiant', 'text', 'username'], mdp: ['Mot de passe', 'password', 'current-password'], actuel: ['Mot de passe actuel', 'password', 'current-password'], neuf: [s.etat === 'changer' ? 'Nouveau mot de passe' : 'Mot de passe', 'password', 'new-password', '12 caractères au moins. Une phrase de quelques mots convient bien. N\'y mettez pas votre nom.'], encore: ['Le même, une deuxième fois', 'password', 'new-password'] };
+    const connecter = () => (v.id.trim() && v.mdp ? entrer() : faute('Écrivez votre identifiant et votre mot de passe.'));
+    const orga = p.organisation ? { nom: 'Continuer avec le compte de l\'organisation', faire: entrer } : null, oubli = 'Mot de passe oublié, ou pas encore de compte ? Demandez un lien à l\'administrateur du studio.';
+    const e = {
+      connexion: { titre: 'Se connecter', champs: ['id', 'mdp'], bouton: 'Se connecter', envoi: connecter, suite: orga, aide: oubli },
+      expiree: { titre: 'Votre session a expiré', texte: 'Votre brouillon est gardé, avec toutes vos saisies enregistrées.', detail: 'Après la connexion, vous reviendrez à Gestion des congés › Objets gérés › Demande de congé.', champs: ['id', 'mdp'], bouton: 'Se reconnecter', envoi: connecter, suite: orga, aide: oubli },
+      invitation: { titre: 'Choisissez votre mot de passe', texte: 'Bonjour ' + NOMS[qui] + '. Votre identifiant est ' + id + '.', champs: ['neuf', 'encore'], bouton: 'Enregistrer et entrer', envoi: () => choix() === true && entrer() },
+      lienExpire: { titre: 'Ce lien ne sert plus', texte: 'Il a déjà servi, a été remplacé, ou date de plus de sept jours.', detail: 'Si vous avez déjà choisi votre mot de passe, connectez-vous. Sinon, demandez un nouveau lien à l\'administrateur du studio.', suite: { nom: 'Se connecter', faire: vers('connexion') } },
+      changer: { titre: 'Changer mon mot de passe', texte: 'Vos sessions ouvertes ailleurs se fermeront. Celle-ci continue.', champs: ['actuel', 'neuf', 'encore'], bouton: 'Changer le mot de passe', envoi: () => (!v.actuel ? faute('Écrivez votre mot de passe actuel.') : choix() === true && vers('change')()), suite: { nom: 'Annuler', faire: () => p.onRetour && p.onRetour() }, aide: 'Mot de passe actuel oublié ? Demandez un lien à l\'administrateur du studio.' },
+      change: { titre: 'Votre mot de passe est changé', texte: 'Il vaut dès la prochaine connexion. Vos autres sessions sont fermées.', suite: { nom: 'Revenir au studio', faire: () => p.onRetour && p.onRetour() } },
+      refuse: { titre: 'Votre compte n\'est pas encore admis', texte: 'Votre organisation vous a bien reconnu, sous le nom Fatou Exemple, mais le studio ne vous est pas ouvert.', detail: 'Demandez l\'accès à l\'administrateur du studio, puis revenez ici.', suite: { nom: 'Revenir à la connexion', faire: vers('connexion') } },
+    }[s.etat];
+    const vise = (k) => !!s.erreur && !s.attente && (/actuel/.test(s.erreur) ? k === 'actuel' : /deux saisies/.test(s.erreur) ? k === 'encore' : /refusé/.test(s.erreur) ? k === 'neuf' : k !== 'encore');
+    return { theme: p.theme ?? 'clair', hauteur: p.hauteur ?? '100vh', titre: e.titre, texte: e.texte ?? null, detail: e.detail ?? null, bouton: e.bouton ?? '', suite: e.suite ?? null, aide: e.aide ?? null, erreur: s.erreur, bloque: s.attente, enFormulaire: !!e.champs,
+      champs: (e.champs ?? []).map((k) => ({ id: 'en-' + k, idAide: 'en-aide-' + k, nom: C[k][0], type: C[k][1], auto: C[k][2], aide: C[k][3] ?? null, val: v[k], faux: vise(k), decrit: [vise(k) || s.attente ? 'en-erreur' : '', C[k][3] ? 'en-aide-' + k : ''].filter(Boolean).join(' ') || undefined, ecrire: (x) => { const t = x.target.value; this.setState((y) => ({ v: { ...y.v, [k]: t }, erreur: y.attente ? y.erreur : '' })); } })),
+      envoyer: (x) => { x.preventDefault(); if (!s.attente) e.envoi(); } };
   }
 }
 </script>

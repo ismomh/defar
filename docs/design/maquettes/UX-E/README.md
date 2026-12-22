@@ -2,11 +2,11 @@
 
 Maquette du Studio Web à plusieurs projets (lot L7, DA-25). Elle répond au brief `docs/design/studio-web/brief-UX-E-studio-multi-projets.txt` et suit la conception `docs/conception-studio-web.md`, avec le système de design [« Atelier »](../../systeme-atelier/) tel quel. L'intérieur d'un projet n'est pas redessiné.
 
-**Validée par Ismaël le 22 décembre 2026**, en deux temps : écrans 2, 5 et 6, puis tout le reste. C'est une **maquette, pas le produit** : données fictives, en mémoire, aucun code du studio modifié. Elle débloque le travail P7.
+**Validée par Ismaël le 22 décembre 2026**, en deux temps : écrans 2, 5 et 6, puis tout le reste. **Reprise le même jour à sa demande** : connexion par un identifiant et un mot de passe propres au studio, et liens à transmettre dans « Administration ». Cette reprise suit la passerelle déjà codée (`docs/studio-web.md`, W2) ; Ismaël ne l'a pas encore relue. C'est une **maquette, pas le produit** : données fictives, en mémoire, aucun code du studio modifié. Elle débloque le travail P7.
 
 ## Ouvrir la maquette
 
-- Version à essayer (artefact privé d'Ismaël) : <https://claude.ai/artifact/PGm4zEDN8s1fwjJKjd9Poo>. Page « Prototype », puis agrandir la planche (⤢) ; sur le canevas, un clic sélectionne la planche au lieu d'activer un bouton. Échap ferme aussi l'agrandissement. La bande pointillée du bas change de personne : elle ne fait pas partie du produit.
+- Version à essayer (artefact privé d'Ismaël) : <https://claude.ai/artifact/PGm4zEDN8s1fwjJKjd9Poo>. Page « Prototype », puis agrandir la planche (⤢) ; sur le canevas, un clic sélectionne la planche au lieu d'activer un bouton. Échap ferme aussi l'agrandissement. La bande pointillée du bas change de personne et montre les états de la connexion : elle ne fait pas partie du produit.
 - `captures/` : une image par planche, échelle 2, à lire sans l'artefact.
 - `planches/` : les fichiers de l'artefact (`canvas.json` et une planche par fichier). Ils ne s'ouvrent pas seuls dans un navigateur : il leur faut l'éditeur Design.
 - `source/` : ce qui produit les planches. `python3 source/build.py` les reconstruit ; `node source/parcours.mjs` joue le parcours complet sur la logique, sans navigateur.
@@ -21,13 +21,24 @@ Maquette du Studio Web à plusieurs projets (lot L7, DA-25). Elle répond au bri
 - **Assistant** : au menu des seules personnes autorisées ; « Propositions » reste visible pour tous.
 - **Menu d'un projet** : entrées « Membres » et « Versions » ajoutées.
 
+## Connexion et mots de passe (reprise)
+
+- **Identifiant et mot de passe du studio d'abord.** « Continuer avec le compte de l'organisation » est un bouton secondaire, présent si le studio est réglé ainsi.
+- **Incorrect** : un seul message, qui ne dit pas si le compte existe ; l'identifiant est gardé. **Trop d'essais** : l'heure du prochain essai est écrite, champs et bouton sont inactifs jusque-là.
+- **Lien d'invitation** : sert une fois, sept jours. Expiré, remplacé ou déjà utilisé : une seule page, qui propose de se connecter ou de demander un nouveau lien.
+- **Changer son mot de passe** : depuis le menu de la personne. Les autres sessions se ferment.
+- **Session expirée pendant un travail** : le mot de passe est demandé sur place, sans quitter la page ; la saisie en cours reste.
+- **Administration, Personnes** : « Ajouter » demande le nom et l'identifiant, puis montre le lien une seule fois. « Nouveau lien » sert à un mot de passe oublié ; l'ancien vaut tant qu'un nouveau n'est pas choisi. Le journal garde l'acte, jamais le lien.
+
+Écarts avec la passerelle au 22 décembre 2026, à coder : l'heure du prochain essai (elle ne donne que des minutes) et les champs inactifs ; la reconnexion sur place, sans changer de page ; l'écran du changement de mot de passe, dont seule la route existe.
+
 ## Ce qui n'est pas une décision
 
 Contenu de remplissage : dates et heures, journal, fichiers d'import et leurs refus, les deux modèles de départ (« Demande à valider », « Registre à tenir »), les limites affichées (20 projets ouverts, 10 essais, 50 Mo, 30 personnes), le budget de l'assistant (50 USD par mois, 3 USD par conversation), la dépense affichée, et la ligne « Justificatif » des attributs de Gestion des congés.
 
 ## Limites
 
-- Non dessinés : la suite du bouton « Maquettes », la navigation d'un projet ouvert sur téléphone.
+- Non dessinés : un studio réglé sur le seul compte de l'organisation, la reconnexion sur place avec ce compte, la suite du bouton « Maquettes », la navigation d'un projet ouvert sur téléphone.
 - Non essayés dans un navigateur : la navigation à la touche Tab et le retour du focus après Échap. L'attendu, composant par composant, est écrit dans la planche [Composants](captures/Composants.jpg).
 
 ## Planches
@@ -43,11 +54,24 @@ Contenu de remplissage : dates et heures, journal, fichiers d'import et leurs re
 | Capture | Écran | Taille |
 |---|---|---|
 | [Entree](captures/Entree.jpg) | Connexion | 1440 × 820 |
-| [EntreeRefus](captures/EntreeRefus.jpg) | Compte non admis | 1440 × 820 |
+| [EntreeOrganisation](captures/EntreeOrganisation.jpg) | Avec le compte de l'organisation, si le studio est réglé ainsi | 1440 × 820 |
+| [EntreeIncorrect](captures/EntreeIncorrect.jpg) | Identifiant ou mot de passe incorrect | 1440 × 820 |
+| [EntreeAttente](captures/EntreeAttente.jpg) | Trop d'essais, avec l'attente | 1440 × 820 |
+| [EntreeInvitation](captures/EntreeInvitation.jpg) | Lien d'invitation : choisir son mot de passe | 1440 × 820 |
+| [EntreeInvitationFaute](captures/EntreeInvitationFaute.jpg) | Lien d'invitation : mot de passe refusé | 1440 × 820 |
+| [EntreeLienExpire](captures/EntreeLienExpire.jpg) | Lien expiré, remplacé ou déjà utilisé | 1440 × 820 |
+| [EntreeChanger](captures/EntreeChanger.jpg) | Changer son mot de passe | 1440 × 820 |
+| [EntreeChangerFaute](captures/EntreeChangerFaute.jpg) | Changer : mot de passe actuel faux | 1440 × 820 |
+| [EntreeChange](captures/EntreeChange.jpg) | Mot de passe changé | 1440 × 820 |
 | [EntreeSeance](captures/EntreeSeance.jpg) | Session expirée pendant un travail (Awa) | 1440 × 900 |
+| [EntreeSeanceRefus](captures/EntreeSeanceRefus.jpg) | Session expirée : mot de passe incorrect | 1440 × 900 |
 | [EntreeExpiree](captures/EntreeExpiree.jpg) | Session expirée, page rouverte plus tard | 1440 × 820 |
+| [EntreeRefus](captures/EntreeRefus.jpg) | Compte de l'organisation non admis | 1440 × 820 |
 | [EntreeSombre](captures/EntreeSombre.jpg) | Connexion, thème sombre | 1440 × 820 |
+| [EntreeChangerSombre](captures/EntreeChangerSombre.jpg) | Changer son mot de passe, sombre | 1440 × 820 |
 | [EntreeTelephone](captures/EntreeTelephone.jpg) | 390 px | 390 × 844 |
+| [EntreeInvitationTelephone](captures/EntreeInvitationTelephone.jpg) | Lien d'invitation, 390 px | 390 × 844 |
+| [EntreeAttenteTelephone](captures/EntreeAttenteTelephone.jpg) | Trop d'essais, 390 px, sombre | 390 × 844 |
 
 ### 2. Accueil
 
@@ -158,11 +182,13 @@ Contenu de remplissage : dates et heures, journal, fichiers d'import et leurs re
 | Capture | Écran | Taille |
 |---|---|---|
 | [Admin](captures/Admin.jpg) | Personnes | 1440 × 820 |
-| [AdminRetrait](captures/AdminRetrait.jpg) | Retirer un accès : le seul responsable | 1440 × 900 |
+| [AdminRetrait](captures/AdminRetrait.jpg) | Retirer un accès : le seul responsable | 1440 × 980 |
 | [AdminProjets](captures/AdminProjets.jpg) | Projets, sans leur contenu | 1440 × 820 |
 | [AdminLimites](captures/AdminLimites.jpg) | Limites | 1440 × 820 |
 | [AdminAssistant](captures/AdminAssistant.jpg) | Assistant autorisé | 1440 × 900 |
 | [AdminJournal](captures/AdminJournal.jpg) | Journal des actes | 1440 × 820 |
+| [AdminLien](captures/AdminLien.jpg) | Personne ajoutée : le lien, montré une seule fois | 1440 × 960 |
+| [AdminNouveauLien](captures/AdminNouveauLien.jpg) | Nouveau lien : mot de passe oublié | 1440 × 900 |
 | [AdminTablette](captures/AdminTablette.jpg) | 1024 px, sombre | 1024 × 820 |
 
 ### 11. Sans assistant

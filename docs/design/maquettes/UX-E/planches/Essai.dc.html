@@ -103,7 +103,7 @@ const SCENARIO = 'Au-delà de 10 jours ouvrés, la DRH valide après le chef de 
 function compte(c, moi, theme) {
   const f = () => c.setState((s) => ({ compte: !s.compte }));
   return { initiales: moi[0].toUpperCase() + 'E', personneNom: NOMS[moi], compteNom: 'Compte de ' + NOMS[moi], compteOuvert: !!c.state.compte, basculerCompte: f, echapCompte: (e) => { if (e.key === 'Escape' && c.state.compte) { stopper(e); f(); } },
-    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
+    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, versMotDePasse: () => { c.setState({ compte: false }); if (c.props.onMotDePasse) c.props.onMotDePasse(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
     autreTheme: theme === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre', changerTheme: () => { const t = theme === 'sombre' ? 'clair' : 'sombre'; if (c.props.onTheme) c.props.onTheme(t); c.setState({ theme: t, compte: false }); } };
 }
 function mesurer(c) { const m = () => { const l = c.racine ? c.racine.offsetWidth : 0; if (l && l !== c.state.l) c.setState({ l }); }; m(); if (window.ResizeObserver && c.racine) { c.ro = new ResizeObserver(m); c.ro.observe(c.racine); } }

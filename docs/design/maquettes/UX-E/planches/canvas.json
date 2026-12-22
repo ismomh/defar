@@ -342,19 +342,99 @@
    "expand": "fill",
    "is_interactive": true
   },
-  "EntreeRefus.dc.html": {
+  "EntreeOrganisation.dc.html": {
    "x": 1520,
    "y": 0,
    "w": 1440,
    "h": 820,
-   "title": "Compte non admis",
+   "title": "Avec le compte de l'organisation, si le studio est réglé ainsi",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeIncorrect.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Identifiant ou mot de passe incorrect",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeAttente.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Trop d'essais, avec l'attente",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeInvitation.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 820,
+   "title": "Lien d'invitation : choisir son mot de passe",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeInvitationFaute.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 820,
+   "title": "Lien d'invitation : mot de passe refusé",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeLienExpire.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 820,
+   "title": "Lien expiré, remplacé ou déjà utilisé",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeChanger.dc.html": {
+   "x": 1520,
+   "y": 3060,
+   "w": 1440,
+   "h": 820,
+   "title": "Changer son mot de passe",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeChangerFaute.dc.html": {
+   "x": 0,
+   "y": 4080,
+   "w": 1440,
+   "h": 820,
+   "title": "Changer : mot de passe actuel faux",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeChange.dc.html": {
+   "x": 1520,
+   "y": 4080,
+   "w": 1440,
+   "h": 820,
+   "title": "Mot de passe changé",
    "page": "entree",
    "expand": "fill",
    "is_interactive": true
   },
   "EntreeSeance.dc.html": {
    "x": 0,
-   "y": 940,
+   "y": 5100,
    "w": 1440,
    "h": 900,
    "title": "Session expirée pendant un travail (Awa)",
@@ -362,9 +442,19 @@
    "expand": "fill",
    "is_interactive": true
   },
-  "EntreeExpiree.dc.html": {
+  "EntreeSeanceRefus.dc.html": {
    "x": 1520,
-   "y": 940,
+   "y": 5100,
+   "w": 1440,
+   "h": 900,
+   "title": "Session expirée : mot de passe incorrect",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeExpiree.dc.html": {
+   "x": 0,
+   "y": 6120,
    "w": 1440,
    "h": 820,
    "title": "Session expirée, page rouverte plus tard",
@@ -372,9 +462,19 @@
    "expand": "fill",
    "is_interactive": true
   },
+  "EntreeRefus.dc.html": {
+   "x": 1520,
+   "y": 6120,
+   "w": 1440,
+   "h": 820,
+   "title": "Compte de l'organisation non admis",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
   "EntreeSombre.dc.html": {
    "x": 0,
-   "y": 1960,
+   "y": 7140,
    "w": 1440,
    "h": 820,
    "title": "Connexion, thème sombre",
@@ -382,12 +482,42 @@
    "expand": "fill",
    "is_interactive": true
   },
-  "EntreeTelephone.dc.html": {
+  "EntreeChangerSombre.dc.html": {
    "x": 1520,
-   "y": 1960,
+   "y": 7140,
+   "w": 1440,
+   "h": 820,
+   "title": "Changer son mot de passe, sombre",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeTelephone.dc.html": {
+   "x": 0,
+   "y": 8160,
    "w": 390,
    "h": 844,
    "title": "390 px",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeInvitationTelephone.dc.html": {
+   "x": 470,
+   "y": 8160,
+   "w": 390,
+   "h": 844,
+   "title": "Lien d'invitation, 390 px",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeAttenteTelephone.dc.html": {
+   "x": 940,
+   "y": 8160,
+   "w": 390,
+   "h": 844,
+   "title": "Trop d'essais, 390 px, sombre",
    "page": "entree",
    "expand": "fill",
    "is_interactive": true
@@ -796,7 +926,7 @@
    "x": 1520,
    "y": 0,
    "w": 1440,
-   "h": 900,
+   "h": 980,
    "title": "Retirer un accès : le seul responsable",
    "page": "admin",
    "expand": "fill",
@@ -842,9 +972,29 @@
    "expand": "fill",
    "is_interactive": true
   },
+  "AdminLien.dc.html": {
+   "x": 0,
+   "y": 3920,
+   "w": 1440,
+   "h": 960,
+   "title": "Personne ajoutée : le lien, montré une seule fois",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminNouveauLien.dc.html": {
+   "x": 1520,
+   "y": 3920,
+   "w": 1440,
+   "h": 900,
+   "title": "Nouveau lien : mot de passe oublié",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
   "AdminTablette.dc.html": {
    "x": 0,
-   "y": 2980,
+   "y": 5000,
    "w": 1024,
    "h": 820,
    "title": "1024 px, sombre",
@@ -1090,11 +1240,24 @@
   "MainRepriseTablette.dc.html",
   "MainConfirmationTablette.dc.html",
   "Entree.dc.html",
-  "EntreeRefus.dc.html",
+  "EntreeOrganisation.dc.html",
+  "EntreeIncorrect.dc.html",
+  "EntreeAttente.dc.html",
+  "EntreeInvitation.dc.html",
+  "EntreeInvitationFaute.dc.html",
+  "EntreeLienExpire.dc.html",
+  "EntreeChanger.dc.html",
+  "EntreeChangerFaute.dc.html",
+  "EntreeChange.dc.html",
   "EntreeSeance.dc.html",
+  "EntreeSeanceRefus.dc.html",
   "EntreeExpiree.dc.html",
+  "EntreeRefus.dc.html",
   "EntreeSombre.dc.html",
+  "EntreeChangerSombre.dc.html",
   "EntreeTelephone.dc.html",
+  "EntreeInvitationTelephone.dc.html",
+  "EntreeAttenteTelephone.dc.html",
   "Creation.dc.html",
   "NouveauModele.dc.html",
   "NouveauManque.dc.html",
@@ -1140,6 +1303,8 @@
   "AdminLimites.dc.html",
   "AdminAssistant.dc.html",
   "AdminJournal.dc.html",
+  "AdminLien.dc.html",
+  "AdminNouveauLien.dc.html",
   "AdminTablette.dc.html",
   "SansObjets.dc.html",
   "SansArrivee.dc.html",
