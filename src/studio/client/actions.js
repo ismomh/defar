@@ -242,7 +242,6 @@ export async function agir(action, element) {
     }
     if (action === 'brouillon-publier') {
       const r = await appeler('POST', '/api/brouillon/publier', {});
-      if (etat.projetWeb) etat.projetWeb.version = r.version ?? {};
       // En mots de l'analyste : le décompte des changements et des modules ; les fichiers, repliés (remarque 8).
       const modules = new Set([...r.ecrits, ...r.supprimes].map((f) => /^modules\/([^/]+)\//.exec(f)?.[1]).filter(Boolean));
       etat.message = {

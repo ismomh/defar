@@ -91,7 +91,8 @@ export function creerPasserelle(config) {
   const sessions = creerMagasin({ duree: limites.session, inactivite: limites.sessionInactive });
   const sessionsEssai = creerMagasin({ duree: limites.session, inactivite: limites.sessionInactive });
   const billets = creerMagasin({ duree: 60 * 1000 });
-  const mains = creerMains(config);
+  // Les pages ouvertes sur le projet apprennent aussitôt que la main a changé.
+  const mains = creerMains({ ...config, surChangement: (projet, e) => { for (const f of flux) if (f.projet === projet) f.pousser('main', e); } });
   const libWf = libWfLocale(config.wf);
   if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
   const relais = config.ia ? creerRelais(config) : null;
@@ -99,7 +100,7 @@ export function creerPasserelle(config) {
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
   const resumes = creerResumes({ donnees: config.donnees, calculer: resumer });
   const positions = creerPositions(config);
-  const flux = new Set(); // flux ouverts : { valide, couper }
+  const flux = new Set(); // flux ouverts : { projet, valide, couper, pousser }
   const files = new Map(); // projet → fin de la dernière écriture
 
   // Premier lancement : l'administrateur nommé par l'exploitant est admis.
@@ -175,10 +176,10 @@ export function creerPasserelle(config) {
   }
 
   /**
-   * Transmet une requête et sa réponse. `adapter(corps)` change une réponse JSON réussie. Sans réponse dans le délai, le
+   * Transmet une requête et sa réponse. `adapter(corps)` change une réponse JSON réussie, `page(texte)` une page. Sans réponse dans le délai, le
    * processus du projet est tué : un calcul sans fin n'arrête que lui, et la requête suivante le relance.
    */
-  function transmettre(req, res, { port, jeton = null, projet, chemin, personne = null, adapter = null, valide = null }) {
+  function transmettre(req, res, { port, jeton = null, projet, chemin, personne = null, adapter = null, page = null, nom = null, valide = null }) {
     return new Promise((fini) => {
       const liberer = processus.occuper(projet);
       let abonne = null;
@@ -187,19 +188,30 @@ export function creerPasserelle(config) {
       const finir = () => { clearTimeout(delai); if (abonne) flux.delete(abonne); liberer(); fini(); };
       const amont = request({ host: '127.0.0.1', port, path: chemin, method: req.method, headers: { ...transmis(req.headers), ...(jeton ? { 'x-defar-jeton': jeton } : {}), ...(personne ? { [ENTETE_ACTEUR]: ecrireActeur(personne) } : {}) } }, (rep) => {
         const entetes = { ...transmis(rep.headers), ...SURS };
-        if (adapter && rep.statusCode < 300) {
+        if ((adapter || page) && rep.statusCode < 300) {
           const morceaux = [];
           rep.on('data', (m) => morceaux.push(m));
           rep.on('end', () => {
             delete entetes['content-length'];
+            if (page) { res.writeHead(rep.statusCode, entetes); res.end(page(Buffer.concat(morceaux).toString('utf8'))); finir(); return; }
             try { json(res, rep.statusCode, adapter(JSON.parse(Buffer.concat(morceaux).toString('utf8')))); } catch { json(res, 502, { erreur: 'réponse illisible du projet' }); }
             finir();
           });
           return;
         }
         res.writeHead(rep.statusCode, entetes);
-        if (valide) { res.flushHeaders(); abonne = { valide, couper: () => { amont.destroy(); res.end(); } }; flux.add(abonne); }
-        rep.pipe(res);
+        if (valide) {
+          res.flushHeaders();
+          // La passerelle ajoute ses événements (la main) à ceux du projet, jamais au milieu de l'un d'eux.
+          let entier = true;
+          const attendent = [];
+          const vider = () => { if (entier) for (const m of attendent.splice(0)) res.write(m); };
+          rep.on('data', (m) => { entier = m.length >= 2 && m.at(-1) === 10 && m.at(-2) === 10; });
+          rep.pipe(res);
+          rep.on('data', vider);
+          abonne = { projet: nom, valide, couper: () => { amont.destroy(); res.end(); }, pousser: (type, donnees) => { attendent.push(`event: ${type}\ndata: ${JSON.stringify(donnees)}\n\n`); vider(); } };
+          flux.add(abonne);
+        } else rep.pipe(res);
         rep.once('close', () => { if (!rep.complete) res.destroy(); finir(); });
       });
       amont.on('error', () => {
@@ -220,7 +232,8 @@ export function creerPasserelle(config) {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
-      return transmettre(req, res, { ...cible, chemin: '/' });
+      // Le thème choisi dans le menu du compte s'applique avant le dessin.
+      return transmettre(req, res, { ...cible, chemin: '/', page: (texte) => texte.replace('</head>', '  <script src="/theme.js"></script>\n</head>') });
     }
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle) throw new Refus(404, 'introuvable');
@@ -236,7 +249,7 @@ export function creerPasserelle(config) {
       const encoreValide = () => Boolean(sessions.valable(session) && registre.personne(personne.id) && registre.droit(projet, personne.id));
       return transmettre(req, res, {
         ...cible, chemin: `${chemin}${suite}`,
-        ...(regle.flux ? { valide: encoreValide } : {}),
+        ...(regle.flux ? { valide: encoreValide, nom: projet } : {}),
         ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible })) } : {}),
       });
     }
@@ -305,7 +318,7 @@ export function creerPasserelle(config) {
     let fichier = null;
     if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
-    if (chemin === '/entree.js') fichier = new URL('./client/entree.js', import.meta.url);
+    if (chemin === '/entree.js' || chemin === '/theme.js') fichier = new URL(`./client${chemin}`, import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
@@ -457,7 +470,7 @@ export function creerPasserelle(config) {
       if (!droit) throw new Refus(404, 'projet introuvable');
       if (m[2]) { positions.noter(personne.id, m[1], await lireJson(req)); return { corps: { note: true } }; }
       const [version] = await revisions.lister(m[1], { limite: 1 });
-      return { corps: { ...registre.projet(m[1]), droit, main: mains.lire(m[1]), version: version ?? null } };
+      return { corps: { ...registre.projet(m[1]), droit, assistant: Boolean(relais) && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
@@ -473,6 +486,9 @@ export function creerPasserelle(config) {
       if (quoi === 'membres') {
         if (!permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
         registre.definirMembre(projet, corps, personne);
+        // Devenue lectrice, une personne ne garde pas la main.
+        const main = mains.lire(projet);
+        if (main && !permet(registre.droit(projet, main.id), 'modifier')) mains.rendre(projet, main.id);
         return { corps: { membres: registre.membres(projet) } };
       }
       if (corps.action === 'rendre') mains.rendre(projet, personne.id);
@@ -777,6 +793,7 @@ export function creerPasserelle(config) {
     async demarrer() { await relais?.demarrer(); return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
     async fermer() {
       clearInterval(horloge);
+      mains.fermer();
       await Promise.all([arreter(studio), arreter(essai)]);
       await Promise.all(files.values());
       await resumes.fermer();

@@ -16,9 +16,10 @@ export const adresseApi = (chemin) => `${location.pathname.replace(/\/[^/]*$/, '
 export const seance = { reprendre: null, enCours: false };
 
 /** Requête à l'API du studio, avec le jeton de la page. Refusée faute de session, elle n'a rien fait : elle repart après la reconnexion. */
-export async function demander(chemin, options = {}) {
+export const demander = (chemin, options) => demanderA(adresseApi(chemin), options);
+async function demanderA(adresse, options = {}) {
   for (;;) {
-    const r = await fetch(adresseApi(chemin), { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } });
+    const r = await fetch(adresse, { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } });
     if (r.status !== 401 || !seance.reprendre) return r;
     const { code } = await r.clone().json().catch(() => ({}));
     if (code !== 'session-terminee') return r;
@@ -26,8 +27,11 @@ export async function demander(chemin, options = {}) {
   }
 }
 
-export async function appeler(methode, chemin, corps) {
-  const r = await demander(chemin, {
+/** Route propre au Studio Web (/studio/…), hors du projet : jamais appelée en local. */
+export const appelerStudio = (methode, adresse, corps) => appelerA(methode, adresse, corps);
+export const appeler = (methode, chemin, corps) => appelerA(methode, adresseApi(chemin), corps);
+async function appelerA(methode, adresse, corps) {
+  const r = await demanderA(adresse, {
     method: methode,
     headers: corps !== undefined ? { 'content-type': 'application/json' } : {},
     body: corps !== undefined ? JSON.stringify(corps) : undefined,

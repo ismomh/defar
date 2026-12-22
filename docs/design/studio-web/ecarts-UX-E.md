@@ -48,6 +48,8 @@
 | Saisie en cours gardée, puis remise | Déjà là | l'écran seulement : le texte reste dans la page, et le serveur refuse déjà une remise si l'élément a changé |
 | Essai | À compléter | un essai par personne (il est commun au projet), « Remettre au départ », « Quitter l'essai » |
 
+> **Étape faite le 22 décembre 2026, sauf l'essai** (captures 14 à 22). Différences avec la maquette : les pages « Membres » et « Versions » et les scénarios en échec arrivent avec leurs étapes ; les champs en lecture gardent le cadenas du studio ; un bouton « Ne pas la garder » permet d'oublier une saisie gardée ; sur un téléphone, « Essayer » se réduit à son icône pour laisser place au nom du projet ; sur une tablette, le menu reste déplié tant que la personne ne le replie pas, comme dans le studio. Une saisie dont le champ a changé entre-temps n'est jamais remise : le texte reste affiché, à recopier.
+
 ### Publication et versions
 
 | Sujet | État | Ce qui manque côté serveur |
@@ -65,7 +67,7 @@
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
-| Changer un droit, retirer, dernier responsable protégé | Déjà là | un concepteur qui devient lecteur doit aussi perdre la main |
+| Changer un droit, retirer, dernier responsable protégé | Déjà là | un concepteur qui devient lecteur perd aussi la main (étape 3) |
 | Ajouter en choisissant dans une liste | Absent | la liste des personnes admises est réservée à l'administrateur ; il en faut une, réduite aux noms, pour les responsables |
 | Assistant autorisé par personne | Déjà là | écrit, dans la suite de la PR #27 |
 

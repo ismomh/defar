@@ -7,7 +7,7 @@
 import { adresseDe } from '../adresses.js';
 import { appelerFiche } from './api.js';
 import { cellule, echapper, elementListe, messages, pluriel } from './commun.js';
-import { etat } from './etat.js';
+import { etat, sansAssistant } from './etat.js';
 
 /** Le modèle montré : le projet, ou le brouillon ouvert (comme l'état de la barre du haut). */
 export const quelModele = () => {
@@ -240,6 +240,7 @@ export const enteteFiche = (titre, sousTitre, actions = '') => `<div class="stud
  * modèle, voyagent dans l'attribut ; le serveur le retrouve à son tour dans le modèle à l'envoi.
  */
 export function boutonProposer(element) {
+  if (sansAssistant()) return '';
   return `<button type="button" class="studio-proposer" data-action="proposer" data-element="${echapper(JSON.stringify(element))}" aria-label="${echapper(`Proposer un changement : ${element.libelle}`)}"><wf-icon name="message"></wf-icon><span>Proposer un changement</span></button>`;
 }
 

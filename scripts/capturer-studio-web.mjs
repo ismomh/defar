@@ -2,7 +2,8 @@
 // Captures du Studio Web pour la documentation et la comparaison à la maquette UX-E, en thème clair et sombre :
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
-// Playwright. Étapes 1 et 2 du travail P7 : connexion et mots de passe, accueil et création d'un projet.
+// Playwright. Étapes 1 à 3 du travail P7 : connexion et mots de passe, accueil et création, barre de
+// contexte et prise en main. `--etape 3` : cette étape seule.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -12,7 +13,7 @@ import { creerComptes } from '../src/studio-web/comptes.js';
 import { ouvrirBanc } from '../tests/studio-web/banc.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
-const { values: o } = parseArgs({ options: { wf: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio-web') } } });
+const { values: o } = parseArgs({ options: { etape: { type: 'string' }, wf: { type: 'string' }, sortie: { type: 'string', default: join(racine, 'docs/captures/studio-web') } } });
 const wf = o.wf ?? process.env.DEFAR_WF ?? join(racine, '..', 'wf');
 const sortie = resolve(o.sortie);
 mkdirSync(sortie, { recursive: true });
@@ -26,7 +27,9 @@ try {
   await banc.installer('conges', { awa: 'responsable' });
   const { adresse } = banc.config;
   const lien = () => `${adresse}/invitation?jeton=${creerComptes(banc.config).inviter(banc.idDe('awa')).secret}`;
-  for (const [theme, colorScheme] of [['clair', 'light'], ['sombre', 'dark']]) {
+  const THEMES = [['clair', 'light'], ['sombre', 'dark']];
+  const themes = (etape) => (!o.etape || o.etape === etape ? THEMES : []);
+  for (const [theme, colorScheme] of themes('1')) {
     const contexte = await navigateur.newContext({ colorScheme, deviceScaleFactor: 2, viewport: { width: 1440, height: 820 }, locale: 'fr-FR' });
     const page = await contexte.newPage();
     const prendre = (nom) => page.screenshot({ path: join(sortie, `${nom}-${theme}.jpg`), type: 'jpeg', quality: 80 });
@@ -84,7 +87,7 @@ try {
     await page.getByRole('button', { name: 'Créer le projet' }).click();
     await page.getByRole('heading', { name: 'Par où commencer' }).waitFor();
   };
-  for (const [theme, colorScheme] of [['clair', 'light'], ['sombre', 'dark']]) {
+  for (const [theme, colorScheme] of themes('2')) {
     const nom = theme === 'clair' ? 'awa' : 'fatou';
     if (nom === 'fatou') banc.registre.admettre({ identifiant: 'fatou@exemple.test', nom: 'Fatou Exemple' });
     const { contexte, page } = await session(nom, { colorScheme });
@@ -107,5 +110,61 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await prendre('13-accueil-telephone');
     await contexte.close();
+  }
+
+  // Étape 3 : barre de contexte et prise en main, à deux personnes.
+  if (themes('3').length) {
+    if (!banc.registre.personnes().some((p) => p.identifiant.startsWith('fatou'))) banc.registre.admettre({ identifiant: 'fatou@exemple.test', nom: 'Fatou Exemple' });
+    banc.registre.admettre({ identifiant: 'moussa@exemple.test', nom: 'Moussa Exemple' });
+    const id = await banc.installer('conges', { moussa: 'responsable', awa: 'concepteur', fatou: 'lecteur' }, 'Gestion des congés');
+    await banc.installer('gestion-salles', { moussa: 'responsable' }, 'Réservation de salles');
+    const fiche = `${adresse}/p/${id}/#/modele/objets/conges/DemandeConge`;
+    for (const [theme, colorScheme] of themes('3')) {
+      const pages = {};
+      for (const n of ['awa', 'moussa', 'fatou']) {
+        ({ page: pages[n] } = await session(n, { colorScheme }));
+        await pages[n].goto(fiche);
+        await pages[n].waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+      }
+      const prendre = (n, page, options = {}) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, ...options });
+      const { awa, moussa, fatou } = pages;
+      const description = awa.locator('[data-modele-detail] textarea').first();
+      const qui = (page, texte) => page.locator('[data-web-menu="contexte"]').filter({ hasText: texte }).waitFor();
+      await description.fill(`Absence demandée par un agent (${theme}).`);
+      await description.blur();
+      await qui(awa, 'Vous modifiez');
+      await qui(moussa, 'Awa modifie');
+      await awa.goto(`${adresse}/p/${id}/#/`);
+      await awa.locator('[data-web-menu="contexte"]').click();
+      await prendre('14-barre-contexte', awa);
+      await awa.keyboard.press('Escape');
+      await awa.goto(fiche);
+      await prendre('15-une-autre-modifie', moussa);
+      await moussa.getByRole('button', { name: 'Reprendre la main…' }).click();
+      await prendre('16-reprendre-confirmation', moussa);
+      await description.fill('Absence demandée par un agent. Un justificatif est demandé au-delà de trois jours.');
+      await moussa.getByRole('alertdialog').getByRole('button', { name: 'Reprendre la main' }).click();
+      await awa.locator('.studio-extrait').waitFor();
+      await prendre('17-main-reprise', awa);
+      await awa.setViewportSize({ width: 1024, height: 768 });
+      await prendre('18-main-reprise-tablette', awa);
+      await awa.setViewportSize({ width: 390, height: 844 });
+      await awa.reload();
+      await awa.locator('.studio-extrait').waitFor();
+      await prendre('19-main-reprise-telephone', awa);
+      await awa.setViewportSize({ width: 1440, height: 820 });
+      await prendre('20-lecteur', fatou);
+      await moussa.locator('[data-web-menu="projets"]').click();
+      await moussa.getByRole('link', { name: 'Tous mes projets' }).waitFor();
+      await moussa.locator('.studio-bulle a[aria-current]').waitFor();
+      await prendre('21-changer-de-projet', moussa);
+      await moussa.keyboard.press('Escape');
+      await moussa.locator('[data-web-menu="contexte"]').click();
+      await moussa.getByRole('button', { name: 'Rendre la main' }).click();
+      await awa.getByRole('heading', { name: 'La main est libre' }).waitFor();
+      await prendre('22-main-libre', awa);
+      await awa.getByRole('button', { name: 'Ne pas la garder' }).click();
+      for (const p of Object.values(pages)) await p.context().close();
+    }
   }
 } finally { await navigateur.close(); await banc.fermer(); }

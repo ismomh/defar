@@ -4,6 +4,7 @@
 // le serveur (repli). Aucun redessin sous une saisie en cours.
 import { adresseApi, appeler, ecrituresEnVol, seance } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
+import { lireContexte, surMain } from './contexte.js';
 import { etat, racine } from './etat.js';
 import { zoneConversation } from './vue-assistant.js';
 
@@ -115,6 +116,7 @@ export async function ouvrirFlux() {
     if (d.battement) liaison.battement = d.battement;
     arreterRepli();
     surveillerSilence();
+    if (etat.projetWeb) lireContexte().catch(() => {});
     // Rattrape ce qui a changé avant l'abonnement : pendant une coupure, mais aussi entre le premier
     // chargement de la page et ce « bonjour » (un changement fait là n'est poussé à personne). Le flux n'est
     // dit ouvert qu'ensuite : tout changement postérieur arrive par lui.
@@ -122,6 +124,7 @@ export async function ouvrirFlux() {
     else { try { await charger({ garderMessage: true, siChange: true }); } catch { actualiser(); } }
     if (liaison.source === source) marquerFlux('ouvert');
   });
+  ecouter('main', surMain);
   ecouter('battement', () => {});
   ecouter('conversation', surConversation);
   ecouter('propositions', () => actualiser());

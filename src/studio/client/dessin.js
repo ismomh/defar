@@ -135,11 +135,12 @@ function montrerLigneActive() {
   if (l.top < c.top || l.bottom > c.bottom) corps.scrollTop += l.top - c.top - Math.max(0, (c.height - l.height) / 3);
 }
 
-export function dessiner() {
+/** `cadreSeul` : la barre et le menu seulement ; le contenu attend la fin de la saisie en cours (flux.js). */
+export function dessiner({ cadreSeul = false } = {}) {
   if (!etat.projet) return;
   const r = route();
   const vue = VUES[r.vue];
-  etat.aRedessiner = false;
+  etat.aRedessiner = cadreSeul;
   const z = zones(r, vue());
   const cleRoute = JSON.stringify(r);
   const conteneurs = dessinees && racine.contains(dessinees.cadre) ? conteneursDesZones() : null;
@@ -161,6 +162,7 @@ export function dessiner() {
     const aRendre = [];
     if (z.barre !== dessinees.barre) aRendre.push(remplacer('barre', z.barre));
     if (z.menu !== dessinees.menu) aRendre.push(remplacer('menu', z.menu));
+    if (cadreSeul) z.contenu = dessinees.contenu;
     if (z.contenu !== dessinees.contenu) {
       const memeVue = dessinees.route === cleRoute;
       const memeColonne = memeVue || (VUES_MODELE.includes(r.vue) && dessinees.vue === r.vue);

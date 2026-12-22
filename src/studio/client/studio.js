@@ -8,6 +8,7 @@
 import { agir } from './actions.js';
 import { nommerReperes } from './cadre.js';
 import { echapper, estEtroit, etroit, telephone } from './commun.js';
+import { premierAvis } from './contexte.js';
 import { charger, dessiner } from './dessin.js';
 import { ecrirePersonaDansLAdresse, etat, racine, route } from './etat.js';
 import { ouvrirFlux, saisieEnCours } from './flux.js';
@@ -245,5 +246,4 @@ function afficherErreur(e) {
   etat.signature = null;
   racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible" data-studio-indisponible>${echapper(`Le studio n'a pas pu lire l'état du modèle (${e.message}). La page se rétablira d'elle-même dès qu'il sera de nouveau lisible.`)}</wf-alert>`;
 }
-demarrerSeance();
-charger().then(ouvrirFlux, (e) => { afficherErreur(e); ouvrirFlux(); });
+demarrerSeance().then(() => charger()).then(() => { premierAvis(); return ouvrirFlux(); }, (e) => { afficherErreur(e); ouvrirFlux(); });

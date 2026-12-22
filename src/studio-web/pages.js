@@ -10,7 +10,7 @@ export const icone = (trace, taille = 16) => `<svg width="${taille}" height="${t
 export const GRILLE = 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z';
 export const document = (titre, corps, classe = '') => `<!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${echapper(titre)} · Studio defar</title><link rel="stylesheet" href="/pages.css"><script src="/entree.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${echapper(titre)} · Studio defar</title><link rel="stylesheet" href="/pages.css"><script src="/theme.js"></script><script src="/entree.js" defer></script></head>
 <body${classe ? ` class="${classe}"` : ''}>${corps}</body></html>
 `;
 const OUBLI = 'Mot de passe oublié, ou pas encore de compte ? Demandez un lien à l\'administrateur du studio.';

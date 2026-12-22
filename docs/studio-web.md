@@ -105,6 +105,15 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 
 `/nouveau` crée un projet vide ou à partir d'un modèle de départ (`src/studio-web/modeles/`, projets complets et fictifs, copiés sans lien ensuite). Un projet vide reçoit un module à son nom et un rôle « Utilisateur », à renommer librement : un modèle sans module ni rôle serait en erreur. Un projet neuf n'est pas publié : il s'ouvre sur « Premier brouillon », avec la main à son auteur, et sa première publication fait la version 1.
 
+## Barre de contexte et prise en main
+
+Dans un projet, la barre du haut (`src/studio/client/contexte.js`) dit quel brouillon ou quelle version on regarde et qui modifie. Elle permet de changer de projet, de prendre, rendre ou reprendre la main, et de choisir le thème. Le studio local garde la sienne.
+
+- Quand la main change, la passerelle ajoute un événement `main` (`{ cause, main, de }`, cause `prise`, `rendue`, `reprise` ou `liberee`) au flux de chaque page ouverte sur le projet. Les champs se ferment ou se rouvrent sans rechargement.
+- Une saisie en cours au moment d'une reprise est gardée dans l'onglet (`sessionStorage`), jamais envoyée. Elle peut être copiée, puis remise d'un clic quand la main est libre, à condition que son champ n'ait pas changé.
+- Un lecteur, ou toute personne qui n'a pas la main, voit les fiches en lecture avec la raison ; publier est réservé au responsable. Ce sont des aides : la passerelle refuse de toute façon (table de `droits.js`).
+- L'assistant n'apparaît que pour une personne autorisée. Le thème choisi (`src/studio-web/client/theme.js`) reste dans le navigateur.
+
 ## Versions et Git
 
 Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`), que le serveur seul écrit. L'auteur d'une révision est `<nom> <<id>@studio.invalid>` : le courriel n'y figure pas. Les dossiers cachés (`.defar`) n'y entrent pas. Une modification faite hors du studio reçoit sa propre version, « Modifications faites hors du studio », avant la publication suivante. Git 2.28 ou plus récent est nécessaire.
@@ -135,4 +144,4 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 `src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

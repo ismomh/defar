@@ -8,7 +8,7 @@ export const racine = document.getElementById('studio');
 
 export const etat = {
   projet: null,
-  projetWeb: null, // Studio Web seulement (seance.js) : { droit, depart, version } du projet ; null en local
+  projetWeb: null, // Studio Web seulement (contexte.js) : { id, libelle, moi, droit, main, version, depart, assistant } ; null en local
   propositions: [],
   proposition: null, // proposition affichée (complète)
   // Version relue (conception-edition-directe.md, section 12) : celle de la revue réellement dessinée, { id, version }.
@@ -71,6 +71,16 @@ export const etat = {
   valeursPanneau: null,
   panneauRegle: null,
 };
+
+/** Studio Web : pourquoi le projet est en lecture (« lecteur » : son droit ; « main » : une autre personne le modifie), ou null. */
+export const lectureWeb = () => {
+  const w = etat.projetWeb;
+  if (!w) return null;
+  if (w.droit === 'lecteur') return 'lecteur';
+  return w.main && w.main.id !== w.moi.id ? 'main' : null;
+};
+/** Studio Web : l'assistant n'est pas offert à cette personne sur ce projet. */
+export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.assistant);
 
 /**
  * Vues du groupe « Modèle » (#/modele/<vue>…). « parametres » et « structures » n'ont d'entrée au menu que si le

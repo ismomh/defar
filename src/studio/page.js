@@ -16,8 +16,10 @@ import { attributsIntegrite, CDN_WF } from '../maquettes/index.js';
 export const MODULES_CLIENT = [
   'actions',
   'api',
+  'avis',
   'cadre',
   'commun',
+  'contexte',
   'dessin',
   'etat',
   'flux',

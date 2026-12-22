@@ -1,6 +1,6 @@
 // Studio, client : vue d'ensemble (à traiter, ce que décrit le modèle, qui fait quoi, capacités du projet).
 import { cellule, echapper, entete, lienLigne, page, pluriel } from './commun.js';
-import { etat } from './etat.js';
+import { etat, sansAssistant } from './etat.js';
 import { lienCellule, lienElement } from './modele.js';
 
 /** Noms montrés par tuile de la vue d'ensemble. */
@@ -45,7 +45,7 @@ ${m.fonctionnalites.map((f) => `  ${cellule(f.label)} | ${f.ecrans} | ${m.roles.
   const arrivee = etat.projetWeb && !etat.projetWeb.version ? parOuCommencer(etat.projetWeb, cycles.length > 0) : '';
   return page(`${entete(p.app.label ?? p.app.nom ?? 'Projet', arrivee ? 'Nouveau projet, jamais publié' : sousTitre)}
 ${arrivee}<section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
-${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : '<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. Écrivez une demande à l\'assistant pour faire évoluer l\'application.</p>'}
+${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : `<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. ${sansAssistant() ? 'Les fiches du groupe « Modèle » se modifient directement.' : 'Écrivez une demande à l\'assistant pour faire évoluer l\'application.'}</p>`}
 </section>
 <section class="studio-section" aria-labelledby="studio-modele"><h2 id="studio-modele">Ce que décrit le modèle</h2>
 <div class="studio-tuiles">

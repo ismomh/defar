@@ -2,10 +2,11 @@
 // Une session expirée pendant le travail ne fait pas quitter la page : un bandeau demande le mot de passe, la saisie en
 // cours reste dans son champ, et les requêtes refusées repartent d'elles-mêmes après la connexion (api.js, demander).
 // Maquette : docs/design/maquettes/UX-E/ (écran « Session expirée pendant un travail »).
-import { JETON, seance } from './api.js';
+import { JETON, appelerStudio, seance } from './api.js';
+import { montrerAvis, retirerAvis } from './avis.js';
 import { echapper, pluriel } from './commun.js';
-import { dessiner } from './dessin.js';
-import { etat, racine, route } from './etat.js';
+import { poserContexte } from './contexte.js';
+import { etat, racine } from './etat.js';
 
 const ADRESSE_PROJET = /^\/p\/[a-z0-9-]+\/$/;
 let moi = null; // personne qui a ouvert la page : elle seule peut s'y reconnecter
@@ -27,13 +28,9 @@ function retenirOuLOnEst() {
   fetch(`/studio/projets/${location.pathname.split('/')[2]}/position`, { method: 'POST', keepalive: true, headers: { ...entetes, 'content-type': 'application/json' }, body: JSON.stringify({ ancre: location.hash, ou: page }) }).catch(() => {});
 }
 
-export function demarrerSeance() {
+/** Prépare la page d'un projet du Studio Web ; tenue une fois son contexte lu, avant le premier dessin. */
+export async function demarrerSeance() {
   if (!ADRESSE_PROJET.test(location.pathname)) return;
-  lireMoi().then((m) => { moi = m; }).catch(() => {});
-  fetch(`/studio${location.pathname.replace('/p/', '/projets/').slice(0, -1)}`, { headers: entetes }).then((r) => (r.ok ? r.json() : null)).then((p) => {
-    etat.projetWeb = p;
-    if (p && !p.version && etat.projet && route().vue === 'accueil') dessiner();
-  }).catch(() => {});
   seance.reprendre = reprendre;
   window.addEventListener('pagehide', retenirOuLOnEst);
   // Sur un téléphone, une page mise de côté peut être fermée sans « pagehide ».
@@ -44,6 +41,10 @@ export function demarrerSeance() {
     const m = await lireMoi().catch(() => null);
     if (m?.id === moi.id) reconnecte();
   });
+  try {
+    moi = await lireMoi();
+    if (moi) poserContexte(await appelerStudio('GET', `/studio${location.pathname.replace('/p/', '/projets/').slice(0, -1)}`), moi);
+  } catch { /* la page s'ouvre sans la barre du Studio Web ; un rechargement la rend */ }
 }
 
 function reprendre() {
@@ -56,15 +57,7 @@ function reprendre() {
   return attente.promesse;
 }
 
-/** Le bandeau vit à côté des zones dessinées (cadre.js) : un redessin de la page ne le touche pas. */
-function placer(contenu, classe) {
-  bandeau?.remove();
-  bandeau = document.createElement('section');
-  bandeau.className = `studio-seance ${classe}`;
-  bandeau.innerHTML = contenu;
-  const cadre = racine.querySelector(':scope > wf-layout > .wf-layout');
-  if (cadre) cadre.insertBefore(bandeau, cadre.querySelector(':scope > main')); else racine.prepend(bandeau);
-}
+const placer = (contenu, classe) => { bandeau = montrerAvis('seance', contenu, `studio-seance ${classe}`); };
 
 function montrer() {
   const n = etat.projet?.brouillon?.etapes ?? 0;
@@ -132,7 +125,7 @@ function reconnecte() {
   seance.enCours = false;
   placer('<p role="status">Vous êtes reconnecté. Votre saisie est là où vous l\'aviez laissée.</p>', 'est-reprise');
   const montre = bandeau;
-  setTimeout(() => montre.remove(), 8000);
+  setTimeout(() => { if (bandeau === montre) retirerAvis('seance'); }, 8000);
   if (avaitLeFocus) { const m = racine.querySelector('main'); if (m) { m.tabIndex = -1; m.focus({ preventScroll: true }); } }
   tenir();
 }

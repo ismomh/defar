@@ -9,18 +9,23 @@ import { adresseDe } from '../adresses.js';
 import { ecrireSaisie } from './api.js';
 import { echapper, elementFil, pluriel } from './commun.js';
 import { charger, dessiner } from './dessin.js';
-import { etat, racine } from './etat.js';
+import { garderSaisie, raisonLecture } from './contexte.js';
+import { etat, lectureWeb, racine } from './etat.js';
 import { saisieEnCours } from './flux.js';
 import { cleFiche, ficheDe } from './modele.js';
 import { contrainteDesValeurs } from './surfaces-objets.js';
 
 // ---- Garde pendant une conversation (décision 9) ---------------------------------------------------------------
 
-/** Les surfaces passent en lecture tant qu'une conversation de l'assistant en mode Proposer est en cours. */
-export const enLecture = () => etat.conversation?.statut === 'en cours' && etat.conversation?.mode !== 'discuter';
+/**
+ * Les surfaces passent en lecture tant qu'une conversation de l'assistant en mode Proposer est en cours ; dans le Studio
+ * Web, aussi pour un lecteur et tant qu'une autre personne a la main.
+ */
+export const enLecture = () => Boolean(lectureWeb()) || etat.conversation?.statut === 'en cours' && etat.conversation?.mode !== 'discuter';
 export const TEXTE_GARDE = 'L\'assistant prépare des changements : vos saisies reprendront à la fin';
 /** Bandeau de la garde, avec « Arrêter » (la conversation en cours), ou rien. */
 export function bandeauGarde() {
+  if (lectureWeb()) return raisonLecture();
   if (!enLecture()) return '';
   return `<wf-alert variant="info" title="${echapper(TEXTE_GARDE)}" data-garde-saisie>Les champs de cette fiche sont en lecture.<div class="studio-actions"><wf-button icon="x" data-action="conv-arreter">Arrêter</wf-button></div></wf-alert>`;
 }
@@ -360,6 +365,8 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
         // La fiche a changé ailleurs : elle est rafraîchie, la saisie n'est pas faite (section 5).
         etat.fiches.set(cle, { empreinte: etat.index?.empreinte, fiche: e.donnees.fiche });
       }
+      // Studio Web : la main vient d'être prise par une autre personne ; ce qui était écrit est gardé (contexte.js).
+      if (e.code === 'main-prise' && !aBlanc) garderSaisie(hote?.dataset?.cleChamp ? hote : undefined);
       const texte = e.message.charAt(0).toUpperCase() + e.message.slice(1);
       if (aBlanc) throw e;
       if (hote?.dataset?.cleChamp) marquerChamp(hote, texte);
@@ -390,7 +397,8 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     // du seul module touché ; les événements du flux qui portent cette écriture sont ignorés (etat.ecritures).
     if (r.fiche) etat.fiches.set(cle, { empreinte: r.empreinte, fiche: r.fiche });
     if (elementFiche.sorte === 'besoin' && etat.besoin) etat.besoin.empreinteElement = r.empreinteElement ?? null;
-    if (hote?.dataset?.cleChamp) marquerChamp(hote, null);
+    // Revenue dans le champ avant la réponse : sa nouvelle saisie n'est pas redessinée sous elle.
+    if (hote?.dataset?.cleChamp && !hote.contains(document.activeElement)) marquerChamp(hote, null);
     etat.statutSaisie = statutDe(r, cle, elementFiche);
     majStatut(cle);
     await apres?.(r);

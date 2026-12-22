@@ -71,9 +71,9 @@ export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, org
     config, donnees, fournisseur, passerelle, registre, navigateur, connecter, idDe,
     admettre: (...noms) => { for (const n of noms) registre.admettre({ identifiant: `${n}@exemple.test` }); },
     /** Installe un projet d'exemple ; `membres` : { nom: droit }, le premier responsable en est l'auteur. */
-    async installer(exemple, membres) {
+    async installer(exemple, membres, libelle = exemple) {
       const auteur = Object.keys(membres).find((k) => membres[k] === 'responsable');
-      const p = await registre.creerProjet({ libelle: exemple }, registre.personne(idDe(auteur)), (d) => cpSync(join(RACINE, 'examples', exemple), d, { recursive: true, filter: (f) => !/[\\/]\.defar($|[\\/])/.test(f) }));
+      const p = await registre.creerProjet({ libelle }, registre.personne(idDe(auteur)), (d) => cpSync(join(RACINE, 'examples', exemple), d, { recursive: true, filter: (f) => !/[\\/]\.defar($|[\\/])/.test(f) }));
       for (const [nom, droit] of Object.entries(membres)) if (nom !== auteur) registre.definirMembre(p.id, { identifiant: `${nom}@exemple.test`, droit });
       return p.id;
     },
