@@ -1,6 +1,6 @@
 # Remplacer un approbateur absent
 
-> **Statut :** conçue le 22 décembre 2026, **retenue par délégation** le même jour ([registre](decisions/registre.md), DA-32). **Étapes 1 à 4 réalisées** (modèle et moteur de référence, `spring-react`, documents, fabrication et outillage, même jour) ; étape 5 à suivre (section 11). Ismaël a **validé la maquette UX-I** le 22 décembre 2026, avec les choix qui l'accompagnaient ; il peut encore revenir sur chaque décision (section 10).
+> **Statut :** conçue le 22 décembre 2026, **retenue par délégation** le même jour ([registre](decisions/registre.md), DA-32). **Réalisée le même jour, étapes 1 à 5** (modèle et moteur de référence, `spring-react`, documents, fabrication et outillage, écrans ; section 11). Ismaël a **validé la maquette UX-I** le 22 décembre 2026, avec les choix qui l'accompagnaient ; il peut encore revenir sur chaque décision (section 10).
 > **Origine :** chantier 20 de la [feuille de route](feuille-de-route.md) (lot L6), recommandation BUS-02, décision D-H7 ([DA-17](decisions/registre.md)). Le besoin a été relevé par le second pilote (E13 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md)).
 > **Essais :** règles des sections 3 et 4 jouées le 22 décembre 2026 sur une copie jetable du moteur de référence (section 8). Ce qui concerne `spring-react` est lu dans le code, pas exécuté.
 > **Vocabulaire :** la **personne absente** est l'approbateur désigné par le circuit. Son **remplaçant** décide à sa place pendant une période. Un **remplacement** est la ligne qui le dit.
@@ -222,6 +222,6 @@ Prototype dans une copie jetable de la référence, sur `gestion-salles` modifi�
 2. **`spring-react`** : table, requêtes, annuaire (D13), mêmes cas sur PostgreSQL, arrêt pendant une décision, refus de démarrer sans la capacité. À la réalisation : un circuit gardé d'une version précédente (`formerCircuits`) qui porte `delegation` requiert lui aussi `delegation/1` et les deux modèles de notification.
 3. **Documents** : source `onBehalfOf`, avertissement, vecteurs, dans les deux moteurs.
 4. **Fabrication et outillage** : famille `remplacements` avec un mutant par règle D3, D7, D8, D9 et D10 ; section du bon, opération typée, comparaison, studio. Exemples : `epreuve-documents` et, pour la portée, `epreuve-cloisonnement`.
-5. **Écrans des applications**, selon la maquette UX-I validée ; parcours et axe.
+5. **Écrans des applications**, selon la maquette UX-I validée ; parcours et axe. *Réalisée le 22 décembre 2026 ([`client-web.md`](client-web.md), « Remplacements »).* Ajout à la maquette : le bandeau de décision porte les boutons d'accord et de refus quand l'écran du remplaçant ne les a pas, faute de quoi il ne pourrait pas décider. Limite : sans aucun écran de l'entité dans son profil, il voit la tâche sans pouvoir ouvrir la demande.
 
 L'étape 1 touche `src/execution/workflow.js` et l'étape 2 `socle/processus` : elles passent après M7 de la mise à jour (ligne A) et se coordonnent avec le journal probant (ligne G). La conception des courriels n'attend rien d'ici.

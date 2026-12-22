@@ -14,13 +14,14 @@ import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
+import { BoutonDeTransition } from '../rendu/Bouton';
 import { ChoixDuConteneur } from '../rendu/Conteneurs';
 import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type TableauExportable } from '../rendu/contexte';
 import { avecFicheOuverte, PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
-import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
+import { normaliserContenu, normaliserEcran, parcourir, texte, type Composant, type Noeud } from '../rendu/noeuds';
 import { affichage, type Conteneur } from '../theme/affichage';
 import { useMedia } from '../theme/apparence';
-import { BandeauDeDecision, PanneauDApprobation } from './Approbation';
+import { BandeauDeDecision, decisionsSansBouton, PanneauDApprobation } from './Approbation';
 import { PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
@@ -190,7 +191,7 @@ interface ProprietesDEcran {
 }
 
 export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcran) {
-  const { meta } = useApplication();
+  const { meta, session } = useApplication();
   const { region } = useSocle();
   const naviguer = useNavigate();
   const lieu = useLocation();
@@ -281,12 +282,18 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   // Fiche en pleine page : le circuit et l'historique se lisent à droite, si la place le permet.
   const fichePleine = (fiche || genere) && !assistant;
   const aDroite = fichePleine && !panneau && assezLarge && (approbation !== null || historique !== null);
-  const circuit = approbation ? <PanneauDApprobation approbation={approbation} enColonne={aDroite} /> : null;
+  const circuit = approbation ? <PanneauDApprobation approbation={approbation} login={session.login} enColonne={aDroite} /> : null;
   const journal = historique && entite ? <PanneauDHistorique key={aDroite ? 'droite' : 'suite'} entite={entite} id={historique.id} version={historique._version} ouvertDOffice={aDroite} /> : null;
+  const placees = new Set<string>();
+  parcourir(affiche, (c) => { if (c.nom === 'button' && typeof c.attributs.transition === 'string') placees.add(c.attributs.transition); });
+  const decisions = approbation && entite
+    ? decisionsSansBouton(approbation, session.login, meta.workflows.filter((w) => w.entity === entite).flatMap((w) => w.transitions), enregistre?._allowed?.transitions ?? [], placees)
+    : [];
+  const occupe = formulaire !== null && formulaire.occupation !== null;
   const complements = (
     <>
       {formulaire?.enregistrement?._import ? <MentionDeReprise marque={formulaire.enregistrement._import} /> : null}
-      {approbation ? <BandeauDeDecision approbation={approbation} /> : null}
+      {approbation ? <BandeauDeDecision approbation={approbation} login={session.login} actions={decisions.length ? decisions.map((t) => <BoutonDeTransition key={t.id} transition={t.id} apparence={{ type: t.reject ? 'default' : 'primary', danger: t.reject === true, disabled: occupe, icon: undefined, 'data-transition': t.id }} />) : undefined} /> : null}
       {aDroite ? null : circuit}
       {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
       {fichePleine ? null : journal}
