@@ -16,12 +16,14 @@ import {
   listeLiens, modulesIndex,
 } from './modele.js';
 import { surfacesDroits, surfacesRole, surfacesRoleApplicatif, surfacesRolesApplicatifs } from './surfaces-droits.js';
+import { lienExpliquer, ongletsDroits, vueExplication } from './vue-explication.js';
 import { badgeReserve, caseParametres, caseReprises, casePortee, COLONNES_DROITS } from './vues-metier.js';
 
 const applicatifs = () => etat.index?.rolesApplicatifs ?? [];
 
 export function fichesDroits(r) {
   const e = r.element;
+  if (e?.sorte === 'explication') return [];
   if (e?.sorte === 'role') return [{ sorte: 'role', module: e.module, nom: e.nom }];
   if (e?.sorte === 'roleApplicatif') return [{ sorte: 'roleApplicatif', nom: e.nom }];
   if (e?.sorte === 'droits') return [{ sorte: 'droits', module: e.module }];
@@ -46,6 +48,7 @@ export function fichesDroitsALire(r) {
 export function vueDroits() {
   const r = route();
   const e = r.element;
+  if (e?.sorte === 'explication') return vueExplication();
   const app = applicatifs();
   const groupes = [
     ...(app.length ? [{
@@ -63,7 +66,7 @@ export function vueDroits() {
     vue: 'droits', titre: 'Droits', compte: `${app.length ? `${pluriel(app.length, 'rôle applicatif', 'rôles applicatifs')}, ` : ''}${pluriel(roles, 'rôle')} de module`, groupes, ouvert,
     vide: '<wf-empty title="Aucun rôle" icon="shield">Le modèle ne déclare encore aucun rôle.</wf-empty>',
   });
-  return listeEtFiche('droits', colonne, detailDroits(r), 'Droits choisis');
+  return listeEtFiche('droits', colonne, `${ongletsDroits('matrice')}${detailDroits(r)}`, 'Droits choisis');
 }
 
 function detailDroits(r) {
@@ -145,8 +148,8 @@ function carteDroits(d) {
   const matrice = m.lignes.map((l) => `    ${lienCellule({ sorte: 'role', module: d.module, nom: l.role }, l.label)}${avecPortee ? `${l.reserve ? badgeReserve(l) : ''} | ${portee(l)}` : ''}${m.avecParametres ? ` | ${caseParametres(l)}` : ''}${m.avecReprises ? ` | ${caseReprises(l)}` : ''} | ${cases(l)} | ${boutonProposer({ sorte: 'role', module: d.module, nom: l.role, libelle: `Rôle ${l.label}` }).replace(/\|/g, '\\|')}`);
   const entites = d.entites.map((e) => `<div class="studio-droits-entite" data-modele-droits-entite="${echapper(`${d.module}:${e.entite}`)}">
   <div class="studio-detail-modele-tete"><wf-heading level="3" title="${echapper(`Accès à ${e.label}`)}" subtitle="${echapper(`${d.module}:${e.entite} · par rôle`)}"></wf-heading>${boutonProposer({ sorte: 'droits', module: d.module, nom: e.entite, libelle: `Droits sur ${e.label}` })}</div>
-  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t), ...(s ? [''] : [])].join('|'))}">
-${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}${s ? ` | ${l.apres ? s.boutonAcces(e.entite, l) : ''}` : ''}`).join('\n')}
+  <wf-table columns="${echapper(['Rôle', ...COLONNES_DROITS.map(([, t]) => t), ''].join('|'))}">
+${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => cellule(l.apres?.[k] ?? '—')).join(' | ')}  | ${l.apres ? `${s ? s.boutonAcces(e.entite, l) : ''}${lienExpliquer(`${d.module}:${l.role}`, `${d.module}:${e.entite}`, `${l.label}, ${e.label}`)}` : ''}`).join('\n')}
   </wf-table>
   ${s ? s.surfaceAcces(e.entite) : ''}
 </div>`).join('\n');
@@ -170,7 +173,7 @@ function ficheRole(f) {
   const fcts = (f.fonctionnalites ?? []).map((x) => `<li>${echapper(x.label)} <span class="studio-petit">${echapper(x.nom)}</span></li>`).join('');
   // « Données visibles » filtrées par une règle nommée : la case mène à la fiche de la règle.
   const caseAcces = (x, k) => (k === 'filtre' && x.filtreRegle ? lienCellule({ sorte: 'regle', ...x.filtreRegle }, x.filtre ?? x.filtreRegle.label) : cellule(x[k] ?? '—'));
-  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${COLONNES_DROITS.map(([k]) => caseAcces(x, k)).join(' | ')}${s ? ` | ${s.boutonAcces(x.entite)}` : ''}`);
+  const objets = (f.entites ?? []).map((x) => `    ${lienCellule({ sorte: 'entite', module: f.module, nom: x.entite }, x.label)} | ${COLONNES_DROITS.map(([k]) => caseAcces(x, k)).join(' | ')} | ${s ? s.boutonAcces(x.entite) : ''}${lienExpliquer(`${f.module}:${f.nom}`, `${f.module}:${x.entite}`, x.label)}`);
   const params = (f.parametres ?? []).map((x) => ({ element: { sorte: 'parametre', module: f.module, nom: x.nom }, titre: x.label }));
   const rattachement = [
     f.reserve && `<dt>Condition</dt><dd><span class="studio-etiquette est-neutre" data-reserve>${echapper(f.reserve)}</span></dd>`,
@@ -185,7 +188,7 @@ ${s?.proprietes ?? ''}
 <h3>Fonctionnalités</h3>
 ${s?.fonctionnalites || (fcts ? `<ul class="studio-liens" data-fonctionnalites-role>${fcts}</ul>` : '<p class="studio-petit">Aucune fonctionnalité.</p>')}
 <h3>Accès aux objets</h3>
-<wf-table columns="${echapper(['Objet', ...COLONNES_DROITS.map(([, t]) => t), ...(s ? [''] : [])].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
+<wf-table columns="${echapper(['Objet', ...COLONNES_DROITS.map(([, t]) => t), ''].join('|'))}" empty="Aucun accès déclaré" data-acces-role>
 ${objets.join('\n')}
 </wf-table>
 ${s?.acces ?? ''}

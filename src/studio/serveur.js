@@ -29,6 +29,7 @@ import { vuesMetier } from './vues.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
+import { expliquerDroit } from './explication.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
@@ -606,6 +607,18 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * GET /api/modele/explication?personne=&role=&objet=&action=&enregistrement=&structure= : « Expliquer un droit »
+   * (maquette UX-B, explication.js) sur l'état courant ; un choix absent ou disparu prend le premier possible.
+   */
+  async function explicationDuDroit(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const { espace } = etatCourant();
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
+    return expliquerDroit(contexte, espace, { persona: q.get('personne'), role: q.get('role'), entite: q.get('objet'), action: q.get('action'), enregistrement: q.get('enregistrement'), structure: q.get('structure') });
+  }
+
+  /**
    * Groupe « Modèle » : aperçu d'un écran pour un persona (huit gardés, par empreinte de l'espace). Les vues du
    * groupe lisent l'index et la fiche d'un élément ; GET /api/modele, qui rendait tout le modèle, est retiré
    * (docs/conception-studio-echelle.md, étape 4).
@@ -1138,6 +1151,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
+    if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);

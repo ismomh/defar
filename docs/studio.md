@@ -636,6 +636,17 @@ L'analyste fabrique, lit et signe le bon sans quitter le studio (`src/studio/bon
 
 La vue d'ensemble montre le dernier bon, ses réserves à lire dans « À traiter » et ses réserves ouvertes. API : `GET /api/bon`, `POST /api/bon/fabriquer`, `/api/bon/reserves` et `/api/bon/signer`, `GET /api/bon/page` et `/api/bon/detail` ; résumé `bon` de `GET /api/projet`, absent sans bon. Tests : `tests/studio-bon.test.js` (job « Studio dans un navigateur »).
 
+### Expliquer un droit (maquette UX-B)
+
+Second onglet de la vue « Droits » (`src/studio/explication.js`, `client/vue-explication.js`, adresse `#/modele/droits/@expliquer?personne=…&objet=…&action=…&enregistrement=…`). Une question en quatre choix : une personne du jeu d'essai, un objet, une action (lire, créer, modifier, supprimer, ou une transition) et un enregistrement, remplacé par la structure visée pour une création. La question tient dans l'adresse. Maquette validée le 22 décembre 2026 : `docs/design/maquettes/UX-A-B-C-L5/`.
+
+- **La réponse est celle du moteur de référence**, sur l'état montré par le studio (le brouillon s'il est ouvert). Le raisonnement la suit étape par étape : ses rôles, le droit sur l'objet, la structure, la condition sur les enregistrements, l'état, le circuit, la condition de la transition. La première étape qui bloque arrête l'examen ; les suivantes sont « non examinées ». Si le raisonnement ne retrouvait pas la réponse du moteur, la page donne la réponse sans étapes plutôt qu'une explication fausse ; les tests vérifient que ce n'est le cas pour aucune question des projets d'exemple. **Tout nouveau contrôle d'accès du moteur demande donc son étape dans `explication.js`.**
+- **Autour** : la personne et ses rôles, les structures couvertes (au-delà de trente, seulement celles qui comptent), ceux qui peuvent faire la même chose, et ce qui changerait la réponse : ouvrir le rôle, ou le demander à l'assistant. La page explique, elle n'accorde rien.
+- **« On ne sait pas »** : une règle à développer décide, et le studio ne l'exécute pas.
+- **Depuis la matrice** : « Expliquer », sur chaque ligne rôle et objet, ouvre la page avec un porteur du rôle et l'objet déjà choisis.
+
+API : `GET /api/modele/explication`. Tests : `tests/studio-explication.test.js` (job « Studio dans un navigateur »).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

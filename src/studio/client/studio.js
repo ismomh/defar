@@ -19,6 +19,7 @@ import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
+import { choisirDansLaQuestion } from './vue-explication.js';
 import { marquerReserve, retenirSignataire } from './vue-bon.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
@@ -142,6 +143,9 @@ document.addEventListener('change', (ev) => {
     location.hash = adresseAnomalies(filtres);
     return;
   }
+  // « Expliquer un droit » : un choix de la question change l'adresse, donc la réponse.
+  const choixExplication = ev.target.closest('wf-select[data-explication-choix]');
+  if (choixExplication) { choisirDansLaQuestion(choixExplication.dataset.explicationChoix, ev.target.selectedIndex); return; }
   const personneStructures = ev.target.closest('wf-select[data-personne-structures]');
   if (personneStructures) {
     const id = personneStructures.dataset.ids.split(' ')[ev.target.selectedIndex];

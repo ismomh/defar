@@ -41,6 +41,7 @@ export const etat = {
   sujetRevue: null, // ce que relisent la revue et ses vues : l'identifiant de la proposition, ou « brouillon »
   besoin: null, // GET /api/besoin
   bon: null, // GET /api/bon : { enCours, erreur, bon }
+  explication: null, // GET /api/modele/explication : réponse à la question de l'adresse (vue « Droits », « Expliquer un droit »)
   signataires: {}, // nom saisi par signataire du bon (analyste, responsable), tant qu'il n'a pas signé
   vues: null, // vues métier de la proposition affichée (lignes retenues)
   vuesCle: null,

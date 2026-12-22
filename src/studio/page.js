@@ -42,6 +42,7 @@ export const MODULES_CLIENT = [
   'vue-brouillon',
   'vue-cycles',
   'vue-droits',
+  'vue-explication',
   'vue-ecrans',
   'vue-objets',
   'vue-parametres',

@@ -111,6 +111,24 @@ export function attendus(moteur, id) {
   return [...new Set(ouvertes(moteur, id).flatMap((a) => a.steps.filter((s) => s.status === 'pending').flatMap((s) => s.approvers)))].sort();
 }
 
+/**
+ * Circuits ouverts sur l'enregistrement, tels qu'une explication des droits les lit (src/studio/explication.js) :
+ * [{ transition (celle que le circuit autorise), onReject, label, etapes en attente : [{ label, approvers }],
+ * attend : une étape attend la décision de l'utilisateur de la session }].
+ */
+export function circuitsOuverts(moteur, session, id) {
+  return ouvertes(moteur, id).map((a) => {
+    const { circuit } = definition(moteur, a);
+    return {
+      transition: a.transition,
+      onReject: circuit.onReject ?? null,
+      label: circuit.label,
+      etapes: a.steps.filter((s) => s.status === 'pending').map((s) => ({ label: s.label, approvers: [...s.approvers] })),
+      attend: attendUneEtape(moteur, session, a),
+    };
+  });
+}
+
 /** Règle nommée qui sert de garde ({ "rule": "nom" }), ou null. */
 function regleNommee(moteur, expr) {
   if (!estObjet(expr) || Object.keys(expr).length !== 1 || expr.rule === undefined) return null;

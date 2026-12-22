@@ -57,6 +57,7 @@ export function libelleDansIndex(e) {
     case 'reprise': return m?.reprises?.find((d) => d.nom === e.nom)?.label ?? e.nom;
     case 'droits': return m?.label ?? e.module;
     case 'droitsApplication': return 'Qui fait quoi';
+    case 'explication': return 'Expliquer un droit';
     case 'structure': return etat.structures?.structures?.find((x) => x.cle === e.nom)?.libelle ?? e.nom;
     case 'fonctionnalite': return m?.fonctionnalites.find((f) => f.nom === e.nom)?.label ?? e.nom;
     case 'regle': return ficheDe({ sorte: 'regle', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom })?.label ?? e.nom;

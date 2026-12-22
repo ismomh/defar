@@ -85,7 +85,7 @@ function cleDuFocus(el, conteneur) {
   }
   // Un champ de wf (wf-input, wf-select) : son hôte porte le data-* qui le nomme.
   // Un champ d'une surface de saisie (chantier 13) : sa clé (data-cle-champ), ou le champ de recherche d'une liste.
-  const hote = el.closest('[data-cle-champ], [data-chercher-choix], [data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies], [data-reserve-lue], [data-signataire]');
+  const hote = el.closest('[data-cle-champ], [data-chercher-choix], [data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies], [data-reserve-lue], [data-signataire], [data-explication-choix]');
   if (hote && conteneur.contains(hote)) {
     const a = [...hote.attributes].find((x) => x.name.startsWith('data-'));
     return { sel: `[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`, rang: tous(`[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`).indexOf(el) };
@@ -142,7 +142,8 @@ export function dessiner() {
   const vue = VUES[r.vue];
   etat.aRedessiner = false;
   const z = zones(r, vue());
-  const cleRoute = JSON.stringify(r);
+  // Une autre question d'« Expliquer un droit » est la même vue : le focus reste sur la liste où l'on choisit.
+  const cleRoute = JSON.stringify(r.element?.sorte === 'explication' ? { vue: r.vue, element: 'explication' } : r);
   const conteneurs = dessinees && racine.contains(dessinees.cadre) ? conteneursDesZones() : null;
   if (!conteneurs) {
     racine.innerHTML = gabarit(r, z.contenu);
@@ -257,6 +258,8 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (fiches.length) await lireFiches(fiches, index.empreinte);
   // Vue « Structures » : l'arbre du jeu d'essai, relu seulement quand l'empreinte de l'espace change.
   if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
+  // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
+  if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
   let proposition = null;
   let vues = null;
   let vuesCle = null;
@@ -313,7 +316,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
   Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
