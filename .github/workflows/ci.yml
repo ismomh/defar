@@ -169,6 +169,9 @@ jobs:
       - run: npm ci
       - name: Socle (mvn verify)
         run: mvn -B -f cibles/spring-react/pom.xml install
+      # Bibliothèques Java du socle et bibliothèques du client web : aucune faille élevée ou critique connue (docs/modele-de-menace.md).
+      - name: Audit des dépendances de l'application
+        run: node cibles/spring-react/outils/audit-dependances.mjs
       - name: Fabriquer les applications d'exemple (cible « spring-react »)
         run: |
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles

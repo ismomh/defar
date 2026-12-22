@@ -622,7 +622,7 @@ Spécification de l'analyste : [`metamodele.md`](metamodele.md), « Calendrier �
 
 Une partie « à implémenter » (`modele.toImplement`) est le seul code propre à une application. Dans la référence, la partie `module:chemin` est le fichier `<dossier du module>/implementations/reference/<chemin>.js` (ex. `reservations/implementations/reference/rules.pasDeChevauchement.js`), qui **exporte par défaut une fonction**. Elle est relue si le fichier change. Le contrat d'une autre cible est le sien (pour `spring-react` : [`cibles/spring-react.md`](cibles/spring-react.md#parties--à-implémenter-)), mais les entrées, les sorties et la sémantique sont les mêmes.
 
-La fonction reçoit un objet :
+Un fichier qui emploie le réseau, le disque, l'horloge, le hasard ou un import est refusé avant d'être chargé ([`code-specifique.md`](code-specifique.md)). La fonction reçoit un objet :
 
 | Propriété | Toujours | Contenu |
 |---|---|---|

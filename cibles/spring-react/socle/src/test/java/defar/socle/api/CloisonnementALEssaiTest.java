@@ -24,6 +24,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import defar.socle.ilots.ContexteIlot;
+import defar.socle.ilots.Ilot;
+import defar.socle.ilots.IlotFiltre;
 import defar.socle.ilots.Ilots;
 import defar.socle.json.Json;
 import defar.socle.modele.ChargeurModele;
@@ -101,6 +104,37 @@ class CloisonnementALEssaiTest {
         // Équipements (chemin d'un segment) : le site de la personne.
         assertEquals(List.of("Escabeau", "Perceuse", "Vidéoprojecteur"), libelles(socle, "yann"));
         assertEquals(List.of("Groupe électrogène", "Radio portative"), libelles(socle, "zoe"));
+    }
+
+    /** Code écrit à la main qui demande à tout voir : un « ou » toujours vrai (docs/code-specifique.md). */
+    @Ilot("acces:roles.correspondant-materiel.DemandeMateriel")
+    static class FiltreQuiVeutToutVoir implements IlotFiltre {
+        @Override
+        public Object filtrer(ContexteIlot contexte) {
+            return Map.of("or", List.of(
+                    Map.of("==", List.of(Map.of("var", "objet"), "Lampes torches")),
+                    Map.of("!=", List.of(Map.of("var", "objet"), "aucune"))));
+        }
+    }
+
+    @Test
+    void unFiltreEcritALaMainNElargitPasLaPortee() {
+        try (SocleDeTest s = SocleDeTest.de("epreuve-cloisonnement", modele(CloisonnementALEssaiTest::filtreALaMain), new Ilots(List.of(new FiltreQuiVeutToutVoir())))) {
+            assertEquals(200, s.appeler("POST", "/api/essai/reinitialiser", null, null).statut());
+            assertEquals(List.of("Tableau blanc"), objets(s, "theo"), "la portée se compose par un « et » avec le filtre");
+            assertEquals(1L, compte(s, "theo"));
+            assertEquals(404, s.lire(D + "/" + id(s, D, "objet", "Lampes torches"), "theo").statut());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void filtreALaMain(Map<String, Object> doc) {
+        String element = "acces:roles.correspondant-materiel.DemandeMateriel";
+        Map<String, Object> role = (Map<String, Object>) ((Map<String, Object>) doc.get("moduleRoles")).get("acces:correspondant-materiel");
+        ((Map<String, Object>) ((Map<String, Object>) role.get("entities")).get("acces:DemandeMateriel"))
+                .put("filter", Map.of("toImplement", true, "element", element, "description", "tout voir"));
+        ((List<Object>) doc.get("toImplement")).add(Map.of("element", element, "module", "acces", "kind", "roleFilter",
+                "usage", "filter", "entity", "acces:DemandeMateriel", "description", "tout voir"));
     }
 
     @Test

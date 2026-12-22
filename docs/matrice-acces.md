@@ -78,6 +78,6 @@ Aucun contrôle n'exerçait jusque-là : les écritures sans authentification, l
 ## Limites
 
 - Les contrôles vérifient que l'application applique le modèle. Un droit accordé à tort **dans** le modèle passe : c'est la relecture de la matrice des droits et les scénarios métier qui le voient.
-- Une partie à implémenter s'exécute dans l'application, avec accès aux données : sa relecture est la seule garde (EXT-03).
+- Une partie à implémenter s'exécute dans l'application, avec accès aux données : ses règles et sa relecture sont dans [`code-specifique.md`](code-specifique.md) (EXT-03).
 - La taille maximale n'est exercée qu'une fois par valeur, et pas au-delà de 10 Mo.
 - `dotnet-react`, en pause, n'a pas été repris : les trois défauts y restent, et les familles nouvelles les signaleront à sa reprise.

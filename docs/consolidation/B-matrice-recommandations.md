@@ -210,7 +210,7 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 - **Rattachement :** L0.
 
 ### EXT-03 — Encadrer `toImplement` (P0)
-- **Statut :** partielle.
+- **Statut :** partielle ; règles et contrôle réalisés le 22 décembre 2026 ([`code-specifique.md`](../code-specifique.md)) : politique écrite, code hors contrat refusé avant chargement, test qu'un filtre écrit à la main n'élargit pas la portée dans les deux moteurs. Reste la réserve au bon pour une partie sensible non relue (après L3).
 - **Preuves :** contrat d'usage par îlot (`docs/cibles/spring-react.md`, « Contrat d'un îlot Java ») ; agent sans accès aux scénarios tenus à l'écart (`docs/fabrication.md`, l. 300) ; `provenance.json` ; empreintes des îlots au bon (`src/fabrication/bon.js`) ; relecture humaine au-dessus d'un seuil de risque, signalée au bon (`docs/orientation.md`, choix par défaut).
 - **Écarts et actions :** pas de politique de confiance écrite (un îlot s'exécute dans le processus du socle, avec accès aux données par le contexte) ; pas d'analyse de sécurité outillée du code d'îlot. Écrire la politique, ajouter une analyse statique au rang 5.
 - **Dépendances et risques :** risque qu'un îlot contourne les droits par `contexte.donnees()`.
@@ -288,7 +288,7 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 - **Rattachement :** L2 (scénarios métier).
 
 ### SEC-03 — Sécuriser le socle et ses frontières (P0)
-- **Statut :** partielle.
+- **Statut :** partielle ; modèle de menace écrit et audit des dépendances Java et du client en CI le 22 décembre 2026 ([`modele-de-menace.md`](../modele-de-menace.md)), HTTPS derrière un mandataire éprouvé en CI. Reste le test indépendant, qui dépend de l'organisation.
 - **Preuves :** OIDC strict et parcours Keycloak en CI ; CSP, CORS fermé, `X-Frame-Options` ; client HTTP sans redirection, `https` exigé, secrets jamais journalisés (`PrimitivesEnProductionTest.aucunSecretJournalise`) ; refus de démarrer en essai avec une configuration OIDC ; `npm audit --audit-level=high` en CI ; neutralisation des formules CSV.
 - **Écarts et actions :** aucun modèle de menace écrit ; HTTPS derrière un mandataire non éprouvé ; pas d'audit des dépendances Maven ni de test indépendant. Écrire le modèle de menace, ajouter l'audit Maven.
 - **Principes :** P-13, P-14.
