@@ -440,6 +440,30 @@ final class MoteurDeWorkflow {
         return liste;
     }
 
+    /**
+     * Structure de chaque tâche d'une page (docs/conception-structure-des-taches.md), quand la session la lit ; ajoutée
+     * après la pagination, pour ne lire que les enregistrements servis.
+     */
+    List<Map<String, Object>> avecStructures(Session session, List<Map<String, Object>> taches) {
+        List<Map<String, Object>> sortie = new ArrayList<>();
+        for (Map<String, Object> tache : taches) {
+            Entite e = moteur.modele().entite((String) tache.get("entity"));
+            Moteur.StructureLue lue = null;
+            if (moteur.estCloisonnee(e.ref())) {
+                String id = (String) ((Map<?, ?>) tache.get("record")).get("id");
+                lue = moteur.structureLisible(session, e, moteur.magasin().lire(e, id));
+            }
+            if (lue == null) {
+                sortie.add(tache);
+                continue;
+            }
+            Map<String, Object> complete = new LinkedHashMap<>(tache);
+            complete.put("structure", lue.lien());
+            sortie.add(complete);
+        }
+        return sortie;
+    }
+
     // ---------------------------------------------------------------- circuits d'approbation
 
     /** Identifiants de connexion désignés par un approbateur : rôle du module, personne nommée ou règle {@code approver}. */

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -235,7 +236,8 @@ public final class Routeur {
             });
         }
 
-        route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete())));
+        route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete(),
+                page -> moteur.processus().avecStructures(c.session(), page))));
         route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().taches(c.session()).size())));
         route("GET", "notifications", c -> Reponse.ok(paginer(moteur.processus().notifications(c.session(), "true".equals(c.requete().get("unread"))), c.requete())));
         route("GET", "notifications/count", c -> Reponse.ok(Map.of("count", moteur.processus().notifications(c.session(), true).size())));
@@ -381,11 +383,17 @@ public final class Routeur {
     }
 
     private static Map<String, Object> paginer(List<Map<String, Object>> items, Map<String, String> requete) {
+        return paginer(items, requete, UnaryOperator.identity());
+    }
+
+    /** Page d'une liste ; {@code completer} s'applique aux seuls éléments servis. */
+    private static Map<String, Object> paginer(List<Map<String, Object>> items, Map<String, String> requete,
+            UnaryOperator<List<Map<String, Object>>> completer) {
         int taille = Math.min(Math.max(nombre(requete.get("size"), 20), 1), 200);
         int page = Math.max(nombre(requete.get("page"), 1), 1);
         long debut = Math.min((long) (page - 1) * taille, items.size());
         Map<String, Object> sortie = new LinkedHashMap<>();
-        sortie.put("items", items.subList((int) debut, (int) Math.min(debut + taille, items.size())));
+        sortie.put("items", completer.apply(items.subList((int) debut, (int) Math.min(debut + taille, items.size()))));
         sortie.put("page", page);
         sortie.put("size", taille);
         sortie.put("total", items.size());

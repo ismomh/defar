@@ -316,6 +316,11 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
+    public List<Map<String, Object>> avecStructures(Session session, List<Map<String, Object>> taches) {
+        return moteur.transaction(() -> workflow.avecStructures(session, taches));
+    }
+
+    @Override
     public List<Map<String, Object>> notifications(Session session, boolean nonLues) {
         return notifications.de(session, nonLues);
     }
