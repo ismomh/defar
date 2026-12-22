@@ -204,15 +204,8 @@ export const NOTIONS_DIFFEREES = {
     executeePar: null,
     lieux: [{ fichier: 'domaine', motif: '/entities/*/behaviors/history', valeurs: [true] }],
   },
-  'approval.delegation': {
-    label: 'Délégation d\'une approbation',
-    effet: 'sansEffet',
-    preuve: 'acceptée par le schéma du workflow (business-lifecycle), lue par aucun moteur',
-    sonde: 'aucune délégation possible',
-    consequence: 'un approbateur ne peut pas déléguer sa décision ; elle reste aux approbateurs désignés',
-    executeePar: null,
-    lieux: [{ fichier: 'element', type: 'workflow', motif: '/approvals/*/delegation', valeurs: [true] }],
-  },
+  // approval.delegation en est sorti avec le remplacement d'un approbateur (docs/conception-remplacements.md) : exécuté
+  // par la référence (capacité delegation/1), sa sonde est inversée dans tests/differe.test.js.
   'events.delivery.retries': {
     label: 'Nouvelles tentatives d\'une réaction',
     effet: 'sansEffet',

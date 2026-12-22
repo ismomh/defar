@@ -169,7 +169,7 @@ class MigrationTest {
                 "colonne « defar_echec.evenement_id » NOT NULL dans la base, facultative dans le modèle",
                 "colonne « defar_echec.minuteur » absente (text)", "table « defar_minuteur » absente", "table « defar_appel » absente",
                 "table « defar_tentative » absente", "table « defar_parametre » absente", "table « defar_parametre_journal » absente",
-                "table « defar_historique » absente", "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"), verifier(v1).ecarts());
+                "table « defar_historique » absente", "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_remplacement » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"), verifier(v1).ecarts());
 
         Migration suivante = Migration.suivante(Schema.de(v1, 3), Schema.de(v1), "v1, socle de l'étape 6");
         assertEquals(List.of(), suivante.aDecider());
@@ -200,7 +200,7 @@ class MigrationTest {
                 "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
                 "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_approbation.auteur_declare » absente (text)", "colonne « defar_approbation.definition » absente (text)",
                 "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent",
-                "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"), verifier(v1).ecarts());
+                "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_remplacement » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"), verifier(v1).ecarts());
         Migration suivante = Migration.suivante(Schema.de(v1, 6), Schema.de(v1), "v1, socle des documents");
         assertEquals(List.of(), suivante.aDecider());
         String sql = suivante.sql();
@@ -224,7 +224,7 @@ class MigrationTest {
         jdbc.update("INSERT INTO \"defar_notification\" (\"id\", \"destinataire\", \"modele\", \"canaux\", \"sujet\", \"corps\", \"emise_le\", \"lue\")"
                 + " VALUES (gen_random_uuid(), 'awa', 'reservations:x', '[\"inApp\"]', 'Objet', 'Corps', now(), false)");
         assertEquals(List.of("colonne « defar_approbation.definition » absente (text)", "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent",
-                "index « ix_defar_notification_non_lues » absent", "table « defar_courriel » absente", "table « defar_version » absente"), verifier(v1).ecarts());
+                "index « ix_defar_notification_non_lues » absent", "table « defar_courriel » absente", "table « defar_remplacement » absente", "table « defar_version » absente"), verifier(v1).ecarts());
         Migration suivante = Migration.suivante(v1, 9, v1, Renommages.AUCUN, "v1, socle de la tenue en charge");
         assertEquals(List.of(), suivante.aDecider());
         jdbc.execute(suivante.sql());
@@ -862,6 +862,24 @@ class MigrationTest {
         flyway(dossier).migrate();
         assertTrue(verifier(v2).conforme(), verifier(v2).ecarts().toString());
         assertEquals(List.of("colonne « reservations_salle.localisation » en trop (absente du modèle)"), verifier(v2).avertissements());
+    }
+
+    /** Coupure au milieu d'une mise à jour : la connexion meurt une fois tout le SQL joué, avant la fin de la transaction. */
+    @Test
+    void uneCoupureAuMilieuDUneMigrationLaisseLaBaseIntacteEtLaSuivanteReussit(@TempDir Path dossier) throws Exception {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").ajouterMembre("reservations:Salle", "etage", Map.of("type", "integer")).charger();
+        Path suivante = dossier.resolve("V2__version_0_2_0.sql");
+        Files.writeString(dossier.resolve("V1__initiale.sql"), Migration.initiale(Schema.de(v1), "v1").sql(), StandardCharsets.UTF_8);
+        String sql = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2").sql();
+        Files.writeString(suivante, sql + "\nSELECT pg_terminate_backend(pg_backend_pid());\n", StandardCharsets.UTF_8);
+        assertThrows(FlywayException.class, () -> flyway(dossier).migrate());
+        assertTrue(verifier(v1).conforme(), verifier(v1).ecarts().toString());
+        assertEquals(List.of("1"), jdbc.queryForList("SELECT version FROM flyway_schema_history", String.class), "la tentative coupée ne laisse pas de trace");
+
+        Files.writeString(suivante, sql, StandardCharsets.UTF_8);
+        flyway(dossier).migrate();
+        assertTrue(verifier(v2).conforme(), verifier(v2).ecarts().toString());
     }
 
     private Flyway flyway(Path dossier) {

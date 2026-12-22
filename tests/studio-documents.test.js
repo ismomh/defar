@@ -80,7 +80,7 @@ test('fiche d\'un document : inventaire, correspondance en phrases, rôles, prod
   assert.deepEqual(f.entite, { module: 'materiel', nom: 'DemandeSortie', label: 'Demande de sortie' });
   assert.equal(f.gabarit.pages, 2);
   assert.equal(f.gabarit.chemin, 'modules/materiel/templates/bon-de-sortie.pdf');
-  assert.equal(f.inventaire.length, 20);
+  assert.equal(f.inventaire.length, 22);
   assert.equal(f.inventaire.find((c) => c.nom === 'cadre_reserve_magasin').etat, 'vide');
   assert.equal(f.inventaire.find((c) => c.nom === 'priorite').typeLabel, 'boutons radio');
   const phrase = (c) => f.correspondance.find((x) => x.champ === c).phrase;
@@ -109,7 +109,7 @@ test('element_lire sert la même fiche à l\'assistant, par son adresse', async 
   const lire = lecteurDElements();
   const f = await lire(espace, { adresse: '#/modele/documents/materiel/bon-de-sortie' });
   assert.equal(f.sorte, 'document');
-  assert.equal(f.correspondance.length, 19);
+  assert.equal(f.correspondance.length, 21);
 });
 
 test('choix de l\'aperçu : scénarios ordinaires qui créent l\'objet du document, personas, choix d\'office', () => {
@@ -304,7 +304,7 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     // Trois colonnes côte à côte à 1 360 px : inventaire, correspondance, aperçu.
     const boites = await Promise.all(['inventaire', 'correspondance', 'apercu'].map((c) => page.locator(`[data-colonne-${c}]`).boundingBox()));
     assert.ok(boites[0].x < boites[1].x && boites[1].x < boites[2].x, JSON.stringify(boites));
-    assert.equal(await page.locator('[data-inventaire] li').count(), 20);
+    assert.equal(await page.locator('[data-inventaire] li').count(), 22);
     assert.match(await page.locator('[data-correspondance="visa_chef"]').textContent(), /nom de la personne qui a décidé l'étape « Visa du chef de service »/);
     assert.equal(await page.locator('[data-etat-approbation="non-approuve"]').count(), 1);
     // Aperçu d'office : le scénario de l'approbation absente, donc le premier ; on choisit celui de la validation.

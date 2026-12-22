@@ -126,7 +126,8 @@ describe('dans le navigateur', { skip: raison }, () => {
       assert.equal(await page.locator('[data-etapes-scenario] details[open]').count(), 0);
       await page.locator('[data-action="scenario-deplier"]').click();
       assert.equal(await page.locator('[data-etapes-scenario] details:not([data-menu-actions]):not([open])').count(), 0);
-      assert.equal(await page.locator('[data-etapes-scenario] details[data-menu-actions][open]').count(), 0);
+      // « Tout déplier » n'ouvre pas les menus d'actions des étapes, qui déborderaient de l'écran.
+      assert.equal(await page.locator('[data-etapes-scenario] [data-menu-actions][open]').count(), 0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.deepEqual(problemes, []);
     } finally { await fermer(); }

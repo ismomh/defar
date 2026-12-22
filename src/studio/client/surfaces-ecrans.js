@@ -2,7 +2,7 @@
 // docs/conception-ecrans-scenarios.md, section 5). À côté du rendu, le plan de l'écran par blocs : section, onglet,
 // étape, tableau, boutons, champ. Une ligne se choisit dans le plan ou d'un clic sur le rendu, qui reste inerte ; elle
 // se déplace à la souris, par Alt et les flèches, ou par « Rangé dans » ; ses réglages sont sous le plan (libellé, rôles
-// qui la voient, condition par une règle nommée, colonnes d'un tableau, retirer). La mise en page au pixel se fait dans
+// qui la voient, condition par une règle nommée, colonnes d'un tableau, vues d'une liste (surfaces-vues.js), retirer). La mise en page au pixel se fait dans
 // l'éditeur de wf, dont la fiche donne les commandes. Chaque geste est une opération existante, avec le composant et le
 // conteneur attendus (décision 14), construite dans la file sur la fiche que la page tient alors (constructeurs de
 // saisie.js). Calcul du plan et des places : plan-ecran.js.
@@ -14,6 +14,7 @@ import { blocDe, deplacerDUnCran, natureDe, placeDe, placer, placerNouveau, plan
 import { seuleAction } from './clics.js';
 import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, envoyer, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
+import { reglagesDeListe } from './surfaces-vues.js';
 
 /** Types de composants de wf, dits à l'analyste (les autres gardent leur nom). */
 const TYPES = {
@@ -241,6 +242,7 @@ function reglages(e, c, vus) {
     if (options.length > 1) parties.push(champ({ cle: `${k}:ranger`, type: 'choix', label: 'Rangé dans', valeur: ici, options, saisie: s('ranger') }));
   }
   if (type === 'table' && c.colonnes) parties.push(reglagesColonnes(e, c, k, s));
+  if (c.liste) parties.push(reglagesDeListe(e, c, k, element));
   if ((e.rolesModule ?? []).length && nature !== 'etape') {
     const roles = [].concat(props.roles ?? []);
     parties.push(`<fieldset class="studio-groupe-cases" data-plan-roles><legend>Visible pour</legend>

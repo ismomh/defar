@@ -364,8 +364,12 @@
         "attribute": "image"
       },
       "fields": {
+        "texte": {
+          "transition": "soumettre",
+          "show": "by"
+        },
         "image": {
-          "step": "visas.chef",
+          "transition": "soumettre",
           "show": "signature"
         }
       },

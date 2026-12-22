@@ -241,6 +241,12 @@ describe('ajouts de la plateforme', () => {
     expect((screen.getByLabelText('Libre') as HTMLInputElement).value).toBe('maquette');
   });
 
+  it("ne dessine pas un message flottant sans condition : il annoncerait un acte non fait", () => {
+    dessiner([{ toast: { title: 'Commande passée', floating: true } }, { toast: { title: 'À savoir' } }]);
+    expect(screen.queryByText('Commande passée')).toBeNull();
+    expect(screen.getByText('À savoir')).toBeTruthy();
+  });
+
   it("ne montre un bouton que si son action est permise maintenant", () => {
     dessiner([
       { button: { content: 'Enregistrer', operation: 'save' } },
@@ -325,6 +331,26 @@ describe('ajouts de la plateforme', () => {
     expect(appel).toContain('fields=objet,client.nom,total,statut,livraison');
     expect(appel).toContain('screen=atelier:banc');
     expect(appel).not.toContain('sort=');
+  });
+
+  it("ne prend le compte et la page de l'adresse que pour la liste de l'entité de l'écran", async () => {
+    const page = (total: number, items: unknown[]) => ({ items, page: 1, size: 20, total });
+    const { appels, compter } = dessiner([
+      { table: { bind: ['objet'], paged: true } },
+      { table: { entity: 'atelier:Client', bind: ['nom'], paged: true } },
+    ], {
+      template: 'list', adresse: '/?page=2',
+      reponses: {
+        'GET /api/data/atelier/Commande': page(43, [COMMANDE]),
+        'GET /api/data/atelier/Client': page(1, [{ id: 'k1', _display: 'Teranga Conseil', nom: 'Teranga Conseil' }]),
+      },
+    });
+    await screen.findByText('Papier');
+    await screen.findByText('Teranga Conseil');
+    await waitFor(() => expect(compter).toHaveBeenLastCalledWith(43));
+    expect(compter).not.toHaveBeenCalledWith(1);
+    expect(appels.find((a) => a.startsWith('GET /api/data/atelier/Commande?'))).toContain('page=2');
+    expect(appels.find((a) => a.startsWith('GET /api/data/atelier/Client?'))).toContain('page=1');
   });
 
   it("compte les enregistrements d'un indicateur lié à une règle de filtre", async () => {

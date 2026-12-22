@@ -20,9 +20,11 @@ import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
 import { HORS_CHAMP_ENVOI, HORS_CHAMP_REMISE, decrireCourriels } from './bon-courriels.js';
 import { decrireHistorique } from './bon-historique.js';
+import { decrireRemplacements } from './bon-remplacements.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
 import { decrireMiseAJour } from './bon-mise-a-jour.js';
+import { reserveDeRelecture } from './relecture-des-parties.js';
 import { jouerMiseAJour } from '../mise-a-jour/scenarios.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
@@ -289,6 +291,8 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         if (provenance?.empreinte && !empreintes.some((f) => f.empreinte === provenance.empreinte)) {
           bon.reserves.push(`L'implémentation de ${partie.element} a changé depuis ce que consigne sa provenance (${provenance.auteur ?? 'auteur inconnu'}${provenance.date ? `, ${provenance.date.slice(0, 10)}` : ''}) : qui l'a modifiée n'est pas consigné.`);
         }
+        const aRelire = integree ? null : reserveDeRelecture(partie, provenance, empreintes);
+        if (aRelire) bon.reserves.push(aRelire);
         bon.ilots.push({
           element: partie.element,
           usage: partie.usage,
@@ -351,6 +355,10 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     // Historique des actes (docs/conception-documents.md, section 10) : ligne fixe dès qu'une entité a un cycle de vie.
     const historique = decrireHistorique({ modele });
     if (historique.section) bon.historique = historique.section;
+    // Remplacements d'un approbateur absent (docs/conception-remplacements.md, section 7).
+    const remplacements = decrireRemplacements({ modele, essai });
+    if (remplacements.section) bon.remplacements = remplacements.section;
+    bon.reserves.push(...remplacements.reserves);
     // Courriels (docs/conception-courriels.md, section 7) : section, réserves ; hors du champ, la remise.
     // Chaîne arrêtée avant le rang 2 : la cible n'est pas chargée, le bon ne dit pas si elle envoie.
     const cibleEnvoie = cible ? cible.courriels === true && nomCible !== cibleDeReference.nom : null;
@@ -373,7 +381,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     bon.reserves.push(...reprise.reserves);
     bon.horsChamp.push(...reprise.horsChamp);
     // Mise à jour de la version en service (docs/conception-mise-a-jour.md, M11) : section, réserves, hors du champ.
-    const miseAJour = decrireMiseAJour({ dossierProjet, modele, scenarios: misesAJour });
+    const miseAJour = decrireMiseAJour({ dossierProjet, catalogue, modele, scenarios: misesAJour });
     if (miseAJour.section) bon.miseAJour = miseAJour.section;
     bon.reserves.push(...miseAJour.reserves);
     bon.horsChamp.push(...miseAJour.horsChamp);

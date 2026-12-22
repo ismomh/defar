@@ -305,7 +305,7 @@ Une entrée :
 
 Une notification : `{ "id", "template": "reservations:reservation-validee", "label", "channels": ["inApp", "email"], "subject", "body", "entity", "record", "screen", "at", "read" }`. `record` est l'identifiant de l'enregistrement concerné et `screen` l'écran où l'ouvrir (ou `null`).
 
-Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contrôler `accept` et `maxSize`, les champs `entity` (référence qualifiée) et `attribute`. L'objet reçu en réponse est la valeur à donner à l'attribut.
+Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contrôler `accept` et `maxSize`, les champs `entity` (référence qualifiée) et `attribute`. L'objet reçu en réponse est la valeur à donner à l'attribut. `accept` admet un type MIME, une famille (`image/*`) ou une extension (`.docx`). À l'écriture d'un enregistrement, un fichier que l'attribut ne porte pas déjà est contrôlé à son tour : `422`, code `format` « fichier inconnu » si la personne ne le lit pas, `format` ou `max` s'il sort de `accept` ou `maxSize`.
 
 ## Paramètres applicatifs
 
@@ -329,6 +329,35 @@ Un paramètre : `{ "id": "conges:seuilValidationDrh", "module", "name", "label",
 5. valeur (`PUT`) : mauvais type ou code inconnu (`422`, erreur `{ "path": "value", "code": "format" }`), hors des bornes (`422`, `{ "path": "value", "code": "range" }`). Types : `integer` (nombre entier), `decimal` et `amount` (nombre), `boolean`, `date` (`AAAA-MM-JJ`, date réelle), `enum` (un code de l'énumération) ; `null` est toujours refusé (`format`).
 
 Une valeur et un `isDefault` inchangés rendent `200` sans écriture ni journal (la `_version` ne bouge pas) ; un `DELETE` sur un paramètre déjà au défaut aussi. Un changement est d'**effet immédiat** : la requête suivante, la réaction livrée ensuite, le passage suivant le lisent.
+
+## Remplacements
+
+Remplacer un approbateur absent ([`conception-remplacements.md`](conception-remplacements.md)). Routes servies **seulement si un circuit l'admet** (`delegation`, capacité `delegation/1`) ; sinon `404`, et ni `/api/meta/app` ni l'OpenAPI n'en parlent.
+
+| Méthode et chemin | Effet |
+|---|---|
+| `GET /api/replacements` | Remplacements donnés et reçus par l'utilisateur, le début le plus récent d'abord (`page`, `size`). `scope=managed` : ceux qui touchent les modules dont il gère les remplacements (`403` s'il n'en gère aucun) |
+| `POST /api/replacements` | Nomme un remplaçant → `201`. Corps fermé : `{ "replacement", "from", "to", "modules"?, "absent"? }` |
+| `POST /api/replacements/{id}/stop` | Met fin à un remplacement en cours ou à venir : la personne absente, son remplaçant, ou un gestionnaire d'un des modules (`404` pour tout autre, `409` s'il est déjà terminé) |
+| `GET /api/replacements/candidates?q=` | Personnes de l'annuaire dont le nom ou l'identifiant contient `q` (sans accents ni majuscules, deux lettres au moins, vingt résultats), nom et identifiant seulement ; ni soi-même, ni qui ne serait admis par aucun circuit de `modules` (noms séparés par des virgules, tous par défaut). `role=absent`, réservé au gestionnaire : la personne à remplacer, donc tout l'annuaire |
+
+```json
+{ "id": "…", "absent": { "login": "A004", "label": "Ibrahima Sow" }, "replacement": { "login": "A005", "label": "Mariama Ba" },
+  "from": "2027-01-04", "to": "2027-01-15", "modules": null, "status": "active", "replacementAbsent": false,
+  "createdBy": { "login": "A004", "label": "Ibrahima Sow" }, "createdAt": "2027-01-04T08:00:00Z", "canStop": true }
+```
+
+`from` et `to` sont inclus, dans le fuseau de l'application. `modules` : `null` pour tous. `status` : `upcoming`, `active`, `ended` ou `stopped` (avec `stoppedBy` et `stoppedAt`). `replacementAbsent` : le remplaçant est lui-même remplacé sur une partie de la période ; une interface avertit, rien ne l'interdit.
+
+`absent` est réservé à qui gère les remplacements (rubrique `replacements` d'un rôle) : `403` sinon, ou pour un module qu'il ne gère pas ; sans `modules`, le remplacement vaut pour tous ceux qu'il gère. Refus `422`, par champ : `required` et `format` ; `from` `notInPast` ; `to` `after` (fin avant le début) et `max` (plus de 366 jours) ; `replacement` `reference` (inconnu), `self` (soi-même, ou le gestionnaire qui se nommerait), `noEffect` (aucun circuit visé ne l'admet), `unique` (déjà nommé pour la même personne sur une période et un module communs) ; `absent` et `modules` `reference`.
+
+Ajouts aux réponses, présents seulement dans une telle application :
+
+- `_approval.steps[]` : `onBehalfOf` (`{ "login", "label" }`, la personne remplacée) sur une étape décidée en remplacement ; `replacedBy` (liste de personnes) sur chaque approbateur attendu que quelqu'un peut remplacer aujourd'hui ;
+- `GET /api/tasks` : `onBehalfOf`, absent si l'utilisateur est attendu en son nom ;
+- historique : `onBehalfOf` sur les entrées `step` et `transition`, figé comme `by`, qui reste la personne qui a décidé ;
+- `/api/meta/app` : `replacements`, `{ "modules": [{ "name", "label" }], "managed": ["…"] }`, les modules où un remplacement a un effet et ceux dont l'utilisateur gère les remplacements ;
+- OpenAPI : ces routes (`remplacements`, `declarerRemplacement`, `candidatsAuRemplacement`, `arreterRemplacement`), les schémas `Remplacement` et `NouveauRemplacement`, et les champs ci-dessus.
 
 ## Documents
 

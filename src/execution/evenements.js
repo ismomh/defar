@@ -273,9 +273,10 @@ export function formater(moteur, v, membre = null, { selonLeType = false } = {})
 
 /**
  * Produit une notification : le modèle est rendu avec les valeurs de l'enregistrement (ou de la charge
- * utile) ; extra apporte les valeurs propres au moteur ({{_step}}, {{_since}}…).
+ * utile) ; extra apporte les valeurs propres au moteur ({{_step}}, {{_since}}…). complement : { chemin, texte }, phrase
+ * ajoutée au corps d'un modèle qui ne cite pas ce chemin.
  */
-export function notifier(moteur, { to, template, donnees, entity = null, record = null, extra = {} }) {
+export function notifier(moteur, { to, template, donnees, entity = null, record = null, extra = {}, complement = null }) {
   const modele = moteur.modele.notifications[template];
   if (!modele) throw new Error(`modèle de notification inconnu : ${template}`);
   const refEntite = estObjet(donnees) ? donnees[ENTITE] ?? null : null;
@@ -283,6 +284,8 @@ export function notifier(moteur, { to, template, donnees, entity = null, record 
     if (Object.hasOwn(extra, chemin)) return formater(moteur, extra[chemin]);
     return formater(moteur, auChemin(donnees, chemin), refEntite ? membreAuChemin(moteur, refEntite, chemin) : null);
   });
+  const cite = (texte) => new RegExp(`\\{\\{\\s*${complement.chemin}\\s*\\}\\}`).test(texte ?? '');
+  const corps = complement && !cite(modele.subject) && !cite(modele.body) ? [modele.body, complement.texte].filter(Boolean).join(' ') : modele.body;
   return moteur.magasin.inserer('_notifications', {
     id: moteur.magasin.nouvelIdentifiant(),
     to,
@@ -290,7 +293,7 @@ export function notifier(moteur, { to, template, donnees, entity = null, record 
     label: modele.label,
     channels: modele.channels ?? ['inApp'],
     subject: rendre(modele.subject),
-    body: rendre(modele.body),
+    body: rendre(corps),
     entity,
     record: estObjet(record) ? record.id : record,
     screen: modele.screen ?? null,

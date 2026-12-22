@@ -4,7 +4,8 @@
 //    l'entité, comme la fiche), 403 s'il l'est sans qu'un rôle qui cite le document le voie, 200 sinon ; la réponse
 //    suit _allowed.documents de la fiche, et le modèle : un persona dont aucun rôle ne cite le document ne l'obtient
 //    jamais, un persona dont tous les rôles qui lisent l'entité le citent l'obtient sur chaque enregistrement de sa
-//    liste ; un format inconnu est refusé (400) ;
+//    liste, sauf s'il la lit pour y remplacer un approbateur absent, ce qui ne donne pas d'autre droit
+//    (docs/conception-remplacements.md, D1) ; un format inconnu est refusé (400) ;
 //  - valeurs canoniques égales à celles de l'oracle (l'exécution de référence du même modèle), pour chaque persona
 //    et comme le système, sur un enregistrement amené à son état par les étapes d'un scénario (jamais sur une ligne
 //    chargée telle quelle du jeu d'essai, qui n'a pas d'historique) : chaque observation d'un document par un
@@ -54,6 +55,10 @@ function attributsDeProduction(modele, refDoc) {
   return [...noms];
 }
 
+/** La fiche est lue, ou peut l'être, pour y décider à la place d'une autre personne. */
+const enRemplacement = (fiche, login) => (fiche?._approval?.steps ?? []).some((s) => (s.onBehalfOf && s.by?.login === login)
+  || (s.approvers ?? []).some((a) => (a.replacedBy ?? []).some((x) => x.login === login)));
+
 export async function controlerDocuments({ modele, essai, ressources, personas, appel, reference, noter, reinitialiser, lister }) {
   const documents = Object.entries(modele.documents ?? {});
   const registres = Object.entries(modele.entities).flatMap(([ref, e]) => Object.entries(e.members)
@@ -74,6 +79,7 @@ export async function controlerDocuments({ modele, essai, ressources, personas, 
       const r = await par('GET', chemin(d, id), { persona: p.id, requete: { format: 'values' } });
       releve[p.id] = {
         fiche: fiche.status,
+        remplacant: enRemplacement(fiche.corps, p.login ?? p.id),
         annonce: fiche.status === 200 ? (fiche.corps?._allowed?.documents ?? []).includes(d.name) : null,
         statut: r.status,
         valeurs: r.status === 200 ? r.corps : null,
@@ -86,14 +92,14 @@ export async function controlerDocuments({ modele, essai, ressources, personas, 
   async function jugerDroits({ d, refDoc, quoi, id, releve, listes }) {
     const cite = citants(refDoc);
     for (const p of personas) {
-      const { fiche, annonce, statut, valeurs } = releve[p.id];
+      const { fiche, remplacant, annonce, statut, valeurs } = releve[p.id];
       const attendu = fiche !== 200 ? fiche : annonce ? 200 : 403;
       noter(`${p.id} : le document « ${d.name} » ${quoi} est rendu à la demande comme l'annoncent sa fiche et _allowed.documents (${attendu})`,
         statut === attendu, `fiche ${fiche}, annoncé ${annonce}, rendu ${statut}`);
       const siens = p.module.filter((r) => cite.has(r));
       if (!siens.length) {
         noter(`${p.id}, dont aucun rôle ne cite « ${d.name} », ne l'obtient pas ${quoi}`, statut !== 200 && annonce !== true, `rendu ${statut}, annoncé ${annonce}`);
-      } else if (fiche === 200) {
+      } else if (fiche === 200 && !remplacant) {
         const lecteurs = p.module.filter((r) => droitsSur(modele, [r], d.entity).length);
         if (lecteurs.length && lecteurs.every((r) => cite.has(r)) && (await listes(p)).has(id)) {
           noter(`${p.id}, dont tous les rôles qui lisent ${d.entity} citent « ${d.name} », l'obtient ${quoi}`, statut === 200 && annonce === true, `rendu ${statut}, annoncé ${annonce}`);

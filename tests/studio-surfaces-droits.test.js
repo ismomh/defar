@@ -514,6 +514,31 @@ test('navigateur : portée et condition de rattachement sur epreuve-cloisonnemen
       assert.equal(typeof roles().superviseur.scope.level, 'string');
       assert.equal(await saisie(page, () => page.locator('[data-cle-champ="role:acces:superviseur:for"] select').selectOption({ label: 'Aucune condition' })), 200);
       assert.equal(roles().superviseur.for, undefined);
+      // Remplacements : la colonne de la matrice ; le superviseur, à la portée restreinte, ne peut pas les gérer.
+      assert.match(await page.locator('[data-remplacements-role]').textContent(), /ne peut pas nommer un remplaçant/);
+      await page.goto(`${studio.adresse}#/modele/droits/acces/controleur-materiel`);
+      const gere = page.locator('[data-cle-champ="role:acces:controleur-materiel:replacements"] input');
+      await gere.waitFor();
+      await calme(page);
+      assert.equal(await gere.isChecked(), true);
+      assert.equal(await saisie(page, () => gere.uncheck()), 200);
+      assert.equal(roles()['controleur-materiel'].replacements, undefined);
+      assert.equal(await saisie(page, () => gere.check()), 200);
+      assert.equal(roles()['controleur-materiel'].replacements, 'write');
+      await page.goto(`${studio.adresse}#/modele/droits/acces`);
+      await page.locator('[data-matrice-modele]').waitFor();
+      assert.match(await page.locator('[data-matrice-modele]').textContent(), /Remplacements/);
+      // Circuit : qui peut remplacer une personne absente (non, tout utilisateur, un rôle).
+      const accord = () => lire(dossier, 'modules/acces/features/demander-materiel/workflow.json').approvals.accord;
+      await page.goto(`${studio.adresse}#/modele/cycles/acces/demander-materiel/workflow`);
+      const remplacant = page.locator('[data-cle-champ$=":delegation"] select');
+      await remplacant.waitFor();
+      await calme(page);
+      assert.equal(await remplacant.locator('option:checked').textContent(), 'Oui, par un porteur du rôle « Responsable des moyens d\'une structure »');
+      assert.equal(await saisie(page, () => remplacant.selectOption({ label: 'Oui, par tout utilisateur' })), 200);
+      assert.equal(accord().delegation, true);
+      assert.equal(await saisie(page, () => remplacant.selectOption({ label: 'Non' })), 200);
+      assert.equal(accord().delegation, undefined);
       await page.setViewportSize({ width: 390, height: 844 });
       await calme(page, 300);
       assert.equal(await debordement(page), 0);

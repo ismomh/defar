@@ -295,6 +295,10 @@ function surfaceCircuit(w, circuit, c) {
 ${personnes.map((p) => champ({ cle: `${k}:excludeApprovers:${p.nom}`, type: 'case', label: p.label, valeur: (c.excludeApprovers ?? []).includes(p.nom), saisie: { element, construire: 'circuitExclusion', args: { circuit, relation: p.nom } } })).join('\n')}
 </fieldset>
 <p class="studio-petit">Une étape dont la personne cochée est la seule à pouvoir approuver attend un autre approbateur.</p>` : '';
+  const remplacants = avecActuelle([
+    { valeur: true, libelle: 'Oui, par tout utilisateur' },
+    ...(w.rolesModule ?? []).map((r) => ({ valeur: { role: r.nom }, libelle: `Oui, par un porteur du rôle « ${r.label} »` })),
+  ], c.delegation || null, 'Oui, par un porteur d\'un rôle disparu');
   return `<section class="studio-surface studio-surface-circuit" data-circuit="${echapper(circuit)}" aria-label="${echapper(`Circuit « ${libelle} »`)}">
 <div class="studio-surface-tete"><h4>${echapper(libelle)}</h4>${menu}</div>
 <p class="studio-petit">${echapper(cite.length ? `Demandé par : ${cite.join(', ')}. Pour le supprimer, choisissez d'abord « Sans approbation » sur ${cite.length > 1 ? 'ces transitions' : 'cette transition'}.` : 'Aucune transition ne le demande encore : choisissez-le sur une transition.')}</p>
@@ -306,7 +310,7 @@ ${champ({ cle: `${k}:mode`, type: 'choix', label: 'Les étapes se font', valeur:
 ${champ({ cle: `${k}:quorum`, type: 'choix', label: 'Pour approuver une étape', valeur: c.quorum ?? 'all', options: optionsDe(QUORUMS), saisie: op({ quorum: '$' }) })}
 ${champ({ cle: `${k}:onReject`, type: 'choix', label: 'Refuser déclenche', valeur: c.onReject ?? null, placeholder: 'Aucune transition', options: transitions, saisie: op({ onReject: '$' }) })}
 ${champ({ cle: `${k}:onNoApprover`, type: 'choix', label: 'Quand une étape n\'a aucun approbateur', valeur: c.onNoApprover ?? 'block', options: optionsDe(SANS_APPROBATEUR), saisie: op({ onNoApprover: '$' }) })}
-${champ({ cle: `${k}:delegation`, type: 'case', label: 'Un approbateur peut déléguer', valeur: c.delegation === true, defaut: false, saisie: op({ delegation: '$' }) })}
+${champ({ cle: `${k}:delegation`, type: 'choix', label: 'Une personne absente peut être remplacée', valeur: remplacants.valeur, placeholder: 'Non', options: remplacants.options, saisie: op({ delegation: '$' }) })}
 ${champ({ cle: `${k}:allowSelfApproval`, type: 'case', label: 'Le demandeur peut approuver lui-même', valeur: c.allowSelfApproval === true, defaut: false, saisie: op({ allowSelfApproval: '$' }) })}
 ${ecartes}
 </div>

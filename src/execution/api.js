@@ -13,6 +13,7 @@ import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
 import * as parametres from './parametres.js';
 import * as reprise from './reprise.js';
+import * as remplacements from './remplacements.js';
 import { exporter, formatDExport } from './exports.js';
 import { ajvPartage, valider } from '../schemas.js';
 import { extensionDuTransport } from '../ressources.js';
@@ -238,6 +239,14 @@ export function creerApi(moteur) {
       ['GET', 'imports/:module/:nom/runs/:id/report', ({ p, session }) => reprise.compteRendu(moteur, session, p.module, p.nom, p.id)],
     ] : []),
 
+    // Remplacements (docs/contrat-api.md, « Remplacements ») : servis seulement si un circuit du modèle les admet.
+    ...(remplacements.avecRemplacements(moteur) ? [
+      ['GET', 'replacements', ({ session, requete }) => ok(remplacements.lister(moteur, session, requete))],
+      ['POST', 'replacements', ({ session, corps }) => ok(remplacements.declarer(moteur, session, corps), 201)],
+      ['GET', 'replacements/candidates', ({ session, requete }) => ok(remplacements.candidats(moteur, session, requete))],
+      ['POST', 'replacements/:id/stop', ({ p, session }) => ok(remplacements.arreter(moteur, session, p.id))],
+    ] : []),
+
     ['*', 'services/:module/:api', servir('internal')],
     ['*', 'services/:module/:api/:id', servir('internal')],
     ['*', 'external/:version/:module/:api', servir('external')],
@@ -365,5 +374,6 @@ export function creerApi(moteur) {
     }
   }
 
-  return { traiter, moteur };
+  // Liste des routes ({ methode, motif, anonyme }), que tests/voies-acces.test.js compare à la matrice des voies d'accès.
+  return { traiter, moteur, routes: routes.map((r) => ({ methode: r.methode, motif: r.segments.join('/'), anonyme: r.anonyme })) };
 }

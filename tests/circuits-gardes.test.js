@@ -44,6 +44,16 @@ describe('finir comme prévu', () => {
     assert.equal(avecCircuitsGardes(apres, []), apres);
     assert.deepEqual(circuitsGardes({ avant: salles, apres, renommages: [], gardes: [], decisions: recommencer }), []);
   });
+  test('un circuit gardé qui admet un remplaçant ou écarte une personne requiert les mêmes capacités qu\'avant', () => {
+    const avant = changer(salles, (m) => { circuit(m).delegation = { role: 'reservations:directeur' }; circuit(m).excludeApprovers = ['demandeur']; }, '0.1.0');
+    const apres = changer(salles, visa);
+    const livre = avecCircuitsGardes(apres, circuitsGardes({ avant, apres, renommages: [], gardes: [], decisions: finir }));
+    assert.deepEqual(livre.capabilities, ['delegation/1', 'excludedApprovers/1', 'formerCircuits/1']);
+    assert.deepEqual(livre.formerCircuits[0].approval.delegation, { role: 'reservations:directeur' });
+    assert.equal(livre.notifications['replacement-started'].builtin, true);
+    assert.ok(livre.notifications['replacement-changed'].subject);
+    assert.ok(!('replacement-started' in apres.notifications), 'le modèle résolu n\'est pas modifié');
+  });
   test('impossible quand le circuit cite ce qui n\'existe plus : le plan dit pourquoi, seul recommencer est offert', () => {
     const CAS = [
       [(m) => { delete m.moduleRoles['reservations:directeur']; circuit(m).steps.pop(); }, /le rôle « .* » n'existe plus/],

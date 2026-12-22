@@ -174,6 +174,26 @@ public interface Processus {
      */
     Map<String, Object> observerDocument(String entite, String id, String nom, boolean produit);
 
+    // ---------------------------------------------------------------- remplacement d'un approbateur absent
+
+    /** Un circuit du modèle admet-il un remplaçant ({@code delegation/1}) ? */
+    boolean avecRemplacements();
+
+    /** Clé {@code replacements} de {@code /api/meta/app} : modules concernés, et ceux que l'utilisateur gère. */
+    Map<String, Object> metaRemplacements(Session session);
+
+    /** Remplacements donnés et reçus par l'utilisateur, ou ceux des modules qu'il gère ({@code scope=managed}), paginés. */
+    Map<String, Object> remplacements(Session session, Map<String, String> requete);
+
+    /** Personnes de l'annuaire qu'un circuit admettrait comme remplaçant ({@code q}, {@code modules}, {@code role}). */
+    Map<String, Object> candidatsAuRemplacement(Session session, Map<String, String> requete);
+
+    /** Nomme un remplaçant pour une période ; rend le remplacement déclaré. */
+    Map<String, Object> declarerRemplacement(Session session, Object corps);
+
+    /** Met fin à un remplacement en cours ou à venir ; le rend arrêté. */
+    Map<String, Object> arreterRemplacement(Session session, String id);
+
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);
 

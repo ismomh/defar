@@ -7,7 +7,7 @@
   "features": ["demander-sortie", "viser-sorties", "gerer-specimens"],
   "dependsOn": [
     { "module": "rh-socle", "version": "^1.5", "uses": ["entities.Agent", "entities.Structure"] },
-    { "module": "business-lifecycle", "version": "^2.6", "uses": ["elementTypes.workflow"] }
+    { "module": "business-lifecycle", "version": "^2.7", "uses": ["elementTypes.workflow"] }
   ],
   "exports": {
     "roles": ["demandeur", "chef", "magasinier", "controleur", "administrateur"]

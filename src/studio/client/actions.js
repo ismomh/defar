@@ -275,7 +275,7 @@ export async function agir(action, element) {
     }
     if (action === 'scenario-amorce') { amorcer(element.dataset.titre); return; }
     if (action === 'scenario-deplier') {
-      // Les menus « Actions » des étapes sont aussi des <details> : ils restent fermés.
+      // Les étapes repliées seulement : les menus d'actions sont aussi des <details>, et restent fermés.
       for (const d of document.querySelectorAll('[data-etapes-scenario] details:not([data-menu-actions])')) d.open = true;
       return;
     }

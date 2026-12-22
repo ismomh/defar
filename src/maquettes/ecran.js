@@ -573,6 +573,8 @@ function tableau(nom, corps, ctx) {
   };
 
   const sortie = [];
+  // Vues de la liste : des onglets, figés sur la première.
+  if (corps.views) sortie.push({ tabs: { items: corps.views.map((v, i) => `${i === 0 ? '*' : ''}${elementDeListe(v.label)}`), label: 'Vues de la liste' } });
   const barre = barreDeRecherche(ctx, refEntite, corps);
   if (barre) sortie.push(barre);
 

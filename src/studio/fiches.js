@@ -319,7 +319,8 @@ function calculerFiche(espace, element, { index, modele = null }) {
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
       const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
-      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants, proprietes, ...reste } = e;
+      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants: _c, proprietes, ...reste } = e;
+      const composants = composantsDeLEcran(espace, module, contenu);
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
       // module, et de quoi créer une règle depuis la condition d'un composant.
@@ -328,11 +329,13 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...entete(titre), ...reste, html: apres,
         titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
         description: typeof contenu.description === 'string' ? contenu.description : null,
-        composants: composantsDeLEcran(espace, module, contenu),
+        composants,
         ajouts: ajoutsDeLEcran(espace, module, contenu),
         chemins: cheminsDeLEcran(espace, module, contenu.entity),
         rolesModule: rolesDuModule(espace, module),
         reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),
+        // Vues d'une liste : les règles de filtre qu'un onglet peut appliquer.
+        ...(composants.some((c) => c.liste) ? { reglesFiltre: reglesDuModule(espace, module).filter((r) => r.usage === 'filter') } : {}),
         // Créer une règle depuis la condition d'un composant : ses choix se lisent sur la fiche de la fonctionnalité.
         ...(ent && ent.module === module ? { entiteLocale: ent.nom } : {}),
         utilisePar: utilisePar(),
@@ -723,6 +726,10 @@ function organisationPourSaisie(espace) {
 
 const parametresDuModule = (lire, module) => Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
 
+/** Un circuit d'approbation du module admet-il qu'un approbateur absent soit remplacé (delegation) ? */
+const remplacementsAdmis = (espace, module) => [...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/features/`)
+  && d?.type === 'workflow' && Object.values(d.approvals ?? {}).some((c) => c?.delegation));
+
 /** Choix des surfaces des droits d'un module : fonctionnalités, paramètres, objets et leurs champs, filtres, organisation. */
 function choixDesDroits(espace, module) {
   const lire = lecteurEspace(espace);
@@ -731,6 +738,7 @@ function choixDesDroits(espace, module) {
   return {
     fonctionnalitesModule: (lire(`modules/${module}/module.json`)?.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
     parametresModule: parametresDuModule(lire, module),
+    remplacementsAdmis: remplacementsAdmis(espace, module),
     entitesModule: Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({
       nom, label: d?.label?.singular ?? nom,
       membres: [...Object.entries(d?.attributes ?? {}), ...Object.entries(d?.relations ?? {})].map(([m, x]) => ({ nom: m, label: x?.label ?? libelleParDefaut(m) })),

@@ -114,7 +114,7 @@ Message automatique de Gestion des salles. Merci de ne pas y répondre.
 | `DEFAR_COURRIEL_DETOURNER_VERS` | envoie tout à cette seule adresse | — |
 
 - `aucun` sert à un relais interne sans chiffrement. Avec un mot de passe, l'application refuse de démarrer.
-- **Bibliothèque** : `angus-mail`, dans la version que gère Spring Boot 4.2.0. *Précisé en réalisant :* la bibliothèque seule, sans `spring-boot-starter-mail`, dont la configuration automatique et la sonde de santé ne servaient à rien ici. Trois points ne sont pas laissés au défaut :
+- **Bibliothèque** : `angus-mail`, dans la version que gère Spring Boot 4.2. *Précisé en réalisant :* la bibliothèque seule, sans `spring-boot-starter-mail`, dont la configuration automatique et la sonde de santé ne servaient à rien ici. Trois points ne sont pas laissés au défaut :
   - vérification du nom du serveur, imposée et testée. Son absence a été une faille de Spring Boot ([CVE-2026-40992](https://advisories.gitlab.com/pkg/maven/org.springframework.boot/spring-boot-starter-mail/), versions 4.0.0 à 4.0.6) ;
   - délais bornés à 10 s : [certains sont infinis par défaut](https://docs.spring.io/spring-boot/4.2-SNAPSHOT/reference/io/email.html) ;
   - aucune sonde de santé de la messagerie : une messagerie en panne ne doit pas sortir l'application du service.
