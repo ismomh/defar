@@ -1,6 +1,6 @@
 # Remplacer un approbateur absent
 
-> **Statut :** conçue le 22 décembre 2026, **retenue par délégation** le même jour ([registre](decisions/registre.md), DA-31), **sans code**. Ismaël peut revenir sur chaque décision (section 10) et valide la maquette UX-I avant tout écran.
+> **Statut :** conçue le 22 décembre 2026, **retenue par délégation** le même jour ([registre](decisions/registre.md), DA-32), **sans code**. Ismaël peut revenir sur chaque décision (section 10) et valide la maquette UX-I avant tout écran.
 > **Origine :** chantier 20 de la [feuille de route](feuille-de-route.md) (lot L6), recommandation BUS-02, décision D-H7 ([DA-17](decisions/registre.md)). Le besoin a été relevé par le second pilote (E13 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md)).
 > **Essais :** règles des sections 3 et 4 jouées le 22 décembre 2026 sur une copie jetable du moteur de référence (section 8). Ce qui concerne `spring-react` est lu dans le code, pas exécuté.
 > **Vocabulaire :** la **personne absente** est l'approbateur désigné par le circuit. Son **remplaçant** décide à sa place pendant une période. Un **remplacement** est la ligne qui le dit.

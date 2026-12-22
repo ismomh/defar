@@ -356,7 +356,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 septies. Processus
 
-### DA-31 — Remplacer un approbateur absent
+### DA-32 — Remplacer un approbateur absent
 - **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception) ; la maquette UX-I attend sa validation avant tout écran : [UX-I](../design/maquettes/UX-I/README.md).
 - **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
 - **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
