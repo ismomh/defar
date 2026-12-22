@@ -1,0 +1,22 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "DemandeTitresTransport",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "voyage-en-preparation",
+      "demandeur": "P-S1",
+      "motifVoyage": "MISSION",
+      "lieuDepart": "Ville Sud",
+      "lieuDestination": "Ville Nord",
+      "dateDepart": "2027-02-08",
+      "dateRetour": "2027-02-10",
+      "voyageurs": [
+        {
+          "nomComplet": "Agent Sud 1",
+          "qualite": "AGENT"
+        }
+      ]
+    }
+  ]
+}

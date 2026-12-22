@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "niveau-acces",
+  "label": "Niveau d'accès",
+  "description": "Demande de niveau d'accès : saisie, circuit et traitement.",
+  "menu": [
+    {
+      "id": "niveau-acces",
+      "label": "Niveau d'accès",
+      "icon": "lock",
+      "category": "Formulaires",
+      "screen": "niveau-acces-list"
+    }
+  ]
+}

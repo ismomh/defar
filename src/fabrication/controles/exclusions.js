@@ -2,7 +2,8 @@
 // approbateurs d'un circuit (excludeApprovers), en boîte noire. Le jeu d'essai est rechargé avec une ligne de plus
 // (given), dans l'état d'où part la transition à approuver, dont la relation citée désigne tour à tour chaque
 // persona ; le chargement ouvre le circuit. Un persona approbateur quand la ligne désigne quelqu'un d'autre :
-//  - n'est plus attendu quand elle le désigne, n'a ni tâche ni canDecide, et son accord est refusé (403) ;
+//  - n'est plus attendu quand elle le désigne, n'a ni tâche ni canDecide, et son accord est refusé (403, ou 404 si
+//    la ligne ne lui est plus visible : cas d'un rôle qui ne lit que les demandes en attente de sa décision) ;
 //  - laisse alors l'étape en attente, jamais passée, même s'il en était le seul approbateur.
 // Seuls les approbateurs attendus dès l'ouverture se contrôlent (ceux de la première étape d'un circuit séquentiel, de
 // toutes en parallèle) ; les attendus se déduisent du modèle et du jeu d'essai, jamais du moteur de référence.
@@ -59,7 +60,8 @@ export async function controlerExclusions({ modele, essai, personas, appel, note
           const vu = await appel('POST', '/api/essai/observer', { corps: { entity: w.entity, id, paths: [] } });
           return { id, attendus: (vu.corps?.awaiting ?? []).map(String) };
         };
-        const lire = async (persona, id) => (await appel('GET', `${cheminDe(w.entity)}/${id}`, { persona: persona.id })).corps;
+        const consulter = (persona, id) => appel('GET', `${cheminDe(w.entity)}/${id}`, { persona: persona.id });
+        const lire = async (persona, id) => (await consulter(persona, id)).corps;
         const parPersona = new Map();
         try {
           for (const p of connus) parPersona.set(p, (await charger(p)).attendus);
@@ -78,7 +80,8 @@ export async function controlerExclusions({ modele, essai, personas, appel, note
           const temoin = await lire(p, (await charger(autre)).id);
           noter(`${sujet} : ${p.id} peut décider quand la ligne désigne ${autre.id}`, temoin?._approval?.canDecide === true, `canDecide : ${JSON.stringify(temoin?._approval?.canDecide)}`);
           const { id, attendus } = await charger(p);
-          const x = await lire(p, id);
+          const vue = await consulter(p, id);
+          const x = vue.corps;
           const taches = await appel('GET', '/api/tasks', { persona: p.id });
           const tache = (taches.corps?.items ?? []).some((y) => y.record?.id === id);
           noter(`${sujet} : ${p.id}, que la ligne désigne, n'est pas attendu (ni tâche, ni canDecide)`,
@@ -91,7 +94,8 @@ export async function controlerExclusions({ modele, essai, personas, appel, note
             noter(`${sujet} : l'étape de ${p.id}, que la ligne désigne, attend et n'est pas passée`, !statuts.includes('skipped'), `étapes : ${statuts.join(', ')}`);
           }
           const r = await appel('POST', `${cheminDe(w.entity)}/${id}/transitions/${t.id}`, { persona: p.id, corps: {} });
-          noter(`${sujet} : l'accord de ${p.id}, que la ligne désigne, est refusé (403)`, r.status === 403, `réponse : ${dire(r)}`);
+          const attendu = vue.status === 404 ? 404 : 403;
+          noter(`${sujet} : l'accord de ${p.id}, que la ligne désigne, est refusé (${attendu})`, r.status === attendu, `réponse : ${dire(r)}`);
         }
       }
     }

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "niveau-acces-list",
+  "title": "Niveau d'accès",
+  "template": "list",
+  "entity": "NiveauAcces",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Formulaires",
+          "Niveau d'accès"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes de niveau d'accès",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "niveau-acces-detail",
+              "roles": [
+                "demandeur-nord"
+              ],
+              "content": "Nouvelle demande"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur-nord"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "intitule",
+                      "beneficiaire.nomComplet",
+                      "niveauDemande",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "filter": "mesNiveauAcces",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur",
+                "securite-nord",
+                "responsable-nord"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "beneficiaire.nomComplet",
+                      "niveauDemande",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderNiveauAcces",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant-acces-nord"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "beneficiaire.nomComplet",
+                      "niveauDemande",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesNiveauAcces",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "niveau-acces-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

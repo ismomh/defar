@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "situation-famille",
+  "label": "Situation de famille",
+  "description": "Déclaration de situation de famille : saisie, circuit et traitement.",
+  "menu": [
+    {
+      "id": "situation-famille",
+      "label": "Situation de famille",
+      "icon": "users",
+      "category": "Formulaires",
+      "screen": "situation-famille-list"
+    }
+  ]
+}

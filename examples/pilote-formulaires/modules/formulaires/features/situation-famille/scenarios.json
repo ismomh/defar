@@ -1,0 +1,382 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "f1-nominal",
+      "label": "Un agent certifie son mariage ; le Service du personnel l'enregistre, sans validation hiérarchique",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "d",
+          "with": {
+            "natureEvenement": "MARIAGE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Conjoint fictif",
+                "lienParente": "CONJOINT"
+              }
+            ],
+            "certifie": true
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "P-N1",
+              "nombreACharge": 0
+            },
+            "can": [
+              "soumettre",
+              "annuler"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "dateSoumission": "2027-01-04"
+            }
+          }
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "prendre-en-charge",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "prendre-en-charge",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS",
+              "agentTraitant": "P-PERS"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "traiter",
+          "on": "d",
+          "with": {
+            "observations": "Dossier mis à jour."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE",
+              "dateTraitement": "2027-01-04"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "situation-famille-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1-non-certifiee",
+      "label": "Une déclaration non certifiée ne part pas ; certifiée, elle part",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-sud-1",
+          "create": "SituationFamille",
+          "name": "d",
+          "with": {
+            "natureEvenement": "MARIAGE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Conjoint fictif",
+                "lienParente": "CONJOINT"
+              }
+            ]
+          },
+          "expect": {
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "agent-sud-1",
+          "update": "d",
+          "with": {
+            "certifie": true
+          },
+          "expect": {
+            "can": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1-enfant-sans-justificatif",
+      "label": "Un enfant à charge sans justificatif bloque la soumission ; avec son justificatif, la déclaration part",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "d",
+          "with": {
+            "natureEvenement": "NAISSANCE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Enfant fictif",
+                "lienParente": "ENFANT",
+                "aCharge": true
+              }
+            ],
+            "certifie": true
+          },
+          "expect": {
+            "values": {
+              "nombreACharge": 1
+            },
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "naissance-justifiee",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "nombreACharge": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1-autre-a-preciser",
+      "label": "« Autre » doit être précisé",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "with": {
+            "natureEvenement": "AUTRE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Conjoint fictif",
+                "lienParente": "CONJOINT"
+              }
+            ]
+          },
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "d",
+          "with": {
+            "natureEvenement": "AUTRE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Conjoint fictif",
+                "lienParente": "CONJOINT"
+              }
+            ],
+            "precisionEvenement": "Changement de nom"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1-rejet-et-correction",
+      "label": "Rejetée avec son motif, la déclaration est corrigée par l'agent, puis soumise de nouveau",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "SituationFamille",
+          "name": "d",
+          "with": {
+            "natureEvenement": "MARIAGE",
+            "dateEvenement": "2026-12-12",
+            "situationMatrimoniale": "MARIE",
+            "membres": [
+              {
+                "nomComplet": "Conjoint fictif",
+                "lienParente": "CONJOINT"
+              }
+            ],
+            "certifie": true
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "prendre-en-charge",
+          "on": "d"
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "rejeter",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "rejeter",
+          "on": "d",
+          "with": {
+            "motifRefus": "Date illisible."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "situation-famille-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "reprendre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "update": "d",
+          "with": {
+            "dateEvenement": "2026-12-13"
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1-confidentielle",
+      "label": "Un agent ne voit pas la déclaration d'un autre, ni le Service du personnel un brouillon",
+      "covers": [
+        "features.situation-famille",
+        "rules.declarationComplete",
+        "roles.traitant-personnel"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-2",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 1
+          }
+        }
+      ]
+    }
+  ]
+}

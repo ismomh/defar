@@ -1,0 +1,124 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesNiveauAcces": {
+      "label": "Mes demandes : niveau d'accès",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderNiveauAcces": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesNiveauAcces": {
+      "label": "Transmises à l'Antenne sécurité Nord",
+      "usage": "filter",
+      "entity": "NiveauAcces",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefNiveauAcces": {
+      "label": "Responsable du bénéficiaire",
+      "usage": "approver",
+      "entity": "NiveauAcces",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "beneficiaire"
+        }
+      }
+    },
+    "beneficiaireDuSiteNord": {
+      "label": "Bénéficiaire affecté au Site Nord",
+      "usage": "validation",
+      "entity": "NiveauAcces",
+      "description": "Le bénéficiaire est rattaché au Site Nord ou à l'une de ses antennes (un seul niveau sous le site).",
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "beneficiaire.structure.code"
+              },
+              "SITE-NORD"
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "beneficiaire.structure.parent.code"
+              },
+              "SITE-NORD"
+            ]
+          }
+        ]
+      },
+      "message": "Le bénéficiaire doit être affecté au Site Nord"
+    },
+    "auMoinsUneZone": {
+      "label": "Au moins une zone demandée",
+      "usage": "condition",
+      "entity": "NiveauAcces",
+      "expr": {
+        ">": [
+          {
+            "reduce": [
+              {
+                "var": "zones"
+              },
+              {
+                "+": [
+                  {
+                    "var": "accumulator"
+                  },
+                  1
+                ]
+              },
+              0
+            ]
+          },
+          0
+        ]
+      }
+    }
+  }
+}

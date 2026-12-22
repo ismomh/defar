@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "SituationFamille",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "naissance-justifiee",
+      "demandeur": "P-N1",
+      "natureEvenement": "NAISSANCE",
+      "dateEvenement": "2026-12-20",
+      "situationMatrimoniale": "MARIE",
+      "certifie": true,
+      "membres": [
+        {
+          "nomComplet": "Enfant fictif",
+          "lienParente": "ENFANT",
+          "aCharge": true,
+          "justificatif": {
+            "resource": "data/files/justificatif-fictif.png"
+          }
+        }
+      ]
+    }
+  ]
+}

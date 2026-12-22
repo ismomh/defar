@@ -1,0 +1,228 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Circuit : demande de titres de transport",
+  "entity": "DemandeTitresTransport",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": [
+    "TRAITEE",
+    "ANNULEE"
+  ],
+  "editableStates": [
+    "BROUILLON"
+  ],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": "BROUILLON",
+      "to": "SOUMISE",
+      "roles": [
+        "demandeur"
+      ],
+      "when": {
+        "rule": "demandeComplete"
+      },
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateSoumission",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "motifRefus",
+            "value": null
+          }
+        },
+        {
+          "set": {
+            "field": "fonctionDemandeur",
+            "value": {
+              "var": "demandeur.fonction"
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "posteDemandeur",
+            "value": {
+              "var": "demandeur.poste"
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "dateEmbaucheDemandeur",
+            "value": {
+              "var": "demandeur.dateEmbauche"
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "structureDemandeur",
+            "value": {
+              "var": "demandeur.structure.libelle"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "valider",
+      "label": "Valider",
+      "from": "SOUMISE",
+      "to": "VALIDEE",
+      "approval": "validation"
+    },
+    {
+      "id": "refuser",
+      "label": "Refuser",
+      "from": "SOUMISE",
+      "to": "REFUSEE",
+      "roles": [
+        "valideur",
+        "budget"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "titres-transport-refusee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprendre",
+      "label": "Corriger",
+      "from": "REFUSEE",
+      "to": "BROUILLON",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler",
+      "from": [
+        "BROUILLON",
+        "SOUMISE",
+        "REFUSEE"
+      ],
+      "to": "ANNULEE",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    {
+      "id": "prendre-en-charge",
+      "label": "Prendre en charge",
+      "from": "VALIDEE",
+      "to": "EN_COURS",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "agentTraitant",
+            "value": {
+              "currentUser": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "traiter",
+      "label": "Clore le traitement",
+      "from": "EN_COURS",
+      "to": "TRAITEE",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "requires": [
+        "observations"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateTraitement",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "titres-transport-traitee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejeter",
+      "label": "Rejeter",
+      "from": "EN_COURS",
+      "to": "REFUSEE",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "titres-transport-refusee"
+          }
+        }
+      ]
+    }
+  ],
+  "approvals": {
+    "validation": {
+      "mode": "sequential",
+      "onReject": "refuser",
+      "label": "Visa du responsable, puis du budget",
+      "onNoApprover": "skip",
+      "steps": [
+        {
+          "name": "responsable",
+          "label": "Responsable du demandeur",
+          "approver": {
+            "rule": "chefDemandeTitresTransport"
+          },
+          "timeout": "P3D",
+          "onTimeout": "remind"
+        },
+        {
+          "name": "budget",
+          "label": "Service budget",
+          "approver": {
+            "role": "budget"
+          },
+          "timeout": "P3D",
+          "onTimeout": "remind"
+        }
+      ]
+    }
+  }
+}

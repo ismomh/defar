@@ -1,0 +1,138 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Circuit : déclaration de situation de famille",
+  "entity": "SituationFamille",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": [
+    "TRAITEE",
+    "ANNULEE"
+  ],
+  "editableStates": [
+    "BROUILLON"
+  ],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": "BROUILLON",
+      "to": "SOUMISE",
+      "roles": [
+        "demandeur"
+      ],
+      "when": {
+        "rule": "declarationComplete"
+      },
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateSoumission",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "motifRefus",
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprendre",
+      "label": "Corriger",
+      "from": "REFUSEE",
+      "to": "BROUILLON",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler",
+      "from": [
+        "BROUILLON",
+        "SOUMISE",
+        "REFUSEE"
+      ],
+      "to": "ANNULEE",
+      "roles": [
+        "demandeur"
+      ]
+    },
+    {
+      "id": "prendre-en-charge",
+      "label": "Prendre en charge",
+      "from": "SOUMISE",
+      "to": "EN_COURS",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "agentTraitant",
+            "value": {
+              "currentUser": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "traiter",
+      "label": "Clore le traitement",
+      "from": "EN_COURS",
+      "to": "TRAITEE",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "requires": [
+        "observations"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateTraitement",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "situation-famille-traitee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejeter",
+      "label": "Rejeter",
+      "from": "EN_COURS",
+      "to": "REFUSEE",
+      "roles": [
+        "traitant-personnel"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "situation-famille-refusee"
+          }
+        }
+      ]
+    }
+  ]
+}

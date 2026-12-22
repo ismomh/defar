@@ -1,0 +1,437 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "f3-nominal",
+      "label": "Un agent du Site Nord demande un accès de niveau 2 : son responsable, puis la sécurité ; le responsable du site n'est pas sollicité",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "beneficiaire": "P-N1",
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-antenne"
+            ]
+          }
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "securite-nord"
+            ]
+          }
+        },
+        {
+          "as": "securite-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "agent-securite",
+          "transition": "prendre-en-charge",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "as": "agent-securite",
+          "transition": "traiter",
+          "on": "d",
+          "with": {
+            "observations": "Accès ouvert."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "niveau-acces-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3-zones-protegees",
+      "label": "Au niveau 3, le responsable du site vise en dernier",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N3",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "valider",
+          "on": "d"
+        },
+        {
+          "as": "securite-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-nord"
+            ]
+          }
+        },
+        {
+          "as": "responsable-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3-pour-un-collegue",
+      "label": "Pour un collègue, c'est le responsable du bénéficiaire qui vise",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-securite",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ],
+            "beneficiaire": "P-N2"
+          },
+          "expect": {
+            "values": {
+              "demandeur": "P-SEC-2",
+              "beneficiaire": "P-N2"
+            }
+          }
+        },
+        {
+          "as": "agent-securite",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-antenne"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3-beneficiaire-jamais-juge",
+      "label": "La sécurité ne vise pas un accès dont elle est bénéficiaire : la demande attend un autre approbateur",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ],
+            "beneficiaire": "P-SEC"
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-nord"
+            ]
+          }
+        },
+        {
+          "as": "responsable-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "securite-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3-reserve-au-site",
+      "label": "Un agent du Site Sud ne peut pas ouvrir ce formulaire, ni être désigné bénéficiaire ; la sécurité du Site Sud n'y a aucun rôle",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-sud-1",
+          "create": "NiveauAcces",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ]
+          },
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ],
+            "beneficiaire": "P-S1"
+          },
+          "expect": {
+            "refused": "beneficiaireDuSiteNord"
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": [
+              {
+                "zone": "Local technique",
+                "plage": "JOUR"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "awaiting": [
+              "securite-nord"
+            ]
+          }
+        },
+        {
+          "as": "responsable-sud",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "securite-nord",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        },
+        {
+          "as": "agent-securite-sud",
+          "transition": "prendre-en-charge",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3-sans-zone",
+      "label": "Sans zone, la demande ne part pas ; une fin avant le début est refusée",
+      "covers": [
+        "features.niveau-acces",
+        "rules.beneficiaireDuSiteNord",
+        "rules.auMoinsUneZone",
+        "roles.demandeur-nord",
+        "roles.securite-nord",
+        "roles.responsable-nord",
+        "roles.traitant-acces-nord"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "NiveauAcces",
+          "name": "d",
+          "with": {
+            "motif": "Inventaire du local technique",
+            "niveauDemande": "N2",
+            "dateDebut": "2027-01-11",
+            "zones": []
+          },
+          "expect": {
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "update": "d",
+          "with": {
+            "dateFin": "2027-01-10"
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    }
+  ]
+}

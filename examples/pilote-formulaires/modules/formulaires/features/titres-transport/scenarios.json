@@ -1,0 +1,517 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "f2-nominal",
+      "label": "La fiche est recopiée à la soumission, puis le responsable et le budget visent, et le personnel émet les titres",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "fonctionDemandeur": "Agent Nord",
+              "posteDemandeur": "Poste P-N1",
+              "dateEmbaucheDemandeur": "2015-03-02",
+              "structureDemandeur": "Antenne logistique Nord"
+            },
+            "awaiting": [
+              "responsable-antenne"
+            ]
+          }
+        },
+        {
+          "as": "budget",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "budget"
+            ]
+          }
+        },
+        {
+          "as": "budget",
+          "transition": "valider",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "prendre-en-charge",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "EN_COURS"
+            }
+          }
+        },
+        {
+          "as": "gestionnaire-personnel",
+          "transition": "traiter",
+          "on": "d",
+          "with": {
+            "observations": "Titres émis."
+          },
+          "expect": {
+            "values": {
+              "statut": "TRAITEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "titres-transport-traitee"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-fiche-figee",
+      "label": "Une fiche modifiée après la soumission ne change pas la demande",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "administrateur",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "P-N1"
+          },
+          "with": {
+            "fonction": "Autre fonction"
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "read": "d",
+          "expect": {
+            "values": {
+              "fonctionDemandeur": "Agent Nord"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-fiche-incomplete",
+      "label": "Sans fonction ni date d'embauche dans sa fiche, l'agent ne peut pas soumettre ; l'administrateur complète la fiche",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-sud-2",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          },
+          "expect": {
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "administrateur",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "P-S2"
+          },
+          "with": {
+            "fonction": "Agent Sud",
+            "dateEmbauche": "2024-01-08"
+          }
+        },
+        {
+          "as": "agent-sud-2",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "fonctionDemandeur": "Agent Sud"
+            },
+            "awaiting": [
+              "responsable-sud"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-sans-voyageur",
+      "label": "Sans voyageur, la demande ne part pas ; un retour avant le départ est refusé",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": []
+          },
+          "expect": {
+            "cannot": [
+              "soumettre"
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "update": "d",
+          "with": {
+            "dateRetour": "2027-01-15"
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-refus-du-budget",
+      "label": "Le budget refuse avec un motif ; corrigée, la demande repasse par le responsable",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "valider",
+          "on": "d"
+        },
+        {
+          "as": "budget",
+          "transition": "refuser",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        },
+        {
+          "as": "budget",
+          "transition": "refuser",
+          "on": "d",
+          "with": {
+            "motifRefus": "Crédits épuisés ce mois-ci."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            },
+            "notified": [
+              {
+                "to": "agent-nord-1",
+                "template": "titres-transport-refusee"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "reprendre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "BROUILLON"
+            }
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE",
+              "motifRefus": null
+            },
+            "awaiting": [
+              "responsable-antenne"
+            ]
+          }
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "refuser",
+          "on": "d",
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-responsable-absent",
+      "label": "Après trois jours sans décision, le responsable est relancé et la demande l'attend toujours",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "wait": "P3DT1H",
+          "expect": {
+            "notified": [
+              {
+                "to": "responsable-antenne",
+                "template": "approval-reminder"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "read": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-antenne"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-demande-d-un-responsable",
+      "label": "La demande d'un responsable monte au responsable de la structure parente",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "responsable-antenne",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "responsable-antenne",
+          "transition": "soumettre",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": [
+              "responsable-nord"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f2-retrait",
+      "label": "L'agent retire sa demande avant la décision",
+      "covers": [
+        "features.titres-transport",
+        "rules.demandeComplete",
+        "roles.budget"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "soumettre",
+          "on": "d"
+        },
+        {
+          "as": "agent-nord-1",
+          "transition": "annuler",
+          "on": "d",
+          "expect": {
+            "values": {
+              "statut": "ANNULEE"
+            },
+            "awaiting": []
+          }
+        }
+      ]
+    }
+  ]
+}

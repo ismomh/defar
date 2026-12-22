@@ -1,0 +1,217 @@
+{
+  "$schema": "https://fabrique.local/catalogue/business-lifecycle/schemas/workflow/v1.json",
+  "type": "workflow",
+  "label": "Circuit : demande de niveau d'accès",
+  "entity": "NiveauAcces",
+  "stateField": "statut",
+  "initial": "BROUILLON",
+  "final": [
+    "TRAITEE",
+    "ANNULEE"
+  ],
+  "editableStates": [
+    "BROUILLON"
+  ],
+  "transitions": [
+    {
+      "id": "soumettre",
+      "label": "Soumettre",
+      "from": "BROUILLON",
+      "to": "SOUMISE",
+      "roles": [
+        "demandeur-nord"
+      ],
+      "when": {
+        "rule": "auMoinsUneZone"
+      },
+      "requires": [
+        "motif"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateSoumission",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "set": {
+            "field": "motifRefus",
+            "value": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "valider",
+      "label": "Valider",
+      "from": "SOUMISE",
+      "to": "VALIDEE",
+      "approval": "validation"
+    },
+    {
+      "id": "refuser",
+      "label": "Refuser",
+      "from": "SOUMISE",
+      "to": "REFUSEE",
+      "roles": [
+        "valideur",
+        "securite-nord",
+        "responsable-nord"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "niveau-acces-refusee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprendre",
+      "label": "Corriger",
+      "from": "REFUSEE",
+      "to": "BROUILLON",
+      "roles": [
+        "demandeur-nord"
+      ]
+    },
+    {
+      "id": "annuler",
+      "label": "Annuler",
+      "from": [
+        "BROUILLON",
+        "SOUMISE",
+        "REFUSEE"
+      ],
+      "to": "ANNULEE",
+      "roles": [
+        "demandeur-nord"
+      ]
+    },
+    {
+      "id": "prendre-en-charge",
+      "label": "Prendre en charge",
+      "from": "VALIDEE",
+      "to": "EN_COURS",
+      "roles": [
+        "traitant-acces-nord"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "agentTraitant",
+            "value": {
+              "currentUser": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "traiter",
+      "label": "Clore le traitement",
+      "from": "EN_COURS",
+      "to": "TRAITEE",
+      "roles": [
+        "traitant-acces-nord"
+      ],
+      "requires": [
+        "observations"
+      ],
+      "onComplete": [
+        {
+          "set": {
+            "field": "dateTraitement",
+            "value": {
+              "today": []
+            }
+          }
+        },
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "niveau-acces-traitee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rejeter",
+      "label": "Rejeter",
+      "from": "EN_COURS",
+      "to": "REFUSEE",
+      "roles": [
+        "traitant-acces-nord"
+      ],
+      "requires": [
+        "motifRefus"
+      ],
+      "onComplete": [
+        {
+          "notify": {
+            "to": {
+              "var": "demandeur"
+            },
+            "template": "niveau-acces-refusee"
+          }
+        }
+      ]
+    }
+  ],
+  "approvals": {
+    "validation": {
+      "mode": "sequential",
+      "onReject": "refuser",
+      "label": "Visas du responsable, de la sécurité et du site",
+      "excludeApprovers": [
+        "beneficiaire"
+      ],
+      "steps": [
+        {
+          "name": "responsable",
+          "label": "Responsable du bénéficiaire",
+          "approver": {
+            "rule": "chefNiveauAcces"
+          },
+          "timeout": "P3D",
+          "onTimeout": "remind"
+        },
+        {
+          "name": "securite",
+          "label": "Sécurité du Site Nord",
+          "approver": {
+            "role": "securite-nord"
+          },
+          "timeout": "P3D",
+          "onTimeout": "remind"
+        },
+        {
+          "name": "site",
+          "label": "Responsable du Site Nord (zones protégées)",
+          "approver": {
+            "role": "responsable-nord"
+          },
+          "when": {
+            "==": [
+              {
+                "var": "niveauDemande"
+              },
+              "N3"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,832 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "enums": {
+    "StatutDemande": {
+      "label": "Statut d'une demande",
+      "values": [
+        {
+          "code": "BROUILLON",
+          "label": "Brouillon"
+        },
+        {
+          "code": "SOUMISE",
+          "label": "Soumise"
+        },
+        {
+          "code": "VALIDEE",
+          "label": "Validée"
+        },
+        {
+          "code": "EN_COURS",
+          "label": "En cours de traitement"
+        },
+        {
+          "code": "TRAITEE",
+          "label": "Traitée"
+        },
+        {
+          "code": "REFUSEE",
+          "label": "Refusée"
+        },
+        {
+          "code": "ANNULEE",
+          "label": "Annulée"
+        }
+      ]
+    },
+    "NatureEvenement": {
+      "label": "Nature de l'événement",
+      "values": [
+        {
+          "code": "MARIAGE",
+          "label": "Mariage"
+        },
+        {
+          "code": "NAISSANCE",
+          "label": "Naissance ou adoption"
+        },
+        {
+          "code": "DIVORCE",
+          "label": "Divorce ou séparation"
+        },
+        {
+          "code": "DECES",
+          "label": "Décès"
+        },
+        {
+          "code": "AUTRE",
+          "label": "Autre"
+        }
+      ]
+    },
+    "SituationMatrimoniale": {
+      "label": "Situation matrimoniale",
+      "values": [
+        {
+          "code": "CELIBATAIRE",
+          "label": "Célibataire"
+        },
+        {
+          "code": "MARIE",
+          "label": "Marié(e)"
+        },
+        {
+          "code": "DIVORCE",
+          "label": "Divorcé(e)"
+        },
+        {
+          "code": "VEUF",
+          "label": "Veuf ou veuve"
+        },
+        {
+          "code": "SEPARE",
+          "label": "Séparé(e)"
+        }
+      ]
+    },
+    "LienParente": {
+      "label": "Lien de parenté",
+      "values": [
+        {
+          "code": "CONJOINT",
+          "label": "Conjoint"
+        },
+        {
+          "code": "ENFANT",
+          "label": "Enfant"
+        },
+        {
+          "code": "ASCENDANT",
+          "label": "Ascendant"
+        }
+      ]
+    },
+    "MotifVoyage": {
+      "label": "Motif du voyage",
+      "values": [
+        {
+          "code": "CONGE_ANNUEL",
+          "label": "Congé annuel"
+        },
+        {
+          "code": "MISSION",
+          "label": "Mission"
+        },
+        {
+          "code": "EVENEMENT_FAMILIAL",
+          "label": "Événement familial"
+        }
+      ]
+    },
+    "QualiteVoyageur": {
+      "label": "Qualité du voyageur",
+      "values": [
+        {
+          "code": "AGENT",
+          "label": "Agent"
+        },
+        {
+          "code": "CONJOINT",
+          "label": "Conjoint"
+        },
+        {
+          "code": "ENFANT",
+          "label": "Enfant"
+        }
+      ]
+    },
+    "NiveauHabilitation": {
+      "label": "Niveau d'accès",
+      "values": [
+        {
+          "code": "N1",
+          "label": "Niveau 1, zones communes"
+        },
+        {
+          "code": "N2",
+          "label": "Niveau 2, zones techniques"
+        },
+        {
+          "code": "N3",
+          "label": "Niveau 3, zones protégées"
+        }
+      ]
+    },
+    "PlageHoraire": {
+      "label": "Plage horaire",
+      "values": [
+        {
+          "code": "JOUR",
+          "label": "Jour"
+        },
+        {
+          "code": "NUIT",
+          "label": "Nuit"
+        },
+        {
+          "code": "PERMANENTE",
+          "label": "Permanente"
+        }
+      ]
+    }
+  },
+  "entities": {
+    "SituationFamille": {
+      "label": {
+        "singular": "Déclaration de situation de famille",
+        "plural": "Déclarations de situation de famille"
+      },
+      "description": "Premier formulaire (F1). L'agent déclare un changement de situation de famille et ses personnes à charge, certifie sa déclaration, et le Service du personnel l'enregistre. Pas de validation hiérarchique.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Nom du formulaire et personne concernée.",
+            "expr": {
+              "cat": [
+                "Situation de famille — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "natureEvenement": {
+          "type": "enum",
+          "enum": "NatureEvenement",
+          "required": true,
+          "label": "Nature de l'événement"
+        },
+        "precisionEvenement": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Précision sur l'événement"
+        },
+        "dateEvenement": {
+          "type": "date",
+          "required": true,
+          "label": "Date de l'événement"
+        },
+        "situationMatrimoniale": {
+          "type": "enum",
+          "enum": "SituationMatrimoniale",
+          "required": true,
+          "label": "Situation matrimoniale"
+        },
+        "nombreACharge": {
+          "type": "integer",
+          "label": "Personnes à charge",
+          "computed": {
+            "description": "Nombre de membres de la famille déclarés à charge.",
+            "expr": {
+              "reduce": [
+                {
+                  "filter": [
+                    {
+                      "var": "membres"
+                    },
+                    {
+                      "var": "aCharge"
+                    }
+                  ]
+                },
+                {
+                  "+": [
+                    {
+                      "var": "accumulator"
+                    },
+                    1
+                  ]
+                },
+                0
+              ]
+            }
+          }
+        },
+        "certifie": {
+          "type": "boolean",
+          "default": false,
+          "label": "Je certifie exacts les renseignements ci-dessus"
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Agent traitant",
+          "readOnly": true
+        },
+        "membres": {
+          "kind": "oneToMany",
+          "target": "MembreFamille",
+          "composition": true,
+          "label": "Membres de la famille"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "requiredIf",
+          "field": "precisionEvenement",
+          "when": {
+            "==": [
+              {
+                "var": "natureEvenement"
+              },
+              "AUTRE"
+            ]
+          },
+          "message": "Précisez l'événement"
+        }
+      ],
+      "behaviors": {
+        "audit": true
+      }
+    },
+    "MembreFamille": {
+      "label": {
+        "singular": "Membre de la famille",
+        "plural": "Membres de la famille"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Nom complet",
+          "required": true
+        },
+        "lienParente": {
+          "type": "enum",
+          "enum": "LienParente",
+          "required": true,
+          "label": "Lien de parenté"
+        },
+        "dateNaissance": {
+          "type": "date",
+          "label": "Date de naissance"
+        },
+        "aCharge": {
+          "type": "boolean",
+          "default": false,
+          "label": "À charge"
+        },
+        "justificatif": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Justificatif"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "DemandeTitresTransport": {
+      "label": {
+        "singular": "Demande de titres de transport",
+        "plural": "Demandes de titres de transport"
+      },
+      "description": "Deuxième formulaire (F2). Titres de transport pour l'agent et sa famille : validés par son responsable, puis par le Service budget, et émis par le Service du personnel. La fiche de l'agent est recopiée à la soumission.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Nom du formulaire et personne concernée.",
+            "expr": {
+              "cat": [
+                "Titres de transport — ",
+                {
+                  "var": "demandeur.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "motifVoyage": {
+          "type": "enum",
+          "enum": "MotifVoyage",
+          "required": true,
+          "label": "Motif du voyage"
+        },
+        "lieuDepart": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Lieu de départ",
+          "required": true
+        },
+        "lieuDestination": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Lieu de destination",
+          "required": true
+        },
+        "dateDepart": {
+          "type": "date",
+          "required": true,
+          "label": "Date de départ"
+        },
+        "dateRetour": {
+          "type": "date",
+          "label": "Date de retour"
+        },
+        "fonctionDemandeur": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Fonction",
+          "readOnly": true
+        },
+        "posteDemandeur": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Poste",
+          "readOnly": true
+        },
+        "dateEmbaucheDemandeur": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date d'embauche"
+        },
+        "structureDemandeur": {
+          "type": "text",
+          "maxLength": 200,
+          "label": "Structure",
+          "readOnly": true
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Agent traitant",
+          "readOnly": true
+        },
+        "voyageurs": {
+          "kind": "oneToMany",
+          "target": "Voyageur",
+          "composition": true,
+          "label": "Voyageurs"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "Le retour n'est pas antérieur au départ.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateRetour"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateDepart"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateRetour"
+                  },
+                  {
+                    "var": "dateDepart"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La date de retour ne peut pas précéder la date de départ"
+        }
+      ],
+      "behaviors": {
+        "audit": true
+      }
+    },
+    "Voyageur": {
+      "label": {
+        "singular": "Voyageur",
+        "plural": "Voyageurs"
+      },
+      "display": "nomComplet",
+      "attributes": {
+        "nomComplet": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Nom complet",
+          "required": true
+        },
+        "qualite": {
+          "type": "enum",
+          "enum": "QualiteVoyageur",
+          "required": true,
+          "label": "Qualité"
+        },
+        "dateNaissance": {
+          "type": "date",
+          "label": "Date de naissance"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    },
+    "NiveauAcces": {
+      "label": {
+        "singular": "Demande de niveau d'accès",
+        "plural": "Demandes de niveau d'accès"
+      },
+      "description": "Troisième formulaire (F3), réservé au Site Nord. Accès aux zones du site, demandé pour soi ou pour un collègue : visé par le responsable du bénéficiaire, par la sécurité et, pour les zones protégées, par le responsable du site. L'Antenne sécurité Nord ouvre l'accès.",
+      "display": "intitule",
+      "attributes": {
+        "statut": {
+          "type": "enum",
+          "enum": "StatutDemande",
+          "default": "BROUILLON",
+          "readOnly": true,
+          "label": "Statut"
+        },
+        "intitule": {
+          "type": "text",
+          "label": "Intitulé",
+          "computed": {
+            "description": "Nom du formulaire et personne concernée.",
+            "expr": {
+              "cat": [
+                "Niveau d'accès — ",
+                {
+                  "var": "beneficiaire.nomComplet"
+                }
+              ]
+            }
+          }
+        },
+        "dateSoumission": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de soumission"
+        },
+        "motif": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif"
+        },
+        "piece": {
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ],
+          "maxSize": "2MB",
+          "label": "Pièce justificative"
+        },
+        "motifRefus": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 1000,
+          "label": "Motif du refus ou du rejet"
+        },
+        "observations": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000,
+          "label": "Observations du traitement"
+        },
+        "dateTraitement": {
+          "type": "date",
+          "readOnly": true,
+          "label": "Date de traitement"
+        },
+        "niveauDemande": {
+          "type": "enum",
+          "enum": "NiveauHabilitation",
+          "required": true,
+          "label": "Niveau d'accès demandé"
+        },
+        "dateDebut": {
+          "type": "date",
+          "required": true,
+          "label": "Début de l'accès"
+        },
+        "dateFin": {
+          "type": "date",
+          "label": "Fin de l'accès",
+          "help": "Laisser vide pour un accès sans échéance."
+        }
+      },
+      "relations": {
+        "demandeur": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Demandeur",
+          "required": true,
+          "readOnly": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "agentTraitant": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Agent traitant",
+          "readOnly": true
+        },
+        "beneficiaire": {
+          "kind": "manyToOne",
+          "target": "rh-socle:Agent",
+          "label": "Bénéficiaire",
+          "required": true,
+          "default": {
+            "expr": {
+              "currentUser": []
+            }
+          }
+        },
+        "zones": {
+          "kind": "oneToMany",
+          "target": "ZoneDemandee",
+          "composition": true,
+          "label": "Zones demandées"
+        }
+      },
+      "constraints": [
+        {
+          "rule": "requiredIf",
+          "field": "motifRefus",
+          "when": {
+            "==": [
+              {
+                "var": "statut"
+              },
+              "REFUSEE"
+            ]
+          },
+          "message": "Un refus ou un rejet doit être motivé"
+        },
+        {
+          "rule": "expr",
+          "description": "La fin de l'accès n'est pas antérieure à son début.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "dateFin"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "dateFin"
+                  },
+                  {
+                    "var": "dateDebut"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La fin de l'accès ne peut pas précéder son début"
+        }
+      ],
+      "behaviors": {
+        "audit": true
+      }
+    },
+    "ZoneDemandee": {
+      "label": {
+        "singular": "Zone demandée",
+        "plural": "Zones demandées"
+      },
+      "display": "zone",
+      "attributes": {
+        "zone": {
+          "type": "text",
+          "maxLength": 150,
+          "label": "Zone",
+          "required": true
+        },
+        "plage": {
+          "type": "enum",
+          "enum": "PlageHoraire",
+          "required": true,
+          "default": "JOUR",
+          "label": "Plage horaire"
+        }
+      },
+      "behaviors": {
+        "audit": false,
+        "softDelete": false,
+        "optimisticLock": false
+      }
+    }
+  }
+}

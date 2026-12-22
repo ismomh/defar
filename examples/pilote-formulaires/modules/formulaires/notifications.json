@@ -1,0 +1,65 @@
+{
+  "$schema": "https://fabrique.local/schemas/notifications/v1.json",
+  "notifications": {
+    "situation-famille-traitee": {
+      "label": "Situation de famille : demande traitée",
+      "entity": "SituationFamille",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "situation-famille-detail"
+    },
+    "situation-famille-refusee": {
+      "label": "Situation de famille : demande refusée",
+      "entity": "SituationFamille",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est refusée",
+      "body": "Motif : {{motifRefus}}. Vous pouvez la corriger et la soumettre de nouveau.",
+      "screen": "situation-famille-detail"
+    },
+    "titres-transport-traitee": {
+      "label": "Titres de transport : demande traitée",
+      "entity": "DemandeTitresTransport",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "titres-transport-detail"
+    },
+    "titres-transport-refusee": {
+      "label": "Titres de transport : demande refusée",
+      "entity": "DemandeTitresTransport",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est refusée",
+      "body": "Motif : {{motifRefus}}. Vous pouvez la corriger et la soumettre de nouveau.",
+      "screen": "titres-transport-detail"
+    },
+    "niveau-acces-traitee": {
+      "label": "Niveau d'accès : demande traitée",
+      "entity": "NiveauAcces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est traitée",
+      "body": "{{observations}}",
+      "screen": "niveau-acces-detail"
+    },
+    "niveau-acces-refusee": {
+      "label": "Niveau d'accès : demande refusée",
+      "entity": "NiveauAcces",
+      "channels": [
+        "inApp"
+      ],
+      "subject": "Votre demande « {{intitule}} » est refusée",
+      "body": "Motif : {{motifRefus}}. Vous pouvez la corriger et la soumettre de nouveau.",
+      "screen": "niveau-acces-detail"
+    }
+  }
+}

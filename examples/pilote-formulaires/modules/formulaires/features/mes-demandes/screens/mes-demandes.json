@@ -1,0 +1,91 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "mes-demandes",
+  "title": "Mes demandes",
+  "template": "dashboard",
+  "content": [
+    {
+      "heading": {
+        "title": "Mes demandes"
+      }
+    },
+    {
+      "card": {
+        "title": "Déclarations de situation de famille",
+        "content": [
+          {
+            "table": {
+              "id": "mes-situation-famille",
+              "entity": "SituationFamille",
+              "bind": [
+                "intitule",
+                "dateSoumission",
+                "statut"
+              ],
+              "filter": "mesSituationFamille",
+              "sort": [
+                "-dateSoumission"
+              ],
+              "screen": "situation-famille-detail",
+              "paged": true,
+              "empty": "Aucune demande"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Demandes de titres de transport",
+        "content": [
+          {
+            "table": {
+              "id": "mes-titres-transport",
+              "entity": "DemandeTitresTransport",
+              "bind": [
+                "intitule",
+                "dateSoumission",
+                "statut"
+              ],
+              "filter": "mesDemandeTitresTransport",
+              "sort": [
+                "-dateSoumission"
+              ],
+              "screen": "titres-transport-detail",
+              "paged": true,
+              "empty": "Aucune demande"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "Demandes de niveau d'accès",
+        "roles": [
+          "demandeur-nord"
+        ],
+        "content": [
+          {
+            "table": {
+              "id": "mes-niveau-acces",
+              "entity": "NiveauAcces",
+              "bind": [
+                "intitule",
+                "dateSoumission",
+                "statut"
+              ],
+              "filter": "mesNiveauAcces",
+              "sort": [
+                "-dateSoumission"
+              ],
+              "screen": "niveau-acces-detail",
+              "paged": true,
+              "empty": "Aucune demande"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

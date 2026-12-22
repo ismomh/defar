@@ -11,7 +11,7 @@
 | **L0** Gouvernance et hygiène | **Fait** (15 décembre) | — |
 | **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | rapports conçus (DA-19), à réaliser : export Excel d'abord ; xlsx et compositions de la reprise, différés |
 | **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
-| **L2** Second pilote | **Prochain lot** | avant le temps 1 : `rh-socle` 1.6.0 livré le 22 décembre 2026 (DA-20) ; avant le temps 2 : appliquer les [règles d'usage de l'IA](usage-ia.md) (DA-10) |
+| **L2** Second pilote | **Temps 1 préparé** (22 décembre, DA-21) | organigramme réel, analyste, structure qui valide et dépôt privé, à fournir par Ismaël ([`pilote-temps-1.md`](pilote-temps-1.md)) ; avant le temps 1 : `rh-socle` 1.6.0 livré le 22 décembre 2026 (DA-20) ; avant le temps 2 : appliquer les [règles d'usage de l'IA](usage-ia.md) (DA-10) |
 | **L3** Évolution en service | À faire | conception du chantier 8, possible pendant L2 |
 | **L4** Maturité pour la production | À faire | après L3 |
 | **L5** (reste), **L6** | Au fil du pilote | — |
@@ -67,7 +67,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L2 — Second pilote (rang 8)
 
-**Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 peut commencer.
+**Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 est préparé : mode d'emploi, contrôle local de l'organigramme et répétition fictive des trois formulaires ([`pilote-temps-1.md`](pilote-temps-1.md), DA-21). Il attend les éléments réels.
 
 - **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
 - **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA ([`usage-ia.md`](usage-ia.md)), **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).

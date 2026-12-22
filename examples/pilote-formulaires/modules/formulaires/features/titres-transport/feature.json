@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "titres-transport",
+  "label": "Titres de transport",
+  "description": "Demande de titres de transport : saisie, circuit et traitement.",
+  "menu": [
+    {
+      "id": "titres-transport",
+      "label": "Titres de transport",
+      "icon": "calendar",
+      "category": "Formulaires",
+      "screen": "titres-transport-list"
+    }
+  ]
+}
