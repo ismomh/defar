@@ -20,7 +20,8 @@ export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXI
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
   ['GET', /^\/api\/moteur$/, 'lire', { adapter: 'moteur' }],
-  ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu|scenarios|effets))?$/, 'lire'],
+  ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],
   ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu|explication)$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],

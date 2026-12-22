@@ -186,7 +186,7 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
         const avant = session.espace;
         const { espace: apres } = appliquerOperations(avant, entree.operations.map(({ pourquoi, hypothese, ...op }) => op));
         const { lignes, ...p } = masquerProposition(proposee, avant, apres);
-        return joindreSaisies({ ...p, lignes: lignes.map(({ operation, ...l }) => ({ ...l, op: operation.op })) });
+        return joindreSaisies({ ...p, lignes: lignes.map(abregerLigne) });
       },
     },
     {
@@ -234,6 +234,9 @@ export function creerOutils(session, { decision = true, mode = MODE_PAR_DEFAUT, 
   return servis;
 }
 
+/** Ligne rendue à l'assistant : l'opération par son nom, et les changements sensibles par leur seule étiquette. */
+const abregerLigne = ({ operation, sensibles, ...l }) => ({ ...l, op: operation.op, ...(sensibles?.length ? { sensibles: [...new Set(sensibles.map((x) => x.etiquette))] } : {}) });
+
 /** Exécute un outil ; rend { texte, erreur } (texte JSON compact du résultat, ou message d'erreur). */
 /**
  * Réponse d'accepter quand rien n'est écrit parce que l'état a changé (décision 13) : statut calculé, message, et les
@@ -253,7 +256,7 @@ function propositionRejouee(session, id, message, montrees) {
   const { lignes, introduites, corrigees, valide } = masquerProposition(p, avant, apres);
   return {
     id, statut: p.statut, message, valide, introduites, corrigees,
-    lignes: lignes.map(({ operation, pourquoi, ...l }) => ({ ...l, op: operation.op })),
+    lignes: lignes.map(({ pourquoi, ...l }) => abregerLigne(l)),
     ...(p.rejeu?.marques ? { marques: p.rejeu.marques } : {}),
   };
 }
