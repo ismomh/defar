@@ -10,12 +10,13 @@
 // --pause <s> : temps moyen que chacun prend avant chaque appel ; sans lui, personne ne réfléchit jamais, bien plus dur que l'usage.
 // Demande une base PostgreSQL 16 locale (outils/postgres-local.sh demarrer ; DEFAR_PG_BIN, DEFAR_PG_PORT).
 // --delais : les lecteurs du second projet demandent aussi les délais par étape sur toute la base, sans période (section 5 bis du document).
+// --sans-journal : le second projet sans son journal des modifications, pour mesurer ce que ce journal coûte (section 5 ter).
 // --garder-la-base : réutilise la base déjà remplie par un passage précédent, pour comparer deux versions du socle.
 // Si l'extension pg_stat_statements est chargée par le serveur, le rapport donne aussi les requêtes les plus coûteuses.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { cpus, totalmem } from 'node:os';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus, tmpdir, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -36,6 +37,7 @@ const { values } = parseArgs({
     'sans-construire': { type: 'boolean', default: false },
     'garder-la-base': { type: 'boolean', default: false },
     delais: { type: 'boolean', default: false },
+    'sans-journal': { type: 'boolean', default: false },
   },
 });
 /** Projets du banc : les personnes et leurs parcours (`PERSONNES`), et le remplissage de la base (`preparer`). */
@@ -44,7 +46,8 @@ const NOM = values.projet;
 if (!PROJETS[NOM]) throw new Error(`Projet inconnu du banc : « ${NOM} » (${Object.keys(PROJETS).join(', ')}).`);
 const { PERSONNES, preparer } = await import(PROJETS[NOM]);
 const PROJET = join(RACINE, 'examples', NOM);
-const BASE = `defar_banc_${NOM.replaceAll('-', '_')}`;
+const VARIANTE = values['sans-journal'] ? `${NOM}-sans-journal` : NOM;
+const BASE = `defar_banc_${VARIANTE.replaceAll('-', '_')}`;
 const PORT = Number(values.port);
 const essai = JSON.parse(readFileSync(join(PROJET, 'trial.json'), 'utf8'));
 const etape = (texte) => console.log(`▸ ${texte}`);
@@ -83,10 +86,26 @@ const jetons = new Map(Object.values(essai.personas).map(({ login, label, roles 
 
 // --- Application ------------------------------------------------------------------------------------
 
-const sortie = resolve(values.sortie ?? join(RACINE, 'build/charge', NOM));
+/** Copie temporaire du projet dont aucune entité n'est suivie et dont aucun rôle ni scénario ne lit le journal. */
+function copieSansJournal() {
+  const copie = join(mkdtempSync(join(tmpdir(), 'defar-banc-')), NOM);
+  cpSync(PROJET, copie, { recursive: true, filter: (chemin) => !chemin.endsWith('/.defar') });
+  for (const fichier of readdirSync(copie, { recursive: true }).filter((f) => /(domain|roles|scenarios)\.json$/.test(f))) {
+    const chemin = join(copie, fichier);
+    // « history » d'une étape de scénario est un objet : c'est l'historique des actes, gardé.
+    const sans = JSON.parse(readFileSync(chemin, 'utf8'), (cle, valeur) => (cle === 'changes' || (['history', 'historyValues'].includes(cle) && typeof valeur === 'boolean')
+      || (cle === 'expect' && Object.keys(valeur).length === 0) ? undefined : valeur));
+    writeFileSync(chemin, JSON.stringify(sans, null, 2));
+  }
+  return copie;
+}
+
+const sortie = resolve(values.sortie ?? join(RACINE, 'build/charge', VARIANTE));
 if (!values['sans-construire']) {
   etape('Fabrication de l\'application, en production');
-  await cible.assembler({ dossierProjet: PROJET, catalogue: join(RACINE, 'examples/catalogue'), sortie, essai: false });
+  const copie = values['sans-journal'] ? copieSansJournal() : null;
+  await cible.assembler({ dossierProjet: copie ?? PROJET, catalogue: join(RACINE, 'examples/catalogue'), sortie, essai: false });
+  if (copie) rmSync(dirname(copie), { recursive: true });
   await cible.construire({ dossier: sortie });
 }
 mkdirSync(sortie, { recursive: true });
@@ -218,7 +237,7 @@ const verdicts = [
   ...(demarrageMs > SEUILS_GENERAUX.demarrageMs ? [`démarrage en ${demarrageMs} ms (seuil ${SEUILS_GENERAUX.demarrageMs})`] : []),
 ];
 const rapport = {
-  format: 'defar-charge/1', projet: NOM, le: new Date().toISOString(), cible: CIBLE, annees, agents: Number(values.agents), machine: { processeurs: cpus().length, modele: cpus()[0]?.model, memoireGo: Math.round(totalmem() / 2 ** 30) },
+  format: 'defar-charge/1', projet: NOM, journal: !values['sans-journal'], le: new Date().toISOString(), cible: CIBLE, annees, agents: Number(values.agents), machine: { processeurs: cpus().length, modele: cpus()[0]?.model, memoireGo: Math.round(totalmem() / 2 ** 30) },
   base: { taille: tailleBase, volumes }, demarrageMs, dureeS: Math.round(dureeMesure), pauseS: Number(values.pause), appels, appelsParSeconde: Math.round(appels / dureeMesure),
   demandesParHeure: Math.round(demandesCreees / dureeMesure * 3600), requetesParAppel: nbRequetes && Math.round(nbRequetes / appels * 10) / 10,
   seuils: { ...SEUILS, ...SEUILS_GENERAUX }, mesures: lignes, requetes, ecarts: verdicts,

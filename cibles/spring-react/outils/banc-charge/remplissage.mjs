@@ -120,7 +120,7 @@ export const recopieSql = (colonnesDe) => (table, condition, remplacements) => {
 };
 export const nouveau = (colonne) => `md5(${colonne}::text || '/' || c.n)::uuid`;
 
-/** Recopie des lignes du système d'un enregistrement : circuits, historique, notifications, événements. */
+/** Recopie des lignes du système d'un enregistrement : circuits, historique, notifications, événements, modifications. */
 export function recopieDuSysteme(recopier, { id, demandeur, ouverte }) {
   const auteur = (colonne) => `CASE WHEN x.${colonne} = ${q(demandeur)} THEN c.matricule ELSE x.${colonne} END`;
   return [
@@ -136,6 +136,11 @@ export function recopieDuSysteme(recopier, { id, demandeur, ouverte }) {
       id: nouveau('x.id'), enregistrement: 'c.id::text', destinataire: auteur('destinataire'), lue: 'c.n % 2 = 0',
     }),
     recopier('defar_evenement', `x.enregistrement = ${q(id)}`, { id: nouveau('x.id'), enregistrement: 'c.id::text' }),
+    // Journal des modifications : la demande et ses lignes, s'il est tenu (docs/conception-journal-probant.md).
+    recopier('defar_modification', `(x.enregistrement = ${q(id)} OR x.contenants::text LIKE '%${id}%')`, {
+      id: nouveau('x.id'), enregistrement: `CASE WHEN x.enregistrement = ${q(id)} THEN c.id ELSE ${nouveau('x.enregistrement')} END`,
+      contenants: `replace(x.contenants::text, ${q(id)}, c.id::text)::jsonb`, contenu: `replace(x.contenu::text, ${q(id)}, c.id::text)::jsonb`, par: auteur('par'),
+    }),
   ];
 }
 
