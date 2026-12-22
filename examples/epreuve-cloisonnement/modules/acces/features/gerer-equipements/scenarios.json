@@ -32,7 +32,13 @@
         },
         { "as": "lea", "create": "Equipement", "with": { "libelle": "Escabeau" }, "expect": { "refused": "forbidden" } },
         { "as": "marc", "list": "Equipement", "expect": { "count": 2, "contains": ["eq-perceuse"] } },
-        { "as": "nora", "list": "Equipement", "expect": { "count": 8 } }
+        { "as": "nora", "list": "Equipement", "expect": { "count": 8 } },
+        {
+          "label": "L'export suit la même portée que la liste : le site du gestionnaire seul",
+          "as": "yann", "export": { "screen": "equipement-list" },
+          "expect": { "count": 5, "columns": ["Libellé", "Structure", "Statut"], "lines": [{ "Libellé": "Défibrillateur", "Statut": "En service" }] }
+        },
+        { "as": "zoe", "export": { "screen": "equipement-list" }, "expect": { "count": 2 } }
       ]
     },
     {

@@ -142,7 +142,7 @@ describe('cadrage de 9.1 et 9.2 par le moteur simulé, sans opération génériq
     const { anomalies } = verifierProjet(projet);
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
     const resolu = resoudreProjet(projet).modele;
-    assert.deepEqual(resolu.capabilities, ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(resolu.capabilities, ['exports/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(resolu.timers.map((t) => t.id), ['conges:saisir-demandes/classement']);
   });
 

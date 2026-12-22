@@ -141,20 +141,23 @@ conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu
 
 - **À côté** (par défaut) : panneau posé à droite, qui ne bloque pas la liste et ne la rétrécit pas ; la liste défile de ce qu'il recouvre. Son bord
   se tire à la souris ou aux flèches (`rendu/Separateur.tsx`).
+- **Vue partagée** : la liste se rétrécit, rien ne la recouvre, et chaque côté défile pour lui.
 - **Au centre** : fenêtre modale, le reste de la page hors d'atteinte.
 - **En pleine page** : l'adresse propre de l'enregistrement, d'où l'on peut revenir à côté ou au centre.
 
 **La saisie suit la fiche** d'un conteneur à l'autre, bouton « Précédent » compris, sans question. Entre la liste et la pleine page, elle passe par la mémoire
 de la page (`emporter`, `ecrans/formulaire.ts`), jamais par l'adresse ni par le stockage du navigateur. Toute autre sortie garde sa confirmation.
 
-Le conteneur choisi (par écran) et la largeur du panneau sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
+Le conteneur choisi (par écran) et les largeurs (une pour le panneau, une pour la vue partagée) sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
 ne sont pas dans l'adresse : un lien partagé s'ouvre comme le préfère celui qui le reçoit.
 
 En-tête : précédent, suivant, rang dans la page, choix du conteneur, fermer. Au clavier, à côté de la liste : flèches haut et bas ou J et K d'une ligne à l'autre,
 Entrée pour ouvrir, Échap pour fermer (le focus revient à la ligne). Une saisie en cours retient le changement de ligne et la fermeture. Sous
 1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche, le panneau couvre la liste. « Retour à
-la liste » ramène à la même page, au même filtre et à la même ligne. Un écran `masterDetail` garde sa fiche à droite ; sans ligne choisie, il invite
-à en choisir une au lieu de montrer une fiche vide.
+la liste » ramène à la même page, au même filtre et à la même ligne. 
+**Maître-détail.** Un écran `masterDetail` dont deux colonnes séparent le tableau et la fiche se montre toujours en vue partagée
+(`colonnesAPartager`, `ecrans/PageEcran.tsx`), avec le même bord à tirer. Circuit d'approbation, documents et historique y vont en tête de la fiche. Sans
+ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vide. Sous 1025 px, les deux colonnes se suivent.
 
 ### Ajouts de la plateforme
 
@@ -162,8 +165,9 @@ la liste » ramène à la même page, au même filtre et à la même ligne. Un �
 | --- | --- |
 | `field` + `bind` | Champ déduit du modèle : saisie d'après le type (texte, texte long, courriel, téléphone, adresse web, entier, décimal, montant avec devise, interrupteur, date, date-heure, heure, liste d'énumération, liste à recherche distante pour une relation, sélection multiple, dépôt de fichier ou d'image, lignes d'une composition). Libellé, aide, obligatoire et lecture seule viennent du modèle et de `_allowed`. Calculé, état, chemin à travers une relation : valeur en lecture. Un membre que l'utilisateur n'a pas le droit de lire (absent de `/api/meta/app` et de l'enregistrement) n'est pas dessiné, ni ici, ni dans une pastille ou un indicateur lié, ni en colonne d'un tableau ou d'un export ; une erreur qui porte sur lui va dans l'alerte de tête. Dans un `heading` : la valeur seule (pastille d'état) |
 | `input`, `select`, `checkbox`, `radio`, `switch` + `bind` | Même champ, présenté comme le composant le demande (boutons radio, case à cocher) |
-| `table` / `list` + `bind` (liste de colonnes) | Données de l'entité de l'écran (ou `entity`) : pagination, tri (`sort`), recherche, filtres proposés (`filters`), filtre par règle (`filter`), ouverture d'une ligne (`screen`), lignes liées (`relation`), export CSV. Le tableau principal passe par le paramètre `screen` de l'API |
+| `table` / `list` + `bind` (liste de colonnes) | Données de l'entité de l'écran (ou `entity`) : pagination, tri (`sort`), recherche, filtres proposés (`filters`), filtre par règle (`filter`), ouverture d'une ligne (`screen`), lignes liées (`relation`), export. Le tableau principal passe par le paramètre `screen` de l'API |
 | `button` + `operation` | `create`, `save`, `delete`, `cancel`, `export`, `print` ; montré seulement si l'action est permise (droits de l'entité, `_allowed`) |
+| `button` + `operation: export` | Menu « Excel (.xlsx) » puis « CSV (.csv) » quand `/api/meta/app` annonce `exports` : le client envoie les seuls critères de l'utilisateur (filtres, recherche, tri choisi) et l'`id` donné par `target`, le serveur applique la règle, le tri et les droits du tableau et nomme le fichier. Un refus (`export-too-large`) affiche son `detail`. Une synthèse s'exporte aussi, avec ses filtres. Un serveur qui n'annonce rien : le CSV est écrit dans le navigateur, pour une liste seulement (`BoutonDExport`, `useExportable`) |
 | `button` + `transition` | Montré si la transition est dans `_allowed.transitions` ; désactivé, le motif en infobulle, si `_allowed.unavailable` dit que seule sa condition manque (`condition`) ; masqué sinon (état, approbation en cours par d'autres, droit manquant). Fenêtre de saisie pour les attributs exigés (`requires`), confirmation pour une action définitive |
 | `button` + `screen` / `opens` | Navigation vers un écran ; ouverture d'un `modal` ou d'un `drawer` |
 | `kpi`, `badge` + `entity` / `filter` | Nombre d'enregistrements, compté par le serveur (`GET …/aggregate?measure=count`, avec la règle en `filter`) ; si l'agrégat refuse le filtre (`400`, règle non traduisible en requête), repli sur la liste (`GET …?size=1`, champ `total`) ; avec `bind`, valeur de l'enregistrement |
@@ -315,7 +319,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 - Interface en français seulement ; nombres et dates suivent la langue du modèle.
 - OIDC : testé par tests unitaires (réglages, demande PKCE, reprise, renouvellement, déconnexion), pas contre un fournisseur d'identité réel.
 - Notifications et compteur de tâches : rafraîchis par interrogation périodique, pas de poussée du serveur.
-- Export CSV limité aux 5 000 premières lignes. Une cellule qu'un tableur prendrait pour une formule (`=`, `+`, `-`, `@`, tabulation ou retour chariot en tête) est préfixée d'une apostrophe ; un nombre signé reste tel quel.
+- Export CSV écrit par le navigateur, pour un serveur qui n'exporte pas (`dotnet-react`, en pause) : limité aux 5 000 premières lignes. Une cellule qu'un tableur prendrait pour une formule (`=`, `+`, `-`, `@`, tabulation ou retour chariot en tête) est préfixée d'une apostrophe ; un nombre signé reste tel quel.
 
 ## Découpage du paquet
 

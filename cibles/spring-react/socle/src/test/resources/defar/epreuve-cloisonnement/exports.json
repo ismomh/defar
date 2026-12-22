@@ -1,0 +1,2922 @@
+[
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Escabeau",
+     "Site Nord",
+     "En service"
+    ],
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ],
+    [
+     "Vidéoprojecteur",
+     "Antenne sécurité du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 3,
+   "filters": []
+  }
+ },
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "lea",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demandes-a-valider",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes soumises »"
+   ]
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes de matériel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Équipements »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "hugo",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demandes-a-valider",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes soumises »"
+   ]
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Cartouches d'encre",
+     4,
+     null,
+     "Marc Lefèvre",
+     "Accordée"
+    ],
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Lecteur de badges",
+     1,
+     null,
+     "Hugo Perrin",
+     "Accordée"
+    ],
+    [
+     "Tableau blanc",
+     1,
+     "Escabeau",
+     "Inès Robert",
+     "Brouillon"
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Escabeau",
+     "Site Nord",
+     "En service"
+    ],
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ],
+    [
+     "Vidéoprojecteur",
+     "Antenne sécurité du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 3,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ines",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Cartouches d'encre",
+     4,
+     null,
+     "Marc Lefèvre",
+     "Accordée"
+    ],
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "marc",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Lampes torches",
+     3,
+     null,
+     "Paul Girard",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Groupe électrogène",
+     "Site Sud",
+     "En service"
+    ],
+    [
+     "Radio portative",
+     "Antenne sécurité du site Sud",
+     "En service"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "paul",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes de matériel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Équipements »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "sophie",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demandes-a-valider",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes soumises »"
+   ]
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Câbles réseau",
+     10,
+     null,
+     "Sophie Morel",
+     "Accordée"
+    ],
+    [
+     "Cartouches d'encre",
+     4,
+     null,
+     "Marc Lefèvre",
+     "Accordée"
+    ],
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Lampes torches",
+     3,
+     null,
+     "Paul Girard",
+     "Brouillon"
+    ],
+    [
+     "Lecteur de badges",
+     1,
+     null,
+     "Hugo Perrin",
+     "Accordée"
+    ],
+    [
+     "Tableau blanc",
+     1,
+     "Escabeau",
+     "Inès Robert",
+     "Brouillon"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Chariot de manutention",
+     "Site Est",
+     "En service"
+    ],
+    [
+     "Escabeau",
+     "Site Nord",
+     "En service"
+    ],
+    [
+     "Groupe électrogène",
+     "Site Sud",
+     "En service"
+    ],
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ],
+    [
+     "Radio portative",
+     "Antenne sécurité du site Sud",
+     "En service"
+    ],
+    [
+     "Vidéoprojecteur",
+     "Antenne sécurité du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:agent-list",
+   "title": "Agents",
+   "table": null,
+   "columns": [
+    {
+     "key": "matricule",
+     "label": "Matricule",
+     "type": "text"
+    },
+    {
+     "key": "nomComplet",
+     "label": "Nom complet",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "fonction",
+     "label": "Fonction",
+     "type": "text"
+    },
+    {
+     "key": "poste",
+     "label": "Poste",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "A001",
+     "Awa Diop",
+     "Service des études",
+     "Chargée d'études",
+     "Études fonctionnelles"
+    ],
+    [
+     "A003",
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Cheffe de service",
+     "Direction du service logistique"
+    ],
+    [
+     "N102",
+     "Hugo Perrin",
+     "Antenne sécurité du site Nord",
+     null,
+     null
+    ],
+    [
+     "A004",
+     "Ibrahima Sow",
+     "Direction générale",
+     "Directeur général",
+     "Direction générale"
+    ],
+    [
+     "N103",
+     "Inès Robert",
+     "Site Nord",
+     null,
+     null
+    ],
+    [
+     "N101",
+     "Léa Garnier",
+     "Antenne logistique du site Nord",
+     null,
+     null
+    ],
+    [
+     "N104",
+     "Marc Lefèvre",
+     "Antenne logistique du site Nord",
+     null,
+     null
+    ],
+    [
+     "A005",
+     "Mariama Ba",
+     "Service logistique",
+     "Assistante",
+     "Secrétariat du service logistique"
+    ],
+    [
+     "A002",
+     "Moussa Fall",
+     "Service des études",
+     "Chef de service",
+     "Direction du service des études"
+    ],
+    [
+     "D001",
+     "Nora Lambert",
+     "Direction générale",
+     null,
+     null
+    ],
+    [
+     "S201",
+     "Paul Girard",
+     "Antenne sécurité du site Sud",
+     null,
+     null
+    ],
+    [
+     "S203",
+     "Rita Fabre",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "S202",
+     "Sophie Morel",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "N106",
+     "Théo Picard",
+     "Site Nord",
+     null,
+     null
+    ],
+    [
+     "E301",
+     "Ulysse Renaud",
+     "Site Est",
+     null,
+     null
+    ],
+    [
+     "S205",
+     "Véra Lemoine",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "N105",
+     "Yann Carre",
+     "Antenne sécurité du site Nord",
+     null,
+     null
+    ],
+    [
+     "S204",
+     "Zoé Masson",
+     "Site Sud",
+     null,
+     null
+    ]
+   ],
+   "total": 18,
+   "filters": []
+  }
+ },
+ {
+  "persona": "nora",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:structure-list",
+   "title": "Structures",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "niveau",
+     "label": "Niveau",
+     "type": "text"
+    },
+    {
+     "key": "parent",
+     "label": "Parent",
+     "type": "text"
+    },
+    {
+     "key": "responsable",
+     "label": "Responsable",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "DG",
+     "Direction générale",
+     null,
+     null,
+     "Ibrahima Sow"
+    ],
+    [
+     "ETU",
+     "Service des études",
+     null,
+     "Direction générale",
+     "Moussa Fall"
+    ],
+    [
+     "LOG",
+     "Service logistique",
+     null,
+     "Direction générale",
+     "Fatou Ndiaye"
+    ],
+    [
+     "SITE-NORD",
+     "Site Nord",
+     "Site",
+     "Direction générale",
+     null
+    ],
+    [
+     "ANT-SEC-N",
+     "Antenne sécurité du site Nord",
+     "Antenne",
+     "Site Nord",
+     null
+    ],
+    [
+     "ANT-LOG-N",
+     "Antenne logistique du site Nord",
+     "Antenne",
+     "Site Nord",
+     null
+    ],
+    [
+     "SITE-SUD",
+     "Site Sud",
+     "Site",
+     "Direction générale",
+     null
+    ],
+    [
+     "ANT-SEC-S",
+     "Antenne sécurité du site Sud",
+     "Antenne",
+     "Site Sud",
+     null
+    ],
+    [
+     "SITE-EST",
+     "Site Est",
+     "Site",
+     "Direction générale",
+     null
+    ]
+   ],
+   "total": 9,
+   "filters": []
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demande-list",
+   "title": "Demandes d'accès",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Relevé des compteurs",
+     "Local technique",
+     "2027-01-20",
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Inventaire annuel de l'entrepôt",
+     "Entrepôt",
+     "2027-01-06",
+     "Marc Lefèvre",
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:demandes-a-valider",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "zone",
+     "label": "Zone",
+     "type": "text"
+    },
+    {
+     "key": "dateAcces",
+     "label": "Date de l'accès",
+     "type": "date"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes soumises »"
+   ]
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Câbles réseau",
+     10,
+     null,
+     "Sophie Morel",
+     "Accordée"
+    ],
+    [
+     "Cartouches d'encre",
+     4,
+     null,
+     "Marc Lefèvre",
+     "Accordée"
+    ],
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Lampes torches",
+     3,
+     null,
+     "Paul Girard",
+     "Brouillon"
+    ],
+    [
+     "Lecteur de badges",
+     1,
+     null,
+     "Hugo Perrin",
+     "Accordée"
+    ],
+    [
+     "Tableau blanc",
+     1,
+     "Escabeau",
+     "Inès Robert",
+     "Brouillon"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Chariot de manutention",
+     "Site Est",
+     "En service"
+    ],
+    [
+     "Escabeau",
+     "Site Nord",
+     "En service"
+    ],
+    [
+     "Groupe électrogène",
+     "Site Sud",
+     "En service"
+    ],
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ],
+    [
+     "Radio portative",
+     "Antenne sécurité du site Sud",
+     "En service"
+    ],
+    [
+     "Vidéoprojecteur",
+     "Antenne sécurité du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:agent-list",
+   "title": "Agents",
+   "table": null,
+   "columns": [
+    {
+     "key": "matricule",
+     "label": "Matricule",
+     "type": "text"
+    },
+    {
+     "key": "nomComplet",
+     "label": "Nom complet",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "fonction",
+     "label": "Fonction",
+     "type": "text"
+    },
+    {
+     "key": "poste",
+     "label": "Poste",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "A001",
+     "Awa Diop",
+     "Service des études",
+     "Chargée d'études",
+     "Études fonctionnelles"
+    ],
+    [
+     "A003",
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Cheffe de service",
+     "Direction du service logistique"
+    ],
+    [
+     "N102",
+     "Hugo Perrin",
+     "Antenne sécurité du site Nord",
+     null,
+     null
+    ],
+    [
+     "A004",
+     "Ibrahima Sow",
+     "Direction générale",
+     "Directeur général",
+     "Direction générale"
+    ],
+    [
+     "N103",
+     "Inès Robert",
+     "Site Nord",
+     null,
+     null
+    ],
+    [
+     "N101",
+     "Léa Garnier",
+     "Antenne logistique du site Nord",
+     null,
+     null
+    ],
+    [
+     "N104",
+     "Marc Lefèvre",
+     "Antenne logistique du site Nord",
+     null,
+     null
+    ],
+    [
+     "A005",
+     "Mariama Ba",
+     "Service logistique",
+     "Assistante",
+     "Secrétariat du service logistique"
+    ],
+    [
+     "A002",
+     "Moussa Fall",
+     "Service des études",
+     "Chef de service",
+     "Direction du service des études"
+    ],
+    [
+     "D001",
+     "Nora Lambert",
+     "Direction générale",
+     null,
+     null
+    ],
+    [
+     "S201",
+     "Paul Girard",
+     "Antenne sécurité du site Sud",
+     null,
+     null
+    ],
+    [
+     "S203",
+     "Rita Fabre",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "S202",
+     "Sophie Morel",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "N106",
+     "Théo Picard",
+     "Site Nord",
+     null,
+     null
+    ],
+    [
+     "E301",
+     "Ulysse Renaud",
+     "Site Est",
+     null,
+     null
+    ],
+    [
+     "S205",
+     "Véra Lemoine",
+     "Site Sud",
+     null,
+     null
+    ],
+    [
+     "N105",
+     "Yann Carre",
+     "Antenne sécurité du site Nord",
+     null,
+     null
+    ],
+    [
+     "S204",
+     "Zoé Masson",
+     "Site Sud",
+     null,
+     null
+    ]
+   ],
+   "total": 18,
+   "filters": []
+  }
+ },
+ {
+  "persona": "rita",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:structure-list",
+   "title": "Structures",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "niveau",
+     "label": "Niveau",
+     "type": "text"
+    },
+    {
+     "key": "parent",
+     "label": "Parent",
+     "type": "text"
+    },
+    {
+     "key": "responsable",
+     "label": "Responsable",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "DG",
+     "Direction générale",
+     null,
+     null,
+     "Ibrahima Sow"
+    ],
+    [
+     "ETU",
+     "Service des études",
+     null,
+     "Direction générale",
+     "Moussa Fall"
+    ],
+    [
+     "LOG",
+     "Service logistique",
+     null,
+     "Direction générale",
+     "Fatou Ndiaye"
+    ],
+    [
+     "SITE-NORD",
+     "Site Nord",
+     "Site",
+     "Direction générale",
+     null
+    ],
+    [
+     "ANT-SEC-N",
+     "Antenne sécurité du site Nord",
+     "Antenne",
+     "Site Nord",
+     null
+    ],
+    [
+     "ANT-LOG-N",
+     "Antenne logistique du site Nord",
+     "Antenne",
+     "Site Nord",
+     null
+    ],
+    [
+     "SITE-SUD",
+     "Site Sud",
+     "Site",
+     "Direction générale",
+     null
+    ],
+    [
+     "ANT-SEC-S",
+     "Antenne sécurité du site Sud",
+     "Antenne",
+     "Site Sud",
+     null
+    ],
+    [
+     "SITE-EST",
+     "Site Est",
+     "Site",
+     "Direction générale",
+     null
+    ]
+   ],
+   "total": 9,
+   "filters": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Cartouches d'encre",
+     4,
+     null,
+     "Marc Lefèvre",
+     "Accordée"
+    ],
+    [
+     "Gants de manutention",
+     2,
+     null,
+     "Léa Garnier",
+     "Brouillon"
+    ],
+    [
+     "Lecteur de badges",
+     1,
+     null,
+     "Hugo Perrin",
+     "Accordée"
+    ],
+    [
+     "Tableau blanc",
+     1,
+     "Escabeau",
+     "Inès Robert",
+     "Brouillon"
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Escabeau",
+     "Site Nord",
+     "En service"
+    ],
+    [
+     "Perceuse",
+     "Antenne logistique du site Nord",
+     "En service"
+    ],
+    [
+     "Vidéoprojecteur",
+     "Antenne sécurité du site Nord",
+     "En service"
+    ]
+   ],
+   "total": 3,
+   "filters": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "yann",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Câbles réseau",
+     10,
+     null,
+     "Sophie Morel",
+     "Accordée"
+    ],
+    [
+     "Lampes torches",
+     3,
+     null,
+     "Paul Girard",
+     "Brouillon"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Groupe électrogène",
+     "Site Sud",
+     "En service"
+    ],
+    [
+     "Radio portative",
+     "Antenne sécurité du site Sud",
+     "En service"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "zoe",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Tableau blanc",
+     1,
+     "Escabeau",
+     "Inès Robert",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Équipements »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "theo",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:equipement-list",
+   "title": "Équipements",
+   "table": null,
+   "columns": [
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Chariot de manutention",
+     "Site Est",
+     "En service"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ulysse",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/acces/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes d'accès »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/acces/demandes-a-valider/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/acces/materiel-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "acces:materiel-list",
+   "title": "Demandes de matériel",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "quantite",
+     "label": "Quantité",
+     "type": "integer"
+    },
+    {
+     "key": "equipement",
+     "label": "Équipement à remplacer",
+     "type": "text"
+    },
+    {
+     "key": "demandeur",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Câbles réseau",
+     10,
+     null,
+     "Sophie Morel",
+     "Accordée"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/acces/equipement-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Équipements »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "vera",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ }
+]

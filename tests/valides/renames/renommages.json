@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/renames/v1.json",
+  "renames": [
+    { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places" },
+    { "kind": "entity", "module": "reservations", "from": "TypeSalle", "to": "CategorieSalle" },
+    { "kind": "setting", "module": "conges", "from": "seuil", "to": "seuilValidation" },
+    { "kind": "document", "module": "materiel", "from": "bon", "to": "bon-de-sortie" },
+    { "kind": "import", "module": "materiel", "from": "stock", "to": "stock-initial" },
+    { "kind": "code", "module": "reservations", "enum": "StatutReservation", "from": "SOUMISE", "to": "DEPOSEE" },
+    { "kind": "transition", "module": "reservations", "entity": "Reservation", "from": "valider", "to": "approuver" },
+    { "kind": "circuit", "module": "materiel", "entity": "DemandeSortie", "from": "visas", "to": "accords" },
+    { "kind": "step", "module": "materiel", "entity": "DemandeSortie", "circuit": "accords", "from": "chef", "to": "responsable" }
+  ]
+}

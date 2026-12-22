@@ -15,7 +15,7 @@ import { cles, saisieEnCours, useDiffere } from '../outils';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
 import { ChoixDuConteneur } from '../rendu/Conteneurs';
-import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type ListeExportable } from '../rendu/contexte';
+import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type TableauExportable } from '../rendu/contexte';
 import { avecFicheOuverte, PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
 import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
 import { affichage, type Conteneur } from '../theme/affichage';
@@ -170,6 +170,15 @@ export function sansSelection(contenu: Noeud[], tableau: Composant | null): Noeu
   return remplacer(contenu);
 }
 
+/** Colonnes d'un maître-détail à montrer en vue partagée : deux colonnes, dont une seule porte le tableau. */
+export function colonnesAPartager(contenu: Noeud[], tableau: Composant | null): { colonnes: Composant; fiche: 0 | 1 } | null {
+  if (!tableau) return null;
+  const porte = (n: Noeud): boolean => n === tableau || (n.type === 'composant' && [...n.contenu, ...Object.values(n.slots).flat()].some(porte));
+  const colonnes = contenu.find((n): n is Composant => n.type === 'composant' && n.nom === 'columns' && n.contenu.length === 2 && porte(n));
+  if (!colonnes) return null;
+  return { colonnes, fiche: porte(colonnes.contenu[0]!) ? 1 : 0 };
+}
+
 interface ProprietesDEcran {
   refEcran: Reference;
   ecran: DefinitionDEcran;
@@ -205,7 +214,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     return ficheOuverte(suivant) === id && Object.keys(meta.screens).some((ref) => suivant.pathname === adresses.ecran(ref) && ecranDeFicheDe(meta, ref) === refEcran);
   }, [id, maitreDetail, meta, refEcran]);
 
-  const listePrincipale = useRef<ListeExportable | null>(null);
+  const [exportables] = useState(() => new Map<Composant, TableauExportable>());
   const [ouverts, setOuverts] = useState<ReadonlySet<string>>(new Set());
 
   const aller = useCallback((adresse: string, options?: { remplacer?: boolean; etat?: unknown }) => {
@@ -231,7 +240,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     formulaire,
     conditions,
     selection: maitreDetail ? { id: enCreation ? null : id, choisir } : null,
-    listePrincipale,
+    exportables,
     compte,
     compter: setCompte,
     panneau: enPanneau,
@@ -240,7 +249,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     ouvrir: (cible) => setOuverts((avant) => new Set(avant).add(cible)),
     fermer: (cible) => setOuverts((avant) => { const apres = new Set(avant); apres.delete(cible); return apres; }),
     aller,
-  }), [aller, choisir, compte, conditions, contenu, dessinerFiche, ecran, enCreation, enPanneau, entite, formulaire, id, maitreDetail, ouverts, panneau, refEcran]);
+  }), [aller, choisir, compte, conditions, contenu, dessinerFiche, ecran, enCreation, enPanneau, entite, exportables, formulaire, id, maitreDetail, ouverts, panneau, refEcran]);
 
   const nomDeLApplication = meta.app.label ?? meta.app.name;
   const designation = formulaire?.enregistrement?._display;
@@ -257,7 +266,8 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   }
   if (formulaire?.chargement && !maitreDetail) return <div className="df-ecran" aria-busy="true"><Skeleton active paragraph={{ rows: 8 }} /></div>;
 
-  const affiche = maitreDetail && id === null && !enCreation ? sansSelection(contenu, entite ? tableauPrincipal(ecran, entite, contenu) : null) : contenu;
+  const tableau = maitreDetail && entite ? tableauPrincipal(ecran, entite, contenu) : null;
+  const affiche = maitreDetail && id === null && !enCreation ? sansSelection(contenu, tableau) : contenu;
   const audit = formulaire?.enregistrement?._audit;
   const approbation = formulaire?.enregistrement?._approval ?? null;
   // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.
@@ -265,8 +275,18 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   const historique = enregistre && entite && meta.entities[entite]?.workflows?.length ? enregistre : null;
   // Le titre de l'écran d'abord, puis ce que la plateforme ajoute (erreurs, circuit), puis le reste.
   const fin = affiche.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
+  const complements = (
+    <>
+      {formulaire?.enregistrement?._import ? <MentionDeReprise marque={formulaire.enregistrement._import} /> : null}
+      {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
+      {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
+      {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
+    </>
+  );
+  // En vue partagée, le circuit et l'historique vont avec la fiche, pas au-dessus de la liste.
+  const partage = colonnesAPartager(affiche, tableau);
   return (
-    <ContexteEcran.Provider value={contexte}>
+    <ContexteEcran.Provider value={partage ? { ...contexte, partage: { ...partage, complements } } : contexte}>
       <Form
         layout="vertical"
         component="div"
@@ -288,10 +308,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
             description={formulaire.alertes.length > 1 ? <ul>{formulaire.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul> : undefined}
           />
         ) : null}
-        {formulaire?.enregistrement?._import ? <MentionDeReprise marque={formulaire.enregistrement._import} /> : null}
-        {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
-        {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
-        {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
+        {partage ? null : complements}
         <Contenu noeuds={affiche.slice(fin)} bloc />
         {audit && (fiche || genere) ? (
           <p className="df-audit">

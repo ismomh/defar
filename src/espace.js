@@ -8,6 +8,9 @@ import { chargerProjet } from './projet.js';
 import { cheminDeRessourceValide, entreeDeRessource, sousRacineDeRessources } from './ressources.js';
 import { verifierProjet } from './validateur.js';
 
+/** Archive des versions livrées, à la racine du projet (src/mise-a-jour/versions.js) : elle ne fait pas partie du modèle. */
+export const DOSSIER_VERSIONS = 'releases';
+
 /**
  * Espace = { dossier (absolu), catalogue (absolu ou null), fichiers: Map<chemin relatif, document>,
  * ressources: Map<chemin relatif, { octets, empreinte, type, format, taille }> }.
@@ -42,6 +45,7 @@ export function ouvrirEspace(dossier, { catalogue, tolerant = false } = {}) {
       const chemin = join(rep, nom);
       const info = disque.lstatSync(chemin);
       const rel = relative(racine, chemin).split(sep).join('/');
+      if (rel === DOSSIER_VERSIONS) continue;
       if (sousRacineDeRessources(rel)) {
         // Ressource (octets), ou dossier sous une racine de ressources ; un lien symbolique n'est jamais suivi.
         if (info.isDirectory()) parcourir(chemin);
@@ -70,7 +74,7 @@ export function messageJsonIllisible(erreur) {
 export function cheminDeProjetValide(rel) {
   if (typeof rel !== 'string' || !rel.endsWith('.json') || /[\\:\0]/.test(rel)) return false;
   // Sous une racine de ressources, un fichier JSON est une ressource (opaque), jamais une métadonnée.
-  if (sousRacineDeRessources(rel)) return false;
+  if (sousRacineDeRessources(rel) || rel.startsWith(`${DOSSIER_VERSIONS}/`)) return false;
   return rel.split('/').every((s) => s !== '' && !s.startsWith('.'));
 }
 

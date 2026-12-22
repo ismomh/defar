@@ -53,7 +53,7 @@ const PARAMETRES = {
   ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
   accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
   retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise'], description: 'parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (pour un membre)') },
+  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise', 'code', 'transition', 'circuit', 'etape'], description: 'code : valeur d’une liste ou état d’un cycle de vie (avec enumeration). transition, circuit, etape : du cycle de vie de entite (etape : avec circuit). parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (membre, transition, circuit, etape)'), circuit: texte('Circuit (pour une etape)'), enumeration: texte('Liste (pour un code)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
   ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
@@ -395,12 +395,12 @@ export function cibleDe(op, espace = null) {
   if (op.op === 'exporter') return { module: op.module, ...({ entite: { entite: op.element }, role: { role: op.element }, regle: { regle: op.element } }[op.genre] ?? {}) };
   if (op.op === 'renommer') {
     if (op.genre === 'entite') c.entite = op.ancien;
-    else if (op.genre === 'membre') c.entite = op.entite;
+    else if (['membre', 'transition', 'circuit', 'etape'].includes(op.genre)) c.entite = op.entite;
     else if (op.genre === 'role') c.role = op.ancien;
     else if (op.genre === 'parametre') c.fichier = 'settings.json';
     else if (op.genre === 'document') c.fichier = 'documents.json';
     else if (op.genre === 'reprise') c.fichier = 'imports.json';
-    else c.regle = op.ancien;
+    else if (op.genre !== 'code') c.regle = op.ancien;
   } else if (op.entite) c.entite = op.entite;
   if (op.role) c.role = op.role;
   if (op.fonctionnalite) c.fonctionnalite = op.fonctionnalite;
@@ -1132,7 +1132,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
       const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, avant, ecrivain }) : null;
       const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
-      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, renommagesConsignes: true, ...resultat } });
       return resultat;
     };
     // Fichiers, étape du brouillon et décision : une seule intention (sans registre, une écriture sous verrou).

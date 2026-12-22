@@ -84,7 +84,17 @@
                     "empty": "Aucune absence ce mois-ci"
                   }
                 }
-              ]
+              ],
+              "slots": {
+                "actions": {
+                  "button": {
+                    "icon": "download",
+                    "operation": "export",
+                    "target": "absences-par-service",
+                    "content": "Exporter la synthèse"
+                  }
+                }
+              }
             }
           },
           {

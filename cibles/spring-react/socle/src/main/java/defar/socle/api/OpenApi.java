@@ -814,6 +814,20 @@ final class OpenApi {
                         "function", o("enum", List.of("count", "countDistinct", "sum", "avg", "min", "max")),
                         "granularity", o("enum", List.of("day", "month", "year")), "path", chaine, "label", chaine, "type", chaine,
                         "target", chaine, "enum", chaine, "currency", chaine, "scale", o("type", "integer"))));
+        Map<String, Object> entier = o("type", "integer");
+        s.put("TableauExporte", o("type", "object",
+                "required", List.of("format", "screen", "title", "table", "columns", "rows", "total", "filters"),
+                "properties", o(
+                        "format", o("const", "defar-tableau/1"), "screen", chaine, "title", chaine, "table", o("type", List.of("string", "null")),
+                        "columns", o("type", "array", "items", o("type", "object",
+                                "required", List.of("key", "label", "type"),
+                                "properties", o("key", chaine, "label", chaine,
+                                        "type", o("enum", List.of("text", "integer", "decimal", "amount", "date", "datetime", "time", "boolean")),
+                                        "scale", entier, "currency", chaine, "kind", o("enum", List.of("group"))))),
+                        "rows", o("type", "array", "items", o("type", "array", "items", o("type", List.of("string", "number", "boolean", "null"))),
+                                "description", "Une valeur par colonne"),
+                        "total", entier, "limit", o("type", "integer", "description", "Présent quand l'écran limite la synthèse à ses premières lignes"),
+                        "filters", o("type", "array", "items", chaine, "description", "Filtres appliqués, en clair"))));
         return s;
     }
 
@@ -881,6 +895,20 @@ final class OpenApi {
         chemins.put("/api/screens/{module}/{screen}/conditions", o(
                 "parameters", List.of(o("name", "module", "in", "path", "required", true, "schema", chaine), o("name", "screen", "in", "path", "required", true, "schema", chaine)),
                 "post", conditions));
+        Map<String, Object> binaire = o("schema", o("type", "string", "format", "binary"));
+        Map<String, Object> contenus = o("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", binaire, "text/csv", o("schema", chaine));
+        contenus.putAll(json(ref("TableauExporte")));
+        Map<String, Object> exporter = op.apply("exporterTableau", "Export d'un tableau d'un écran (docs/contrat-api.md, « Export d'un tableau »)");
+        exporter.put("parameters", List.of(
+                o("name", "format", "in", "query", "schema", o("type", "string", "enum", List.of("xlsx", "csv", "values"), "default", "xlsx"),
+                        "description", "xlsx, csv, ou values : les valeurs canoniques au lieu du fichier"),
+                o("name", "table", "in", "query", "schema", chaine,
+                        "description", "Attribut id du tableau (défaut : la première liste de l'écran, sinon sa première synthèse)"),
+                parametre("filter"), parametre("q"), parametre("sort")));
+        exporter.put("responses", reponses(200, o("description", "Le fichier, ou ses valeurs canoniques", "content", contenus)));
+        chemins.put("/api/screens/{module}/{screen}/export", o(
+                "parameters", List.of(o("name", "module", "in", "path", "required", true, "schema", chaine), o("name", "screen", "in", "path", "required", true, "schema", chaine)),
+                "get", exporter));
         return chemins;
     }
 

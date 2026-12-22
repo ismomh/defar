@@ -1,13 +1,14 @@
-// Fiche ouverte sans quitter sa liste (décision DT-4) : dans un panneau à droite, non modal, ou au centre. C'est la
-// même fiche, au même endroit de l'arbre : passer de l'un à l'autre garde la saisie en cours.
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+// Fiche ouverte sans quitter sa liste (décision DT-4) : dans un panneau posé à droite, en vue partagée (la liste
+// se rétrécit) ou au centre. C'est la même fiche, au même endroit de l'arbre : passer de l'un à l'autre garde la saisie.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Tooltip } from 'antd';
 import { CloseOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
-import { affichage, LARGEUR_MINIMALE, useAffichage, useAffichageDEcran } from '../theme/affichage';
+import { affichage, useAffichageDEcran } from '../theme/affichage';
 import { useMedia } from '../theme/apparence';
 import { ChoixDuConteneur } from './Conteneurs';
 import { useEcran } from './contexte';
+import { useLargeurDeFiche } from './largeurDeFiche';
 import { Separateur } from './Separateur';
 
 /** Place réservée par la coquille, à droite du contenu. */
@@ -20,11 +21,6 @@ export const surgissantOuvert = (): boolean => [...document.querySelectorAll<HTM
 
 /** Ce qu'une fiche au centre met hors d'atteinte, comme toute fenêtre modale. */
 const DERRIERE = '.df-contenu, .df-menu, .df-entete, .df-essai, .df-evitement';
-
-const suivreLaFenetre = (f: () => void) => {
-  window.addEventListener('resize', f);
-  return () => window.removeEventListener('resize', f);
-};
 
 export interface ProprietesDePanneau {
   /** Désignation de l'enregistrement, pour nommer le panneau. */
@@ -42,16 +38,13 @@ export interface ProprietesDePanneau {
 
 export function Panneau({ nom, rang, total, precedent, suivant, pleinePage, etatDePleinePage, fermer, children }: ProprietesDePanneau) {
   const { ref } = useEcran();
-  const { largeurDuPanneau } = useAffichage();
   const prefere = useAffichageDEcran(ref).conteneur;
   // Écran étroit : la fiche couvre la liste, il n'y a pas de conteneur à choisir.
   const large = useMedia('(min-width: 1025px)');
   const conteneur = large ? prefere : 'cote';
   const auCentre = conteneur === 'centre';
-  const fenetre = useSyncExternalStore(suivreLaFenetre, () => window.innerWidth);
-  const max = Math.max(LARGEUR_MINIMALE, Math.round(fenetre * 0.7));
-  const [enReglage, setEnReglage] = useState<number | null>(null);
-  const largeur = Math.min(enReglage ?? largeurDuPanneau ?? Math.min(Math.max(LARGEUR_MINIMALE, fenetre * 0.42), 640), max);
+  const reglage = useLargeurDeFiche(conteneur === 'partage' ? 'largeurPartagee' : 'largeurDuPanneau');
+  const { largeur } = reglage;
   const boite = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<HTMLElement | null>(null);
   useEffect(() => setPlace(document.getElementById(PLACE_DU_PANNEAU) ?? document.body), []);
@@ -67,11 +60,11 @@ export function Panneau({ nom, rang, total, precedent, suivant, pleinePage, etat
   }, [fermer]);
   // Ce que le panneau recouvre reste atteignable : la liste défile d'autant (styles.css).
   useEffect(() => {
-    if (!place || !large || auCentre) return undefined;
+    if (!place || !large || conteneur !== 'cote') return undefined;
     const racine = document.documentElement;
     racine.style.setProperty('--df-recouvrement', `${largeur}px`);
     return () => { racine.style.removeProperty('--df-recouvrement'); };
-  }, [auCentre, large, largeur, place]);
+  }, [conteneur, large, largeur, place]);
   useEffect(() => {
     if (!place || !auCentre) return undefined;
     const derriere = [...document.querySelectorAll<HTMLElement>(DERRIERE)].filter((e) => !e.inert);
@@ -94,7 +87,7 @@ export function Panneau({ nom, rang, total, precedent, suivant, pleinePage, etat
       style={large && !auCentre ? { '--df-largeur-du-panneau': `${largeur}px` } as CSSProperties : undefined}
     >
       {large && !auCentre ? (
-        <Separateur nom="Largeur de la fiche" largeur={largeur} min={LARGEUR_MINIMALE} max={max} regler={setEnReglage} finir={(l) => { setEnReglage(null); affichage.changerLaLargeur(l); }} />
+        <Separateur nom="Largeur de la fiche" {...reglage} />
       ) : null}
       <div className="df-panneau-barre">
         <Tooltip title="Précédent"><Button type="text" size="small" icon={<UpOutlined aria-hidden />} aria-label="Élément précédent" disabled={!precedent} onClick={precedent ?? undefined} /></Tooltip>

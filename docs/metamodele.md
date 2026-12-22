@@ -34,7 +34,7 @@ L'utilisateur principal est un **analyste** (non développeur) qui spécifie l'a
 
 ### Désignation des éléments
 
-Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (entité, attribut, règle, transition, écran…), sans identifiant technique caché, pour que les fichiers restent lisibles par un développeur, dans un diff ou par l'IA. **Renommer** est une opération à part entière de l'outillage : elle met à jour d'un bloc toutes les références (y compris dans les autres modules du projet) et laisse une trace dans l'historique, qui permet de rejouer le renommage lors d'une intégration et de faire suivre commentaires et tickets. Renommer un élément exporté est un changement cassant pour les modules qui en dépendent. Un renommage fait à la main dans les fichiers est vu comme une suppression suivie d'un ajout ; le validateur signale alors les références cassées.
+Décidé le 4 décembre 2026 : les éléments sont désignés par leur **nom** (entité, attribut, règle, transition, écran…), sans identifiant technique caché, pour que les fichiers restent lisibles par un développeur, dans un diff ou par l'IA. **Renommer** est une opération à part entière de l'outillage : elle met à jour d'un bloc toutes les références (y compris dans les autres modules du projet) et laisse une trace dans `renames.json`, à la racine du projet, pour les noms dont dépend une base en service (entité, attribut ou relation, paramètre applicatif, document). Ce fichier n'est écrit que par le renommage et se versionne avec le projet ; une cible y lit quelles données garder sous leur nouveau nom. Le journal de l'opération, plus complet, permet de rejouer le renommage lors d'une intégration et de faire suivre commentaires et tickets. Renommer un élément exporté est un changement cassant pour les modules qui en dépendent. Un renommage fait à la main dans les fichiers est vu comme une suppression suivie d'un ajout ; le validateur signale alors les références cassées.
 
 ### Organisation interne d'un module
 
@@ -239,6 +239,7 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - composant `field` : champ dont le composant de saisie, le libellé et le caractère obligatoire se déduisent du domaine ;
   - `bind` : lien d'un champ, d'une colonne ou d'un composant vers un attribut de l'entité, éventuellement à travers des relations (`salle.nom`) ; une liste pour les colonnes d'un tableau ou d'une liste ;
   - `transition` ou `operation` (`create`, `save`, `delete`, `cancel`, `export`, `print`) sur un bouton ;
+  - `target` sur un bouton `"operation": "export"` : l'`id` du tableau à exporter, liste ou synthèse de l'écran. Sans lui, le bouton exporte la première liste, à défaut la première synthèse ; un tableau de lignes liées (`relation`) ne s'exporte pas. L'utilisateur choisit Excel ou CSV et reçoit les lignes qu'il voit, avec ses filtres ;
   - `roles` : rôles **du module** qui voient le composant.
   - `group`, `measure`, `limit` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
   - `from`, `to`, `lane`, `color` sur `calendar` : **calendrier** (ci-dessous) ;

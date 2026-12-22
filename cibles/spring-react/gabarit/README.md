@@ -126,10 +126,10 @@ fabrication, le nouveau modèle est comparé au dernier :
 
 - les ajouts (tables, colonnes, index, clés, codes, unicité sans doublon) sont écrits dans la nouvelle migration et
   appliqués d'office ;
-- les entités et attributs **renommés dans le studio** (propositions acceptées, `<projet>/.defar/propositions/`, ou
+- les entités et attributs **renommés dans le studio** (`renames.json`, à la racine du projet, ou
   une trace donnée par `--renommages <fichier>`) deviennent `ALTER … RENAME` : données gardées. Un renommage déjà
-  consommé par une migration précédente n'est jamais rejoué. Versionnez `.defar/propositions/` (ou passez la trace
-  par `--renommages`) : sans elle, un renommage retombe sur « À DÉCIDER » ;
+  consommé par une migration précédente n'est jamais rejoué. Versionnez `renames.json` avec le projet :
+  sans lui, un renommage retombe sur « À DÉCIDER » ;
 - les suppressions, les renommages sans trace et les changements de type sont **en commentaire**, marqués
   `-- À DÉCIDER : …`. Relisez la migration, jouez ou non l'instruction proposée, et remplacez la marque par
   `-- DÉCIDÉ (votre décision) : …`, puis refabriquez. Une migration qui garde une marque « À DÉCIDER » est

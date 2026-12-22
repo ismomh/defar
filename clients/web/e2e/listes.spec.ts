@@ -169,6 +169,21 @@ test('le panneau se tire, recouvre la liste sans la rétrécir, et garde sa larg
   expect(b.x + b.width).toBeLessThanOrEqual((await panneau(page).boundingBox())!.x);
 });
 
+test('vue partagée : la liste se rétrécit, reste utilisable, et chaque côté défile pour lui', async ({ page }) => {
+  await connecter(page, 'fatou', SALLES);
+  const tableau = page.locator('.df-tableau').first();
+  const avant = (await tableau.boundingBox())!.width;
+  await page.getByRole('button', { name: 'Actions sur Baobab' }).click();
+  await page.getByRole('menuitem', { name: 'Ouvrir en vue partagée' }).click();
+  await expect(panneau(page)).toBeVisible();
+  const [liste, fiche] = [(await tableau.boundingBox())!, (await panneau(page).boundingBox())!];
+  expect(liste.width).toBeLessThan(avant);
+  expect(liste.x + liste.width).toBeLessThanOrEqual(fiche.x);
+  await page.getByRole('link', { name: 'Teranga', exact: true }).click();
+  await expect(champ(panneau(page), 'nom').locator('input')).toHaveValue('Teranga');
+  await verifierAccessibilite(page);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`accessibilité de trois écrans, thème ${theme === 'light' ? 'clair' : 'sombre'} (axe)`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });

@@ -22,6 +22,8 @@ import defar.socle.modele.Modele;
  * <ul>
  * <li>un renommage tracé ({@link Correspondance#parametres()}) renomme la clé de la valeur et de son journal
  * ({@code UPDATE}, écrit tel quel) ;</li>
+ * <li>un code renommé de la liste d'un paramètre ({@link Correspondance#codes()}) renomme la valeur en service et
+ * celles de son journal ;</li>
  * <li>une définition resserrée (bornes resserrées, code d'énumération retiré, type changé) ramène au défaut une
  * valeur en service qui ne lui convient plus : la ligne du journal est écrite d'abord (auteur vide : « Système »,
  * avant : la valeur, après : le nouveau défaut), puis la valeur est vidée, {@code est_defaut} posé et la version
@@ -68,13 +70,21 @@ record ParametresEnMigration(List<String> instructions, List<Remarque> remarques
                         + Nommage.TABLE_PARAMETRES + ") et n'est plus lue", List.of()));
                 return;
             }
-            String defautAvant = Json.ecrire(defAncienne.get("default"));
+            Map<String, String> codes = Objects.equals(defAncienne.get("enum"), def.get("enum")) ? c.codesDe((String) def.get("enum")) : Map.of();
+            if (!codes.isEmpty()) {
+                String[] k = cle(ref);
+                instructions.add(codesRenommes(TABLE, "valeur", codes, k));
+                instructions.add(codesRenommes(JOURNAL, "avant", codes, k));
+                instructions.add(codesRenommes(JOURNAL, "apres", codes, k));
+            }
+            Object defaut = defAncienne.get("default");
+            String defautAvant = Json.ecrire(defaut instanceof String code ? codes.getOrDefault(code, code) : defaut);
             String defautApres = Json.ecrire(def.get("default"));
             if (!defautAvant.equals(defautApres)) {
                 remarques.add(new Remarque("défaut du paramètre applicatif « " + ref + " » passé de " + defautAvant + " à " + defautApres
                         + " : la valeur change en service s'il est à son défaut", List.of()));
             }
-            if (resserre(ancien, defAncienne, nouveau, def)) {
+            if (resserre(ancien, defAncienne, nouveau, def, codes)) {
                 String[] k = cle(ref);
                 ramenerAuDefaut(instructions, k, defautApres, valide(nouveau, def));
                 remarques.add(new Remarque("paramètre applicatif « " + ref + " » : définition resserrée (" + definition(nouveau, def)
@@ -112,6 +122,13 @@ record ParametresEnMigration(List<String> instructions, List<Remarque> remarques
                 + " \"modifie_le\" = now() WHERE " + visee);
     }
 
+    /** Valeur {@code jsonb} d'un paramètre de liste dont des codes changent de nom, en une instruction par colonne. */
+    private static String codesRenommes(String table, String colonne, Map<String, String> codes, String[] k) {
+        String valeur = "(" + citer(colonne) + " #>> '{}')";
+        return "UPDATE " + table + " SET " + citer(colonne) + " = to_jsonb(" + SchemaSql.codesRenommes(valeur, codes) + ") WHERE " + designe(k)
+                + " AND " + valeur + " IN (" + SchemaSql.litteraux(codes.keySet()) + ")";
+    }
+
     private static String[] cle(String ref) {
         int deuxPoints = ref.indexOf(':');
         return new String[] {ref.substring(0, deuxPoints), ref.substring(deuxPoints + 1)};
@@ -125,7 +142,7 @@ record ParametresEnMigration(List<String> instructions, List<Remarque> remarques
      * La nouvelle définition peut-elle refuser une valeur que l'ancienne acceptait ? Type changé (sauf d'entier
      * en nombre, ou entre décimal et montant), borne ajoutée ou resserrée, code d'énumération retiré.
      */
-    static boolean resserre(Modele ancien, Map<String, Object> avant, Modele nouveau, Map<String, Object> apres) {
+    static boolean resserre(Modele ancien, Map<String, Object> avant, Modele nouveau, Map<String, Object> apres, Map<String, String> renommes) {
         String type = (String) apres.get("type");
         String typeAvant = (String) avant.get("type");
         if (!type.equals(typeAvant) && !(NUMERIQUES.contains(type) && (NUMERIQUES.contains(typeAvant) || "integer".equals(typeAvant)))) {
@@ -136,7 +153,7 @@ record ParametresEnMigration(List<String> instructions, List<Remarque> remarques
                 return false;
             }
             case "enum" -> {
-                List<String> codesAvant = codes(ancien, avant);
+                List<String> codesAvant = codes(ancien, avant).stream().map(code -> renommes.getOrDefault(code, code)).toList();
                 return !codes(nouveau, apres).containsAll(codesAvant);
             }
             default -> {

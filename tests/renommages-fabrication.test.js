@@ -3,11 +3,14 @@
 // et décisions « À DÉCIDER » en attente dans l'historique des migrations de spring-react.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirSession } from '../src/assistant/outils.js';
+import { comparer } from '../src/comparaison.js';
+import { appliquerOperations } from '../src/edition.js';
+import { clonerEspace, ouvrirEspace, validerEspace } from '../src/espace.js';
 import { FORMAT_RENOMMAGES, lireRenommages, renommagesDuProjet, traceDesRenommages } from '../src/fabrication/renommages.js';
 import { decisionsEnAttente, renommagesNonConsommes } from '../cibles/spring-react/cible.js';
 
@@ -46,17 +49,67 @@ test('les renommages acceptés forment la trace, dans l\'ordre, sans les lignes 
 
   const trace = renommagesDuProjet(dossier);
   assert.equal(trace.format, FORMAT_RENOMMAGES);
-  assert.deepEqual(trace.renommages.map(({ date, ...r }) => r), [
-    { genre: 'membre', module: 'reservations', entite: 'Salle', ancien: 'capacite', nouveau: 'places', source: `proposition ${p1.id}, ligne 1` },
-    { genre: 'entite', module: 'reservations', ancien: 'TypeSalle', nouveau: 'CategorieSalle', source: `proposition ${p2.id}, ligne 1` },
+  assert.deepEqual(trace.renommages, [
+    { genre: 'membre', module: 'reservations', entite: 'Salle', ancien: 'capacite', nouveau: 'places', source: 'renames.json, ligne 1' },
+    { genre: 'entite', module: 'reservations', ancien: 'TypeSalle', nouveau: 'CategorieSalle', source: 'renames.json, ligne 2' },
   ]);
-  assert.ok(trace.renommages.every((r) => typeof r.date === 'string'));
+  // La trace voyage avec le projet : une copie sans .defar/ (un clone Git) la garde, et reste valide.
+  const clone = join(temporaire, 'clone');
+  cpSync(dossier, clone, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
+  assert.deepEqual(renommagesDuProjet(clone), trace);
+  assert.deepEqual((await validerEspace(ouvrirEspace(clone, { catalogue: CATALOGUE }))).anomalies.filter((a) => a.gravite === 'erreur'), []);
 
   // Une trace écrite à part s'ajoute à la suite.
   const fichier = join(temporaire, 'renommages.json');
   writeFileSync(fichier, JSON.stringify({ format: FORMAT_RENOMMAGES, renommages: [{ genre: 'membre', module: 'reservations', entite: 'Salle', ancien: 'places', nouveau: 'nbPlaces' }] }));
   assert.deepEqual(traceDesRenommages(dossier, fichier).renommages.at(-1), {
     source: `${fichier}, ligne 1`, genre: 'membre', module: 'reservations', entite: 'Salle', ancien: 'places', nouveau: 'nbPlaces' });
+});
+
+test('un brouillon publié apporte ses renommages, dans l\'ordre où ils y ont été faits', async () => {
+  const dossier = copie('brouillon-publie');
+  const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  for (const [ancien, nouveau] of [['capacite', 'places'], ['places', 'nbPlaces']]) {
+    const p = await session.proposer({ demande: nouveau, perimetre: [{ module: 'reservations' }], operations: [renommer('membre', ancien, nouveau, 'Salle')] });
+    await session.accepter(p.id, null, { brouillon: true });
+  }
+  assert.deepEqual(renommagesDuProjet(dossier).renommages, []);
+  await session.publierBrouillon();
+  assert.deepEqual(renommagesDuProjet(dossier).renommages.map((r) => [r.ancien, r.nouveau]), [['capacite', 'places'], ['places', 'nbPlaces']]);
+});
+
+test('une proposition acceptée avant renames.json est encore lue, une fois, avant le fichier', async () => {
+  const dossier = copie('avant-le-fichier');
+  const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p = await session.proposer({ demande: 'Places', perimetre: [{ module: 'reservations' }], operations: [renommer('membre', 'capacite', 'places', 'Salle')] });
+  await session.accepter(p.id);
+  // Comme une version d'avant l'aurait laissée : pas de fichier, pas de marque dans la décision.
+  rmSync(join(dossier, 'renames.json'));
+  const registre = join(dossier, '.defar/propositions', `${p.id}.json`);
+  const fiche = JSON.parse(readFileSync(registre, 'utf8'));
+  assert.equal(fiche.decision.renommagesConsignes, true);
+  delete fiche.decision.renommagesConsignes;
+  writeFileSync(registre, JSON.stringify(fiche));
+  const suite = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true, source: 'studio' });
+  const p2 = await suite.proposer({ demande: 'Emplacement', perimetre: [{ module: 'reservations' }], operations: [renommer('membre', 'localisation', 'emplacement', 'Salle')] });
+  await suite.accepter(p2.id);
+  assert.deepEqual(renommagesDuProjet(dossier).renommages.map((r) => [r.nouveau, r.source]), [['places', `proposition ${p.id}, ligne 1`], ['emplacement', 'renames.json, ligne 1']]);
+});
+
+test('renames.json ne s\'écrit que par renommer ; sa réécriture se voit à la revue, un ajout non', () => {
+  const depart = ouvrirEspace(copie('reserve'), { catalogue: CATALOGUE });
+  const { espace, journal } = appliquerOperations(depart, [renommer('membre', 'capacite', 'places', 'Salle')]);
+  assert.deepEqual(espace.fichiers.get('renames.json').renames, [{ kind: 'member', module: 'reservations', entity: 'Salle', from: 'capacite', to: 'places' }]);
+  assert.deepEqual(comparer(depart, espace, { journal }).map((c) => c.nature), ['renommage']);
+  for (const op of [{ op: 'ajouter', fichier: 'renames.json', chemin: '/renames/-', valeur: {} }, { op: 'remplacer', fichier: 'renames.json', chemin: '/renames/0/to', valeur: 'x' }, { op: 'supprimer', fichier: 'renames.json', chemin: '' }]) {
+    assert.throws(() => appliquerOperations(espace, [op]), (e) => e.code === 'renommages-reserves');
+  }
+  const reecrit = clonerEspace(espace);
+  reecrit.fichiers.get('renames.json').renames = [];
+  assert.match(comparer(espace, reecrit)[0].resume, /Trace des renommages réécrite/);
+  const retire = clonerEspace(espace);
+  retire.fichiers.delete('renames.json');
+  assert.match(comparer(espace, retire)[0].resume, /Trace des renommages réécrite/);
 });
 
 test('un projet sans proposition a une trace vide ; un fichier de trace mal formé est refusé clairement', () => {

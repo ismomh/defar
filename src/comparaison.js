@@ -9,6 +9,8 @@
 //   details? : phrases qui complètent le résumé sans le répéter (ex. lieux d'un renommage),
 //   technique? : différences brutes « /pointeur ajouté | retiré | modifié », pour le détail technique,
 // }.
+import { partiesQuiCitent, renommerCodeDansEspace } from './codes.js';
+import { cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
 import { clonerEspace } from './espace.js';
 import { renommerDansEspace, sorteDeFichier } from './references.js';
 import { pointeur } from './anomalies.js';
@@ -41,7 +43,8 @@ const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plu
 const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
-const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document' };
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document', transition: 'de la transition', circuit: 'du circuit', etape: 'de l\'étape' };
+const DES_CYCLES = new Set(['transition', 'circuit', 'etape']);
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
 const COMMUNES = { label: ['libellé', 'm'], description: ['description', 'f'], title: ['titre', 'm'], name: ['nom', 'm'], version: ['version', 'f'] };
@@ -751,6 +754,14 @@ const COMPARATEURS = {
       suppression: (ref) => emettre({ nature: 'suppression', chemin: pointeur('documents', ref), resume: `Le rendu du document ${D(ref)} n'est plus approuvé.` }),
       modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
     });
+  },
+  // Trace des renommages (renames.json) : comparer n'appelle ce comparateur que pour une ligne retirée ou réécrite (une
+  // ligne ajoutée ne se dit pas, le renommage lui-même est déjà résumé) : à la mise à jour, les données de l'élément ne suivraient plus son nom.
+  renames(L, module, fichier, avant, apres, sortie) {
+    const a = avant.renames ?? [];
+    const b = apres.renames ?? [];
+    sortie({ nature: 'modification', bloc: 'autre', fichier, chemin: '/renames',
+      resume: 'Trace des renommages réécrite : à la mise à jour d\'une application en service, des données pourraient ne plus suivre leur nouveau nom.', technique: technique(a, b, 'renames') });
   },
   // Paramètres applicatifs (settings.json ; docs/conception-parametres.md, section 10) : défaut livré, bornes, type.
   settings(L, module, fichier, avant, apres, sortie) {
@@ -1637,7 +1648,9 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     reference = clonerEspace(avant);
     const lireApres = lecteurEspace(apres);
     for (const { operation, modifications } of renommages) {
-      renommerDansEspace(reference, operation);
+      if (operation.genre === 'code') renommerCodeDansEspace(reference, operation);
+      else if (DES_CYCLES.has(operation.genre)) renommerDansLesCycles(reference, operation);
+      else renommerDansEspace(reference, operation);
       const L = libelles(lecteurEspace(avant));
       let quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}`;
       if (operation.genre === 'membre') {
@@ -1652,7 +1665,20 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         const libelle = libelleDocument(avant, operation.module, operation.ancien);
         quoi = `du document ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
       }
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents' }[operation.genre], fichier: '', chemin: '',
+      if (operation.genre === 'code') {
+        lieux.push(...partiesQuiCitent(avant.dossier, operation.ancien).map((f) => `À reprendre à la main : ${f}`));
+        const def = avant.fichiers.get(`modules/${operation.module}/domain.json`)?.enums?.[operation.enumeration];
+        const libelle = def?.values?.find((v) => v.code === operation.ancien)?.label;
+        quoi = `du code ${guillemets(operation.ancien)}${libelle ? ` (${libelle})` : ''} de la liste ${guillemets(def?.label ?? operation.enumeration)}`;
+      }
+      if (DES_CYCLES.has(operation.genre)) {
+        lieux.push(...partiesQuiCitent(avant.dossier, operation.ancien).map((f) => `À reprendre à la main : ${f}`));
+        const doc = cyclesQuiPortent(avant, operation)[0]?.document;
+        const libelle = { transition: () => doc?.transitions?.find((t) => t.id === operation.ancien)?.label, circuit: () => doc?.approvals?.[operation.ancien]?.label,
+          etape: () => doc?.approvals?.[operation.circuit]?.steps?.find((s) => s.name === operation.ancien)?.label }[operation.genre]();
+        quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}${libelle ? ` (${libelle})` : ''} de ${guillemets(L.entite(operation.module, operation.entite))}`;
+      }
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents', code: 'domaine', transition: 'elements', circuit: 'elements', etape: 'elements' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });
@@ -1700,6 +1726,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     const b = apres.fichiers.get(fichier);
     if (egal(a, b)) continue;
     const { sorte, module } = sorteDeFichier(fichier);
+    if (sorte === 'renames' && b && (a?.renames ?? []).every((r, i) => egal(r, b.renames?.[i]))) continue; // renommages ajoutés : déjà dits
     const comparateur = COMPARATEURS[sorte];
     const avantFichier = changements.length;
     if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie, ctx);

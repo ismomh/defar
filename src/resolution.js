@@ -729,7 +729,8 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
               if (a.filter) a.filter = qualifierRegle(M, a.filter);
               etape.aggregate = a;
             }
-            for (const cle of ['calendar', 'validate']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
+            for (const cle of ['calendar', 'validate', 'export']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
+            if (etape.export?.filter) etape.export.filter = qualifierRegle(M, etape.export.filter);
             if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
             if (etape.import) {
               // Reprise de données : le fichier d'import d'essai, rangé sous imports/ du module de la reprise, devient

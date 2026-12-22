@@ -1,6 +1,8 @@
 // Opérations d'édition typées sur un espace de travail (voir docs/edition.md). Les opérations sont des
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
+import { renommerCodeDansEspace } from './codes.js';
+import { cyclesQuiPortent, renommerDansLesCycles } from './cycles.js';
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { lecturesDuParametre, renommerDansEspace } from './references.js';
 import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
@@ -402,9 +404,10 @@ function refuserActivationGenerique(espace, fichier, avant) {
 /** Applique une opération générique en place puis la garde des capacités sur app.json. */
 /**
  * Une approbation de document (signoffs.json) n'est écrite que par l'analyste, depuis le studio, par approuverDocument
- * (décision 9) : les opérations génériques ne l'écrivent pas.
+ * (décision 9) : les opérations génériques ne l'écrivent pas. La trace des renommages (renames.json), par renommer seul.
  */
-function refuserApprobationGenerique(fichier) {
+function refuserFichierReserve(fichier) {
+  if (fichier === FICHIER_RENOMMAGES) echec('renames.json (trace des renommages) ne s\'écrit que par l\'opération renommer', 'renommages-reserves');
   if (fichier === FICHIER_SIGNOFFS) echec('signoffs.json (approbations des documents) ne s\'écrit que par approuverDocument, depuis le studio', 'approbation-reservee');
 }
 
@@ -746,6 +749,23 @@ function attributionsDe(espace, module, nomEntite, attribut) {
 const SCHEMA_DOCUMENTS = 'https://fabrique.local/schemas/documents/v1.json';
 const SCHEMA_SIGNOFFS = 'https://fabrique.local/schemas/signoffs/v1.json';
 const FICHIER_SIGNOFFS = 'signoffs.json';
+const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
+const FICHIER_RENOMMAGES = 'renames.json';
+/** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step' };
+/** Mots que `can` et `cannot` d'un scénario, et `closedBy` de l'historique, lisent comme des actions ordinaires. */
+const MOTS_RESERVES = new Set(['create', 'update', 'delete', 'deleted']);
+
+/**
+ * Ajoute un renommage à renames.json : la ligne voyage avec le modèle qu'elle décrit, donc un brouillon abandonné ou
+ * une ligne refusée n'y laisse rien.
+ */
+function consignerRenommage(espace, { genre, module, entite, enumeration, circuit, ancien, nouveau }) {
+  const kind = SORTES_DE_RENOMMAGE[genre];
+  if (!kind) return;
+  if (!espace.fichiers.has(FICHIER_RENOMMAGES)) espace.fichiers.set(FICHIER_RENOMMAGES, { $schema: SCHEMA_RENOMMAGES, renames: [] });
+  (espace.fichiers.get(FICHIER_RENOMMAGES).renames ??= []).push({ kind, module, ...(['membre', 'transition', 'circuit', 'etape'].includes(genre) ? { entity: entite } : {}), ...(genre === 'code' ? { enum: enumeration } : {}), ...(genre === 'etape' ? { circuit } : {}), from: ancien, to: nouveau });
+}
 
 /** documents.json d'un module (créé à la demande) : [chemin, document]. */
 function documentsDuModule(espace, module, { creer = false } = {}) {
@@ -1061,10 +1081,42 @@ const OPERATIONS = {
       repriseDe(espace, module, ancien);
       verifierNom(nouveau, 'reprise');
       if (reprisesDuModule(espace, module)[1].imports[nouveau]) echec(`la reprise « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'code') {
+      // Code d'une liste de valeurs ou état d'un cycle de vie : une valeur, suivie par le type de ce qui la porte (codes.js).
+      const def = domaine(espace, module).enums?.[cible.enumeration];
+      if (!def) echec(`l'énumération « ${cible.enumeration} » n'existe pas dans le module « ${module} »`);
+      const codes = Array.isArray(def) ? def : def.values.map((v) => v.code);
+      if (!codes.includes(ancien)) echec(`l'énumération « ${cible.enumeration} » n'a pas la valeur « ${ancien} »`);
+      if (codes.includes(nouveau)) echec(`l'énumération « ${cible.enumeration} » a déjà la valeur « ${nouveau} »`);
+      if (!/^[A-Z][A-Z0-9_]*$/.test(nouveau)) echec(`« ${nouveau} » n'est pas un code : majuscules, chiffres et tirets bas, une lettre d'abord`);
+      const { modifications, incertains } = renommerCodeDansEspace(espace, cible);
+      if (incertains.length) {
+        echec(`« ${ancien} » est écrit là où l'outil ne peut pas savoir s'il s'agit de cette liste : ${incertains.slice(0, 5).map((i) => `${i.fichier} /${i.chemin.join('/')}`).join(' ; ')}${incertains.length > 5 ? ` et ${incertains.length - 5} autre(s)` : ''}. Comparez-y directement le champ au code, puis renommez`, 'code-incertain');
+      }
+      consignerRenommage(espace, cible);
+      return { modifications };
+    } else if (['transition', 'circuit', 'etape'].includes(genre)) {
+      // Nom d'un cycle de vie, unique dans son entité seulement : chaque citation est rapportée à l'entité dont elle parle (cycles.js).
+      const quoi = { transition: 'transition', circuit: 'circuit', etape: 'étape nommée' }[genre];
+      const lieu = `« ${cible.entite} »${genre === 'etape' ? `, circuit « ${cible.circuit} »` : ''}`;
+      entite(espace, module, cible.entite);
+      const cycles = cyclesQuiPortent(espace, cible);
+      if (!cycles.length) echec(`le cycle de vie de ${lieu} n'a pas ${genre === 'etape' ? 'd\'' : 'de '}${quoi} « ${ancien} »`);
+      const autres = cycles.filter((c) => c.module !== module);
+      if (cycles.length > 1 || autres.length) echec(`${quoi} « ${ancien} » de ${lieu} : ${autres.length ? `le cycle de vie est dans le module « ${autres[0].module} »` : 'plusieurs cycles de vie la portent'}, l'outil ne sait pas la renommer`);
+      verifierNom(nouveau, { transition: 'la transition', circuit: 'circuit', etape: 'l\'étape' }[genre]);
+      if (genre === 'transition' && MOTS_RESERVES.has(nouveau)) echec(`« ${nouveau} » désigne déjà une action ordinaire : une transition ne peut pas porter ce nom`);
+      if (cyclesQuiPortent(espace, cible, nouveau).length) echec(`le cycle de vie de ${lieu} a déjà ${genre === 'circuit' ? 'un' : 'une'} ${quoi} « ${nouveau} »`);
+      const { modifications, incertains } = renommerDansLesCycles(espace, cible);
+      if (incertains.length) echec(`« ${ancien} » est cité là où l'outil ne peut pas savoir de quelle entité il s'agit : ${incertains.slice(0, 5).map((i) => `${i.fichier} /${i.chemin.join('/')}`).join(' ; ')}`, 'reference-incertaine');
+      consignerRenommage(espace, cible);
+      return { modifications };
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
-    return { modifications: renommerDansEspace(espace, cible) };
+    const modifications = renommerDansEspace(espace, cible);
+    consignerRenommage(espace, cible);
+    return { modifications };
   },
   // Création depuis rien : l'application, ses modules, leurs fonctionnalités, rôles et dépendances.
   creerApplication(espace, { nom, label, description, version = '0.1.0', cible = 'spring-react', langue = 'fr', fuseau, devise }) {
@@ -2547,7 +2599,7 @@ const OPERATIONS = {
   // de docs/conception-primitives.md) ; ni activations d'app.json, ni un module du catalogue porteur d'un bloc
   // activation dans modules.catalog : activerCapacite et desactiverCapacite (docs/conception-capacites.md, section 9).
   ajouter(espace, { fichier, chemin, valeur }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -2560,7 +2612,7 @@ const OPERATIONS = {
     });
   },
   remplacer(espace, { fichier, chemin, valeur }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -2569,7 +2621,7 @@ const OPERATIONS = {
     });
   },
   supprimer(espace, { fichier, chemin }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     avecGardeDesCapacites(espace, fichier, () => {
       if (chemin === '') espace.fichiers.delete(fichier);

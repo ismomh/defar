@@ -1,5 +1,9 @@
 {
   "format": "defar-meta/1",
+  "exports": [
+    "xlsx",
+    "csv"
+  ],
   "app": {
     "name": "gestion-salles",
     "label": "Gestion des salles",

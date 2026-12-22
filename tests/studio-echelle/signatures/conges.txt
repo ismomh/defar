@@ -311,7 +311,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin bdc7fca688e575b8 (1920 éléments)
+== besoin a3f1eaa27a22ebe5 (1930 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -454,7 +454,7 @@ body [class="studio-app"]
        div [aria-label="Besoin" class="wf-tabs-head" role="tablist"]
         button [aria-controls="wf-3-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Exigences (19) »
         button [aria-controls="wf-3-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Hypothèses (23) »
-        button [aria-controls="wf-3-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Scénarios (35) »
+        button [aria-controls="wf-3-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Scénarios (36) »
        div [class="wf-tabs-body"]
         wf-tab [aria-labelledby="wf-3-t0" role="tabpanel"]
          div [class="wf-tab-panel"]
@@ -2077,6 +2077,16 @@ body [class="studio-app"]
                 td
                 td
                  wf-button [data-action="scenario-jouer" data-scenario="conges:calendrier-fin-incluse"]
+                  button [class="wf-btn wf-btn-ghost"]
+                   svg [aria-hidden="true" class="wf-ico"]
+                   span
+               tr
+                td
+                 span [class="studio-petit"]
+                td
+                td
+                td
+                 wf-button [data-action="scenario-jouer" data-scenario="conges:export-des-absences"]
                   button [class="wf-btn wf-btn-ghost"]
                    svg [aria-hidden="true" class="wf-ico"]
                    span

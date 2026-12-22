@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fabrique.local/schemas/renames/v1.json",
+  "title": "Renommages",
+  "description": "Renommages faits sur le projet par l'outillage (fichier renames.json, à la racine du projet, versionné ; docs/conception-mise-a-jour.md, M2). Une cible y lit qu'une entité, un membre, un paramètre applicatif ou un document a changé de nom, pour garder ses données à la mise à jour d'une application en service. Les lignes sont dans l'ordre où les renommages ont été faits ; une ligne ne se retire pas. Le fichier n'est écrit que par l'opération renommer.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "renames": { "type": "array", "items": { "$ref": "#/$defs/renommage" } }
+  },
+  "required": ["renames"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "renommage": {
+      "type": "object",
+      "properties": {
+        "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document", "import", "code", "transition", "circuit", "step"] },
+        "module": { "description": "Module local de l'élément.", "type": "string", "minLength": 1 },
+        "entity": { "description": "Entité du membre, de la transition, du circuit ou de l'étape renommés, sous le nom qu'elle portait à ce moment.", "type": "string", "minLength": 1 },
+        "enum": { "description": "Liste de valeurs du code renommé (un état de cycle de vie est un code).", "type": "string", "minLength": 1 },
+        "circuit": { "description": "Circuit de l'étape renommée, sous le nom qu'il portait à ce moment.", "type": "string", "minLength": 1 },
+        "from": { "description": "Ancien nom.", "type": "string", "minLength": 1 },
+        "to": { "description": "Nouveau nom.", "type": "string", "minLength": 1 }
+      },
+      "required": ["kind", "module", "from", "to"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["member", "transition", "circuit", "step"] } }, "required": ["kind"] },
+          "then": { "required": ["entity"] },
+          "else": { "properties": { "entity": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "code" } }, "required": ["kind"] },
+          "then": { "required": ["enum"] },
+          "else": { "properties": { "enum": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "step" } }, "required": ["kind"] },
+          "then": { "required": ["circuit"] },
+          "else": { "properties": { "circuit": false } }
+        }
+      ]
+    }
+  }
+}

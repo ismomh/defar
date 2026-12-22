@@ -77,6 +77,26 @@ Ismaël a demandé, le 18 décembre 2026, une recommandation pour chacune des de
 - **Feuille de route validée** par Ismaël telle que proposée : [`feuille-de-route.md`](../feuille-de-route.md) devient la seule feuille de route.
 - **Délégation** d'Ismaël, le même jour, pour mener L5-1, `rh-socle`, les deux temps du pilote, puis L3 et L4 sans attendre une réponse à chaque question, avec un point court aux étapes clés. Elle nomme aussi deux sujets dont les recommandations sont à retenir sans lui : les règles d'usage de l'IA (DA-10) et la conception des rapports. Toute décision prise ainsi porte le statut « par délégation ». La charte ne change toujours que par une décision explicite d'Ismaël.
 
+### 3.5 Ordre des travaux et conduite (décisions d'Ismaël du 22 décembre 2026, après-midi)
+
+| Décision | Ce qu'elle change |
+|---|---|
+| **Maquettes faites par Claude**, avec le système de design Atelier et les écrans de référence ; plus de passage par Claude Design | remplace la règle « maquettes Claude Design » du plan UX/UI ([F-plan-ux-ui.md](../consolidation/F-plan-ux-ui.md)) ; Ismaël valide toujours une maquette avant le code (lecture retenue de sa consigne, qui ne le dit pas) |
+| **Cible de charge du L4 : 10 personnes en même temps, 100 000 demandes par an et par application** | donne les seuils du banc de charge, attendus jusque-là |
+
+### DA-24 — Le pilote passe après le produit fini
+- **Statut :** **décidée par Ismaël le 22 déc. 2026** pour le principe : laisser le pilote de côté, terminer le produit, faire en parallèle ce qui peut l'être, puis piloter avec un produit fini. Les modalités ci-dessous sont retenues par délégation (section 3.4).
+- **Contexte :** Ismaël relève que le pilote n'a pas de sens sans outil centralisé, et précise qu'il parle du **Studio Web centralisé** (L7), pas du portail des applications (L10).
+- **Conséquences :**
+  - le L2 passe après L3, L4, L5 et les compléments retenus du L6 (courriels, délégation et intérim, actions sur plusieurs lignes) ;
+  - ce qui attendait un retour du pilote pour être réalisé avance sur les projets fictifs du dépôt : code de DA-23, étapes 2 et 3 de DA-19, L5-2 et L5-3 de DA-18 ;
+  - restent après le pilote : contexte de travail (D-H2), interface d'entités (22), dimensions du cloisonnement (DA-04) ; la confrontation au réel de DA-22 suit le pilote ;
+  - le studio doit devenir utilisable sans IA ;
+  - **le L7 passe avant le pilote** : conception lancée tout de suite, réalisation des étapes 1 et 2 avant le pilote (découpage retenu par délégation), étapes 3 et 4 après. Cela avance le calendrier de DA-06 sans rien changer à ses choix ;
+  - le portail reste au L10.
+- **Compromis accepté :** les retours d'un analyste arrivent plus tard, sur un produit plus gros à corriger.
+- **Principes :** P-04, P-07, P-20 (les chantiers sans besoin constaté restent en attente) ; aucun principe modifié.
+
 ## 4. Décisions de la mission (validées le 15 décembre 2026, avec amendements)
 
 Chaque fiche : contexte, options, recommandation, conséquences, principes. Les décisions **DA-02, DA-04, DA-06 et DA-13** engagent fortement l'avenir.
@@ -244,7 +264,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
 ### DA-19 — Rapports : le tableau d'un écran est le rapport
-- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception) :
+- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étape 1 (export, R1 à R5) réalisée le 22 déc. 2026** (section 11 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
   - R1 à R5 : export Excel ou CSV fait par le serveur, depuis une liste ou une synthèse déjà dessinée, avec les droits et les filtres de l'écran ; 20 000 lignes au plus, refus au-delà, jamais un fichier coupé ; aucune formule ; écrivain fait maison, moteurs comparés sur les valeurs ;
   - R6 : délais par étape par un tableau agrégé sur les étapes décidées, jamais par personne en première version ;
   - R7 : lignes répétées d'un gabarit en nombre fixe, composition bornée à la saisie par `maxItems` ;

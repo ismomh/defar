@@ -19,7 +19,7 @@ import { apparence, useApparence, useMedia } from '../theme/apparence';
 import type { Densite } from '../theme/jetons';
 import { useAujourdhui } from './aujourdhui';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
-import { useAssistant, useEcran } from './contexte';
+import { useAssistant, useEcran, useExportable, type TableauExportable } from './contexte';
 import { estUnRetour, ligneQuittee, retenirLaListe, useEtatDeListe, useRecherche, type Tri } from './etatDeListe';
 import { BarreDeListe } from './Filtres';
 import { icone } from './icones';
@@ -199,21 +199,20 @@ function useDonnees(c: Composant): Donnees {
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
 
+  const criteres = useMemo(() => conjonction(filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }))), [aujourdhui, entite, filtres, meta, region.fuseau]);
   const parametres = useMemo<ParametresDeListe>(() => {
-    const choisis = filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }));
     const regle = texte(c, 'filter');
     const p: ParametresDeListe = { page, size: taille, q: q || undefined };
     // Le tableau principal de l'écran : le serveur reprend lui-même son filtre, son tri et sa recherche.
     if (principal) p.screen = ecran.ref;
-    else if (regle) choisis.unshift({ rule: regle });
-    p.filter = conjonction(choisis);
+    p.filter = !principal && regle ? conjonction([{ rule: regle }, criteres]) : criteres;
     if (tri) p.sort = [`${tri.ordre === 'descend' ? '-' : ''}${tri.chemin}`];
     else if (!principal && triDuModele.length) p.sort = triDuModele;
     if (colonnes.some((col) => col.chemin.includes('.'))) p.fields = colonnes.map((col) => col.chemin);
     return p;
     // triDuModele est relu de l'écran à chaque rendu : sa forme écrite suffit à le comparer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aujourdhui, c, colonnes, ecran.ref, entite, filtres, meta, page, principal, q, region.fuseau, taille, tri, triDuModele.join(',')]);
+  }, [c, colonnes, criteres, ecran.ref, page, principal, q, taille, tri, triDuModele.join(',')]);
 
   const lisible = entite !== null && definition !== undefined && (!relation || (idParent !== null && parent !== null));
   const lecture = useQuery({
@@ -323,7 +322,7 @@ function useDonnees(c: Composant): Donnees {
 
   const critereActif = q !== '' || filtres.length > 0;
 
-  // Le tableau principal est celui qu'exporte le bouton « export » de l'écran.
+  // Export écrit par le navigateur, pour un serveur qui n'exporte pas lui-même (meta.exports absent).
   const exporter = useCallback(async () => {
     if (!entite) return;
     const lus: Enregistrement[] = [];
@@ -340,13 +339,12 @@ function useDonnees(c: Composant): Donnees {
     if (total > EXPORT_MAXIMAL) message.warning(`L'export est limité aux ${EXPORT_MAXIMAL} premières lignes`);
     else message.success(`${lignes.length - 1} ligne${lignes.length > 2 ? 's' : ''} exportée${lignes.length > 2 ? 's' : ''}`);
   }, [api, colonnes, ecran.ecran.title, entite, message, meta, parametres, region]);
-  const { listePrincipale } = ecran;
-  useEffect(() => {
-    if (!principal) return undefined;
-    const exportable = { exporter };
-    listePrincipale.current = exportable;
-    return () => { if (listePrincipale.current === exportable) listePrincipale.current = null; };
-  }, [exporter, listePrincipale, principal]);
+  const triChoisi = tri ? `${tri.ordre === 'descend' ? '-' : ''}${tri.chemin}` : null;
+  const exportable = useMemo<TableauExportable | null>(() => (relation ? null : {
+    criteres: { filter: criteres, q: q || undefined, sort: triChoisi ? [triChoisi] : undefined },
+    enCsv: exporter,
+  }), [criteres, exporter, q, relation, triChoisi]);
+  useExportable(c, exportable);
 
   return {
     entite,
