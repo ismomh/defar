@@ -4,6 +4,8 @@
 //    remplissables), une entrée à son nom : la transition, ou sa décision d'étape pour une transition de circuit ;
 //    son nom est celui de l'enregistrement de l'utilisateur au moment de l'acte, et le reste quand il change
 //    après (nom figé) ; les valeurs exigées sont copiées (motif) ;
+//  - les rôles qu'elle note (docs/conception-journal-probant.md, J7) sont de ceux qui valent pour le persona ; ceux d'une
+//    transition à rôles sont parmi eux, et une étape passée par le système n'en note aucun ;
 //  - la route …/{id}/_history répond comme la fiche, pour chaque persona : refusée (404, 403) à qui ne lit
 //    pas l'enregistrement, portée comprise ;
 //  - les valeurs servies ne citent que des membres que la fiche du même persona montre (un membre à none en est
@@ -184,6 +186,19 @@ export async function controlerHistorique({ modele, essai, personas, appel, note
     const attendu = nomDe(persona);
     noter(`${quoi}, l'entrée porte son nom au moment de l'acte (« ${attendu} »)`, entree.by?.label === attendu, `by : ${JSON.stringify(entree.by ?? null)}`);
     noter(`${quoi}, l'entrée est écrite par le moteur (source « engine ») et datée`, entree.source === 'engine' && typeof entree.at === 'string', `source : ${JSON.stringify(entree.source)}, at : ${JSON.stringify(entree.at)}`);
+
+    // Rôle exercé : des rôles que porte le persona, et pour une transition ordinaire ceux qui la permettent.
+    if (!entree.onBehalfOf) {
+      const notes = entree.roles?.map((x2) => x2.name) ?? [];
+      const w = modele.workflows.find((y) => y.entity === ref && y.transitions.includes(t));
+      const parCircuit = t.approval || Object.values(w.approvals ?? {}).some((c) => c.onReject === t.id);
+      const permettent = t.roles?.length ? t.roles : persona.module.filter((nomDuRole) => modele.moduleRoles[nomDuRole]?.entities?.[ref]?.update);
+      const admis = parCircuit ? persona.module : persona.module.filter((nomDuRole) => permettent.includes(nomDuRole));
+      noter(`${quoi}, l'entrée note au titre de quels rôles il a agi`, notes.every((n) => admis.includes(n)) && (parCircuit || notes.length > 0),
+        `roles : ${JSON.stringify(entree.roles ?? null)}, admis : ${admis.join(', ') || 'aucun'}`);
+    }
+    const duSysteme = nouvelles.filter((n) => n.by?.login === null && n.roles);
+    noter(`${quoi}, aucun rôle n'est noté pour un acte du système`, duSysteme.length === 0, `entrées : ${JSON.stringify(duSysteme.slice(0, 2))}`);
 
     // Motif : les valeurs exigées sont copiées dans l'entrée (transition, ou décision d'étape).
     if (Object.keys(valeurs).length) {

@@ -1,6 +1,6 @@
 # Conception : journal des modifications et rôle exercé (journal probant)
 
-> **Statut :** proposée le 22 décembre 2026, choix retenus **par délégation** (DA-33 du [registre](decisions/registre.md)), sans code. Ismaël peut revenir sur chacun ; la section 9 liste ceux qui engagent le plus.
+> **Statut :** proposée le 22 décembre 2026, choix retenus **par délégation** (DA-33 du [registre](decisions/registre.md)). Étape 1 (rôle exercé dans l'historique) **réalisée** le même jour ; la suite est sans code. Ismaël peut revenir sur chacun ; la section 9 liste ceux qui engagent le plus.
 > **Origine :** DA-05 (journal probant, validée le 15 décembre 2026), D-H4 (rôle exercé, DA-17), recommandation SEC-04.
 > **Périmètre :** savoir qui a changé quoi, quand et à quel titre. Ni purge, ni trace des consultations, ni preuve contre un administrateur de la base (section 8).
 
@@ -68,6 +68,7 @@ Chaque entrée fige l'instant, la personne (identifiant et nom), les rôles, la 
 | Création, modification, suppression, transition | ceux de la personne qui accordent cet acte sur **cet** enregistrement, portée comprise |
 | Décision d'étape | le rôle qui a désigné la personne ; absent si une règle ou une relation l'a désignée (« responsable de la structure ») |
 | Décision en remplacement ([DA-32](conception-remplacements.md)) | celui de la personne remplacée ; `onBehalfOf` dit pour qui |
+| Suppression d'un enregistrement à cycle de vie | dans l'historique, sur la clôture du circuit ouvert, faute d'entrée propre |
 | Acte du système | aucun |
 
 Ajout additif au contrat : les entrées déjà écrites n'ont pas de `roles`, et l'écran n'affiche alors rien. Cette partie vaut pour toute application, sans rien déclarer.
@@ -100,7 +101,7 @@ Ajout additif au contrat : les entrées déjà écrites n'ont pas de `roles`, et
 
 ## 9. Étapes, et ce sur quoi Ismaël peut revenir
 
-1. Rôle exercé dans l'historique : référence, puis `spring-react`.
+1. Rôle exercé dans l'historique : référence, puis `spring-react`. **Fait** ([`execution.md`](execution.md), « Rôle exercé ») : clé `roles` des entrées, constat `roles` des scénarios, contrôles de la famille `historique`. L'écran ne l'affiche pas encore (étape 5).
 2. Journal dans la référence : `history` et `historyValues`, droit de lecture, routes, vecteurs, scénarios.
 3. Journal dans `spring-react`, avec la ligne de refus et l'entrée d'export ; famille `journal` ; bon.
 4. Maquette, **à valider par Ismaël avant le code des écrans** : onglet « Modifications » d'une fiche, « en qualité de » dans l'historique, case et droit dans le studio.
