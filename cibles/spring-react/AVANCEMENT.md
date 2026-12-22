@@ -2377,3 +2377,12 @@ pouvait y devenir approbateur, contrairement à la référence et à `docs/conce
 écriture.
 
 À reporter sur `dotnet-react` (à sa reprise) : l'option et la capacité, qu'il refuse d'ici là.
+
+## Demandes en cours et mise à jour (22 décembre 2026)
+
+Première part du lot L3 (`docs/conception-mise-a-jour.md`, M4) : `processus.CircuitsAuDemarrage` refuse de démarrer
+quand un circuit ouvert ne retrouve plus sa définition dans le modèle. Aucune table ni colonne nouvelle. Éprouvé par
+`DemarrageApresMigrationTest` : visa inséré, visas échangés ou retirés, transition renommée, sans circuit ou qui ne
+part plus de l'état ; puis une version sans changement de circuit, où la demande finit avec ses trois visas.
+
+À reporter sur `dotnet-react` (à sa reprise) : le même contrôle.

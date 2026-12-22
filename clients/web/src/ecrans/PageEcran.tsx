@@ -9,14 +9,17 @@ import type { Ecran as DefinitionDEcran, MetaApplication, Reference, Valeurs } f
 import { adresses, useApplication, useSocle } from '../contexte';
 import { formaterInstant } from '../formats/dates';
 import { membresDeFormulaire } from '../modele/champs';
-import { estFormulaire, membresLies, reglesDAffichage, tableauPrincipal } from '../modele/modele';
+import { ecranDeFicheDe, estFormulaire, membresLies, reglesDAffichage, tableauPrincipal } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
-import { ContexteEcran, type ContexteDEcran, type FicheEnPanneau, type ListeExportable } from '../rendu/contexte';
-import { PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
+import { ChoixDuConteneur } from '../rendu/Conteneurs';
+import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type ListeExportable } from '../rendu/contexte';
+import { avecFicheOuverte, PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
 import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
+import { affichage, type Conteneur } from '../theme/affichage';
+import { useMedia } from '../theme/apparence';
 import { PanneauDApprobation } from './Approbation';
 import { PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
@@ -94,12 +97,16 @@ const ficheOuverte = (lieu: Lieu): string | null => new URLSearchParams(lieu.sea
  * Retient une navigation qui perdrait la saisie. Monté seulement par un écran qui porte un formulaire : le
  * routeur n'admet qu'une garde à la fois, et la fiche en panneau vit à côté de sa liste.
  */
-function Garde({ etat, panneau }: { etat: { current: { actif: boolean; passe: boolean } }; panneau: boolean }) {
+function Garde({ etat, panneau, memeFiche, emporter }: { etat: { current: { actif: boolean; passe: boolean } }; panneau: boolean; memeFiche(suivant: Lieu): boolean; emporter(): void }) {
   const { modal } = App.useApp();
-  const bloqueur = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: Lieu; nextLocation: Lieu }) => (
-    etat.current.actif && !etat.current.passe
-    && (currentLocation.pathname !== nextLocation.pathname || (panneau && ficheOuverte(currentLocation) !== ficheOuverte(nextLocation)))
-  ), [etat, panneau]));
+  const bloqueur = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: Lieu; nextLocation: Lieu }) => {
+    if (!etat.current.actif || etat.current.passe) return false;
+    if (currentLocation.pathname === nextLocation.pathname && !(panneau && ficheOuverte(currentLocation) !== ficheOuverte(nextLocation))) return false;
+    // La même fiche dans un autre conteneur : la saisie la suit.
+    if (!memeFiche(nextLocation)) return true;
+    emporter();
+    return false;
+  }, [emporter, etat, memeFiche, panneau]));
 
   useEffect(() => {
     if (bloqueur.state !== 'blocked') return;
@@ -187,9 +194,16 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
 
   const contenu = useMemo(() => (genere && entite ? formulaireGenere(meta, entite) : normaliserEcran(ecran.content)), [ecran.content, entite, genere, meta]);
   const affiches = useMemo(() => membresLies(contenu), [contenu]);
-  const formulaire = useFormulaire(avecFormulaire && entite ? { entite, id, creation: enCreation, affiches } : null);
+  const formulaire = useFormulaire(avecFormulaire && entite ? { ecran: refEcran, entite, id, creation: enCreation, affiches } : null);
   const conditions = useConditions(refEcran, contenu, formulaire);
   const garde = useGarde(formulaire?.modifie ?? false);
+
+  // Cette fiche, ailleurs : sa pleine page, ou une liste qui l'ouvre dans ce même écran.
+  const memeFiche = useCallback((suivant: Lieu): boolean => {
+    if (id === null || maitreDetail) return false;
+    if (suivant.pathname === adresses.enregistrement(refEcran, id)) return true;
+    return ficheOuverte(suivant) === id && Object.keys(meta.screens).some((ref) => suivant.pathname === adresses.ecran(ref) && ecranDeFicheDe(meta, ref) === refEcran);
+  }, [id, maitreDetail, meta, refEcran]);
 
   const listePrincipale = useRef<ListeExportable | null>(null);
   const [ouverts, setOuverts] = useState<ReadonlySet<string>>(new Set());
@@ -261,8 +275,8 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
         data-enregistrement={formulaire?.enregistrement?.id}
         aria-busy={formulaire ? formulaire.chargement || formulaire.occupation !== null : undefined}
       >
-        {formulaire ? <Garde etat={garde.etat} panneau={panneau !== undefined} /> : null}
-        {(fiche || genere) && !panneau && ecran.template !== 'wizard' ? <RetourALaListe /> : null}
+        {formulaire ? <Garde etat={garde.etat} panneau={panneau !== undefined} memeFiche={memeFiche} emporter={formulaire.emporter} /> : null}
+        {(fiche || genere) && !panneau && ecran.template !== 'wizard' ? <RetourALaListe id={enCreation ? null : id} /> : null}
         <Contenu noeuds={affiche.slice(0, fin)} bloc />
         {formulaire?.alertes.length ? (
           <Alert
@@ -291,10 +305,24 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
 }
 
 /** Ramène à la liste telle qu'on l'a quittée : même page, mêmes filtres, même ligne en vue. */
-function RetourALaListe() {
-  const { adresse, etat, titre } = useRetourALaListe();
-  if (!titre) return null;
-  return <Link className="df-retour" to={adresse} state={etat}><LeftOutlined aria-hidden /> {titre}<span className="df-masque">, retour à la liste</span></Link>;
+function RetourALaListe({ id }: { id: string | null }) {
+  const { meta } = useApplication();
+  const { ref } = useEcran();
+  const { adresse, etat, titre, liste } = useRetourALaListe();
+  const naviguer = useNavigate();
+  const large = useMedia('(min-width: 1025px)');
+  if (!titre || !liste) return null;
+  // La liste ouvre ses lignes dans cet écran : la fiche peut y retourner sans se fermer.
+  const choisir = large && id !== null && ecranDeFicheDe(meta, liste) === ref ? (conteneur: Conteneur) => {
+    affichage.changerLEcran(liste, { conteneur });
+    void naviguer(avecFicheOuverte(adresse, id), { state: etat });
+  } : null;
+  return (
+    <div className="df-tete-de-page">
+      <Link className="df-retour" to={adresse} state={etat}><LeftOutlined aria-hidden /> {titre}<span className="df-masque">, retour à la liste</span></Link>
+      {choisir ? <ChoixDuConteneur actuel={null} choisir={choisir} /> : null}
+    </div>
+  );
 }
 
 function LigneDisparue({ revenir }: { revenir: () => void }) {

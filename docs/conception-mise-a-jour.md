@@ -1,6 +1,6 @@
 # Mettre à jour une application en service
 
-> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour ([registre](decisions/registre.md), section 3.4 et DA-23). Ismaël peut revenir sur chaque décision (section 11). **Aucun code n'est écrit** : la réalisation attend la relecture de la section 9, une fois le pilote fait.
+> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour ([registre](decisions/registre.md), section 3.4 et DA-23). Ismaël peut revenir sur chaque décision (section 11). **Réalisation commencée le même jour** : Ismaël a reporté le pilote après la fin du produit, donc la relecture qui devait la précéder tombe. M4 est réalisée dans `spring-react` ; le reste suit l'ordre de la section 10.
 > **Origine :** lot L3 de la [feuille de route](feuille-de-route.md), chantier 8 du [programme](programme-version-utilisable.md). Reprend DA-01 et DA-02, MIG-01 à MIG-04 et UX-02 de la revue, et la décision 4 du second pilote, validée le 8 décembre 2026 : les demandes en cours « finissent sous l'ancienne version ».
 > **Vocabulaire :** une **mise à jour** fait passer une application en service, avec ses données, d'une version à la suivante. Une **reprise** ([`conception-reprise.md`](conception-reprise.md)) fait entrer les données d'un ancien outil. Une **migration** est le script SQL qu'une cible en tire.
 
@@ -37,7 +37,7 @@ Une ligne de `defar_approbation` garde ses étapes par leur **rang**, et le mote
 | La transition « valider » renommée | aucune | même erreur interne |
 | La transition ne part plus de l'état « Soumise » | aucune | la demande est bloquée : la tâche s'affiche, l'accord est refusé |
 
-Le premier cas est le plus grave : un visa faux, sans aucun signe. Aucune application réelle n'est en service, donc aucun dossier n'est touché. **D'ici la réalisation, on ne met pas à jour une application qui a des circuits ouverts si un de ces circuits, ou sa transition, a changé.** La règle est écrite aux limites de la cible.
+Le premier cas est le plus grave : un visa faux, sans aucun signe. Aucune application réelle n'est en service, donc aucun dossier n'est touché. Depuis M4, l'application refuse de démarrer dans ces quatre cas ([`cibles/spring-react.md`](cibles/spring-react.md), « Demandes en cours et mise à jour »).
 
 ## 3. Résumé des décisions
 
@@ -65,12 +65,14 @@ Le premier cas est le plus grave : un visa faux, sans aucun signe. Aucune applic
 renames.json                     renommages publiés
 releases/0.1.0/release.json      version, dates, empreintes, « préparée » ou « en service »
 releases/0.1.0/model.json        le modèle résolu livré
+releases/0.1.0/renames.json      les renommages déjà faits à ce moment
 releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
+- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. Restent `update.json` (M6), la migration de la cible et `defar_version` dans la base, avec l'étape de l'historique pour toute version.
 - L'outillage écrit ces fichiers, personne ne les retouche à la main. Les empreintes le vérifient.
-- **Une version « préparée » se refait** autant de fois qu'il le faut. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
+- **Une version « préparée » se refait** autant de fois qu'il le faut ; une seule existe à la fois, la suivante la remplace. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
 - Toute version a son étape dans l'historique, même si le schéma ne change pas. Aujourd'hui un changement de circuit seul n'y laisse rien.
 - La base garde la version et l'empreinte du modèle qu'elle sert (`defar_version`). L'application refuse une base qui n'est ni à la version attendue, ni à une version antérieure de la même suite (`base-inattendue`). Un environnement en retard passe toutes les versions dans l'ordre.
 - Contrôles ajoutés : le `name` ne change pas (`nom-d-application-change`, DA-01) ; un modèle différent porte une version plus grande (`version-non-augmentee`).
@@ -81,18 +83,20 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 
 ```json
 { "renames": [
-  { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places", "after": "0.1.0" },
-  { "kind": "state", "module": "reservations", "workflow": "reserver-salle", "from": "SOUMISE", "to": "DEPOSEE", "after": "0.1.0" }
+  { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places" },
+  { "kind": "state", "module": "reservations", "workflow": "reserver-salle", "from": "SOUMISE", "to": "DEPOSEE" }
 ] }
 ```
 
-- Une ligne s'ajoute quand le renommage atteint le projet : publication d'un brouillon, ou acceptation directe. Un brouillon abandonné n'y laisse rien. `after` dit la dernière version livrée à ce moment ; une mise à jour ne rejoue donc que les lignes qui la concernent.
-- **Une seule source.** À la première écriture, l'outillage y verse la trace de `.defar/propositions/`, puis ne lit plus que ce fichier. `--renommages` disparaît.
+- Une ligne s'ajoute quand le renommage atteint le projet : publication d'un brouillon, ou acceptation directe. Un brouillon abandonné n'y laisse rien. Chaque version livrée archive la trace telle qu'elle était : une mise à jour ne rejoue que les lignes ajoutées depuis. *Écarté à la réalisation :* un champ `after` sur chaque ligne, faux dès qu'un brouillon ouvert avant une livraison est publié après elle.
+- **Une seule source.** Les renommages faits avant ce fichier restent lus dans `.defar/propositions/`, avant lui ; les nouveaux ne sont que dans le fichier. `--renommages` disparaîtra avec le plan (M3).
 - **Jamais deviné.** Si un champ disparaît et qu'un champ de même type apparaît, le plan pose la question : « « Places » remplace-t-il « Capacité » ? ». Un oui ajoute la ligne.
-- **Deux branches Git.** Le fichier peut entrer en conflit. Après une fusion, le validateur refuse une suite incohérente (`renommage-incoherent`) : deux départs du même nom, une arrivée absente du modèle, un cycle.
-- Un module du catalogue porte son propre `renames.json` ; `after` y désigne la version du module. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
+- **Deux branches Git.** Le fichier peut entrer en conflit. Le plan juge la suite et pose la question quand elle est ambiguë. *Écarté à la réalisation :* un refus du validateur (`renommage-incoherent`). Deux départs du même nom, un cycle ou une arrivée supprimée depuis sont légitimes quand un nom est réutilisé.
+- Un module du catalogue portera son propre `renames.json`, archivé de même avec chaque version livrée. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
 
 ### M3. Un plan, calculé une fois
+
+**Calcul réalisé le 22 décembre 2026** (`src/mise-a-jour/plan.js`) et affiché par `--preparer`. Un changement que le plan ne reconnaît pas demande une décision (`changement-non-reconnu`), jamais le silence. Reste le second contrôle : la cible ne compare pas encore sa migration au plan.
 
 `npm run mettre-a-jour -- <projet> --preparer` compare la dernière version en service au modèle courant et rend `defar-mise-a-jour/1`. Chaque ligne nomme un élément du modèle, une phrase, un effet :
 
@@ -109,7 +113,7 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 
 ### M4. Refuser plutôt que mal faire
 
-Au démarrage, tout circuit ouvert doit retrouver sa définition : transition, nombre d'étapes, libellés, dans l'ordre. Sinon l'application ne démarre pas et donne le nombre de circuits par définition manquante. C'est la garde qui ferme le défaut de la section 2, avant même que M7 sache faire mieux. Elle ne voit pas un changement d'approbateur ou de condition à libellés égaux : le plan (M3) le voit, et en fait une décision.
+**Réalisée le 22 décembre 2026** (`CircuitsAuDemarrage`). Au démarrage, tout circuit ouvert doit retrouver sa définition : transition, circuit, nombre d'étapes, libellés, dans l'ordre, et un état d'où la transition part encore. Sinon l'application ne démarre pas et donne le nombre de circuits par définition manquante. C'est la garde qui ferme le défaut de la section 2, avant même que M7 sache faire mieux. Elle ne voit pas un changement d'approbateur ou de condition à libellés égaux : le plan (M3) le voit, et en fait une décision.
 
 ## 5. Décider
 
@@ -235,7 +239,7 @@ Un onglet de la revue d'un brouillon et de la préparation d'une version : un r�
 
 ## 9. Ce que le pilote peut remettre en cause
 
-À relire **avant** d'écrire du code. Les plus fragiles d'abord :
+Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici là sur des données fictives, et se relisent avec le pilote. Les plus fragiles d'abord :
 
 | Décision | Ce qui la ferait changer |
 |---|---|
@@ -249,11 +253,11 @@ Un onglet de la revue d'un brouillon et de la préparation d'une version : un r�
 
 **Ce que le pilote ne dira pas**, étant fictif (DA-22) : l'état de vraies données (doublons, champs vides), les volumes, la durée d'un arrêt. Ces points passent au L4.
 
-**Ce qu'on lui demande :** à la fin du temps 1, garder le projet tel que livré et une sauvegarde de sa base, avec au moins une demande à chaque étape de chaque circuit. Le passage au temps 2 devient le premier cas réel de ce chantier.
+**Ce qu'on lui demandera :** à la fin du temps 1, garder le projet tel que livré et une sauvegarde de sa base, avec au moins une demande à chaque étape de chaque circuit. Le passage au temps 2 devient le premier cas réel de ce chantier.
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. À faire avant de faire passer l'application du temps 1 au temps 2.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. Restent la part de M1 dans la base, les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.

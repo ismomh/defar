@@ -1,0 +1,9 @@
+{
+  "$schema": "https://fabrique.local/schemas/renames/v1.json",
+  "renames": [
+    { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places" },
+    { "kind": "entity", "module": "reservations", "from": "TypeSalle", "to": "CategorieSalle" },
+    { "kind": "setting", "module": "conges", "from": "seuil", "to": "seuilValidation" },
+    { "kind": "document", "module": "materiel", "from": "bon", "to": "bon-de-sortie" }
+  ]
+}

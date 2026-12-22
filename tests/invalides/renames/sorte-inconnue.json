@@ -1,0 +1,1 @@
+{ "$schema": "https://fabrique.local/schemas/renames/v1.json", "renames": [{ "kind": "role", "module": "reservations", "from": "directeur", "to": "direction" }] }
