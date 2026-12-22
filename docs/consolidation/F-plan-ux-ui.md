@@ -38,6 +38,7 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
 | 9 | **UX-E** Accueil multi-projets (Studio Web) | L7 | Studio | DA-06, à arbitrer |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
+| à fixer | **UX-S** Créer un écran et un scénario sans l'assistant | à fixer | Studio | ajouté le 22 décembre 2026 ; [maquette](../design/maquettes/UX-S/README.md) faite, disposition de la création retenue (DA-24), reste à confirmer puis à concevoir |
 
 Les briefs 1 et 2 sont détaillés et prêts. Les briefs 3 à 6 sont prêts à coller mais dépendent d'une conception encore à écrire (chantier 8, rang 10) : à relancer une fois cette conception validée. Les briefs 7 à 10 sont des amorces.
 

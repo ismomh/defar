@@ -298,6 +298,17 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-18, P-03, P-04, P-05, P-07, P-14, P-16, P-17 ; aucun n'est modifié ; grille EXT-02 en section 11 de la conception.
 - **Preuves attendues :** section 10 de la conception (vecteurs du plan, quatre cas de circuit sur PostgreSQL, projet cloné, reprise après échec, montée de `rh-socle`).
 
+## 4 quinquies. Décisions UX du studio
+
+### DA-24 — Créer un écran dans le studio : tout sur une page
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, pour la seule disposition de la création d'un écran. Sans code.
+- **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
+- **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
+- **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.
+- **Restent à confirmer :** les scénarios en vue du groupe « Modèle », les deux composants nouveaux (rendu sélectionnable, étape de scénario), le fond de la ligne sélectionnée, et le rang du chantier dans la feuille de route.
+- **Conséquences :** aucune sur le modèle ni sur les cibles. Une conception, validée avant tout code, dira les opérations typées nécessaires et ce que le studio joue d'un scénario.
+- **Preuves attendues :** à fixer par la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
