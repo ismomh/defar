@@ -88,3 +88,5 @@ export const PERSONNES = [
   ['P-LOG', responsable('titres', 'acces')], ['P-SUD', responsable('titres')], ['P-BUDG', responsable('titres')], ['P-SEC', responsable('acces')],
   ['P-PERS', traitant('titres', 'famille')], ['P-SEC-2', traitant('acces')],
 ];
+
+export { preparer } from './remplissage.mjs';

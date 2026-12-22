@@ -3,9 +3,11 @@
 // temps sur une base qui porte plusieurs années de demandes fictives, en production (jetons signés, migrations,
 // annuaire persistant), contre les seuils fixés dans seuils.mjs. Sort en erreur si un seuil est dépassé.
 //
-//   node cibles/spring-react/outils/banc-charge/banc.mjs [--annees 3] [--agents 3000] [--duree 45] [--sans-construire]
-//        [--garder-la-base] [--rapport <fichier.json>] [--sortie <dossier>] [--port 18230]
+//   node cibles/spring-react/outils/banc-charge/banc.mjs [--annees 3] [--agents 3000] [--duree 45] [--pause 0] [--sans-construire]
+//        [--projet pilote-formulaires|epreuve-cloisonnement] [--garder-la-base] [--rapport <fichier.json>] [--sortie <dossier>] [--port 18230]
 //
+// Le second projet refait la mesure sur des demandes cloisonnées par structure (portées des rôles calculées en base).
+// --pause <s> : temps moyen que chacun prend avant chaque appel ; sans lui, personne ne réfléchit jamais, bien plus dur que l'usage.
 // Demande une base PostgreSQL 16 locale (outils/postgres-local.sh demarrer ; DEFAR_PG_BIN, DEFAR_PG_PORT).
 // --garder-la-base : réutilise la base déjà remplie par un passage précédent, pour comparer deux versions du socle.
 // Si l'extension pg_stat_statements est chargée par le serveur, le rapport donne aussi les requêtes les plus coûteuses.
@@ -17,26 +19,30 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import cible from '../../cible.js';
-import { PERSONNES } from './parcours.mjs';
-import { creerLAnnuaire, creerLesModeles, sqlDeRemplissage } from './remplissage.mjs';
 import { CIBLE, SEUILS, SEUILS_GENERAUX } from './seuils.mjs';
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const { values } = parseArgs({
   options: {
+    projet: { type: 'string', default: 'pilote-formulaires' },
     annees: { type: 'string', default: '3' },
     agents: { type: 'string', default: '3000' },
+    pause: { type: 'string', default: '0' },
     duree: { type: 'string', default: '45' },
-    sortie: { type: 'string', default: join(RACINE, 'build', 'charge') },
+    sortie: { type: 'string' },
     rapport: { type: 'string' },
     port: { type: 'string', default: '18230' },
     'sans-construire': { type: 'boolean', default: false },
     'garder-la-base': { type: 'boolean', default: false },
   },
 });
-const PROJET = join(RACINE, 'examples/pilote-formulaires');
-const NOM = 'pilote-formulaires';
-const BASE = 'defar_banc_charge';
+/** Projets du banc : les personnes et leurs parcours (`PERSONNES`), et le remplissage de la base (`preparer`). */
+const PROJETS = { 'pilote-formulaires': './parcours.mjs', 'epreuve-cloisonnement': './cloisonnement.mjs' };
+const NOM = values.projet;
+if (!PROJETS[NOM]) throw new Error(`Projet inconnu du banc : « ${NOM} » (${Object.keys(PROJETS).join(', ')}).`);
+const { PERSONNES, preparer } = await import(PROJETS[NOM]);
+const PROJET = join(RACINE, 'examples', NOM);
+const BASE = `defar_banc_${NOM.replaceAll('-', '_')}`;
 const PORT = Number(values.port);
 const essai = JSON.parse(readFileSync(join(PROJET, 'trial.json'), 'utf8'));
 const etape = (texte) => console.log(`▸ ${texte}`);
@@ -75,7 +81,7 @@ const jetons = new Map(Object.values(essai.personas).map(({ login, label, roles 
 
 // --- Application ------------------------------------------------------------------------------------
 
-const sortie = resolve(values.sortie);
+const sortie = resolve(values.sortie ?? join(RACINE, 'build/charge', NOM));
 if (!values['sans-construire']) {
   etape('Fabrication de l\'application, en production');
   await cible.assembler({ dossierProjet: PROJET, catalogue: join(RACINE, 'examples/catalogue'), sortie, essai: false });
@@ -100,6 +106,8 @@ const demarrer = async () => {
 };
 
 let application;
+// Une erreur du banc ne laisse pas l'application tourner.
+process.on('exit', () => { application?.arreter(); });
 async function appeler(qui, methode, chemin, corps) {
   const reponse = await fetch(`${application.url}/api${chemin}`, {
     method: methode,
@@ -125,11 +133,10 @@ if (!values['garder-la-base']) {
   application = await demarrer();
   // Chacun se présente une fois : l'annuaire connaît les porteurs des rôles avant le premier circuit.
   for (const login of jetons.keys()) await api(login, 'GET', '/meta/session');
-  await creerLAnnuaire(api, essai);
-  const modeles = await creerLesModeles(api);
+  const remplissage = await preparer({ api, essai, demandesParAn: CIBLE.demandesParAn, annees, agents: Number(values.agents) });
   await application.arreter();
   const debut = performance.now();
-  psql(sqlDeRemplissage({ modeles, demandesParAn: CIBLE.demandesParAn, annees, agents: Number(values.agents) }, colonnes()));
+  psql(remplissage(colonnes()));
   psql('VACUUM ANALYZE;');
   console.log(`  remplie en ${secondes(debut).toFixed(0)} s`);
 }
@@ -148,11 +155,13 @@ const suivi = json("SELECT 1 AS x FROM pg_available_extensions WHERE name = 'pg_
   && psql('SHOW shared_preload_libraries').includes('pg_stat_statements');
 if (suivi) psql('CREATE EXTENSION IF NOT EXISTS pg_stat_statements; SELECT pg_stat_statements_reset();');
 
+const PAUSE_MS = Number(values.pause) * 1000;
 const mesures = new Map();
 const erreurs = [];
 let mesurees = false;
 /** Fait un appel et range sa durée ; `admis` : refus attendus (deux personnes sur le même dossier). */
 async function mesurer(nom, sorte, qui, methode, chemin, corps, admis = []) {
+  if (PAUSE_MS) await new Promise((suite) => { setTimeout(suite, PAUSE_MS * (0.5 + Math.random())); });
   const debut = performance.now();
   const r = await appeler(qui, methode, chemin, corps);
   const duree = performance.now() - debut;
@@ -175,7 +184,7 @@ async function ensemble(dureeS) {
   }));
 }
 
-etape(`${PERSONNES.length} personnes en même temps, sans temps de réflexion : 10 s de chauffe, puis ${values.duree} s mesurées`);
+etape(`${PERSONNES.length} personnes en même temps, ${PAUSE_MS ? `${values.pause} s de pause en moyenne avant chaque appel` : 'sans temps de réflexion'} : 10 s de chauffe, puis ${values.duree} s mesurées`);
 await ensemble(10);
 if (suivi) psql('SELECT pg_stat_statements_reset();');
 mesurees = true;
@@ -207,8 +216,8 @@ const verdicts = [
   ...(demarrageMs > SEUILS_GENERAUX.demarrageMs ? [`démarrage en ${demarrageMs} ms (seuil ${SEUILS_GENERAUX.demarrageMs})`] : []),
 ];
 const rapport = {
-  format: 'defar-charge/1', le: new Date().toISOString(), cible: CIBLE, annees, agents: Number(values.agents), machine: { processeurs: cpus().length, modele: cpus()[0]?.model, memoireGo: Math.round(totalmem() / 2 ** 30) },
-  base: { taille: tailleBase, volumes }, demarrageMs, dureeS: Math.round(dureeMesure), appels, appelsParSeconde: Math.round(appels / dureeMesure),
+  format: 'defar-charge/1', projet: NOM, le: new Date().toISOString(), cible: CIBLE, annees, agents: Number(values.agents), machine: { processeurs: cpus().length, modele: cpus()[0]?.model, memoireGo: Math.round(totalmem() / 2 ** 30) },
+  base: { taille: tailleBase, volumes }, demarrageMs, dureeS: Math.round(dureeMesure), pauseS: Number(values.pause), appels, appelsParSeconde: Math.round(appels / dureeMesure),
   demandesParHeure: Math.round(demandesCreees / dureeMesure * 3600), requetesParAppel: nbRequetes && Math.round(nbRequetes / appels * 10) / 10,
   seuils: { ...SEUILS, ...SEUILS_GENERAUX }, mesures: lignes, requetes, ecarts: verdicts,
 };

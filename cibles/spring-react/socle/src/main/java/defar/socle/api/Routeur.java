@@ -220,9 +220,13 @@ public final class Routeur {
         }
 
         route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete())));
-        route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().taches(c.session()).size())));
-        route("GET", "notifications", c -> Reponse.ok(paginer(moteur.processus().notifications(c.session(), "true".equals(c.requete().get("unread"))), c.requete())));
-        route("GET", "notifications/count", c -> Reponse.ok(Map.of("count", moteur.processus().notifications(c.session(), true).size())));
+        route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().nombreDeTaches(c.session()))));
+        route("GET", "notifications", c -> {
+            boolean nonLues = "true".equals(c.requete().get("unread"));
+            return Reponse.ok(page(c.requete(), moteur.processus().nombreDeNotifications(c.session(), nonLues),
+                    (nombre, debut) -> moteur.processus().notifications(c.session(), nonLues, nombre, debut)));
+        });
+        route("GET", "notifications/count", c -> Reponse.ok(Map.of("count", moteur.processus().nombreDeNotifications(c.session(), true))));
         route("POST", "notifications/:id/read", c -> {
             moteur.processus().marquerLue(c.session(), c.p().get("id"));
             return Reponse.sansCorps();
@@ -365,14 +369,18 @@ public final class Routeur {
     }
 
     private static Map<String, Object> paginer(List<Map<String, Object>> items, Map<String, String> requete) {
+        return page(requete, items.size(), (nombre, debut) -> items.subList(debut.intValue(), (int) Math.min(debut + nombre, items.size())));
+    }
+
+    /** Page demandée, dont {@code lire} rend les éléments (nombre au plus, nombre d'éléments à passer). */
+    private static Map<String, Object> page(Map<String, String> requete, int total, java.util.function.BiFunction<Integer, Long, List<Map<String, Object>>> lire) {
         int taille = Math.min(Math.max(nombre(requete.get("size"), 20), 1), 200);
         int page = Math.max(nombre(requete.get("page"), 1), 1);
-        long debut = Math.min((long) (page - 1) * taille, items.size());
         Map<String, Object> sortie = new LinkedHashMap<>();
-        sortie.put("items", items.subList((int) debut, (int) Math.min(debut + taille, items.size())));
+        sortie.put("items", lire.apply(taille, Math.min((long) (page - 1) * taille, total)));
         sortie.put("page", page);
         sortie.put("size", taille);
-        sortie.put("total", items.size());
+        sortie.put("total", total);
         return sortie;
     }
 

@@ -3,7 +3,7 @@
 // demande modèle est recopiée en SQL, avec toutes ses lignes du système, autant de fois qu'il le faut. Les copies
 // changent d'identifiant, de demandeur (un agent de la même structure, donc le même responsable) et de date.
 //
-// Propre au projet examples/pilote-formulaires ; le reste du banc ne connaît pas ce projet.
+// Propre au projet examples/pilote-formulaires, sauf `recopieSql` et `nouveau`, que l'autre projet du banc reprend.
 const MODULE = 'formulaires';
 const MOTIF_REFUS = { motifRefus: 'Pièce illisible' };
 const OBSERVATIONS = { observations: 'Dossier traité' };
@@ -63,7 +63,7 @@ const PLAN = [
 ];
 
 /** Crée par l'API les structures et les agents du jeu d'essai du projet, comme l'administrateur de l'annuaire. */
-export async function creerLAnnuaire(api, essai) {
+async function creerLAnnuaire(api, essai) {
   const lignes = (entite) => essai.data.filter((d) => d.entity === entite).flatMap((d) => d.rows);
   const structures = new Map();
   const agents = new Map();
@@ -73,6 +73,7 @@ export async function creerLAnnuaire(api, essai) {
     structures.set(s.code, (await api('P-ADM', 'POST', '/data/rh-socle/Structure', { ...s, parent: structures.get(parent) })).id);
   }
   for (const { structure, ...a } of lignes('rh-socle:Agent')) {
+    if (a.matricule === 'P-ADM') continue; // personne n'écrit son propre rattachement
     agents.set(a.matricule, (await api('P-ADM', 'POST', '/data/rh-socle/Agent', { ...a, structure: structures.get(structure) })).id);
   }
   for (const s of lignes('rh-socle:Structure')) {
@@ -81,7 +82,7 @@ export async function creerLAnnuaire(api, essai) {
 }
 
 /** Joue les demandes modèles ; rend pour chacune son identifiant, son demandeur et sa part. */
-export async function creerLesModeles(api) {
+async function creerLesModeles(api) {
   const modeles = [];
   for (const { entite, demandeurs, etats } of PLAN) {
     const qui = Object.entries(demandeurs);
@@ -100,10 +101,46 @@ export async function creerLesModeles(api) {
   return modeles;
 }
 
-const q = (texte) => `'${String(texte).replaceAll("'", "''")}'`;
+export const q = (texte) => `'${String(texte).replaceAll("'", "''")}'`;
+
+/** Les étapes d'un circuit ouvert portent leurs dates dans le jsonb : elles reculent comme les colonnes. */
+export const DECALER = `CREATE FUNCTION pg_temp.decaler(t text, d interval) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE m text; BEGIN
+  FOR m IN SELECT DISTINCT r[1] FROM regexp_matches(t, '(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z)', 'g') r LOOP
+    t := replace(t, m, to_char((m::timestamptz - d) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+  END LOOP; RETURN t; END $$;`;
+
+/** Recopie des lignes d'une table du modèle vers chaque ligne de la table temporaire `copies` (id, agent, matricule, recul). */
+export const recopieSql = (colonnesDe) => (table, condition, remplacements) => {
+  const colonnes = colonnesDe(table).filter((c) => !['_ordre', 'rang'].includes(c.nom));
+  const valeur = (c) => remplacements[c.nom]
+    ?? (/^timestamp/.test(c.type) || c.type === 'date' ? `(x.${JSON.stringify(c.nom)} - c.recul)${c.type === 'date' ? '::date' : ''}` : `x.${JSON.stringify(c.nom)}`);
+  return `INSERT INTO ${table} (${colonnes.map((c) => JSON.stringify(c.nom)).join(', ')}) SELECT ${colonnes.map(valeur).join(', ')}
+    FROM copies c JOIN ${table} x ON ${condition} ORDER BY c.recul DESC;`;
+};
+export const nouveau = (colonne) => `md5(${colonne}::text || '/' || c.n)::uuid`;
+
+/** Recopie des lignes du système d'un enregistrement : circuits, historique, notifications, événements. */
+export function recopieDuSysteme(recopier, { id, demandeur, ouverte }) {
+  const auteur = (colonne) => `CASE WHEN x.${colonne} = ${q(demandeur)} THEN c.matricule ELSE x.${colonne} END`;
+  return [
+    recopier('defar_approbation', `x.enregistrement = ${q(id)}`, {
+      id: nouveau('x.id'), enregistrement: 'c.id', ouverte_par: auteur('ouverte_par'), close_par: auteur('close_par'),
+      ...(ouverte ? { etapes: 'pg_temp.decaler(x.etapes::text, c.recul)::jsonb' } : {}),
+    }),
+    recopier('defar_historique', `x.enregistrement = ${q(id)}`, {
+      id: nouveau('x.id'), enregistrement: 'c.id', circuit_ouvert: nouveau('x.circuit_ouvert'), par: auteur('par'),
+    }),
+    // Une notification sur deux environ n'est jamais ouverte : le compteur de la barre du haut les lit.
+    recopier('defar_notification', `x.enregistrement = ${q(id)}`, {
+      id: nouveau('x.id'), enregistrement: 'c.id::text', destinataire: auteur('destinataire'), lue: 'c.n % 2 = 0',
+    }),
+    recopier('defar_evenement', `x.enregistrement = ${q(id)}`, { id: nouveau('x.id'), enregistrement: 'c.id::text' }),
+  ];
+}
 
 /** SQL de recopie des modèles : `total` demandes sur `annees` ans, `agents` agents fictifs de plus. */
-export function sqlDeRemplissage({ modeles, demandesParAn, annees, agents }, colonnesDe) {
+function sqlDeRemplissage({ modeles, demandesParAn, annees, agents }, colonnesDe) {
   const sql = [
     'SET synchronous_commit = off;',
     `INSERT INTO rh_socle_agent (id, _cree_par, _cree_le, _modifie_par, _modifie_le, matricule, nom_complet, fonction, poste, date_embauche, structure_id)
@@ -114,21 +151,9 @@ export function sqlDeRemplissage({ modeles, demandesParAn, annees, agents }, col
     // Agents de chaque structure, numérotés, pour tirer le demandeur d'une copie.
     `CREATE TEMP TABLE pool AS SELECT structure_id, id, matricule, row_number() OVER (PARTITION BY structure_id ORDER BY md5(id::text)) - 1 AS r,
        count(*) OVER (PARTITION BY structure_id) AS nb FROM rh_socle_agent WHERE date_embauche IS NOT NULL;`,
-    // Les étapes d'un circuit ouvert portent leurs dates dans le jsonb : elles reculent comme les colonnes.
-    `CREATE FUNCTION pg_temp.decaler(t text, d interval) RETURNS text LANGUAGE plpgsql AS $$
-     DECLARE m text; BEGIN
-       FOR m IN SELECT DISTINCT r[1] FROM regexp_matches(t, '(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z)', 'g') r LOOP
-         t := replace(t, m, to_char((m::timestamptz - d) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
-       END LOOP; RETURN t; END $$;`,
+    DECALER,
   ];
-  const recopier = (table, condition, remplacements) => {
-    const colonnes = colonnesDe(table).filter((c) => !['_ordre', 'rang'].includes(c.nom));
-    const valeur = (c) => remplacements[c.nom]
-      ?? (/^timestamp/.test(c.type) || c.type === 'date' ? `(x.${JSON.stringify(c.nom)} - c.recul)${c.type === 'date' ? '::date' : ''}` : `x.${JSON.stringify(c.nom)}`);
-    return `INSERT INTO ${table} (${colonnes.map((c) => JSON.stringify(c.nom)).join(', ')}) SELECT ${colonnes.map(valeur).join(', ')}
-      FROM copies c JOIN ${table} x ON ${condition} ORDER BY c.recul DESC;`;
-  };
-  const nouveau = (colonne) => `md5(${colonne}::text || '/' || c.n)::uuid`;
+  const recopier = recopieSql(colonnesDe);
   modeles.forEach(({ entite, id, demandeur, ouverte, part }, i) => {
     const { table, enfants } = ENTITES[entite];
     const n = Math.round(demandesParAn * part * (ouverte ? 1 : annees));
@@ -147,20 +172,16 @@ export function sqlDeRemplissage({ modeles, demandesParAn, annees, agents }, col
       const parent = colonnesDe(enfant).find((c) => c.reference === table).nom;
       sql.push(recopier(enfant, `x.${parent} = ${q(id)}`, { id: nouveau('x.id'), [parent]: 'c.id' }));
     }
-    sql.push(recopier('defar_approbation', `x.enregistrement = ${q(id)}`, {
-      id: nouveau('x.id'), enregistrement: 'c.id', ouverte_par: auteur('ouverte_par'), close_par: auteur('close_par'),
-      ...(ouverte ? { etapes: 'pg_temp.decaler(x.etapes::text, c.recul)::jsonb' } : {}),
-    }));
-    sql.push(recopier('defar_historique', `x.enregistrement = ${q(id)}`, {
-      id: nouveau('x.id'), enregistrement: 'c.id', circuit_ouvert: nouveau('x.circuit_ouvert'), par: auteur('par'),
-    }));
-    // Une notification sur deux environ n'est jamais ouverte : le compteur de la barre du haut les lit.
-    sql.push(recopier('defar_notification', `x.enregistrement = ${q(id)}`, {
-      id: nouveau('x.id'), enregistrement: 'c.id::text', destinataire: auteur('destinataire'), lue: 'c.n % 2 = 0',
-    }));
-    sql.push(recopier('defar_evenement', `x.enregistrement = ${q(id)}`, { id: nouveau('x.id'), enregistrement: 'c.id::text' }));
+    sql.push(...recopieDuSysteme(recopier, { id, demandeur, ouverte }));
     sql.push('DROP TABLE copies;');
   });
   sql.push('ANALYZE;');
   return sql.join('\n');
+}
+
+/** Annuaire et demandes modèles par l'API ; rend le SQL de recopie, à jouer application arrêtée. */
+export async function preparer({ api, essai, ...tailles }) {
+  await creerLAnnuaire(api, essai);
+  const modeles = await creerLesModeles(api);
+  return (colonnesDe) => sqlDeRemplissage({ modeles, ...tailles }, colonnesDe);
 }

@@ -607,7 +607,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     if (!nom.equals(i.nom())) {
                         instructions.add("ALTER INDEX " + citer(i.nom()) + " RENAME TO " + citer(nom));
                     }
-                    index.add(new Schema.Index(nom, colonne, i.unique(), i.condition()));
+                    index.add(new Schema.Index(nom, colonne, i.unique(), i.condition(), i.definition()));
                 }
                 List<Schema.CleEtrangere> cles = new ArrayList<>();
                 for (Schema.CleEtrangere cle : table.clesEtrangeres()) {
