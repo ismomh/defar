@@ -253,6 +253,49 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
     };
 
     /**
+     * Constat changes (docs/scenarios.md, « Journal des modifications ») : entrées de l'enregistrement et de ceux qu'il
+     * contient, comme history. values : { attribut: { before, after } | { concealed: true } }, les seuls attributs cités.
+     */
+    const comparerModifications = (attendu, journal, refObservee) => {
+      if (!Array.isArray(journal)) return ["changes : l'application ne sert pas le journal des modifications de l'instance"];
+      const suffixe = !Array.isArray(attendu);
+      const attendues = suffixe ? attendu.last : attendu;
+      const resume = (e) => [e.kind, e.entity !== refObservee && e.entity, e.transition].filter(Boolean).join(' ');
+      if (suffixe ? journal.length < attendues.length : journal.length !== attendues.length) {
+        return [`changes : ${attendues.length} entrée(s) attendue(s)${suffixe ? ' en dernier' : ''}, ${journal.length} observée(s) : ${journal.map(resume).join(', ') || 'aucune'}`];
+      }
+      const ecarts = [];
+      const valeur = (v, o) => (estObjet(o) && Object.hasOwn(o, 'sha256') ? v === o.name : conforme(v, o));
+      attendues.forEach((a, i) => {
+        const o = journal[journal.length - attendues.length + i];
+        const noter = (champ, v, montre) => ecarts.push(`changes, entrée ${journal.length - attendues.length + i + 1} (${resume(o)}) : ${champ} attendu ${ecrire(v)}, obtenu ${ecrire(montre ?? null)}`);
+        for (const [champ, v] of Object.entries(a)) {
+          if (champ === 'by' || champ === 'onBehalfOf') {
+            const login = o[champ]?.login ?? null;
+            const montre = login === null ? (champ === 'by' ? { system: true } : null) : { persona: personaDe.get(login) ?? login };
+            if (ecrire(v) !== ecrire(montre)) noter(champ, v, montre);
+          } else if (champ === 'roles') {
+            const montre = (o.roles ?? []).map((r) => r.name);
+            if (ecrire([...v].sort()) !== ecrire([...montre].sort())) noter(champ, v, montre);
+          } else if (champ === 'entity') {
+            const ref = v.includes(':') ? v : `${refObservee.split(':')[0]}:${v}`;
+            if (ref !== o.entity) noter(champ, v, o.entity);
+          } else if (champ === 'key') {
+            if (String(v) !== String(o.record?.key)) noter(champ, v, o.record?.key);
+          } else if (champ === 'values') {
+            for (const [nom, x] of Object.entries(v)) {
+              const c = o.values?.find((y) => y.name === nom);
+              if (!c) { noter(nom, x, null); continue; }
+              const egal = x.concealed ? c.concealed === true : !c.concealed && ['before', 'after'].every((k) => !Object.hasOwn(x, k) || valeur(x[k], c[k]));
+              if (!egal) noter(nom, x, c.concealed ? { concealed: true } : { before: c.before, after: c.after });
+            }
+          } else if (!conforme(v, o[champ])) noter(champ, v, o[champ]);
+        }
+      });
+      return ecarts;
+    };
+
+    /**
      * Constat document (docs/scenarios.md, « Documents ») : valeurs canoniques du document observé, figé (produced) ou
      * à la demande. Seuls les champs cités sont comparés, plus definitive (déduit de produced). Un champ montré en by
      * s'écrit { persona } (traduit en son nom par GET /api/meta/session) ; une signature { image, by } compare by au
@@ -740,6 +783,13 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         else {
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], history: true } }, 'observation');
           juger({ cle: 'history' }, comparerHistorique(x.history, etat.history));
+        }
+      }
+      if (x.changes !== undefined) {
+        if (!observee) juger({ cle: 'changes' }, ['changes : aucune instance à observer']);
+        else {
+          const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], changes: true } }, 'observation');
+          juger({ cle: 'changes' }, comparerModifications(x.changes, etat.changes, observee.entity));
         }
       }
       if (x.document) {

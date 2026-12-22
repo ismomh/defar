@@ -57,6 +57,47 @@
         },
         { "as": "yann", "transition": "receptionner", "on": "eq-projecteur", "expect": { "values": { "statut": "EN_SERVICE" } } }
       ]
+    },
+    {
+      "id": "trace-des-modifications",
+      "label": "Le journal garde chaque modification d'un équipement : la valeur d'avant, celle d'après, qui et à quel titre ; une écriture refusée n'y laisse rien",
+      "covers": ["entities.Equipement", "roles.gestionnaire-materiel"],
+      "steps": [
+        {
+          "as": "yann", "create": "Equipement", "name": "echelle", "with": { "libelle": "Échele" },
+          "expect": { "changes": [{ "kind": "created", "by": { "persona": "yann" }, "roles": ["acces:gestionnaire-materiel"], "source": "user" }] }
+        },
+        {
+          "as": "yann", "update": "echelle", "with": { "libelle": "Échelle", "structure": "ANT-LOG-N" },
+          "expect": {
+            "changes": {
+              "last": [{
+                "kind": "updated", "by": { "persona": "yann" }, "roles": ["acces:gestionnaire-materiel"],
+                "values": { "libelle": { "before": "Échele", "after": "Échelle" }, "structure": { "before": "ANT-SEC-N", "after": "ANT-LOG-N" } }
+              }]
+            }
+          }
+        },
+        {
+          "label": "Refusée, la modification ne laisse aucune trace",
+          "as": "yann", "update": "echelle", "with": { "structure": "SITE-SUD" },
+          "expect": { "refused": "forbidden", "changes": [{ "kind": "created" }, { "kind": "updated" }] }
+        },
+        {
+          "label": "L'expédition pose la structure : le journal cite la transition, l'historique dit l'état",
+          "as": "yann", "transition": "expedier", "on": "echelle",
+          "expect": {
+            "changes": { "last": [{ "kind": "updated", "transition": "expedier", "values": { "structure": { "before": "ANT-LOG-N", "after": "SITE-NORD" } } }] },
+            "history": { "last": [{ "kind": "transition", "transition": "expedier", "to": "EN_TRANSFERT" }] }
+          }
+        },
+        {
+          "label": "La réception ne change que l'état : rien de plus au journal",
+          "as": "yann", "transition": "receptionner", "on": "echelle",
+          "expect": { "changes": [{ "kind": "created" }, { "kind": "updated" }, { "kind": "updated" }] }
+        },
+        { "as": "yann", "delete": "echelle", "expect": { "changes": { "last": [{ "kind": "deleted", "by": { "persona": "yann" } }] } } }
+      ]
     }
   ]
 }

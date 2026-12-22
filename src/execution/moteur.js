@@ -12,6 +12,7 @@ import { ENTITE, estObjet, vide, isoDe, cheminsDe, entierLu } from './commun.js'
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as journal from './journal.js';
 import * as documents from './documents.js';
 import * as numerotation from './numerotation.js';
 import { analyserFormat } from '../numerotation.js';
@@ -109,6 +110,11 @@ export function controlerModele(modele) {
       ...Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => r?.replacements !== undefined).map(([ref]) => `remplacements du rôle ${ref}`),
     ];
     if (usages.length) throw new Error(`remplacement d'un approbateur (delegation) sans la capacité delegation/1 : ${usages.join(', ')}`);
+  }
+  // Journal des modifications (docs/conception-journal-probant.md, J2) : une trace promise n'est jamais perdue en silence.
+  if (!(modele.capabilities ?? []).includes('changes/1')) {
+    const usages = Object.entries(modele.entities ?? {}).filter(([, e]) => e?.behaviors?.history).map(([ref]) => `entité ${ref}`);
+    if (usages.length) throw new Error(`journal des modifications (behaviors.history) sans la capacité changes/1 : ${usages.join(', ')}`);
   }
   for (const [ref, e] of Object.entries(modele.entities ?? {})) {
     for (const [nom, m] of Object.entries(e?.members ?? {})) {
@@ -1225,7 +1231,7 @@ export class Moteur {
       this.garderOrganisation(session, ref, 'create', null, enr, createurs);
       this.auditer(enr, session, true);
       this.magasin.inserer(ref, enr);
-      const erreursEnfants = this.ecrireCompositions(session, ref, enr, enfants, options);
+      const { resultat: erreursEnfants, contenus } = journal.differer(this, () => this.ecrireCompositions(session, ref, enr, enfants, { ...options, roles: options.roles ?? createurs.map((r) => r.role) }));
       if (options.sansControle) return enr;
       // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
       const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session, { auteur: options.auteur ?? null })), ...erreursEnfants];
@@ -1237,6 +1243,8 @@ export class Moteur {
       }
       // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
       historique.creation(this, ref, enr, session, rolesDeCreation);
+      journal.creation(this, ref, enr, session, { auteur: options.auteur, roles: options.roles ?? rolesDeCreation });
+      journal.ecrire(this, contenus);
       faits.cycleDeVie(this, ref, 'created', null, enr);
       flux.ouvrirCircuits(this, ref, enr.id, session);
       if (options.transition !== undefined) this.transitionALaCreation(session, ref, enr, options.transition);
@@ -1295,17 +1303,17 @@ export class Moteur {
         const { id, [m.inverse]: _lien, ...valeurs } = enfant;
         try {
           if (id && existants.has(id)) {
-            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, auteur });
+            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, auteur, roles: options.roles });
             existants.delete(id);
           } else {
-            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle, auteur });
+            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle, auteur, roles: options.roles });
           }
         } catch (erreur) {
           if (!(erreur instanceof Probleme) || erreur.code !== 'validation') throw erreur;
           for (const x of erreur.errors) erreurs.push({ ...x, path: [nom, rang, x.path].filter((p) => p !== '').join('.') });
         }
       });
-      for (const id of existants.keys()) this.supprimer(SYSTEME, m.target, id, { cascade: true });
+      for (const id of existants.keys()) this.supprimer(SYSTEME, m.target, id, { cascade: true, auteur, roles: options.roles });
     }
     return erreurs;
   }
@@ -1366,10 +1374,13 @@ export class Moteur {
       apres._version = avant._version + 1;
       this.auditer(apres, session, false);
       this.magasin.remplacer(ref, apres);
-      const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants, { auteur: options.auteur ?? null });
+      const roles = options.roles ?? acces.roles.filter((r) => r.droits.update).map((r) => r.role);
+      const { resultat: erreursEnfants, contenus } = journal.differer(this, () => this.ecrireCompositions(session, ref, apres, enfants, { auteur: options.auteur ?? null, roles }));
       const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants), auteur: options.auteur ?? null })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
+      journal.modification(this, ref, avant, apres, session, { auteur: options.auteur, roles });
+      journal.ecrire(this, contenus);
       faits.cycleDeVie(this, ref, 'updated', avant, apres);
       return apres;
     });
@@ -1399,11 +1410,17 @@ export class Moteur {
           if (utilise) refuser(409, 'in-use', `« ${this.affichage(ref, enr)} » est utilisé par des ${this.modele.entities[source].label.plural.toLowerCase()}`);
         }
       }
-      for (const [nom, m] of Object.entries(e.members)) {
-        if (m.kind === 'relation' && m.composition) for (const enfant of this.lies(ref, enr, nom, m)) this.supprimer(SYSTEME, m.target, enfant.id, { cascade: true });
-      }
+      const auteur = options.auteur ?? (session.systeme ? null : session);
+      const roles = options.roles ?? acces.roles.filter((r) => r.droits.delete).map((r) => r.role);
+      const { contenus } = journal.differer(this, () => {
+        for (const [nom, m] of Object.entries(e.members)) {
+          if (m.kind === 'relation' && m.composition) for (const enfant of this.lies(ref, enr, nom, m)) this.supprimer(SYSTEME, m.target, enfant.id, { cascade: true, auteur, roles });
+        }
+      });
       // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
-      flux.fermerCircuits(this, ref, id, 'cancelled', { suppression: session, roles: acces.roles.filter((r) => r.droits.delete).map((r) => r.role) });
+      flux.fermerCircuits(this, ref, id, 'cancelled', { suppression: session, roles });
+      journal.suppression(this, ref, enr, session, { auteur, roles });
+      journal.ecrire(this, contenus);
       if (e.behaviors.softDelete) {
         const supprime = { ...enr, _deleted: true, _version: enr._version + 1 };
         this.auditer(supprime, session, false);

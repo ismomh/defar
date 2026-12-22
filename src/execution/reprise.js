@@ -23,6 +23,7 @@ import { Probleme, refuser, interdit, introuvable, mauvaiseRequete } from './pro
 import { estObjet, entierLu, vide } from './commun.js';
 import * as flux from './workflow.js';
 import * as historique from './historique.js';
+import * as journal from './journal.js';
 import * as numerotation from './numerotation.js';
 import * as organisation from './organisation.js';
 
@@ -401,6 +402,8 @@ function juger(moteur, session, reprise, octets, lot) {
     ligne_ = ligne;
     validerOuRefuser(avant, apres);
     if (ligne.errors.length) return;
+    const roles = moteur.acces(session, ref, avant).roles.filter((r) => r.droits.update).map((r) => r.role);
+    journal.modification(moteur, ref, avant, apres, session, { roles, reprise: { reprise, lot } });
     porterCompteurs(apres);
     ligne.issue = 'updated';
     if (clos) ligne.closedCorrection = true;
@@ -447,6 +450,7 @@ function juger(moteur, session, reprise, octets, lot) {
     if (!roles.length) { ligne.errors.push(erreurDeLigne('forbidden')); return; }
     porterCompteurs(enr);
     historique.creationParReprise(moteur, ref, enr, session, { reprise, lot, roles });
+    journal.creation(moteur, ref, enr, session, { roles, reprise: { reprise, lot } });
     if (reprise.openCircuits) {
       const declaredAuthor = moteur.loginDe(enr[reprise.openCircuits.author] ?? null);
       const refus = flux.previsionDesCircuits(moteur, ref, enr, { openedBy: session.login, declaredAuthor });

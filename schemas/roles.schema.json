@@ -117,7 +117,12 @@
         "create": { "description": "Avec write : false retire le droit de créer.", "type": "boolean" },
         "update": { "description": "Avec write : false retire le droit de modifier.", "type": "boolean" },
         "delete": { "description": "Avec write : false retire le droit de supprimer.", "type": "boolean" },
-        "filter": { "$ref": "#/$defs/filter" }
+        "filter": { "$ref": "#/$defs/filter" },
+        "history": {
+          "description": "Le rôle lit le journal des modifications des enregistrements qu'il voit, anciennes valeurs comprises (objet suivi par behaviors.history ; docs/conception-journal-probant.md, J6). Sans filtre et sur toutes les structures, il lit aussi les suppressions.",
+          "const": true,
+          "message": "history ne s'écrit que pour accorder le droit (true) : sans lui, les modifications ne se lisent pas"
+        }
       },
       "required": ["access"],
       "additionalProperties": false

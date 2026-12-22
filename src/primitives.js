@@ -281,7 +281,7 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
@@ -291,6 +291,7 @@ export const CAPACITES_D_EXECUTION = ['dataScope/1', 'delegation/1', 'documents/
  * excludedApprovers/1 (un circuit qui écarte des personnes, docs/conception-exclusion-approbateurs.md, décision 11),
  * delegation/1 (un circuit qui admet un remplaçant, docs/conception-remplacements.md, D14),
  * exports/1 (un bouton d'export qui désigne son tableau par target, docs/conception-rapports.md, décision R1),
+ * changes/1 (une entité suivie par behaviors.history, docs/conception-journal-probant.md, J2),
  * organization/1 (un rôle de module réservé à une structure par for, docs/conception-cloisonnement.md,
  * décision 11), dataScope/1 avec organization/1 (une entité cloisonnée par behaviors.dataScope, ou un rôle qui
  * porte scope), element:<module fournisseur>:<type>/<version>.
@@ -303,6 +304,8 @@ export function capacitesRequises(modele) {
     requises.add('dataScope/1');
     requises.add('organization/1');
   }
+  // changes/1 : un socle qui ignorerait history perdrait la trace en silence.
+  if (Object.values(modele.entities ?? {}).some((e) => e.behaviors?.history)) requises.add('changes/1');
   if (modele.timers?.length) requises.add('timers/1');
   if (Object.keys(modele.settings ?? {}).length) requises.add('settings/1');
   // documents/1 (docs/conception-documents.md, décision 19) : un document, un spécimen renderOnly ou une action produce.
