@@ -1,0 +1,57 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "registre-tenu",
+      "label": "Le gestionnaire tient le registre, un agent le consulte",
+      "steps": [
+        {
+          "as": "fatou",
+          "create": "Element",
+          "name": "premier",
+          "with": {
+            "reference": "R-001",
+            "nom": "Premier élément"
+          },
+          "expect": {
+            "values": {
+              "actif": true
+            }
+          }
+        },
+        {
+          "label": "Une référence ne sert qu'une fois",
+          "as": "fatou",
+          "create": "Element",
+          "with": {
+            "reference": "R-001",
+            "nom": "Doublon"
+          },
+          "expect": {
+            "refused": "unique"
+          }
+        },
+        {
+          "as": "awa",
+          "list": "Element",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "premier"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "update": "premier",
+          "with": {
+            "nom": "Autre"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ]
+    }
+  ]
+}

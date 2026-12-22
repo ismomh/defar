@@ -361,8 +361,8 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 sexies. Exploitation
 
-### DA-27 — Installer, sauvegarder et restaurer une application
-- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration et la supervision ; la livraison suit dans le même lot L4.
+### DA-27 — Installer, sauvegarder, superviser et livrer une application
+- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration, la supervision et la livraison d'une version.
 - **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
 - **Choix :**
   - HTTPS par un mandataire fourni (Caddy), facultatif : certificat de l'organisation par défaut, ACME ou interne sinon ; l'application n'est plus publiée que sur l'hôte lui-même ;
@@ -370,10 +370,12 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
   - restauration à côté puis échange, l'ancienne base gardée ; l'exercice suit le même chemin que la vraie restauration ;
   - fournisseur d'identité arrêté : l'application démarre et répond `503`, sans jamais accepter un jeton non vérifié.
   - supervision minimale (DA-09) par une commande qui rend un code de sortie, `etat.sh`, lisible par cron comme par tout outil ; chaque requête a une référence, de l'écran de la personne à la ligne de journal ; les journaux des requêtes ne disent ni la personne, ni ce qu'elle cherche, ni une valeur métier ;
-- **Options écartées :** Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
+  - livraison (DA-03) : un dossier qui se suffit, lié par un manifeste détaché `defar-livraison/1` ; la version publiée du socle et du client est leur version suivie du commit, sans dépôt Maven à tenir ; le bon `defar-bon/1` ne change pas ;
+  - promotion manuelle : même livraison en recette et en production, approuvée sur son empreinte, installée après sauvegarde, avec retour en une commande ;
+- **Options écartées :** publier le socle dans un registre Maven (un service et des accès de plus, pour un seul consommateur) ; signer par une clé (à décider avec l'organisation, L8) ; Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
 - **Conséquences :** `.env` et `local/` appartiennent à l'exploitant et survivent à une fabrication ; effacer un fichier déposé demanderait de revoir l'ordre de la sauvegarde ; un code d'erreur de plus au contrat (`identity-unavailable`). Aucun modèle ne change.
 - **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
-- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer ».
+- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer » ; [livraison.md](../livraison.md).
 
 ### DA-31 — Tenue en charge : cible, seuils et réglages de la base
 - **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
@@ -385,7 +387,19 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
 - **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
 
-## 4 septies. Processus
+## 4 septies. Compléments (L6)
+
+### DA-30 — Envoi des courriels : la copie d'une notification
+- **Statut :** **par délégation le 22 déc. 2026** (décisions C1 à C9 de [conception-courriels.md](../conception-courriels.md)), réalisée le même jour (étapes 1 à 3). Ismaël peut revenir sur chacune (section 11 de la conception).
+- **Contexte :** chantier 17, retenu dans le produit fini par DA-24. Le modèle déclare déjà le canal `email` ; aucun moteur n'envoyait.
+- **Options :** (a) envoyer la notification existante par un second canal ; (b) une action `sendEmail` avec ses propres destinataires ; (c) un appel sortant vers l'API d'un fournisseur.
+- **Recommandation et raison :** (a), en SMTP. Un seul endroit décide à qui l'on écrit, délégation comprise ; (b) ferait diverger deux listes ; (c) lierait l'application à un fournisseur.
+- **Autres choix :** texte simple avec un lien, jamais de décision par courriel ; adresse lue sur la fiche à l'envoi ; contenu réductible à un simple avis pour toute l'application (`email.content`) ; abandon après 24 heures ; rien ne part sans serveur configuré.
+- **Conséquences :** une table du système, deux routes ajoutées au contrat, une propriété facultative du modèle ; aucune capacité nouvelle. `emailDelivery`, prévue par `conception-capacites.md`, est abandonnée.
+- **Principes :** P-03, P-09, P-11, P-13, P-14, P-15, P-16, P-20 ; aucun n'est modifié ; grille EXT-02 en section 12 de la conception.
+- **Preuves attendues :** vecteurs communs, famille de contrôles `courriels` et ses trois mutants, essais contre un serveur SMTP local, parcours du courriel à la demande ouverte.
+
+## 4 octies. Processus
 
 ### DA-32 — Remplacer un approbateur absent
 - **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.

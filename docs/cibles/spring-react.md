@@ -366,6 +366,30 @@ bibliothèque pure (`defar.socle.primitives`) rejoue les vecteurs `tests/vecteur
   pour une simulation mal formée) ; `POST /api/essai/horloge` fait le passage : échéances des circuits,
   recalage, minuteurs, puis livraison avec les tentatives dues.
 
+## Courriels
+
+Une notification au canal `email` part aussi par courriel ([`conception-courriels.md`](../conception-courriels.md),
+DA-30). Le message est celui de la référence (`defar.socle.courriels.Message`, vecteurs `tests/vecteurs/courriels.json`).
+
+- **File** (`defar.socle.processus.Courriels`, table `defar_courriel`) : une ligne par notification, écrite dans sa
+  transaction, et seulement si un serveur est configuré. Elle ne porte ni texte ni adresse : le texte se lit dans la
+  notification, l'adresse sur la fiche de la personne (`auth.user.email`), au moment d'envoyer.
+- **Envoi** (`ExpediteurDeCourriels`, un fil par instance, hors de toute transaction ; `EnvoiSmtp`) : la ligne est prise
+  sous un bail de 5 minutes (`FOR UPDATE SKIP LOCKED`), l'issue s'écrit par une mise à jour conditionnelle. Deux
+  instances n'envoient pas le même message ; une instance arrêtée entre l'acceptation du serveur et l'écriture de
+  l'issue le fait repartir, avec le même `Message-ID`.
+- **États** : `a_envoyer`, `en_cours`, `a_reprendre` (après 1, 5, 15 et 60 min, puis toutes les 4 h), et, clos,
+  `envoye`, `echec` (`5xx` sur le destinataire ou le contenu), `expire` (24 h), `inutile` (déjà lue), `sans-adresse`. Une
+  panne du serveur, un certificat ou des identifiants refusés, une adresse d'envoi refusée suspendent tout l'envoi une
+  minute, sans perdre de message. Les lignes closes sont effacées après 30 jours.
+- **Réglages** : `DEFAR_COURRIEL_…` (`ReglagesCourriel`, README d'une application, « Courriels »), contrôlés au
+  démarrage. `STARTTLS` est exigé et le nom du certificat vérifié. La bibliothèque est `angus-mail`, sans
+  `spring-boot-starter-mail` : ni configuration automatique, ni sonde de santé, qu'une messagerie en panne ferait échouer.
+- **Suivi**, sur le port de gestion : `defar.courriels` (nombre par `etat`) et `defar.courriels.attente` (âge en secondes
+  du plus ancien message en attente).
+- **À l'essai**, aucun client SMTP n'existe : `GET /api/essai/courriels` rend le message exact de chaque notification,
+  et l'application refuse de démarrer si `DEFAR_COURRIEL_SERVEUR` est posée.
+
 ## Paramètres applicatifs
 
 Capacité `settings/1` ([`conception-parametres.md`](../conception-parametres.md), étape 3 ;
@@ -532,7 +556,7 @@ Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colo
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
 `defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
 `defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`,
-`defar_historique`).
+`defar_historique`, `defar_compteur`, `defar_reprise`, `defar_reprise_ligne`, `defar_courriel`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -1019,8 +1043,9 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **11** depuis le 22 décembre 2026 :
-  table `defar_version`, voir « Version servie » ; 10 le même jour : index de la
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **12** depuis le 22 décembre 2026 :
+  table `defar_courriel` de la file des courriels, voir « Courriels » ; 11 le même jour : table `defar_version`, voir
+  « Version servie » ; 10 le même jour : index de la
   [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
   `defar_reprise_ligne`, colonne `auteur_declare` de `defar_approbation` ; 8 depuis le 15 décembre 2026 :
   table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
@@ -1036,7 +1061,7 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 11.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 12.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1390,7 +1415,8 @@ récente (« La base est en version 3 (« V3__version_0_3_0.sql »), l'applicati
 migrations que jusqu'à la version 2 : … Redéployez la version de l'application qui a appliqué ces
 migrations, ou restaurez la sauvegarde faite avant elles ; n'écrivez pas de migration pour cela. »). Si la
 base lui reste conforme (une migration qui n'a fait qu'ajouter), elle démarre avec un avertissement.
-Revenir en arrière, c'est donc :
+Avec une livraison installée par compose, `exploitation/installer-version.sh` fait ce qui suit et le retour en une
+commande ([livraison.md](../livraison.md)). Sinon, revenir en arrière, c'est donc :
 
 1. **Avant** chaque mise à jour, `exploitation/sauvegarder.sh --a-garder` (base et fichiers), et garder l'artefact de
    la version en service (image, ou copie du jar).

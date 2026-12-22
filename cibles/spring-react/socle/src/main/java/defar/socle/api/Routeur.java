@@ -248,6 +248,7 @@ public final class Routeur {
                     (nombre, debut) -> moteur.processus().notifications(c.session(), nonLues, nombre, debut)));
         });
         route("GET", "notifications/count", c -> Reponse.ok(Map.of("count", moteur.processus().nombreDeNotifications(c.session(), true))));
+        route("GET", "notifications/:id", c -> Reponse.ok(moteur.processus().notification(c.session(), c.p().get("id"))));
         route("POST", "notifications/:id/read", c -> {
             moteur.processus().marquerLue(c.session(), c.p().get("id"));
             return Reponse.sansCorps();
@@ -660,7 +661,7 @@ public final class Routeur {
             }));
         });
         essai("GET", "minuteurs", c -> Reponse.ok(Map.of("items", moteur.processus().minuteurs())));
-        for (String journal : List.of("evenements", "notifications", "echecs", "appels")) {
+        for (String journal : List.of("evenements", "notifications", "courriels", "echecs", "appels")) {
             essai("GET", journal, c -> {
                 List<Map<String, Object>> tous = moteur.processus().journal(journal);
                 Map<String, Object> sortie = new LinkedHashMap<>();

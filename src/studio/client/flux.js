@@ -2,9 +2,11 @@
 // unique (EventSource n'envoie pas d'en-tête), ouvre le flux et se met à jour sur événement. Si le flux tombe, elle se
 // reconnecte d'elle-même (attente croissante, un nouveau ticket à chaque fois) et, en attendant, interroge lentement
 // le serveur (repli). Aucun redessin sous une saisie en cours.
-import { adresseApi, appeler, ecrituresEnVol } from './api.js';
+import { adresseApi, appeler, ecrituresEnVol, seance } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
+import { lireContexte, surMain } from './contexte.js';
 import { etat, racine } from './etat.js';
+import { surContexte } from './publication.js';
 import { zoneConversation } from './vue-assistant.js';
 
 // ---- Flux poussé (GET /api/flux, Server-Sent Events) -------------------------------------------
@@ -91,7 +93,7 @@ function surveillerSilence() {
 
 function demarrerRepli() {
   if (liaison.repli) return;
-  liaison.repli = setInterval(() => { charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
+  liaison.repli = setInterval(() => { if (seance.enCours || etat.projetWeb?.retire) return; charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
 }
 function arreterRepli() { clearInterval(liaison.repli); liaison.repli = null; }
 
@@ -115,6 +117,7 @@ export async function ouvrirFlux() {
     if (d.battement) liaison.battement = d.battement;
     arreterRepli();
     surveillerSilence();
+    if (etat.projetWeb) lireContexte().catch(() => {});
     // Rattrape ce qui a changé avant l'abonnement : pendant une coupure, mais aussi entre le premier
     // chargement de la page et ce « bonjour » (un changement fait là n'est poussé à personne). Le flux n'est
     // dit ouvert qu'ensuite : tout changement postérieur arrive par lui.
@@ -122,6 +125,8 @@ export async function ouvrirFlux() {
     else { try { await charger({ garderMessage: true, siChange: true }); } catch { actualiser(); } }
     if (liaison.source === source) marquerFlux('ouvert');
   });
+  ecouter('main', surMain);
+  ecouter('contexte', () => surContexte().catch(() => {}));
   ecouter('battement', () => {});
   ecouter('conversation', surConversation);
   ecouter('propositions', () => actualiser());
@@ -155,6 +160,7 @@ export async function ouvrirFlux() {
 function fluxTombe(definitif = false) {
   clearTimeout(liaison.silence);
   liaison.source = null;
+  if (etat.projetWeb?.retire) { arreterRepli(); marquerFlux('fermé'); return; }
   if (definitif) {
     // Le jeton n'est plus reconnu : le studio a été relancé (nouveau jeton). Inutile d'insister.
     arreterRepli();

@@ -12,7 +12,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
   accueil: 'grid', besoin: 'list-check', anomalies: 'warning', bon: 'check', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'play', essai: 'users',
-  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', membres: 'users', nouvelle: 'plus',
 };
 
 /**
@@ -68,12 +68,12 @@ function comptesModele(projet) {
  * @param {{ projet, propositions, conversation, vue }} e
  * @returns {string[]}
  */
-function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
+function itemsMenu({ projet, propositions = [], conversation = null, vue, web = false }) {
   const enAttente = propositions.filter((x) => x.statut === 'en attente').length;
   const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
   const b = projet?.besoin;
   const f = projet?.brouillon;
-  const actif = vue === 'revue' ? 'propositions' : vue === 'relecture' ? 'brouillon' : vue;
+  const actif = vue === 'revue' ? 'propositions' : ['relecture', 'publier'].includes(vue) ? 'brouillon' : vue;
   const k = comptesModele(projet);
   const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
@@ -88,6 +88,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
     // Bon de livraison (maquette UX-A) : les réserves qui restent à lire avant de signer.
     entree('bon', 'Bon de livraison', '#/bon', projet?.bon?.conforme && !projet.bon.perime && !projet.bon.enCours && projet.bon.lues < projet.bon.total ? projet.bon.total - projet.bon.lues : ''),
+    ...(web ? [entree('membres', 'Membres', '#/membres')] : []),
     '# Modèle',
     // Page « Application » : ses modules, son menu, sa connexion et ses capacités, d'où part un projet vide.
     entree('application', 'Application', '#/modele/application'),
@@ -116,6 +117,8 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
     entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
+    // Studio Web : chaque publication y est une version.
+    ...(web ? [entree('versions', 'Versions', '#/versions')] : []),
     // « Saisir une proposition » (opérations en JSON) a quitté le menu au chantier 13 (conception-edition-directe.md,
     // décision 3) : les fiches ont leurs surfaces de saisie. La page reste à son adresse (#/nouvelle), hors menu.
   ];
@@ -152,7 +155,7 @@ const SIGNALEMENTS = {
   'attente modifiée': { classe: 'est-hypothese', texte: 'Résultat attendu changé', aide: 'le scénario n\'attend plus la même chose : vérifiez que c\'est bien le besoin qui a changé' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ' };
 /** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
 const libelleOrigine = (source) => (source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
 /** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
@@ -164,7 +167,7 @@ const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.so
  */
 const titreEtape = (e) => (e?.saisies
   ? `Étape ${e.numero} · saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`
-  : e?.reprise ? `Étape ${e.numero} · ${e.source === 'archive' ? 'import d\'une archive' : 'reprise d\'une version'}`
+  : e?.reprise ? `Étape ${e.numero} · ${{ archive: 'import d\'une archive', modele: 'modèle de départ' }[e.source] ?? 'reprise d\'une version'}`
     : e?.horsOutillage ? `Étape ${e.numero} · modifications faites hors des étapes`
       : `Étape ${e.numero} · proposition ${e.proposition}`);
 /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */

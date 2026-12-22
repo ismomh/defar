@@ -15,8 +15,8 @@ const FOURNISSEUR = 'https://api.anthropic.com';
 /** Seules clés transmises : ni outil exécuté chez le fournisseur, ni option d'un autre prix. */
 const CLES_ADMISES = ['model', 'max_tokens', 'system', 'tools', 'messages', 'output_config', 'fallbacks'];
 
-/** `fournisseur` et `maintenant` : pour les tests. */
-export function creerRelais({ donnees, ia, fournisseur = ia?.fournisseur ?? FOURNISSEUR }, { maintenant = () => new Date() } = {}) {
+/** `reglages()` : ceux de l'administrateur, { coupe, plafondMois }. `fournisseur` et `maintenant` : pour les tests. */
+export function creerRelais({ donnees, ia, fournisseur = ia?.fournisseur ?? FOURNISSEUR, reglages = () => ({ coupe: false, plafondMois: null }) }, { maintenant = () => new Date() } = {}) {
   const fichier = join(donnees, 'studio', 'depenses.ndjson');
   const jetons = new Map(); // jeton → { projet, occuper }
   const lanceurs = new Map(); // projet → id de la personne qui a lancé la conversation en cours
@@ -37,9 +37,13 @@ export function creerRelais({ donnees, ia, fournisseur = ia?.fournisseur ?? FOUR
   const ajouter = (c, projet, cout) => { c.total += cout; c.projets.set(projet, (c.projets.get(projet) ?? 0) + cout); };
   const engager = (c, projet, montant) => { c.engage += montant; c.engageParProjet.set(projet, (c.engageParProjet.get(projet) ?? 0) + montant); };
 
+  /** Plafond du mois : celui du serveur est le maximum, l'administrateur peut seulement le baisser. */
+  const plafond = () => Math.min(ia.plafondMois, reglages().plafondMois ?? Infinity);
+
   function depassement(projet, montant) {
+    if (reglages().coupe) return 'l\'assistant n\'est pas autorisé dans ce studio';
     const c = duMois();
-    if (c.total + c.engage + montant > ia.plafondMois) return 'le plafond de dépense du mois est atteint pour ce studio : voyez son administrateur';
+    if (c.total + c.engage + montant > plafond()) return 'le plafond de dépense du mois est atteint pour ce studio : voyez son administrateur';
     if ((c.projets.get(projet) ?? 0) + (c.engageParProjet.get(projet) ?? 0) + montant > ia.plafondProjet) return 'le plafond de dépense du mois est atteint pour ce projet : voyez l\'administrateur du studio';
     return null;
   }
@@ -123,6 +127,7 @@ export function creerRelais({ donnees, ia, fournisseur = ia?.fournisseur ?? FOUR
     /** Dépense du mois, en USD. */
     depense: (projet = null) => { const c = duMois(); return projet ? c.projets.get(projet) ?? 0 : c.total; },
     parProjet: () => Object.fromEntries(duMois().projets),
+    plafond,
     epuise: (projet) => depassement(projet, 0),
     fermer: () => new Promise((ok) => { serveur.close(ok); serveur.closeAllConnections(); }),
   };

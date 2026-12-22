@@ -213,6 +213,11 @@ export class Api {
     return this.http.get('/notifications', { page: parametres.page, size: parametres.size, unread: parametres.unread ? 'true' : undefined }, signal);
   }
 
+  /** Une notification de l'utilisateur ; aussi celle du seul canal email, que la liste ne montre pas. */
+  notification(id: string, signal?: AbortSignal): Promise<Notification> {
+    return this.http.get(`/notifications/${segment(id)}`, undefined, signal);
+  }
+
   async nombreDeNotifications(signal?: AbortSignal): Promise<number> {
     return (await this.http.get<{ count: number }>('/notifications/count', undefined, signal)).count;
   }

@@ -288,7 +288,7 @@ export function verifierDocuments(v, m) {
 }
 
 /** Niveau d'un rôle sur un membre d'une entité (droits de roles.json) : none, read, write, ou null sans droit sur l'entité. */
-function niveauDuRole(role, nomEntite, membre) {
+export function niveauDuRole(role, nomEntite, membre) {
   const droits = role.entities?.[nomEntite];
   if (droits === undefined) return null;
   if (typeof droits === 'string') return droits;
@@ -315,7 +315,7 @@ function rolesTenusAvec(v, m, nomRole) {
  * le lit ; sans aucun droit sur son entité, seuls une relation et l'attribut d'affichage se lisent. Une entité d'un
  * autre module est jugée par les rôles de ce module tenus avec lui.
  */
-function suiteCachee(v, m, nomRole, x) {
+export function suiteCachee(v, m, nomRole, x) {
   return rolesTenusAvec(v, m, nomRole).some((liste) => {
     const niveaux = liste.filter(({ module }) => module === x.m.nom).map(({ role }) => niveauDuRole(role, x.nomEntite, x.nom)).filter((n) => n !== null);
     if (!niveaux.length) return !(x.relation || x.entite.display === x.nom);

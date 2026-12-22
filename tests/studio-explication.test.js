@@ -132,6 +132,8 @@ test('navigateur : de la matrice à l\'explication, le focus gardé, sans débor
       await liste.focus();
       await liste.selectOption({ index });
       await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"] select`)?.selectedOptions[0]?.textContent.includes(t), [cle, texte]);
+      // La page redessinée avec la réponse marque le choix d'une étoile : avant elle, les autres listes sont encore les anciennes.
+      await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"]`)?.getAttribute('options').split('|').some((o) => o.startsWith('*') && o.includes(t)), [cle, texte]);
       await page.waitForFunction((c) => document.activeElement?.closest('[data-explication-choix]')?.dataset.explicationChoix === c, cle);
     };
     await choisir('personne', 'Yann');

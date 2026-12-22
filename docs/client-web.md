@@ -27,7 +27,7 @@ d'authentification ; une fois quelqu'un connecté, `meta/session` et `meta/app` 
 le modèle qu'il voit. Les données lues sont gardées par utilisateur et invalidées après chaque écriture.
 
 Routes : `/e/{module}/{écran}`, `/e/{module}/{écran}/nouveau`, `/e/{module}/{écran}/{id}`, `/taches`,
-`/notifications`, `/parametres`. Sur un écran maître-détail, l'identifiant de l'adresse est la ligne choisie.
+`/notifications`, `/notifications/<id>` (lien d'un courriel : marque la notification lue, puis ouvre son enregistrement), `/parametres`. Sur un écran maître-détail, l'identifiant de l'adresse est la ligne choisie.
 
 ### Thème
 

@@ -598,7 +598,17 @@ Comportement des routes `/api/settings` ([`contrat-api.md`](contrat-api.md), « 
 - Rendu des valeurs (dans la langue de l'application) : vide → `""` ; liste → valeurs séparées par `, ` ; booléen → `oui`/`non` ; nombre → format local ; enregistrement → son `_display` ; code d'énumération (quand le chemin désigne un attribut `enum` de l'entité) → son libellé ; date → date courte ; instant → date et heure courtes **dans le fuseau de l'application** (en français : `11/01/2027 09:00`). Date et instant se reconnaissent à la **nature de la valeur** ([`expressions.md`](expressions.md), « Nature d'une chaîne »), quel que soit le type déclaré de l'attribut ou du champ : un texte `2027-01-05` est rendu `05/01/2027`, un champ `datetime` qui reçoit `2027-01-05` aussi ; une heure (`10:30`) reste telle quelle.
 - Champs : `id`, `to`, `template`, `label`, `channels`, `subject`, `body`, `entity`, `record`, `screen` (celui du modèle), `at`, `read`.
 - `/api/notifications` ne sert que les notifications du canal `inApp` de l'utilisateur, les plus récentes d'abord ; le journal d'essai `/api/essai/notifications` les sert toutes, tous canaux.
-- **Propre à la référence** : le canal `email` est consigné, jamais envoyé.
+- `GET /api/notifications/{id}` sert au destinataire, et à lui seul, une notification de n'importe quel canal (`404` pour tout autre).
+
+### Courriels
+
+Une notification qui porte le canal `email` donne **un** courriel, au même destinataire ([`conception-courriels.md`](conception-courriels.md) ; `src/courriels.js`, vecteurs `tests/vecteurs/courriels.json`).
+
+- **Adresse** : l'attribut `auth.user.email` de la fiche de la personne, lu au moment de composer, jamais une adresse du jeton. Il faut exactement une adresse en ASCII, sans nom ni liste ; sinon il n'y a pas de courriel.
+- **Objet** : celui de la notification, à défaut son libellé, à défaut « Une notification vous attend ». Tout caractère de contrôle ou saut de ligne devient une espace, et l'objet fait 200 caractères au plus.
+- **Texte** : du texte simple, sans HTML : le corps de la notification, l'adresse `<application>/notifications/<id>`, puis « Message automatique de <application>. Merci de ne pas y répondre. »
+- **`app.email.content: "notice"`** : ni l'objet ni le texte ne citent quoi que ce soit de la notification.
+- **À l'essai**, rien n'est envoyé : `GET /api/essai/courriels` rend le message exact, avec l'adresse fictive `https://application.example`. L'application refuse de démarrer si `DEFAR_COURRIEL_SERVEUR` est donné.
 
 Sources de notifications : actions `notify` des transitions, réactions `notify`, et moteur de workflow (`approval-requested`, `approval-reminder`).
 

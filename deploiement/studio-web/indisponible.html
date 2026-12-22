@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le studio est indisponible · Studio defar</title>
+<!-- Servie par Caddy quand le studio ne répond pas : elle ne peut donc rien lui demander, pas même sa feuille de style. -->
+<style>
+:root { color-scheme: light dark; --bg: #ffffff; --ink: #1d1d1f; --ink-secondary: #6e6e73; --hairline: #e5e5ea; --accent: #0071e3; --on-accent: #ffffff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --ink: #f5f5f7; --ink-secondary: #a1a1a6; --hairline: #38383a; --accent: #0a6fd8; --on-accent: #ffffff; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 400 13px/19px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
+header { height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 20px; border-bottom: 1px solid var(--hairline); font-weight: 600; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+main { flex: 1; width: 100%; max-width: 568px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+h1, p { margin: 0; }
+h1 { font-size: 26px; line-height: 31px; font-weight: 600; letter-spacing: -0.02em; }
+.det { color: var(--ink-secondary); }
+button { align-self: flex-start; min-height: 32px; margin-top: 14px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 500; cursor: pointer; }
+button:hover { opacity: 0.9; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { button { min-height: 44px; } }
+</style>
+</head>
+<body>
+<header><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</header>
+<main>
+<h1>Le studio est indisponible</h1>
+<p>Vos saisies enregistrées sont gardées. Vous les retrouverez au retour du service.</p>
+<p class="det">Cette page réessaie toutes les 10 secondes.</p>
+<button type="button">Réessayer maintenant</button>
+</main>
+<script>
+// Même adresse, ancre comprise : la page demandée s'ouvre dès que le studio répond.
+document.querySelector('button').addEventListener('click', () => location.reload());
+setTimeout(() => location.reload(), 10000);
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@
     "essayer": "node bin/essayer.js",
     "resoudre": "node bin/resoudre.js",
     "fabriquer": "node bin/fabriquer.js",
+    "livrer": "node cibles/spring-react/livrer.js",
     "implementer": "node bin/implementer.js",
     "mettre-a-jour": "node bin/mettre-a-jour.js",
     "assistant": "node bin/assistant-mcp.js",

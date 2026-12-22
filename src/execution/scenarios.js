@@ -113,30 +113,36 @@ function memesElements(a, b) {
 
 /**
  * Joue des scénarios.
- * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[], historique?: boolean }} options
+ * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[], historique?: boolean, courriels?: boolean }} options
  *   modele, essai : résultat de resoudreProjet ; transport : (méthode, chemin, { requete, corps, persona }) → { status, corps } ;
  *   scenarios : ceux à jouer (par défaut, tous ceux du jeu d'essai) ; historique : faux pour une cible qui ne
  *   sert pas encore l'historique (contrat des cibles, historique) : ses constats history ne sont pas rejoués,
- *   et le bilan les compte (historiqueNonRejoue) ; apres : (scenario, { noms, appel }) → valeur, appelée à la fin d'un
+ *   et le bilan les compte (historiqueNonRejoue) ; courriels : faux pour une cible qui n'envoie pas encore les
+ *   courriels (contrat des cibles, courriels) : ses constats emailed ne sont pas rejoués, et le bilan les compte
+ *   (courrielsNonRejoues) ; apres : (scenario, { noms, appel }) → valeur, appelée à la fin d'un
  *   scénario réussi, avant le suivant (instances nommées par ses étapes, transport) : sa valeur est rendue dans
  *   le résultat du scénario (apres). L'approbation d'un document y lit le rendu de l'enregistrement nommé
  *   (docs/conception-documents.md, décision 9).
  *   detail : chaque étape jouée rend aussi ses attentes une à une (attentes), son refus (refus) et ce que l'application
  *   a constaté (constats) : voir docs/scenarios.md, « Compte rendu détaillé ». Le verdict et les messages sont les mêmes ;
  *   seules des lectures s'ajoutent.
- * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
+ * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number, courrielsNonRejoues: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null, detail = false }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, courriels = true, apres = null, ressources = null, detail = false }) {
   let historiqueNonRejoue = 0;
+  let courrielsNonRejoues = 0;
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
   // Le journal des appels n'est lu que pour un modèle qui déclare des services : une cible sans appels
   // sortants n'a pas à servir /api/essai/appels.
   const avecAppels = Object.keys(modele.services ?? {}).length > 0;
 
+  // Le journal des courriels n'est lu que pour un scénario qui en constate : les autres jouent contre toute cible.
+  const constateDesCourriels = (scenario) => courriels && scenario.steps.some((e) => e.expect?.emailed !== undefined);
+
   async function jouer(scenario) {
     const noms = new Map();
-    const reperes = { evenements: 0, notifications: 0, echecs: 0, ...(avecAppels ? { appels: 0 } : {}) };
+    const reperes = { evenements: 0, notifications: 0, echecs: 0, ...(avecAppels ? { appels: 0 } : {}), ...(constateDesCourriels(scenario) ? { courriels: 0 } : {}) };
     const etapes = [];
 
     const appel = (methode, chemin, options) => transport(methode, chemin, options);
@@ -639,6 +645,8 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       let emis = (await nouveaux('evenements')).map((ev) => ev.event);
       if (etape.emit && !refuse) emis = emis.slice(1); // l'événement simulé lui-même n'est pas « émis par l'action »
       const notifies = (await nouveaux('notifications')).map((n) => ({ to: personaDe.get(n.to) ?? n.to, template: n.template }));
+      const parCourriel = reperes.courriels === undefined ? [] : (await nouveaux('courriels')).filter((c) => c.status === 'composed')
+        .map((c) => ({ to: personaDe.get(c.to) ?? c.to, template: c.template }));
       for (const echec of await nouveaux('echecs')) {
         if (echec.timer) erreurs.push(`le minuteur « ${echec.timer} » a échoué : ${echec.message}`);
         else if (echec.subscription) erreurs.push(`la réaction « ${echec.subscription} » à l'événement ${echec.event} a échoué : ${echec.message}`);
@@ -734,9 +742,11 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         if (!lot) juger({ cle: 'import' }, ['import : la réponse n\'est pas un lot de reprise']);
         else juger({ cle: 'import' }, await comparerLot(x.import, lot, persona));
       }
-      if (x.notified) {
-        const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
-        juger({ cle: 'notified', attendu: x.notified, obtenu: notifies }, memesElements(x.notified, notifies) ? [] : [`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`]);
+      const lister = (l, aucun) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || aucun;
+      if (x.notified) juger({ cle: 'notified', attendu: x.notified, obtenu: notifies }, memesElements(x.notified, notifies) ? [] : [`notifications attendues : ${lister(x.notified, 'aucune')} ; produites : ${lister(notifies, 'aucune')}`]);
+      if (x.emailed && !courriels) courrielsNonRejoues += 1;
+      else if (x.emailed) {
+        juger({ cle: 'emailed', attendu: x.emailed, obtenu: parCourriel }, memesElements(x.emailed, parCourriel) ? [] : [`courriels attendus : ${lister(x.emailed, 'aucun')} ; composés : ${lister(parCourriel, 'aucun')}`]);
       }
       if (x.emitted) juger({ cle: 'emitted', attendu: x.emitted, obtenu: emis }, memesElements(x.emitted, emis) ? [] : [`événements attendus : ${x.emitted.join(', ') || 'aucun'} ; émis : ${emis.join(', ') || 'aucun'}`]);
       if (x.called) {
@@ -782,7 +792,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
   const resultats = [];
   for (const scenario of scenarios) resultats.push(await jouer(scenario));
   const reussis = resultats.filter((r) => r.ok).length;
-  return { ok: reussis === resultats.length, total: resultats.length, reussis, resultats, historiqueNonRejoue };
+  return { ok: reussis === resultats.length, total: resultats.length, reussis, resultats, historiqueNonRejoue, courrielsNonRejoues };
 }
 
 const entete = (s) => ({ id: s.id, label: s.label, feature: s.feature, holdout: Boolean(s.holdout), covers: s.covers ?? [], steps: s.steps.length });
@@ -802,5 +812,6 @@ export function rapportTexte(bilan, { details = true } = {}) {
   lignes.push('');
   lignes.push(`${bilan.total} scénario(s) : ${bilan.reussis} réussi(s), ${bilan.total - bilan.reussis} en échec`);
   if (bilan.historiqueNonRejoue) lignes.push(`${bilan.historiqueNonRejoue} constat(s) history non rejoué(s) : l'application ne sert pas l'historique des actes du cycle de vie.`);
+  if (bilan.courrielsNonRejoues) lignes.push(`${bilan.courrielsNonRejoues} constat(s) emailed non rejoué(s) : l'application n'envoie pas de courriel.`);
   return lignes.join('\n');
 }

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "awa": {
+      "label": "Awa Diop, agent",
+      "login": "A001",
+      "roles": [
+        "agent"
+      ]
+    },
+    "moussa": {
+      "label": "Moussa Fall, responsable",
+      "login": "A002",
+      "roles": [
+        "agent",
+        "valideur"
+      ]
+    }
+  }
+}
