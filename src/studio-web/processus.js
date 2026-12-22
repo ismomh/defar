@@ -9,17 +9,20 @@ const OUVRIER = fileURLToPath(new URL('./ouvrier.js', import.meta.url));
 const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot'];
 export const environnementDUnProjet = (env = process.env) => Object.fromEntries(TRANSMISES.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
 
-export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
+export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, relais = null }) {
   const ouverts = new Map(); // projet → { pret (promesse), enfant, vu, enCours }
   let ferme = false;
 
+  const occuper = (o) => { o.enCours += 1; let rendu = false; return () => { if (!rendu) { rendu = true; o.enCours -= 1; o.vu = Date.now(); } }; };
+
   function lancer(projet) {
-    const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf })], { env: environnementDUnProjet(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
+    const assistant = relais?.ouvrir(projet, () => occuper(o)) ?? null;
+    const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf, assistant })], { env: environnementDUnProjet(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
     const o = { enfant, vu: Date.now(), enCours: 0, essai: null };
     let erreurs = '';
     enfant.stderr.on('data', (d) => { erreurs = (erreurs + d).slice(-2000); });
     o.fini = new Promise((ok) => {
-      const finir = () => { if (ouverts.get(projet) === o) ouverts.delete(projet); ok(); };
+      const finir = () => { if (ouverts.get(projet) === o) ouverts.delete(projet); if (assistant) relais.fermerAcces(assistant.cle); ok(); };
       enfant.once('exit', finir);
       enfant.once('error', finir);
     });
@@ -36,7 +39,7 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
   function demander(o, commande, donnees) {
     return new Promise((ok, ko) => {
       const id = `${Date.now()}-${Math.random()}`;
-      const liberer = this.occuper(o);
+      const liberer = occuper(o);
       const delai = setTimeout(() => this.tuer(o), limites.requete);
       const finir = (f, v) => { clearTimeout(delai); o.enfant.off('message', surMessage); liberer(); f(v); };
       const surMessage = (m) => { if (m.id === id) finir(...(m.refus ? [ko, new Refus(m.refus.status, m.refus.message, m.refus.code)] : [ok, m.rendu])); };
@@ -75,7 +78,7 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
       return o.pret;
     },
     /** Compte une requête en cours : un projet qui travaille n'est jamais arrêté pour inactivité. */
-    occuper(o) { o.enCours += 1; let rendu = false; return () => { if (!rendu) { rendu = true; o.enCours -= 1; o.vu = Date.now(); } }; },
+    occuper,
     demander,
     /** Tue le processus d'un projet qui ne répond plus ; le brouillon est sur le disque. */
     tuer(o) {

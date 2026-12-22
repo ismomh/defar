@@ -153,11 +153,11 @@ export function enregistrerEtape(dossierProjet, { proposition, demande = null, s
 
 /**
  * Repart d'une version antérieure du projet (Studio Web, docs/conception-studio-web.md, section 5) : ouvre un brouillon
- * et y met le contenu de `source` (dossier de cette version), en une étape de reprise, que l'on relit, retouche, publie
+ * et y met le contenu de `source` (dossier de cette version, ou d'une archive importée : `origine`), en une étape de reprise, que l'on relit, retouche, publie
  * ou abandonne comme une autre ; le projet ne change pas. Les parties à implémenter restent celles du projet : le code
  * se reprend par un développeur. Rend { fiche, etape }.
  */
-export async function repartirDUneVersion(dossierProjet, source, { nom, demande, catalogue, ecrivain } = {}) {
+export async function repartirDUneVersion(dossierProjet, source, { nom, demande, origine = 'version', catalogue, ecrivain } = {}) {
   return sousVerrou(dossierProjet, { ecrivain }, () => {
     if (brouillonOuvert(dossierProjet)) throw new ErreurEdition('un brouillon est déjà ouvert : publiez-le ou abandonnez-le d\'abord', { code: 'brouillon-ouvert' });
     const projet = ouvrirEspace(dossierProjet, { catalogue });
@@ -165,7 +165,7 @@ export async function repartirDUneVersion(dossierProjet, source, { nom, demande,
     for (const rel of [...apres.fichiers.keys()]) if (estImplementation(rel)) apres.fichiers.delete(rel);
     for (const [rel, doc] of projet.fichiers) if (estImplementation(rel)) apres.fichiers.set(rel, doc);
     const changements = comparer(projet, apres).map((c) => c.resume);
-    if (empreinteEspace(projet) === empreinteEspace(apres)) throw new ErreurEdition('le projet est déjà dans l\'état de cette version', { code: 'version-identique' });
+    if (empreinteEspace(projet) === empreinteEspace(apres)) throw new ErreurEdition('le projet a déjà ce contenu', { code: 'version-identique' });
     ouvrirBrouillon(dossierProjet, { nom, catalogue, ecrivain });
     return transaction(dossierProjet, (tx) => {
       const { copie, meta } = chemins(dossierProjet);
@@ -173,7 +173,7 @@ export async function repartirDUneVersion(dossierProjet, source, { nom, demande,
       ecrireEspace({ ...apres, dossier: copie }, { supprimer: fichiersRetires(projet, apres), ecrivain });
       tx.copierDossier(copie, dossierEtape(dossierProjet, 1));
       // Sans proposition, comme une modification hors des étapes : la revue du brouillon la signale donc aussi.
-      const etape = { numero: 1, precedente: 0, proposition: null, horsOutillage: true, reprise: true, demande, source: 'version', date: new Date().toISOString(), changements, empreinte: empreinteEspace(apres), statut: 'active', ...champActeur() };
+      const etape = { numero: 1, precedente: 0, proposition: null, horsOutillage: true, reprise: true, demande, source: origine, date: new Date().toISOString(), changements, empreinte: empreinteEspace(apres), statut: 'active', ...champActeur() };
       fiche.etapes = [etape];
       tx.ecrireJson(meta, fiche);
       return { fiche, etape };

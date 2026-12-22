@@ -158,7 +158,7 @@ const SIGNALEMENTS = {
   sensible: { classe: '', texte: 'Changement sensible', aide: 'change ce que des personnes voient, peuvent faire ou doivent respecter' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
-const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet' };
+const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée' };
 /** Origine d'une proposition dite à l'analyste (liste, revue, relecture) : jamais l'identifiant technique de la source. */
 const libelleOrigine = (source) => (source ? ORIGINES[source] ?? 'Autre origine' : 'origine inconnue');
 /** Origine d'une étape du brouillon : « Saisies directes de l'analyste » pour une étape de saisies (chantier 13). */
@@ -170,7 +170,7 @@ const origineEtape = (e) => (e?.saisies ? ORIGINE_SAISIES : libelleOrigine(e?.so
  */
 const titreEtape = (e) => (e?.saisies
   ? `Étape ${e.numero} · saisies directes (${pluriel(e.lignes ?? 0, 'saisie')})`
-  : e?.reprise ? `Étape ${e.numero} · reprise d'une version`
+  : e?.reprise ? `Étape ${e.numero} · ${e.source === 'archive' ? 'import d\'une archive' : 'reprise d\'une version'}`
     : e?.horsOutillage ? `Étape ${e.numero} · modifications faites hors des étapes`
       : `Étape ${e.numero} · proposition ${e.proposition}`);
 /** Sorte d'une ligne, d'après le bloc du modèle qu'elle touche. */

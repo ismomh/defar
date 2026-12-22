@@ -9,6 +9,7 @@
     { "kind": "code", "module": "reservations", "enum": "StatutReservation", "from": "SOUMISE", "to": "DEPOSEE" },
     { "kind": "transition", "module": "reservations", "entity": "Reservation", "from": "valider", "to": "approuver" },
     { "kind": "circuit", "module": "materiel", "entity": "DemandeSortie", "from": "visas", "to": "accords" },
-    { "kind": "step", "module": "materiel", "entity": "DemandeSortie", "circuit": "accords", "from": "chef", "to": "responsable" }
+    { "kind": "step", "module": "materiel", "entity": "DemandeSortie", "circuit": "accords", "from": "chef", "to": "responsable" },
+    { "kind": "feature", "module": "reservations", "from": "reserver-salle", "to": "demander-salle" }
   ]
 }
