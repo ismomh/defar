@@ -1,0 +1,56 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "registre-a-tenir",
+  "label": "Registre à tenir",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react",
+    "generatorVersion": "1.x"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "Africa/Dakar",
+    "currency": "XOF"
+  },
+  "modules": {
+    "local": [
+      "registre"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.6"
+      }
+    ]
+  },
+  "roles": {
+    "gestionnaire": {
+      "label": "Gestionnaire",
+      "includes": [
+        "registre:gestionnaire"
+      ]
+    },
+    "agent": {
+      "label": "Agent",
+      "includes": [
+        "registre:lecteur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Registre",
+      "items": [
+        "registre:registre"
+      ]
+    }
+  ],
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  }
+}

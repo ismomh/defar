@@ -8,6 +8,7 @@ export const racine = document.getElementById('studio');
 
 export const etat = {
   projet: null,
+  projetWeb: null, // Studio Web seulement (seance.js) : { droit, depart, version } du projet ; null en local
   propositions: [],
   proposition: null, // proposition affichée (complète)
   // Version relue (conception-edition-directe.md, section 12) : celle de la revue réellement dessinée, { id, version }.

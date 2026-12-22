@@ -1,0 +1,107 @@
+// Pages de la passerelle, une fois connecté : « Mes projets » et « Nouveau projet », d'après la maquette UX-E
+// (docs/design/maquettes/UX-E/). Elles marchent sans script ; client/entree.js y ajoute la recherche, les filtres et les
+// heures à l'horloge de la personne.
+import { LIBELLES_DROITS } from './droits.js';
+import { MODELES } from './modeles.js';
+import { document, echapper, GRILLE, icone } from './pages.js';
+
+/** Au-delà, la liste se resserre et se filtre. */
+const GRANDE_LISTE = 10;
+const CHEVRON = icone('M9 5l7 7-7 7');
+const FAITS_DU_DROIT = { lecteur: 'lire et essayer', concepteur: 'lire, essayer et modifier', responsable: 'modifier, publier, gérer les membres' };
+
+const pluriel = (n, mot, mots = `${mot}s`) => `${n} ${n > 1 ? mots : mot}`;
+const jour = (iso) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+/** Heure d'aujourd'hui : écrite au fuseau du serveur, puis remise à celui de la personne par le script. */
+const heure = (iso) => { const d = new Date(iso); return `<time datetime="${echapper(iso)}">${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}</time>`; };
+const initiales = (nom) => nom.split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+const cle = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const sous = (contenu) => (contenu ? `<span class="cap">${contenu}</span>` : '');
+const dit = ([texte, classe]) => `<span${classe ? ` class="${classe}"` : ''}>${echapper(texte)}</span>`;
+
+function pageConnectee({ titre, personne, motDePasse, corps, accueil = false }) {
+  const marque = `${icone(GRILLE, 18)}Studio`;
+  return document(titre, `<header class="tete">${accueil ? `<span class="marque">${marque}</span>` : `<a class="marque" href="/" title="Mes projets">${marque}</a>`}
+<details class="compte"><summary aria-label="Compte de ${echapper(personne.nom)}"><span class="avatar" aria-hidden="true">${echapper(initiales(personne.nom))}</span></summary>
+<div class="menu"><p>${echapper(personne.nom)}</p>${motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<form method="post" action="/deconnexion"><button type="submit">Se déconnecter</button></form></div></details></header>
+${corps}`, 'studio');
+}
+
+/** Ce que l'accueil dit d'un projet, en mots ; `resume` manque tant que le serveur ne l'a pas calculé. */
+function decrire(p, personne) {
+  const { resume: r, main } = p;
+  const de = (qui) => (qui.id === personne.id ? 'par vous' : `par ${qui.nom}`);
+  const auteurs = (liste) => liste.map(de).join(', ');
+  const b = r?.brouillon;
+  const v = r?.version;
+  const aMoi = main?.id === personne.id;
+  const inconnu = ['Calcul en cours', 'det'];
+  return {
+    droit: LIBELLES_DROITS[p.droit],
+    brouillon: !r ? inconnu : !b ? ['Aucun', 'det'] : b.reprise ? ['Repris d\'une version'] : v ? [pluriel(b.etapes, 'étape')] : ['Premier brouillon'],
+    brouillonSous: !b ? '' : aMoi ? 'vous modifiez' : main ? `${echapper(main.nom.split(' ')[0])} modifie depuis ${heure(main.depuis)}` : 'personne ne modifie',
+    brouillonPar: b ? auteurs(b.par) : '',
+    brouillonCourt: !r ? 'Brouillon : calcul en cours' : !b ? 'Pas de brouillon' : `${v ? `Brouillon, ${pluriel(b.etapes, 'étape')}` : 'Premier brouillon'}${b.par.length ? `, ${auteurs(b.par)}` : ''}`,
+    version: !r ? inconnu : v ? [`${jour(v.date)}, ${de(v.par)}`] : ['Jamais publié', 'det'],
+    versionSous: v ? echapper(v.phrase) : '',
+    versionCourte: !r ? 'version : calcul en cours' : v ? `version du ${jour(v.date)}` : 'jamais publié',
+    etat: !r ? inconnu : r.erreurs ? [`${pluriel(r.erreurs, 'erreur')} du modèle`, 'err'] : ['Rien', 'det'],
+    // Première ligne de la carte « Reprendre où vous en étiez ».
+    enCours: `${!r ? 'Calcul en cours' : b ? (v ? `Brouillon, ${pluriel(b.etapes, 'étape')}` : 'Premier brouillon') : v ? `Version du ${jour(v.date)}` : 'Jamais publié'}. ${aMoi ? 'Vous avez la main.' : main ? `${echapper(main.nom)} modifie depuis ${heure(main.depuis)} : vous pouvez lire et essayer.` : 'Personne ne modifie.'}`,
+    editeur: p.droit !== 'lecteur' && (aMoi || !main),
+  };
+}
+
+function carteReprise(p, personne, { unique, position }) {
+  const d = decrire(p, personne);
+  const verbe = d.editeur ? 'Reprendre' : 'Ouvrir';
+  const faits = [['Mon droit', [d.droit], FAITS_DU_DROIT[p.droit]], ['Brouillon', d.brouillon, echapper(d.brouillonPar)], ['Dernière version', d.version, d.versionSous], ['À corriger', d.etat, '']];
+  return `<section aria-labelledby="titre-reprise" class="groupe"><h2 class="lab" id="titre-reprise">${unique ? 'Votre projet' : 'Reprendre où vous en étiez'}</h2>
+<div class="boite reprise"><div class="reprise-texte"><h3>${echapper(p.libelle)}</h3><p>${echapper(position?.ou || 'Vue d\'ensemble')}</p><p class="det">${d.enCours}</p></div>
+<a class="b est-accent" href="/p/${p.id}/${echapper(position?.ancre ?? '')}" aria-label="${echapper(`${verbe} ${p.libelle}`)}">${verbe}</a>
+${unique ? `<dl>${faits.map(([nom, val, s]) => `<div><dt>${nom}</dt><dd>${dit(val)}${sous(s)}</dd></div>`).join('')}</dl>` : ''}</div></section>`;
+}
+
+function liste(projets, personne) {
+  const grande = projets.length > GRANDE_LISTE;
+  const lignes = projets.map((p) => ({ p, d: decrire(p, personne) }));
+  const marques = ({ p }) => `data-projet="${echapper(cle(p.libelle))}"${p.resume?.brouillon ? ' data-brouillon' : ''}${p.resume?.erreurs ? ' data-corriger' : ''}`;
+  const court = (val) => (grande && ['Aucun', 'Rien'].includes(val[0]) ? ['—', 'det'] : val);
+  const detail = (s) => (grande ? '' : sous(s));
+  return `<section aria-labelledby="titre-liste" class="groupe" data-liste>
+<div class="outils"><h2 class="lab" id="titre-liste" role="status">${projets.length} projets</h2>
+${grande ? `<div class="seg" role="group" aria-label="Montrer" hidden>${[['tous', 'Tous'], ['brouillon', 'Avec un brouillon'], ['corriger', 'À corriger']].map(([id, nom], i) => `<button type="button" data-filtre="${id}" aria-pressed="${i === 0}">${nom}</button>`).join('')}</div>` : ''}
+<div class="cherche" hidden><label class="vh" for="recherche-projet">Rechercher un projet</label>${icone('M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13M15.5 15.5L20 20')}<input id="recherche-projet" type="search" placeholder="Rechercher un projet" autocomplete="off"></div></div>
+<div class="boite rien" data-rien hidden><p>Aucun projet ne correspond.</p><button type="button" class="b" data-tout>Tout montrer</button></div>
+<table class="tab${grande ? ' est-serree' : ''}"><thead><tr><th scope="col">Projet</th><th scope="col">Mon droit</th><th scope="col">Brouillon</th><th scope="col">Dernière version</th><th scope="col">À corriger</th></tr></thead>
+<tbody>${lignes.map((l) => `<tr ${marques(l)}><th scope="row"><a href="/p/${l.p.id}/">${echapper(l.p.libelle)}</a></th><td>${l.d.droit}</td><td>${dit(court(l.d.brouillon))}${detail(l.d.brouillonSous)}</td><td>${dit(l.d.version)}${detail(l.d.versionSous)}</td><td>${dit(court(l.d.etat))}</td></tr>`).join('\n')}</tbody></table>
+<ul class="boite cartes">${lignes.map((l) => `<li ${marques(l)}><a href="/p/${l.p.id}/"><span class="carte-texte"><strong>${echapper(l.p.libelle)}</strong><span class="cap">${l.d.droit} · ${echapper(l.d.versionCourte)}</span><span class="cap">${echapper(l.d.brouillonCourt)}</span>${l.p.resume?.erreurs ? dit(l.d.etat) : ''}</span>${CHEVRON}</a></li>`).join('\n')}</ul>
+</section>`;
+}
+
+/** « Mes projets ». `position` : dernier projet et dernière page de la personne, montrés si elle en est encore membre. */
+export function pageAccueil({ personne, motDePasse, projets, position }) {
+  const unique = projets.length === 1;
+  const dernier = unique ? projets[0] : projets.find((p) => p.id === position?.projet);
+  const sienne = position?.projet === dernier?.id ? position : null;
+  return pageConnectee({ titre: 'Mes projets', personne, motDePasse, accueil: true, corps: `<main class="large">
+<div class="titre-page"><h1>Mes projets</h1>${projets.length ? '<a class="b" href="/nouveau">Nouveau projet</a>' : ''}</div>
+${projets.length ? '' : '<section class="boite vide"><h2>Aucun projet pour l\'instant</h2><p class="det">Créez un projet, ou demandez au responsable d\'un projet existant de vous y ajouter : il apparaîtra ici.</p><a class="b est-accent" href="/nouveau">Créer un projet</a></section>'}
+${dernier ? carteReprise(dernier, personne, { unique, position: sienne }) : ''}
+${projets.length > 1 ? liste(projets, personne) : ''}
+</main>` });
+}
+
+const choix = (nom, valeur, coche, { libelle, texte }) => `<label class="choix"><input type="radio" name="${nom}" value="${valeur}"${coche ? ' checked' : ''}><span><span class="fort">${echapper(libelle)}</span><span class="det">${echapper(texte)}</span></span></label>`;
+
+/** « Nouveau projet » : le nom et le point de départ ; `erreur` porte sur le nom. */
+export function pageNouveau({ personne, motDePasse, nom = '', depart = 'vide', modele, erreur = null }) {
+  return pageConnectee({ titre: 'Nouveau projet', personne, motDePasse, corps: `<main class="etroite">
+<div><a href="/">Mes projets</a><h1>Nouveau projet</h1><p class="det">Vous en serez le responsable. Le nom se change plus tard.</p></div>
+<form method="post" action="/nouveau" novalidate>
+<div class="champ"><label for="nom">Nom du projet</label><input id="nom" name="nom" maxlength="80" autocomplete="off" value="${echapper(nom)}" required${erreur ? ' autofocus aria-invalid="true"' : ''} aria-describedby="aide-nom"><p id="aide-nom" class="${erreur ? 'faute' : 'cap'}">${echapper(erreur ?? 'Le nom que verront ses membres, par exemple « Demandes de matériel ».')}</p></div>
+<fieldset><legend>Point de départ</legend><div class="boite">${choix('depart', 'vide', depart !== 'modele', { libelle: 'Vide', texte: 'Vous décrivez tout vous-même.' })}${choix('depart', 'modele', depart === 'modele', { libelle: 'À partir d\'un modèle de départ', texte: 'Son contenu est copié dans votre projet. Aucun lien ensuite : si le modèle change, votre projet ne bouge pas.' })}</div></fieldset>
+<fieldset class="modeles"><legend>Modèle de départ</legend><div class="boite">${Object.entries(MODELES).map(([id, m]) => choix('modele', id, id === modele, m)).join('')}</div></fieldset>
+<div class="gestes"><button type="submit" class="b est-accent">Créer le projet</button><a class="b est-nu" href="/">Annuler</a></div>
+</form></main>` });
+}

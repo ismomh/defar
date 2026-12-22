@@ -132,6 +132,8 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
     },
     projetsDe: (personne) => Object.entries(lire().projets).filter(([, p]) => p.membres[personne]).map(([id, p]) => ({ id, libelle: p.libelle, droit: p.membres[personne].droit }))
       .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr')),
+    /** Nom du projet et son point de départ (« vide », un modèle de départ, ou null). */
+    projet(id) { const p = projetOuRefus(lire(), id); return { id, libelle: p.libelle, depart: p.depart ?? null }; },
     membres(projet) {
       const r = lire();
       return Object.entries(projetOuRefus(r, projet).membres).map(([id, m]) => ({ ...vue(id, r.personnes[id]), droit: m.droit, assistant: m.assistant === true })).map(({ administrateur, ...m }) => m);
@@ -140,7 +142,7 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
      * Crée un projet. `remplir(dossier)` y met son contenu ; à défaut, une application vide de ce libellé. Le dossier
      * est préparé à côté puis mis en place d'un geste : un projet n'existe qu'entier.
      */
-    async creerProjet({ libelle }, par, remplir = null) {
+    async creerProjet({ libelle, depart = null }, par, remplir = null) {
       const label = texte(libelle, 'nom du projet', 80);
       const base = nomTechnique(label);
       if (!base) throw new Refus(400, 'nom du projet : au moins une lettre est attendue');
@@ -150,14 +152,15 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
       try {
         if (remplir) await remplir(attente);
         else {
-          const { espace } = appliquerOperations(ouvrirEspace(attente, { catalogue }), [{ op: 'creerApplication', nom: base, label }]);
+          // Un projet vide a son premier module et un premier rôle : sans eux, il s'ouvrirait sur des erreurs à corriger.
+          const { espace } = appliquerOperations(ouvrirEspace(attente, { catalogue }), [{ op: 'creerApplication', nom: base, label }, ...(depart === 'vide' ? [{ op: 'ajouterModule', module: base, label }, { op: 'ajouterRole', module: base, role: 'utilisateur', label: 'Utilisateur' }] : [])]);
           ecrireEspace(espace, { ecrivain: 'studio web' });
         }
         const id = changer((r) => {
           let libre = base;
           for (let i = 2; Object.hasOwn(r.projets, libre) || existsSync(join(projets, libre)); i += 1) libre = `${base}-${i}`;
           renameSync(attente, join(projets, libre));
-          r.projets[libre] = { libelle: label, cree: new Date().toISOString(), membres: { [par.id]: { droit: 'responsable' } } };
+          r.projets[libre] = { libelle: label, cree: new Date().toISOString(), ...(depart ? { depart } : {}), membres: { [par.id]: { droit: 'responsable' } } };
           return libre;
         });
         journaliser('projet-cree', { par, projet: id });

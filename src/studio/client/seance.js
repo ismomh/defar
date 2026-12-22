@@ -4,7 +4,8 @@
 // Maquette : docs/design/maquettes/UX-E/ (écran « Session expirée pendant un travail »).
 import { JETON, seance } from './api.js';
 import { echapper, pluriel } from './commun.js';
-import { etat, racine } from './etat.js';
+import { dessiner } from './dessin.js';
+import { etat, racine, route } from './etat.js';
 
 const ADRESSE_PROJET = /^\/p\/[a-z0-9-]+\/$/;
 let moi = null; // personne qui a ouvert la page : elle seule peut s'y reconnecter
@@ -19,15 +20,24 @@ const lireMoi = async () => { const r = await fetch('/studio/moi', { headers: en
 function retenirOuLOnEst() {
   if (!etat.projet || !moi) return;
   const fiche = racine.querySelector('[data-modele-detail] [data-titre-fiche]')?.textContent.trim();
-  const ou = [etat.projet.app?.label, document.title.split(' · ')[0], fiche].filter(Boolean).join(' › ');
+  const page = [document.title.split(' · ')[0], fiche].filter(Boolean).join(' › ');
+  const ou = [etat.projet.app?.label, page].filter(Boolean).join(' › ');
   try { sessionStorage.setItem('defar-ou', JSON.stringify({ projet: location.pathname, ou, identifiant: moi.identifiant })); } catch { /* stockage refusé */ }
+  // Et au serveur, pour « Reprendre où vous en étiez » : `keepalive`, la page est en train de partir.
+  fetch(`/studio/projets/${location.pathname.split('/')[2]}/position`, { method: 'POST', keepalive: true, headers: { ...entetes, 'content-type': 'application/json' }, body: JSON.stringify({ ancre: location.hash, ou: page }) }).catch(() => {});
 }
 
 export function demarrerSeance() {
   if (!ADRESSE_PROJET.test(location.pathname)) return;
   lireMoi().then((m) => { moi = m; }).catch(() => {});
+  fetch(`/studio${location.pathname.replace('/p/', '/projets/').slice(0, -1)}`, { headers: entetes }).then((r) => (r.ok ? r.json() : null)).then((p) => {
+    etat.projetWeb = p;
+    if (p && !p.version && etat.projet && route().vue === 'accueil') dessiner();
+  }).catch(() => {});
   seance.reprendre = reprendre;
   window.addEventListener('pagehide', retenirOuLOnEst);
+  // Sur un téléphone, une page mise de côté peut être fermée sans « pagehide ».
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') retenirOuLOnEst(); });
   // Reconnectée dans un autre onglet (ou par l'organisation) : la page le voit en revenant au premier plan.
   window.addEventListener('focus', async () => {
     if (!attente || !moi) return;

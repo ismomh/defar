@@ -61,11 +61,10 @@ try {
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: projet } = await reussi('POST', '/studio/projets', { libelle: 'Prêt de matériel' });
   const P = `/p/${projet.id}`;
-  await reussi('POST', `${P}/api/brouillon/ouvrir`, { nom: 'Premier module' });
   const { corps: p } = await reussi('POST', `${P}/api/propositions`, { demande: 'Module', resume: 'Ajoute le module', operations: [{ op: 'ajouterModule', module: 'prets', label: 'Prêts', pourquoi: 'demandé' }, { op: 'ajouterRole', module: 'prets', role: 'gestionnaire', label: 'Gestionnaire', pourquoi: 'demandé' }] });
   await reussi('POST', `${P}/api/propositions/${p.id}/accepter`, { indices: [0, 1], brouillon: true, version: p.version });
   const { corps: publie } = await reussi('POST', `${P}/api/brouillon/publier`, { phrase: 'Ajoute le module des prêts' });
-  assert.equal(publie.version.numero, 2);
+  assert.equal(publie.version.numero, 1);
 
   dire('écran du projet et flux de mise à jour, à travers le mandataire');
   await page.goto(`${STUDIO}${P}/`);
@@ -93,10 +92,10 @@ try {
   await page.getByLabel('Identifiant').fill(ADMIN);
   await page.getByLabel('Mot de passe').fill(PHRASE);
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await page.getByRole('link', { name: 'Prêt de matériel' }).waitFor();
+  await page.getByRole('link', { name: 'Reprendre Prêt de matériel' }).waitFor();
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: { versions } } = await reussi('GET', `/studio/projets/${projet.id}/versions`);
-  assert.deepEqual(versions.map((v) => v.phrase), ['Ajoute le module des prêts', 'Version de départ']);
+  assert.deepEqual(versions.map((v) => v.phrase), ['Ajoute le module des prêts']);
   assert.deepEqual(erreurs, []);
   console.log('✔ installation éprouvée');
 } catch (e) {

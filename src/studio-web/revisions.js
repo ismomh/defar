@@ -43,14 +43,16 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
     return true;
   }
 
-  /** Dépôt du projet, créé au besoin avec une première version de l'état présent. */
-  async function preparer(projet, par = STUDIO) {
+  const publie = async (projet) => { try { await git(projet, ['rev-parse', '--verify', '--quiet', 'HEAD']); return true; } catch { return false; } };
+
+  /** Dépôt du projet, créé au besoin avec une première version de l'état présent ; `neuf` : sans version, rien n'est encore publié. */
+  async function preparer(projet, par = STUDIO, { neuf = false } = {}) {
     if (existeDepot(projet)) return;
     await git(projet, ['init', '--quiet', '--initial-branch=main', '--template=']);
     mkdirSync(join(dossierDuProjet(projet), '.git', 'info'), { recursive: true });
     // Brouillons, propositions et dépôts : l'atelier, jamais une version.
     writeFileSync(join(dossierDuProjet(projet), '.git', 'info', 'exclude'), '.*\nnode_modules/\n');
-    await reviser(projet, { par, phrase: 'Version de départ', date: new Date().toISOString() });
+    if (!neuf) await reviser(projet, { par, phrase: 'Version de départ', date: new Date().toISOString() });
   }
 
   /** Termine une publication interrompue : révision si le projet a bien été écrit, sinon rien ; l'intention est retirée. */
@@ -100,14 +102,14 @@ export function creerRevisions({ donnees, dossierDuProjet }) {
     async publier(projet, { par, phrase }, ecrire) {
       await terminer(projet);
       await preparer(projet, STUDIO);
-      await sousVerrou(dossierDuProjet(projet), { ecrivain: 'studio web' }, () => reviser(projet, { par: STUDIO, phrase: 'Modifications faites hors du studio', date: new Date().toISOString() }));
+      if (await publie(projet)) await sousVerrou(dossierDuProjet(projet), { ecrivain: 'studio web' }, () => reviser(projet, { par: STUDIO, phrase: 'Modifications faites hors du studio', date: new Date().toISOString() }));
       transaction(join(donnees, 'studio'), (tx) => tx.ecrireJson(intentionDe(projet), { par: { id: par.id, nom: par.nom }, phrase, date: new Date().toISOString() }), { ecrivain: 'studio web' });
       await ecrire();
       return terminer(projet);
     },
     /** Versions, la plus récente d'abord ; `numero` les compte depuis la première. */
     async lister(projet, { limite = 200 } = {}) {
-      if (!existeDepot(projet)) return [];
+      if (!existeDepot(projet) || !await publie(projet)) return [];
       const total = Number(await git(projet, ['rev-list', '--count', 'HEAD']));
       const lues = analyser(await git(projet, ['log', '-z', `--max-count=${limite}`, '--format=%H%x1f%an%x1f%ae%x1f%aI%x1f%s']));
       return lues.map((v, i) => ({ numero: total - i, ...v }));

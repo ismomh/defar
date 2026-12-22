@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "element-list",
+  "title": "Registre",
+  "template": "list",
+  "entity": "Element",
+  "content": [
+    {
+      "heading": {
+        "title": "Registre",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Ajouter un élément",
+              "operation": "create",
+              "screen": "element-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "reference",
+          "nom",
+          "actif"
+        ],
+        "sort": [
+          "reference"
+        ],
+        "search": [
+          "reference",
+          "nom"
+        ],
+        "filters": [
+          "actif"
+        ],
+        "screen": "element-detail",
+        "paged": true,
+        "empty": "Le registre est vide"
+      }
+    }
+  ]
+}

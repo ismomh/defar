@@ -1,21 +1,24 @@
-// Pages de la passerelle : connexion, mots de passe, messages et liste des projets, d'après la maquette UX-E
+// Pages de la passerelle : connexion, mots de passe et messages (l'accueil et la création d'un
+// projet sont dans pages-projets.js), d'après la maquette UX-E
 // (docs/design/maquettes/UX-E/). Du HTML qui marche sans script ; client/entree.js n'y ajoute que ce que le serveur ne
 // sait pas : l'heure du prochain essai sur l'horloge de la personne, et la page du studio où elle était.
-const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const echapper = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const POLITIQUE_PAGES = "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-const MARQUE = '<p class="marque"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</p>';
-const OUBLI = 'Mot de passe oublié, ou pas encore de compte ? Demandez un lien à l\'administrateur du studio.';
-
-const page = (titre, corps, { carte = true, texte = null, detail = null } = {}) => `<!doctype html>
+export const icone = (trace, taille = 16) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true"><path d="${trace}"></path></svg>`;
+export const GRILLE = 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z';
+export const document = (titre, corps, classe = '') => `<!doctype html>
 <html lang="fr">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${echapper(titre)} · Studio defar</title><link rel="stylesheet" href="/pages.css"><script src="/entree.js" defer></script></head>
-<body${carte ? ' class="entree"' : ''}><main${carte ? ' class="carte"' : ''}>${MARQUE}
+<body${classe ? ` class="${classe}"` : ''}>${corps}</body></html>
+`;
+const OUBLI = 'Mot de passe oublié, ou pas encore de compte ? Demandez un lien à l\'administrateur du studio.';
+
+const page = (titre, corps, { texte = null, detail = null } = {}) => document(titre, `<main class="carte"><p class="marque">${icone(GRILLE, 20)}Studio</p>
 <div class="titre"><h1>${echapper(titre)}</h1>${texte ? `<p>${echapper(texte)}</p>` : ''}${detail ? `<p class="aide" data-detail>${echapper(detail)}</p>` : ''}</div>
 ${corps}
-</main></body></html>
-`;
+</main>`, 'entree');
 const lienBouton = (lien) => (lien ? `<a class="bouton" href="${echapper(lien.adresse)}">${echapper(lien.libelle)}</a>` : '');
 const aideDe = (texte) => `<p class="aide">${echapper(texte)}</p>`;
 
@@ -80,7 +83,3 @@ ${lienBouton({ adresse: retour, libelle: 'Annuler' })}
 ${aideDe('Mot de passe actuel oublié ? Demandez un lien à l\'administrateur du studio.')}`, { texte: 'Vos sessions ouvertes ailleurs se fermeront. Celle-ci continue.' });
 
 export const pageChange = (retour) => pageMessage('Votre mot de passe est changé', 'Il vaut dès la prochaine connexion. Vos autres sessions sont fermées.', { adresse: retour, libelle: 'Revenir au studio' });
-
-/** Liste des projets, en attendant l'accueil de la maquette. */
-export const pageProjets = (personne, projets, libelles, { motDePasse = false } = {}) => page('Mes projets', `${projets.length ? `<ul>${projets.map((p) => `<li><a href="/p/${echapper(p.id)}/">${echapper(p.libelle)}</a> (${echapper(libelles[p.droit])})</li>`).join('')}</ul>` : '<p>Vous n\'êtes membre d\'aucun projet. Un responsable peut vous ajouter au sien.</p>'}
-${motDePasse ? '<p><a href="/mot-de-passe">Changer mon mot de passe</a></p>' : ''}`, { carte: false, texte: `Bonjour ${personne.nom}.` });

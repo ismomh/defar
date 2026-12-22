@@ -83,7 +83,8 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | Route | Qui |
 |---|---|
 | `GET /studio/moi`, `POST /studio/deconnexion` | toute personne admise |
-| `GET`, `POST /studio/projets` (`{ libelle }`) | toute personne admise ; 20 projets au plus par responsable |
+| `GET`, `POST /studio/projets` (`{ libelle, depart, modele }` ; `depart` : `vide` ou `modele`) | toute personne admise ; 20 projets au plus par responsable |
+| `GET /studio/projets/<p>` ; `POST …/position` (`{ ancre, ou }`), la page où l'on était | membre |
 | `GET`, `POST /studio/projets/<p>/membres` (`{ identifiant, droit, assistant }`), `DELETE …/membres/<personne>` | lire : membre ; changer : responsable ; se retirer : chacun |
 | `GET`, `POST /studio/projets/<p>/main` (`{ action }` : `prendre`, `rendre`, `reprendre`) | lire : membre ; prendre : concepteur ; reprendre : responsable |
 | `GET /studio/projets/<p>/versions`, `GET …/versions/<id>/changements[?depuis=<id>]` | membre |
@@ -98,7 +99,11 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
 | `/p/<projet>/api/…` | le studio du projet, selon la table des droits |
 
-La page `/` est une simple liste des projets, en attendant la maquette UX-E.
+## Accueil et création d'un projet
+
+`/` montre à chacun ses seuls projets : son droit, le brouillon, la dernière version, les erreurs à corriger, et la page où il était. Ces résumés sont gardés dans `studio/resumes/`, refaits après chaque écriture et à chaque ouverture ; ceux en retard sont refaits à la visite, qui attend une seconde et demie au plus. La dernière page de chacun est dans `studio/positions/`, lue par lui seul.
+
+`/nouveau` crée un projet vide ou à partir d'un modèle de départ (`src/studio-web/modeles/`, projets complets et fictifs, copiés sans lien ensuite). Un projet vide reçoit un module à son nom et un rôle « Utilisateur », à renommer librement : un modèle sans module ni rôle serait en erreur. Un projet neuf n'est pas publié : il s'ouvre sur « Premier brouillon », avec la main à son auteur, et sa première publication fait la version 1.
 
 ## Versions et Git
 
@@ -127,7 +132,7 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète les pages de connexion, qui marchent sans lui.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

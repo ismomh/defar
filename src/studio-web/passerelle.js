@@ -18,9 +18,13 @@ import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerMains } from './main.js';
-import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, pageProjets, POLITIQUE_PAGES } from './pages.js';
+import { pageAccueil, pageNouveau } from './pages-projets.js';
+import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
+import { copierModele, MODELES } from './modeles.js';
+import { ancreSure, creerPositions } from './positions.js';
 import { creerProcessus, environnementDUnProjet } from './processus.js';
 import { creerRelais } from './relais-ia.js';
+import { creerResumes } from './resumes.js';
 import { creerRevisions } from './revisions.js';
 import { ouvrirRegistre, Refus } from './registre.js';
 import { creerMagasin, ecrireCookie, lireCookies, nomDuCookie } from './sessions.js';
@@ -93,6 +97,8 @@ export function creerPasserelle(config) {
   const relais = config.ia ? creerRelais(config) : null;
   const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, relais });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
+  const resumes = creerResumes({ donnees: config.donnees, calculer: resumer });
+  const positions = creerPositions(config);
   const flux = new Set(); // flux ouverts : { valide, couper }
   const files = new Map(); // projet → fin de la dernière écriture
 
@@ -109,6 +115,46 @@ export function creerPasserelle(config) {
     const fin = suite.catch(() => {}).then(() => { if (files.get(projet) === fin) files.delete(projet); });
     files.set(projet, fin);
     return suite;
+  }
+
+  // ---- Accueil : résumé des projets, création
+
+  /** Ce que l'accueil dit d'un projet, demandé à son processus. */
+  async function resumer(projet) {
+    const cible = await processus.ouvrir(projet);
+    const [{ corps: p }, { corps: b }, [v]] = await Promise.all([appeler(cible, 'GET', '/api/projet'), appeler(cible, 'GET', '/api/brouillon'), revisions.lister(projet, { limite: 1 })]);
+    const actives = b.etapes.filter((e) => e.statut !== 'annulée');
+    const auteurs = (actives.length ? actives : [b.ouvert]).map((e) => e?.acteur).filter(Boolean);
+    const par = [...new Map(auteurs.map((a) => [a.id, a])).values()];
+    const reprise = actives.find((e) => e.reprise && e.source === 'version');
+    return { brouillon: b.ouvert ? { nom: b.ouvert.nom, etapes: actives.length, par, ...(reprise ? { reprise: true } : {}) } : null, version: v ? { numero: v.numero, date: v.date, par: v.par, phrase: v.phrase } : null, erreurs: p.validation.erreurs };
+  }
+
+  /** Projets d'une personne avec leur résumé ; les résumés en retard sont refaits, dans un temps borné. */
+  async function projetsVus(personne) {
+    const siens = registre.projetsDe(personne.id);
+    await resumes.aJour(siens.map((p) => p.id));
+    return siens.map((p) => ({ ...p, main: mains.lire(p.id), resume: resumes.lire(p.id) }));
+  }
+
+  /** Crée un projet vide ou à partir d'un modèle de départ : jamais publié, un premier brouillon ouvert, et la main à son auteur. */
+  async function creerProjet({ libelle, depart = 'vide', modele }, personne) {
+    if (depart !== 'vide' && depart !== 'modele') throw new Refus(400, 'point de départ attendu : vide ou modele');
+    if (depart === 'modele' && !Object.hasOwn(MODELES, String(modele))) throw new Refus(400, 'modèle de départ inconnu');
+    const p = await registre.creerProjet({ libelle, depart: depart === 'vide' ? 'vide' : modele }, personne);
+    await enFile(p.id, () => revisions.preparer(p.id, personne, { neuf: true }));
+    await ecrireDans(p.id, personne, 'modifier', async () => {
+      const cible = await processus.ouvrir(p.id);
+      const nom = 'Premier brouillon';
+      if (depart === 'vide') return appeler(cible, 'POST', '/api/brouillon/ouvrir', { nom }, personne);
+      const temporaire = mkdtempSync(join(tmpdir(), 'defar-modele-'));
+      try {
+        copierModele(modele, temporaire, { nom: p.id, libelle: p.libelle });
+        return await processus.demander(cible.projet, 'repartir', { source: temporaire, nom, demande: `Modèle de départ : ${MODELES[modele].libelle}`, origine: 'modele', acteur: personne });
+      } finally { rmSync(temporaire, { recursive: true, force: true }); }
+    });
+    await resumes.refaire(p.id);
+    return p;
   }
 
   // ---- Vers le processus d'un projet
@@ -173,6 +219,7 @@ export function creerPasserelle(config) {
     if (chemin === '/') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
       const cible = await processus.ouvrir(projet);
+      resumes.prevoir(projet);
       return transmettre(req, res, { ...cible, chemin: '/' });
     }
     const regle = regleDeLaRoute(req.method, chemin);
@@ -220,7 +267,7 @@ export function creerPasserelle(config) {
     if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), acte)) throw new Refus(404, 'projet introuvable');
     mains.prendre(projet, personne);
     await revisions.terminer(projet);
-    return f();
+    try { return await f(); } finally { resumes.prevoir(projet); }
   });
 
   /** Publication : le brouillon est écrit dans le projet, puis une version est faite au nom de la personne. */
@@ -300,7 +347,7 @@ export function creerPasserelle(config) {
     await enFile(projet, async () => { await revisions.terminer(projet); await revisions.preparer(projet); });
     const versions = await revisions.lister(projet, { limite: 10000 });
     const version = id ? versions.find((v) => v.id === id) : versions[0];
-    if (!version) throw new Refus(404, 'version introuvable');
+    if (!version) throw new Refus(404, id ? 'version introuvable' : 'ce projet n\'a pas encore de version : publiez-le d\'abord');
     const octets = await revisions.avecContenu(projet, version.id, (dossier) => archiverProjet(dossier, projet));
     registre.journaliser('export', { par: personne, projet, version: version.id });
     return { octets, entetes: { 'content-disposition': `attachment; filename="${projet}-v${version.numero}.zip"` } };
@@ -312,6 +359,7 @@ export function creerPasserelle(config) {
       return avecArchive(req, async (source, { fichiers, ignores, anomalies }) => {
         const p = await registre.creerProjet({ libelle: recherche.get('libelle') }, personne, (cible) => cpSync(source, cible, { recursive: true }));
         await enFile(p.id, () => revisions.preparer(p.id, personne));
+        resumes.prevoir(p.id);
         registre.journaliser('import', { par: personne, projet: p.id });
         return { status: 201, corps: { ...p, fichiers, ignores, anomalies } };
       });
@@ -374,24 +422,23 @@ export function creerPasserelle(config) {
     controlerFlux();
   }
 
+  /** Ferme la session et rend la main ; rend l'adresse où aller ensuite. */
+  async function deconnecter(personne, session) {
+    const s = sessions.lire(session);
+    sessions.retirer(session);
+    mains.rendreTout(personne.id);
+    controlerFlux();
+    return { url: (s?.jetonIdentite && await connexion?.sortie(s.jetonIdentite)) || `${config.adresse}/`, entetes: { 'set-cookie': ecrireCookie(COOKIE, '', { adresse: config.adresse, duree: 0 }) } };
+  }
+
   async function servirPasserelle(req, chemin, { personne, session, recherche }) {
     const lire = req.method === 'GET';
     if (!lire) verifierOrigine(req);
     const administrer = () => { if (!personne.administrateur) throw new Refus(404, 'introuvable'); };
     if (chemin === '/studio/moi' && lire) return { corps: { ...personne, motDePasse: aUnMotDePasse(personne), organisation: Boolean(connexion) } };
-    if (chemin === '/studio/deconnexion' && req.method === 'POST') {
-      const s = sessions.lire(session);
-      sessions.retirer(session);
-      mains.rendreTout(personne.id);
-      controlerFlux();
-      return { corps: { url: (s?.jetonIdentite && await connexion?.sortie(s.jetonIdentite)) || `${config.adresse}/` }, entetes: { 'set-cookie': ecrireCookie(COOKIE, '', { adresse: config.adresse, duree: 0 }) } };
-    }
-    if (chemin === '/studio/projets' && lire) return { corps: { projets: registre.projetsDe(personne.id).map((p) => ({ ...p, main: mains.lire(p.id) })) } };
-    if (chemin === '/studio/projets' && req.method === 'POST') {
-      const p = await registre.creerProjet(await lireJson(req), personne);
-      await enFile(p.id, () => revisions.preparer(p.id, personne));
-      return { status: 201, corps: p };
-    }
+    if (chemin === '/studio/deconnexion' && req.method === 'POST') { const { url, entetes } = await deconnecter(personne, session); return { corps: { url }, entetes }; }
+    if (chemin === '/studio/projets' && lire) return { corps: { projets: await projetsVus(personne) } };
+    if (chemin === '/studio/projets' && req.method === 'POST') return { status: 201, corps: await creerProjet(await lireJson(req), personne) };
     if (chemin === '/studio/projets/importer' && req.method === 'POST') return importer(req, null, { personne, recherche });
     // Dépense de l'assistant, en USD : l'administrateur voit les montants par projet, jamais leur contenu.
     if (chemin === '/studio/assistant' && lire) {
@@ -403,6 +450,14 @@ export function creerPasserelle(config) {
       if (!registre.droit(m[1], personne.id)) throw new Refus(404, 'projet introuvable');
       const empeche = assistantEmpeche(m[1], personne);
       return { corps: { actif: Boolean(relais), permis: !empeche, ...(empeche ? { raison: empeche } : {}), ...(relais ? { depenseMois: relais.depense(m[1]), plafondProjet: config.ia.plafondProjet } : {}) } };
+    }
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})(\/position)?$/.exec(chemin);
+    if (m && (m[2] ? req.method === 'POST' : lire)) {
+      const droit = registre.droit(m[1], personne.id);
+      if (!droit) throw new Refus(404, 'projet introuvable');
+      if (m[2]) { positions.noter(personne.id, m[1], await lireJson(req)); return { corps: { note: true } }; }
+      const [version] = await revisions.lister(m[1], { limite: 1 });
+      return { corps: { ...registre.projet(m[1]), droit, main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
@@ -493,7 +548,7 @@ export function creerPasserelle(config) {
   const suiteSure = (v) => {
     try {
       const u = new URL(v ?? '/', config.adresse);
-      return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? `${u.pathname}${/^#\/[\w%./?=&~:-]{0,500}$/.test(u.hash) ? u.hash : ''}` : '/';
+      return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? `${u.pathname}${ancreSure(u.hash)}` : '/';
     } catch { return '/'; }
   };
 
@@ -554,6 +609,22 @@ export function creerPasserelle(config) {
     registre.journaliser('mot-de-passe-choisi', { par: personne });
     fermerSessions(personne.id);
     return entrer(res, personne, '/');
+  }
+
+  /** Page « Nouveau projet » : formulaire, puis le projet lui-même. */
+  async function servirNouveau(req, res, personne) {
+    const formulaire = req.method === 'POST' ? await lireFormulaire(req) : null;
+    const lu = { nom: formulaire?.get('nom') ?? '', depart: formulaire?.get('depart') ?? 'vide', modele: formulaire?.get('modele') ?? Object.keys(MODELES)[0] };
+    const afficher = (status, erreur = null) => html(res, status, pageNouveau({ personne, motDePasse: aUnMotDePasse(personne), ...lu, erreur }));
+    if (!formulaire) return afficher(200);
+    if (!lu.nom.trim()) return afficher(400, 'Donnez un nom au projet pour continuer.');
+    let p;
+    try { p = await creerProjet({ libelle: lu.nom, depart: lu.depart, modele: lu.modele }, personne); } catch (e) {
+      if (!(e instanceof Refus)) throw e;
+      return afficher(e.status, phraseDe(e.message));
+    }
+    res.writeHead(303, { location: `/p/${p.id}/`, 'cache-control': 'no-store', ...SURS });
+    return res.end();
   }
 
   /** Page « Changer mon mot de passe » : formulaire, puis confirmation. */
@@ -653,12 +724,18 @@ export function creerPasserelle(config) {
     const session = sessions.lire(secret);
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
-      if (req.method === 'GET' && (chemin === '/' || chemin === '/mot-de-passe' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin === '/mot-de-passe' || chemin === '/nouveau' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     if (chemin === '/' && req.method === 'GET') {
-      const projets = registre.projetsDe(personne.id);
-      return html(res, 200, pageProjets(personne, projets, LIBELLES_DROITS, { motDePasse: aUnMotDePasse(personne) }));
+      return html(res, 200, pageAccueil({ personne, motDePasse: aUnMotDePasse(personne), projets: await projetsVus(personne), position: positions.lire(personne.id) }));
+    }
+    if (chemin === '/nouveau' && (req.method === 'GET' || req.method === 'POST')) return servirNouveau(req, res, personne);
+    if (chemin === '/deconnexion' && req.method === 'POST') {
+      await lireFormulaire(req);
+      const { url: vers, entetes } = await deconnecter(personne, secret);
+      res.writeHead(303, { location: vers, 'cache-control': 'no-store', ...SURS, ...entetes });
+      return res.end();
     }
     if (chemin === '/mot-de-passe' && (req.method === 'GET' || req.method === 'POST')) return servirMotDePasse(req, res, url, { personne, session: secret });
     if (chemin.startsWith('/studio/')) {
@@ -696,11 +773,13 @@ export function creerPasserelle(config) {
   return {
     registre,
     processus,
+    resumes,
     async demarrer() { await relais?.demarrer(); return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
     async fermer() {
       clearInterval(horloge);
       await Promise.all([arreter(studio), arreter(essai)]);
       await Promise.all(files.values());
+      await resumes.fermer();
       await processus.fermer();
       await relais?.fermer();
     },

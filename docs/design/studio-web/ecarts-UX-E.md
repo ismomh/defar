@@ -29,7 +29,9 @@
 
 ### Accueil et création
 
-| Sujet | État | Ce qui manque côté serveur |
+> **Étape faite le 22 décembre 2026** (captures 8 à 13). Différences avec la maquette : les scénarios en échec et la demande de publication n'y sont pas encore (étape « Publication et versions »), ni les projets archivés (« Administration »), ni l'import ; la bascule de thème vient avec la barre. Le modèle « Registre à tenir » a deux rôles, et non un : gestionnaire et lecteurs. Un projet vide naît avec un module à son nom et un rôle « Utilisateur », sans quoi il s'ouvrirait sur une erreur. À l'arrivée, le reste de la Vue d'ensemble demeure sous « Par où commencer ».
+
+| Sujet | État avant P7 | Ce qui manquait côté serveur |
 |---|---|---|
 | Liste des projets | À compléter | la route donne le nom, mon droit et qui a la main. Manquent : brouillon (étapes, auteurs), dernière version, erreurs du modèle, scénarios en échec, demande de publication. À garder en résumé : calculer 40 projets à chaque visite serait trop lent |
 | « Reprendre où vous en étiez » | Absent | le dernier projet et la dernière page, par personne |

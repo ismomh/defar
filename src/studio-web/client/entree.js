@@ -1,8 +1,43 @@
-// Pages d'entrée du Studio Web : ce que seul le navigateur connaît. Sans ce script, elles marchent quand même.
+// Pages du Studio Web hors d'un projet : ce que seul le navigateur connaît. Sans ce script, elles marchent quand même.
 // - L'ancre de la page demandée (#/modele/…) n'est jamais envoyée au serveur : elle est ajoutée à la suite du formulaire.
 // - La page du studio laisse dans l'onglet où l'on était (src/studio/client/seance.js) : la page le redit.
+// - « Mes projets » : la recherche, les filtres et les heures ; se déconnecter oublie où l'on était.
 // - Trop d'essais : l'heure du prochain essai, à l'heure de la personne, et les champs rendus à cette heure.
 (() => {
+  for (const t of document.querySelectorAll('time[datetime]')) {
+    const d = new Date(t.dateTime);
+    t.textContent = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  const menu = document.querySelector('.compte');
+  if (menu) {
+    document.addEventListener('click', (ev) => { if (!menu.contains(ev.target)) menu.open = false; });
+    menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    menu.querySelector('form').addEventListener('submit', () => { try { sessionStorage.removeItem('defar-ou'); } catch { /* stockage refusé */ } });
+  }
+  const liste = document.querySelector('[data-liste]');
+  if (liste) {
+    const cle = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const champ = document.getElementById('recherche-projet');
+    const boutons = [...liste.querySelectorAll('[data-filtre]')];
+    let filtre = 'tous';
+    // Chaque projet est écrit deux fois, dans le tableau et dans les cartes du téléphone : une seule des deux se voit.
+    const filtrer = () => {
+      const cherche = cle(champ.value);
+      for (const x of liste.querySelectorAll('[data-projet]')) x.hidden = !x.dataset.projet.includes(cherche) || (filtre !== 'tous' && !x.hasAttribute(`data-${filtre}`));
+      const lignes = [...liste.querySelectorAll('tbody [data-projet]')];
+      const n = lignes.filter((x) => !x.hidden).length;
+      document.getElementById('titre-liste').textContent = n === lignes.length ? `${n} projets` : `${n} projet${n > 1 ? 's' : ''} sur ${lignes.length}`;
+      liste.querySelector('[data-rien]').hidden = n > 0;
+      for (const x of liste.querySelectorAll('.tab, .cartes')) x.hidden = n === 0;
+      for (const b of boutons) b.setAttribute('aria-pressed', String(b.dataset.filtre === filtre));
+    };
+    champ.addEventListener('input', filtrer);
+    for (const b of boutons) b.addEventListener('click', () => { filtre = b.dataset.filtre; filtrer(); });
+    liste.querySelector('[data-tout]').addEventListener('click', () => { filtre = 'tous'; champ.value = ''; filtrer(); champ.focus(); });
+    for (const x of liste.querySelectorAll('.seg, .cherche')) x.hidden = false;
+    if (champ.value) filtrer();
+  }
+
   const suite = document.querySelector('input[name="suite"]');
   if (suite && suite.value !== '/') {
     if (location.hash.startsWith('#/') && !suite.value.includes('#')) suite.value += location.hash;
