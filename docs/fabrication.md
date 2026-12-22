@@ -366,3 +366,15 @@ Qu'une partie écrite par un agent doive être relue par un humain n'est pas dé
 - Les contrôles dérivés n'exercent pas encore les contraintes entre attributs (`after`, `requiredIf`…), ni les formes de texte (`pattern`), ni les bornes de dates : elles restent à la charge des scénarios, et le bon le dit dans « Hors du champ ».
 - La famille `reference` compare l'état initial du jeu d'essai, pas ce qui suit une écriture : les écritures sont l'affaire des scénarios (rang 3).
 - Deux paires d'aides des contrôles dérivés se ressemblent depuis avant le découpage par famille, laissées telles quelles pour que le découpage reste une réorganisation pure : `composantsAgreges` et `composantsNommes` (`controles/contexte.js`) faisaient le même parcours d'un arbre d'écran, au prédicat près (fusionnés depuis en `parcourirEcran`, relecture de l'étape 3 du cloisonnement, empreintes des contrôles identiques sur les six projets) ; `suiteIllisible` (`controles/agregats.js`) et la boucle `lane` de `calendrierRetire` (`controles/calendriers.js`) suivent toutes deux une chaîne de relations, l'une par « toutes », l'autre par « une ». À fusionner (un parcours d'écran commun, une marche de chemin paramétrée), avec une preuve par empreinte des contrôles, avant que la famille `portee` du cloisonnement n'ajoute un troisième parcours de chemin.
+
+## Versions livrées
+
+Un projet garde ce qu'il a livré dans `releases/<version>/`, à sa racine et versionné avec lui ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M1 ; `src/mise-a-jour/versions.js`). C'est de là que part une mise à jour.
+
+| Commande | Effet |
+|---|---|
+| `npm run mettre-a-jour -- <projet>` | dit ce qui est en service et ce qui est préparé |
+| `… --preparer [--catalogue <dossier>]` | archive la version que porte `app.json` : modèle résolu, renommages, empreintes. Se refait à volonté ; remplace une version préparée jamais mise en service |
+| `… --en-service <version>` | déclare la version en service : son archive ne bouge plus |
+
+Refus : `projet-invalide`, `nom-d-application-change` (le nom d'une application en service ne change pas), `version-non-augmentee`, `version-deja-en-service`, `version-inconnue`, `archive-alteree` (fichier retouché à la main). L'archive ne fait pas partie du modèle : ni l'espace d'édition, ni un brouillon, ni l'assistant ne la voient. La fabrication d'une cible ne la lit pas encore : ses migrations gardent leur propre historique. Tests : `tests/versions-livrees.test.js`.

@@ -65,12 +65,14 @@ Le premier cas est le plus grave : un visa faux, sans aucun signe. Aucune applic
 renames.json                     renommages publiés
 releases/0.1.0/release.json      version, dates, empreintes, « préparée » ou « en service »
 releases/0.1.0/model.json        le modèle résolu livré
+releases/0.1.0/renames.json      les renommages déjà faits à ce moment
 releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
+- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. Restent `update.json` (M6), la migration de la cible et `defar_version` dans la base, avec l'étape de l'historique pour toute version.
 - L'outillage écrit ces fichiers, personne ne les retouche à la main. Les empreintes le vérifient.
-- **Une version « préparée » se refait** autant de fois qu'il le faut. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
+- **Une version « préparée » se refait** autant de fois qu'il le faut ; une seule existe à la fois, la suivante la remplace. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
 - Toute version a son étape dans l'historique, même si le schéma ne change pas. Aujourd'hui un changement de circuit seul n'y laisse rien.
 - La base garde la version et l'empreinte du modèle qu'elle sert (`defar_version`). L'application refuse une base qui n'est ni à la version attendue, ni à une version antérieure de la même suite (`base-inattendue`). Un environnement en retard passe toutes les versions dans l'ordre.
 - Contrôles ajoutés : le `name` ne change pas (`nom-d-application-change`, DA-01) ; un modèle différent porte une version plus grande (`version-non-augmentee`).
@@ -81,16 +83,16 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 
 ```json
 { "renames": [
-  { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places", "after": "0.1.0" },
-  { "kind": "state", "module": "reservations", "workflow": "reserver-salle", "from": "SOUMISE", "to": "DEPOSEE", "after": "0.1.0" }
+  { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places" },
+  { "kind": "state", "module": "reservations", "workflow": "reserver-salle", "from": "SOUMISE", "to": "DEPOSEE" }
 ] }
 ```
 
-- Une ligne s'ajoute quand le renommage atteint le projet : publication d'un brouillon, ou acceptation directe. Un brouillon abandonné n'y laisse rien. `after` dit la dernière version livrée à ce moment ; une mise à jour ne rejoue donc que les lignes qui la concernent.
+- Une ligne s'ajoute quand le renommage atteint le projet : publication d'un brouillon, ou acceptation directe. Un brouillon abandonné n'y laisse rien. Chaque version livrée archive la trace telle qu'elle était : une mise à jour ne rejoue que les lignes ajoutées depuis. *Écarté à la réalisation :* un champ `after` sur chaque ligne, faux dès qu'un brouillon ouvert avant une livraison est publié après elle.
 - **Une seule source.** Les renommages faits avant ce fichier restent lus dans `.defar/propositions/`, avant lui ; les nouveaux ne sont que dans le fichier. `--renommages` disparaîtra avec le plan (M3).
 - **Jamais deviné.** Si un champ disparaît et qu'un champ de même type apparaît, le plan pose la question : « « Places » remplace-t-il « Capacité » ? ». Un oui ajoute la ligne.
 - **Deux branches Git.** Le fichier peut entrer en conflit. Le plan juge la suite et pose la question quand elle est ambiguë. *Écarté à la réalisation :* un refus du validateur (`renommage-incoherent`). Deux départs du même nom, un cycle ou une arrivée supprimée depuis sont légitimes quand un nom est réutilisé.
-- Un module du catalogue porte son propre `renames.json` ; `after` y désigne la version du module. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
+- Un module du catalogue portera son propre `renames.json`, archivé de même avec chaque version livrée. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
 
 ### M3. Un plan, calculé une fois
 
@@ -253,7 +255,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon ; `after` viendra avec l'archive (M1), les renommages d'un module du catalogue avec lui. Restent M1 et M3.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). Restent la part de M1 dans la base, les renommages d'un module du catalogue et M3.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.

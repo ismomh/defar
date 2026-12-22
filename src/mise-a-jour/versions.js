@@ -1,0 +1,129 @@
+// Archive des versions livrées d'une application (docs/conception-mise-a-jour.md, M1) : releases/<version>/, à la racine
+// du projet et versionné avec lui. Elle garde le modèle que chaque version portait, pour savoir d'où part la mise à
+// jour suivante même quand le projet a été cloné.
+//
+//   releases/<version>/release.json   version, statut (« prepared » ou « inService »), dates, départ, empreintes
+//   releases/<version>/model.json     modèle résolu livré
+//   releases/<version>/renames.json   trace des renommages à ce moment ; ce qui s'y ajoute ensuite concerne la version suivante
+//
+// Une version préparée se refait autant de fois qu'il le faut ; déclarée en service, elle ne bouge plus. Personne ne
+// retouche ces fichiers à la main : leurs empreintes le vérifient à chaque lecture.
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { transaction } from '../ecriture.js';
+import { DOSSIER_VERSIONS } from '../espace.js';
+import { chargerProjet } from '../projet.js';
+import { resoudreProjet } from '../resolution.js';
+import { traceDesRenommages } from '../fabrication/renommages.js';
+import { verifierProjet } from '../validateur.js';
+import { comparer, lireVersion } from '../versions.js';
+
+export const FORMAT_VERSION = 'defar-version/1';
+const FICHIERS = { model: 'model.json', renames: 'renames.json' };
+
+export class ErreurMiseAJour extends Error {
+  constructor(message, code, details = {}) {
+    super(message);
+    this.name = 'ErreurMiseAJour';
+    this.code = code;
+    Object.assign(this, details);
+  }
+}
+
+const empreinte = (texte) => createHash('sha256').update(texte).digest('hex');
+const enTexte = (v) => `${JSON.stringify(v, null, 2)}\n`;
+const complete = (texte) => {
+  const v = lireVersion(texte);
+  return { ...v, mineure: v.mineure ?? 0, correctif: v.correctif ?? 0 };
+};
+const ordre = (a, b) => comparer(complete(a), complete(b));
+
+/**
+ * Versions archivées d'un projet, de la plus ancienne à la plus récente : le contenu de release.json, vérifié. Une
+ * archive illisible, mal rangée ou retouchée à la main est refusée (archive-alteree) : on ne calcule rien depuis elle.
+ */
+export function versionsArchivees(dossierProjet) {
+  const racine = join(dossierProjet, DOSSIER_VERSIONS);
+  if (!existsSync(racine)) return [];
+  return readdirSync(racine, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+    .map((e) => verifierArchive(racine, e.name))
+    .sort((a, b) => ordre(a.version, b.version));
+}
+
+function verifierArchive(racine, nom) {
+  const refuser = (raison) => { throw new ErreurMiseAJour(`l'archive ${DOSSIER_VERSIONS}/${nom} ${raison} : reprenez-la depuis l'historique du projet`, 'archive-alteree', { version: nom }); };
+  let fiche;
+  try { fiche = JSON.parse(readFileSync(join(racine, nom, 'release.json'), 'utf8')); } catch { refuser('n\'a pas de release.json lisible'); }
+  if (fiche?.format !== FORMAT_VERSION || fiche.version !== nom || !lireVersion(nom) || !['prepared', 'inService'].includes(fiche.status)) refuser('a un release.json inattendu');
+  for (const [cle, fichier] of Object.entries(FICHIERS)) {
+    const chemin = join(racine, nom, fichier);
+    if (!existsSync(chemin) || empreinte(readFileSync(chemin, 'utf8')) !== fiche.fingerprints?.[cle]) refuser(`a un ${fichier} absent ou modifié`);
+  }
+  return fiche;
+}
+
+/** La version en service (la plus récente déclarée telle), ou null. */
+export const versionEnService = (versions) => versions.filter((v) => v.status === 'inService').at(-1) ?? null;
+
+/** Modèle résolu et trace des renommages d'une version archivée. */
+export function lireArchive(dossierProjet, version) {
+  const lire = (fichier) => JSON.parse(readFileSync(join(dossierProjet, DOSSIER_VERSIONS, version, fichier), 'utf8'));
+  return { modele: lire(FICHIERS.model), renommages: lire(FICHIERS.renames).renommages };
+}
+
+/** Modèle résolu d'un projet valide ; erreur projet-invalide sinon, avec les anomalies. */
+async function modeleDuProjet(dossierProjet, catalogue) {
+  const projet = await chargerProjet(dossierProjet, { catalogue });
+  const { valide, anomalies } = verifierProjet(projet);
+  if (!valide) throw new ErreurMiseAJour('le projet est invalide : corrigez-le avant de préparer une version', 'projet-invalide', { anomalies: anomalies.filter((a) => a.gravite === 'erreur') });
+  return resoudreProjet(projet).modele;
+}
+
+/**
+ * Prépare la version que déclare app.json : archive le modèle courant et sa trace de renommages. La version préparée
+ * auparavant, jamais mise en service, est remplacée.
+ * @returns {Promise<{ fiche: object, remplacees: string[] }>}
+ */
+export async function preparerVersion(dossierProjet, { catalogue, maintenant = () => new Date() } = {}) {
+  const modele = await modeleDuProjet(dossierProjet, catalogue);
+  const textes = { model: enTexte(modele), renames: enTexte(traceDesRenommages(dossierProjet)) };
+  const { name, version } = modele.app;
+  return transaction(dossierProjet, (tx) => {
+    const versions = versionsArchivees(dossierProjet);
+    const enService = versionEnService(versions);
+    if (enService && enService.application !== name) {
+      throw new ErreurMiseAJour(`l'application en service s'appelle « ${enService.application} », le projet « ${name} » : ce nom ne change pas, sa base et ses adresses en dépendent (le libellé, lui, peut changer)`, 'nom-d-application-change');
+    }
+    if (enService && ordre(version, enService.version) <= 0) {
+      if (enService.version === version && enService.fingerprints.model === empreinte(textes.model)) {
+        throw new ErreurMiseAJour(`la version ${version} est déjà en service, et le modèle n'a pas changé depuis`, 'version-deja-en-service');
+      }
+      throw new ErreurMiseAJour(`la version ${enService.version} est en service : donnez un numéro plus grand à celle-ci (app.json porte ${version})`, 'version-non-augmentee');
+    }
+    const fiche = {
+      format: FORMAT_VERSION, application: name, version, status: 'prepared', preparedAt: maintenant().toISOString(),
+      from: enService?.version ?? null,
+      fingerprints: { model: empreinte(textes.model), renames: empreinte(textes.renames) },
+    };
+    const remplacees = versions.filter((v) => v.status === 'prepared').map((v) => v.version);
+    for (const v of remplacees) if (v !== version) tx.supprimer(join(dossierProjet, DOSSIER_VERSIONS, v));
+    const dossier = join(dossierProjet, DOSSIER_VERSIONS, version);
+    for (const [cle, fichier] of Object.entries(FICHIERS)) tx.ecrire(join(dossier, fichier), textes[cle]);
+    tx.ecrire(join(dossier, 'release.json'), enTexte(fiche));
+    return { fiche, remplacees: remplacees.filter((v) => v !== version) };
+  }, { ecrivain: 'la préparation d\'une version' });
+}
+
+/** Déclare en service une version préparée : elle ne bouge plus. */
+export function declarerEnService(dossierProjet, version, { maintenant = () => new Date() } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const fiche = versionsArchivees(dossierProjet).find((v) => v.version === version);
+    if (!fiche) throw new ErreurMiseAJour(`la version ${version} n'est pas préparée`, 'version-inconnue');
+    if (fiche.status === 'inService') throw new ErreurMiseAJour(`la version ${version} est déjà en service`, 'version-deja-en-service');
+    const declaree = { ...fiche, status: 'inService', inServiceAt: maintenant().toISOString() };
+    tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), enTexte(declaree));
+    return declaree;
+  }, { ecrivain: 'la mise en service d\'une version' });
+}
