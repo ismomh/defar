@@ -186,11 +186,12 @@ export function calculerPlan({ avant: livre, apres, renommages = [], gardes = []
         : suivante.approval !== t.approval || !nouveau.approvals?.[t.approval] ? 'l\'action suit un autre circuit, ou n\'en suit plus'
           : t.from.some((e) => !suivante.from.includes(etatDe(ancien, e))) ? `l'action ne part plus de ${liste(t.from.filter((e) => !suivante.from.includes(etatDe(ancien, e))).map((e) => libelleEtat(avant, ancien, e)))}`
             : differenceDeCircuit(circuitTraduit(ancien, t.approval), nouveau.approvals[t.approval]);
-if (!change) {
+      if (!change) {
         const regles = reglesChangees(noms, ancien, t, apres);
         if (regles.length) ligne('regle-de-circuit-changee', 'approval', element, 'none', `Le circuit ${nom} s'appuie sur ${liste(regles)}, qui change : les demandes en cours suivent la nouvelle règle.`);
         continue;
-      }      const empeche = obstacles(noms, ancien, t, apres);
+      }
+      const empeche = obstacles(noms, ancien, t, apres);
       ligne('circuit-change', 'approval', element, 'decision', `Le circuit ${nom} change (${change}) : ${empeche.length
         ? `les demandes en cours ne peuvent pas finir comme prévu, car ${empeche.join(' ; ')}. Recommencent-elles ?`
         : 'les demandes en cours finissent-elles comme prévu, ou recommencent-elles ?'}`, {
