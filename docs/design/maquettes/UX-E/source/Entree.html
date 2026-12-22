@@ -1,0 +1,6 @@
+<div class="at {{ theme }}" style="min-height: {{ hauteur }}; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; background: var(--side)">
+<main class="carte" style="width: 100%; max-width: 440px; padding: 36px 32px; display: flex; flex-direction: column; gap: 14px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</span>
+<div role="status" class="pile" style="gap: 6px"><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><p>{{ texte }}</p><sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}"><p class="det">{{ detail }}</p></sc-if></div>
+<button type="button" class="b acc" style="height: 40px; margin-top: 10px" onClick="{{ entrer }}">{{ bouton }}</button>
+</main></div>

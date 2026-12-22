@@ -1,0 +1,16 @@
+<div class="at {{ theme }}" style="height: 100vh; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<sc-if value="{{ surEntree }}" hint-placeholder-val="{{ true }}"><dc-import name="Entree" theme="{{ theme }}" etat="{{ etatEntree }}" hauteur="{{ haut }}" on-entrer="{{ entrer }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surAccueil }}" hint-placeholder-val="{{ false }}"><dc-import name="Accueil" theme="{{ theme }}" personne="{{ personne }}" monde="{{ monde }}" hauteur="{{ haut }}" on-ouvrir="{{ ouvrir }}" on-nouveau="{{ nouveau }}" on-admin="{{ admin }}" on-sortir="{{ sortir }}" on-theme="{{ changerTheme }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surCreation }}" hint-placeholder-val="{{ false }}"><dc-import name="Creation" theme="{{ theme }}" personne="{{ personne }}" monde="{{ monde }}" cible="{{ cible }}" hauteur="{{ haut }}" on-creer="{{ creer }}" on-importe="{{ importe }}" on-quitter="{{ quitterCreation }}" on-accueil="{{ accueil }}" on-admin="{{ admin }}" on-sortir="{{ sortir }}" on-theme="{{ changerTheme }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surEtat }}" hint-placeholder-val="{{ false }}"><dc-import name="Etat" theme="{{ theme }}" personne="{{ personne }}" etat="{{ etat }}" nom="{{ nomProjet }}" hauteur="{{ haut }}" on-accueil="{{ accueil }}" on-admin="{{ admin }}" on-sortir="{{ sortir }}" on-theme="{{ changerTheme }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surProjet }}" hint-placeholder-val="{{ false }}"><dc-import name="Projet" theme="{{ theme }}" personne="{{ personne }}" projet="{{ projet }}" page="{{ page }}" monde="{{ monde }}" on-monde="{{ changerMonde }}" hauteur="{{ haut }}" on-page="{{ retenirPage }}" on-accueil="{{ accueil }}" on-projet="{{ ouvrir }}" on-importer="{{ importer }}" on-essayer="{{ essayer }}" on-admin="{{ admin }}" on-sortir="{{ sortir }}" on-theme="{{ changerTheme }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surEssai }}" hint-placeholder-val="{{ false }}"><dc-import name="Essai" theme="{{ theme }}" projet="{{ projet }}" monde="{{ monde }}" hauteur="{{ haut }}" on-quitter="{{ finEssai }}" hint-size="100%,840px"></dc-import></sc-if>
+<sc-if value="{{ surAdmin }}" hint-placeholder-val="{{ false }}"><dc-import name="Admin" theme="{{ theme }}" monde="{{ monde }}" on-monde="{{ changerMonde }}" hauteur="{{ haut }}" on-accueil="{{ accueil }}" on-sortir="{{ sortir }}" on-theme="{{ changerTheme }}" hint-size="100%,840px"></dc-import></sc-if>
+</div>
+<aside aria-label="Commandes de la maquette" style="flex-shrink: 0; min-height: 53px; border-top: 1px dashed var(--fb); background: var(--muted); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+<span class="cap">Maquette, vue par</span>
+<div class="seg" role="group" aria-label="Vue par"><sc-for list="{{ personnes }}" as="x" hint-placeholder-count="4"><button type="button" aria-pressed="{{ x.on }}" onClick="{{ x.choisir }}">{{ x.nom }}</button></sc-for></div>
+<span style="flex: 1"></span>
+<sc-for list="{{ evenements }}" as="x" hint-placeholder-count="2"><button type="button" class="b" onClick="{{ x.jouer }}">{{ x.nom }}</button></sc-for>
+</aside></div>

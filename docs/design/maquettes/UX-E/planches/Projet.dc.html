@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Projet ouvert</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.at{--bg:#fff;--side:#f6f6f8;--detail:#fbfbfd;--muted:#f7f7f9;--control:#ebebef;--active:#e3e3e8;--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#3a3a3c;--faint:#aeaeb2;--hair:#e5e5ea;--hair2:#f0f0f2;--cb:#d2d2d7;--fb:#86868b;--accent:#0071e3;--accent-ink:#0058b0;--accent-soft:#eaf2fd;--primary:#1d1d1f;--on-primary:#fff;--link:#0066cc;--added:#1e7a3a;--added-soft:#f1f8f3;--changed:#9a5200;--changed-soft:#fff6e8;--changed-ink:#5c3a00;--removed:#b3261e;--ok:#34a853;--sh:0 18px 40px -20px rgba(0,0,0,.25);background:var(--bg);color:var(--ink);font:400 13px/19px -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;box-sizing:border-box}
+.at.sombre{--bg:#1c1c1e;--side:#232326;--detail:#18181a;--muted:#2a2a2d;--control:#323235;--active:#3a3a3d;--ink:#f5f5f7;--ink2:#a1a1a6;--ink3:#d1d1d6;--faint:#636366;--hair:#38383a;--hair2:#2c2c2e;--cb:#48484a;--fb:#7c7c80;--accent:#0a6fd8;--accent-ink:#64a8ff;--accent-soft:#1b2a3d;--primary:#f5f5f7;--on-primary:#1d1d1f;--link:#64a8ff;--added:#4cc774;--added-soft:#17281c;--changed:#f0a64a;--changed-soft:#33240f;--changed-ink:#ffd59a;--removed:#ff6b61;--ok:#34c759;--sh:0 18px 40px -20px rgba(0,0,0,.6);color-scheme:dark}
+.at *{box-sizing:border-box}.at button,.at input,.at textarea,.at select{font:inherit;color:inherit}.at button{cursor:pointer}.at h1,.at h2,.at h3,.at p,.at ul{margin:0;padding:0}.at ul{list-style:none}
+.at a,.at .lien{color:var(--link);background:none;border:0;padding:0;text-align:left;text-decoration:underline;text-underline-offset:2px}.at a:hover,.at .lien:hover{color:var(--accent-ink)}
+.at :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.at .b{height:32px;padding:0 14px;border-radius:7px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:1px solid var(--cb);background:var(--bg);flex-shrink:0}.at .b:hover{background:var(--control)}
+.at .b.acc{background:var(--accent);color:#fff;border-color:transparent}.at .b.noir{background:var(--primary);color:var(--on-primary);border-color:transparent}.at .b.acc:hover,.at .b.noir:hover{opacity:.9}.at .b.nu{border-color:transparent;background:transparent}.at .b.nu:hover{background:var(--control)}
+.at .b:disabled{background:var(--control);color:var(--ink2);border-color:transparent;cursor:not-allowed;opacity:1}
+.at .champ{width:100%;min-height:32px;padding:6px 10px;border:1px solid var(--fb);border-radius:7px;background:var(--bg);display:block}.at .champ[readonly],.at .champ:disabled{background:var(--muted);border-color:var(--cb);color:var(--ink3);opacity:1}
+.at .t1{font-size:26px;line-height:31px;font-weight:600;letter-spacing:-.02em}.at .t2{font-size:19px;line-height:25px;font-weight:600;letter-spacing:-.015em}.at .t3{font-size:15px;line-height:20px;font-weight:600}.at .fort{font-weight:500}.at .lab{font-size:11px;line-height:14px;font-weight:600;color:var(--ink2)}.at .det{color:var(--ink2)}.at .cap{font-size:12px;line-height:17px;color:var(--ink2)}
+.at .chg{color:var(--changed);font-weight:500}.at .err{color:var(--removed);font-weight:500}.at .carte{border:1px solid var(--hair);border-radius:12px;background:var(--bg)}
+.at .pop{position:absolute;top:calc(100% + 8px);left:0;z-index:30;background:var(--bg);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--sh)}
+.at .voile{position:fixed;inset:0;z-index:20;background:transparent;border:0;cursor:default}
+.at .ctl{height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border-radius:7px;border:1px solid transparent;background:transparent;white-space:nowrap;min-width:0}.at .ctl:hover,.at .ctl[aria-expanded="true"]{background:var(--control)}
+.at .ligne{width:100%;display:flex;align-items:center;gap:10px;min-height:32px;padding:6px 10px;border:0;border-radius:7px;background:transparent;text-align:left}.at .ligne:hover{background:var(--control)}.at .ligne[aria-current]{background:var(--active);font-weight:500}
+.at .av{width:24px;height:24px;border-radius:50%;background:var(--control);color:var(--ink3);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.at .seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--control)}.at .seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:6px;color:var(--ink3);white-space:nowrap}.at .seg button[aria-pressed="true"]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.at table.tab{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--hair);border-radius:12px;table-layout:fixed}.at .tab th,.at .tab td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--hair);font-weight:400;overflow-wrap:break-word}.at .tab thead th{color:var(--ink2);font-size:12px;font-weight:500;padding:9px 14px}.at .tab tbody tr:last-child>*{border-bottom:0}.at .tab.serre th,.at .tab.serre td{padding:9px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.at .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.at .page{max-width:1120px;display:flex;flex-direction:column;gap:28px}.at .pile{display:flex;flex-direction:column;gap:12px}.at .rang{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.at .note{padding:12px 16px;border-radius:9px;background:var(--muted);border:1px solid var(--hair)}.at .note.ok{background:var(--added-soft)}.at .note.att{background:var(--changed-soft)}.at .note.info{background:var(--accent-soft)}
+.at .oui{color:var(--added);font-weight:500}.at .puces{display:flex;flex-direction:column;gap:7px}.at .puces li{display:flex;gap:10px}.at .puces li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ink2);margin-top:7px;flex-shrink:0}
+.at select.champ{width:auto;height:32px;padding:0 8px}.at .choix{display:flex;gap:12px;padding:14px 16px;align-items:flex-start;cursor:pointer}.at .choix input{margin:2px 0 0;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}.at .case{display:flex;gap:10px;align-items:flex-start}.at .case input{margin:1px 0 0;width:16px;height:16px;accent-color:var(--accent);flex-shrink:0}
+.at .faute{color:var(--removed)}.at .os{background:var(--control);border-radius:5px;height:12px}.at .tab td.mil,.at .tab th.mil{vertical-align:middle}
+@media (prefers-reduced-motion:no-preference){.at .os{animation:osp 1.4s ease-in-out infinite}@keyframes osp{50%{opacity:.5}}}
+</style>
+</helmet>
+<div class="at {{ theme }}" ref="{{ refRacine }}" style="height: {{ hauteur }}; display: flex; flex-direction: column; overflow: hidden">
+<header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: {{ ecart }}; padding: 0 {{ bord }}; border-bottom: 1px solid var(--hair)">
+<button type="button" class="ctl" style="padding: 0 6px" aria-label="Mes projets" title="Mes projets" onClick="{{ versAccueil }}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg></button>
+
+<div style="position: relative; min-width: 0; flex-shrink: {{ retrait }}" onKeyDown="{{ clavierProjets }}">
+<button type="button" class="ctl" style="padding: 0 6px; max-width: 100%" ref="{{ refBtnProjets }}" aria-expanded="{{ projetsOuverts }}" aria-label="{{ nomSelecteur }}" onClick="{{ basculerProjets }}"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis">{{ nomProjet }}</span><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width: 2.4; color: var(--ink2)"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{ projetsOuverts }}" hint-placeholder-val="{{ false }}"><button type="button" class="voile" tabindex="-1" aria-hidden="true" onClick="{{ basculerProjets }}"></button>
+<nav class="pop" aria-label="Changer de projet" style="width: 320px; padding: 6px" ref="{{ refListe }}">
+<sc-for list="{{ autresProjets }}" as="x" hint-placeholder-count="3"><button type="button" class="ligne" aria-current="{{ x.courant }}" onClick="{{ x.aller }}"><span style="flex: 1; min-width: 0"><span style="display: block">{{ x.nom }}</span><span class="cap" style="display: block; font-weight: 400">{{ x.sous }}</span></span></button></sc-for>
+<div style="height: 1px; background: var(--hair); margin: 6px 10px"></div><button type="button" class="ligne" onClick="{{ versAccueil }}">Tous mes projets</button></nav></sc-if></div>
+
+<sc-if value="{{ filPage }}" hint-placeholder-val="{{ true }}"><span class="det" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0"><span style="color: var(--faint); margin-right: 8px" aria-hidden="true">›</span>{{ filPage }}</span></sc-if>
+
+<div style="position: relative; flex-shrink: 0" onKeyDown="{{ clavierContexte }}">
+<button type="button" class="ctl" ref="{{ refBtnContexte }}" style="border-color: var(--cb); height: 30px" aria-expanded="{{ contexteOuvert }}" aria-label="{{ nomContexte }}" onClick="{{ basculerContexte }}">
+<sc-if value="{{ pasTel }}" hint-placeholder-val="{{ true }}"><span>{{ quoiBarre }}</span><span style="width: 1px; height: 14px; background: var(--cb)"></span></sc-if>
+<sc-if value="{{ jeModifie }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3"></path></svg></sc-if>
+<sc-if value="{{ initialesMain }}" hint-placeholder-val="{{ false }}"><span class="av" style="width: 20px; height: 20px; font-size: 9px" aria-hidden="true">{{ initialesMain }}</span></sc-if>
+<span class="fort">{{ qui }}</span></button>
+
+<sc-if value="{{ contexteOuvert }}" hint-placeholder-val="{{ false }}"><button type="button" class="voile" tabindex="-1" aria-hidden="true" onClick="{{ basculerContexte }}"></button>
+<sc-if value="{{ enPanneau }}" hint-placeholder-val="{{ true }}"><section class="pop" aria-label="Version et prise en main" style="width: 360px; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; {{ popEtroit }}">
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 class="lab">Ce que vous voyez</h2><p class="fort">{{ quoi }}</p><p class="det">{{ origine }}</p><sc-if value="{{ aBrouillon }}" hint-placeholder-val="{{ true }}"><button type="button" class="lien" style="margin-top: 2px" onClick="{{ versBrouillon }}">Voir les étapes du brouillon</button></sc-if></div>
+<sc-if value="{{ enModification }}" hint-placeholder-val="{{ true }}"><div style="height: 1px; background: var(--hair)"></div>
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 class="lab">Qui modifie</h2><p class="fort">{{ mainTitre }}</p><p class="det">{{ mainTexte }}</p>
+<sc-if value="{{ jeModifie }}" hint-placeholder-val="{{ true }}"><button type="button" class="b" style="margin-top: 9px; align-self: flex-start" onClick="{{ rendre }}">Rendre la main</button></sc-if>
+<sc-if value="{{ peutPrendre }}" hint-placeholder-val="{{ false }}"><button type="button" class="b" style="margin-top: 9px; align-self: flex-start" onClick="{{ prendre }}">Prendre la main</button></sc-if>
+<sc-if value="{{ peutReprendre }}" hint-placeholder-val="{{ false }}"><button type="button" class="b" style="margin-top: 9px; align-self: flex-start" onClick="{{ demanderReprise }}">Reprendre la main…</button></sc-if></div></sc-if>
+</section></sc-if>
+<sc-if value="{{ enConfirmation }}" hint-placeholder-val="{{ false }}"><section class="pop" role="alertdialog" aria-labelledby="conf-t" aria-describedby="conf-d" style="width: 380px; padding: 20px; display: flex; flex-direction: column; gap: 10px; {{ popEtroit }}">
+<h2 class="t3" id="conf-t">Reprendre la main à Awa Exemple ?</h2>
+<div id="conf-d" style="display: flex; flex-direction: column; gap: 8px"><p>Son travail est gardé : le brouillon conserve ses {{ nE }}, à son nom, et vous continuez à partir de là.</p><p class="det">Dernière saisie à 10 h 44. Awa passera en lecture et verra que vous avez repris la main.</p></div>
+<div style="display: flex; gap: 8px; margin-top: 6px"><button type="button" class="b noir" ref="{{ refConfirmer }}" onClick="{{ reprendre }}">Reprendre la main</button><button type="button" class="b nu" onClick="{{ annulerReprise }}">Annuler</button></div></section></sc-if>
+</sc-if></div>
+
+<span style="flex: 1 1 0"></span>
+<sc-if value="{{ rechercheLarge }}" hint-placeholder-val="{{ true }}"><label class="vh" htmlFor="recherche-modele">Rechercher dans le modèle</label><input id="recherche-modele" class="champ" type="search" placeholder="Rechercher (touche /)" style="flex: 0 1 220px; min-width: 120px; width: auto"></sc-if>
+<sc-if value="{{ rechercheIcone }}" hint-placeholder-val="{{ false }}"><button type="button" class="ctl" style="padding: 0 7px" aria-label="Rechercher dans le modèle (touche /)" title="Rechercher (touche /)"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13M15.5 15.5L20 20"></path></svg></button></sc-if>
+<sc-if value="{{ pasTel }}" hint-placeholder-val="{{ true }}"><button type="button" class="ctl" style="padding: 0 6px" title="{{ etatDetail }}" onClick="{{ versEtat }}"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{ etatPoint }}"></span><span class="{{ etatClasse }}">{{ etat }}</span></button>
+<button type="button" class="ctl" style="padding: 0 7px" aria-label="Maquettes" title="Maquettes"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01"></path></svg><sc-if value="{{ large }}" hint-placeholder-val="{{ true }}"><span class="fort">Maquettes</span></sc-if></button></sc-if>
+<button type="button" class="b" style="height: 30px; padding: 0 12px" onClick="{{ essayer }}"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="fill: currentColor; stroke: none"><path d="M7 4.500v15l12-7.500z"></path></svg>Essayer</button>
+<div style="position: relative" onKeyDown="{{ echapCompte }}"><button type="button" class="ctl" style="padding: 0 4px" aria-label="{{ compteNom }}" aria-expanded="{{ compteOuvert }}" onClick="{{ basculerCompte }}"><span class="av" style="width: 28px; height: 28px">{{ initiales }}</span></button>
+<sc-if value="{{ compteOuvert }}" hint-placeholder-val="{{ false }}"><button type="button" class="voile" tabindex="-1" aria-hidden="true" onClick="{{ basculerCompte }}"></button><div class="pop" style="left: auto; right: 0; width: 230px; padding: 6px"><p class="fort" style="padding: 8px 10px">{{ personneNom }}</p><sc-if value="{{ estAdmin }}" hint-placeholder-val="{{ false }}"><button type="button" class="ligne" onClick="{{ versAdmin }}">Administration du studio</button></sc-if><button type="button" class="ligne" onClick="{{ changerTheme }}">{{ autreTheme }}</button><button type="button" class="ligne" onClick="{{ sortir }}">Se déconnecter</button></div></sc-if></div>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex">
+<sc-if value="{{ pasTel }}" hint-placeholder-val="{{ true }}"><nav aria-label="Studio" style="width: {{ largeurMenu }}; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--hair); padding: 14px 10px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto">
+<sc-for list="{{ menu }}" as="g" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 1px"><sc-if value="{{ deplie }}" hint-placeholder-val="{{ true }}"><h2 class="lab" style="padding: 0 10px 6px">{{ g.nom }}</h2></sc-if>
+<sc-for list="{{ g.entrees }}" as="e" hint-placeholder-count="4"><button type="button" class="ligne" style="padding: 0 10px; height: 32px" aria-current="{{ e.courant }}" aria-label="{{ e.nomComplet }}" title="{{ e.bulle }}" onClick="{{ e.aller }}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink3)"><path d="{{ e.icone }}"></path></svg><sc-if value="{{ deplie }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; white-space: nowrap">{{ e.nom }}</span><span class="cap">{{ e.n }}</span></sc-if></button></sc-for></div></sc-for>
+<button type="button" class="ligne" style="margin-top: auto; height: 32px; padding: 0 10px" aria-expanded="{{ deplie }}" aria-label="{{ nomRepli }}" title="{{ nomRepli }}" onClick="{{ replier }}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.500 5v14"></path></svg><sc-if value="{{ deplie }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; white-space: nowrap">Replier le panneau</span></sc-if></button></nav></sc-if>
+
+<main style="flex: 1; min-width: 0; overflow-y: auto; background: {{ fondPage }}">
+<div aria-live="polite">
+<sc-if value="{{ archive }}" hint-placeholder-val="{{ false }}"><section class="note" style="margin: {{ margeAvis }}; padding: 16px 20px"><h2 class="t3">Ce projet est archivé</h2><p>Vous pouvez le lire, l'essayer et exporter ses versions. Pour le modifier, demandez à l'administrateur du studio de le rouvrir.</p></section></sc-if>
+<sc-if value="{{ panne }}" hint-placeholder-val="{{ false }}"><section class="note att" role="alert" style="margin: {{ margeAvis }}; padding: 16px 20px"><h2 class="t3">Le studio ne répond plus</h2><p>Vos saisies enregistrées sont gardées dans le brouillon. Ce que vous êtes en train d'écrire reste sur cette page : ne la fermez pas.</p><p class="det">Nouvel essai automatique toutes les 10 secondes. La saisie partira d'elle-même au retour du service.</p><button type="button" class="b" style="margin-top: 12px">Réessayer maintenant</button></section></sc-if>
+<sc-if value="{{ saturation }}" hint-placeholder-val="{{ false }}"><section class="note att" role="alert" style="margin: {{ margeAvis }}; padding: 16px 20px"><h2 class="t3">Ce projet a atteint sa taille maximale (50 Mo)</h2><p>Le fichier « plan-du-site.pdf » n'a pas été ajouté. Le reste du brouillon est intact, et vous pouvez continuer à modifier le modèle.</p><p class="det">Retirez un fichier joint devenu inutile, ou demandez à l'administrateur de relever la limite.</p></section></sc-if>
+<sc-if value="{{ seance }}" hint-placeholder-val="{{ false }}"><section class="note att" role="alert" style="margin: {{ margeAvis }}; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px"><div style="flex: 1 1 320px"><h2 class="t3">Votre session a expiré</h2><p>Vos {{ nE }} sont dans le brouillon. Ce que vous étiez en train d'écrire reste ici, et sera enregistré après la connexion.</p></div><button type="button" class="b acc" onClick="{{ reconnecter }}">Se reconnecter</button></section></sc-if>
+<sc-if value="{{ avisReprise }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="avis-t" style="margin: {{ margeAvis }}; padding: 18px 20px; border-radius: 12px; border: 1px solid var(--hair); background: var(--changed-soft); display: flex; flex-direction: column; gap: 6px">
+<h2 class="t3" id="avis-t">Moussa Exemple a repris la main à 10 h 46</h2>
+<sc-if value="{{ attente }}" hint-placeholder-val="{{ true }}"><p>Vos {{ nE }} sont dans le brouillon. La saisie que vous étiez en train de faire n'y est pas encore : elle est gardée ici.</p>
+<div style="margin-top: 6px; padding: 12px 14px; border-radius: 9px; background: var(--bg); border: 1px solid var(--hair)"><p class="cap">Demande de congé › Description</p><p>{{ attente }}</p></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px"><button type="button" class="b" onClick="{{ copier }}">{{ copieNom }}</button><span class="det" style="flex: 1; min-width: 220px">Vous pourrez la remettre en un clic dès que la main sera libre.</span></div></sc-if>
+<sc-if value="{{ sansAttente }}" hint-placeholder-val="{{ false }}"><p>Rien n'est perdu : vos {{ nE }} sont dans le brouillon, y compris votre dernière saisie, enregistrée à 10 h 44.</p><p class="det">Vous lisez et vous essayez. Un avis s'affichera ici quand la main se libérera.</p></sc-if>
+</section></sc-if>
+<sc-if value="{{ avisLibre }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="libre-t" style="margin: {{ margeAvis }}; padding: 16px 20px; border-radius: 12px; border: 1px solid var(--hair); background: var(--accent-soft); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px">
+<div style="flex: 1 1 300px"><h2 class="t3" id="libre-t">{{ libreTitre }}</h2><p>{{ libreTexte }}</p><sc-if value="{{ attente }}" hint-placeholder-val="{{ false }}"><div style="margin-top: 10px; padding: 12px 14px; border-radius: 9px; background: var(--bg); border: 1px solid var(--hair)"><p class="cap">Demande de congé › Description</p><p>{{ attente }}</p></div></sc-if></div>
+<button type="button" class="b acc" onClick="{{ prendre }}">{{ libreBouton }}</button></section></sc-if>
+</div>
+
+<sc-if value="{{ pageEnsemble }}" hint-placeholder-val="{{ false }}"><div style="max-width: 1120px; padding: {{ margePage }}; display: flex; flex-direction: column; gap: 32px">
+<div><h1 class="t1">{{ nomProjet }}</h1><p class="det" style="margin-top: 4px">{{ sousTitre }}</p></div>
+<sc-if value="{{ demarrage }}" hint-placeholder-val="{{ false }}"><section class="pile"><h2 class="t3">Par où commencer</h2><p class="det" style="max-width: 640px">{{ demarrage.texte }}</p><ol class="carte" style="margin: 0; padding: 0; list-style: none; max-width: 760px"><sc-for list="{{ demarrage.liste }}" as="x" hint-placeholder-count="3"><li style="border-top: {{ x.filet }}"><button type="button" onClick="{{ x.aller }}" style="width: 100%; border: 0; background: transparent; padding: 14px 18px; display: flex; align-items: center; gap: 14px; text-align: left"><span style="flex: 1"><span class="fort" style="display: block">{{ x.nom }}</span><span class="det">{{ x.texte }}</span></span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink2)"><path d="M9 5l7 7-7 7"></path></svg></button></li></sc-for></ol><p class="det">Tout s'enregistre dans le brouillon. Quand il vous convient, publiez une première version. Vous êtes responsable du projet : ajoutez des personnes depuis « Membres ».</p></section></sc-if>
+<section style="display: flex; flex-direction: column; gap: 12px"><h2 class="lab">À traiter</h2>
+<sc-if value="{{ rienATraiter }}" hint-placeholder-val="{{ false }}"><p class="det">Rien à traiter.</p></sc-if>
+<sc-for list="{{ aTraiter }}" as="x" hint-placeholder-count="2"><button type="button" class="carte" style="padding: 14px 18px; display: flex; align-items: center; gap: 14px; text-align: left; width: 100%" onClick="{{ x.aller }}"><span style="flex: 1"><span class="{{ x.classe }}" style="display: block">{{ x.nom }}</span><span class="det">{{ x.texte }}</span></span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink2)"><path d="M9 5l7 7-7 7"></path></svg></button></sc-for></section>
+<sc-if value="{{ montreSynthese }}" hint-placeholder-val="{{ true }}"><section style="display: flex; flex-direction: column; gap: 12px"><h2 class="lab">Ce que décrit le modèle</h2><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px"><sc-for list="{{ synthese }}" as="x" hint-placeholder-count="4"><div class="carte" style="padding: 16px"><p style="font-size: 24px; line-height: 28px; font-weight: 600">{{ x.n }}</p><p class="fort">{{ x.nom }}</p><p class="cap">{{ x.texte }}</p></div></sc-for></div></section></sc-if>
+</div></sc-if>
+
+<sc-if value="{{ pageObjets }}" hint-placeholder-val="{{ true }}"><div style="display: flex; min-height: 100%">
+<sc-if value="{{ colonne }}" hint-placeholder-val="{{ true }}"><section aria-label="Liste des objets gérés" style="width: 270px; flex-shrink: 0; background: var(--bg); border-right: 1px solid var(--hair); padding: 24px 14px"><h2 class="t2" style="padding: 0 10px">Objets gérés</h2><p class="cap" style="padding: 4px 10px 14px">3 objets gérés, module Congés</p>
+<ul style="display: flex; flex-direction: column; gap: 2px"><li><button type="button" class="ligne">Jour férié</button></li><li><button type="button" class="ligne">Solde de congé annuel</button></li><li><button type="button" class="ligne" aria-current="true">Demande de congé</button></li></ul></section></sc-if>
+<section aria-labelledby="fiche-t" style="flex: 1; min-width: 0; padding: 24px {{ margeFiche }} 48px; display: flex; flex-direction: column; gap: 20px; max-width: 860px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px"><div style="flex: 1 1 260px"><h1 class="t2" id="fiche-t">Demande de congé</h1><p class="det">module « Congés » · chaque fiche se nomme par « Intitulé »</p></div>
+<sc-if value="{{ boutonsSaisie }}" hint-placeholder-val="{{ true }}"><button type="button" class="b" disabled="{{ inactif }}" aria-describedby="raison">Ajouter un attribut</button><button type="button" class="b" disabled="{{ inactif }}" aria-describedby="raison" aria-label="Actions sur « Demande de congé »">Actions</button></sc-if></div>
+<sc-if value="{{ raison }}" hint-placeholder-val="{{ false }}"><p id="raison" style="padding: 10px 14px; border-radius: 9px; background: var(--muted); border: 1px solid var(--hair)"><span class="fort">{{ raison.titre }}</span> <span class="det">{{ raison.texte }}</span> <sc-if value="{{ raison.geste }}" hint-placeholder-val="{{ false }}"><button type="button" class="lien" onClick="{{ demanderReprise }}">Reprendre la main…</button></sc-if></p></sc-if>
+<sc-if value="{{ enregistre }}" hint-placeholder-val="{{ false }}"><p role="status" style="padding: 10px 14px; border-radius: 9px; background: var(--added-soft)">{{ enregistre }}</p></sc-if>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="ch-sing">Libellé au singulier</label><input class="champ" id="ch-sing" defaultValue="Demande de congé" readOnly="{{ inactif }}"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="ch-plur">Libellé au pluriel</label><input class="champ" id="ch-plur" defaultValue="Demandes de congé" readOnly="{{ inactif }}"></div>
+<div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="ch-desc">Description</label><textarea class="champ" id="ch-desc" rows="3" style="resize: vertical" value="{{ texte }}" onChange="{{ saisir }}" onBlur="{{ enregistrer }}" readOnly="{{ inactif }}"></textarea></div></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><h2 class="t3">Attributs</h2>
+<table class="tab" style="background: var(--bg)"><thead><tr><th scope="col" style="width: 44%">Libellé</th><th scope="col" style="width: 34%">Type</th><th scope="col" style="width: 22%">Obligatoire</th></tr></thead><tbody><tr><th scope="row">Type de congé</th><td>Liste de valeurs</td><td>Oui</td></tr><tr><th scope="row">Date de début</th><td>Date</td><td>Oui</td></tr><tr><th scope="row">Date de fin</th><td>Date</td><td>Oui</td></tr><tr><th scope="row">Motif</th><td>Texte</td><td>Non</td></tr><tr><th scope="row">Justificatif</th><td>Fichier</td><td>Non</td></tr><tr><th scope="row">Jours ouvrés</th><td>Nombre entier</td><td>Non</td></tr></tbody></table></div>
+</section></div></sc-if>
+
+<sc-if value="{{ pageBrouillon }}" hint-placeholder-val="{{ false }}"><div class="page" style="padding: {{ margePage }}; box-sizing: content-box; max-width: 820px">
+<div class="rang"><div style="flex: 1 1 280px"><h1 class="t1">Brouillon</h1><p class="det" style="margin-top: 4px">{{ sousBrouillon }}</p></div><sc-if value="{{ publierB }}" hint-placeholder-val="{{ true }}"><button type="button" class="b acc" onClick="{{ versPublier }}">{{ publierB }}</button></sc-if></div>
+<sc-if value="{{ annonceB }}" hint-placeholder-val="{{ false }}"><section class="note ok" role="status"><p class="fort">{{ annonceB.titre }}</p><p>{{ annonceB.texte }}</p></section></sc-if>
+<sc-if value="{{ demandeB }}" hint-placeholder-val="{{ false }}"><p class="note info">{{ demandeB }}</p></sc-if>
+<sc-if value="{{ sansBrouillon }}" hint-placeholder-val="{{ false }}"><div class="carte" style="padding: 24px"><p class="fort">Aucun brouillon ouvert</p><p class="det">Vous voyez la version de référence. La première saisie d'un concepteur ouvre un brouillon.</p></div></sc-if>
+<sc-if value="{{ avecBrouillon }}" hint-placeholder-val="{{ true }}"><section class="pile"><h2 class="t3">Étapes</h2><ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 18px"><sc-for list="{{ etapesB }}" as="x" hint-placeholder-count="4"><li style="display: flex; gap: 14px"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--accent); margin-top: 4px; flex-shrink: 0" aria-hidden="true"></span><div><p class="fort">{{ x.titre }}</p><p class="cap">{{ x.qui }}</p><sc-for list="{{ x.lignes }}" as="y" hint-placeholder-count="1"><p style="margin-top: 3px">{{ y }}</p></sc-for></div></li></sc-for></ol></section></sc-if></div></sc-if>
+<sc-if value="{{ pagePublier }}" hint-placeholder-val="{{ false }}"><div style="padding: {{ margePage }}"><dc-import name="Publication" theme="{{ theme }}" monde="{{ monde }}" projet="{{ projetId }}" personne="{{ personne }}" confirme="{{ pubConfirme }}" phrase="{{ pubPhrase }}" manque="{{ pubManque }}" on-monde="{{ changerMonde }}" on-aller="{{ allerPage }}" hint-size="100%,600px"></dc-import></div></sc-if>
+<sc-if value="{{ pageVersions }}" hint-placeholder-val="{{ false }}"><div style="padding: {{ margePage }}"><dc-import name="Versions" theme="{{ theme }}" monde="{{ monde }}" projet="{{ projetId }}" personne="{{ personne }}" largeur="{{ largeurPage }}" confirme="{{ pubConfirme }}" choix="{{ verChoix }}" on-monde="{{ changerMonde }}" on-aller="{{ allerPage }}" on-importer="{{ importer }}" hint-size="100%,600px"></dc-import></div></sc-if>
+<sc-if value="{{ pageMembres }}" hint-placeholder-val="{{ false }}"><div style="padding: {{ margePage }}"><dc-import name="Membres" theme="{{ theme }}" monde="{{ monde }}" projet="{{ projetId }}" personne="{{ personne }}" retrait="{{ memRetrait }}" on-monde="{{ changerMonde }}" hint-size="100%,600px"></dc-import></div></sc-if>
+
+<sc-if value="{{ pageAutre }}" hint-placeholder-val="{{ false }}"><div style="padding: {{ margePage }}; display: flex; flex-direction: column; align-items: flex-start; gap: 8px"><h1 class="t1">{{ filPage }}</h1><p class="det">Cette page du studio existe déjà : la maquette ne la redessine pas.</p><button type="button" class="lien" onClick="{{ versEtat }}">Revenir à la vue d'ensemble</button></div></sc-if>
+</main></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "default": "clair", "options": ["clair", "sombre"]}, "personne": {"editor": "enum", "default": "awa", "options": ["awa", "moussa", "fatou"]}, "projet": {"editor": "enum", "default": "conges", "options": ["conges", "formulaires", "salles", "achats", "nouveau"]}, "situation": {"editor": "enum", "default": "mienne", "options": ["mienne", "autre", "libre", "confirmation", "reprise", "repriseEnregistree", "remettre", "calme", "demandee", "tiers", "sansAssistant", "apres", "publiee", "repartie", "neufVide", "neufModele", "neufSansAssistant"]}, "page": {"editor": "enum", "default": "objets", "options": ["accueil", "objets", "brouillon", "publier", "versions", "membres"]}, "monde": {"editor": null}, "onMonde": {"editor": null}, "onAccueil": {"editor": null}, "onProjet": {"editor": null}, "onTheme": {"editor": null}, "onPage": {"editor": null}, "onImporter": {"editor": null}, "onEssayer": {"editor": null}, "onAdmin": {"editor": null}, "onSortir": {"editor": null}, "$preview": {"width": 1440, "height": 900}}'>
+const stopper = (e) => { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); };
+const NOMS = { awa: 'Awa Exemple', moussa: 'Moussa Exemple', fatou: 'Fatou Exemple', oumar: 'Oumar Exemple' };
+const DESC = 'Absence demandée par un agent pour une période.';
+const SUITE = ' Un justificatif est demandé au-delà de trois jours.';
+const CH = {
+  justif: ['Ajout de l\'attribut « Justificatif » à « Demande de congé » : fichier.', 'Suppression de l\'attribut « Justificatif » de « Demande de congé ».'],
+  ecran: ['Écran « Demande de congé » : ajout du champ « Justificatif ».', 'Écran « Demande de congé » : retrait du champ « Justificatif ».'],
+  seuil: ['Paramètre « Jours ouvrés au-delà desquels la DRH valide » : valeur par défaut, 10 → 8.', 'Paramètre « Jours ouvrés au-delà desquels la DRH valide » : valeur par défaut, 8 → 10.'],
+  desc: ['Description de « Demande de congé » modifiée.', 'Description de « Demande de congé » remise à son ancien texte.'],
+  exc: ['Ajout de la valeur « Congé exceptionnel » à la liste « Type de congé ».', 'Retrait de la valeur « Congé exceptionnel » de la liste « Type de congé ».'],
+  motif: ['Le motif devient obligatoire pour un congé exceptionnel.', 'Le motif n\'est plus obligatoire pour un congé exceptionnel.'],
+  demandeur: ['Ajout du rôle « Demandeur ».', 'Suppression du rôle « Demandeur ».'],
+  formulaire: ['Ajout de l\'écran « Demande », lié à un objet qui n\'existe pas encore.', 'Suppression de l\'écran « Demande ».'],
+  registre: ['Contenu copié du modèle de départ « Registre à tenir » : un objet géré, deux écrans, un rôle.', 'Retrait du contenu copié du modèle de départ.'],
+  modele: ['Contenu copié du modèle de départ « Demande à valider » : un objet géré, un cycle de vie, deux écrans, deux rôles.', 'Retrait du contenu copié du modèle de départ.'],
+  importe: ['Contenu importé : 2 objets gérés, un cycle de vie, 4 écrans, 2 rôles.', 'Retrait du contenu importé.'],
+  site: ['Ajout de l\'objet géré « Site ».', 'Suppression de l\'objet géré « Site ».'],
+  etage: ['Ajout de l\'attribut « Étage » à « Salle » : texte.', 'Suppression de l\'attribut « Étage » de « Salle ».'],
+  ecranSalle: ['Écran « Salle » : ajout du champ « Étage ».', 'Écran « Salle » : retrait du champ « Étage ».'],
+};
+const M0 = {
+  main: 'awa', depuis: '10 h 12', evt: null, attente: null, desc: DESC, mains: {}, assistant: true, nouveau: null, annonce: null, demandes: {}, autrePersonne: {},
+  brouillons: { conges: { n: 4, par: ['awa'], ch: ['justif', 'ecran', 'seuil', 'desc'] }, formulaires: { n: 2, par: ['awa'], ch: ['demandeur', 'formulaire'] } },
+  versions: {
+    conges: [{ id: 'c1', date: '03/12/2026', heure: '16 h 20', par: 'moussa', phrase: 'Première version', ch: [] }, { id: 'c2', date: '18/12/2026', heure: '11 h 05', par: 'moussa', phrase: 'Ajoute le congé exceptionnel', ch: ['exc', 'motif'] }],
+    formulaires: [], salles: [{ id: 's1', date: '02/12/2026', heure: '09 h 40', par: 'moussa', phrase: 'Première version', ch: [] }],
+    achats: [{ id: 'a1', date: '27/11/2026', heure: '15 h 10', par: 'moussa', phrase: 'Première version', ch: [] }],
+  },
+  membres: { conges: { moussa: 'Responsable', awa: 'Concepteur', fatou: 'Lecteur' }, formulaires: { moussa: 'Responsable', awa: 'Concepteur' }, salles: { moussa: 'Responsable', awa: 'Lecteur' }, achats: { moussa: 'Responsable', awa: 'Lecteur' } },
+  aide: { conges: ['awa'], formulaires: ['awa'] },
+};
+const TITRES = { conges: 'Gestion des congés', formulaires: 'Formulaires internes', salles: 'Réservation de salles', achats: 'Suivi des achats' };
+const nomDe = (m, id) => (id === 'nouveau' && m.nouveau ? m.nouveau.nom : TITRES[id]);
+const droitDe = (m, id, qui) => (m.membres[id] ?? {})[qui] ?? null;
+const mainDe = (m, id) => (id === 'conges' ? m.main : m.mains[id] ?? null);
+const poserMain = (m, id, qui, h) => (id === 'conges' ? { main: qui, depuis: h ?? m.depuis, evt: null } : { mains: { ...m.mains, [id]: qui }, heures: { ...m.heures, [id]: h } });
+const inverse = (c) => (c[0] === '-' ? c.slice(1) : '-' + c);
+const phraseDe = (c) => (c[0] === '-' ? CH[c.slice(1)][1] : CH[c][0]);
+const net = (l) => { const s = []; for (const c of l) { const i = s.lastIndexOf(inverse(c)); if (i >= 0) s.splice(i, 1); else if (!s.includes(c)) s.push(c); } return s; };
+const contenu = (m, id) => net([...m.versions[id].flatMap((v) => v.ch), ...(m.brouillons[id]?.ch ?? [])]);
+const enEchec = (m, id) => contenu(m, id).includes('seuil');
+const enErreur = (m, id) => contenu(m, id).includes('formulaire');
+const derniere = (m, id) => m.versions[id][m.versions[id].length - 1] ?? null;
+const etapes = (n) => n + (n > 1 ? ' étapes' : ' étape');
+const brouillonDe = (m, id) => { const b = m.brouillons[id]; return !b ? null : b.repris ? 'Brouillon repris du ' + b.repris : !m.versions[id].length ? 'Premier brouillon' : 'Brouillon, ' + etapes(b.n); };
+const sans = (o, k) => { const n = { ...o }; delete n[k]; return n; };
+const SCENARIO = 'Au-delà de 10 jours ouvrés, la DRH valide après le chef de service';
+function compte(c, moi, theme) {
+  const f = () => c.setState((s) => ({ compte: !s.compte }));
+  return { initiales: moi[0].toUpperCase() + 'E', personneNom: NOMS[moi], compteNom: 'Compte de ' + NOMS[moi], compteOuvert: !!c.state.compte, basculerCompte: f, echapCompte: (e) => { if (e.key === 'Escape' && c.state.compte) { stopper(e); f(); } },
+    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
+    autreTheme: theme === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre', changerTheme: () => { const t = theme === 'sombre' ? 'clair' : 'sombre'; if (c.props.onTheme) c.props.onTheme(t); c.setState({ theme: t, compte: false }); } };
+}
+function mesurer(c) { const m = () => { const l = c.racine ? c.racine.offsetWidth : 0; if (l && l !== c.state.l) c.setState({ l }); }; m(); if (window.ResizeObserver && c.racine) { c.ro = new ResizeObserver(m); c.ro.observe(c.racine); } }
+const deQui = (q) => (/^[AEIOUYH]/i.test(NOMS[q]) ? 'd\'' : 'de ') + NOMS[q];
+const NEUF = { ...M0, mains: { nouveau: 'awa' }, heures: { nouveau: '10 h 50' }, versions: { ...M0.versions, nouveau: [] }, membres: { ...M0.membres, nouveau: { awa: 'Responsable' } } };
+const APRES = { ...M0, main: null, desc: DESC, brouillons: { formulaires: M0.brouillons.formulaires }, versions: { ...M0.versions, conges: [...M0.versions.conges, { id: 'c3', date: '22/12/2026', heure: '10 h 52', par: 'moussa', phrase: 'Demande un justificatif', ch: M0.brouillons.conges.ch, echec: true }] } };
+const SITUATIONS = {
+  calme: { ...M0, main: null }, demandee: { ...M0, main: null, demandes: { conges: { par: 'awa', phrase: 'Demande un justificatif' } } }, tiers: { ...M0, main: null, autrePersonne: { conges: true }, brouillons: { ...M0.brouillons, conges: { ...M0.brouillons.conges, par: ['awa', 'moussa'] } } },
+  sansAssistant: { ...M0, assistant: false }, apres: APRES, publiee: { ...APRES, annonce: { titre: 'Version publiée', texte: '« Demande un justificatif » est la version de référence du projet. Rien n\'a été mis en service.' } },
+  repartie: { ...APRES, main: 'moussa', depuis: '10 h 55', brouillons: { ...APRES.brouillons, conges: { n: 1, repris: '18/12/2026', par: ['moussa'], ch: ['-desc', '-seuil', '-ecran', '-justif'] } }, annonce: { titre: 'Brouillon ouvert', texte: 'Il reprend la version du 18/12/2026, « Ajoute le congé exceptionnel ». Vous avez la main ; les 3 versions publiées sont toujours là.' } },
+  neufVide: { ...NEUF, nouveau: { nom: 'Demandes de matériel', depart: 'vide' }, brouillons: { ...M0.brouillons, nouveau: { n: 1, par: ['awa'], ch: [] } } },
+  neufModele: { ...NEUF, nouveau: { nom: 'Demandes de matériel', depart: 'modele' }, brouillons: { ...M0.brouillons, nouveau: { n: 1, par: ['awa'], ch: ['modele'] } } },
+  neufSansAssistant: { ...NEUF, assistant: false, nouveau: { nom: 'Demandes de matériel', depart: 'vide' }, brouillons: { ...M0.brouillons, nouveau: { n: 1, par: ['awa'], ch: [] } } },
+
+  mienne: M0, autre: M0, confirmation: M0,
+  libre: { ...M0, main: null, evt: 'rendue' },
+  reprise: { ...M0, main: 'moussa', depuis: '10 h 46', evt: 'reprise', attente: DESC + SUITE },
+  repriseEnregistree: { ...M0, main: 'moussa', depuis: '10 h 46', evt: 'reprise' },
+  seance: M0, panne: { ...M0 },
+  remettre: { ...M0, main: null, evt: 'libreApres', attente: DESC + SUITE },
+};
+const ICONES = { accueil: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', besoin: 'M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17', anomalies: 'M12 4l9 16H3zM12 10v4M12 17h.01', objets: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', cycles: 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v3a3 3 0 0 0 3 3h4', ecrans: 'M3 5h18v12H3zM8 21h8M12 17v4', droits: 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z', assistant: 'M4 5h16v11H9l-5 4z', propositions: 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2h4l1-2h5', versions: 'M12 4a8 8 0 1 1-7.4 5M4.500 4.500V9H9M12 8v4.500l3 2', membres: 'M9 11a3.500 3.500 0 1 0 0-7a3.500 3.500 0 0 0 0 7M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 4.500a3.500 3.500 0 0 1 0 6.500M17.500 14.500c2.200.8 3.500 2.800 3.500 5.500', brouillon: 'M6 4v16M18 8v3a4 4 0 0 1-4 4H6M18 4v.01' };
+const PROJETS = {
+  conges: { nom: 'Gestion des congés', sous: 'Module Congés', n: { besoin: '22 à confirmer', anomalies: '0', objets: '3', cycles: '1', ecrans: '11', droits: '3'}, aTraiter: [{ nom: '22 hypothèses à confirmer', classe: 'fort', texte: 'À confirmer ou à rejeter.' }], synthese: [['3', 'Objets gérés', 'Jour férié, Solde de congé annuel, Demande de congé'], ['4', 'Fonctionnalités', 'Gérer les soldes, Saisir ses demandes, Tableau de bord des absences, Valider les demandes'], ['1', 'Cycle de vie', 'Cycle de vie d\'une demande de congé (5 états)'], ['3', 'Rôles applicatifs', 'Agent, Chef de service, DRH']] },
+  formulaires: { nom: 'Formulaires internes', sous: 'Module Formulaires internes', n: { anomalies: '1', objets: '0', cycles: '0', ecrans: '0', droits: '1' }, aTraiter: [], synthese: [['0', 'Objet géré', '—'], ['0', 'Fonctionnalité', '—'], ['0', 'Cycle de vie', '—'], ['1', 'Rôle', 'Demandeur']] },
+  achats: { nom: 'Suivi des achats', sous: 'Projet archivé', n: { anomalies: '0' }, aTraiter: [], synthese: [] },
+  nouveau: { sous: '', n: {}, aTraiter: [], synthese: [] },
+  salles: { nom: 'Réservation de salles', sous: 'Module Réservations', n: { anomalies: '0', objets: '3', cycles: '1', ecrans: '7', droits: '3' }, aTraiter: [], synthese: [['3', 'Objets gérés', 'Type de salle, Salle, Réservation'], ['3', 'Fonctionnalités', 'Gérer les salles, Réserver une salle, Valider une réservation'], ['1', 'Cycle de vie', 'Cycle de vie d\'une réservation'], ['3', 'Rôles applicatifs', 'Agent, Gestionnaire des salles, Directeur']] },
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props); const sit = props.situation ?? 'mienne';
+    this.state = { monde: SITUATIONS[sit] ?? M0, page: props.page ?? 'objets', ouvert: sit === 'confirmation' ? 'confirmation' : props.ouvert ?? '', l: 0, compte: false, theme: null, seance: !!props.seance, replie: null, brut: props.seance || props.panne === 'service' ? DESC + SUITE : null, enregistre: '', copie: false };
+    this.refRacine = (n) => { this.racine = n; }; this.refBtnProjets = (n) => { this.bp = n; }; this.refBtnContexte = (n) => { this.bc = n; }; this.refListe = (n) => { this.li = n; }; this.refConfirmer = (n) => { this.cf = n; };
+  }
+  componentDidMount() { mesurer(this); }
+  componentWillUnmount() { if (this.ro) this.ro.disconnect(); }
+  componentDidUpdate(avant) {
+    if (avant.projet !== this.props.projet || avant.personne !== this.props.personne) this.setState({ ouvert: '', compte: false, brut: null, enregistre: '', ...(avant.projet !== this.props.projet ? { page: this.props.page ?? 'accueil' } : {}) });
+    if (this.viser) { const v = this.viser; this.viser = null; if (v === 'liste' && this.li) this.li.querySelector('button').focus(); if (v === 'confirmer' && this.cf) this.cf.focus(); if (v === 'contexte' && this.bc) this.bc.focus(); if (v === 'projets' && this.bp) this.bp.focus(); }
+  }
+  monde() { return this.props.monde ?? this.state.monde; }
+  changer(m, suite) { const n = { ...this.monde(), ...m }; if (this.props.onMonde) this.props.onMonde(n); this.setState({ monde: n, enregistre: '', ...suite }); }
+  etapes(m, id, b, v) {
+    const h = ['09 h 50', '09 h 58', '10 h 21', '10 h 44', '10 h 47', '10 h 49'];
+    const l = b.ch.map((c, i) => ({ n: b.repris ? 1 : i + 1, texte: phraseDe(c), qui: NOMS[b.par[Math.min(i, b.par.length - 1)]] + ', ' + (id === 'nouveau' || b.repris ? 'aujourd\'hui' : 'aujourd\'hui à ' + h[Math.min(i, 5)]) }));
+    return b.repris ? [{ n: 1, titre: 'Étape 1 · contenu de la version du ' + b.repris, qui: NOMS[b.par[0]] + ', aujourd\'hui', lignes: l.length ? l.map((x) => x.texte) : ['Même contenu que la version de référence, pour l\'instant.'] }] : l.map((x) => ({ titre: 'Étape ' + x.n, qui: x.qui, lignes: [x.texte] })).reverse();
+  }
+  premiers(m, vers, lecteur) {
+    const d = m.nouveau.depart, t = { vide: 'Le projet est vide. Voici dans quel ordre commencer ; rien n\'est obligatoire.', modele: 'Le contenu du modèle de départ est copié dans votre brouillon. Il est à vous : adaptez-le librement.', importe: 'Le contenu importé est dans votre brouillon. Relisez-le avant de publier une première version.' }[d];
+    const l = d === 'vide' ? [['Écrire le besoin', 'Ce que l\'application doit permettre, en quelques phrases.', 'besoin'], ['Créer un premier objet géré', 'Ce que l\'on suit : une demande, un matériel, un dossier.', 'objets'], ['Créer un écran', 'Une liste ou une fiche, à partir de l\'objet.', 'ecrans']] : [['Relire les objets gérés', 'Renommez-les et ajustez leurs attributs.', 'objets'], ['Relire le cycle de vie', 'Les états, et qui valide.', 'cycles'], ['Relire les droits', 'Qui voit et fait quoi dans l\'application.', 'droits']];
+    return { texte: t, liste: l.map(([nom, texte, page], i) => ({ nom, texte, filet: i ? '1px solid var(--hair)' : '0', aller: () => vers(page) })) };
+  }
+  renderVals() {
+    const p = this.props, s = this.state, moi = p.personne ?? 'awa', id = p.projet ?? 'conges', P0 = PROJETS[id] ?? PROJETS.conges, m = this.monde(), archive = id === 'achats';
+    const theme = s.theme ?? p.theme ?? 'clair', l = s.l || Number(p.largeur ?? 1440), large = l >= 1240, tel = l < 700, moyen = !large && !tel;
+    const droit = droitDe(m, id, moi) ?? 'Lecteur', lecteur = droit === 'Lecteur' || archive;
+    const b = m.brouillons[id], v = derniere(m, id), nE = b ? etapes(b.n) : '', erreur = enErreur(m, id), echec = enEchec(m, id), depuis = id === 'conges' ? m.depuis : m.heures?.[id] ?? '10 h 41';
+    const P = { ...P0, nom: nomDe(m, id), quoi: b ? brouillonDe(m, id) : 'Version du ' + v?.date, court: b ? 'Brouillon' : 'Version du ' + v?.date, origine: b ? (b.repris ? 'Il reprend le contenu de la version du ' + b.repris + '.' : v ? 'Il part de la version du ' + v.date + ', « ' + v.phrase + ' », par ' + NOMS[v.par] + '.' : 'Ce projet n\'a encore jamais été publié.') : '« ' + v?.phrase + ' ». Aucun brouillon en cours.', etat: erreur ? '1 erreur' : echec ? '1 scénario en échec' : 'Modèle valide', etatClasse: erreur ? 'err' : echec ? 'chg' : '', point: erreur ? 'var(--removed)' : echec ? 'var(--changed)' : 'var(--ok)', etatDetail: erreur ? '1 erreur du modèle' : echec ? 'Modèle sans erreur, 1 scénario en échec' : 'Modèle valide', n: { ...P0.n, brouillon: b && !b.repris && v ? nE : '' } };
+    const main = archive ? null : mainDe(m, id), autre = main && main !== moi, prenoms = { awa: 'Awa', moussa: 'Moussa', fatou: 'Fatou', oumar: 'Oumar' }, jeModifie = main === moi;
+    const page = s.page, deplie = s.replie === null ? l >= 1100 : !s.replie;
+    const vers = (x, garder) => { this.setState({ page: x, ouvert: '' }); if (p.onPage) p.onPage(x); if (m.annonce && !garder) this.changer({ annonce: null }); }, aller = (x) => () => vers(x);
+    const fermer = (v) => { this.viser = v; this.setState({ ouvert: '' }); };
+    const prendre = () => { const avec = m.attente && moi === 'awa'; this.viser = 'contexte'; this.changer({ ...poserMain(m, id, moi, '10 h 47'), attente: null, desc: avec ? m.attente : m.desc }, { ouvert: '', brut: null, enregistre: avec ? 'Enregistré dans le brouillon : votre saisie gardée est remise dans « Description ».' : '' }); };
+    const conges = id === 'conges', vide = id === 'nouveau' && m.nouveau?.depart === 'vide', libre = conges && !main && !lecteur;
+    const avisLibre = libre && ((m.evt === 'rendue' && moi !== 'awa') || (m.evt === 'libreApres' && moi === 'awa') || (m.attente && moi === 'awa'));
+    const avisReprise = conges && m.evt === 'reprise' && moi === 'awa' && autre, garde = moi === 'awa' ? m.attente : null;
+    const pages = { accueil: '', besoin: 'Besoin', anomalies: 'Anomalies', objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', assistant: 'Assistant', propositions: 'Propositions', brouillon: 'Brouillon', versions: 'Versions', membres: 'Membres', publier: 'Publier' };
+    const entree = (x) => { const nom = x === 'accueil' ? 'Vue d\'ensemble' : pages[x], n = P.n[x] ?? ''; return { nom, n, icone: ICONES[x], courant: page === x || (page === 'publier' && x === 'brouillon') ? 'page' : undefined, nomComplet: n ? nom + ', ' + n : nom, bulle: deplie ? undefined : nom, aller: aller(x) }; };
+    const lien = archive ? 'Ce projet est archivé.' : lecteur ? 'Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.' : '';
+    const visibles = ['nouveau', 'conges', 'formulaires', 'salles'].filter((x) => (x !== 'nouveau' || m.nouveau) && droitDe(m, x, moi));
+    return {
+      theme, hauteur: p.hauteur ?? '100vh', refRacine: this.refRacine, refBtnProjets: this.refBtnProjets, refBtnContexte: this.refBtnContexte, refListe: this.refListe, refConfirmer: this.refConfirmer,
+      large, pasTel: !tel, ecart: large ? '10px' : '6px', bord: tel ? '8px' : '16px', retrait: tel ? 1 : 0, rechercheLarge: large, rechercheIcone: moyen,
+      nomProjet: P.nom, nomSelecteur: P.nom + ', changer de projet', filPage: large || page === 'autre' ? pages[page] : (['accueil', 'objets'].includes(page) ? '' : pages[page]),
+      projetsOuverts: s.ouvert === 'projets', contexteOuvert: ['contexte', 'confirmation'].includes(s.ouvert), enPanneau: s.ouvert === 'contexte', enConfirmation: s.ouvert === 'confirmation', popEtroit: tel ? 'position: fixed; top: 58px; left: 8px; right: 8px; width: auto' : '',
+      basculerProjets: () => { if (s.ouvert === 'projets') fermer('projets'); else { this.viser = 'liste'; this.setState({ ouvert: 'projets' }); } },
+      basculerContexte: () => { if (s.ouvert) fermer('contexte'); else this.setState({ ouvert: 'contexte' }); },
+      clavierProjets: (e) => { if (s.ouvert !== 'projets') return; if (e.key === 'Escape') { stopper(e); fermer('projets'); } if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.li) { e.preventDefault(); const b = [...this.li.querySelectorAll('button')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); } },
+      clavierContexte: (e) => { if (e.key === 'Escape' && s.ouvert) { stopper(e); fermer('contexte'); } },
+      autresProjets: visibles.map((x) => ({ nom: nomDe(m, x), courant: x === id ? 'true' : undefined, sous: m.brouillons[x] ? 'Brouillon, ' + (mainDe(m, x) === moi ? 'vous modifiez' : mainDe(m, x) ? prenoms[mainDe(m, x)] + ' modifie' : 'personne ne modifie') : 'Version du ' + derniere(m, x)?.date, aller: () => { if (x === id || !p.onProjet) fermer('projets'); else p.onProjet(x); } })),
+      versAccueil: () => { if (p.onAccueil) p.onAccueil(); else fermer('projets'); },
+      quoi: P.quoi, quoiBarre: large ? P.quoi : P.court, origine: P.origine, aBrouillon: !!b, enModification: !archive, versBrouillon: aller('brouillon'),
+      qui: jeModifie ? 'Vous modifiez' : autre ? prenoms[main] + ' modifie' + (large && l >= 1240 ? ' depuis ' + depuis : '') : archive ? 'Archivé' : lecteur && !b ? 'Lecture' : 'Personne ne modifie',
+      nomContexte: P.quoi + '. ' + (jeModifie ? 'Vous modifiez' : autre ? prenoms[main] + ' Exemple modifie depuis ' + depuis : 'Personne ne modifie') + '. Voir le détail',
+      jeModifie, initialesMain: autre ? prenoms[main][0] + 'E' : null,
+      mainTitre: jeModifie ? 'Vous, depuis ' + depuis : autre ? prenoms[main] + ' Exemple, depuis ' + depuis : 'Personne pour l\'instant',
+      mainTexte: jeModifie ? 'Les autres membres lisent et essaient pendant ce temps. La main se rend d\'elle-même après 30 minutes sans saisie.' : lecteur ? lien : autre ? (droit === 'Responsable' ? 'Dernière saisie à 10 h 44. En tant que responsable, vous pouvez reprendre la main.' : 'Vous lisez et vous essayez. Un avis vous le dira dès que la main se libérera.') : (b ? 'Votre première saisie prend la main.' : 'Votre première saisie ouvre un brouillon et prend la main.') + (b ? ' Vous pouvez aussi la prendre maintenant.' : ''),
+      peutPrendre: !main && !lecteur && !!b, peutReprendre: !!autre && droit === 'Responsable',
+      rendre: () => { this.viser = 'contexte'; this.changer({ ...poserMain(m, id, null), evt: 'rendue' }, { ouvert: '' }); }, prendre,
+      demanderReprise: () => { this.viser = 'confirmer'; this.setState({ ouvert: 'confirmation' }); }, annulerReprise: () => fermer('contexte'),
+      reprendre: () => { this.viser = 'contexte'; this.changer({ ...poserMain(m, id, moi, '10 h 46'), evt: 'reprise', demandes: sans(m.demandes, id) }, { ouvert: '' }); },
+      etat: P.etat, etatClasse: P.etatClasse, etatPoint: P.point, etatDetail: P.etatDetail, versEtat: aller('accueil'),
+      deplie, largeurMenu: deplie ? '216px' : '60px', nomRepli: deplie ? 'Replier le panneau' : 'Déplier le panneau', replier: () => this.setState({ replie: deplie }),
+      menu: [{ nom: 'Projet', entrees: ['accueil', 'besoin', 'anomalies', 'membres'].map(entree) }, { nom: 'Modèle', entrees: ['objets', 'cycles', 'ecrans', 'droits'].map(entree) }, { nom: 'Travail', entrees: [...(m.assistant && (m.aide[id] ?? []).includes(moi) && !archive ? ['assistant'] : []), 'propositions', 'brouillon', 'versions'].map(entree) }],
+      avisReprise, attente: garde, sansAttente: !garde, avisLibre, margeAvis: large ? '24px 40px' : '16px 24px',
+      libreTitre: garde ? 'La main est libre' : 'Awa Exemple a rendu la main', libreTexte: garde ? 'Votre saisie gardée peut rejoindre le brouillon. Ce champ n\'a pas changé entre-temps.' : 'Le brouillon garde ses ' + nE + '. Vous pouvez continuer à partir de là.', libreBouton: garde ? 'Prendre la main et remettre ma saisie' : 'Prendre la main',
+      copieNom: s.copie ? 'Texte copié' : 'Copier le texte', copier: () => { try { navigator.clipboard.writeText(garde).catch(() => {}); } catch (e) { /* presse-papiers refusé */ } this.setState({ copie: true }); },
+      fondPage: page === 'objets' && conges ? 'var(--detail)' : 'var(--bg)', margePage: large ? '40px 48px 64px' : '28px 24px 48px', margeFiche: large ? '40px' : '24px', colonne: l >= 1240,
+      pageEnsemble: page === 'accueil', pageObjets: page === 'objets' && conges, pageAutre: !['accueil', 'brouillon', 'publier', 'versions', 'membres'].includes(page) && !(page === 'objets' && conges), pageBrouillon: page === 'brouillon', pagePublier: page === 'publier', pageVersions: page === 'versions', pageMembres: page === 'membres', monde: m, projetId: id, personne: moi, largeurPage: l - (tel ? 0 : deplie ? 216 : 60), changerMonde: (x) => this.changer(x), allerPage: vers, importer: () => p.onImporter && p.onImporter(id), essayer: () => p.onEssayer && p.onEssayer(),
+      pubConfirme: !!p.confirme, pubPhrase: p.phrase ?? '', pubManque: !!p.manque, verChoix: p.choix ?? null, memRetrait: p.retrait ?? null, nE,
+      archive, panne: p.panne === 'service', saturation: p.panne === 'taille', seance: s.seance, reconnecter: () => this.setState({ seance: false, enregistre: 'Vous êtes reconnecté. Votre saisie est là où vous l\'aviez laissée.' }),
+      sansBrouillon: !b, avecBrouillon: !!b, etapesB: b ? this.etapes(m, id, b, v) : [], publierB: b && !lecteur ? (droit === 'Responsable' ? (m.demandes[id] ? 'Relire et publier' : 'Publier…') : m.demandes[id] ? 'Voir la demande' : 'Demander la publication…') : null, versPublier: aller('publier'), sousBrouillon: b ? P.quoi + ' · ' + (v ? 'part de la version du ' + (b.repris ?? v.date) : 'jamais publié') : 'Une copie de travail du projet, pour essayer des changements avant de les publier', demandeB: b && m.demandes[id] ? NOMS[m.demandes[id].par] + ' demande la publication : « ' + m.demandes[id].phrase + ' ».' : null, annonceB: m.annonce,
+      demarrage: id === 'nouveau' && !v ? this.premiers(m, vers, lecteur) : null, montreSynthese: P.synthese.length > 0,
+      sousTitre: id === 'nouveau' ? (v ? 'Version du ' + v.date : 'Nouveau projet, jamais publié') : id === 'formulaires' ? P.sous + (v ? '' : ' · jamais publié') : P.sous, rienATraiter: !(P.aTraiter.length || erreur || echec || (m.demandes[id] && droit === 'Responsable')), aTraiter: [...(m.demandes[id] && droit === 'Responsable' ? [{ nom: NOMS[m.demandes[id].par] + ' demande la publication', classe: 'fort', texte: '« ' + m.demandes[id].phrase + ' »', aller: aller('publier') }] : []), ...(erreur ? [{ nom: '1 erreur du modèle', classe: 'err', texte: 'À corriger avant de publier.', aller: aller('anomalies') }] : []), ...(echec ? [{ nom: '1 scénario en échec', classe: 'chg', texte: '« ' + SCENARIO + ' »', aller: aller('besoin') }] : []), ...P.aTraiter.map((x) => ({ ...x, aller: aller('besoin') }))], synthese: P.synthese.map(([n, nom, texte]) => ({ n, nom, texte })),
+      boutonsSaisie: !lecteur, inactif: lecteur || !!autre,
+      raison: lecteur ? { titre: b ? 'Vous lisez le brouillon.' : 'Vous lisez la version de référence.', texte: lien } : autre && !avisReprise ? { titre: prenoms[main] + ' Exemple modifie ce projet depuis ' + depuis + '.', texte: 'Les champs se rouvriront dès que la main sera libre.', geste: droit === 'Responsable' } : autre ? { titre: 'Lecture.', texte: 'Moussa Exemple modifie ce projet depuis ' + depuis + '.' } : null,
+      enregistre: s.enregistre, texte: s.brut ?? m.desc,
+      saisir: (e) => { const t = e.target.value; if (!main && !lecteur) this.changer({ ...poserMain(m, id, moi, '10 h 47') }, { brut: t }); else this.setState({ brut: t }); },
+      enregistrer: () => { if (s.brut !== null && s.brut !== m.desc && jeModifie) this.changer({ desc: s.brut, demandes: sans(m.demandes, id), brouillons: { ...m.brouillons, [id]: b ? { ...b, n: b.ch.includes('desc') ? b.n : b.n + 1, par: b.par.includes(moi) ? b.par : [...b.par, moi], ch: net([...b.ch, 'desc']) } : { n: 1, par: [moi], ch: ['desc'] } } }, { brut: null, enregistre: 'Enregistré dans le brouillon : description de « Demande de congé » modifiée.' }); },
+      ...compte(this, moi, theme),
+    };
+  }
+}
+</script>
+</body>
+</html>

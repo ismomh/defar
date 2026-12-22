@@ -1,0 +1,54 @@
+<div class="at {{ theme }}" ref="{{ refRacine }}" style="min-height: {{ hauteur }}">
+<header style="height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--hair)">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</span>
+<span style="flex: 1"></span>
+@@COMPTE@@
+</header>
+<main style="max-width: 1120px; margin: 0 auto; padding: {{ marge }}; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><h1 class="t1" style="flex: 1; min-width: 180px">Mes projets</h1>
+<sc-if value="{{ pasVide }}" hint-placeholder-val="{{ true }}"><button type="button" class="b" onClick="{{ nouveau }}">Nouveau projet</button></sc-if></div>
+
+<sc-if value="{{ vide }}" hint-placeholder-val="{{ false }}">
+<section class="carte" style="padding: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px"><h2 class="t2">Aucun projet pour l'instant</h2><p class="det" style="max-width: 560px">Créez un projet, ou demandez au responsable d'un projet existant de vous y ajouter : il apparaîtra ici.</p><button type="button" class="b acc" style="margin-top: 8px" onClick="{{ nouveau }}">Créer un projet</button></section>
+</sc-if>
+
+<sc-if value="{{ reprise }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="titre-reprise" style="display: flex; flex-direction: column; gap: 10px">
+<h2 class="lab" id="titre-reprise">{{ reprise.titre }}</h2>
+<div class="carte" style="padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px"><h3 class="t2">{{ reprise.nom }}</h3><p>{{ reprise.ou }}</p><p class="det">{{ reprise.detail }}</p></div>
+<button type="button" class="b acc" onClick="{{ reprise.ouvrir }}" aria-label="{{ reprise.nomBouton }}" style="flex-grow: {{ etire }}; min-height: {{ cible }}">{{ reprise.bouton }}</button>
+<sc-if value="{{ unique }}" hint-placeholder-val="{{ false }}">
+<dl style="flex: 1 0 100%; margin: 0; padding-top: 16px; border-top: 1px solid var(--hair); display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px 24px">
+<sc-for list="{{ reprise.faits }}" as="f" hint-placeholder-count="4"><div><dt class="cap">{{ f.nom }}</dt><dd style="margin: 2px 0 0"><span class="{{ f.classe }}">{{ f.val }}</span><span class="cap" style="display: block">{{ f.sous }}</span></dd></div></sc-for>
+</dl></sc-if>
+</div></section>
+</sc-if>
+
+<sc-if value="{{ liste }}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="titre-liste" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+<h2 class="lab" id="titre-liste" role="status" style="flex: 1; min-width: 110px">{{ compte }}</h2>
+<sc-if value="{{ filtres }}" hint-placeholder-val="{{ false }}"><div class="seg" role="group" aria-label="Montrer"><sc-for list="{{ filtres }}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{ x.on }}" onClick="{{ x.choisir }}">{{ x.nom }}</button></sc-for></div></sc-if>
+<div style="position: relative; flex: 0 1 {{ largeurRecherche }}; min-width: 200px"><label class="vh" htmlFor="recherche-projet">Rechercher un projet</label><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; margin-top: -8px; color: var(--ink2)"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13M15.5 15.5L20 20"></path></svg><input id="recherche-projet" class="champ" type="search" placeholder="Rechercher un projet" value="{{ recherche }}" onChange="{{ chercher }}" style="padding-left: 34px; min-height: {{ cible }}"></div>
+</div>
+
+<sc-if value="{{ rien }}" hint-placeholder-val="{{ false }}"><div class="carte" style="padding: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px"><p style="flex: 1">Aucun projet ne correspond.</p><button type="button" class="b" onClick="{{ effacer }}">Tout montrer</button></div></sc-if>
+
+<sc-if value="{{ enTable }}" hint-placeholder-val="{{ true }}">
+<table class="tab {{ densite }}"><thead><tr><th scope="col" style="width: 26%">Projet</th><th scope="col" style="width: 13%">Mon droit</th><th scope="col" style="width: 21%">Brouillon</th><th scope="col" style="width: 24%">Dernière version</th><th scope="col" style="width: 16%">À corriger</th></tr></thead>
+<tbody><sc-for list="{{ projets }}" as="p" hint-placeholder-count="3"><tr>
+<th scope="row"><button type="button" class="lien" style="font-weight: 500; color: var(--ink)" onClick="{{ p.ouvrir }}">{{ p.nom }}</button></th>
+<td>{{ p.droit }}</td>
+<td><span class="{{ p.bClasse }}">{{ p.brouillon }}</span><sc-if value="{{ p.bSous }}" hint-placeholder-val="{{ true }}"><span class="cap" style="display: block">{{ p.bSous }}</span></sc-if></td>
+<td><span class="{{ p.vClasse }}">{{ p.version }}</span><sc-if value="{{ p.vSous }}" hint-placeholder-val="{{ true }}"><span class="cap" style="display: block">{{ p.vSous }}</span></sc-if></td>
+<td><span class="{{ p.eClasse }}">{{ p.etat }}</span></td></tr></sc-for></tbody></table>
+</sc-if>
+
+<sc-if value="{{ enCartes }}" hint-placeholder-val="{{ false }}">
+<ul class="carte"><sc-for list="{{ projets }}" as="p" hint-placeholder-count="3"><li style="border-top: {{ p.filet }}"><button type="button" onClick="{{ p.ouvrir }}" style="width: 100%; border: 0; background: transparent; padding: 14px 16px; text-align: left; display: flex; align-items: center; gap: 12px"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500; font-size: 15px">{{ p.nom }}</span><span class="cap">{{ p.droit }} · {{ p.vCourte }}</span><span class="cap">{{ p.bCourt }}</span><sc-if value="{{ p.aCorriger }}" hint-placeholder-val="{{ true }}"><span class="{{ p.eClasse }}">{{ p.etat }}</span></sc-if></span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink2)"><path d="M9 5l7 7-7 7"></path></svg></button></li></sc-for></ul>
+</sc-if>
+
+<sc-if value="{{ archives }}" hint-placeholder-val="{{ true }}"><details><summary class="det" style="cursor: pointer; min-height: 32px; display: list-item; line-height: 32px">1 projet archivé</summary><p style="padding: 6px 16px"><button type="button" class="lien" onClick="{{ versArchive }}">Suivi des achats</button> <span class="det">· archivé</span></p></details></sc-if>
+</section></sc-if>
+</main></div>

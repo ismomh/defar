@@ -1,0 +1,1176 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T15:10:00Z"
+ },
+ "title": "UX-E · Accueil, projets, membres et versions",
+ "launch": {
+  "view": "canvas",
+  "page": "proto"
+ },
+ "pages": [
+  {
+   "id": "proto",
+   "name": "Prototype"
+  },
+  {
+   "id": "entree",
+   "name": "1. Entrée"
+  },
+  {
+   "id": "accueil",
+   "name": "2. Accueil"
+  },
+  {
+   "id": "nouveau",
+   "name": "3. Nouveau projet"
+  },
+  {
+   "id": "import",
+   "name": "4. Import"
+  },
+  {
+   "id": "barre",
+   "name": "5. Barre de contexte"
+  },
+  {
+   "id": "main",
+   "name": "6. Qui a la main"
+  },
+  {
+   "id": "publier",
+   "name": "7. Publier"
+  },
+  {
+   "id": "versions",
+   "name": "8. Versions"
+  },
+  {
+   "id": "membres",
+   "name": "9. Membres"
+  },
+  {
+   "id": "admin",
+   "name": "10. Administration"
+  },
+  {
+   "id": "sans",
+   "name": "11. Sans assistant"
+  },
+  {
+   "id": "etats",
+   "name": "12. États"
+  },
+  {
+   "id": "essai",
+   "name": "Essayer"
+  },
+  {
+   "id": "composants",
+   "name": "Composants"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Prototype : de la connexion aux versions",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Accueil.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Awa, trois projets actifs",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilSombre.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Thème sombre",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilUn.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 620,
+   "title": "Un seul projet (Fatou, lectrice)",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilVide.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 620,
+   "title": "Aucun projet",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilQuarante.dc.html": {
+   "x": 0,
+   "y": 1760,
+   "w": 1440,
+   "h": 2020,
+   "title": "Quarante projets (noms de remplissage)",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilTablette.dc.html": {
+   "x": 1520,
+   "y": 1760,
+   "w": 1024,
+   "h": 800,
+   "title": "1024 px",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilTelephone.dc.html": {
+   "x": 2624,
+   "y": 1760,
+   "w": 390,
+   "h": 844,
+   "title": "390 px",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AccueilTelephoneSombre.dc.html": {
+   "x": 2624,
+   "y": 2724,
+   "w": 390,
+   "h": 844,
+   "title": "390 px, sombre",
+   "page": "accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreContexte.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 680,
+   "title": "Témoin de contexte ouvert",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreProjets.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 680,
+   "title": "Passer à un autre projet",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreErreur.dc.html": {
+   "x": 0,
+   "y": 800,
+   "w": 1440,
+   "h": 680,
+   "title": "Jamais publié, une erreur du modèle",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreVersion.dc.html": {
+   "x": 1520,
+   "y": 800,
+   "w": 1440,
+   "h": 680,
+   "title": "Version, sans brouillon, Awa lectrice",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreTablette.dc.html": {
+   "x": 0,
+   "y": 1600,
+   "w": 1024,
+   "h": 680,
+   "title": "1024 px, menu replié",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BarreSombre.dc.html": {
+   "x": 1520,
+   "y": 1600,
+   "w": 1440,
+   "h": 680,
+   "title": "Thème sombre",
+   "page": "barre",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Projet.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "1. J'ai la main (Awa)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainAutre.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2a. Awa modifie, vu par Moussa, responsable",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainLecteur.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "2b. Awa modifie, vu par Fatou, lectrice",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainLibre.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "3. La main s'est libérée (Moussa)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainConfirmation.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "4. Reprendre la main (Moussa, responsable)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainReprise.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "5a. Ma main a été reprise, saisie en cours gardée (Awa)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainRepriseEnregistree.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "5b. Ma main a été reprise, tout est enregistré (Awa)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainRemettre.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "6. La main est libre, remettre ma saisie (Awa)",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainRepriseSombre.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "5a en sombre",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainRepriseTablette.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1024,
+   "h": 900,
+   "title": "5a à 1024 px",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainConfirmationTablette.dc.html": {
+   "x": 1104,
+   "y": 3060,
+   "w": 1024,
+   "h": 900,
+   "title": "4 à 1024 px",
+   "page": "main",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Entree.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Connexion",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeRefus.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Compte non admis",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeSeance.dc.html": {
+   "x": 0,
+   "y": 940,
+   "w": 1440,
+   "h": 900,
+   "title": "Session expirée pendant un travail (Awa)",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeExpiree.dc.html": {
+   "x": 1520,
+   "y": 940,
+   "w": 1440,
+   "h": 820,
+   "title": "Session expirée, page rouverte plus tard",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeSombre.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "h": 820,
+   "title": "Connexion, thème sombre",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EntreeTelephone.dc.html": {
+   "x": 1520,
+   "y": 1960,
+   "w": 390,
+   "h": 844,
+   "title": "390 px",
+   "page": "entree",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Creation.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Nouveau projet",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NouveauModele.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "À partir d'un modèle de départ",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NouveauManque.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Nom oublié",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NouveauArrivee.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Arrivée dans un projet vide",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NouveauArriveeModele.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "h": 820,
+   "title": "Arrivée après un modèle de départ",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NouveauTablette.dc.html": {
+   "x": 1520,
+   "y": 1960,
+   "w": 1024,
+   "h": 900,
+   "title": "1024 px, sombre",
+   "page": "nouveau",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportDepot.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Fichier à déposer",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportControle.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Contrôle en cours",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportAccepte.dc.html": {
+   "x": 0,
+   "y": 940,
+   "w": 1440,
+   "h": 960,
+   "title": "Ce qu'il contient",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportTaille.dc.html": {
+   "x": 1520,
+   "y": 940,
+   "w": 1440,
+   "h": 980,
+   "title": "Refusé : trop gros",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportCode.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 1040,
+   "title": "Refusé : contient du code",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportModule.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 1000,
+   "title": "Refusé : module absent du studio",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportExistant.dc.html": {
+   "x": 0,
+   "y": 3200,
+   "w": 1440,
+   "h": 820,
+   "title": "Vers un projet existant : les différences (Moussa)",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportOccupe.dc.html": {
+   "x": 1520,
+   "y": 3200,
+   "w": 1440,
+   "h": 820,
+   "title": "Vers un projet qui a déjà un brouillon (Moussa)",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportFormat.dc.html": {
+   "x": 0,
+   "y": 4140,
+   "w": 1024,
+   "h": 960,
+   "title": "Refusé : pas un projet exporté, 1024 px",
+   "page": "import",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierPret.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Prêt à publier, un scénario en échec (Moussa)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierConfirmation.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "Confirmation",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierFait.dc.html": {
+   "x": 0,
+   "y": 1220,
+   "w": 1440,
+   "h": 820,
+   "title": "Version publiée",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierManque.dc.html": {
+   "x": 1520,
+   "y": 1220,
+   "w": 1440,
+   "h": 1000,
+   "title": "Phrase oubliée",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierErreur.dc.html": {
+   "x": 0,
+   "y": 2340,
+   "w": 1440,
+   "h": 820,
+   "title": "Une erreur du modèle empêche de publier (Moussa)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierOccupe.dc.html": {
+   "x": 1520,
+   "y": 2340,
+   "w": 1440,
+   "h": 900,
+   "title": "Awa modifie encore (Moussa)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierDemander.dc.html": {
+   "x": 0,
+   "y": 3360,
+   "w": 1440,
+   "h": 1000,
+   "title": "Demander la publication (Awa, conceptrice)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierDemandee.dc.html": {
+   "x": 1520,
+   "y": 3360,
+   "w": 1440,
+   "h": 1000,
+   "title": "Publication demandée (Awa)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierTiers.dc.html": {
+   "x": 0,
+   "y": 4480,
+   "w": 1440,
+   "h": 1000,
+   "title": "Le projet exige une autre personne (Moussa a modifié)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierBrouillon.dc.html": {
+   "x": 1520,
+   "y": 4480,
+   "w": 1440,
+   "h": 820,
+   "title": "Entrée depuis la page Brouillon (Moussa)",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PublierSombre.dc.html": {
+   "x": 0,
+   "y": 5600,
+   "w": 1024,
+   "h": 1000,
+   "title": "1024 px, sombre",
+   "page": "publier",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsListe.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Versions et différences (Moussa)",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsRepartir.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Repartir d'une version",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsRepartie.dc.html": {
+   "x": 0,
+   "y": 940,
+   "w": 1440,
+   "h": 820,
+   "title": "Le brouillon ouvert à partir de cette version",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsBrouillon.dc.html": {
+   "x": 1520,
+   "y": 940,
+   "w": 1440,
+   "h": 820,
+   "title": "Un brouillon est en cours (Moussa)",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsLecteur.dc.html": {
+   "x": 0,
+   "y": 1880,
+   "w": 1440,
+   "h": 820,
+   "title": "Vu par Fatou, lectrice",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsAucune.dc.html": {
+   "x": 1520,
+   "y": 1880,
+   "w": 1440,
+   "h": 680,
+   "title": "Jamais publié",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsTablette.dc.html": {
+   "x": 0,
+   "y": 2820,
+   "w": 1024,
+   "h": 900,
+   "title": "1024 px",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VersionsSombre.dc.html": {
+   "x": 1520,
+   "y": 2820,
+   "w": 1440,
+   "h": 820,
+   "title": "Thème sombre",
+   "page": "versions",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MembresGerer.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Gérer les membres (Moussa)",
+   "page": "membres",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MembresRetrait.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Retirer une personne qui a la main",
+   "page": "membres",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MembresLecture.dc.html": {
+   "x": 0,
+   "y": 1360,
+   "w": 1440,
+   "h": 680,
+   "title": "Vu par Awa, conceptrice",
+   "page": "membres",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MembresSans.dc.html": {
+   "x": 1520,
+   "y": 1360,
+   "w": 1440,
+   "h": 1080,
+   "title": "Assistant non autorisé dans le studio : pas de colonne",
+   "page": "membres",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MembresTablette.dc.html": {
+   "x": 0,
+   "y": 2560,
+   "w": 1024,
+   "h": 1080,
+   "title": "1024 px, sombre",
+   "page": "membres",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Admin.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Personnes",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminRetrait.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Retirer un accès : le seul responsable",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminProjets.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Projets, sans leur contenu",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminLimites.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Limites",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminAssistant.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "h": 900,
+   "title": "Assistant autorisé",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminJournal.dc.html": {
+   "x": 1520,
+   "y": 1960,
+   "w": 1440,
+   "h": 820,
+   "title": "Journal des actes",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminTablette.dc.html": {
+   "x": 0,
+   "y": 2980,
+   "w": 1024,
+   "h": 820,
+   "title": "1024 px, sombre",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SansObjets.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Concevoir sans assistant (Awa)",
+   "page": "sans",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SansArrivee.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Commencer sans assistant (Awa)",
+   "page": "sans",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SansEnsemble.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 820,
+   "title": "Vue d'ensemble sans assistant (Awa)",
+   "page": "sans",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SansTablette.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1024,
+   "h": 820,
+   "title": "1024 px, sombre",
+   "page": "sans",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatChargement.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 680,
+   "title": "Chargement de l'accueil",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatOuverture.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 680,
+   "title": "Projet qui s'ouvre",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatArchive.dc.html": {
+   "x": 0,
+   "y": 800,
+   "w": 1440,
+   "h": 680,
+   "title": "Projet archivé (Awa)",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Etat.dc.html": {
+   "x": 1520,
+   "y": 800,
+   "w": 1440,
+   "h": 680,
+   "title": "Introuvable ou non autorisé, même message",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatPanne.dc.html": {
+   "x": 0,
+   "y": 1600,
+   "w": 1440,
+   "h": 900,
+   "title": "Service indisponible pendant un travail",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatIndisponible.dc.html": {
+   "x": 1520,
+   "y": 1600,
+   "w": 1440,
+   "h": 680,
+   "title": "Service indisponible à l'arrivée",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatTaille.dc.html": {
+   "x": 0,
+   "y": 2620,
+   "w": 1440,
+   "h": 900,
+   "title": "Limite atteinte : taille du projet",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatLimite.dc.html": {
+   "x": 1520,
+   "y": 2620,
+   "w": 1440,
+   "h": 680,
+   "title": "Limite atteinte : projets ouverts",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatSombre.dc.html": {
+   "x": 0,
+   "y": 3640,
+   "w": 1024,
+   "h": 900,
+   "title": "Service indisponible, 1024 px, sombre",
+   "page": "etats",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Essai.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Essayer",
+   "page": "essai",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EssaiTelephone.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "390 px",
+   "page": "essai",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EssaiTelephoneSombre.dc.html": {
+   "x": 1990,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "390 px, sombre",
+   "page": "essai",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EssaiVide.dc.html": {
+   "x": 2460,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Projet sans écran, 390 px",
+   "page": "essai",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Publication.dc.html": {
+   "x": 0,
+   "y": 2120,
+   "w": 1000,
+   "h": 900,
+   "title": "Panneau de publication, seul",
+   "page": "composants",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Versions.dc.html": {
+   "x": 1080,
+   "y": 2120,
+   "w": 1120,
+   "h": 900,
+   "title": "Liste des versions, seule",
+   "page": "composants",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Membres.dc.html": {
+   "x": 0,
+   "y": 3160,
+   "w": 1120,
+   "h": 960,
+   "title": "Membres, seuls",
+   "page": "composants",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Composants.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1960,
+   "title": "Composants nouveaux",
+   "page": "composants",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Accueil.dc.html",
+  "AccueilSombre.dc.html",
+  "AccueilUn.dc.html",
+  "AccueilVide.dc.html",
+  "AccueilQuarante.dc.html",
+  "AccueilTablette.dc.html",
+  "AccueilTelephone.dc.html",
+  "AccueilTelephoneSombre.dc.html",
+  "BarreContexte.dc.html",
+  "BarreProjets.dc.html",
+  "BarreErreur.dc.html",
+  "BarreVersion.dc.html",
+  "BarreTablette.dc.html",
+  "BarreSombre.dc.html",
+  "Projet.dc.html",
+  "MainAutre.dc.html",
+  "MainLecteur.dc.html",
+  "MainLibre.dc.html",
+  "MainConfirmation.dc.html",
+  "MainReprise.dc.html",
+  "MainRepriseEnregistree.dc.html",
+  "MainRemettre.dc.html",
+  "MainRepriseSombre.dc.html",
+  "MainRepriseTablette.dc.html",
+  "MainConfirmationTablette.dc.html",
+  "Entree.dc.html",
+  "EntreeRefus.dc.html",
+  "EntreeSeance.dc.html",
+  "EntreeExpiree.dc.html",
+  "EntreeSombre.dc.html",
+  "EntreeTelephone.dc.html",
+  "Creation.dc.html",
+  "NouveauModele.dc.html",
+  "NouveauManque.dc.html",
+  "NouveauArrivee.dc.html",
+  "NouveauArriveeModele.dc.html",
+  "NouveauTablette.dc.html",
+  "ImportDepot.dc.html",
+  "ImportControle.dc.html",
+  "ImportAccepte.dc.html",
+  "ImportTaille.dc.html",
+  "ImportCode.dc.html",
+  "ImportModule.dc.html",
+  "ImportExistant.dc.html",
+  "ImportOccupe.dc.html",
+  "ImportFormat.dc.html",
+  "PublierPret.dc.html",
+  "PublierConfirmation.dc.html",
+  "PublierFait.dc.html",
+  "PublierManque.dc.html",
+  "PublierErreur.dc.html",
+  "PublierOccupe.dc.html",
+  "PublierDemander.dc.html",
+  "PublierDemandee.dc.html",
+  "PublierTiers.dc.html",
+  "PublierBrouillon.dc.html",
+  "PublierSombre.dc.html",
+  "VersionsListe.dc.html",
+  "VersionsRepartir.dc.html",
+  "VersionsRepartie.dc.html",
+  "VersionsBrouillon.dc.html",
+  "VersionsLecteur.dc.html",
+  "VersionsAucune.dc.html",
+  "VersionsTablette.dc.html",
+  "VersionsSombre.dc.html",
+  "MembresGerer.dc.html",
+  "MembresRetrait.dc.html",
+  "MembresLecture.dc.html",
+  "MembresSans.dc.html",
+  "MembresTablette.dc.html",
+  "Admin.dc.html",
+  "AdminRetrait.dc.html",
+  "AdminProjets.dc.html",
+  "AdminLimites.dc.html",
+  "AdminAssistant.dc.html",
+  "AdminJournal.dc.html",
+  "AdminTablette.dc.html",
+  "SansObjets.dc.html",
+  "SansArrivee.dc.html",
+  "SansEnsemble.dc.html",
+  "SansTablette.dc.html",
+  "EtatChargement.dc.html",
+  "EtatOuverture.dc.html",
+  "EtatArchive.dc.html",
+  "Etat.dc.html",
+  "EtatPanne.dc.html",
+  "EtatIndisponible.dc.html",
+  "EtatTaille.dc.html",
+  "EtatLimite.dc.html",
+  "EtatSombre.dc.html",
+  "Essai.dc.html",
+  "EssaiTelephone.dc.html",
+  "EssaiTelephoneSombre.dc.html",
+  "EssaiVide.dc.html",
+  "Publication.dc.html",
+  "Versions.dc.html",
+  "Membres.dc.html",
+  "Composants.dc.html"
+ ],
+ "notes": {},
+ "designSystems": [
+  {
+   "title": "defar Atelier",
+   "namespace": "defar-atelier",
+   "artifact": "https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY",
+   "version": "1796997507-e369",
+   "copiedAt": "2026-12-22T15:10:00Z"
+  }
+ ]
+}
