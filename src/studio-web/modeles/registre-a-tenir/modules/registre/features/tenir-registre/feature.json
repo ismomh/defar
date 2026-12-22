@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "tenir-registre",
+  "label": "Tenir le registre",
+  "description": "Ajouter, modifier et consulter les éléments du registre.",
+  "menu": [
+    {
+      "id": "registre",
+      "label": "Registre",
+      "icon": "list-check",
+      "category": "Registre",
+      "screen": "element-list"
+    }
+  ]
+}

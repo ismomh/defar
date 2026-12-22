@@ -1,0 +1,96 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-detail",
+  "title": "Demande",
+  "template": "form",
+  "entity": "Demande",
+  "content": [
+    {
+      "heading": {
+        "title": "Demande",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "La demande",
+        "content": [
+          {
+            "field": {
+              "bind": "objet"
+            }
+          },
+          {
+            "field": {
+              "bind": "description"
+            }
+          },
+          {
+            "field": {
+              "bind": "demandeur"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "card": {
+        "title": "La réponse",
+        "content": [
+          {
+            "field": {
+              "bind": "motif"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Soumettre",
+              "transition": "soumettre"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "content": "Refuser",
+              "transition": "refuser"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Valider",
+              "transition": "valider"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

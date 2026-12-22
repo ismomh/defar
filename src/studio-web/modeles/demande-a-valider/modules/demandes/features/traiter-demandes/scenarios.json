@@ -1,0 +1,96 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "demande-validee",
+      "label": "Une demande soumise est validée par le responsable",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "Demande",
+          "name": "demande",
+          "with": {
+            "objet": "Un écran supplémentaire"
+          },
+          "expect": {
+            "values": {
+              "statut": "BROUILLON",
+              "demandeur": "A001"
+            },
+            "can": [
+              "soumettre"
+            ],
+            "cannot": [
+              "valider"
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "cannot": [
+              "update",
+              "valider"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "demande",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "demande-refusee",
+      "label": "Un refus dit son motif",
+      "steps": [
+        {
+          "as": "awa",
+          "create": "Demande",
+          "name": "demande",
+          "with": {
+            "objet": "Un second bureau"
+          }
+        },
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "demande"
+        },
+        {
+          "label": "Sans motif, le refus n'est pas accepté",
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "demande",
+          "expect": {
+            "refused": "required"
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "refuser",
+          "on": "demande",
+          "with": {
+            "motif": "Pas de place disponible."
+          },
+          "expect": {
+            "values": {
+              "statut": "REFUSEE"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

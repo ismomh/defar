@@ -76,6 +76,7 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
   }
   const LEURRE = { ...COUT, sel: randomBytes(16).toString('base64'), empreinte: randomBytes(32).toString('base64') };
 
+  const cleDe = (identifiant) => String(identifiant).trim().toLowerCase().slice(0, 200);
   // Essais manqués, par identifiant tapé (connu ou non : la réponse ne dit pas lequel existe).
   const manques = new Map();
   /** Compte l'essai avant le calcul : des essais lancés ensemble ne passent pas entre les mailles. */
@@ -90,6 +91,9 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
     manques.set(cle, m);
   }
 
+  /** Durée (ms) avant le prochain essai permis de cet identifiant, connu ou non ; 0 s'il peut essayer. */
+  const attente = (identifiant) => Math.max(0, (manques.get(cleDe(identifiant))?.jusqua ?? 0) - maintenant());
+
   const invitation = (c, secret) => {
     const i = typeof secret === 'string' ? c.invitations[empreinteDuLien(secret)] : null;
     return i && i.jusqua > maintenant() ? i.personne : null;
@@ -99,6 +103,7 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
   };
 
   return {
+    attente,
     aUnMotDePasse: (personne) => Object.hasOwn(lire().motsDePasse, personne),
     /** Lien pour choisir un mot de passe, le premier ou un nouveau ; il remplace le lien précédent. L'ancien mot de passe vaut jusque-là. */
     inviter(personne) {
@@ -107,6 +112,8 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
       changer((c) => { oublierInvitations(c, personne); c.invitations[empreinteDuLien(secret)] = { personne, jusqua }; });
       return { secret, jusqua: new Date(jusqua).toISOString() };
     },
+    /** Fin du lien encore valable de cette personne, ou null. */
+    lienValable(personne) { const i = Object.values(lire().invitations).find((x) => x.personne === personne && x.jusqua > maintenant()); return i ? new Date(i.jusqua).toISOString() : null; },
     /** Personne d'un lien encore valable, ou null. Ne le consomme pas : une messagerie ouvre parfois les liens d'avance. */
     invitee: (secret) => invitation(lire(), secret),
     /** Pose le mot de passe et consomme le lien ; rend la personne, ou null si le lien a servi entre-temps. */
@@ -121,7 +128,7 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
     },
     /** Vrai si le mot de passe est celui de la personne ; même durée et même réponse pour une personne inconnue (null). */
     async verifier(identifiant, personne, motDePasse) {
-      const cle = String(identifiant).trim().toLowerCase().slice(0, 200);
+      const cle = cleDe(identifiant);
       compterEssai(cle);
       const connu = personne ? lire().motsDePasse[personne] : null;
       const h = connu ?? LEURRE;

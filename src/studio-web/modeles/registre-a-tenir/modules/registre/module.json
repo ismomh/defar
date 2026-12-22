@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "registre",
+  "label": "Registre",
+  "version": "0.1.0",
+  "exports": {
+    "roles": [
+      "gestionnaire",
+      "lecteur"
+    ]
+  },
+  "features": [
+    "tenir-registre"
+  ]
+}

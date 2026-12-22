@@ -15,7 +15,11 @@ const USAGES: Record<string, string> = {
   subscription: 'réaction à un événement', api: 'opération', action: 'action',
 };
 
+/** Dans la page d'essai du Studio Web, l'en-tête choisit déjà la personne et remet les données au départ. */
+const encadree = (): boolean => { try { return window.frameElement?.hasAttribute('data-essai') ?? false; } catch { return false; } };
+
 export function BarreDEssai() {
+  const [seule] = useState(() => !encadree());
   const { api, fournisseur, region } = useSocle();
   const { cle } = useApplication();
   const memoire = useQueryClient();
@@ -70,7 +74,7 @@ export function BarreDEssai() {
   return (
     <section className="df-essai" aria-label="Mode essai">
       <span className="df-essai-titre"><ExperimentOutlined /> Mode essai</span>
-      <label className="df-essai-groupe">
+      {seule ? <label className="df-essai-groupe">
         <span className="df-essai-libelle">Persona</span>
         <Select
           className="df-essai-persona"
@@ -82,7 +86,7 @@ export function BarreDEssai() {
           popupMatchSelectWidth={false}
           options={Object.entries(personas.data ?? {}).map(([id, p]) => ({ value: id, label: p.label }))}
         />
-      </label>
+      </label> : null}
       <span className="df-essai-groupe">
         <ClockCircleOutlined />
         <span className="df-essai-horloge" aria-live="polite" data-instant={courant ?? ''}>
@@ -94,7 +98,7 @@ export function BarreDEssai() {
         <Button size="small" onClick={() => avance.mutate('PT1H')} icon={avance.isPending && avance.variables === 'PT1H' ? <LoadingOutlined aria-hidden /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'PT1H'}>+ 1 heure</Button>
         <Button size="small" onClick={() => avance.mutate('P1D')} icon={avance.isPending && avance.variables === 'P1D' ? <LoadingOutlined aria-hidden /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'P1D'}>+ 1 jour</Button>
       </span>
-      <Button size="small" icon={<ReloadOutlined aria-hidden />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button>
+      {seule ? <Button size="small" icon={<ReloadOutlined aria-hidden />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button> : null}
       {absentes.length ? (
         <Popover
           trigger="click"
