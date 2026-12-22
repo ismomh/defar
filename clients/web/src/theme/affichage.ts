@@ -1,0 +1,68 @@
+// Préférences d'affichage des listes : où s'ouvre une fiche, à quelle largeur. Gardées dans le navigateur, par
+// application, par utilisateur et par écran ; jamais une valeur de donnée (décision DT-5).
+import { useSyncExternalStore } from 'react';
+import type { Reference } from '../api/types';
+
+/** Où s'ouvre la fiche d'une ligne. La pleine page n'en est pas un : c'est l'adresse propre de l'enregistrement. */
+export type Conteneur = 'cote' | 'centre';
+export const CONTENEURS: readonly Conteneur[] = ['cote', 'centre'];
+
+export interface AffichageDEcran { conteneur: Conteneur }
+export interface Affichage {
+  /** Largeur du panneau latéral, en pixels ; null : celle que la page propose. */
+  largeurDuPanneau: number | null;
+  ecrans: Record<Reference, AffichageDEcran>;
+}
+
+export const LARGEUR_MINIMALE = 400;
+const ECRAN_PAR_DEFAUT: AffichageDEcran = { conteneur: 'cote' };
+const PAR_DEFAUT: Affichage = { largeurDuPanneau: null, ecrans: {} };
+
+const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+
+/** Relit des préférences gardées : tout ce qui n'est pas reconnu revient au défaut, sans rien dire. */
+export function relireAffichage(brut: string | null): Affichage {
+  let lu: Record<string, unknown> = {};
+  try { lu = objet(JSON.parse(brut ?? '{}')); } catch { /* préférences illisibles : défaut */ }
+  const largeur = lu.largeurDuPanneau;
+  const ecrans: Affichage['ecrans'] = {};
+  for (const [ref, v] of Object.entries(objet(lu.ecrans))) {
+    const conteneur = CONTENEURS.find((c) => c === objet(v).conteneur);
+    if (conteneur) ecrans[ref] = { conteneur };
+  }
+  return { largeurDuPanneau: typeof largeur === 'number' && Number.isFinite(largeur) && largeur >= LARGEUR_MINIMALE ? Math.round(largeur) : null, ecrans };
+}
+
+let cleDeStockage = '';
+let courant = PAR_DEFAUT;
+const abonnes = new Set<() => void>();
+
+const garder = (suivant: Affichage) => {
+  courant = suivant;
+  try { window.localStorage.setItem(cleDeStockage, JSON.stringify(courant)); } catch { /* stockage refusé : la préférence vaut pour cette visite */ }
+  for (const f of abonnes) f();
+};
+
+export const affichage = {
+  lire: (): Affichage => courant,
+  pour(application: string, utilisateur: string | null): void {
+    cleDeStockage = `defar:${application}:${utilisateur ?? ''}:affichage`;
+    let brut: string | null = null;
+    try { brut = window.localStorage.getItem(cleDeStockage); } catch { /* stockage refusé par le navigateur */ }
+    courant = relireAffichage(brut);
+    for (const f of abonnes) f();
+  },
+  changerLEcran(ref: Reference, changement: Partial<AffichageDEcran>): void {
+    garder({ ...courant, ecrans: { ...courant.ecrans, [ref]: { ...ECRAN_PAR_DEFAUT, ...courant.ecrans[ref], ...changement } } });
+  },
+  changerLaLargeur(largeurDuPanneau: number): void {
+    garder({ ...courant, largeurDuPanneau: Math.round(largeurDuPanneau) });
+  },
+  abonner(f: () => void): () => void {
+    abonnes.add(f);
+    return () => { abonnes.delete(f); };
+  },
+};
+
+export const useAffichage = (): Affichage => useSyncExternalStore(affichage.abonner, affichage.lire);
+export const useAffichageDEcran = (ref: Reference): AffichageDEcran => useAffichage().ecrans[ref] ?? ECRAN_PAR_DEFAUT;

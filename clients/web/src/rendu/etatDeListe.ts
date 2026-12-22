@@ -122,14 +122,22 @@ export function retourVersLaListe(utilisateur: string, ecran: Reference): { adre
   return { adresse: `${adresses.ecran(ecran)}${p?.search ?? ''}`, etat: { ...p?.state, retour: true } };
 }
 
+/** La même liste, avec une fiche ouverte. */
+export function avecFicheOuverte(adresse: string, id: string): string {
+  const [chemin = '', recherche = ''] = adresse.split('?');
+  const p = new URLSearchParams(recherche);
+  p.set(PARAMETRE_OUVERT, id);
+  return `${chemin}?${p.toString()}`;
+}
+
 /** Liste où ramène « Retour à la liste » depuis l'écran courant : celle d'où l'on vient, sinon celle de l'entité. */
-export function useRetourALaListe(): { adresse: string; etat: unknown; titre: string | null } {
+export function useRetourALaListe(): { adresse: string; etat: unknown; titre: string | null; liste: Reference | null } {
   const { cle, meta } = useApplication();
   const { ecran, ref } = useEcran();
   const { state } = useLocation();
   const depuis = lireEtatDHistorique(state).depuis;
   const liste = depuis && meta.screens[depuis] ? depuis : estFormulaire(ecran) ? ecranDeListe(meta, ecran) : ref;
-  return liste ? { ...retourVersLaListe(cle, liste), titre: meta.screens[liste]?.title ?? null } : { adresse: adresses.accueil, etat: null, titre: null };
+  return liste ? { ...retourVersLaListe(cle, liste), titre: meta.screens[liste]?.title ?? null, liste } : { adresse: adresses.accueil, etat: null, titre: null, liste: null };
 }
 
 export const ligneQuittee = (utilisateur: string, ecran: Reference): string | null => positions.get(cleDe(utilisateur, ecran))?.ligne ?? null;
