@@ -3,10 +3,12 @@
 # Image de l'application, au choix :
 #   - produite par Jib sans démon Docker (fabriquer.js … --image, ou « mvn package jib:buildTar »), puis
 #     chargée : « docker load -i target/{{artifactId}}-image.tar » (ou poussée vers un registre : DEFAR_IMAGE) ;
-#   - construite par le Dockerfile : « mvn package » puis « docker compose build ».
+#   - construite par le Dockerfile : « mvn package » puis « docker build -t {{imageNom}} . ».
+# Compose ne la construit jamais lui-même : une image absente est une erreur, pas une occasion d'en servir une autre.
 #
-# Production (PostgreSQL et l'application ; le fournisseur d'identité est le vôtre) :
-#   docker compose up -d          variables dans un fichier .env à côté de celui-ci, ou dans l'environnement :
+# Production (PostgreSQL, l'application et un mandataire HTTPS ; le fournisseur d'identité est le vôtre) :
+# copier production.env.exemple sous le nom .env, le remplir, puis « docker compose up -d --wait ».
+# Installation, sauvegarde et restauration : README.md. Variables (.env, ou l'environnement) :
 #     DEFAR_BASE_MOT_DE_PASSE   mot de passe du compte de l'application dans la base (obligatoire)
 #     DEFAR_BASE_MOT_DE_PASSE_ADMIN  mot de passe du superutilisateur « postgres » de la base (obligatoire ; l'application
 #                               ne s'en sert pas : son compte n'est ni superutilisateur ni créateur de rôles)
@@ -17,13 +19,29 @@
 #     DEFAR_ADRESSE_PUBLIQUE    adresse publique de l'application (ex. https://{{nom}}.exemple.org), recommandée
 #     DEFAR_IMAGE               image de l'application (défaut : {{imageNom}})
 #     DEFAR_PORT_PUBLIC         port de l'hôte qui sert l'application (défaut : 8080)
+#     DEFAR_ADRESSE_ECOUTE      adresse de l'hôte où ce port est publié (défaut : 127.0.0.1, l'hôte seul : le
+#                               public passe par un mandataire HTTPS, qui ne doit pas pouvoir être contourné)
 #     DEFAR_EN_TETES_MANDATAIRE « native » derrière un mandataire inverse qui pose X-Forwarded-*
+#     DEFAR_ENVIRONNEMENT       nom de l'installation dans les journaux (défaut : production)
+#     DEFAR_REQUETE_LENTE       durée au-delà de laquelle une requête est journalisée (défaut : 2s ; 0 : jamais)
+#     DEFAR_JAVA_OPTIONS        options de la JVM (magasin de confiance d'une autorité interne, par exemple)
+#   Mandataire HTTPS fourni (profil « https », COMPOSE_PROFILES=https ; mandataire/Caddyfile) :
+#     DEFAR_DOMAINE             nom public de l'application (obligatoire avec ce profil)
+#     DEFAR_CERTIFICAT          fournis (défaut), acme ou interne ; DEFAR_ACME_COURRIEL pour acme
+#     DEFAR_PORT_HTTPS, DEFAR_PORT_HTTP  ports publiés (défaut : 443 et 80)
 #   Les autres réglages (README.md, « Configuration ») s'ajoutent sous « environment ».
 #
 # Essai d'intégration avec Keycloak en mode dev (royaume keycloak/{{nom}}.json : un utilisateur par persona du
 # jeu d'essai, mot de passe « defar-essai » ; jamais sur un serveur réel) :
 #   docker compose --env-file integration.env --profile integration up -d
 #   puis http://localhost:{{portIntegration}} (application) et http://localhost:{{portKeycloakIntegration}} (Keycloak : admin / DEFAR_KEYCLOAK_ADMIN_MOT_DE_PASSE, « admin » à défaut).
+
+# Journaux des conteneurs bornés (50 Mo par service) : sans cela Docker les laisse remplir le disque.
+x-journaux: &journaux
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
 
 services:
   base:
@@ -46,11 +64,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    logging: *journaux
     restart: unless-stopped
 
   application:
     image: ${DEFAR_IMAGE:-{{imageNom}}}
-    build: .
     depends_on:
       base:
         condition: service_healthy
@@ -66,10 +84,17 @@ services:
       DEFAR_EN_TETES_MANDATAIRE: ${DEFAR_EN_TETES_MANDATAIRE:-none}
       DEFAR_FICHIERS_STOCKAGE: disque
       DEFAR_FICHIERS_DOSSIER: /fichiers
+      DEFAR_ENVIRONNEMENT: ${DEFAR_ENVIRONNEMENT:-production}
+      DEFAR_REQUETE_LENTE: ${DEFAR_REQUETE_LENTE:-2s}
+      JAVA_TOOL_OPTIONS: ${DEFAR_JAVA_OPTIONS:-}
     volumes:
       - fichiers:/fichiers
+      - ./local/certificats:/certificats:ro
     ports:
-      - "${DEFAR_PORT_PUBLIC:-8080}:8080"
+      - "${DEFAR_ADRESSE_ECOUTE:-127.0.0.1}:${DEFAR_PORT_PUBLIC:-8080}:8080"
+    # Aucun privilège du noyau n'est nécessaire à l'application.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     # Le port de gestion (santé, métriques : 8081) reste interne au réseau de compose. Sonde « readiness » (UP
     # une fois les migrations appliquées et la base vérifiée) par le bash de l'image, sans curl ; avec une image
     # de base sans shell (distroless), retirer ce bloc et sonder 8081 depuis l'orchestrateur.
@@ -81,6 +106,36 @@ services:
       retries: 6
     # Arrêt propre : SIGTERM, requêtes en cours terminées (DEFAR_DELAI_ARRET, 30 s), puis le traitement périodique.
     stop_grace_period: 40s
+    logging: *journaux
+    restart: unless-stopped
+
+  mandataire:
+    profiles: [https]
+    image: ${DEFAR_IMAGE_MANDATAIRE:-caddy:2}
+    depends_on:
+      application:
+        condition: service_healthy
+    environment:
+      # Vide admis ici : compose interpole aussi les services d'un profil inactif. Caddy refuse un domaine vide.
+      DEFAR_DOMAINE: ${DEFAR_DOMAINE:-}
+      DEFAR_CERTIFICAT: ${DEFAR_CERTIFICAT:-fournis}
+      DEFAR_ACME_COURRIEL: ${DEFAR_ACME_COURRIEL:-}
+    volumes:
+      - ./mandataire/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./local/sites:/etc/caddy/sites:ro
+      - ./local/certificats:/certificats:ro
+      - mandataire:/data
+    ports:
+      - "${DEFAR_PORT_HTTPS:-443}:443"
+      - "${DEFAR_PORT_HTTP:-80}:80"
+    # 127.0.0.1 et non localhost : le wget de l'image s'arrête à la première adresse, ::1 là où IPv6 existe, et Caddy n'y écoute pas.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    logging: *journaux
     restart: unless-stopped
 
   keycloak:
@@ -106,3 +161,4 @@ services:
 volumes:
   donnees:
   fichiers:
+  mandataire:

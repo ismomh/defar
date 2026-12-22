@@ -107,7 +107,8 @@ public final class SchemaSql {
     }
 
     public static String index(String table, Schema.Index index) {
-        return "CREATE " + (index.unique() ? "UNIQUE " : "") + "INDEX " + citer(index.nom()) + " ON " + citer(table) + " (" + citer(index.colonne()) + ")"
+        return "CREATE " + (index.unique() ? "UNIQUE " : "") + "INDEX " + citer(index.nom()) + " ON " + citer(table) + " "
+                + (index.definition().isEmpty() ? "(" + citer(index.colonne()) + ")" : index.definition())
                 + (index.condition().isEmpty() ? "" : " WHERE " + index.condition());
     }
 

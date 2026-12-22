@@ -38,5 +38,5 @@ Ismaël a choisi la colonne « Structure ». Commun aux deux présentations de l
 ## 4. Preuves
 
 - Référence : `tests/execution-cloisonnement.test.js` (structure servie, membre illisible, enregistrement sans structure, entité non cloisonnée).
-- `spring-react` : `CloisonnementALEssaiTest`, mêmes cas en base ; OpenAPI égal à celui de la référence.
+- `spring-react` : `CloisonnementALEssaiTest`, mêmes cas en base ; autant de requêtes pour deux tâches que pour trois, de personnes et de structures différentes ([`tenue-en-charge.md`](tenue-en-charge.md)) ; OpenAPI égal à celui de la référence.
 - Contrôle dérivé de la famille `portee` : après l'ouverture d'un circuit, la tâche de l'approbateur porte la structure de la ligne du jeu d'essai ; mutants dans `tests/fabrication-portee.test.js`. La famille `reference` compare déjà les tâches entières à l'exécution de référence.

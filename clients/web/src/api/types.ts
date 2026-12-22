@@ -489,6 +489,8 @@ export interface ProblemeJson {
   code?: string;
   detail?: string;
   errors?: ErreurDeChamp[];
+  /** Réponses 5xx : référence de la requête dans les journaux du serveur. */
+  requestId?: string;
   /** Propriétés propres à un refus (lot d'un 422 import-rejected…). */
   [propriete: string]: unknown;
 }

@@ -11,6 +11,7 @@
 // Le gabarit du projet est dans gabarit/ ; les migrations sont écrites par le socle lui-même
 // (defar.socle.migrations.OutilMigrations), pour que le schéma n'ait qu'une définition.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -31,6 +32,13 @@ const CLIENT_WEB = join(DEPOT, 'clients', 'web', 'dist');
 /** Fichier qui décrit, dans le projet assemblé, ce que la fabrication y a mis : construire et démarrer le relisent. */
 const FICHE = 'fabrication.json';
 const DOSSIER_ILOTS = 'spring-react';
+/** Ce qu'une nouvelle fabrication ne touche pas dans la sortie : l'historique, la construction, et ce qui appartient à l'exploitant. */
+const GARDES_A_LA_REFABRICATION = ['migrations', 'target', '.env', 'local'];
+/** Fichiers de déploiement rendus depuis le gabarit, tels quels dans la sortie ; ceux de SCRIPTS sont exécutables. */
+export const FICHIERS_DE_DEPLOIEMENT = ['Dockerfile', 'compose.yaml', 'integration.env', 'production.env.exemple', 'README.md', 'mandataire/Caddyfile',
+  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/etat.sh',
+  'exploitation/admettre-autorite.sh'];
+const SCRIPTS = FICHIERS_DE_DEPLOIEMENT.filter((f) => /^exploitation\/(?!commun)/.test(f));
 const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
 const DELAI_DE_DEMARRAGE = 180_000;
 const DELAI_D_ARRET = 40_000;
@@ -274,6 +282,9 @@ export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
     paquetage,
     cheminPaquetage: paquetage.replaceAll('.', '/'),
     versionSocle: VERSION_SOCLE,
+    // Même calcul que le bon de livraison (modele.empreinte, src/fabrication/chaine.js) : l'application en service dit quel
+    // bon la décrit.
+    empreinteModele: createHash('sha256').update(JSON.stringify(resolu.modele)).digest('hex'),
     versionSpringBoot: VERSION_SPRING_BOOT,
     nomBase,
     baseEssai: `defar_${nomBase}`,
@@ -282,8 +293,13 @@ export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
     rolesApplicatifs: Object.keys(resolu.modele.roles ?? {}).map((r) => `\`${r}\``).join(', ') || 'aucun',
     versionJib: VERSION_JIB,
     imageBase: IMAGE_BASE_PAR_DEFAUT,
-    imageNom: `${app.name}:${app.version ?? '0.0.0'}`,
+    // Préfixe « localhost/ » : un nom sans registre n'est pas retrouvé après « docker load » d'une archive OCI dans le magasin
+    // containerd (celui de Docker 29), et serait cherché sur Docker Hub.
+    imageNom: `localhost/${app.name}:${app.version ?? '0.0.0'}`,
     imageKeycloak: IMAGE_KEYCLOAK,
+    // Accolades doubles d'un format Go (docker inspect), que le moteur de gabarits prendrait pour les siennes.
+    ouvre: '{{',
+    ferme: '}}',
     portIntegration: PORT_INTEGRATION,
     portKeycloakIntegration: PORT_KEYCLOAK_INTEGRATION,
     issuerIntegration: `http://localhost:${PORT_KEYCLOAK_INTEGRATION}/realms/${app.name}`,
@@ -362,7 +378,7 @@ const cible = {
 
   /**
    * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`
-   * (l'historique) et `target/`.
+   * (l'historique), `target/`, et ce qui appartient à l'exploitant (`.env`, `local/`).
    * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string, renommages?: string }} options
    *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`) ;
    *   renommages : fichier de trace des renommages (defar-renommages/1) à ajouter à celle du projet (propositions acceptées)
@@ -379,7 +395,7 @@ const cible = {
 
     mkdirSync(sortie, { recursive: true });
     for (const entree of readdirSync(sortie)) {
-      if (!['migrations', 'target'].includes(entree)) rmSync(join(sortie, entree), { recursive: true, force: true });
+      if (!GARDES_A_LA_REFABRICATION.includes(entree)) rmSync(join(sortie, entree), { recursive: true, force: true });
     }
     const ecrire = (chemin, contenu) => {
       mkdirSync(dirname(join(sortie, chemin)), { recursive: true });
@@ -390,12 +406,16 @@ const cible = {
     ecrire(join('src', 'main', 'java', ...paquetage.split('.'), 'Application.java'), rendre(gabarit('src/main/java/Application.java'), valeurs));
     ecrire('src/main/resources/application.properties', rendre(gabarit('src/main/resources/application.properties'), valeurs));
     if (essai) ecrire('src/main/resources/application-essai.properties', rendre(gabarit('src/main/resources/application-essai.properties'), valeurs));
-    for (const fichier of ['Dockerfile', 'compose.yaml', 'integration.env', 'README.md']) ecrire(fichier, rendre(gabarit(fichier), valeurs));
+    for (const fichier of FICHIERS_DE_DEPLOIEMENT) ecrire(fichier, rendre(gabarit(fichier), valeurs));
+    for (const script of SCRIPTS) chmodSync(join(sortie, script), 0o755);
+    // Ce que l'exploitant y range (certificats, sites du mandataire, sauvegardes) : jamais réécrit.
+    for (const dossier of ['certificats', 'sites']) mkdirSync(join(sortie, 'local', dossier), { recursive: true });
     // Compte de l'application dans la base du compose (ni superutilisateur ni créateur de rôles), créé à l'initialisation.
     const compteBase = join('base', 'initdb', '10-compte-application.sh');
     ecrire(compteBase, gabarit(compteBase));
     chmodSync(join(sortie, compteBase), 0o755);
     ecrire('.gitignore', gabarit('gitignore'));
+    ecrire('.dockerignore', gabarit('dockerignore'));
     // Dossier des fichiers déposés, créé vide dans l'image OCI (Jib, extraDirectories) pour qu'un volume y
     // hérite de droits d'écriture pour l'utilisateur non privilégié.
     if (conditionnement === 'jar') mkdirSync(join(sortie, 'src', 'main', 'jib', 'fichiers'), { recursive: true });

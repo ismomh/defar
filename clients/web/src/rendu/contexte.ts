@@ -27,6 +27,8 @@ export interface FicheEnPanneau {
   id: string;
   /** Ferme le panneau. */
   fermer(): void;
+  /** Vue partagée : une action vient d'aboutir ; si la ligne a quitté la liste, la suivante s'ouvre. Faux : la liste ne la connaît pas. */
+  traitee?: () => boolean;
 }
 
 export interface PartageDeColonnes {
@@ -54,7 +56,7 @@ export interface ContexteDEcran {
   compte: number | null;
   compter(total: number | null): void;
   /** Fiche ouverte à côté de sa liste : on la ferme au lieu de changer de page. Null en pleine page. */
-  panneau: { quitter(): void; fermer(): void } | null;
+  panneau: { quitter(): void; fermer(): void; traitee?: () => boolean } | null;
   /** Maître-détail : les deux colonnes à montrer en vue partagée, et ce que la plateforme ajoute en tête de la fiche. */
   partage?: PartageDeColonnes | null;
   /** Fenêtres et panneaux ouverts par un élément « opens ». */

@@ -85,6 +85,11 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
+    public Fragment conditionApprobateurLigneALigne(Session session, Requete requete) {
+        return workflow.conditionApprobateurLigneALigne(session, requete);
+    }
+
+    @Override
     public Map<String, Object> transitionsPermises(Session session, String entite, Map<String, Object> enr, Acces acces) {
         return workflow.transitionsPermises(session, entite, enr, acces);
     }
@@ -92,6 +97,11 @@ public final class MoteurDeProcessus implements Processus {
     @Override
     public Map<String, Object> approbationEnCours(Session session, String entite, String id) {
         return workflow.approbationEnCours(session, id);
+    }
+
+    @Override
+    public void prechargerLesCircuits(List<String> ids) {
+        workflow.prechargerLesCircuits(ids);
     }
 
     @Override
@@ -321,8 +331,18 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public List<Map<String, Object>> notifications(Session session, boolean nonLues) {
-        return notifications.de(session, nonLues);
+    public int nombreDeTaches(Session session) {
+        return moteur.transaction(() -> workflow.nombreDeTaches(session));
+    }
+
+    @Override
+    public List<Map<String, Object>> notifications(Session session, boolean nonLues, int nombre, long debut) {
+        return notifications.de(session, nonLues, nombre, debut);
+    }
+
+    @Override
+    public int nombreDeNotifications(Session session, boolean nonLues) {
+        return notifications.nombre(session, nonLues);
     }
 
     @Override

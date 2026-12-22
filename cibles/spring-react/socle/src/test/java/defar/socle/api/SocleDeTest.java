@@ -6,14 +6,20 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -42,6 +48,8 @@ final class SocleDeTest implements AutoCloseable {
     private final JdbcTemplate administration;
     private final String schema;
     private final String projet;
+    /** Requêtes préparées par tous les socles de test, pour vérifier qu'une page n'en demande pas plus quand elle est plus longue. */
+    static final List<String> REQUETES = new CopyOnWriteArrayList<>();
     final Moteur moteur;
     final Routeur routeur;
 
@@ -86,9 +94,28 @@ final class SocleDeTest implements AutoCloseable {
 
     private static Moteur moteur(Modele modele, Ilots ilots, String schema, JeuDEssai essai) {
         String adresse = BaseDeTest.adresseOuIgnorer();
-        DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
+        DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema) {
+            @Override
+            protected Connection getConnectionFromDriver(Properties proprietes) throws SQLException {
+                return compter(super.getConnectionFromDriver(proprietes));
+            }
+        };
         Magasin magasin = new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), modele);
         return new Moteur(modele, magasin, ilots, MoteurDeProcessus::new, essai);
+    }
+
+    /** Connexion qui compte les requêtes qu'elle prépare ({@link #REQUETES}). */
+    private static Connection compter(Connection connexion) {
+        return (Connection) Proxy.newProxyInstance(SocleDeTest.class.getClassLoader(), new Class<?>[] { Connection.class }, (mandataire, methode, arguments) -> {
+            if ("prepareStatement".equals(methode.getName())) {
+                REQUETES.add((String) arguments[0]);
+            }
+            try {
+                return methode.invoke(connexion, arguments);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        });
     }
 
     /**

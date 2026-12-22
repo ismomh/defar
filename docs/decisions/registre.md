@@ -264,6 +264,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** modèle indépendant de la cible ; droits calculés par le serveur ; accessibilité (WCAG 2.2 AA) ; EXT-02 : mécanismes existants suffisants pour ce lot.
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
+### DA-29 — Vues d'une liste et mode d'ouverture d'une fiche
+- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)), sans code. Ismaël peut y revenir.
+- **Contexte :** suite de DT-4 (DA-18), qui renvoyait `views` et `open` au lot L5-2 et à une fiche EXT-02. L'analyste écrit aujourd'hui un écran par usage d'une même liste, et ne peut pas proposer où s'ouvre une fiche.
+- **Options :** (a) deux attributs facultatifs sur `table` et `list` ; (b) un écran par usage, comme aujourd'hui ; (c) attendre les vues enregistrées par l'utilisateur (L5-3).
+- **Recommandation et raison :** (a). (b) répète colonnes, droits et boutons, et perd la recherche en changeant d'écran ; (c) répond à un autre besoin, celui d'une personne et non du métier.
+- **Conséquences :** aucun changement du contrat d'API ni des serveurs, aucun modèle à migrer. Une vue restreint l'affichage et ne donne ni ne retire aucun droit. Le choix de l'utilisateur l'emporte sur `open`. Réalisation après l'export Excel et les colonnes de la liste, qui touchent les mêmes fichiers.
+- **Principes :** P-02, P-03, P-13 ; aucun n'est modifié ; grille EXT-02 en section 4 de la conception.
+- **Preuves attendues :** exemples valides et invalides, renommage d'une règle citée par une vue, scénario qui désigne une vue, parcours du client.
+
 ### DA-19 — Rapports : le tableau d'un écran est le rapport
 - **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étape 1 (export, R1 à R5) réalisée le 22 déc. 2026** (section 11 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
   - R1 à R5 : export Excel ou CSV fait par le serveur, depuis une liste ou une synthèse déjà dessinée, avec les droits et les filtres de l'écran ; 20 000 lignes au plus, refus au-delà, jamais un fichier coupé ; aucune formule ; écrivain fait maison, moteurs comparés sur les valeurs ;
@@ -322,14 +331,40 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 ## 4 quinquies. Studio
 
 ### DA-25 — Studio Web centralisé : une passerelle devant le studio actuel
-- **Statut :** **par délégation le 22 déc. 2026** (décisions W1 à W10, S1 et S2 de [conception-studio-web.md](../conception-studio-web.md)), sans code. Le lot est avancé avant le pilote par Ismaël le même jour. Hébergement, fournisseur d'identité de l'organisation, assistant partagé et maquettes restent à lui (section 10 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (décisions W1 à W10, S1 et S2 de [conception-studio-web.md](../conception-studio-web.md)), sans code. Le lot est avancé avant le pilote par Ismaël le même jour. Hébergement, assistant partagé et maquettes restent à lui (section 10 de la conception).
 - **Contexte :** suite de DA-06. L'analyste doit concevoir depuis un navigateur, sur plusieurs projets, sans rien installer ; et le studio ne permet pas de créer sans l'IA un écran, le menu, un scénario ou une personne d'essai.
 - **Options :** (a) une passerelle (connexion, droits, projets) devant le serveur actuel, un processus par projet ; (b) rendre le serveur actuel multi-projets de l'intérieur ; (c) réécrire sur la pile de production.
 - **Recommandation et raison :** (a). Un essai avec trois projets montre que le serveur actuel s'y prête sans modification, et qu'un projet occupé ne ralentit pas les autres ; (b) mêlerait les données de tous dans un processus qui se bloque pendant les scénarios ; (c) est contraire à P-20.
-- **Autres choix :** une personne à la fois écrit dans un projet ; publier crée une révision Git au nom de la personne ; un projet qui contient du code n'entre pas par l'import ; l'IA est éteinte par défaut ; le studio est complété pour s'en passer avant d'être ouvert à un analyste.
+- **Autres choix :** le studio a sa propre page de connexion et ses comptes, un fournisseur d'identité (Keycloak) restant une option (**choix d'Ismaël du 22 déc. 2026**) ; une personne à la fois écrit dans un projet ; publier crée une révision Git au nom de la personne ; un projet qui contient du code n'entre pas par l'import ; l'IA est éteinte par défaut ; le studio est complété pour s'en passer avant d'être ouvert à un analyste.
 - **Conséquences :** le mode local et le format des projets ne changent pas ; opérations typées à ajouter pour le menu, les scénarios et le jeu d'essai ; l'assistant partagé demanderait de modifier [usage-ia.md](../usage-ia.md). Un processus par projet ne protège pas d'un code hostile : limite écrite.
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
+
+## 4 sexies. Exploitation
+
+### DA-27 — Installer, sauvegarder et restaurer une application
+- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration et la supervision ; la livraison suit dans le même lot L4.
+- **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
+- **Choix :**
+  - HTTPS par un mandataire fourni (Caddy), facultatif : certificat de l'organisation par défaut, ACME ou interne sinon ; l'application n'est plus publiée que sur l'hôte lui-même ;
+  - des scripts courts livrés avec l'application, plutôt qu'un outil de sauvegarde imposé ; chiffrement et copie hors du serveur restent à l'exploitant ;
+  - restauration à côté puis échange, l'ancienne base gardée ; l'exercice suit le même chemin que la vraie restauration ;
+  - fournisseur d'identité arrêté : l'application démarre et répond `503`, sans jamais accepter un jeton non vérifié.
+  - supervision minimale (DA-09) par une commande qui rend un code de sortie, `etat.sh`, lisible par cron comme par tout outil ; chaque requête a une référence, de l'écran de la personne à la ligne de journal ; les journaux des requêtes ne disent ni la personne, ni ce qu'elle cherche, ni une valeur métier ;
+- **Options écartées :** Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
+- **Conséquences :** `.env` et `local/` appartiennent à l'exploitant et survivent à une fabrication ; effacer un fichier déposé demanderait de revoir l'ordre de la sauvegarde ; un code d'erreur de plus au contrat (`identity-unavailable`). Aucun modèle ne change.
+- **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
+- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer ».
+
+### DA-31 — Tenue en charge : cible, seuils et réglages de la base
+- **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
+- **Contexte :** chantier 10, PERF-01 à PERF-05. Sur trois ans de demandes fictives, les compteurs, les tâches et les listes dépassaient les seuils.
+- **Options :** (a) corriger les requêtes, ajouter des index et régler la connexion ; (b) un cache dans l'application ; (c) des tables de synthèse tenues à chaque écriture.
+- **Recommandation et raison :** (a). Il suffit, et rien n'est recopié : (b) risque de mêler les droits de deux personnes et ment entre deux instances ; (c) a été essayé pour les approbateurs, sans gain mesurable.
+- **Conséquences :** tables du système en version 10 (index seuls) ; `plan_cache_mode` et `random_page_cost` fixés par connexion ; contrat inchangé. Le banc se lance à la main, hors de l'intégration continue ; `TenueEnChargeTest` y garde le nombre de requêtes par page.
+- **Limite connue :** la liste d'une personne qui a signé près de 150 000 demandes prend environ 0,6 s (p95), pour un seuil de 0,5 s.
+- **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
 
 ## 5. Modèle de fiche pour une décision future
 

@@ -317,7 +317,11 @@ public final class Lecture {
                 if (approbateur != null) {
                     visibles.add(approbateur);
                 }
-                requete.si(Fragment.ou(visibles));
+                List<Fragment> ligneALigne = new ArrayList<>(conditionsDesRoles);
+                if (approbateur != null) {
+                    ligneALigne.add(moteur.processus().conditionApprobateurLigneALigne(session, requete));
+                }
+                requete.si(Fragment.ou(visibles), Fragment.ou(ligneALigne));
                 visibles.forEach(requete::drapeau);
             }
             if (parmi != null) {
@@ -390,14 +394,23 @@ public final class Lecture {
                     export.nombre().accept(total);
                 }
                 tranche = export != null ? retenues : retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
+            } else if (simple != null && export == null) {
+                Magasin.Page trouvee = moteur.magasin.chercher(requete, taille, (long) (page - 1) * taille);
+                total = trouvee.total();
+                tranche = trouvee.lignes();
             } else {
                 total = moteur.magasin.compter(requete);
                 if (export == null) {
-                    requete.tranche(taille, (long) (page - 1) * taille);
+                    requete.page(taille, (long) (page - 1) * taille, total);
                 } else {
                     export.nombre().accept(total);
                 }
                 tranche = moteur.magasin.lignes(requete);
+            }
+            List<Map<String, Object>> enrs = tranche.stream().map(Magasin.Ligne::enr).toList();
+            moteur.prechargerLesLiens(e, enrs, params.fields());
+            if (export == null) {
+                moteur.processus().prechargerLesCircuits(enrs.stream().map(enr -> (String) enr.get(Magasin.ID)).toList());
             }
             List<Map<String, Object>> items = new ArrayList<>();
             for (Magasin.Ligne ligne : tranche) {
@@ -934,13 +947,12 @@ public final class Lecture {
             Fragment valeur = enregistrement
                     ? affichageSql(requete.jointures().suivre(colonne.depuis(), colonne.relation()))
                     : Fragment.de(colonne.sql());
-            String sens = decroissant ? " DESC" : " ASC";
-            requete.trier(Fragment.assembler("(", valeur, " IS NULL)"));
+            requete.trier(Fragment.assembler("(", valeur, " IS NULL)"), false);
             if (enregistrement || colonne.nature() == Nature.TEXTE) {
-                requete.trier(Fragment.assembler(valeur, " COLLATE " + Nommage.citer(Nommage.COLLATION_TRI) + sens));
-                requete.trier(Fragment.assembler(valeur, " COLLATE \"C\"" + sens));
+                requete.trier(Fragment.assembler(valeur, " COLLATE " + Nommage.citer(Nommage.COLLATION_TRI)), decroissant);
+                requete.trier(Fragment.assembler(valeur, " COLLATE \"C\""), decroissant);
             } else {
-                requete.trier(Fragment.assembler(valeur, sens));
+                requete.trier(valeur, decroissant);
             }
         }
     }

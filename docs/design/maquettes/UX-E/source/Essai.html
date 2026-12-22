@@ -1,0 +1,12 @@
+<div class="at {{ theme }}" ref="{{ refRacine }}" style="min-height: {{ hauteur }}; display: flex; flex-direction: column; background: var(--side)">
+<header style="background: var(--bg); border-bottom: 1px solid var(--hair); padding: 10px {{ bord }}; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+<div style="flex: 1 1 200px; min-width: 0"><p class="fort">Essai de {{ nom }}</p><p class="cap">{{ quoi }} · données fictives</p></div>
+<button type="button" class="b" style="min-height: {{ cible }}; order: {{ ordre }}" onClick="{{ quitter }}">Quitter l'essai</button>
+<div style="display: flex; align-items: center; gap: 8px; flex: {{ flexVoir }}; order: 1"><label class="det" htmlFor="es-p" style="white-space: nowrap">Essayer comme</label><select class="champ" id="es-p" style="flex: 1; min-width: 0; height: {{ cible }}" value="{{ qui }}" onChange="{{ changer }}"><sc-for list="{{ personas }}" as="o" hint-placeholder-count="2"><option value="{{ o.id }}">{{ o.nom }}</option></sc-for></select></div>
+<button type="button" class="b nu" style="min-height: {{ cible }}; order: 2" onClick="{{ remettre }}">Remettre au départ</button>
+</header>
+<main style="flex: 1; padding: {{ bord }}"><div class="carte" style="max-width: 1040px; margin: 0 auto; padding: 20px {{ bord }}; display: flex; flex-direction: column; gap: 16px; min-height: 420px">
+<sc-if value="{{ message }}" hint-placeholder-val="{{ false }}"><p class="note ok" role="status">{{ message }}</p></sc-if>
+<sc-if value="{{ avecEcran }}" hint-placeholder-val="{{ true }}"><h1 class="t2">{{ titre }}</h1><ul style="display: flex; flex-direction: column"><sc-for list="{{ demandes }}" as="d" hint-placeholder-count="3"><li style="padding: 12px 0; border-top: 1px solid var(--hair); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px"><span style="flex: 1 1 200px"><span class="fort" style="display: block">{{ d.nom }}</span><span class="det">{{ d.dates }}</span></span><span>{{ d.etat }}</span></li></sc-for></ul></sc-if>
+<sc-if value="{{ sansEcran }}" hint-placeholder-val="{{ false }}"><h1 class="t2">Rien à essayer pour l'instant</h1><p class="det">L'essai montrera les écrans du projet dès que le premier sera créé.</p></sc-if>
+</div><p class="cap" style="max-width: 1040px; margin: 12px auto 0">Personne d'autre ne voit cet essai. L'application en service, s'il y en a une, n'est pas touchée.</p></main></div>

@@ -338,6 +338,26 @@ class CloisonnementALEssaiTest {
         }
     }
 
+    /** Trois demandes de trois personnes et de trois structures : autant de requêtes pour deux tâches que pour trois. */
+    @Test
+    void leNombreDeRequetesDesTachesNeDependPasDuNombreDeStructures() {
+        try (SocleDeTest s = SocleDeTest.de("epreuve-cloisonnement", modele(CloisonnementALEssaiTest::decideParLeControleur), new Ilots(List.of()))) {
+            for (String persona : List.of("lea", "paul", "ulysse")) {
+                Reponse r = s.appeler("POST", D, persona, Map.of("objet", "Demande de " + persona, "quantite", 1), Map.of("transition", "soumettre"));
+                assertEquals(201, r.statut(), () -> Json.ecrire(r.corps()));
+            }
+            List<Integer> requetes = new java.util.ArrayList<>();
+            for (int taille : List.of(2, 3)) {
+                SocleDeTest.REQUETES.clear();
+                List<?> taches = items(s.lire("/api/tasks", "nora", Map.of("size", String.valueOf(taille))));
+                requetes.add(SocleDeTest.REQUETES.size());
+                assertEquals(taille, taches.stream().map(t -> ((Map<?, ?>) t).get("structure")).distinct().count());
+            }
+            assertEquals(requetes.get(0), requetes.get(1), () -> String.join("\n", SocleDeTest.REQUETES));
+            assertTrue(SocleDeTest.REQUETES.stream().noneMatch(q -> q.contains("FROM \"rh_socle_agent\"") && q.endsWith("\"id\" = ?")), "les demandeurs se lisent ensemble");
+        }
+    }
+
     @Test
     void onNoApproverSkipPasseLEtapeQuandLaPorteeNeRetientPersonne() {
         assertEquals(200, modifier(sansPortee, AGENTS, id(sansPortee, AGENTS, "matricule", "N101"), "nora", "structure", id(sansPortee, STRUCTURES, "code", "SITE-EST")).statut());

@@ -739,6 +739,34 @@ public final class Moteur {
         return vue;
     }
 
+    /**
+     * Lit ensemble les enregistrements que désignent ces enregistrements, avant de les présenter ou d'évaluer leurs
+     * règles : une requête par relation, quel que soit leur nombre. Ce n'est qu'une lecture d'avance : les droits sont
+     * jugés ensuite, enregistrement par enregistrement, comme sans elle.
+     *
+     * @param chemins membres et chemins voulus ({@code demandeur.structure.libelle}), suivis jusqu'au bout, ou {@code null} :
+     *                toutes les relations vers un enregistrement
+     */
+    public void prechargerLesLiens(Entite entite, List<Map<String, Object>> enrs, List<String> chemins) {
+        if (enrs.size() < 2) {
+            return;
+        }
+        for (Membre membre : entite.membres().values()) {
+            String nom = membre.nom();
+            if (!membre.estRelation() || !membre.versUn() || !modele.porteLaRelation(entite, membre)
+                    || chemins != null && chemins.stream().noneMatch(c -> c.equals(nom) || c.startsWith(nom + "."))) {
+                continue;
+            }
+            Entite cible = modele.entite(membre.cible());
+            List<Object> ids = enrs.stream().map(enr -> enr.get(nom)).filter(java.util.Objects::nonNull).distinct().toList();
+            magasin.precharger(cible, ids);
+            List<String> suites = chemins == null ? List.of() : chemins.stream().filter(c -> c.startsWith(nom + ".")).map(c -> c.substring(nom.length() + 1)).toList();
+            if (suites.stream().anyMatch(suite -> suite.contains(".") || cible.membre(suite) != null && cible.membre(suite).estRelation())) {
+                prechargerLesLiens(cible, ids.stream().map(id -> magasin.lire(cible, id)).filter(java.util.Objects::nonNull).toList(), suites);
+            }
+        }
+    }
+
     private Map<String, Object> premierLie(Entite entite, Map<String, Object> enr, Membre membre) {
         List<Map<String, Object>> trouves = lies(entite, enr, membre);
         return trouves.isEmpty() ? null : trouves.get(0);
@@ -1136,6 +1164,10 @@ public final class Moteur {
         if (session.systeme()) {
             return Acces.SYSTEME;
         }
+        return acces(session, entite, enr, () -> processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)));
+    }
+
+    private Acces acces(Session session, Entite entite, Map<String, Object> enr, java.util.function.BooleanSupplier approbateur) {
         Vue vue = vue(entite, enr, session);
         // Cloisonnement (décision 1) : la portée de chaque rôle se compose par un « et » avec son filtre.
         boolean cloisonnee = cloisonnement.estCloisonnee(entite.ref());
@@ -1143,7 +1175,7 @@ public final class Moteur {
         List<RoleSur> roles = rolesSur(session, entite.ref()).stream()
                 .filter(role -> !cloisonnee || cloisonnement.ensemble(role.role(), session.login()).contient(structure))
                 .filter(role -> satisfait(filtreDuRole(role.droits().filtre(), session), vue, session)).toList();
-        return new Acces(roles, processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)), false);
+        return new Acces(roles, approbateur.getAsBoolean(), false);
     }
 
     /** Niveau d'accès à un attribut tous enregistrements confondus (pour les métadonnées et la création). */
@@ -1235,7 +1267,8 @@ public final class Moteur {
     /**
      * Structure de l'enregistrement si la session la lit ; {@code null} si l'entité n'est pas cloisonnée, ou si un
      * membre du chemin n'est pas lisible : les droits sont ceux de {@code fields=demandeur.structure} sur la fiche.
-     * Portage de {@code structureLisible} du moteur de référence.
+     * Portage de {@code structureLisible} du moteur de référence. L'enregistrement est celui d'une tâche de la session :
+     * elle en est donc approbatrice désignée, sans avoir à le redemander à la base.
      */
     public StructureLue structureLisible(Session session, Entite entite, Map<String, Object> enr) {
         List<String> chemin = cloisonnement.cheminDe(entite.ref());
@@ -1243,7 +1276,7 @@ public final class Moteur {
             return null;
         }
         Membre premier = entite.membre(chemin.get(0));
-        if (premier == null || premier.cache() || acces(session, entite, enr).niveau(chemin.get(0)) == NiveauAcces.NONE
+        if (premier == null || premier.cache() || acces(session, entite, enr, () -> true).niveau(chemin.get(0)) == NiveauAcces.NONE
                 || suiteIllisible(session, entite.ref(), String.join(".", chemin), false) != null) {
             return null;
         }
@@ -1257,6 +1290,11 @@ public final class Moteur {
         lien.put("id", structure.get(Magasin.ID));
         lien.put("_display", affichage(structures, structure));
         return new StructureLue(lien);
+    }
+
+    /** Lit ensemble ce que {@link #structureLisible} lira pour ces enregistrements d'une entité cloisonnée. */
+    public void prechargerLesStructures(Entite entite, List<Map<String, Object>> enrs) {
+        prechargerLesLiens(entite, enrs, List.of(String.join(".", cloisonnement.cheminDe(entite.ref()))));
     }
 
     /** Fonctionnalités ouvertes à la session par ses rôles. */
