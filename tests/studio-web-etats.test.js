@@ -110,7 +110,7 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
     await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets`);
     await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
     assert.equal(new URL(page.url()).hash, '#/modele/objets');
-    await page.locator('a[href^="#/modele/objets/"]').first().click();
+    await page.locator('a[href="#/modele/objets/materiel/Equipement"]').first().click();
     const champ = page.locator('[data-modele-detail] textarea').first();
     await champ.waitFor();
 
@@ -185,7 +185,8 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
 
     // Retirée du projet pendant une saisie : la page le dit, garde ce qui s'écrivait, et se ferme à la modification.
     await page.goto(`${banc.config.adresse}/p/sorties-de-materiel/#/modele/objets`);
-    await page.locator('a[href^="#/modele/objets/"]').first().click();
+    // La fiche est nommée : la page quittée, encore affichée, a d'autres liens vers les objets (son module, par exemple).
+    await page.locator('a[href="#/modele/objets/materiel/Equipement"]').first().click();
     await champ.fill('Troisième description, jamais enregistrée.');
     banc.passerelle.registre.retirerMembre('sorties-de-materiel', banc.idDe('awa'), banc.registre.personne(banc.idDe('moussa')));
     await page.getByRole('heading', { name: 'Vous n\'êtes plus membre de ce projet' }).waitFor({ timeout: 20000 });
