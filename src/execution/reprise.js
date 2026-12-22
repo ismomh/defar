@@ -314,6 +314,8 @@ function juger(moteur, session, reprise, octets, lot) {
   /** Résout les relations (clé métier → identifiant). Rend { valeurs, attend } ; attend : la ligne du fichier attendue. */
   const resoudre = (ligne) => {
     const valeurs = { ...ligne.valeurs };
+    // Gardées à part : une ligne qui attend sera rejugée, ses erreurs ne doivent pas compter deux fois.
+    const erreurs = [];
     for (const [nom, v] of Object.entries(ligne.valeurs)) {
       const m = e.members[nom];
       if (m.kind !== 'relation' || v === null) continue;
@@ -323,12 +325,14 @@ function juger(moteur, session, reprise, octets, lot) {
         const cible = moteur.parCle(m.target, cle);
         if (cible) { ids.push(cible.id); continue; }
         const attendue = m.target === ref ? clesDuFichier.get(moteur.cleDe(ref, cle)) : null;
-        if (attendue && attendue !== ligne && !attendue.issue) return { attend: attendue };
-        ligne.errors.push(erreurSur(nom, 'reference'));
+        // Une ligne attendue déjà refusée ne créera pas sa cible : la référence est introuvable, comme pour une clé absente.
+        if (attendue && attendue !== ligne && !attendue.issue && !attendue.errors.length) return { attend: attendue };
+        erreurs.push(erreurSur(nom, 'reference'));
         break;
       }
       valeurs[nom] = Array.isArray(v) ? ids : ids[0] ?? null;
     }
+    ligne.errors.push(...erreurs);
     return { valeurs };
   };
 
@@ -471,7 +475,8 @@ function juger(moteur, session, reprise, octets, lot) {
   };
 
   // 3 à 8. Lignes jugées dans l'ordre du fichier ; une ligne qui attend une ligne plus loin est rejugée ensuite,
-  // tant qu'une passe fait avancer ; celles qui restent se désignent les unes les autres (cycle).
+  // tant qu'une passe fait avancer. Celles qui restent se désignent les unes les autres (cycle) ou attendent, sans en
+  // être, une ligne d'une telle boucle (reference).
   let enAttente = [];
   for (const ligne of lignes) if (traiter(ligne) === 'attend') enAttente.push(ligne);
   for (let avance = true; enAttente.length && avance;) {
@@ -483,9 +488,18 @@ function juger(moteur, session, reprise, octets, lot) {
     avance = suivantes.length < enAttente.length;
     enAttente = suivantes;
   }
+  const dansUneBoucle = (depart) => {
+    const vues = new Set();
+    for (let l = depart.attend; l && !vues.has(l); l = l.attend) {
+      if (l === depart) return true;
+      vues.add(l);
+    }
+    return false;
+  };
+  const boucles = new Set(enAttente.filter(dansUneBoucle));
   for (const ligne of enAttente) {
     const nom = Object.keys(ligne.valeurs).find((n) => e.members[n].kind === 'relation' && e.members[n].target === ref);
-    ligne.errors.push({ ...erreurSur(nom, 'cycle'), message: MESSAGES_DE_LIGNE.cycle });
+    ligne.errors.push(boucles.has(ligne) ? { ...erreurSur(nom, 'cycle'), message: MESSAGES_DE_LIGNE.cycle } : erreurSur(nom, 'reference'));
   }
 
   const items = lignes.map((l) => {

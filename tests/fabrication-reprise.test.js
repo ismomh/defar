@@ -188,7 +188,7 @@ const valeurDuFichier = lireFichier(corrige, modele.imports['fournitures:demande
 describe('section « Reprise de données » du bon', () => {
   test('décrit chaque reprise, ses réserves et ses lignes fixes', () => {
     const { section, reserves, horsChamp } = decrireReprise({ modele, essai });
-    assert.equal(section.reprises.length, 2);
+    assert.equal(section.reprises.length, 4);
     const demandes = section.reprises.find((r) => r.reprise === 'fournitures:demandes');
     assert.match(demandes.source, /points-virgules, UTF-8/);
     assert.ok(demandes.correspondance.some((p) => /« Date de la demande » remplit .* jour\/mois\/année/.test(p)));
@@ -213,7 +213,7 @@ describe('section « Reprise de données » du bon', () => {
     m.imports['fournitures:demandes'].unscoped = 'allow';
     m.imports['fournitures:demandes'].exempt = { rules: ['inconnue'] };
     const { reserves } = decrireReprise({ modele: m, essai: { ...essai, scenarios: [] } });
-    assert.equal(reserves.filter((r) => /jouée par aucun scénario/.test(r)).length, 2);
+    assert.equal(reserves.filter((r) => /jouée par aucun scénario/.test(r)).length, 4);
     assert.ok(reserves.some((r) => /Motif déclaré : Erreurs de saisie/.test(r)));
     assert.ok(reserves.some((r) => /unscoped/.test(r)));
     assert.ok(reserves.some((r) => /La règle « inconnue » n'est pas appliquée/.test(r)));

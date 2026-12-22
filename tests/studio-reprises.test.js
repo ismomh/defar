@@ -50,7 +50,7 @@ async function avecStudio(dossier, fn, options = {}) {
 test('index, adresse et recherche : la reprise a sa sorte, son adresse et son groupe de recherche', () => {
   const espace = ouvrirEspace(EPREUVE, { catalogue: CATALOGUE });
   const index = indexDuModele(espace);
-  assert.deepEqual(index.modules.find((m) => m.nom === 'fournitures').reprises.map((d) => d.nom), ['categories', 'demandes']);
+  assert.deepEqual(index.modules.find((m) => m.nom === 'fournitures').reprises.map((d) => d.nom), ['structures', 'agents', 'categories', 'demandes']);
   assert.ok(elementsDeLIndex(index).some((e) => e.sorte === 'reprise' && e.nom === 'demandes'));
   assert.equal(adresseDe(REP), '#/modele/reprises/fournitures/demandes');
   assert.deepEqual(elementDeLAdresse('#/modele/reprises/fournitures/demandes'), REP);
@@ -66,7 +66,7 @@ test('fiche d\'une reprise : phrases, ordre conseillé, états, exemptions, rôl
   const f = ficheElement(espace, REP, { index });
   assert.equal(f.label, 'Demandes de l\'ancien registre');
   assert.equal(f.source.phrase, 'fichier CSV séparé par des points-virgules, UTF-8');
-  assert.deepEqual(f.apres.map((x) => x.nom), ['categories']);
+  assert.deepEqual(f.apres.map((x) => x.nom), ['agents', 'categories']);
   assert.equal(f.colonnes.length, 11);
   assert.match(f.colonnes.find((c) => c.entete === 'Date du besoin').phrase, /jour\/mois\/année/);
   assert.deepEqual(f.nonCouverts, []);
@@ -79,7 +79,7 @@ test('fiche d\'une reprise : phrases, ordre conseillé, états, exemptions, rôl
   // La fiche ne lit aucun fichier d'essai : ni noms, ni valeurs.
   assert.ok(!JSON.stringify(f).includes('demandes-essai'));
   const m = ficheElement(espace, { sorte: 'module', module: 'fournitures', nom: 'fournitures' }, { index });
-  assert.deepEqual(m.fichiersDImport.map((x) => x.nom), ['categories-essai.csv', 'demandes-essai-corrige.csv', 'demandes-essai.csv']);
+  assert.deepEqual(m.fichiersDImport.map((x) => x.nom), ['agents-essai-dates.csv', 'agents-essai.csv', 'categories-essai.csv', 'demandes-essai-corrige.csv', 'demandes-essai.csv', 'structures-essai-responsables.csv', 'structures-essai.csv']);
   // Matrice des droits du module : la colonne « Reprises » dit ce que chaque rôle peut lancer.
   const droits = ficheElement(espace, { sorte: 'droits', module: 'fournitures' }, { index });
   const matrice = JSON.stringify(droits);
@@ -176,7 +176,7 @@ test('navigateur : vue « Reprises », fiche, compte rendu filtré, saisie, cré
     page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
     await page.goto(`${studio.adresse}#/`);
     await page.locator('wf-sidebar').waitFor();
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[upload\]Reprises@#\/modele\/reprises\{2\}/);
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /\[upload\]Reprises@#\/modele\/reprises\{4\}/);
 
     await page.goto(`${studio.adresse}#/modele/reprises/fournitures/demandes`);
     await page.locator('[data-modele-reprise]').waitFor();

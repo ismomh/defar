@@ -113,12 +113,14 @@
     "rh-socle:consulter-agents": {
       "label": "Consulter les agents",
       "screens": [
+        "rh-socle:agent-fiche",
         "rh-socle:agent-list"
       ]
     },
     "rh-socle:structures": {
       "label": "Structures",
       "screens": [
+        "rh-socle:structure-fiche",
         "rh-socle:structure-list"
       ]
     }
@@ -639,6 +641,75 @@
         }
       ]
     },
+    "rh-socle:agent-fiche": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-fiche",
+      "title": "Fiche d'un agent",
+      "template": "form",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Fiche d'un agent"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "matricule"
+                }
+              },
+              {
+                "field": {
+                  "bind": "nomComplet"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "structure"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "fonction"
+                }
+              },
+              {
+                "field": {
+                  "bind": "poste"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": []
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": []
+          }
+        }
+      ]
+    },
     "rh-socle:agent-list": {
       "module": "rh-socle",
       "feature": "rh-socle:consulter-agents",
@@ -649,7 +720,8 @@
       "content": [
         {
           "heading": {
-            "title": "Agents"
+            "title": "Agents",
+            "content": []
           }
         },
         {
@@ -657,9 +729,80 @@
             "bind": [
               "matricule",
               "nomComplet",
-              "structure.libelle"
+              "structure.libelle",
+              "fonction",
+              "poste"
             ],
-            "paged": true
+            "sort": [
+              "nomComplet"
+            ],
+            "search": [
+              "matricule",
+              "nomComplet",
+              "fonction",
+              "poste"
+            ],
+            "screen": "rh-socle:agent-fiche",
+            "paged": true,
+            "empty": "Aucun agent"
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-fiche": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-fiche",
+      "title": "Fiche d'une structure",
+      "template": "form",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Fiche d'une structure"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "code"
+                }
+              },
+              {
+                "field": {
+                  "bind": "libelle"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "niveau"
+                }
+              },
+              {
+                "field": {
+                  "bind": "parent"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "responsable"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": []
           }
         }
       ]
@@ -674,7 +817,8 @@
       "content": [
         {
           "heading": {
-            "title": "Structures"
+            "title": "Structures",
+            "content": []
           }
         },
         {
@@ -682,9 +826,12 @@
             "bind": [
               "code",
               "libelle",
+              "niveau",
               "parent",
               "responsable"
-            ]
+            ],
+            "screen": "rh-socle:structure-fiche",
+            "empty": "Aucune structure"
           }
         }
       ]
@@ -1034,6 +1181,24 @@
           "label": "Nom complet",
           "required": true,
           "maxLength": 200,
+          "access": "read"
+        },
+        "fonction": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "fonction",
+          "label": "Fonction",
+          "help": "Fonction exercée (ex. Gestionnaire du personnel).",
+          "maxLength": 150,
+          "access": "read"
+        },
+        "poste": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "poste",
+          "label": "Poste",
+          "help": "Intitulé ou référence du poste occupé.",
+          "maxLength": 150,
           "access": "read"
         },
         "structure": {

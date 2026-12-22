@@ -3,6 +3,7 @@
 // projet d'épreuve fictif examples/epreuve-reprise.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
@@ -317,9 +318,9 @@ describe('reprise de données (moteur de référence)', () => {
     const a = env.appel('mariama', 'POST', `/api/imports/fournitures/categories/runs/${c.id}/apply`, { ...corps, plan: c.plan.sha256 });
     assert.equal(a.status, 200);
     assert.equal(env.moteur.parCle('fournitures:CategorieFourniture', 'ENT').libelle, 'Entretien et hygiène');
-    // Ordre indicatif : les demandes viennent après les catégories.
+    // Ordre indicatif : les demandes viennent après les agents et les catégories.
     const items = env.appel('mariama', 'GET', '/api/imports').corps.items;
-    assert.deepEqual(items.find((x) => x.id === 'fournitures:demandes').after, ['fournitures:categories']);
+    assert.deepEqual(items.find((x) => x.id === 'fournitures:demandes').after, ['fournitures:agents', 'fournitures:categories']);
     assert.equal(items.find((x) => x.id === 'fournitures:categories').lastApplied.run, c.id);
   });
 
@@ -331,6 +332,66 @@ describe('reprise de données (moteur de référence)', () => {
     const avec = env.moteur.valider(D, null, enr, undefined, { unicite: prises });
     assert.deepEqual(avec.map((e) => [e.path, e.code]), sans.map((e) => [e.path, e.code]));
     assert.ok(sans.some((e) => e.code === 'unique'));
+  });
+});
+
+describe('reprise sur les entités d\'une dépendance (rh-socle, exporté en write)', () => {
+  const IMPORTS = new URL('../examples/epreuve-reprise/modules/fournitures/imports/', import.meta.url);
+  const corpsDe = (nom) => ({ content: readFileSync(new URL(nom, IMPORTS)).toString('base64') });
+  const passer = (env, reprise, nom, persona = 'ibrahima') => {
+    const corps = corpsDe(nom);
+    const c = env.appel(persona, 'POST', `/api/imports/fournitures/${reprise}/check`, corps);
+    if (c.status !== 201 || c.corps.counts.rejected) return c;
+    return env.appel(persona, 'POST', `/api/imports/fournitures/${reprise}/runs/${c.corps.id}/apply`, { ...corps, plan: c.corps.plan.sha256 });
+  };
+
+  test('structures, agents puis responsables : valeurs écrites dans l\'annuaire, marque et audit compris', () => {
+    const env = demarrer();
+    assert.equal(passer(env, 'structures', 'structures-essai.csv').status, 200);
+    assert.equal(passer(env, 'agents', 'agents-essai.csv').status, 200);
+    assert.equal(passer(env, 'structures', 'structures-essai-responsables.csv').status, 200);
+    const [site, antenne] = ['SITE-A', 'ANT-A'].map((c) => env.moteur.parCle('rh-socle:Structure', c));
+    const [khady, rokhaya] = ['N101', 'N103'].map((m) => env.moteur.parCle('rh-socle:Agent', m));
+    assert.equal(antenne.parent, site.id);
+    assert.equal(site.niveau, 'SITE');
+    assert.equal(site.responsable, khady.id);
+    assert.deepEqual([khady.structure, khady.fonction, khady.poste, khady.dateEmbauche, khady.datePriseService], [site.id, 'Cheffe de site', 'Direction du site', '2010-02-01', '2018-09-03']);
+    assert.deepEqual([rokhaya.fonction, rokhaya.poste, rokhaya.datePriseService], ['Archiviste', null, null]);
+  });
+
+  test('une ligne qui attend une ligne refusée a une référence introuvable ; seules les lignes d\'une boucle sont en cycle', () => {
+    const env = demarrer();
+    const juger = (...lignes) => {
+      const content = Buffer.from(['Code;Libellé;Niveau;Structure parente;Responsable', ...lignes].join('\r\n'), 'utf8').toString('base64');
+      const { corps } = env.appel('ibrahima', 'POST', '/api/imports/fournitures/structures/check', { content });
+      return corps.items.map((i) => [i.line, i.errors.map((e) => `${e.path}:${e.code}`)]);
+    };
+    // La parente est refusée pour son responsable inconnu : l'enfant, écrit avant elle, ne la trouve pas.
+    assert.deepEqual(juger('X1;Enfant;;X2;', 'X2;Parente;;DG;INCONNU'), [[2, ['parent:reference']], [3, ['responsable:reference']]]);
+    // Toutes les références introuvables d'une ligne sont signalées d'un coup.
+    assert.deepEqual(juger('X1;Enfant;;INCONNUE;INCONNU'), [[2, ['parent:reference', 'responsable:reference']]]);
+    // X1 et X2 se désignent l'une l'autre ; X0 dépend de la boucle sans en être.
+    assert.deepEqual(juger('X0;Dépendante;;X1;', 'X1;Une;;X2;', 'X2;Deux;;X1;'), [[2, ['parent:reference']], [3, ['parent:cycle']], [4, ['parent:cycle']]]);
+  });
+
+  test('le droit vient des deux modules : la rubrique du rôle local sans l\'écriture de rh-socle est refusée, et l\'inverse', () => {
+    const sansRhSocle = demarrer({ modele: (m) => { m.roles.administrateur.includes = m.roles.administrateur.includes.filter((r) => r !== 'rh-socle:administrateur'); } });
+    const sansRubrique = demarrer({ modele: (m) => { m.roles.administrateur.includes = m.roles.administrateur.includes.filter((r) => r !== 'fournitures:repreneur-personnel'); } });
+    for (const env of [sansRhSocle, sansRubrique]) {
+      const r = passer(env, 'agents', 'agents-essai.csv');
+      assert.equal(r.status, 403, JSON.stringify(r.corps));
+    }
+  });
+});
+
+describe('données du personnel de rh-socle', () => {
+  test('un lecteur RH lit la fonction et le poste, jamais l\'adresse ni les dates', () => {
+    const env = demarrer({ modele: (m) => { m.roles.agent.includes.push('rh-socle:lecteur'); } });
+    const r = env.appel('awa', 'GET', '/api/data/rh-socle/Agent', null, { q: 'Fatou' });
+    const fatou = r.corps.items[0];
+    assert.equal(fatou.fonction, 'Cheffe de service');
+    assert.ok(fatou.poste);
+    for (const cache of ['email', 'dateEmbauche', 'datePriseService']) assert.equal(cache in fatou, false, cache);
   });
 });
 

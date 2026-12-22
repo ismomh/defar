@@ -1,0 +1,193 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "reprise-de-l-organigramme-et-des-agents",
+      "label": "L'organigramme, les fiches des agents, puis l'organigramme avec ses responsables entrent dans l'annuaire de rh-socle, sans événement ni notification",
+      "covers": [
+        "features.annuaire",
+        "roles.repreneur-personnel"
+      ],
+      "steps": [
+        {
+          "label": "L'antenne cite son site, décrit deux lignes plus loin : les trois structures sont créées",
+          "as": "ibrahima",
+          "import": "structures",
+          "file": "structures-essai.csv",
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 3,
+              "updated": 0,
+              "unchanged": 0,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Les agents entrent avec leur fonction, leur poste et leurs dates",
+          "as": "ibrahima",
+          "import": "agents",
+          "file": "agents-essai.csv",
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 3,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Second passage sur l'organigramme, responsables remplis : deux structures modifiées, la troisième inchangée",
+          "as": "ibrahima",
+          "import": "structures",
+          "file": "structures-essai-responsables.csv",
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 2,
+              "rejected": 0,
+              "errors": [],
+              "unchanged": 1
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "La cheffe de site est à l'annuaire",
+          "as": "ibrahima",
+          "list": "rh-socle:Agent",
+          "search": "Khady Seck",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "label": "Le site du littoral est à l'organigramme",
+          "as": "ibrahima",
+          "list": "rh-socle:Structure",
+          "search": "littoral",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "label": "Reprendre deux fois le même fichier ne change rien",
+          "as": "ibrahima",
+          "import": "agents",
+          "file": "agents-essai.csv",
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 0,
+              "unchanged": 3,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprise-des-agents-respecte-les-regles-de-rh-socle",
+      "label": "Les contrôles de rh-socle valent pour la reprise : prise de service avant l'embauche et structure inconnue sont refusées",
+      "covers": [
+        "features.annuaire",
+        "roles.repreneur-personnel"
+      ],
+      "steps": [
+        {
+          "label": "Les deux lignes fautives sont refusées, rien n'est écrit",
+          "as": "ibrahima",
+          "import": "agents",
+          "file": "agents-essai-dates.csv",
+          "expect": {
+            "import": {
+              "created": 0,
+              "rejected": 2,
+              "errors": [
+                { "line": 2, "code": "expr" },
+                { "line": 3, "column": "Structure", "code": "reference" }
+              ]
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "rh-socle:Agent",
+          "expect": {
+            "count": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "tenue-a-la-main-d-une-fiche",
+      "label": "Après la reprise, l'administrateur tient les fiches à la main ; une prise de service avant l'embauche reste refusée",
+      "covers": [
+        "features.annuaire"
+      ],
+      "steps": [
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "with": {
+            "poste": "Études et recette",
+            "datePriseService": "2026-11-02"
+          },
+          "expect": {
+            "values": {
+              "poste": "Études et recette",
+              "datePriseService": "2026-11-02"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "with": {
+            "datePriseService": "2018-01-01"
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "reprise-des-agents-reservee",
+      "label": "L'opératrice des demandes ne reprend pas les fiches des agents",
+      "covers": [
+        "features.annuaire",
+        "roles.repreneur"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "import": "agents",
+          "file": "agents-essai.csv",
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ]
+    }
+  ]
+}

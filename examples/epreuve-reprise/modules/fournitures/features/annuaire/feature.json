@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "annuaire",
+  "label": "Annuaire à la mise en service",
+  "description": "Reprise, à la mise en service, de l'organigramme et des fiches des agents, entités de rh-socle exportées en écriture."
+}

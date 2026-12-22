@@ -10,7 +10,7 @@
   "modules": {
     "local": ["fournitures"],
     "catalog": [
-      { "name": "rh-socle", "version": "^1.5" },
+      { "name": "rh-socle", "version": "^1.6" },
       { "name": "business-lifecycle", "version": "^2.5" }
     ]
   },
@@ -18,7 +18,7 @@
     "agent": { "label": "Agent", "description": "Demande des fournitures pour sa structure.", "includes": ["fournitures:demandeur"] },
     "chef": { "label": "Chef de structure", "description": "Valide ou refuse les demandes de sa structure et de celles qui en dépendent.", "includes": ["fournitures:valideur"] },
     "operateur-reprise": { "label": "Opérateur de reprise", "description": "Reprend, à la mise en service, les catégories et les demandes de l'ancien registre.", "includes": ["fournitures:repreneur"] },
-    "administrateur": { "label": "Administrateur", "description": "Tient les catégories et l'organigramme.", "includes": ["fournitures:administrateur", "rh-socle:administrateur"] }
+    "administrateur": { "label": "Administrateur", "description": "Tient les catégories et l'organigramme ; reprend, à la mise en service, l'organigramme et les fiches des agents.", "includes": ["fournitures:administrateur", "fournitures:repreneur-personnel", "rh-socle:administrateur"] }
   },
   "auth": {
     "provider": "keycloak",

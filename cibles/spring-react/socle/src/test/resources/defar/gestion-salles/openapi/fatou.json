@@ -2185,7 +2185,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : matricule, nomComplet, structure."
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : matricule, nomComplet, fonction, poste, structure."
           },
           {
             "name": "measure",
@@ -3696,6 +3696,24 @@
             ],
             "maxLength": 200,
             "title": "Nom complet",
+            "readOnly": true
+          },
+          "fonction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Fonction",
+            "readOnly": true
+          },
+          "poste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Poste",
             "readOnly": true
           },
           "structure": {

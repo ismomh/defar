@@ -156,7 +156,7 @@ describe('serveur MCP', () => {
       assert.deepEqual(JSON.parse((await appeler('tools/call', { name: 'refuser', arguments: { id: p2.id } })).result.content[0].text), { id: p2.id, statut: 'refusée' });
       assert.equal((await appeler('tools/call', { name: 'refuser', arguments: { id: p2.id } })).result.isError, true);
       const cat = JSON.parse((await appeler('tools/call', { name: 'catalogue_resume', arguments: {} })).result.content[0].text);
-      assert.deepEqual(cat.modules['rh-socle'].exports.rules, ['managerOf', 'sameStructureAs']);
+      assert.deepEqual(cat.modules['rh-socle'].exports.rules, ['managerOf', 'sameStructureAs', 'myStructure']);
       assert.deepEqual(cat.modules['business-lifecycle'].elementTypes, ['workflow']);
       const dom = JSON.parse((await appeler('tools/call', { name: 'catalogue_lire', arguments: { fichier: 'rh-socle/domain.json' } })).result.content[0].text);
       assert.ok(dom.entities.Agent);

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "categoriesDeMaStructure": {
+      "label": "Catégories que gère ma structure",
+      "usage": "filter",
+      "entity": "CategorieFourniture",
+      "rule": "rh-socle:myStructure",
+      "with": {
+        "field": "gestionnaire"
+      }
+    }
+  }
+}

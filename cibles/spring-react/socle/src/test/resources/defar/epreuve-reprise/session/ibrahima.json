@@ -10,6 +10,7 @@
   "moduleRoles": [
     "fournitures:valideur",
     "fournitures:administrateur",
+    "fournitures:repreneur-personnel",
     "rh-socle:administrateur"
   ],
   "userEntity": "rh-socle:Agent",
@@ -17,5 +18,5 @@
     "id": "73c36307-ce24-52a7-8bad-9457a7c8fa9c",
     "_display": "Ibrahima Sow"
   },
-  "imports": false
+  "imports": true
 }

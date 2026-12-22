@@ -7,7 +7,21 @@
   "content": [
     {
       "heading": {
-        "title": "Structures"
+        "title": "Structures",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle structure",
+              "operation": "create",
+              "screen": "structure-fiche",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          }
+        ]
       }
     },
     {
@@ -15,9 +29,12 @@
         "bind": [
           "code",
           "libelle",
+          "niveau",
           "parent",
           "responsable"
-        ]
+        ],
+        "screen": "structure-fiche",
+        "empty": "Aucune structure"
       }
     }
   ]

@@ -70,7 +70,7 @@ test('fiches : composants d\'un écran (pointeur, forme attendue), chemins à tr
     assert.deepEqual(e.chemins.find((c) => c.chemin === 'salle.nom'), { chemin: 'salle.nom', label: 'Salle › Nom', via: 'Salle' }, 'un champ se lie à travers une relation');
     assert.deepEqual(e.reglesCondition.map((r) => r.nom), ['capaciteMax']);
     const f = await fiche({ sorte: 'fonctionnalite', module: 'reservations', nom: 'reserver-salle' });
-    assert.deepEqual(f.bibliotheque.map((r) => r.ref), ['currentUser', 'roleMembers', 'rh-socle:managerOf', 'rh-socle:sameStructureAs', 'business-lifecycle:awaitingDecision']);
+    assert.deepEqual(f.bibliotheque.map((r) => r.ref), ['currentUser', 'roleMembers', 'rh-socle:managerOf', 'rh-socle:sameStructureAs', 'rh-socle:myStructure', 'business-lifecycle:awaitingDecision']);
     assert.deepEqual(f.bibliotheque[0].params, [{ nom: 'field', description: 'Attribut ou relation de l\'entité qui désigne un agent', requis: true, champ: true }]);
     const statut = f.entitesModule.find((x) => x.nom === 'Reservation').membres.find((m) => m.nom === 'statut');
     assert.equal(statut.type, 'enum');

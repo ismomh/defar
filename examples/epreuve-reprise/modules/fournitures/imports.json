@@ -1,6 +1,36 @@
 {
   "$schema": "https://fabrique.local/schemas/imports/v1.json",
   "imports": {
+    "structures": {
+      "label": "Organigramme",
+      "description": "Structures de l'annuaire. Premier passage sans responsable, les agents n'existant pas encore ; second passage du même fichier, colonne Responsable remplie, une fois les agents repris.",
+      "entity": "rh-socle:Structure",
+      "source": { "format": "csv", "encoding": "utf-8", "separator": ";" },
+      "onExisting": "update",
+      "columns": {
+        "Code": { "member": "code" },
+        "Libellé": { "member": "libelle" },
+        "Niveau": { "member": "niveau", "values": { "Direction": "DIRECTION", "Service": "SERVICE", "Site": "SITE", "Antenne": "ANTENNE" } },
+        "Structure parente": { "member": "parent" },
+        "Responsable": { "member": "responsable" }
+      }
+    },
+    "agents": {
+      "label": "Fiches des agents",
+      "description": "Agents de l'annuaire, avec leur fonction, leur poste et leurs dates.",
+      "entity": "rh-socle:Agent",
+      "source": { "format": "csv", "encoding": "utf-8", "separator": ";" },
+      "columns": {
+        "Matricule": { "member": "matricule" },
+        "Nom complet": { "member": "nomComplet" },
+        "Courriel": { "member": "email" },
+        "Structure": { "member": "structure" },
+        "Fonction": { "member": "fonction" },
+        "Poste": { "member": "poste" },
+        "Date d'embauche": { "member": "dateEmbauche", "dateFormat": "DD/MM/YYYY" },
+        "Prise de service": { "member": "datePriseService", "dateFormat": "DD/MM/YYYY" }
+      }
+    },
     "categories": {
       "label": "Catégories de l'ancien registre",
       "entity": "CategorieFourniture",

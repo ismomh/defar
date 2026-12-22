@@ -27,6 +27,9 @@
       "attributes": {
         "code": { "label": "Code", "type": "text", "required": true, "unique": true, "maxLength": 20 },
         "libelle": { "label": "Libellé", "type": "text", "required": true, "maxLength": 100 }
+      },
+      "relations": {
+        "gestionnaire": { "label": "Structure gestionnaire", "kind": "manyToOne", "target": "rh-socle:Structure" }
       }
     },
     "Demande": {

@@ -3,7 +3,7 @@
   "entity": "CategorieFourniture",
   "kind": "sample",
   "rows": [
-    { "code": "BUREAU", "libelle": "Fournitures de bureau" },
-    { "code": "INFO", "libelle": "Informatique" }
+    { "code": "BUREAU", "libelle": "Fournitures de bureau", "gestionnaire": "LOG" },
+    { "code": "INFO", "libelle": "Informatique", "gestionnaire": "ETU" }
   ]
 }
