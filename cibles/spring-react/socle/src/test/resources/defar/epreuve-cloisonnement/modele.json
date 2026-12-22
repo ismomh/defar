@@ -1,6 +1,7 @@
 {
   "format": "defar-modele/2",
   "capabilities": [
+    "changes/1",
     "dataScope/1",
     "delegation/1",
     "organization/1",
@@ -362,7 +363,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false,
+        "history": true,
         "dataScope": [
           "structure"
         ]
@@ -416,7 +417,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false,
+        "history": true,
         "dataScope": [
           "demandeur",
           "structure"
@@ -428,8 +429,10 @@
           "type": "text",
           "name": "objet",
           "label": "Objet",
+          "description": "Peut dire une raison personnelle, de santé par exemple : le journal des modifications note qu'il a changé, sans garder les textes.",
           "required": true,
-          "maxLength": 200
+          "maxLength": 200,
+          "historyValues": false
         },
         "quantite": {
           "kind": "attribute",
@@ -509,7 +512,7 @@
         "audit": true,
         "softDelete": true,
         "optimisticLock": true,
-        "history": false,
+        "history": true,
         "dataScope": [
           "demande",
           "demandeur",
@@ -1076,7 +1079,8 @@
           "update": true,
           "delete": true,
           "attributes": {},
-          "filter": null
+          "filter": null,
+          "history": true
         }
       }
     },
@@ -1133,7 +1137,7 @@
       "module": "acces",
       "name": "controleur-materiel",
       "label": "Contrôleur des moyens",
-      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire ; nomme le remplaçant d'un gestionnaire absent.",
+      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire ; nomme le remplaçant d'un gestionnaire absent ; lit le journal des modifications, suppressions et exports compris.",
       "scope": "all",
       "features": [
         "acces:demander-materiel",
@@ -1146,7 +1150,8 @@
           "update": false,
           "delete": false,
           "attributes": {},
-          "filter": null
+          "filter": null,
+          "history": true
         },
         "acces:Equipement": {
           "access": "read",
@@ -1154,7 +1159,8 @@
           "update": false,
           "delete": false,
           "attributes": {},
-          "filter": null
+          "filter": null,
+          "history": true
         }
       },
       "replacements": "write"

@@ -23,10 +23,11 @@ import defar.socle.modele.TypeAttribut;
  * @param colonnes   colonnes à reprendre, sous leurs anciens noms : table → colonne → (ancien code → nouveau)
  * @param historique instructions sur l'historique des actes : états de départ et d'arrivée, valeurs exigées ; les
  *                   libellés figés à l'acte ne changent pas. À exécuter une fois l'entité et ses membres renommés.
+ * @param modifications instructions sur le journal des modifications : valeurs d'avant et d'après
  */
-record CodesEnMigration(Map<String, Map<String, Map<String, String>>> colonnes, List<String> historique) {
+record CodesEnMigration(Map<String, Map<String, Map<String, String>>> colonnes, List<String> historique, List<String> modifications) {
 
-    static final CodesEnMigration AUCUN = new CodesEnMigration(Map.of(), List.of());
+    static final CodesEnMigration AUCUN = new CodesEnMigration(Map.of(), List.of(), List.of());
 
     private static final String HISTORIQUE = citer(Nommage.TABLE_HISTORIQUE);
 
@@ -36,6 +37,7 @@ record CodesEnMigration(Map<String, Map<String, Map<String, String>>> colonnes, 
         }
         Map<String, Map<String, Map<String, String>>> colonnes = new LinkedHashMap<>();
         List<String> historique = new ArrayList<>();
+        List<String> modifications = new ArrayList<>();
         for (Entite e : ancien.entites().values()) {
             String ref = c.entites().getOrDefault(e.ref(), e.ref());
             Entite suivante = nouveau.entites().get(ref);
@@ -50,6 +52,9 @@ record CodesEnMigration(Map<String, Map<String, Map<String, String>>> colonnes, 
                 if (!m.estCalcule()) {
                     colonnes.computeIfAbsent(Nommage.table(e), t -> new LinkedHashMap<>()).put(Nommage.colonne(m), codes);
                 }
+                if (systemeAncien >= 15) {
+                    modifications.add(JournalEnMigration.codes(ref, c.membre(e.ref(), m.nom()), codes));
+                }
                 if (systemeAncien >= 6) {
                     String nom = SchemaSql.litteral(c.membre(e.ref(), m.nom()));
                     String valeur = "(\"valeurs\" ->> " + nom + ")";
@@ -62,7 +67,7 @@ record CodesEnMigration(Map<String, Map<String, Map<String, String>>> colonnes, 
                 etats(ancien, e, suivante, ref, c, historique);
             }
         }
-        return new CodesEnMigration(colonnes, List.copyOf(historique));
+        return new CodesEnMigration(colonnes, List.copyOf(historique), List.copyOf(modifications));
     }
 
     /** États de départ et d'arrivée des actes d'une entité, d'après l'attribut d'état de chacun de ses cycles de vie. */

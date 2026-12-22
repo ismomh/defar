@@ -115,7 +115,8 @@ public final class Exports {
      * @param tableau {@code id} du tableau, ou {@code null} pour le tableau principal
      */
     public Fichier exporter(Session session, String refEcran, String format, String tableau, Object filtre, String q, List<String> tri) {
-        return moteur.magasin.lectureSurUneImage(() -> {
+        String[] exporte = new String[2]; // l'entité et le titre de l'écran, pour le journal
+        Fichier fichier = moteur.magasin.lectureSurUneImage(() -> {
             Map<String, Object> ecran = moteur.lecture().ecran(session, refEcran);
             // L'écran tel que la personne le reçoit : un tableau réservé à d'autres rôles, ou qu'elle ne peut pas calculer, n'existe pas.
             Object contenu = Ecrans.filtrer(ecran.get("content"), new HashSet<>(session.roles()),
@@ -128,6 +129,8 @@ public final class Exports {
             Tableau t = Tableaux.estAgrege(corps) ? synthese(session, ref, corps, filtre, q, tri) : liste(session, ref, corps, filtre, q, tri);
             List<String> filtres = filtresEnClair(session, ref, corps, filtre, q);
             String titre = String.valueOf(ecran.get("title"));
+            exporte[0] = ref;
+            exporte[1] = titre;
             List<Classeur.Colonne> colonnes = t.colonnes().stream().map(Lue::colonne).toList();
             if (format.equals(VALEURS)) {
                 return new Fichier(enJson(refEcran, titre, corps, t, filtres), null, null, null, t.lignes().size(), colonnes.size());
@@ -137,6 +140,41 @@ public final class Exports {
             byte[] octets = csv ? Classeur.csv(colonnes, t.lignes()) : Classeur.xlsx(colonnes, t.lignes(), coupes -> aPropos(session, titre, t, filtres, instant, coupes));
             return new Fichier(null, csv ? TYPE_CSV : TYPE_XLSX, octets, nomDuFichier(titre, instant.substring(0, 10), format), t.lignes().size(), colonnes.size());
         });
+        // Un export fait sortir les données : il s'inscrit au journal de l'entité suivie, avant que rien ne soit rendu (J9).
+        moteur.journal().exportation(exporte[0], session, refEcran, exporte[1], format, fichier.lignes(), filtresCites(exporte[0], filtre), q != null && !q.isEmpty());
+        return fichier;
+    }
+
+    /** Attributs que cite le filtre d'une personne, sans leurs valeurs. */
+    private List<Map<String, Object>> filtresCites(String ref, Object filtre) {
+        java.util.Set<String> chemins = new java.util.TreeSet<>();
+        citer(filtre, chemins);
+        List<Map<String, Object>> cites = new ArrayList<>();
+        for (String chemin : chemins) {
+            Resolu resolu = resoudreChemin(moteur.modele, ref, chemin);
+            if (resolu != null) {
+                Map<String, Object> cite = new LinkedHashMap<>();
+                cite.put("name", chemin);
+                cite.put("label", resolu.libelle());
+                cites.add(cite);
+            }
+        }
+        return cites;
+    }
+
+    private static void citer(Object expr, java.util.Set<String> chemins) {
+        if (expr instanceof List<?> liste) {
+            liste.forEach(x -> citer(x, chemins));
+        } else if (expr instanceof Map<?, ?> objet) {
+            objet.forEach((op, args) -> {
+                Object nom = args instanceof List<?> liste && !liste.isEmpty() ? liste.get(0) : args;
+                if ("var".equals(op) && nom instanceof String chemin && !chemin.isEmpty()) {
+                    chemins.add(chemin);
+                } else {
+                    citer(args, chemins);
+                }
+            });
+        }
     }
 
     private static String entiteDe(Map<?, ?> corps, Map<String, Object> ecran) {

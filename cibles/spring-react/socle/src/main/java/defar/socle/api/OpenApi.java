@@ -368,6 +368,23 @@ final class OpenApi {
                     })));
         }
 
+        // Journal des modifications (docs/contrat-api.md, « Journal des modifications ») : décrit à qui le lit.
+        if (Boolean.TRUE.equals(e.get("changes"))) {
+            Map<String, Object> entrees = page(ref("EntreeModification"));
+            chemins.put(base + "/{id}/_changes", o("parameters", List.of(id),
+                    "get", operation("modifications." + n, "Modifications : " + libelle, module, op -> {
+                        op.put("parameters", List.of(parametre("page"), parametre("tailleHistorique"), parametre("ordreHistorique"),
+                                sortesDeModifications(false, "Sortes retenues, séparées par des virgules : created, updated, deleted")));
+                        op.put("responses", reponses(200, reponse("Entrées du journal de l'enregistrement et de ceux qu'il contient", entrees)));
+                    })));
+            chemins.put(base + "/_changes", o(
+                    "get", operation("suppressions." + n, "Suppressions et exports : " + libelle, module, op -> {
+                        op.put("parameters", List.of(parametre("page"), parametre("tailleHistorique"), parametre("ordreHistorique"),
+                                sortesDeModifications(true, "deleted, exported, ou les deux séparées par une virgule")));
+                        op.put("responses", reponses(200, reponse("Entrées du journal de l'entité", entrees)));
+                    })));
+        }
+
         // Documents à la demande de l'entité (docs/contrat-api.md, « Documents ») : le PDF, ou ses valeurs canoniques.
         if (e.get("documents") instanceof List<?> documents) {
             for (Object document : documents) {
@@ -673,6 +690,16 @@ final class OpenApi {
                 "additionalProperties", false));
     }
 
+    private static Map<String, Object> sortesDeModifications(boolean obligatoire, String description) {
+        Map<String, Object> parametre = o("name", "kind", "in", "query");
+        if (obligatoire) {
+            parametre.put("required", true);
+        }
+        parametre.put("schema", o("type", "string"));
+        parametre.put("description", description);
+        return parametre;
+    }
+
     private static void cheminsRemplacements(Map<String, Object> chemins) {
         List<Object> parametresDeListe = new ArrayList<>(List.of(parametreTexte("scope", "managed : ceux qui touchent les modules dont il gère les remplacements",
                 List.of("managed"))));
@@ -848,6 +875,24 @@ final class OpenApi {
                                 "properties", o("path", o("type", "string"), "code", o("type", "string"), "message", o("type", "string"),
                                         "rule", o("type", "string"), "step", o("type", List.of("integer", "null"), "minimum", 1)))))));
         // Entrée de l'historique (docs/contrat-api.md, « Historique ») : les champs présents dépendent de kind.
+        Map<String, Object> nomme = o("type", "array", "items", o("type", "object", "required", List.of("name", "label"), "properties", o("name", chaine, "label", chaine)));
+        Map<String, Object> texteOuVide = o("type", List.of("string", "null"));
+        s.put("EntreeModification", o("type", "object",
+                "required", List.of("kind", "entity", "at", "by", "source"),
+                "properties", o(
+                        "kind", o("type", "string", "enum", List.of("created", "updated", "deleted", "exported")),
+                        "entity", chaine,
+                        "record", o("type", "object", "required", List.of("id", "key", "label"), "properties", o("id", chaine, "key", o(), "label", texteOuVide)),
+                        "parent", o("type", "object", "required", List.of("entity", "id", "label"), "properties", o("entity", chaine, "id", chaine, "label", texteOuVide)),
+                        "transition", chaine, "transitionLabel", chaine, "roles", nomme,
+                        "values", o("type", "array", "items", o("type", "object", "required", List.of("name", "label"), "properties", o(
+                                "name", chaine, "label", chaine, "before", o(), "after", o(),
+                                "concealed", o("type", "boolean", "description", "La valeur a changé, sans être gardée")))),
+                        "screen", chaine, "screenLabel", chaine, "format", chaine, "lines", o("type", "integer"), "search", o("type", "boolean"), "filters", nomme,
+                        "at", chaine, "by", ref("Utilisateur"), "onBehalfOf", ref("Utilisateur"),
+                        "source", o("type", "string", "enum", List.of("user", "import", "reaction", "system")),
+                        "import", chaine, "importLabel", chaine, "run", chaine, "subscription", chaine,
+                        "request", o("type", "string", "description", "Référence de la requête, qui mène au journal technique de l'application"))));
         s.put("EntreeHistorique", o("type", "object",
                 "required", List.of("kind", "at", "by", "source"),
                 "properties", o(

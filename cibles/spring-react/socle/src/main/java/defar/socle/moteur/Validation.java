@@ -116,7 +116,7 @@ final class Validation {
     }
 
     /** Membres dont la valeur enregistrée diffère entre deux états d'un enregistrement. */
-    private static Set<String> changements(Entite entite, Map<String, Object> avant, Map<String, Object> apres) {
+    static Set<String> changements(Entite entite, Map<String, Object> avant, Map<String, Object> apres) {
         Set<String> change = new HashSet<>();
         for (Membre membre : entite.membres().values()) {
             if (!membre.estCalcule() && !Moteur.memeJson(avant == null ? null : avant.get(membre.nom()), apres.get(membre.nom()))) {
@@ -144,6 +144,11 @@ final class Validation {
         List<String> toutes = new ArrayList<>();
         variablesDe(membre.calcul().expr().arbre()).forEach(variable -> toutes.addAll(dependances(entite, variable, vus)));
         return toutes;
+    }
+
+    /** Membres enregistrés dont dépend un membre (voir ci-dessus) ; un nom qui n'est pas un membre vaut pour tous. */
+    static List<String> dependances(Entite entite, String nom) {
+        return dependances(entite, nom, new HashSet<>());
     }
 
     /**

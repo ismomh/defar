@@ -31,7 +31,7 @@ public record Entite(String ref, String module, String nom, String singulier, St
      * @param audit             auteur et date de création et de dernière modification
      * @param suppressionLogique un enregistrement supprimé est marqué, pas effacé
      * @param verrouOptimiste   la version reçue doit être la version courante
-     * @param historique        historisation des modifications (différée)
+     * @param historique        les modifications sont suivies ({@code behaviors.history}, capacité {@code changes/1} : docs/execution.md, « Journal des modifications »)
      * @param cloisonnement     chemin de cloisonnement ({@code behaviors.dataScope}, capacité {@code dataScope/1} :
      *                          relations vers-un jusqu'à l'entité des structures, enfant de composition compris), ou
      *                          {@code null} pour une entité non cloisonnée (docs/conception-cloisonnement.md, décision 6)

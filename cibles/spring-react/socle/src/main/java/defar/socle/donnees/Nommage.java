@@ -69,6 +69,8 @@ public final class Nommage {
     public static final String TABLE_JOURNAL_PARAMETRES = "defar_parametre_journal";
     /** Historique des actes du cycle de vie : une ligne par acte, en ajout seul, jamais purgée (chantier 18). */
     public static final String TABLE_HISTORIQUE = "defar_historique";
+    /** Journal des modifications des entités suivies : une ligne par écriture, en ajout seul, jamais purgée. */
+    public static final String TABLE_MODIFICATIONS = "defar_modification";
     /**
      * Compteurs des références séquentielles : une ligne par attribut numéroté et par période (étape 8 du chantier
      * des documents) ; jamais remis en arrière.

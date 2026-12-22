@@ -170,6 +170,11 @@ public final class Routeur {
             return Reponse.ok(moteur.processus().historique(c.session(), ref, c.p().get("id"), c.requete().get("page"), c.requete().get("size"),
                     c.requete().get("order"), c.requete().get("kind")));
         });
+        // Journal des modifications (docs/contrat-api.md, « Journal des modifications ») : droit history de roles.json.
+        route("GET", "data/:module/:entite/:id/_changes", c -> Reponse.ok(moteur.journal().lire(c.session(), entite(c), c.p().get("id"),
+                c.requete().get("page"), c.requete().get("size"), c.requete().get("order"), c.requete().get("kind"))));
+        route("GET", "data/:module/:entite/_changes", c -> Reponse.ok(moteur.journal().lireDeLEntite(c.session(), entite(c),
+                c.requete().get("page"), c.requete().get("size"), c.requete().get("order"), c.requete().get("kind"))));
         // Document d'un enregistrement à la demande (docs/contrat-api.md, « Documents ») : le PDF « non définitif », ou
         // ses valeurs canoniques avec format=values. Le segment _documents ne peut pas être un nom de membre.
         route("GET", "data/:module/:entite/:id/_documents/:nom", c -> {
@@ -662,6 +667,10 @@ public final class Routeur {
                 if (Boolean.TRUE.equals(corps.get("history"))) {
                     sortie.put("history", moteur.processus().observerHistorique(e.ref(), String.valueOf(corps.get("id"))));
                 }
+                // changes : le journal des modifications de l'enregistrement et de ceux qu'il contient (constat changes).
+                if (Boolean.TRUE.equals(corps.get("changes"))) {
+                    sortie.put("changes", moteur.journal().observer(e.ref(), String.valueOf(corps.get("id"))));
+                }
                 if (documentObserve != null) {
                     sortie.put("document", documentObserve.get("valeurs"));
                 }
@@ -750,6 +759,7 @@ public final class Routeur {
 
     /** Traite une requête ; toute erreur devient une réponse au format RFC 9457. */
     public Reponse traiter(Appel appel) {
+        Session session = null;
         try {
             String methode = appel.methode().toUpperCase(Locale.ROOT);
             String[] segments = Arrays.stream(appel.chemin().replaceAll("^/+|/+$", "").split("/")).map(Routeur::decoder).toArray(String[]::new);
@@ -770,7 +780,6 @@ public final class Routeur {
                     p.put(route.segments()[i].substring(1), chemin[i]);
                 }
             }
-            Session session = null;
             if (!route.anonyme()) {
                 if (appel.identifiant() == null) {
                     throw new Probleme(401, "unauthenticated", "authentification requise");
@@ -779,6 +788,12 @@ public final class Routeur {
             }
             return route.traitement().apply(new Contexte(methode, p, session, appel.requete(), appel.corps()));
         } catch (Probleme probleme) {
+            if (probleme.statut() == 403 && session != null) {
+                // Refus d'accès (docs/conception-journal-probant.md, J8) : qui, où, pourquoi, jamais une valeur ; la référence de la
+                // requête est sur la ligne. Le journal technique, pas la base : un refus répété n'y remplit rien.
+                JOURNAL.atWarn().addKeyValue("utilisateur", session.login()).addKeyValue("code", probleme.code())
+                        .log("Accès refusé à {} : {} {} ({})", session.login(), appel.methode(), SuiviDesRequetes.sansValeur(appel.chemin()), probleme.code());
+            }
             return new Reponse(probleme.statut(), probleme.enJson(), Reponse.PROBLEME, null, null);
         } catch (RuntimeException erreur) {
             if (texteAvecNulRefuseParLaBase(erreur)) {
