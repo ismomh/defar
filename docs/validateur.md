@@ -27,6 +27,7 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `module-catalogue-introuvable` | app.json | Chaque module du catalogue est présent dans le dossier du catalogue fourni |
 | `module-non-declare` ⚠ | app.json | Tout dossier de `modules/` est déclaré dans `modules.local` |
 | `nom-module-incoherent` | module.json | Le nom du module est celui de son dossier ou de sa référence au catalogue |
+| `renommage-d-un-autre-module` | renames.json d'un module du catalogue | Un module du catalogue ne trace que ses propres renommages |
 | `module-en-double` | app.json | Un module n'est déclaré qu'une fois |
 | `fuseau-inconnu` | app.json | `locale.timezone` est un fuseau de la base IANA, casse comprise (référence des échéances des minuteurs ; un socle refuserait un fuseau inconnu au démarrage) |
 | `version-incompatible` | app.json, module.json | La version du catalogue respecte la contrainte du manifeste ; la contrainte d'une dépendance est respectée par la version du module cible, ou, sans métadonnées, compatible avec celle du manifeste |

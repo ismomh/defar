@@ -193,10 +193,20 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # Même raison que dans le job Exploitation : le cache commun vient souvent d'un job qui ne joue pas les tests Java, et
+      # surefire y manque. Le redemander à chaque passage expose aux refus du dépôt public (429).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-spring-react-${{ hashFiles('**/pom.xml', 'cibles/spring-react/gabarit/**') }}
+          restore-keys: maven-spring-react-
       - run: sudo apt-get install -y postgresql-client
       - run: npm ci
       - name: Socle (mvn verify)
         run: mvn -B -f cibles/spring-react/pom.xml install
+      # Bibliothèques Java du socle et bibliothèques du client web : aucune faille élevée ou critique connue (docs/modele-de-menace.md).
+      - name: Audit des dépendances de l'application
+        run: node cibles/spring-react/outils/audit-dependances.mjs
       - name: Fabriquer les applications d'exemple (cible « spring-react »)
         run: |
           npm run fabriquer -- examples/gestion-salles --catalogue examples/catalogue --cible spring-react --sortie sortie/spring-react/gestion-salles

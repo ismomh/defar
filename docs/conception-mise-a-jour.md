@@ -93,7 +93,7 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 - **Une seule source.** Les renommages faits avant ce fichier restent lus dans `.defar/propositions/`, avant lui ; les nouveaux ne sont que dans le fichier. `--renommages` disparaîtra avec le plan (M3).
 - **Jamais deviné.** Si un champ disparaît et qu'un champ de même type apparaît, le plan pose la question : « « Places » remplace-t-il « Capacité » ? ». Un oui ajoute la ligne.
 - **Deux branches Git.** Le fichier peut entrer en conflit. Le plan juge la suite et pose la question quand elle est ambiguë. *Écarté à la réalisation :* un refus du validateur (`renommage-incoherent`). Deux départs du même nom, un cycle ou une arrivée supprimée depuis sont légitimes quand un nom est réutilisé.
-- Un module du catalogue portera son propre `renames.json`, archivé de même avec chaque version livrée. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
+- Un module du catalogue porte son propre `renames.json`, à côté de son `module.json`. Réalisé le 22 décembre 2026 : ses lignes suivent celles du projet dans la trace que chaque version livrée archive, et une application qui monte de plusieurs versions d'un coup les rejoue toutes. Sans ce fichier, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications. L'auteur du module l'écrit lui-même, puisque l'opération `renommer` ne touche pas au catalogue. Dans chaque projet, les écrans ou règles qui citent l'ancien nom restent à corriger ; le validateur les montre.
 
 ### M3. Un plan, calculé une fois
 
@@ -303,7 +303,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Restent les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Les renommages d'un module du catalogue aussi (M2). Reste le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
 4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
@@ -318,9 +318,9 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 - Vecteurs `tests/vecteurs/mise-a-jour.json` : deux modèles et une trace donnent un plan. Un cas par ligne de M6, un par sorte de M5, une chaîne A → B → C, un nom réutilisé, deux noms échangés.
 - Les quatre cas de la section 2 en tests permanents, sur PostgreSQL. Les deux premiers donnent une demande qui finit avec ses trois visas ; un mutant qui relit le modèle courant doit échouer.
 - Un projet cloné, sans `.defar/`, migre ses renommages sans décision (critère de MIG-01).
-- Une coupure au milieu de la migration, puis un redémarrage : base intacte, seconde tentative réussie.
-- `rh-socle` monté d'une version sur deux projets (MIG-04).
-- `epreuve-documents` et `pilote-formulaires` en deux versions, avec leurs scénarios de mise à jour, en CI.
+- Une coupure au milieu de la migration, puis un redémarrage : base intacte, seconde tentative réussie. **Fait** (`MigrationTest`).
+- `rh-socle` monté d'une version sur deux projets (MIG-04). **Fait**, avec le point suivant (`cibles/spring-react/outils/mise-a-jour-bout-en-bout.mjs`).
+- `epreuve-documents` et `pilote-formulaires` en deux versions, avec leurs scénarios de mise à jour, en CI. **Fait** : une demande en cours finit, et le bon de sortie se produit après la mise à jour.
 
 ## 11. Grille EXT-02, principes et points à revoir
 

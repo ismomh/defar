@@ -173,6 +173,9 @@ class SecuriteProductionTest {
                 .andExpect(jsonPath("$.code").value("unauthenticated"))
                 .andExpect(jsonPath("$.detail").value("authentification requise"));
         http.perform(get("/api/essai/personas")).andExpect(status().isUnauthorized());
+        // Connecté non plus : le mode essai n'existe pas en production (docs/matrice-acces.md).
+        http.perform(avec(get("/api/essai/personas"), jeton("G001", List.of("gestionnaire-salles")))).andExpect(status().isNotFound());
+        http.perform(avec(get("/api/essai/notifications"), jeton("G001", List.of("gestionnaire-salles")))).andExpect(status().isNotFound());
     }
 
     /**

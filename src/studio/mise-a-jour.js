@@ -81,7 +81,7 @@ const repetitionDe = ({ rapport, perimee }, aJour) => ({
 
 /**
  * Effet du modèle courant sur l'application en service, pour la page.
- * @param {{ modele: object, copie?: string }} etat voir miseAJourAVenir
+ * @param {{ modele: object, copie?: string, catalogue?: string }} etat voir miseAJourAVenir
  */
 export function vueMiseAJour(dossierProjet, etat) {
   const { enService, preparee, aJour, plan, modeles } = miseAJourAVenir(dossierProjet, etat);

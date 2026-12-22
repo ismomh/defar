@@ -7,6 +7,7 @@
 // d'essai) : une ressource qu'aucun ne cite est signalée comme orpheline (un fichier d'import d'essai l'est jusqu'à la
 // reprise, chantier 3).
 import { FORMATS_DE_RESSOURCES, SORTES_DE_RESSOURCES, controlerRessource, interditDEmbarquer, sorteDeRessource, tailleLisible } from './ressources.js';
+import { typeAdmis, tailleMaximale } from './fichiers-admis.js';
 import { inventaireDe, CARACTERES_DU_FRANCAIS, MENTION_NON_DEFINITIF } from './documents.js';
 import { essayerUnePolice } from './pdf/pont.js';
 
@@ -26,12 +27,6 @@ const moduleDeRessource = (rel) => /^modules\/([^/]+)\//.exec(rel)?.[1] ?? null;
 
 /** Modules locaux déclarés par app.json (seuls dossiers de module où une ressource peut vivre). */
 const modulesLocaux = (v) => new Set([...(v.projet.modules?.values() ?? [])].filter((m) => m.origine === 'local').map((m) => m.nom));
-
-/** Taille maximale d'un attribut (« 2MB », « 500KB »), en octets, ou Infinity. */
-function tailleMaximale(maxSize) {
-  const lu = /^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)?$/i.exec(maxSize ?? '');
-  return lu ? Number(lu[1]) * { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 }[(lu[2] ?? 'B').toUpperCase()] : Infinity;
-}
 
 /**
  * Valeur d'un attribut file ou image dans une ligne d'un jeu de données. `contexte` :
@@ -84,7 +79,7 @@ export function verifierFichierDEssai(v, attribut, cle, valeur, fichier, chemin,
   const mediaType = FORMATS_DE_RESSOURCES[ressource.format].mediaType;
   if (attribut.type === 'image' && !['png', 'jpeg'].includes(ressource.format)) {
     v.erreur('valeur-invalide', fichier, cheminRessource, `« ${cle} » est une image : « ${rel} » est un ${FORMATS_DE_RESSOURCES[ressource.format].libelle}, une image PNG ou JPEG est attendue`);
-  } else if (attribut.accept && !attribut.accept.includes(mediaType)) {
+  } else if (!typeAdmis(attribut.accept, { name: rel, contentType: mediaType })) {
     v.erreur('valeur-invalide', fichier, cheminRessource, `« ${cle} » n'admet que ${attribut.accept.join(', ')} : « ${rel} » est de type ${mediaType}`);
   } else if (ressource.taille > tailleMaximale(attribut.maxSize)) {
     v.erreur('valeur-invalide', fichier, cheminRessource, `« ${cle} » admet au plus ${attribut.maxSize} : « ${rel} » fait ${tailleLisible(ressource.taille)}`);
