@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouveau projet et import</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.at{--bg:#fff;--side:#f6f6f8;--detail:#fbfbfd;--muted:#f7f7f9;--control:#ebebef;--active:#e3e3e8;--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#3a3a3c;--faint:#aeaeb2;--hair:#e5e5ea;--hair2:#f0f0f2;--cb:#d2d2d7;--fb:#86868b;--accent:#0071e3;--accent-ink:#0058b0;--accent-soft:#eaf2fd;--primary:#1d1d1f;--on-primary:#fff;--link:#0066cc;--added:#1e7a3a;--added-soft:#f1f8f3;--changed:#9a5200;--changed-soft:#fff6e8;--changed-ink:#5c3a00;--removed:#b3261e;--ok:#34a853;--sh:0 18px 40px -20px rgba(0,0,0,.25);background:var(--bg);color:var(--ink);font:400 13px/19px -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;box-sizing:border-box}
+.at.sombre{--bg:#1c1c1e;--side:#232326;--detail:#18181a;--muted:#2a2a2d;--control:#323235;--active:#3a3a3d;--ink:#f5f5f7;--ink2:#a1a1a6;--ink3:#d1d1d6;--faint:#636366;--hair:#38383a;--hair2:#2c2c2e;--cb:#48484a;--fb:#7c7c80;--accent:#0a6fd8;--accent-ink:#64a8ff;--accent-soft:#1b2a3d;--primary:#f5f5f7;--on-primary:#1d1d1f;--link:#64a8ff;--added:#4cc774;--added-soft:#17281c;--changed:#f0a64a;--changed-soft:#33240f;--changed-ink:#ffd59a;--removed:#ff6b61;--ok:#34c759;--sh:0 18px 40px -20px rgba(0,0,0,.6);color-scheme:dark}
+.at *{box-sizing:border-box}.at button,.at input,.at textarea,.at select{font:inherit;color:inherit}.at button{cursor:pointer}.at h1,.at h2,.at h3,.at p,.at ul{margin:0;padding:0}.at ul{list-style:none}
+.at a,.at .lien{color:var(--link);background:none;border:0;padding:0;text-align:left;text-decoration:underline;text-underline-offset:2px}.at a:hover,.at .lien:hover{color:var(--accent-ink)}
+.at :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.at .b{height:32px;padding:0 14px;border-radius:7px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:1px solid var(--cb);background:var(--bg);flex-shrink:0}.at .b:hover{background:var(--control)}
+.at .b.acc{background:var(--accent);color:#fff;border-color:transparent}.at .b.noir{background:var(--primary);color:var(--on-primary);border-color:transparent}.at .b.acc:hover,.at .b.noir:hover{opacity:.9}.at .b.nu{border-color:transparent;background:transparent}.at .b.nu:hover{background:var(--control)}
+.at .b:disabled{background:var(--control);color:var(--ink2);border-color:transparent;cursor:not-allowed;opacity:1}
+.at .champ{width:100%;min-height:32px;padding:6px 10px;border:1px solid var(--fb);border-radius:7px;background:var(--bg);display:block}.at .champ[readonly],.at .champ:disabled{background:var(--muted);border-color:var(--cb);color:var(--ink3);opacity:1}
+.at .t1{font-size:26px;line-height:31px;font-weight:600;letter-spacing:-.02em}.at .t2{font-size:19px;line-height:25px;font-weight:600;letter-spacing:-.015em}.at .t3{font-size:15px;line-height:20px;font-weight:600}.at .fort{font-weight:500}.at .lab{font-size:11px;line-height:14px;font-weight:600;color:var(--ink2)}.at .det{color:var(--ink2)}.at .cap{font-size:12px;line-height:17px;color:var(--ink2)}
+.at .chg{color:var(--changed);font-weight:500}.at .err{color:var(--removed);font-weight:500}.at .carte{border:1px solid var(--hair);border-radius:12px;background:var(--bg)}
+.at .pop{position:absolute;top:calc(100% + 8px);left:0;z-index:30;background:var(--bg);border:1px solid var(--hair);border-radius:12px;box-shadow:var(--sh)}
+.at .voile{position:fixed;inset:0;z-index:20;background:transparent;border:0;cursor:default}
+.at .ctl{height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border-radius:7px;border:1px solid transparent;background:transparent;white-space:nowrap;min-width:0}.at .ctl:hover,.at .ctl[aria-expanded="true"]{background:var(--control)}
+.at .ligne{width:100%;display:flex;align-items:center;gap:10px;min-height:32px;padding:6px 10px;border:0;border-radius:7px;background:transparent;text-align:left}.at .ligne:hover{background:var(--control)}.at .ligne[aria-current]{background:var(--active);font-weight:500}
+.at .av{width:24px;height:24px;border-radius:50%;background:var(--control);color:var(--ink3);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.at .seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--control)}.at .seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:6px;color:var(--ink3);white-space:nowrap}.at .seg button[aria-pressed="true"]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.at table.tab{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--hair);border-radius:12px;table-layout:fixed}.at .tab th,.at .tab td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--hair);font-weight:400;overflow-wrap:break-word}.at .tab thead th{color:var(--ink2);font-size:12px;font-weight:500;padding:9px 14px}.at .tab tbody tr:last-child>*{border-bottom:0}.at .tab.serre th,.at .tab.serre td{padding:9px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.at .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.at .page{max-width:1120px;display:flex;flex-direction:column;gap:28px}.at .pile{display:flex;flex-direction:column;gap:12px}.at .rang{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.at .note{padding:12px 16px;border-radius:9px;background:var(--muted);border:1px solid var(--hair)}.at .note.ok{background:var(--added-soft)}.at .note.att{background:var(--changed-soft)}.at .note.info{background:var(--accent-soft)}
+.at .oui{color:var(--added);font-weight:500}.at .puces{display:flex;flex-direction:column;gap:7px}.at .puces li{display:flex;gap:10px}.at .puces li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ink2);margin-top:7px;flex-shrink:0}
+.at select.champ{width:auto;height:32px;padding:0 8px}.at .choix{display:flex;gap:12px;padding:14px 16px;align-items:flex-start;cursor:pointer}.at .choix input{margin:2px 0 0;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}.at .case{display:flex;gap:10px;align-items:flex-start}.at .case input{margin:1px 0 0;width:16px;height:16px;accent-color:var(--accent);flex-shrink:0}
+.at .faute{color:var(--removed)}.at .os{background:var(--control);border-radius:5px;height:12px}.at .tab td.mil,.at .tab th.mil{vertical-align:middle}
+@media (prefers-reduced-motion:no-preference){.at .os{animation:osp 1.4s ease-in-out infinite}@keyframes osp{50%{opacity:.5}}}
+</style>
+</helmet>
+<div class="at {{ theme }}" style="min-height: {{ hauteur }}; display: flex; flex-direction: column">
+<header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--hair)">
+<button type="button" class="ctl" style="padding: 0 6px; font-weight: 600" onClick="{{ versAccueil }}" title="Mes projets"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Studio</button>
+<span style="flex: 1"></span>
+<div style="position: relative" onKeyDown="{{ echapCompte }}"><button type="button" class="ctl" style="padding: 0 4px" aria-label="{{ compteNom }}" aria-expanded="{{ compteOuvert }}" onClick="{{ basculerCompte }}"><span class="av" style="width: 28px; height: 28px">{{ initiales }}</span></button>
+<sc-if value="{{ compteOuvert }}" hint-placeholder-val="{{ false }}"><button type="button" class="voile" tabindex="-1" aria-hidden="true" onClick="{{ basculerCompte }}"></button><div class="pop" style="left: auto; right: 0; width: 230px; padding: 6px"><p class="fort" style="padding: 8px 10px">{{ personneNom }}</p><sc-if value="{{ estAdmin }}" hint-placeholder-val="{{ false }}"><button type="button" class="ligne" onClick="{{ versAdmin }}">Administration du studio</button></sc-if><button type="button" class="ligne" onClick="{{ changerTheme }}">{{ autreTheme }}</button><button type="button" class="ligne" onClick="{{ versMotDePasse }}">Changer mon mot de passe</button><button type="button" class="ligne" onClick="{{ sortir }}">Se déconnecter</button></div></sc-if></div>
+</header>
+<main style="width: 100%; max-width: 720px; margin: 0 auto; padding: 36px 24px 48px; display: flex; flex-direction: column; gap: 24px">
+<div><button type="button" class="lien" onClick="{{ quitter }}">{{ retour }}</button><h1 class="t1" style="margin-top: 10px">{{ titre }}</h1><p class="det" style="margin-top: 4px">{{ sousTitre }}</p></div>
+<sc-if value="{{ neuf }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="fort" htmlFor="cr-nom">Nom du projet</label><input class="champ" id="cr-nom" maxLength="80" ref="{{ refNom }}" value="{{ nom }}" onChange="{{ nommer }}" aria-invalid="{{ manque }}" aria-describedby="cr-aide"><p id="cr-aide" class="{{ aideClasse }}">{{ aide }}</p></div>
+<fieldset style="border: 0; margin: 0; padding: 0; min-width: 0"><legend class="fort" style="padding: 0 0 8px">Point de départ</legend><div class="carte"><sc-for list="{{ departs }}" as="d" hint-placeholder-count="3"><label class="choix" style="border-top: {{ d.filet }}"><input type="radio" name="depart" checked="{{ d.on }}" onChange="{{ d.choisir }}"><span><span class="fort" style="display: block">{{ d.nom }}</span><span class="det">{{ d.texte }}</span></span></label></sc-for></div></fieldset>
+<sc-if value="{{ surModele }}" hint-placeholder-val="{{ false }}"><fieldset style="border: 0; margin: 0; padding: 0; min-width: 0"><legend class="fort" style="padding: 0 0 8px">Modèle de départ</legend><div class="carte"><sc-for list="{{ modeles }}" as="d" hint-placeholder-count="2"><label class="choix" style="border-top: {{ d.filet }}"><input type="radio" name="modele" checked="{{ d.on }}" onChange="{{ d.choisir }}"><span><span class="fort" style="display: block">{{ d.nom }}</span><span class="det">{{ d.texte }}</span></span></label></sc-for></div></fieldset></sc-if>
+</sc-if>
+
+<sc-if value="{{ surImport }}" hint-placeholder-val="{{ false }}"><section aria-labelledby="im-t" class="pile"><h2 class="fort" id="im-t">Projet exporté</h2>
+<sc-if value="{{ depot }}" hint-placeholder-val="{{ true }}"><div onDragOver="{{ survoler }}" onDrop="{{ deposer }}" style="border: 1px dashed var(--fb); border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px"><p style="flex: 1 1 260px">Déposez ici le fichier .zip exporté d'un studio.<span class="cap" style="display: block">50 Mo au plus. Rien n'est créé avant votre accord.</span></p><button type="button" class="b" onClick="{{ choisirFichier }}">Choisir un fichier</button></div></sc-if>
+<sc-if value="{{ controle }}" hint-placeholder-val="{{ false }}"><div class="carte" style="padding: 20px" role="status" aria-busy="true"><p class="fort">{{ fichier }}</p><p class="det">Contrôle du fichier en cours. Rien n'est encore créé.</p><div class="os" style="height: 4px; margin-top: 12px; background: var(--accent)" aria-hidden="true"></div></div></sc-if>
+<sc-if value="{{ refus }}" hint-placeholder-val="{{ false }}"><div class="carte" style="padding: 20px" role="alert"><p class="cap">{{ fichier }}</p><h3 class="t3 faute" style="margin-top: 2px">{{ refus.titre }}</h3><p style="margin-top: 6px">{{ refus.texte }}</p><sc-if value="{{ refus.liste }}" hint-placeholder-val="{{ false }}"><ul class="puces" style="margin-top: 10px"><sc-for list="{{ refus.liste }}" as="x" hint-placeholder-count="2"><li><span>{{ x }}</span></li></sc-for></ul></sc-if><p class="det" style="margin-top: 10px">{{ refus.suite }}</p><p class="det">{{ rienFait }}</p><button type="button" class="b" style="margin-top: 14px" onClick="{{ recommencer }}">Choisir un autre fichier</button></div></sc-if>
+<sc-if value="{{ accepte }}" hint-placeholder-val="{{ false }}"><div class="carte" style="padding: 20px; display: flex; flex-direction: column; gap: 14px" role="status"><div class="rang"><div style="flex: 1 1 260px"><p class="cap">{{ fichier }}</p><h3 class="t3">Ce fichier peut être importé</h3></div><button type="button" class="b nu" onClick="{{ recommencer }}">Changer de fichier</button></div>
+<dl style="margin: 0; display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); gap: 7px 16px"><sc-for list="{{ contenuFichier }}" as="x" hint-placeholder-count="4"><dt class="det">{{ x.nom }}</dt><dd style="margin: 0">{{ x.val }}</dd></sc-for></dl></div></sc-if>
+<sc-if value="{{ differences }}" hint-placeholder-val="{{ false }}"><div class="pile"><h3 class="t3">Ce qui changerait dans {{ nomCible }}</h3><p class="det">Par rapport à la version du {{ dateCible }}. Rien n'est écrasé : ces changements entrent dans un brouillon, que vous relisez avant de publier.</p><ul class="puces"><sc-for list="{{ differences }}" as="x" hint-placeholder-count="2"><li><span>{{ x }}</span></li></sc-for></ul></div></sc-if>
+</section></sc-if>
+<sc-if value="{{ occupe }}" hint-placeholder-val="{{ false }}"><section class="note"><p class="fort">Un brouillon est en cours dans ce projet.</p><p class="det">Publiez-le ou abandonnez-le avant d'importer : un import ne se mélange jamais à un travail en cours.</p></section></sc-if>
+<div class="rang"><sc-if value="{{ bouton }}" hint-placeholder-val="{{ true }}"><button type="button" class="b acc" disabled="{{ inactif }}" onClick="{{ creer }}">{{ bouton }}</button></sc-if><button type="button" class="b nu" onClick="{{ quitter }}">Annuler</button></div>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "default": "clair", "options": ["clair", "sombre"]}, "depart": {"editor": "enum", "default": "vide", "options": ["vide", "modele", "importe"]}, "etape": {"editor": "enum", "default": "depot", "options": ["depot", "controle", "accepte", "taille", "code", "module", "format"]}, "monde": {"editor": null}, "cible": {"editor": null}, "onCreer": {"editor": null}, "onImporte": {"editor": null}, "onQuitter": {"editor": null}, "onAccueil": {"editor": null}, "onTheme": {"editor": null}, "onAdmin": {"editor": null}, "onSortir": {"editor": null}, "onMotDePasse": {"editor": null}, "$preview": {"width": 1440, "height": 900}}'>
+const stopper = (e) => { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); };
+const NOMS = { awa: 'Awa Exemple', moussa: 'Moussa Exemple', fatou: 'Fatou Exemple', oumar: 'Oumar Exemple' };
+const DESC = 'Absence demandée par un agent pour une période.';
+const SUITE = ' Un justificatif est demandé au-delà de trois jours.';
+const CH = {
+  justif: ['Ajout de l\'attribut « Justificatif » à « Demande de congé » : fichier.', 'Suppression de l\'attribut « Justificatif » de « Demande de congé ».'],
+  ecran: ['Écran « Demande de congé » : ajout du champ « Justificatif ».', 'Écran « Demande de congé » : retrait du champ « Justificatif ».'],
+  seuil: ['Paramètre « Jours ouvrés au-delà desquels la DRH valide » : valeur par défaut, 10 → 8.', 'Paramètre « Jours ouvrés au-delà desquels la DRH valide » : valeur par défaut, 8 → 10.'],
+  desc: ['Description de « Demande de congé » modifiée.', 'Description de « Demande de congé » remise à son ancien texte.'],
+  exc: ['Ajout de la valeur « Congé exceptionnel » à la liste « Type de congé ».', 'Retrait de la valeur « Congé exceptionnel » de la liste « Type de congé ».'],
+  motif: ['Le motif devient obligatoire pour un congé exceptionnel.', 'Le motif n\'est plus obligatoire pour un congé exceptionnel.'],
+  demandeur: ['Ajout du rôle « Demandeur ».', 'Suppression du rôle « Demandeur ».'],
+  formulaire: ['Ajout de l\'écran « Demande », lié à un objet qui n\'existe pas encore.', 'Suppression de l\'écran « Demande ».'],
+  registre: ['Contenu copié du modèle de départ « Registre à tenir » : un objet géré, deux écrans, un rôle.', 'Retrait du contenu copié du modèle de départ.'],
+  modele: ['Contenu copié du modèle de départ « Demande à valider » : un objet géré, un cycle de vie, deux écrans, deux rôles.', 'Retrait du contenu copié du modèle de départ.'],
+  importe: ['Contenu importé : 2 objets gérés, un cycle de vie, 4 écrans, 2 rôles.', 'Retrait du contenu importé.'],
+  site: ['Ajout de l\'objet géré « Site ».', 'Suppression de l\'objet géré « Site ».'],
+  etage: ['Ajout de l\'attribut « Étage » à « Salle » : texte.', 'Suppression de l\'attribut « Étage » de « Salle ».'],
+  ecranSalle: ['Écran « Salle » : ajout du champ « Étage ».', 'Écran « Salle » : retrait du champ « Étage ».'],
+};
+const M0 = {
+  main: 'awa', depuis: '10 h 12', evt: null, attente: null, desc: DESC, mains: {}, assistant: true, nouveau: null, annonce: null, demandes: {}, autrePersonne: {},
+  brouillons: { conges: { n: 4, par: ['awa'], ch: ['justif', 'ecran', 'seuil', 'desc'] }, formulaires: { n: 2, par: ['awa'], ch: ['demandeur', 'formulaire'] } },
+  versions: {
+    conges: [{ id: 'c1', date: '03/12/2026', heure: '16 h 20', par: 'moussa', phrase: 'Première version', ch: [] }, { id: 'c2', date: '18/12/2026', heure: '11 h 05', par: 'moussa', phrase: 'Ajoute le congé exceptionnel', ch: ['exc', 'motif'] }],
+    formulaires: [], salles: [{ id: 's1', date: '02/12/2026', heure: '09 h 40', par: 'moussa', phrase: 'Première version', ch: [] }],
+    achats: [{ id: 'a1', date: '27/11/2026', heure: '15 h 10', par: 'moussa', phrase: 'Première version', ch: [] }],
+  },
+  membres: { conges: { moussa: 'Responsable', awa: 'Concepteur', fatou: 'Lecteur' }, formulaires: { moussa: 'Responsable', awa: 'Concepteur' }, salles: { moussa: 'Responsable', awa: 'Lecteur' }, achats: { moussa: 'Responsable', awa: 'Lecteur' } },
+  aide: { conges: ['awa'], formulaires: ['awa'] },
+};
+const TITRES = { conges: 'Gestion des congés', formulaires: 'Formulaires internes', salles: 'Réservation de salles', achats: 'Suivi des achats' };
+const nomDe = (m, id) => (id === 'nouveau' && m.nouveau ? m.nouveau.nom : TITRES[id]);
+const droitDe = (m, id, qui) => (m.membres[id] ?? {})[qui] ?? null;
+const mainDe = (m, id) => (id === 'conges' ? m.main : m.mains[id] ?? null);
+const poserMain = (m, id, qui, h) => (id === 'conges' ? { main: qui, depuis: h ?? m.depuis, evt: null } : { mains: { ...m.mains, [id]: qui }, heures: { ...m.heures, [id]: h } });
+const inverse = (c) => (c[0] === '-' ? c.slice(1) : '-' + c);
+const phraseDe = (c) => (c[0] === '-' ? CH[c.slice(1)][1] : CH[c][0]);
+const net = (l) => { const s = []; for (const c of l) { const i = s.lastIndexOf(inverse(c)); if (i >= 0) s.splice(i, 1); else if (!s.includes(c)) s.push(c); } return s; };
+const contenu = (m, id) => net([...m.versions[id].flatMap((v) => v.ch), ...(m.brouillons[id]?.ch ?? [])]);
+const enEchec = (m, id) => contenu(m, id).includes('seuil');
+const enErreur = (m, id) => contenu(m, id).includes('formulaire');
+const derniere = (m, id) => m.versions[id][m.versions[id].length - 1] ?? null;
+const etapes = (n) => n + (n > 1 ? ' étapes' : ' étape');
+const brouillonDe = (m, id) => { const b = m.brouillons[id]; return !b ? null : b.repris ? 'Brouillon repris du ' + b.repris : !m.versions[id].length ? 'Premier brouillon' : 'Brouillon, ' + etapes(b.n); };
+const sans = (o, k) => { const n = { ...o }; delete n[k]; return n; };
+const SCENARIO = 'Au-delà de 10 jours ouvrés, la DRH valide après le chef de service';
+function compte(c, moi, theme) {
+  const f = () => c.setState((s) => ({ compte: !s.compte }));
+  return { initiales: moi[0].toUpperCase() + 'E', personneNom: NOMS[moi], compteNom: 'Compte de ' + NOMS[moi], compteOuvert: !!c.state.compte, basculerCompte: f, echapCompte: (e) => { if (e.key === 'Escape' && c.state.compte) { stopper(e); f(); } },
+    estAdmin: moi === 'oumar', versAdmin: () => { c.setState({ compte: false }); if (c.props.onAdmin) c.props.onAdmin(); }, versMotDePasse: () => { c.setState({ compte: false }); if (c.props.onMotDePasse) c.props.onMotDePasse(); }, sortir: () => { c.setState({ compte: false }); if (c.props.onSortir) c.props.onSortir(); },
+    autreTheme: theme === 'sombre' ? 'Passer au thème clair' : 'Passer au thème sombre', changerTheme: () => { const t = theme === 'sombre' ? 'clair' : 'sombre'; if (c.props.onTheme) c.props.onTheme(t); c.setState({ theme: t, compte: false }); } };
+}
+function mesurer(c) { const m = () => { const l = c.racine ? c.racine.offsetWidth : 0; if (l && l !== c.state.l) c.setState({ l }); }; m(); if (window.ResizeObserver && c.racine) { c.ro = new ResizeObserver(m); c.ro.observe(c.racine); } }
+const deQui = (q) => (/^[AEIOUYH]/i.test(NOMS[q]) ? 'd\'' : 'de ') + NOMS[q];
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { nom: props.nom ?? '', depart: props.depart ?? 'vide', modele: 'demande', etape: props.etape ?? 'depot', manque: !!props.manque, compte: false, theme: null }; this.refNom = (n) => { this.n = n; }; }
+  componentDidUpdate() { if (this.viser && this.n) this.n.focus(); this.viser = false; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const p = this.props, s = this.state, m = p.monde ?? M0, cible = p.cible ?? null, theme = s.theme ?? p.theme ?? 'clair', v = cible && derniere(m, cible), surImport = !!cible || s.depart === 'importe', occupe = !!cible && !!m.brouillons[cible];
+    const choisir = () => { this.setState({ etape: 'controle' }); this.t = setTimeout(() => this.setState((x) => ({ etape: 'accepte', nom: x.nom || (cible ? '' : 'Réservation de véhicules') })), 1100); };
+    const filet = (i) => (i ? '1px solid var(--hair)' : '0'), ok = s.etape === 'accepte';
+    const refus = {
+      taille: { fichier: 'archives-du-service.zip', titre: 'Le fichier est trop gros', texte: 'Il fait 84 Mo ; le studio accepte 50 Mo au plus.', suite: 'Retirez des fichiers joints dans le projet d\'origine puis exportez-le de nouveau, ou demandez à l\'administrateur de relever la limite.' },
+      code: { fichier: 'suivi-des-visiteurs.zip', titre: 'Le fichier contient du code', texte: 'Deux parties de ce projet ont été écrites par un développeur. Ce code s\'exécuterait dans le studio : il n\'entre pas par un import.', liste: ['Calcul de la durée d\'une visite', 'Contrôle du numéro de badge'], suite: 'L\'administrateur du studio peut installer ce projet pour vous, après l\'avoir vérifié.' },
+      module: { fichier: 'suivi-des-visiteurs.zip', titre: 'Un module manque dans ce studio', texte: 'Le projet s\'appuie sur un module partagé que ce studio n\'a pas :', liste: ['Contrôle d\'accès, version 1.2.0'], suite: 'Demandez à l\'administrateur de l\'ajouter, puis importez de nouveau le même fichier.' },
+      format: { fichier: 'budget-2026.zip', titre: 'Ce n\'est pas un projet exporté', texte: 'Le fichier s\'ouvre, mais il ne contient pas de projet du studio.', suite: 'Dans le projet d\'origine, ouvrez « Versions », choisissez une version, puis « Exporter ».' },
+    }[s.etape] ?? null;
+    return {
+      theme, hauteur: p.hauteur ?? '100vh', neuf: !cible, surImport: surImport && !occupe, occupe, titre: cible ? 'Importer dans ' + nomDe(m, cible) : 'Nouveau projet', retour: cible ? 'Revenir aux versions' : 'Mes projets', sousTitre: cible ? 'Le contenu importé est comparé au projet, puis placé dans un brouillon.' : 'Vous en serez le responsable. Le nom se change plus tard.',
+      nom: s.nom, refNom: this.refNom, manque: s.manque, aideClasse: s.manque ? 'faute' : 'cap', aide: s.manque ? 'Donnez un nom au projet pour continuer.' : 'Le nom que verront ses membres, par exemple « Demandes de matériel ».', nommer: (e) => this.setState({ nom: e.target.value, manque: false }),
+      departs: [['vide', 'Vide', 'Vous décrivez tout vous-même.'], ['modele', 'À partir d\'un modèle de départ', 'Son contenu est copié dans votre projet. Aucun lien ensuite : si le modèle change, votre projet ne bouge pas.'], ['importe', 'Importer un projet exporté', 'Un fichier obtenu par « Exporter », ici ou dans un autre studio.']].map(([id, nom, texte], i) => ({ nom, texte, on: s.depart === id, filet: filet(i), choisir: () => this.setState({ depart: id }) })),
+      surModele: !cible && s.depart === 'modele', modeles: [['demande', 'Demande à valider', 'Un agent demande, un responsable valide ou refuse. Un objet géré, un cycle de vie, deux écrans, deux rôles.'], ['registre', 'Registre à tenir', 'Un gestionnaire tient une liste que les autres consultent. Un objet géré, deux écrans, un rôle.']].map(([id, nom, texte], i) => ({ nom, texte, on: s.modele === id, filet: filet(i), choisir: () => this.setState({ modele: id }) })),
+      depot: s.etape === 'depot', controle: s.etape === 'controle', accepte: ok, refus, fichier: refus?.fichier ?? (cible ? 'reservation-de-salles-2026-12-19.zip' : 'reservation-de-vehicules-2026-12-15.zip'), rienFait: cible ? 'Votre projet n\'a pas changé.' : 'Rien n\'a été créé.',
+      survoler: (e) => e.preventDefault(), deposer: (e) => { e.preventDefault(); choisir(); }, choisirFichier: choisir, recommencer: () => this.setState({ etape: 'depot' }),
+      contenuFichier: (cible ? [['Projet', 'Réservation de salles'], ['Version', 'du 19/12/2026, « Précise l\'étage des salles »'], ['Contenu', '3 objets gérés, 7 écrans, 3 rôles'], ['Absent', 'brouillon, conversations et membres : ils ne s\'exportent pas']] : [['Projet', 'Réservation de véhicules'], ['Version', 'du 15/12/2026, « Première version »'], ['Contenu', '2 objets gérés, un cycle de vie, 4 écrans, 2 rôles'], ['Modules utilisés', 'Personnel et structures, Cycle de vie : présents dans ce studio'], ['Absent', 'brouillon, conversations et membres : ils ne s\'exportent pas']]).map(([nom, val]) => ({ nom, val })),
+      differences: cible && ok ? ['etage', 'ecranSalle'].map(phraseDe) : null, nomCible: cible && nomDe(m, cible), dateCible: v && v.date,
+      bouton: occupe || (surImport && !ok) ? (cible ? null : 'Créer le projet') : cible ? 'Ouvrir un brouillon avec ce contenu' : 'Créer le projet', inactif: surImport && !ok,
+      creer: () => { if (cible) { if (p.onImporte) p.onImporte(cible, ['etage', 'ecranSalle']); return; } if (!s.nom.trim()) { this.viser = true; this.setState({ manque: true }); return; } if (p.onCreer) p.onCreer({ nom: s.nom.trim(), depart: s.depart, contenu: { vide: [], importe: ['importe'], modele: [s.modele === 'registre' ? 'registre' : 'modele'] }[s.depart] }); },
+      quitter: () => p.onQuitter && p.onQuitter(), versAccueil: () => p.onAccueil && p.onAccueil(), ...compte(this, p.personne ?? 'awa', theme),
+    };
+  }
+}
+</script>
+</body>
+</html>
