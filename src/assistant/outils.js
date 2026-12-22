@@ -15,7 +15,7 @@ import { effetsDesLignes, empreinteEspace, empreintesEcrites, fichiersPerimes, l
 import { empreinteElement as empreinteDElement, empreintesFichiers } from '../empreintes.js';
 import { randomBytes } from 'node:crypto';
 import { cloreSaisiesEnCours, defaireOuRefaire, enregistrerSaisie, etapeDeSaisiesOuverte, libelleElement, lireJournal, pileDesSaisies, saisiesDepuis } from './saisies.js';
-import { jouerScenariosEspace, ressourcesMasquees } from './scenarios.js';
+import { jouerScenariosEspace, ressourcesMasquees, resumesPourLAssistant } from './scenarios.js';
 import { extraireRessource, sorteDeRessource } from '../ressources.js';
 import { inventaireDe } from '../documents.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
@@ -1189,7 +1189,8 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       throw new ErreurEdition(`cette saisie porte sur un autre élément que « ${libelleElement(avant, element)} », celui de la fiche ouverte : elle n'est pas faite`, { code: 'operation-hors-element' });
     }
     const { espace: modifie, journal } = appliquerOperations(avant, ops);
-    const resumes = comparer(avant, modifie, { journal }).map((c) => c.resume);
+    const changements = comparer(avant, modifie, { journal });
+    const resumes = changements.map((c) => c.resume);
     const libelle = libelleElement(avant, element);
     if (!resumes.length && !fichiersRetires(avant, modifie).length && empreinteDe(avant) === empreinteEspace(modifie)) {
       return { ecrit: false, sansEffet: true, avant, apres: avant, resumes: [], libelle };
@@ -1216,7 +1217,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const empreinteAvant = empreinteDe(avant);
     const r = transaction(racine, (tx) => enregistrerSaisie(tx, racine, {
       fiche, avant: avantDansLaCopie, apres, empreinteAvant, empreinteApres: empreinteEspace(apres),
-      operation: op, ...(suites.length ? { suite: suites } : {}), element, libelle, resumes, catalogue, ecriture,
+      operation: op, ...(suites.length ? { suite: suites } : {}), element, libelle, resumes, resumesAssistant: resumesPourLAssistant(changements, avant, modifie), catalogue, ecriture,
     }), verrou);
     espace = apres;
     return {
@@ -1264,7 +1265,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     const journal = lireJournal(racine, fiche);
     // `empreinte` : celle de la copie que l'appelant vient de lire (sinon la copie est relue).
     const etape = etapeDeSaisiesOuverte(fiche, empreinte ?? empreinteDe(actualiser()));
-    return { brouillon: fiche.id, lignes: journal.lignes.map(({ fichiers: _f, operation: _o, ecriture: _e, ...l }) => l), etape: etape ? etape.numero : null, ...pileDesSaisies(journal, etape) };
+    return { brouillon: fiche.id, lignes: journal.lignes.map(({ fichiers: _f, operation: _o, ecriture: _e, resumesAssistant: _r, ...l }) => l), etape: etape ? etape.numero : null, ...pileDesSaisies(journal, etape) };
   }
   const interne = { proposer: proposerDedans, accepter: accepterDedans };
 
@@ -1486,7 +1487,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     saisiesDepuis: (repere = null) => {
       const fiche = registre ? brouillonOuvert(racine) : null;
       if (!fiche) return { brouillon: null, rang: 0, lignes: [], autres: 0 };
-      return saisiesDepuis(lireJournal(racine, fiche), repere);
+      return saisiesDepuis(lireJournal(racine, fiche), repere, { espace: actualiser() });
     },
     /** Refuse une proposition en attente : rien n'est écrit dans le projet. */
     refuser: (id) => enSection(() => {

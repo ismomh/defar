@@ -350,6 +350,8 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     ['on-accent', 'accent'], ['on-primary', 'primary'], ['accent-ink', 'bg'], ['accent-ink', 'surface-detail'], ['accent-ink', 'accent-soft'], ['link', 'bg'],
     ['added', 'bg'], ['added', 'added-soft'], ['changed', 'bg'], ['changed', 'surface-muted'], ['changed', 'changed-soft'], ['changed-ink', 'changed-soft'],
     ['assumption', 'bg'], ['assumption', 'surface-muted'], ['removed', 'bg'], ['removed', 'surface-detail'],
+    // Ligne choisie d'une liste (DA-28) : un état vert, orange ou rouge s'y lit.
+    ['added', 'surface-control'], ['changed', 'surface-control'], ['removed', 'surface-control'],
   ];
   // Contour d'un champ de saisie (chantier 13, décision 3 ; WCAG 1.4.11) : 3:1 au moins sur le fond et chaque surface où
   // un formulaire de fiche se pose, dans les deux thèmes ; le contour des boutons (control-border) n'y suffit pas.
@@ -366,11 +368,12 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     assert.match(css, /\.studio-app \.wf-control \{ border-color: var\(--atelier-field-border\);/);
   });
   // Associations interdites (sous 4,5:1 dans au moins un thème) : la feuille du studio ne les emploie pas.
-  const INTERDITES = [['ink-secondary', 'surface-active']];
-  test('associations interdites : sous 4,5:1, et la ligne active (surface-active) passe son texte secondaire en ink-tertiary', () => {
+  const INTERDITES = [['ink-secondary', 'surface-active'], ['ink-secondary', 'surface-control'], ['added', 'surface-active'], ['removed', 'surface-active']];
+  test('associations interdites : sous 4,5:1, et la ligne choisie (surface-control) passe son texte secondaire en ink-tertiary', () => {
     for (const [texte, fond] of INTERDITES) assert.ok(Object.values(themes).some((j) => contraste(j[texte], j[fond]) < 4.5), `${texte} sur ${fond} n'est plus interdite`);
     const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
     assert.match(css, /\.studio-lien-ligne\.est-actif \.studio-petit \{ color: var\(--atelier-ink-tertiary\); \}/);
+    for (const ligne of ['studio-lien-ligne', 'studio-ligne-objet']) assert.match(css, new RegExp(`\\.${ligne}\\.est-actif \\{ background: var\\(--atelier-surface-control\\); \\}`));
   });
   for (const [nom, jetons] of Object.entries(themes)) {
     for (const [texte, fond] of PAIRES) {

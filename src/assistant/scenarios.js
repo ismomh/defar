@@ -297,6 +297,48 @@ export function masquerProposition(p, avant, apres) {
   return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres, [avant]), corrigees: masquerAnomalies(p.corrigees, avant, [apres]) };
 }
 
+/** Ce que l'assistant lit à la place d'une saisie qui porte sur un scénario tenu à l'écart. */
+export const SAISIE_MASQUEE = 'saisie sur un scénario tenu à l\'écart (détail masqué)';
+
+/** Vrai si une valeur d'une opération (à toute profondeur) désigne un des scénarios `ids` (« id » ou « module:id »). */
+function designeUnScenario(valeur, ids) {
+  if (typeof valeur === 'string') return ids.has(valeur);
+  if (valeur && typeof valeur === 'object') return Object.values(valeur).some((v) => designeUnScenario(v, ids));
+  return false;
+}
+
+/**
+ * Résumés d'une saisie de l'analyste tels que l'IA peut les lire, d'après ses changements (comparer) entre `avant` et
+ * `apres` : ceux qui portent sur un scénario tenu à l'écart avant ou après elle, ou qui en citent un, sont masqués.
+ * Rend null quand rien n'est à masquer.
+ */
+export function resumesPourLAssistant(changements, avant, apres) {
+  const marques = marquesTenusAEcart([avant, apres]);
+  if (!marques.ids.size) return null;
+  const visibles = changements.map((c) => {
+    const [vu] = masquerProposition({ lignes: [{ changements: [c] }] }, avant, apres).lignes[0].changements;
+    const cache = (vu.bloc === 'scenarios' && vu.resume !== c.resume) || citeTenuAEcart({ resume: vu.resume }, marques);
+    return cache ? SAISIE_MASQUEE : vu.resume;
+  });
+  return visibles.every((r, i) => r === changements[i].resume) ? null : [...new Set(visibles)];
+}
+
+/**
+ * Rend une fonction ligne du journal → résumés que l'IA peut lire dans l'état courant `espace` : ceux masqués à la
+ * saisie le restent (la marque a pu être retirée depuis) ; une saisie faite avant que la marque soit posée se masque
+ * aussi, par l'élément ou l'opération qui désigne le scénario, ou par son nom cité.
+ */
+export function lecteurDeSaisies(espace) {
+  const marques = marquesTenusAEcart([espace]);
+  const ids = new Set([...marques.ids, ...(espace ? idsTenusAEcart(espace) : [])]);
+  return (l) => {
+    const resumes = l.resumesAssistant ?? (l.resumes?.length ? l.resumes : [`modification de « ${l.libelle} »`]);
+    if (!ids.size) return resumes;
+    if (designeUnScenario([l.element, l.operation, l.suite], ids)) return [SAISIE_MASQUEE];
+    return [...new Set(resumes.map((r) => (citeTenuAEcart({ resume: r }, marques) ? SAISIE_MASQUEE : r)))];
+  };
+}
+
 /**
  * Refuse, pour l'assistant, une opération qui toucherait aux scénarios tenus à l'écart :
  * - une opération générique qui écrirait un fichier de scénarios par un pointeur (l'IA ne voit pas les
