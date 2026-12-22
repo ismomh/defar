@@ -15,7 +15,6 @@ import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/fil
 import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
-import { useAffichageDEcran } from '../theme/affichage';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
 import type { Densite } from '../theme/jetons';
 import { useAujourdhui } from './aujourdhui';
@@ -29,6 +28,7 @@ import { booleen, liste, nombre, texte, type Composant } from './noeuds';
 import { Panneau, surgissantOuvert } from './Panneau';
 import { BordDeColonne, ChoixDesColonnes, COMPOSANTS_DU_TABLEAU, useColonnesReglees, type ProprietesDEnTete, type ReglageDesColonnes } from './ReglageDesColonnes';
 import { SelectLien } from './Saisie';
+import { ouvertureChoisie, useOuverture, vuesDe, type VueDeListe } from './vues';
 
 const EXPORT_MAXIMAL = 5000;
 
@@ -111,6 +111,11 @@ interface Colonne {
 }
 
 interface Donnees {
+  /** Vues de la liste, celle qui est montrée, et la règle du tableau que leurs comptes reprennent. */
+  vues: VueDeListe[];
+  vue: VueDeListe | null;
+  voir(vue: VueDeListe): void;
+  regle: string | undefined;
   entite: Reference | null;
   /** Liste principale de l'écran : son état vit dans l'adresse, ses lignes ont un menu. */
   principale: boolean;
@@ -194,29 +199,36 @@ function useDonnees(c: Composant): Donnees {
   const triables = useMemo(() => colonnes.filter((col) => col.triable).map((col) => col.chemin), [colonnes]);
   // Un tableau posé dans une fiche garde son état pour lui : l'adresse est celle de l'enregistrement.
   const principale = principal && !ecran.panneau && !estFormulaire(ecran.ecran);
-  const [etat, changer] = useEtatDeListe({ meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
+  const vues = useMemo(() => vuesDe(c), [c]);
+  const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
+  const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
   const { page, taille, tri, filtres, recherche: q, ouvert } = etat;
   const [recherche, chercher] = useRecherche(q, (t) => changer({ recherche: t, page: 1 }));
   const aujourdhui = useAujourdhui();
 
-  const triDuModele = liste(c, 'sort');
+  const vue = vues.find((v) => v.name === etat.vue) ?? vues[0] ?? null;
+  const triDeLaVue = vue?.sort;
+  const triDuModele = triDeLaVue ?? liste(c, 'sort');
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
 
   const criteres = useMemo(() => conjonction(filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }))), [aujourdhui, entite, filtres, meta, region.fuseau]);
+  // La règle de la vue s'ajoute aux critères choisis : elle restreint ce que la personne lit déjà.
+  const regleDeLaVue = vue?.filter;
+  const restriction = useMemo(() => conjonction([regleDeLaVue ? { rule: regleDeLaVue } : null, criteres]), [criteres, regleDeLaVue]);
   const parametres = useMemo<ParametresDeListe>(() => {
     const regle = texte(c, 'filter');
     const p: ParametresDeListe = { page, size: taille, q: q || undefined };
     // Le tableau principal de l'écran : le serveur reprend lui-même son filtre, son tri et sa recherche.
     if (principal) p.screen = ecran.ref;
-    p.filter = !principal && regle ? conjonction([{ rule: regle }, criteres]) : criteres;
+    p.filter = !principal && regle ? conjonction([{ rule: regle }, restriction]) : restriction;
     if (tri) p.sort = [`${tri.ordre === 'descend' ? '-' : ''}${tri.chemin}`];
-    else if (!principal && triDuModele.length) p.sort = triDuModele;
+    else if ((!principal || triDeLaVue) && triDuModele.length) p.sort = triDuModele;
     if (colonnes.some((col) => col.chemin.includes('.'))) p.fields = colonnes.map((col) => col.chemin);
     return p;
     // triDuModele est relu de l'écran à chaque rendu : sa forme écrite suffit à le comparer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, colonnes, criteres, ecran.ref, page, principal, q, taille, tri, triDuModele.join(',')]);
+  }, [c, colonnes, restriction, ecran.ref, page, principal, q, taille, tri, triDuModele.join(',')]);
 
   const lisible = entite !== null && definition !== undefined && (!relation || (idParent !== null && parent !== null));
   const lecture = useQuery({
@@ -303,7 +315,7 @@ function useDonnees(c: Composant): Donnees {
   }, [ouvrirACote]);
   // Vue partagée : on traite les dossiers à la suite. Quand une action fait sortir la ligne ouverte de la liste, celle
   // qui la suivait s'ouvre ; la dernière laisse place à celle d'avant, et une liste vidée ferme la fiche.
-  const partagee = useAffichageDEcran(ecran.ref).conteneur === 'partage' && large && ouverte !== null;
+  const partagee = useOuverture(ecran.ref) === 'partage' && large && ouverte !== null;
   const [traitee, setTraitee] = useState<{ id: string; rang: number; suivantes: string[]; depuis: number } | null>(null);
   const luLe = lecture.dataUpdatedAt;
   const noterTraitee = (): boolean => {
@@ -365,12 +377,16 @@ function useDonnees(c: Composant): Donnees {
   }, [api, colonnes, ecran.ecran.title, entite, message, meta, parametres, region]);
   const triChoisi = tri ? `${tri.ordre === 'descend' ? '-' : ''}${tri.chemin}` : null;
   const exportable = useMemo<TableauExportable | null>(() => (relation ? null : {
-    criteres: { filter: criteres, q: q || undefined, sort: triChoisi ? [triChoisi] : undefined },
+    criteres: { filter: restriction, q: q || undefined, sort: triChoisi ? [triChoisi] : triDeLaVue },
     enCsv: exporter,
-  }), [criteres, exporter, q, relation, triChoisi]);
+  }), [exporter, q, relation, restriction, triChoisi, triDeLaVue]);
   useExportable(c, exportable);
 
   return {
+    vues,
+    vue,
+    voir: (v) => changer({ vue: v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null }),
+    regle: texte(c, 'filter'),
     entite,
     principale,
     // Une colonne que l'utilisateur ne peut pas lire disparaît, sauf si une ligne la porte (approbateur désigné).
@@ -405,7 +421,7 @@ function useDonnees(c: Composant): Donnees {
     fiche,
     partirDe: (id) => { derniere.current = id; retenir(id); },
     choisie: selectionnable ? selection?.id ?? null : null,
-    vide: critereActif ? 'Aucun résultat pour ces critères' : texte(c, 'empty') ?? (definition ? `Aucun élément (${definition.label.plural.toLowerCase()})` : 'Aucun élément'),
+    vide: critereActif ? 'Aucun résultat pour ces critères' : vue && vue !== vues[0] ? `Aucun élément dans « ${vue.label} »` : texte(c, 'empty') ?? (definition ? `Aucun élément (${definition.label.plural.toLowerCase()})` : 'Aucun élément'),
     enAttenteDeCreation: relation !== null && idParent === null,
   };
 }
@@ -497,6 +513,8 @@ function Squelette({ lignes }: { lignes: number }) {
 
 function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
   return (
+    <>
+    <Onglets d={d} />
     <BarreDeListe
       entite={d.entite}
       rechercheProposee={d.rechercheProposee}
@@ -508,7 +526,28 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
       actualisation={d.rafraichissement && !d.chargement}
       affichage={d.principale ? <Affichage d={d} reglage={reglage} /> : undefined}
     />
+    </>
   );
+}
+
+/** Vues de la liste, en onglets. Des boutons à deux états plutôt que des onglets ARIA : la liste reste la même, restreinte. */
+function Onglets({ d }: { d: Donnees }) {
+  if (d.vues.length === 0) return null;
+  return (
+    <div className="df-vues" role="group" aria-label="Vues de la liste">
+      {d.vues.map((v) => (
+        <button key={v.name} type="button" className="df-vue" aria-pressed={v === d.vue} onClick={() => { if (v !== d.vue) d.voir(v); }}>
+          {v.label}
+          <CompteDeVue entite={d.entite} regles={[d.regle, v.filter]} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CompteDeVue({ entite, regles }: { entite: Reference | null; regles: (string | undefined)[] }) {
+  const { total } = useDecompte(entite, ...regles);
+  return total === null ? null : <span className="df-vue-compte">{total}</span>;
 }
 
 /** Réglages de la liste : tri (seul moyen sur téléphone, où les lignes sont des cartes), densité et colonnes. */
@@ -587,6 +626,7 @@ const conteneurDefilant = (): HTMLElement | Window => document.querySelector<HTM
 function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof useNavigate> }) {
   const d = useDonnees(c);
   const { meta } = useApplication();
+  const { ref } = useEcran();
   const enCartes = useMedia('(max-width: 719px)');
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
@@ -606,7 +646,8 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
     d.partirDe(id);
     void naviguer({ pathname: adresse, search: d.choisie !== null ? window.location.search : '' }, { replace: d.choisie !== null, state: d.etatDeCible });
   };
-  const ouvrir = (id: string) => (d.aCote ? d.ouvrirACote(id) : enPleinePage(id));
+  // Lu au moment du geste : le menu de la ligne vient peut-être de changer le conteneur.
+  const ouvrir = (id: string) => (d.aCote && ouvertureChoisie(meta, ref) !== 'page' ? d.ouvrirACote(id) : enPleinePage(id));
   const avecMenu = d.principale && d.entite !== null;
   const triAffiche = d.tri ?? d.triParDefaut;
 
@@ -832,6 +873,7 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
   const d = useDonnees(c);
   const naviguer = useNavigate();
   const { meta } = useApplication();
+  const { ref } = useEcran();
   const { region } = useSocle();
   if (d.enAttenteDeCreation) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Les éléments liés s'afficheront une fois l'enregistrement créé" />;
 
@@ -860,10 +902,10 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
               {chevron && adresse ? <RightOutlined className="df-discret" /> : null}
             </>
           );
-          const auClavier = (evenement: KeyboardEvent) => { if (evenement.key === 'Enter' && adresse && !d.aCote) void naviguer(adresse, { state: d.etatDeCible }); };
+          const auClavier = (evenement: KeyboardEvent) => { if (evenement.key === 'Enter' && adresse && (!d.aCote || ouvertureChoisie(meta, ref) === 'page')) void naviguer(adresse, { state: d.etatDeCible }); };
           const auClic = (id: string) => (evenement: MouseEvent) => {
             if (evenement.metaKey || evenement.ctrlKey || evenement.shiftKey || evenement.altKey) return;
-            if (d.aCote) { evenement.preventDefault(); d.ouvrirACote(id); } else d.partirDe(id);
+            if (d.aCote && ouvertureChoisie(meta, ref) !== 'page') { evenement.preventDefault(); d.ouvrirACote(id); } else d.partirDe(id);
           };
           return (
             <li key={e.id} className={d.choisie === e.id || d.ouverte === e.id ? 'df-ligne-choisie' : undefined}>
@@ -886,10 +928,11 @@ export { initiales };
  * Nombre d'enregistrements d'une entité, restreint par une règle de filtre : la valeur d'un indicateur
  * compté sans measure. Calculé par le serveur (GET …/aggregate?measure=count), sans lire de ligne.
  */
-export function useDecompte(entite: Reference | null, regle: string | undefined): { total: number | null; chargement: boolean; erreur: boolean } {
+export function useDecompte(entite: Reference | null, ...regles: (string | undefined)[]): { total: number | null; chargement: boolean; erreur: boolean } {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
-  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: regle ? { rule: regle } : undefined }), [regle]);
+  const ecrites = regles.filter(Boolean).join('|');
+  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: conjonction(ecrites ? ecrites.split('|').map((rule) => ({ rule })) : []) }), [ecrites]);
   const lisible = entite !== null && meta.entities[entite] !== undefined;
   const lecture = useQuery({
     queryKey: cles.agregat(cle, entite ?? '', parametres),

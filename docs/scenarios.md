@@ -128,7 +128,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `delete: <instance>` | — | `DELETE /api/data/…/{id}` | l'instance |
 | `transition: <id>` | `on`, `with` (attributs exigés) | `POST /api/data/…/{id}/transitions/{id}` corps `{ "values": with }` | l'instance de `on` |
 | `read: <instance>` | — | `GET /api/data/…/{id}` | l'instance |
-| `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
+| `list: <Entité>` | `screen`, `view` (vue d'une liste de cet écran), `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` ; la règle de la vue et celle de l'étape se composent par « et », le tri de la vue passe dans `sort` | aucune |
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
 | `export: { screen, table, filter, search }` | — | `GET /api/screens/{module}/{écran}/export?format=values` avec `table`, `q`, `filter={"rule":…}` | aucune |
@@ -300,6 +300,8 @@ $ npm run scenarios -- examples/gestion-salles --catalogue examples/catalogue
 ```
 
 En programme : `jouerScenarios({ modele, essai, transport, scenarios?, historique?, apres?, ressources? })` (`ressources` : celles de `resoudreProjet`, d'où l'étape `import` tire les octets de ses fichiers ; sans elles, une étape `import` échoue) (`historique: false` : les constats `history` ne sont pas rejoués, et le bilan les compte dans `historiqueNonRejoue` ; `apres(scenario, { noms, appel })`, appelée à la fin d'un scénario réussi, avant la remise à zéro, rend une valeur jointe à son résultat (`apres`) : l'approbation d'un document y lit le rendu de l'enregistrement nommé, [`fabrication.md`](fabrication.md), « Documents »), avec `transportLocal(api)` ou `transportHttp(url)` ; un transport est une fonction `(méthode, chemin, { requete, corps, persona, multipart? }) → { status, corps, type? }` (avec `multipart`, `corps` vaut `{ name, contentType, content (base64), …champs }` : `transportHttp` l'envoie en `multipart/form-data`, champ `file`, `transportLocal` le passe tel quel, sous la forme que donne le serveur de la référence) ; un contenu binaire (PDF d'un document, fichier déposé) est rendu par ses octets en base64 dans `corps`, avec son type de contenu dans `type`, par `transportLocal` comme par `transportHttp`.
+
+**Compte rendu détaillé.** Avec `detail: true`, chaque étape jouée rend en plus `attentes` (une entrée par attente : `cle`, `membre` pour une valeur, `attendu`, `obtenu`, `ok`, ou `ok: null` quand un refus a arrêté l'étape avant de la vérifier), `refus` (`code`, `message`, `motifs`, et les erreurs avec leur `membre` et leur `regle`) et, pour une étape verte, `constats` : valeurs changées par l'étape, décisions attendues, avis, événements, ce qui est permis ou non, éléments d'une liste. Un constat est écrit comme une attente : recopié dans `expect`, il est vérifié au passage suivant. Le verdict et les messages sont les mêmes avec et sans détail (`tests/scenarios-detail.test.js`, sur tous les projets d'exemple) ; seules des lectures s'ajoutent. Le studio s'en sert ; la chaîne de fabrication, les cibles et l'assistant ne le demandent pas.
 
 ## Ce qu'une cible doit fournir pour passer les scénarios
 

@@ -91,6 +91,7 @@
         { "as": "ibrahima", "list": "DemandeAchat", "filter": "commandesEnCours", "expect": { "count": 1, "contains": ["fauteuils"] } },
         { "label": "Les fauteuils sont attendus le 8 janvier : pas encore de retard", "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
         { "label": "L'écran des commandes réunit les demandes à commander et les commandes en cours", "as": "fatou", "list": "DemandeAchat", "screen": "commande-list", "expect": { "count": 2, "contains": ["ordinateurs", "fauteuils"], "excludes": ["licences", "papier"] } },
+        { "label": "La vue « À commander » de cet écran ne garde que les ordinateurs", "as": "fatou", "list": "DemandeAchat", "screen": "commande-list", "view": "a-commander", "expect": { "count": 1, "contains": ["ordinateurs"], "excludes": ["fauteuils"] } },
         { "label": "Le 8 janvier, jour prévu de la livraison : toujours pas de retard", "wait": "P4D" },
         { "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
         { "label": "Le 9 janvier, la livraison est en retard", "wait": "P1D" },

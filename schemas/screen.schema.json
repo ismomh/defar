@@ -160,6 +160,13 @@
           "minItems": 1,
           "uniqueItems": true
         },
+        "views": {
+          "description": "Ajout de la plateforme : vues d'une liste, en onglets au-dessus d'elle ; la première est ouverte d'office. Une vue restreint ce que la personne lit déjà, elle ne donne ni ne retire aucun droit.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/listView" },
+          "minItems": 2,
+          "maxItems": 8
+        },
         "when": {
           "description": "Ajout de la plateforme : règle de type condition ; le composant n'est affiché que si elle est vraie.",
           "$ref": "../rules/v1.json#/$defs/ruleRef"
@@ -182,7 +189,7 @@
         }
       },
       "patternProperties": {
-        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|when|group|measure|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|views|when|group|measure|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
       },
       "additionalProperties": false,
       "allOf": [
@@ -191,6 +198,24 @@
         { "not": { "required": ["from", "measure"] }, "message": "un composant est soit un calendrier (from), soit un agrégat (measure), pas les deux" }
       ],
       "dependentRequired": { "group": ["measure"], "limit": ["measure"], "to": ["from"], "lane": ["from"], "color": ["from"] }
+    },
+    "listView": {
+      "description": "Vue d'une liste : son nom (dans l'adresse et dans un scénario), le libellé de son onglet, sa restriction et son tri.",
+      "type": "object",
+      "properties": {
+        "name": { "description": "Nom de la vue, unique dans la liste.", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "label": { "description": "Libellé de l'onglet.", "type": "string", "minLength": 1 },
+        "filter": { "description": "Règle de type filter ajoutée à celle du composant.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
+        "sort": {
+          "description": "Tri initial de la vue, à la place de celui du composant.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": ["name", "label"],
+      "additionalProperties": false
     },
     "groupColumn": {
       "description": "Colonne de regroupement : chemin, ou granularité:chemin (day, month, year).",

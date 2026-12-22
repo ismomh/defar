@@ -17,6 +17,7 @@ import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
 import { analyserFormat } from './numerotation.js';
+import { dependanceRompue, nomCree, renommerDansLEtape } from './etapes-scenario.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -202,13 +203,22 @@ function regleDe(espace, module, regle) {
   return trouve;
 }
 
-/** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités. */
-function scenarioDe(espace, module, id) {
-  for (const [, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
+/** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités : [scénario, chemin, document]. */
+function scenarioEtFichier(espace, module, id) {
+  for (const [chemin, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
     const s = (doc.scenarios ?? []).find((x) => x.id === id);
-    if (s) return s;
+    if (s) return [s, chemin, doc];
   }
   return echec(`le scénario « ${id} » n'existe pas dans le module « ${module} »`);
+}
+const scenarioDe = (espace, module, id) => scenarioEtFichier(espace, module, id)[0];
+
+/** Étape d'un scénario désignée par son rang et son contenu attendu : la liste des étapes du scénario. */
+function etapesGardees(espace, { module, scenario, position, attendue }) {
+  const { steps } = scenarioDe(espace, module, scenario);
+  verifierPosition(position, 'd\'une étape');
+  exigerAttendu(steps?.[position], attendue, `l'étape ${position + 1} du scénario`);
+  return steps;
 }
 
 function verifierObjet(valeur, quoi, code = undefined) {
@@ -229,6 +239,40 @@ function hypotheseDe(espace, id) {
 function essai(espace) {
   if (!espace.fichiers.has('trial.json')) espace.fichiers.set('trial.json', { $schema: SCHEMAS.trial, personas: {} });
   return espace.fichiers.get('trial.json');
+}
+
+/**
+ * Lignes d'un jeu de données : fichier data/<jeu>.json d'un module, ou données propres du jeu d'essai (trial.json) d'une
+ * entité qualifiée. Rend { lignes, retirer } : `retirer` enlève le jeu devenu vide (le schéma exige une ligne).
+ */
+function lignesDEssai(espace, { module, jeu, entite: nomEntite }) {
+  if (module) {
+    fichierModule(espace, module, 'module.json');
+    verifierNom(jeu, 'jeu de données');
+    const chemin = `modules/${module}/data/${jeu}.json`;
+    const doc = espace.fichiers.get(chemin);
+    if (!doc) echec(`le jeu de données « ${jeu} » n'existe pas dans le module « ${module} »`, 'jeu-inconnu');
+    return { lignes: doc.rows ?? [], retirer: () => espace.fichiers.delete(chemin) };
+  }
+  const t = espace.fichiers.get('trial.json');
+  const d = (t?.data ?? []).find((j) => j.entity === nomEntite);
+  if (!d) echec(`le jeu d'essai n'a pas de données propres pour « ${nomEntite} »`, 'jeu-inconnu');
+  return { lignes: d.rows, retirer: () => { t.data = t.data.filter((x) => x !== d); if (!t.data.length) delete t.data; } };
+}
+
+/** Entrée de menu d'une fonctionnalité, ou refus. */
+function entreeDeMenu(espace, module, fonctionnalite, entree) {
+  const doc = espace.fichiers.get(`${dossierFonctionnalite(espace, module, fonctionnalite)}/feature.json`);
+  const e = (doc?.menu ?? []).find((m) => m.id === entree);
+  if (!e) echec(`l'entrée de menu « ${entree} » n'existe pas dans la fonctionnalité « ${fonctionnalite} »`, 'entree-menu-inconnue');
+  return e;
+}
+
+/** Groupe du menu de l'application, ou refus. */
+function groupeDeMenu(app, groupe) {
+  const g = (app.menu ?? []).find((x) => x.group === groupe);
+  if (!g) echec(`le groupe du menu « ${groupe} » n'existe pas`, 'groupe-inconnu');
+  return g;
 }
 
 /** Applique une opération en place ; renvoie les détails à garder dans le journal. */
@@ -1517,6 +1561,59 @@ const OPERATIONS = {
     verifierObjet(etape, 'l\'étape');
     inserer((s.steps ??= []), structuredClone(etape), position);
   },
+  // Une étape est désignée par son rang (0 pour la première) et par `attendue`, l'étape telle qu'elle a été lue.
+  modifierScenario(espace, { module, scenario, changements }) {
+    const s = scenarioDe(espace, module, scenario);
+    verifierChangements(changements, ['label', 'description', 'covers', 'holdout'], 'd\'un scénario', {
+      id: 'l\'identifiant d\'un scénario ne change pas',
+      steps: 'une étape s\'ajoute, se modifie, se déplace et se retire par ses opérations (ajouterEtape, modifierEtape, deplacerEtape, retirerEtape)',
+    });
+    const { holdout, ...reste } = structuredClone(changements);
+    if (Object.hasOwn(reste, 'label') && (typeof reste.label !== 'string' || !reste.label.trim())) echec('un scénario garde un titre (label)', 'parametres-invalides');
+    if (Array.isArray(reste.covers) && !reste.covers.length) reste.covers = null;
+    fusionner(s, reste);
+    if (holdout === undefined) return;
+    if (holdout !== null && typeof holdout !== 'boolean') echec('« holdout » vaut true, false ou null', 'parametres-invalides');
+    // Absent vaut faux : la marque retirée ne laisse pas de trace dans le fichier.
+    if (holdout) s.holdout = true; else delete s.holdout;
+  },
+  supprimerScenario(espace, { module, scenario }) {
+    const [s, chemin, doc] = scenarioEtFichier(espace, module, scenario);
+    doc.scenarios.splice(doc.scenarios.indexOf(s), 1);
+    // scenarios.json demande au moins un scénario : vide, le fichier est retiré.
+    if (!doc.scenarios.length) espace.fichiers.delete(chemin);
+  },
+  modifierEtape(espace, { module, scenario, position, attendue, etape }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    verifierObjet(etape, 'l\'étape', 'parametres-invalides');
+    const ancien = nomCree(steps[position]);
+    const nouveau = nomCree(etape);
+    steps[position] = structuredClone(etape);
+    if (!ancien || !nouveau || ancien === nouveau) return;
+    if (steps.some((e, i) => i !== position && nomCree(e) === nouveau)) echec(`une autre étape nomme déjà son enregistrement « ${nouveau} »`, 'parametres-invalides');
+    // Les étapes suivantes suivent le nouveau nom, jusqu'à celle qui redonnerait l'ancien à un autre enregistrement.
+    for (let i = position; i < steps.length; i += 1) {
+      if (i > position && nomCree(steps[i]) === ancien) break;
+      steps[i] = renommerDansLEtape(steps[i], ancien, nouveau);
+    }
+  },
+  deplacerEtape(espace, { module, scenario, position, attendue, nouvellePosition }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    if (!Number.isInteger(nouvellePosition) || nouvellePosition < 0 || nouvellePosition >= steps.length) {
+      echec(`nouvelle position ${nouvellePosition} hors du scénario (0 à ${steps.length - 1})`, 'position-invalide');
+    }
+    if (nouvellePosition === position) echec('l\'étape est déjà à cette position', 'parametres-invalides');
+    const avant = [...steps];
+    const [etape] = steps.splice(position, 1);
+    steps.splice(nouvellePosition, 0, etape);
+    const rompue = dependanceRompue(avant, steps);
+    if (rompue) echec(`l'étape ${avant.indexOf(rompue.etape) + 1} se sert de « ${rompue.nom} », que crée l'étape ${avant.indexOf(rompue.createur) + 1} : elle doit rester après elle`, 'etape-dependante');
+  },
+  retirerEtape(espace, { module, scenario, position, attendue }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    if (steps.length === 1) echec('un scénario garde au moins une étape : supprimez le scénario', 'derniere-etape');
+    steps.splice(position, 1);
+  },
 
   // ---- Données d'essai et de référence, personas
   ajouterEnregistrement(espace, { module, jeu, entite: nomEntite, sorte, valeurs }) {
@@ -1546,6 +1643,23 @@ const OPERATIONS = {
     if (sorte && sorte !== doc.kind) echec(`le jeu de données « ${jeu} » est de sorte « ${doc.kind} »`);
     (doc.rows ??= []).push(structuredClone(valeurs));
   },
+  // Un enregistrement d'essai est désigné par son rang (0 pour le premier) ; `attendu`, l'enregistrement tel qu'il a été
+  // lu, garde la désignation (position-perimee), comme une contrainte ou une étape d'approbation.
+  modifierEnregistrement(espace, { module, jeu, entite: nomEntite, position, attendu, changements }) {
+    const { lignes } = lignesDEssai(espace, { module, jeu, entite: nomEntite });
+    verifierPosition(position, 'd\'un enregistrement');
+    exigerAttendu(lignes[position], attendu, 'cet enregistrement');
+    verifierObjet(changements, 'changements');
+    fusionner(lignes[position], structuredClone(changements));
+    if (!Object.keys(lignes[position]).some((k) => k !== '_ref')) echec('un enregistrement garde au moins une valeur : supprimez-le plutôt', 'parametres-invalides');
+  },
+  supprimerEnregistrement(espace, { module, jeu, entite: nomEntite, position, attendu }) {
+    const { lignes, retirer } = lignesDEssai(espace, { module, jeu, entite: nomEntite });
+    verifierPosition(position, 'd\'un enregistrement');
+    exigerAttendu(lignes[position], attendu, 'cet enregistrement');
+    lignes.splice(position, 1);
+    if (!lignes.length) retirer();
+  },
   ajouterPersona(espace, { persona, label, login, roles: rolesApp = [] }) {
     verifierNom(persona, 'persona');
     const t = essai(espace);
@@ -1555,6 +1669,18 @@ const OPERATIONS = {
     const inconnu = rolesApp.find((r) => !connus.includes(r));
     if (inconnu) echec(`« ${inconnu} » n'est pas un rôle applicatif du manifeste (${connus.join(', ') || 'aucun'})`);
     (t.personas ??= {})[persona] = { label, ...(login !== undefined ? { login } : {}), roles: [...rolesApp] };
+  },
+  // Un persona retiré n'est retiré que du jeu d'essai : les scénarios qui le citent deviennent des anomalies, que la
+  // confirmation annonce. trial.json exige au moins un persona : le dernier emporte le fichier s'il ne porte rien d'autre.
+  supprimerPersona(espace, { persona }) {
+    const t = espace.fichiers.get('trial.json');
+    if (!t?.personas?.[persona]) echec(`le persona « ${persona} » n'existe pas`, 'persona-inconnu');
+    if (Object.keys(t.personas).length === 1) {
+      if (t.data || t.services) echec('le dernier persona ne se retire pas tant que le jeu d\'essai porte des données ou des simulations', 'dernier-persona');
+      espace.fichiers.delete('trial.json');
+      return;
+    }
+    delete t.personas[persona];
   },
   modifierPersona(espace, { persona, changements }) {
     const p = espace.fichiers.get('trial.json')?.personas?.[persona];
@@ -1607,6 +1733,43 @@ const OPERATIONS = {
     }
     if (Boolean(depuis) === Boolean(entrees?.length)) echec('un groupe du menu reprend soit un module entier (depuis), soit des entrées choisies (entrees)');
     inserer((app.menu ??= []), { group: groupe, ...(icone ? { icon: icone } : {}), ...(depuis ? { from: depuis } : { items: [...entrees] }) }, position);
+  },
+  modifierEntreeMenu(espace, { module, fonctionnalite, entree, changements }) {
+    const e = entreeDeMenu(espace, module, fonctionnalite, entree);
+    verifierChangements(changements, ['label', 'icon', 'category', 'screen'], 'd\'une entrée de menu', { id: 'le nom technique d\'une entrée de menu ne se change pas : supprimez-la, puis recréez-la' });
+    if (changements.label === null || changements.screen === null) echec('le libellé et l\'écran d\'une entrée de menu sont obligatoires', 'parametres-invalides');
+    if (changements.screen) ecranDe(espace, module, changements.screen);
+    fusionner(e, structuredClone(changements));
+  },
+  // L'entrée retirée quitte aussi les groupes du menu de l'application qui la citent ; un groupe vidé est retiré.
+  supprimerEntreeMenu(espace, { module, fonctionnalite, entree }) {
+    entreeDeMenu(espace, module, fonctionnalite, entree);
+    const doc = espace.fichiers.get(`modules/${module}/features/${fonctionnalite}/feature.json`);
+    doc.menu = doc.menu.filter((m) => m.id !== entree);
+    if (!doc.menu.length) delete doc.menu;
+    const app = manifeste(espace);
+    if (!(app.menu ?? []).some((g) => g.items?.includes(`${module}:${entree}`))) return;
+    for (const g of app.menu) if (g.items) g.items = g.items.filter((x) => x !== `${module}:${entree}`);
+    app.menu = app.menu.filter((g) => !g.items || g.items.length);
+    if (!app.menu.length) delete app.menu;
+  },
+  modifierGroupeMenu(espace, { groupe, changements }) {
+    const app = manifeste(espace);
+    const g = groupeDeMenu(app, groupe);
+    verifierChangements(changements, ['group', 'icon', 'items'], 'd\'un groupe du menu', { from: 'un groupe qui reprend un module se supprime, puis se recrée' });
+    if (changements.group === null || changements.items === null) echec('le nom et les entrées d\'un groupe du menu sont obligatoires', 'parametres-invalides');
+    if (changements.group !== undefined && changements.group !== groupe && app.menu.some((x) => x.group === changements.group)) echec(`le groupe « ${changements.group} » existe déjà`, 'groupe-existant');
+    if (changements.items !== undefined) {
+      if (g.from) echec(`le groupe « ${groupe} » reprend tout un module : ses entrées ne se choisissent pas`, 'parametres-invalides');
+      if (!Array.isArray(changements.items) || !changements.items.length) echec(`le groupe « ${groupe} » garde au moins une entrée : supprimez-le plutôt`, 'parametres-invalides');
+    }
+    fusionner(g, structuredClone(changements));
+  },
+  supprimerGroupeMenu(espace, { groupe }) {
+    const app = manifeste(espace);
+    const g = groupeDeMenu(app, groupe);
+    app.menu = app.menu.filter((x) => x !== g);
+    if (!app.menu.length) delete app.menu;
   },
   definirAuthentification(espace, { fournisseur, entite: entiteUtilisateurs, login, email, parametres }) {
     const app = manifeste(espace);
@@ -1959,7 +2122,7 @@ const OPERATIONS = {
     if (!doc) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de feature.json`, 'fonctionnalite-inconnue');
     verifierChangements(changements, ['label', 'description'], 'd\'une fonctionnalité', {
       name: 'le nom d\'une fonctionnalité ne se change pas encore (renommage hors champ)',
-      menu: 'une entrée de menu s\'ajoute par ajouterEntreeMenu',
+      menu: 'une entrée de menu s\'ajoute, se modifie et se supprime par ses opérations (ajouterEntreeMenu, modifierEntreeMenu, supprimerEntreeMenu)',
       api: 'une API s\'ajoute par ajouterApi',
     });
     if (changements.label === null) echec('le libellé d\'une fonctionnalité est obligatoire', 'parametres-invalides');

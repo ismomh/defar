@@ -1,6 +1,6 @@
 # Vues d'une liste et mode d'ouverture d'une fiche
 
-> **Date :** 22 décembre 2026. **Statut :** retenue par délégation (carte blanche rappelée par Ismaël le 22 décembre 2026), à revoir par Ismaël ; **sans code**. Registre : DA-29.
+> **Date :** 22 décembre 2026. **Statut :** retenue par délégation (carte blanche rappelée par Ismaël le 22 décembre 2026), à revoir par Ismaël ; **réalisée le même jour dans le modèle et les applications**, reste la saisie dans le studio (opérations typées et fiche d'un écran, section 5). Registre : DA-29.
 > **Origine :** décision DT-4 de [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), renvoyée au lot L5-2 avec une fiche EXT-02 ; maquette UX-RT, étapes 1, 2 et 7.
 
 ## 1. Le besoin

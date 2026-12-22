@@ -2,7 +2,7 @@
 // docs/conception-edition-directe.md, sections 6, 7, 8 et 14) : choix portés par les fiches (composants avec leur
 // pointeur et leur forme attendue, chemins liables à travers une relation, bibliothèque de règles, champs typés),
 // saisies gardées par la fiche de leur sorte (écran, règle, fonctionnalité, module, besoin) ; dans Chromium, sur
-// gestion-salles puis guichet-epreuve : menu d'actions d'un composant (libellé, rôles, condition, monter, retirer,
+// gestion-salles puis guichet-epreuve : réglages d'un composant choisi dans le plan (libellé, rôles, condition, monter, retirer,
 // ajouter un champ lié à travers une relation), règle créée depuis une fonctionnalité (phrase guidée), depuis la
 // condition d'un composant, d'une transition et le filtre d'un accès, fiche d'une règle (libellé, paramètre, phrase,
 // supprimer), fonctionnalité créée, page Besoin (exigence, liens, hypothèse), « Proposer un changement » sur les
@@ -222,38 +222,32 @@ test('navigateur : écran sur gestion-salles (composants, champ à travers une r
       const ecran = () => lire(dossier, FICHIER_ECRAN);
       const onglet = () => ecran().content[1].tabs.content[0].tab.content;
       await page.goto(`${studio.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-detail`);
-      await page.locator('[data-composants-ecran]').waitFor();
+      await page.locator('[data-plan-ecran]').waitFor();
       await calme(page);
-      // Chaque composant a son menu d'actions, nommé par lui.
+      // Le plan dit chaque composant par son nom ; ses réglages s'ouvrent quand sa ligne est choisie.
       const ligne = (p) => page.locator(`[data-composant="${p}"]`);
+      const choisir = async (p) => { await ligne(p).locator('button').click(); await page.locator(`[data-plan-reglages="${p}"]`).waitFor(); };
+      const reglages = page.locator('[data-plan-reglages]');
       const objet = '/content/1/tabs/content/0/tab/content/0';
-      const menu = (p) => ligne(p).locator(':scope > .studio-composant-tete [data-menu-actions] summary');
-      assert.equal(await menu(objet).getAttribute('aria-label'), 'Actions sur « Champ « Objet » »');
-      assert.equal(await ligne(objet).locator(':scope > .studio-composant-tete ul.studio-menu-liste').getAttribute('aria-label'), 'Actions sur « Champ « Objet » »');
+      assert.equal(await ligne(objet).locator('button').textContent(), 'Champ Objet');
       assert.match(await page.locator('[data-editeur-wf]').textContent(), /npm run ecrans-wf -- <projet> --catalogue … --sortie …[\s\S]*--importer <app\.json>/);
 
-      // Libellé, à la sortie du champ du panneau.
-      await menu(objet).click();
-      await ligne(objet).locator('button[data-panneau$=":libelle"]').click();
+      // Libellé, à la sortie du champ.
+      await choisir(objet);
       const libelle = page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:libelle"] input`);
-      // Nommé sans la clé de wf, et le focus sur le champ à l'ouverture (relecture de l'étape 9, remarque 7).
-      assert.equal(await page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:libelle"]`).getAttribute('label'), 'Libellé');
-      assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-cle-champ]')?.dataset.cleChamp), `reservations:reservation-detail:${objet}:libelle`);
+      assert.equal(await page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:libelle"]`).getAttribute('label'), 'Libellé', 'nommé sans la clé de wf');
       await libelle.fill('Objet de la réunion');
       assert.equal(await saisie(page, () => libelle.press('Tab')), 200);
       assert.equal(onglet()[0].field.label, 'Objet de la réunion');
       assert.match(await statut(page), /Enregistré dans le brouillon/);
       // Rôles qui le voient : une case.
-      await menu(objet).click();
-      await ligne(objet).locator('button[data-panneau$=":roles"]').click();
       assert.equal(await saisie(page, () => page.locator(`[data-cle-champ="reservations:reservation-detail:${objet}:role:gestionnaire"] input`).check()), 200);
       assert.deepEqual(onglet()[0].field.roles, ['gestionnaire']);
       assert.match(await ligne(objet).locator('.studio-marque-composant').first().textContent(), /Rôles : Gestionnaire des salles/);
+      assert.match(await page.locator('[data-plan-absent]').textContent(), /réservé à certains rôles/, 'un composant que la personne ne voit pas reste dans le plan, avec la raison');
 
       // Condition d'affichage : une règle créée sur place (phrase guidée), puis choisie pour le composant.
-      await menu(objet).click();
-      await ligne(objet).locator('button[data-panneau$=":when"]').click();
-      await page.locator('[data-panneau-composant="when"] wf-button[data-action="regle-ouvrir"]').click();
+      await reglages.locator('wf-button[data-action="regle-ouvrir"]').click();
       const id = `regle:composant:reservation-detail:${objet}`;
       const form = page.locator(`[data-formulaire="${id}"]`);
       await form.waitFor();
@@ -269,35 +263,29 @@ test('navigateur : écran sur gestion-salles (composants, champ à travers une r
       assert.equal(onglet()[0].field.when, 'reservationAValider');
       assert.equal(await page.locator(`[data-formulaire="${id}"]`).count(), 0, 'le formulaire de la règle se referme');
 
-      // Ajouter un champ dans l'onglet, lié à travers une relation ; le monter ; puis le retirer (confirmé).
+      // Ajouter un champ dans l'onglet choisi, lié à travers une relation ; le monter ; puis le retirer (confirmé).
       const tab = '/content/1/tabs/content/0';
-      await menu(tab).click();
-      await ligne(tab).locator('button[data-panneau$=":champ"]').click();
-      const ajout = page.locator(`[data-formulaire="composant:${tab}:champ"]`);
+      await choisir(tab);
+      await page.locator('wf-button[data-panneau="plan:ajout"]').click();
+      const ajout = page.locator('[data-formulaire="plan:ajout"]');
       await ajout.locator('[data-nom="chemin"] select').selectOption({ label: 'Salle › Nom' });
       assert.equal(await saisie(page, () => ajout.locator('wf-button[data-action="formulaire-enregistrer"]').click()), 200);
       const n = onglet().length;
       assert.deepEqual(onglet().at(-1), { field: { bind: 'salle.nom' } });
       const dernier = `${tab}/tab/content/${n - 1}`;
-      await ligne(dernier).waitFor();
-      // Un panneau ouvert sur le composant qu'on monte se referme : il ne passe pas au composant voisin.
-      await menu(dernier).click();
-      await ligne(dernier).locator('button[data-panneau$=":libelle"]').click();
-      await page.locator('[data-panneau-composant="libelle"]').waitFor();
-      await menu(dernier).click();
-      assert.equal(await saisie(page, () => ligne(dernier).locator('button[data-action="saisie-envoyer"][data-sens="monter"]').click()), 200);
+      await page.locator(`[data-plan-reglages="${dernier}"]`).waitFor();
+      assert.equal(await saisie(page, () => reglages.locator('wf-button[data-sens="monter"]').click()), 200);
       assert.deepEqual(onglet()[n - 2], { field: { bind: 'salle.nom' } });
-      await calme(page);
-      assert.equal(await page.locator('[data-panneau-composant]').count(), 0, 'le panneau du composant déplacé se referme');
       const avantDernier = `${tab}/tab/content/${n - 2}`;
-      await menu(avantDernier).click();
-      await ligne(avantDernier).locator('button[data-action="saisie-geste"]').click();
+      await page.locator(`[data-plan-reglages="${avantDernier}"]`).waitFor();
+      await reglages.locator('wf-button[data-action="saisie-geste"]').click();
       await page.locator('[data-confirmation]').waitFor();
       assert.match(await page.locator('[data-confirmation] h4').textContent(), /^Retirer Champ « Salle › Nom » de l'écran \?$/);
       await page.locator('wf-button[data-action="confirmation-valider"]').click();
       await page.waitForFunction((k) => !document.querySelector(`[data-composant="${k}"]`)?.textContent.includes('Salle › Nom'), avantDernier);
       await calme(page);
       assert.equal(onglet().some((c) => c.field?.bind === 'salle.nom'), false);
+      assert.equal(await reglages.count(), 0, 'plus rien de choisi');
 
       // Titre de l'écran.
       await page.locator('[data-proprietes-ecran] > summary').click();
@@ -309,7 +297,7 @@ test('navigateur : écran sur gestion-salles (composants, champ à travers une r
 
       // Supprimer un écran : confirmé, avec ce qui le cite ; le résumé du module s'ouvre.
       await page.goto(`${studio.adresse}#/modele/ecrans/reservations/gerer-salles/type-salle-list`);
-      await page.locator('[data-composants-ecran]').waitFor();
+      await page.locator('[data-plan-ecran]').waitFor();
       await calme(page);
       await sansSouris(page);
       await page.locator('[data-modele-ecran-fiche] .studio-actions-fiche [data-menu-actions] summary').click();
@@ -533,17 +521,14 @@ test('navigateur : règle créée depuis la condition d\'une transition et depui
       assert.deepEqual(lire(dossier, 'modules/acces/roles.json').roles.lecteur.entities[entite].filter, { rule: 'mesFiches' });
       assert.ok(await page.locator('[data-surface-acces]').count(), 'la surface de l\'accès reste ouverte');
 
-      // L'écran le plus fourni (46 composants) : un menu d'actions par composant, un panneau ouvert sans débordement.
+      // L'écran le plus fourni (46 composants) : une ligne par bloc, les réglages de la dernière sans débordement.
       await page.goto(`${studio.adresse}#/modele/ecrans/moyens/vol-hotel/vol-hotel-detail`);
-      await page.locator('[data-composants-ecran]').waitFor();
+      await page.locator('[data-plan-ecran]').waitFor();
       await calme(page);
-      const lignes = page.locator('[data-composants-ecran] [data-composant]');
-      assert.equal(await lignes.count(), 46);
-      assert.equal(await page.locator('[data-composants-ecran] [data-menu-actions] summary[aria-label^="Actions sur « "]').count(), 46);
-      const profond = lignes.last();
-      await profond.locator(':scope > .studio-composant-tete [data-menu-actions] summary').click();
-      await profond.locator('button[data-panneau$=":when"]').click();
-      await page.locator('[data-panneau-composant="when"]').waitFor();
+      const lignes = page.locator('[data-plan-ecran] [data-composant]');
+      assert.equal(await lignes.count(), 38, 'sans les huit composants de pure mise en page');
+      await lignes.last().locator('button').click();
+      await page.locator('[data-plan-reglages]').waitFor();
       await deuxLargeurs(page);
 
       // Matrice transverse : un bouton « Proposer un changement » par rôle applicatif.

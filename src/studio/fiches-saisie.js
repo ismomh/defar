@@ -9,6 +9,7 @@ import { resoudre } from '../references.js';
 import { REGLES_PLATEFORME } from '../regles.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
 import { decomposer } from '../maquettes/ecran.js';
+import { nomDeRegle, objetPourUnEcran } from '../gabarits-ecran.js';
 import { readFileSync } from 'node:fs';
 
 const REGISTRE = JSON.parse(readFileSync(new URL('../wf-registre.json', import.meta.url), 'utf8'));
@@ -98,6 +99,48 @@ export function regleAppelee(espace, module, ref) {
   return def ? { ref, label: def.label ?? r.nom, usage: def.usage ?? null, source: r.module === module ? null : r.module, description: def.description ?? null, params: parametresDe(def.params) } : null;
 }
 
+// ---- Plan d'un écran (docs/conception-ecrans-scenarios.md, section 5) ----------------------------------------------
+
+/**
+ * Ce que le plan d'un écran sait ajouter, d'après son objet : { boutons: [{ label, button }], lignes: [{ relation, label,
+ * colonnes }], filtrables, etats: [{ label, regle } | { label, nom, definition }] }. `etats` : « Quand l'état est « Refusée » », par
+ * la règle qui le dit déjà, sinon par celle à créer dans la même saisie.
+ */
+export function ajoutsDeLEcran(espace, module, doc) {
+  const ent = typeof doc?.entity === 'string' ? resoudre(doc.entity, module) : null;
+  const o = ent && ent.module === module ? objetPourUnEcran(espace, module, ent.nom) : null;
+  if (!o) return null;
+  const present = JSON.stringify(doc.content ?? []);
+  const deja = (cle, v) => present.includes(`${JSON.stringify(cle)}:${JSON.stringify(v)}`);
+  const saisie = ['form', 'masterDetail', 'wizard'].includes(doc.template);
+  const formulaire = o.ecrans.find((e) => e.forme === 'form');
+  const boutons = [
+    ...(saisie && !deja('operation', 'save') ? [{ label: 'Enregistrer', button: { content: 'Enregistrer', operation: 'save' } }] : []),
+    ...(['form', 'masterDetail'].includes(doc.template) && !deja('operation', 'delete') ? [{ label: 'Supprimer', button: { ghost: true, content: 'Supprimer', operation: 'delete' } }] : []),
+    ...(!saisie && formulaire && !deja('operation', 'create') ? [{ label: `Ajouter (ouvre « ${formulaire.titre} »)`, button: { primary: true, icon: 'plus', content: 'Ajouter', operation: 'create', screen: formulaire.id } }] : []),
+    ...(saisie ? o.transitions.filter((t) => !deja('transition', t.id)).map((t) => ({ label: `${t.label} (cycle de vie)`, button: { content: t.label, transition: t.id } })) : []),
+  ];
+  const regles = new Map();
+  for (const [f, d] of espace.fichiers) {
+    if (f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json')) for (const [nom, r] of Object.entries(d?.rules ?? {})) regles.set(nom, r);
+  }
+  const lc = lecteurAvecCatalogue(espace);
+  const def = lc(`modules/${module}/domain.json`)?.entities?.[ent.nom]?.attributes?.[o.etat];
+  const liste = def?.enum ? resoudre(def.enum, module) : null;
+  const valeurs = liste ? lc(`modules/${liste.module}/domain.json`)?.enums?.[liste.nom]?.values ?? [] : [];
+  const pris = new Set(regles.keys());
+  const etats = valeurs.map((v) => {
+    const code = typeof v === 'string' ? v : v?.code;
+    const label = `Quand l'état est « ${v?.label ?? code} »`;
+    const expr = { '==': [{ var: o.etat }, code] };
+    const existante = [...regles].find(([, r]) => r?.usage === 'condition' && r.entity === ent.nom && JSON.stringify(r.expr) === JSON.stringify(expr));
+    if (existante) return { label, regle: existante[0] };
+    return { label, nom: nomDeRegle(`État ${v?.label ?? code}`, pris), definition: { label, usage: 'condition', entity: ent.nom, expr } };
+  });
+  const filtrables = o.champs.filter((c) => ['relation', 'reference', 'enum', 'boolean'].includes(c.type)).map((c) => c.chemin);
+  return { boutons, filtrables, lignes: saisie ? o.lignes.map(({ relation, label, colonnes }) => ({ relation, label, colonnes })) : [], etats };
+}
+
 // ---- Composants d'un écran (section 7) ----------------------------------------------------------------------------
 
 /** Conteneurs où un champ peut s'ajouter (leur contenu est une liste de composants). */
@@ -130,9 +173,9 @@ function formeDuComposant(type, corps) {
 export function composantsDeLEcran(espace, module, doc) {
   const lc = lecteurAvecCatalogue(espace);
   const entite = typeof doc?.entity === 'string' ? doc.entity : null;
-  const libelleChemin = (chemin) => {
-    if (!entite || typeof chemin !== 'string') return null;
-    let e = resoudre(entite, module);
+  const libelleChemin = (chemin, depart = entite) => {
+    if (!depart || typeof chemin !== 'string') return null;
+    let e = typeof depart === 'string' ? resoudre(depart, module) : depart;
     const morceaux = [];
     for (const seg of chemin.split('.')) {
       const def = lc(`modules/${e.module}/domain.json`)?.entities?.[e.nom];
@@ -142,6 +185,14 @@ export function composantsDeLEcran(espace, module, doc) {
       if (def?.relations?.[seg] && typeof m.target === 'string') e = resoudre(m.target, e.module);
     }
     return morceaux.join(' › ');
+  };
+  /** Objet dont un tableau montre les lignes : le sien, celui de sa relation, sinon celui de l'écran. */
+  const objetDuTableau = (corps) => {
+    if (typeof corps.entity === 'string') return corps.entity;
+    if (typeof corps.relation !== 'string' || !entite) return entite;
+    const e = resoudre(entite, module);
+    const cible = lc(`modules/${e.module}/domain.json`)?.entities?.[e.nom]?.relations?.[corps.relation]?.target;
+    return typeof cible === 'string' ? resoudre(cible, e.module) : null;
   };
   const sortie = [];
   const parcourir = (liste, base) => {
@@ -160,6 +211,7 @@ export function composantsDeLEcran(espace, module, doc) {
         pointeur, freres: liste.length,
         attendu: formeDuComposant(type, corps),
         ...(cle ? { cleLibelle: cle } : {}),
+        ...(type === 'table' && binds.length ? { colonnes: binds.map((b) => libelleChemin(b, objetDuTableau(corps)) ?? b) } : {}),
         ...(type === 'field' && binds[0] ? { libelleDomaine: libelleChemin(binds[0]) } : {}),
         ...(CONTENEURS.has(type) && (corps.content === undefined || Array.isArray(corps.content)) ? { conteneur: true } : {}),
       });
