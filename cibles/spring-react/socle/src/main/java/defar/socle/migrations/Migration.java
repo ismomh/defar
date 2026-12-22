@@ -137,7 +137,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- Tant qu'une marque reste, l'application refuse d'appliquer cette migration et de démarrer.\n");
         }
         if (!renommage.instructions.isEmpty()) {
-            sql.append("--\n-- Renommages tracés par l'outillage : les tables, colonnes et codes sont renommés, leurs données restent.\n");
+            sql.append("--\n-- Renommages tracés par l'outillage : les tables, colonnes, codes et noms des cycles de vie sont renommés, leurs données restent.\n");
             correspondance.appliques().forEach(r -> sql.append("--   ").append(r).append('\n'));
             sql.append('\n').append(SchemaSql.script(renommage.instructions));
         }
@@ -186,7 +186,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
                 renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty()
-                        && correspondance.codes().isEmpty()
+                        && correspondance.codes().isEmpty() && correspondance.cycles().isEmpty()
                         && correspondance.reprises().isEmpty() ? List.of()
                         : correspondance.appliques(), aSavoir);
     }
@@ -672,6 +672,8 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                 });
             }
             instructions.addAll(codes.historique());
+            c.cycles().forEach((ref, cycle) -> instructions.addAll(
+                    cycle.instructions(c.entites().getOrDefault(ref, ref), ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE))));
             schema = new Schema(ancien.langueDuTri(), java.util.Collections.unmodifiableMap(tables));
         }
 

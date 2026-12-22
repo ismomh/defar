@@ -237,6 +237,8 @@
   "signoffs/empreinte-courte.json": { "chemin": "/documents/materiel:bon-de-sortie/template", "motCle": "pattern" },
   "signoffs/propriete-inconnue.json": { "chemin": "/documents/materiel:bon-de-sortie", "motCle": "additionalProperties" },
   "signoffs/instant-faux.json": { "chemin": "/documents/materiel:bon-de-sortie/at", "motCle": "format" },
+  "renames/etape-sans-circuit.json": { "chemin": "/renames/0", "motCle": "required" },
+  "renames/code-sans-liste.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/membre-sans-entite.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/sorte-inconnue.json": { "chemin": "/renames/0/kind", "motCle": "enum" },
   "renames/sans-nouveau-nom.json": { "chemin": "/renames/0", "motCle": "required" }

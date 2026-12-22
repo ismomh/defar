@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { lire, renommerCle } from './pointeurs.js';
-import { contexte, correspondances, descripteursDuFichier, nomsDesDonnees, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
+import { contexte, correspondances, descripteursDuFichier, entitesDesEtapes, outilsDesReferences, resoudre, sorteDeFichier } from './references.js';
 
 const COMPARAISONS = new Set(['==', '===', '!=', '!==', 'in']);
 const LISTES = new Set(['map', 'filter', 'all', 'none', 'some', 'reduce']);
@@ -219,13 +219,9 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
   };
 
   function scenario(s, m, base) {
-    const noms = new Map(nomsDesDonnees(espace));
-    (s.given ?? []).forEach((jeu, g) => {
-      const e = resoudre(jeu.entity, m);
-      (jeu.rows ?? []).forEach((l, i) => { if (l?._ref) noms.set(l._ref, e); valeurs(l, e, [...base, 'given', String(g), 'rows', String(i)]); });
-    });
+    const entites = entitesDesEtapes(espace, s, m);
+    (s.given ?? []).forEach((jeu, g) => (jeu.rows ?? []).forEach((l, i) => valeurs(l, resoudre(jeu.entity, m), [...base, 'given', String(g), 'rows', String(i)])));
     for (const [p, v] of Object.entries(s.settings ?? {})) siCode(v, parametre(p, m)?.enumeration, [...base, 'settings', p]);
-    const entiteDe = (d) => (typeof d === 'string' ? noms.get(d) ?? null : d?.entity ? resoudre(d.entity, m) : null);
     const ecran = (id) => [...espace.fichiers].find(([f, d]) => sorteDeFichier(f).sorte === 'screen' && sorteDeFichier(f).module === m && d?.id === id)?.[1];
     (s.steps ?? []).forEach((etape, i) => {
       const ici = [...base, 'steps', String(i)];
@@ -244,10 +240,7 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
         for (const [champ, v] of Object.entries(etape.with ?? {})) if (def?.entity && def.payload?.[champ]?.from) siCode(v, enumDuChemin(resoudre(def.entity, ev.module), def.payload[champ].from), [...ici, 'with', champ]);
         return;
       }
-      let e = null;
-      if (etape.create ?? etape.list) e = resoudre(etape.create ?? etape.list, m);
-      else if (etape.validate && etape.on === undefined) { const doc = ecran(etape.validate.screen); e = doc?.entity ? resoudre(doc.entity, m) : null; } else e = entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
-      if (etape.create && etape.name) noms.set(etape.name, e);
+      const e = entites[i];
       valeurs(etape.with, e, [...ici, 'with']);
       valeurs(etape.expect?.values, e, [...ici, 'expect', 'values']);
       const historique = etape.expect?.history;

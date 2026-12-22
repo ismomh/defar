@@ -251,6 +251,8 @@ Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte,
 
 **Codes et états** (`renommer`, genre `code`, avec `enumeration` ; `src/codes.js`, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), M5). Un code est une valeur : « VALIDEE » peut exister dans plusieurs listes. Il est donc suivi par le type de ce qui le porte, pas par son texte : membre d'une valeur (jeux de données, scénarios, reprises), champ auquel une expression le compare, attribut d'état d'un cycle de vie, paramètre, options d'un document, niveau d'une portée.
 
+**Transitions, circuits et étapes** (`renommer`, genres `transition`, `circuit` et `etape`, avec `entite`, et `circuit` pour une étape ; `src/cycles.js`, M5). Ces noms ne sont uniques que dans leur entité : « valider » existe dans presque tous les cycles de vie. Chaque citation est donc rapportée à l'entité dont elle parle : boutons des écrans, opérations d'API, réactions, champs d'un document, étapes, `can`, `cannot` et historique des scénarios. Une citation dont l'entité ne se déduit pas fait refuser l'opération (`reference-incertaine`), rien n'est réécrit. Une transition ne prend pas le nom d'une action ordinaire (`create`, `update`, `delete`). Les parties à implémenter ne sont pas réécrites ; le résumé nomme celles qui citent l'ancien nom.
+
 - Un code comparé à quelque chose dont la liste ne se déduit pas fait refuser le renommage, avec les lieux (`code-incertain`). Rien n'est réécrit au jugé.
 - Une partie à implémenter qui écrit le code n'est pas réécrite : la revue la nomme (« À reprendre à la main »).
 - Un code qui part vers un service en suit le contrat, que l'outil ne change pas : le validateur signale l'écart (`parametre-incompatible`).

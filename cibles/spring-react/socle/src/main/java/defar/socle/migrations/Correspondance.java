@@ -39,20 +39,21 @@ import defar.socle.modele.SorteRelation;
  * @param reprises   reprises de données renommées : référence ancienne → nouvelle (« module:nom »), mêmes règles
  * @param codes     codes renommés d'une liste de valeurs : référence de la liste (« module:nom ») → (ancien code → nouveau),
  *                  mêmes règles
+ * @param cycles    noms changés dans les cycles de vie, par référence ancienne de l'entité, mêmes règles
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
         Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, Map<String, String> reprises,
-        Map<String, Map<String, String>> codes, List<String> appliques, List<String> ecartes) {
+        Map<String, Map<String, String>> codes, Map<String, CycleRenomme> cycles, List<String> appliques, List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
     public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-            List.of(), List.of());
+            Map.of(), List.of(), List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
-        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty() && codes.isEmpty();
+        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty() && codes.isEmpty() && cycles.isEmpty();
     }
 
     /** Correspondance entre deux versions d'un modèle, d'après la trace des renommages. */
@@ -163,6 +164,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
         Map<String, String> reprises = renommesSansAmbiguite(ancien.imports().keySet(), nouveau.imports().keySet(), renommages,
                 Renommages.Operation::surReprise, "reprise", "reprise", sources, appliques, ecartes);
         Map<String, Map<String, String>> codes = codesRenommes(ancien, nouveau, renommages, appliques, ecartes);
+        Map<String, CycleRenomme> cycles = CycleRenomme.de(ancien, nouveau, renommages, entites, appliques, ecartes);
 
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
@@ -193,7 +195,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
                 Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents),
-                Collections.unmodifiableMap(reprises), Collections.unmodifiableMap(codes), List.copyOf(appliques),
+                Collections.unmodifiableMap(reprises), Collections.unmodifiableMap(codes), Collections.unmodifiableMap(cycles), List.copyOf(appliques),
                 List.copyOf(ecartes));
     }
 
@@ -248,7 +250,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             Map<String, String> sources = new LinkedHashMap<>();
             enumeration.codes().forEach(code -> courant.put(code, code));
             for (Renommages.Operation op : renommages.operations()) {
-                String code = op.surCode() && ref.equals(op.module() + ":" + op.enumeration()) ? cle(courant, op.ancien()) : null;
+                String code = op.surCode() && ref.equals(op.module() + ":" + op.cadre()) ? cle(courant, op.ancien()) : null;
                 if (code != null) {
                     courant.put(code, op.nouveau());
                     sources.put(code, op.source());
