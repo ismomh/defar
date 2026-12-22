@@ -74,7 +74,7 @@ export const comparerTextes = (x, y) => x.localeCompare(y, 'fr', { sensitivity: 
  * sort, limit } (listes de chaînes, limit nombre ou chaîne). Rend { groupes, mesures, tri, limite }
  * (colonnes analysées, avec leur membre final) ou lève un refus 400.
  */
-export function analyserRequete(modele, ref, params) {
+export function analyserRequete(modele, ref, params, { limiteMax = LIMITE_MAX } = {}) {
   const e = modele.entities[ref];
   const groupes = params.group ?? [];
   const mesures = params.measure ?? [];
@@ -90,10 +90,10 @@ export function analyserRequete(modele, ref, params) {
       colonnes.push(col);
     }
   }
-  let limite = LIMITE_MAX;
+  let limite = limiteMax;
   if (params.limit !== undefined && params.limit !== null && params.limit !== '') {
     const n = typeof params.limit === 'number' ? params.limit : /^\d+$/.test(String(params.limit)) ? Number(params.limit) : NaN;
-    if (!Number.isInteger(n) || n < 1 || n > LIMITE_MAX) mauvaiseRequete(`limit : un entier de 1 à ${LIMITE_MAX} est attendu`);
+    if (!Number.isInteger(n) || n < 1 || n > limiteMax) mauvaiseRequete(`limit : un entier de 1 à ${limiteMax} est attendu`);
     limite = n;
   }
   const tri = (params.sort ?? []).map((t) => {
@@ -186,12 +186,12 @@ function auChemin(vue, chemin) {
 
 /**
  * Agrégat vu par une session (docs/contrat-api.md, « Agrégat »). params : { group, measure, filter, sort, limit }.
- * Rend { entity, columns, rows, total, truncated }.
+ * limiteMax : nombre de groupes au plus (un export en admet davantage). Rend { entity, columns, rows, total, truncated }.
  */
-export function agreger(moteur, session, ref, params = {}) {
+export function agreger(moteur, session, ref, params = {}, { limiteMax = LIMITE_MAX } = {}) {
   const e = moteur.entite(ref);
   if (!session.systeme && !moteur.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
-  const requete = analyserRequete(moteur.modele, ref, params);
+  const requete = analyserRequete(moteur.modele, ref, params, { limiteMax });
   const { groupes, mesures, tri, limite } = requete;
 
   const filtre = params.filter ?? null;

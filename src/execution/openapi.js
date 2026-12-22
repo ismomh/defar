@@ -409,6 +409,27 @@ const COMPOSANTS = {
       target: { type: 'string' }, enum: { type: 'string' }, currency: { type: 'string' }, scale: { type: 'integer' },
     },
   },
+  TableauExporte: {
+    type: 'object',
+    required: ['format', 'screen', 'title', 'table', 'columns', 'rows', 'total', 'filters'],
+    properties: {
+      format: { const: 'defar-tableau/1' }, screen: { type: 'string' }, title: { type: 'string' }, table: { type: ['string', 'null'] },
+      columns: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['key', 'label', 'type'],
+          properties: {
+            key: { type: 'string' }, label: { type: 'string' }, type: { enum: ['text', 'integer', 'decimal', 'amount', 'date', 'datetime', 'time', 'boolean'] },
+            scale: { type: 'integer' }, currency: { type: 'string' }, kind: { enum: ['group'] },
+          },
+        },
+      },
+      rows: { type: 'array', items: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } }, description: 'Une valeur par colonne' },
+      total: { type: 'integer' }, limit: { type: 'integer', description: "Présent quand l'écran limite la synthèse à ses premières lignes" },
+      filters: { type: 'array', items: { type: 'string' }, description: 'Filtres appliqués, en clair' },
+    },
+  },
 };
 
 const PARAMETRES = {
@@ -467,6 +488,23 @@ function cheminsCommuns() {
       post: op('conditions', "Conditions d'affichage d'un écran", {
         requestBody: { content: json(objet) },
         responses: { 200: reponse('Valeur de chaque règle citée par un when', { type: 'object', required: ['conditions'], properties: { conditions: { type: 'object', additionalProperties: { type: 'boolean' } } } }), default: PROBLEME },
+      }),
+    },
+    '/api/screens/{module}/{screen}/export': {
+      parameters: [
+        { name: 'module', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'screen', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      get: op('exporterTableau', "Export d'un tableau d'un écran (docs/contrat-api.md, « Export d'un tableau »)", {
+        parameters: [
+          { name: 'format', in: 'query', schema: { type: 'string', enum: ['xlsx', 'csv', 'values'], default: 'xlsx' }, description: 'xlsx, csv, ou values : les valeurs canoniques au lieu du fichier' },
+          { name: 'table', in: 'query', schema: { type: 'string' }, description: "Attribut id du tableau (défaut : la première liste de l'écran, sinon sa première synthèse)" },
+          PARAMETRE('filter'), PARAMETRE('q'), PARAMETRE('sort'),
+        ],
+        responses: {
+          200: { description: 'Le fichier, ou ses valeurs canoniques', content: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } }, 'text/csv': { schema: { type: 'string' } }, ...json(REF('TableauExporte')) } },
+          default: PROBLEME,
+        },
       }),
     },
   };

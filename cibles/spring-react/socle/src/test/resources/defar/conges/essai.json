@@ -4218,6 +4218,96 @@
       ],
       "module": "conges",
       "feature": "conges:tableau-de-bord"
+    },
+    {
+      "id": "conges:export-des-absences",
+      "label": "Chacun exporte les absences qu'il voit, en liste ou en synthèse, filtrées comme à l'écran",
+      "covers": [
+        "conges:screens.tableau-absences",
+        "conges:features.tableau-de-bord"
+      ],
+      "steps": [
+        {
+          "label": "La DRH exporte la liste des absences du mois",
+          "as": "khady",
+          "export": {
+            "screen": "conges:tableau-absences"
+          },
+          "expect": {
+            "count": 3,
+            "columns": [
+              "Agent – Structure",
+              "Agent",
+              "Type de congé",
+              "Date de début",
+              "Date de fin",
+              "Jours ouvrés"
+            ],
+            "lines": [
+              {
+                "Agent": "Awa Diop"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Elle exporte la synthèse par service",
+          "as": "khady",
+          "export": {
+            "screen": "conges:tableau-absences",
+            "table": "absences-par-service"
+          },
+          "expect": {
+            "count": 2,
+            "columns": [
+              "Service",
+              "Demandes",
+              "Agents absents",
+              "Jours ouvrés"
+            ]
+          }
+        },
+        {
+          "label": "Le chef du service des études n'exporte que son service",
+          "as": "moussa",
+          "export": {
+            "screen": "conges:tableau-absences",
+            "table": "absences-par-service"
+          },
+          "expect": {
+            "count": 1,
+            "lines": [
+              {
+                "Service": "Service des études",
+                "Demandes": 1
+              }
+            ]
+          }
+        },
+        {
+          "label": "Une règle de filtre restreint l'export",
+          "as": "khady",
+          "export": {
+            "screen": "conges:demande-service-list",
+            "filter": "conges:enAttenteDeValidation"
+          },
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "label": "Un agent n'exporte pas un écran qui lui est fermé",
+          "as": "awa",
+          "export": {
+            "screen": "conges:tableau-absences"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "conges",
+      "feature": "conges:tableau-de-bord"
     }
   ]
 }

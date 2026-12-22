@@ -121,4 +121,16 @@ public final class SchemaSql {
     public static String litteral(String texte) {
         return "'" + texte.replace("'", "''") + "'";
     }
+
+    /** Expression qui rend le nouveau code d'une valeur : en une fois, pour que deux renommages ne s'enchaînent pas. */
+    public static String codesRenommes(String valeur, java.util.Map<String, String> codes) {
+        StringBuilder cas = new StringBuilder("CASE ").append(valeur);
+        codes.forEach((ancien, nouveau) -> cas.append(" WHEN ").append(litteral(ancien)).append(" THEN ").append(litteral(nouveau)));
+        return cas.append(" ELSE ").append(valeur).append(" END").toString();
+    }
+
+    /** Liste de littéraux, pour un {@code IN (…)}. */
+    public static String litteraux(java.util.Collection<String> valeurs) {
+        return String.join(", ", valeurs.stream().map(SchemaSql::litteral).toList());
+    }
 }

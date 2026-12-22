@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { chaineDeRequete, ClientHttp, ErreurApi, estErreurApi } from './client';
+import { chaineDeRequete, ClientHttp, ErreurApi, estErreurApi, nomDuFichier } from './client';
 
 function reponse(status: number, corps?: unknown, entetes: Record<string, string> = { 'content-type': 'application/json' }): Response {
   return new Response(corps === undefined ? null : typeof corps === 'string' ? corps : JSON.stringify(corps), { status, headers: entetes });
@@ -21,6 +21,16 @@ function clientSimule(repondre: (adresse: string, init: RequestInit) => Response
 }
 
 const entetes = (init: RequestInit) => init.headers as Record<string, string>;
+
+describe('fichier nommé par le serveur', () => {
+  it('lit la forme encodée, sinon la forme simple', () => {
+    expect(nomDuFichier("inline; filename*=UTF-8''Demandes%20d%27achat.xlsx")).toBe("Demandes d'achat.xlsx");
+    expect(nomDuFichier('attachment; filename="liste.csv"')).toBe('liste.csv');
+    expect(nomDuFichier("attachment; filename=\"x.csv\"; filename*=UTF-8''%C3%A9t%C3%A9.csv")).toBe('été.csv');
+    expect(nomDuFichier("inline; filename*=UTF-8''%E0%A4%A")).toBeNull();
+    expect(nomDuFichier(null)).toBeNull();
+  });
+});
 
 describe('chaîne de requête', () => {
   it("n'envoie ni les valeurs absentes ni les valeurs vides", () => {

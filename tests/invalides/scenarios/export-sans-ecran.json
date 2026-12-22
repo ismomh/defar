@@ -1,0 +1,19 @@
+{
+  "scenarios": [
+    {
+      "id": "e",
+      "label": "Export sans écran",
+      "steps": [
+        {
+          "as": "awa",
+          "export": {
+            "table": "par-salle"
+          },
+          "expect": {
+            "count": 1
+          }
+        }
+      ]
+    }
+  ]
+}

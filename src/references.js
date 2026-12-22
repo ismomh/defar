@@ -208,6 +208,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/filter', 'regle'),
     ref('/scenarios/*/steps/*/aggregate/entity', 'entite'),
     ref('/scenarios/*/steps/*/aggregate/filter', 'regle'),
+    ref('/scenarios/*/steps/*/export/filter', 'regle'),
     ref('/scenarios/*/steps/*/expect/errors/*/rule', 'regle'),
     ref('/scenarios/{s}/steps/{e}/aggregate/group', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/{s}/steps/{e}/aggregate/measure', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
@@ -399,6 +400,24 @@ export function nomsDesDonnees(espace) {
     for (const ligne of document.rows ?? []) if (ligne?._ref) noms.set(ligne._ref, { module, nom: document.entity });
   }
   return noms;
+}
+
+/** Entité dont parle chaque étape d'un scénario du module (null : aucune, ou non déduite), dans l'ordre des étapes. */
+export function entitesDesEtapes(espace, scenario, module) {
+  const noms = new Map(nomsDesDonnees(espace));
+  for (const jeu of scenario.given ?? []) for (const l of jeu.rows ?? []) if (l?._ref) noms.set(l._ref, resoudre(jeu.entity, module));
+  const entiteDe = (d) => (typeof d === 'string' ? noms.get(d) ?? null : d?.entity ? resoudre(d.entity, module) : null);
+  const ecran = (id) => [...espace.fichiers].find(([f, d]) => sorteDeFichier(f).sorte === 'screen' && sorteDeFichier(f).module === module && d?.id === id)?.[1];
+  return (scenario.steps ?? []).map((etape) => {
+    if (etape.setting || etape.aggregate || etape.emit !== undefined) return null;
+    if (etape.validate && etape.on === undefined) { const doc = ecran(etape.validate.screen); return doc?.entity ? resoudre(doc.entity, module) : null; }
+    if (etape.create ?? etape.list) {
+      const e = resoudre(etape.create ?? etape.list, module);
+      if (etape.create && etape.name) noms.set(etape.name, e);
+      return e;
+    }
+    return entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
+  });
 }
 
 /**

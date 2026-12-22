@@ -95,6 +95,8 @@ describe('relevé des projets de référence', () => {
       const couvertes = new Set(releve.capacites.filter((c) => c.usages.length).flatMap((c) => c.execution));
       for (const requise of capacitesRequises(modele)) {
         if (requise.startsWith('element:')) continue; // type sans traducteur, de n'importe quel module
+        // L'export est au cœur de la plateforme, sans capacité à activer (docs/conception-rapports.md, section 5.1).
+        if (requise === 'exports/1') continue;
         assert.ok(couvertes.has(requise), `${projet} : ${requise} requise, mais aucune capacité utilisée ne la porte`);
       }
     });

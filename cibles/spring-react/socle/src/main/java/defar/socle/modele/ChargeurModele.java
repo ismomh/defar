@@ -119,6 +119,7 @@ public final class ChargeurModele {
         }
         verifierDocuments((Map<String, Object>) document, capacites, origine);
         verifierExclusions((Map<String, Object>) document, capacites, origine);
+        verifierExports((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
@@ -230,6 +231,25 @@ public final class ChargeurModele {
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : "
                     + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Export d'un tableau désigné (docs/conception-rapports.md, décision R1) : {@code target} d'un bouton d'export refusé
+     * sans la capacité {@code exports/1} (un socle qui l'ignorerait exporterait un autre tableau). Même message que le
+     * moteur de référence.
+     */
+    private static void verifierExports(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> usages = new ArrayList<>();
+        if (!capacites.contains("exports/1") && document.get("screens") instanceof Map<?, ?> ecrans) {
+            ecrans.forEach((ref, ecran) -> {
+                if (ecran instanceof Map<?, ?> e && Tableaux.designeUnTableauAExporter(e.get("content"))) {
+                    usages.add("écran " + ref);
+                }
+            });
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : export d'un tableau désigné (target) sans la capacité exports/1 : " + String.join(", ", usages));
         }
     }
 

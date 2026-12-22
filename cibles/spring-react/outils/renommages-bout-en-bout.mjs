@@ -8,6 +8,7 @@
 //   V1  modèle de départ
 //   V2  attribut Salle.remarque ajouté                          → ADD COLUMN "remarque"
 //   V3  remarque renommé note par une proposition acceptée      → RENAME COLUMN "remarque" TO "note", valeurs gardées
+//       et état SOUMISE renommé DEPOSEE                        → UPDATE du statut, contrainte des codes refaite
 //   V4  note retiré, nouvel attribut remarque (autre sens)      → ADD COLUMN "remarque", aucun renommage rejoué,
 //                                                                  une décision « À DÉCIDER » (note), tranchée ici
 //                                                                  comme le ferait l'analyste : colonne gardée
@@ -137,6 +138,7 @@ async function parcours() {
   verifier(v2.code === 0 && /ADD COLUMN "remarque"/.test(v2.sql), 'V2 : ADD COLUMN "remarque"', v2.sql);
   appliquer(v2);
   if (avecBase) requete("INSERT INTO reservations_salle (id, nom, remarque) VALUES (gen_random_uuid(), 'Salle témoin', 'valeur gardée')");
+  if (avecBase) requete("INSERT INTO reservations_reservation (id, objet, statut) VALUES (gen_random_uuid(), 'Réservation témoin', 'SOUMISE')");
 
   etape('V3 : remarque renommé note par une proposition acceptée (registre des propositions du projet)');
   const { ouvrirSession } = await import(join(RACINE, 'src/assistant/outils.js'));
@@ -144,26 +146,29 @@ async function parcours() {
   const proposition = await session.proposer({
     demande: 'Appeler la remarque « note »',
     perimetre: [{ module: 'reservations' }],
-    operations: [{ op: 'renommer', module: 'reservations', genre: 'membre', entite: 'Salle', ancien: 'remarque', nouveau: 'note', pourquoi: 'demande du métier' }],
+    operations: [{ op: 'renommer', module: 'reservations', genre: 'membre', entite: 'Salle', ancien: 'remarque', nouveau: 'note', pourquoi: 'demande du métier' },
+      { op: 'renommer', module: 'reservations', genre: 'code', enumeration: 'StatutReservation', ancien: 'SOUMISE', nouveau: 'DEPOSEE', pourquoi: 'demande du métier' }],
   });
   await session.accepter(proposition.id);
   verifier(JSON.parse(readFileSync(domaine, 'utf8')).entities.Salle.attributes.note !== undefined, `proposition ${proposition.id} acceptée : Salle.note dans le domaine`);
   const v3 = fabriquerVersion(3);
   verifier(v3.code === 0 && /ALTER TABLE "reservations_salle" RENAME COLUMN "remarque" TO "note";/.test(v3.sql), 'V3 : RENAME COLUMN "remarque" TO "note"', v3.sql);
   verifier(!/DROP COLUMN|À DÉCIDER :/.test(v3.sql), 'V3 : ni suppression ni décision en attente', v3.sql);
+  verifier(/UPDATE "reservations_reservation" SET "statut" = CASE "statut" WHEN 'SOUMISE' THEN 'DEPOSEE'/.test(v3.sql), 'V3 : les réservations SOUMISE passent à DEPOSEE', v3.sql);
   verifier(/renommage tracé/.test(v3.texte), 'la fabrication de V3 affiche le renommage tracé', v3.texte);
   appliquer(v3);
   if (avecBase) {
     const colonnes = colonnesSalle();
     verifier(colonnes.includes('note') && !colonnes.includes('remarque'), 'base : colonne « note », plus de « remarque »', colonnes);
     verifier(requete("SELECT note FROM reservations_salle WHERE nom = 'Salle témoin'") === 'valeur gardée', 'base : la valeur écrite sous « remarque » est gardée sous « note »');
+    verifier(requete("SELECT statut FROM reservations_reservation WHERE objet = 'Réservation témoin'") === 'DEPOSEE', 'base : la réservation soumise est à l\'état renommé');
   }
 
   etape('V4 : note retiré, nouvel attribut remarque (autre sens)');
   modifierSalle((a) => { delete a.note; a.remarque = { type: 'text', label: 'Remarque (autre sens)' }; });
   const v4 = fabriquerVersion(4);
   verifier(v4.code === 0 && /ADD COLUMN "remarque"/.test(v4.sql), 'V4 : ADD COLUMN "remarque"', v4.sql);
-  verifier(!/RENAME|renommage tracé/.test(v4.sql), 'V4 : aucun renommage rejoué (trace de V3 consommée)', v4.sql);
+  verifier(!/RENAME|renommage tracé|DEPOSEE/.test(v4.sql), 'V4 : aucun renommage rejoué (trace de V3 consommée)', v4.sql);
   const decisionsV4 = enAttente();
   verifier(decisionsV4.length === 1 && decisionsV4[0].startsWith(`${v4.nom} : `) && /« reservations_salle\.note »/.test(decisionsV4[0]),
     'V4 : exactement une décision en attente, sur la colonne « note »', decisionsV4);

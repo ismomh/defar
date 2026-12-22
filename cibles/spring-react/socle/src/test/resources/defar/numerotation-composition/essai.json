@@ -1915,6 +1915,36 @@
           "expect": {
             "count": 8
           }
+        },
+        {
+          "label": "L'export suit la même portée que la liste : le site du gestionnaire seul",
+          "as": "yann",
+          "export": {
+            "screen": "acces:equipement-list"
+          },
+          "expect": {
+            "count": 5,
+            "columns": [
+              "Libellé",
+              "Structure",
+              "Statut"
+            ],
+            "lines": [
+              {
+                "Libellé": "Défibrillateur",
+                "Statut": "En service"
+              }
+            ]
+          }
+        },
+        {
+          "as": "zoe",
+          "export": {
+            "screen": "acces:equipement-list"
+          },
+          "expect": {
+            "count": 2
+          }
         }
       ],
       "module": "acces",

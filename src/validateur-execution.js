@@ -6,6 +6,7 @@ import { NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesProjet, composantParId } from './validateur-agregats.js';
+import { tableauAExporter } from './tableaux-exportes.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
 import { parcourirEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametresDuScenario } from './validateur-parametres.js';
@@ -523,7 +524,7 @@ function verifierDonneesDEssai(v, essai) {
 
 // ---------------------------------------------------------------- scénarios
 
-const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'wait', 'emit', 'setting'];
+const ACTIONS = ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'wait', 'emit', 'setting'];
 
 /** scenarios.json de chaque fonctionnalité : personas, instances, entités, transitions, attentes. */
 export function verifierScenarios(v, m) {
@@ -644,6 +645,7 @@ export function verifierScenarios(v, m) {
 
         if (action === 'aggregate') verifierEtapeAgregat(v, m, etape.aggregate, fichier, [...cheminEtape, 'aggregate']);
         if (action === 'calendar') verifierEtapeCalendrier(v, m, etape.calendar, fichier, [...cheminEtape, 'calendar']);
+        if (action === 'export') verifierEtapeExport(v, m, etape.export, fichier, [...cheminEtape, 'export']);
         if (action === 'validate') {
           const nomEntite = verifierEtapeValidation(v, m, etape.validate, fichier, [...cheminEtape, 'validate']);
           if (etape.on !== undefined) visee = cibler(etape.on, pointeur(...cheminEtape, 'on'));
@@ -946,6 +948,25 @@ function verifierEtapeCalendrier(v, m, cal, fichier, base) {
   else if (trouve.nom.replace(/^wf-/, '') !== 'calendar') v.erreur('composant-introuvable', fichier, pointeur(...base, 'component'), `le composant « ${cal.component} » de l'écran « ${cal.screen} » n'est pas un calendrier (calendar)`);
   const [debut, fin] = cal.period.split('/');
   if (fin < debut) v.erreur('etape-inconnue', fichier, pointeur(...base, 'period'), `période « ${cal.period} » : le dernier jour précède le premier`);
+}
+
+/** Étape export d'un scénario : l'écran existe et a le tableau exporté (composant-introuvable), la règle filtre son entité. */
+function verifierEtapeExport(v, m, exporte, fichier, base) {
+  const ecrans = v.ecrans(m);
+  if (!ecrans) return;
+  const ecran = ecrans.get(exporte.screen);
+  if (!ecran) {
+    v.erreur('composant-introuvable', fichier, pointeur(...base, 'screen'), `l'écran « ${exporte.screen} » n'existe dans aucune fonctionnalité du module`);
+    return;
+  }
+  if (!ecran.document) return;
+  const tableau = tableauAExporter(ecran.document.content, exporte.table);
+  if (!tableau) {
+    v.erreur('composant-introuvable', fichier, pointeur(...base, ...(exporte.table === undefined ? ['screen'] : ['table'])),
+      exporte.table === undefined ? `l'écran « ${exporte.screen} » n'a pas de tableau à exporter` : `l'écran « ${exporte.screen} » n'a pas de tableau à exporter d'id « ${exporte.table} »`);
+    return;
+  }
+  if (exporte.filter !== undefined) v.verifierAppelRegle(m, exporte.filter, fichier, pointeur(...base, 'filter'), { usages: new Set(['filter']), entite: tableau.entity ?? ecran.document.entity ?? null });
 }
 
 /**

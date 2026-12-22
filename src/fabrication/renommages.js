@@ -8,8 +8,9 @@
 // OutilMigrations --renommages). Le modèle résolu (defar-modele/1) n'en dit rien : il décrit un état, pas un historique.
 //
 // Retenu : les genres entite, membre, parametre (la valeur en service d'un paramètre applicatif,
-// docs/conception-parametres.md, section 12) et document (la marque des documents déjà figés,
-// docs/conception-documents.md, décision 20) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
+// docs/conception-parametres.md, section 12), document (la marque des documents déjà figés,
+// docs/conception-documents.md, décision 20), reprise (les lots déjà appliqués) et code (les valeurs d'une liste,
+// états compris), transition, circuit et etape (les circuits enregistrés et l'historique) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
 // au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
 //
 // Avant renames.json, la trace n'était que dans les propositions acceptées (<projet>/.defar/propositions/, que Git
@@ -19,8 +20,9 @@ import { join } from 'node:path';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre', 'parametre', 'document']);
-const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document' };
+const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'reprise', 'code', 'transition', 'circuit', 'etape']);
+const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', import: 'reprise', code: 'code', transition: 'transition', circuit: 'circuit', step: 'etape' };
+const AVEC_ENTITE = new Set(['membre', 'transition', 'circuit', 'etape']);
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
@@ -32,7 +34,7 @@ export function renommagesDuProjet(dossierProjet) {
   const fichier = join(dossierProjet, 'renames.json');
   const consignes = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).renames ?? [] : [];
   return { format: FORMAT_RENOMMAGES, renommages: [...renommagesDesPropositions(dossierProjet), ...consignes.map((r, i) => ({
-    genre: GENRE_DE[r.kind], module: r.module, ...(r.kind === 'member' ? { entite: r.entity } : {}), ancien: r.from, nouveau: r.to,
+    genre: GENRE_DE[r.kind], module: r.module, ...(r.entity ? { entite: r.entity } : {}), ...(r.enum ? { enumeration: r.enum } : {}), ...(r.circuit ? { circuit: r.circuit } : {}), ancien: r.from, nouveau: r.to,
     source: `renames.json, ligne ${i + 1}`,
   }))] };
 }
@@ -66,8 +68,8 @@ export function lireRenommages(fichier) {
   }
   for (const r of trace.renommages) {
     if (!GENRES.has(r?.genre) && !['role', 'regle'].includes(r?.genre)) throw new Error(`${fichier} : genre de renommage inconnu : ${JSON.stringify(r)}`);
-    if (!r.module || !r.ancien || !r.nouveau || (r.genre === 'membre' && !r.entite)) {
-      throw new Error(`${fichier} : renommage incomplet (module, ancien, nouveau, et entite pour un membre) : ${JSON.stringify(r)}`);
+    if (!r.module || !r.ancien || !r.nouveau || (AVEC_ENTITE.has(r.genre) && !r.entite) || (r.genre === 'code' && !r.enumeration) || (r.genre === 'etape' && !r.circuit)) {
+      throw new Error(`${fichier} : renommage incomplet (module, ancien, nouveau ; entite pour un membre, une transition, un circuit ou une étape, enumeration pour un code, circuit pour une étape) : ${JSON.stringify(r)}`);
     }
   }
   return trace;

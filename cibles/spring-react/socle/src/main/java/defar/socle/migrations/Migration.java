@@ -82,6 +82,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         remarques.addAll(cloisonnements(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
         remarques.addAll(periodesDeNumerotation(ancien, nouveau, correspondance));
+        remarques.addAll(codesEnAttente(systemeAncien, correspondance));
         ParametresEnMigration parametres = ParametresEnMigration.de(ancien, nouveau, correspondance);
         parametres.remarques().forEach(r -> remarques.add(new Remarque(r.texte(), r.sql())));
         List<String> reconstitution = List.of();
@@ -96,12 +97,12 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         List<String> marques = new ArrayList<>(documentsRenommes(systemeAncien, correspondance));
         marques.addAll(compteursRenommes(ancien, systemeAncien, correspondance));
         marques.addAll(reprisesRenommees(systemeAncien, correspondance));
-        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), correspondance, remarques, valeurs, instructionsDesParametres,
-                marques, reconstitution, entete);
+        return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), CodesEnMigration.de(ancien, systemeAncien, nouveau, correspondance),
+                correspondance, remarques, valeurs, instructionsDesParametres, marques, reconstitution, entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
-        return suivante(ancien, nouveau, correspondance, remarques, List.of(), 0, List.of(), List.of(), entete);
+        return suivante(ancien, nouveau, CodesEnMigration.AUCUN, correspondance, remarques, List.of(), 0, List.of(), List.of(), entete);
     }
 
     /**
@@ -111,9 +112,9 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
      * séquentielles et lots de reprise suivis par un renommage ;
      * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
      */
-    private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, List<String> valeurs,
-            int parametres, List<String> documents, List<String> reconstitution, String entete) {
-        Renommage renommage = new Renommage(ancien, correspondance);
+    private static Migration suivante(Schema ancien, Schema nouveau, CodesEnMigration codes, Correspondance correspondance, List<Remarque> remarques,
+            List<String> valeurs, int parametres, List<String> documents, List<String> reconstitution, String entete) {
+        Renommage renommage = new Renommage(ancien, correspondance, codes);
         Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
         comparaison.comparer();
         List<Remarque> toutes = new ArrayList<>(comparaison.remarques);
@@ -136,7 +137,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     .append("-- Tant qu'une marque reste, l'application refuse d'appliquer cette migration et de démarrer.\n");
         }
         if (!renommage.instructions.isEmpty()) {
-            sql.append("--\n-- Renommages tracés par l'outillage : les tables et colonnes sont renommées, leurs données restent.\n");
+            sql.append("--\n-- Renommages tracés par l'outillage : les tables, colonnes, codes et noms des cycles de vie sont renommés, leurs données restent.\n");
             correspondance.appliques().forEach(r -> sql.append("--   ").append(r).append('\n'));
             sql.append('\n').append(SchemaSql.script(renommage.instructions));
         }
@@ -185,6 +186,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
                 renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty()
+                        && correspondance.codes().isEmpty() && correspondance.cycles().isEmpty()
                         && correspondance.reprises().isEmpty() ? List.of()
                         : correspondance.appliques(), aSavoir);
     }
@@ -486,6 +488,22 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
     }
 
     /**
+     * Événements et appels déjà en attente au moment de la mise à jour : leur charge est figée à l'émission et garde
+     * les codes d'alors, qu'une condition ou un tiers comparerait aux nouveaux. La migration ne les réécrit pas.
+     */
+    private static List<Remarque> codesEnAttente(int systemeAncien, Correspondance c) {
+        if (c.codes().isEmpty()) {
+            return List.of();
+        }
+        List<String> comptes = new ArrayList<>(List.of("SELECT count(*) FROM " + citer(Nommage.TABLE_EVENEMENTS) + " WHERE NOT \"livre\""));
+        if (systemeAncien >= 4) {
+            comptes.add("SELECT \"etat\", count(*) FROM " + citer(Nommage.TABLE_APPELS) + " WHERE \"termine_le\" IS NULL GROUP BY \"etat\"");
+        }
+        return List.of(new Remarque("des codes sont renommés ; un événement ou un appel sortant encore en attente au moment de la mise à jour garde les anciens"
+                + " dans son contenu : laisser les files se vider avant d'arrêter la version précédente", comptes));
+    }
+
+    /**
      * Données de référence ({@code seed}) : le socle les installe une fois, au démarrage, ligne par ligne
      * ({@code defar_donnee_initiale}) ; une ligne ajoutée l'est au démarrage suivant, une ligne modifiée ou
      * retirée du modèle ne change pas dans une base en service (elle a pu être modifiée depuis).
@@ -535,7 +553,10 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             Map<String, Map<String, Object>> parIdentite = lignes.computeIfAbsent(c.entites().getOrDefault(e.ref(), e.ref()), r -> new LinkedHashMap<>());
             for (Map<String, Object> ligne : jeu.lignes()) {
                 Map<String, Object> renommee = new LinkedHashMap<>();
-                ligne.forEach((membre, valeur) -> renommee.put(c.membre(e.ref(), membre), valeur));
+                ligne.forEach((membre, valeur) -> {
+                    Membre m = e.membre(membre);
+                    renommee.put(c.membre(e.ref(), membre), valeur instanceof String code && m != null ? c.codesDe(m.enumeration()).getOrDefault(code, code) : valeur);
+                });
                 String identite = e.cle() != null && ligne.get(e.cle()) != null ? String.valueOf(ligne.get(e.cle()))
                         : ligne.get("_ref") instanceof String nom ? "{ref: " + nom + "}" : "#" + (parIdentite.size() + 1);
                 parIdentite.put(identite, renommee);
@@ -569,7 +590,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         private final List<String> instructions = new ArrayList<>();
         private final Schema schema;
 
-        Renommage(Schema ancien, Correspondance c) {
+        Renommage(Schema ancien, Correspondance c, CodesEnMigration codes) {
             if (c.vide()) {
                 schema = ancien;
                 return;
@@ -593,9 +614,19 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     if (!nom.equals(colonne.nom())) {
                         instructions.add("ALTER TABLE " + t + " RENAME COLUMN " + citer(colonne.nom()) + " TO " + citer(nom));
                     }
-                    Schema.Colonne renommee = new Schema.Colonne(nom, colonne.type(), colonne.nonNul(), colonne.defaut(), colonne.codes());
+                    Map<String, String> renommes = codes.colonnes().getOrDefault(avant, Map.of()).getOrDefault(colonne.nom(), Map.of());
+                    Schema.Colonne renommee = new Schema.Colonne(nom, colonne.type(), colonne.nonNul(), colonne.defaut(), colonne.codes() == null ? null
+                            : colonne.codes().stream().map(code -> renommes.getOrDefault(code, code)).toList());
                     if (colonne.codes() != null) {
                         contrainte(t, colonne.contrainteDesCodes(avant), renommee.contrainteDesCodes(apres));
+                    }
+                    if (!renommes.isEmpty()) {
+                        // La contrainte des codes est levée le temps de reprendre les valeurs, puis refaite avec les nouveaux codes.
+                        String contrainte = citer(renommee.contrainteDesCodes(apres));
+                        instructions.add("ALTER TABLE " + t + " DROP CONSTRAINT " + contrainte);
+                        instructions.add("UPDATE " + t + " SET " + citer(nom) + " = " + SchemaSql.codesRenommes(citer(nom), renommes) + " WHERE " + citer(nom)
+                                + " IN (" + SchemaSql.litteraux(renommes.keySet()) + ")");
+                        instructions.add("ALTER TABLE " + t + " ADD CONSTRAINT " + contrainte + " " + SchemaSql.verification(renommee));
                     }
                     nouvellesColonnes.add(renommee);
                 }
@@ -640,6 +671,9 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     }
                 });
             }
+            instructions.addAll(codes.historique());
+            c.cycles().forEach((ref, cycle) -> instructions.addAll(
+                    cycle.instructions(c.entites().getOrDefault(ref, ref), ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE))));
             schema = new Schema(ancien.langueDuTri(), java.util.Collections.unmodifiableMap(tables));
         }
 

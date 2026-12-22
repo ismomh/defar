@@ -1,5 +1,6 @@
 // Outils des parcours de bout en bout : données remises à zéro avant chaque parcours, console du
 // navigateur surveillée (aucune erreur ni avertissement n'est toléré), gestes courants.
+import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
@@ -76,6 +77,16 @@ export async function filtrer(page: Page, attribut: string, valeur: string, rech
   if (recherche) await saisie.fill(recherche);
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: valeur }).click();
   await page.getByRole('dialog', { name: `Filtre ${attribut}` }).getByRole('button', { name: 'Fermer' }).click();
+}
+
+/** Exporte par le menu du bouton, et rend le fichier téléchargé avec son nom. */
+export async function exporter(page: Page, bouton: string, format: 'Excel (.xlsx)' | 'CSV (.csv)'): Promise<{ nom: string; octets: Buffer; requete: URLSearchParams }> {
+  await page.getByRole('button', { name: bouton }).click();
+  const demande = page.waitForRequest((r) => /\/api\/screens\/[^/]+\/[^/]+\/export\?/.test(r.url()));
+  const telechargement = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: format }).click();
+  const fichier = await telechargement;
+  return { nom: fichier.suggestedFilename(), octets: await readFile(await fichier.path()), requete: new URL((await demande).url()).searchParams };
 }
 
 /** Aucune violation WCAG 2.1 A ou AA relevée par axe sur la page. */
