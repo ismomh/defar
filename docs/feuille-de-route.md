@@ -19,7 +19,7 @@
 | **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
 | **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel | retenus : délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
-| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
+| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), **étapes 1 et 2 faites** : connexion et comptes du studio, plusieurs projets, droits de conception, versions Git, export et import, écrans de la maquette UX-E, installation par Docker éprouvée en CI ([`studio-web.md`](studio-web.md)) | la mise en ligne, qui attend le serveur ; la connexion par Keycloak n'est éprouvée que contre un fournisseur simulé ; étapes 3 et 4 après le pilote |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
 | **L8 à L12** | Après le produit | portail des applications (L10) compris |
 
@@ -36,7 +36,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
-| **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, maquette validée | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
+| **I. Studio Web (L7)** | **faite** (22 décembre 2026) ; reste la mise en ligne, dès que le serveur existe | `src/studio-web/`, `deploiement/studio-web/` |
 | **H. Conceptions, sans code** | délégation et intérim (20, conçu, DA-32), courriels (17, **conçu et codé**, DA-30), briefs de maquettes | `docs/` |
 
 **Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export est passé) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
@@ -157,7 +157,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Objectif :** un analyste travaille depuis un navigateur seul, sur plusieurs projets, avec d'autres, sans installer Node.js ni Git (UX-04 à UX-09).
 - **Approche :** faire évoluer le serveur du studio actuel (DA-06) : authentification OIDC, espaces de travail par projet côté serveur, fichiers canoniques sous Git géré par le serveur, droits de conception distincts des droits des applications, isolation des aperçus et de l'assistant par projet ; mode local conservé.
 - **Étapes :** (1) un projet à distance, SSO, export ; (2) plusieurs projets, droits de conception, brouillons persistants, révisions Git guidées ; (3) collaboration asynchrone et revue, création assistée, demande de fabrication ; (4) qualification multi-utilisateurs.
-- **Dépendances :** aucune pour commencer (DA-24, qui avance le calendrier de DA-06 ; conception DA-25). Réalisation des étapes 1 et 2 avant le pilote, sur décision d'Ismaël ; elle avance à côté de la ligne D, sauf le passage du client sous une adresse par projet, qui attend que D ne touche plus au serveur du studio. Étapes 3 et 4 après le pilote.
+- **Dépendances :** aucune pour commencer (DA-24, qui avance le calendrier de DA-06 ; conception DA-25). Réalisation des étapes 1 et 2 avant le pilote, sur décision d'Ismaël : faite le 22 décembre 2026, mise en ligne exceptée. Étapes 3 et 4 après le pilote.
 - **Sortie :** critères d'UX-04, UX-05 et UX-08 de la revue.
 - **Arbitrages :** stockage des brouillons, forge Git, hébergement ; maquettes (briefs UX-E et UX-F).
 
