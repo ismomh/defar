@@ -53,6 +53,17 @@ test('une réserve inconnue garde son texte, dans le groupe « autres »', () =>
   assert.equal(reservesParGroupe(['phrase que personne ne connaît'], contexte).length, 1);
 });
 
+test('les réserves des courriels se disent en mots du métier', () => {
+  const dites = [
+    'Courriels : le manifeste ne dit pas où lire l\'adresse des personnes (auth.user.email) ; aucun courriel ne partira, les notifications restent dans l\'application.',
+    'Courriels : l\'adresse « Courriel » (`rh-socle:Agent.email`) est facultative ; une personne sans adresse valable n\'est prévenue que dans l\'application.',
+    'Courriels : message(s) dont aucun scénario ne constate l\'envoi (emailed) : « Réservation validée », « Rappel ».',
+  ].map((t) => decrireReserve(t));
+  assert.deepEqual(dites.map((r) => r.groupe), ['production', 'production', 'scenarios']);
+  assert.match(dites[1].explication, /« Courriel »/);
+  assert.equal(dites[2].explication, 'Messages concernés : « Réservation validée », « Rappel »');
+});
+
 test('fabriquer, lire, marquer, signer, périmer, archiver', async () => {
   const dossier = copie('epreuve-cloisonnement');
   await avecStudio(dossier, async (appeler, studio) => {
@@ -162,7 +173,7 @@ test('navigateur : de la vue d\'ensemble à la signature ; 1 440 et 390 px', { s
     // La fin de la fabrication arrive par le flux, sans recharger la page.
     await page.locator('[data-reserve]').first().waitFor({ timeout: 60000 });
     assert.equal(await page.locator('.studio-bon-verdict').innerText(), 'Conforme avec réserves');
-    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /Bon de livraison@#\/bon\{5\}/);
+    assert.match(await page.locator('wf-sidebar').getAttribute('items'), /Bon de livraison@#\/bon\{7\}/);
     assert.equal(await page.locator('wf-button[data-role="analyste"] button').isDisabled(), true);
 
     for (const id of await page.locator('[data-reserve]').evaluateAll((l) => l.map((e) => e.dataset.reserve))) {

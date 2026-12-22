@@ -83,7 +83,7 @@ function FilDAriane() {
 
   const elements: { title: ReactNode; key: string }[] = [];
   if (pathname === adresses.taches) elements.push({ key: 'taches', title: 'Mes tâches' });
-  else if (pathname === adresses.notifications) elements.push({ key: 'notifications', title: 'Notifications' });
+  else if (pathname === adresses.notifications || pathname.startsWith(`${adresses.notifications}/`)) elements.push({ key: 'notifications', title: 'Notifications' });
   else if (pathname === adresses.parametres) elements.push({ key: 'parametres', title: 'Paramètres' });
   else if (pathname === adresses.reprises) elements.push({ key: 'reprise', title: 'Reprise de données' });
   else if (pathname.startsWith(`${adresses.reprises}/`)) {

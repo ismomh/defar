@@ -52,8 +52,11 @@ final class Notifications {
     private final JdbcTemplate jdbc;
     private final MiseEnForme miseEnForme;
 
-    Notifications(Moteur moteur) {
+    private final Courriels courriels;
+
+    Notifications(Moteur moteur, Courriels courriels) {
         this.moteur = moteur;
+        this.courriels = courriels;
         this.jdbc = moteur.magasin().jdbc();
         this.miseEnForme = new MiseEnForme(moteur.modele());
     }
@@ -108,10 +111,12 @@ final class Notifications {
         }
         String refEntite = donnees instanceof Vue vue ? vue.entite() : null;
         List<?> canaux = modele.get("channels") instanceof List<?> declares ? declares : List.of(CANAL_APPLICATION);
+        java.util.UUID id = Identifiants.uuid(Identifiants.nouveau());
         jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, false)",
-                Identifiants.uuid(Identifiants.nouveau()), to, refModele, modele.get("label"), Json.ecrire(canaux),
+                id, to, refModele, modele.get("label"), Json.ecrire(canaux),
                 rendre((String) modele.get("subject"), donnees, refEntite, extra), rendre((String) modele.get("body"), donnees, refEntite, extra),
                 entite, enregistrement, modele.get("screen"), moteur.maintenant().atOffset(ZoneOffset.UTC));
+        courriels.mettreEnFile(id, canaux);
     }
 
     private String rendre(String texte, Object donnees, String refEntite, Map<String, Object> extra) {
@@ -181,6 +186,15 @@ final class Notifications {
         Integer nombre = session.login() == null ? null
                 : jdbc.queryForObject("SELECT count(*)" + boite(nonLues), Integer.class, session.login(), Json.ecrire(List.of(CANAL_APPLICATION)));
         return nombre == null ? 0 : nombre;
+    }
+
+    /** Une notification de l'utilisateur, quel que soit son canal ; celle d'autrui n'existe pas pour lui ({@code 404}). */
+    Map<String, Object> lire(Session session, String id) {
+        if (Identifiants.uuid(id) == null || session.login() == null) {
+            throw Probleme.introuvable("notification inconnue");
+        }
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? AND \"destinataire\" = ?", (ligne, n) -> notification(ligne, false, true),
+                Identifiants.uuid(id), session.login()).stream().findFirst().orElseThrow(() -> Probleme.introuvable("notification inconnue"));
     }
 
     void marquerLue(Session session, String id) {

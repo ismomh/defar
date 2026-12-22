@@ -64,6 +64,11 @@
       <artifactId>commons-csv</artifactId>
       <version>1.14.1</version>
     </dependency>
+    <!-- Envoi des courriels (docs/conception-courriels.md, C7) : Jakarta Mail seul, réglé par le socle ; version de Spring Boot. -->
+    <dependency>
+      <groupId>org.eclipse.angus</groupId>
+      <artifactId>angus-mail</artifactId>
+    </dependency>
     <!-- Le socle parle le SQL de PostgreSQL : le pilote vient avec lui. -->
     <dependency>
       <groupId>org.postgresql</groupId>

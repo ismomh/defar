@@ -195,6 +195,16 @@ describe('notifications, menus, authentification', () => {
     refus({ op: 'ajouterGroupeMenu', groupe: 'Vide' }, /soit un module entier/);
     refus({ op: 'definirAuthentification', fournisseur: 'saml' }, /keycloak, oidc, ldap ou database/);
   });
+
+  test('reglerCourriels : notice s\'écrit, full, le défaut, se retire ; la comparaison dit ce qui sort de l\'application', async () => {
+    const { espace, resumes } = await proposerValide([{ op: 'reglerCourriels', contenu: 'notice' }]);
+    assert.deepEqual(doc(espace, 'app.json').email, { content: 'notice' });
+    assert.match(resumes.join('\n'), /les courriels ne citent plus aucune donnée de la demande/);
+    const retour = await proposer(espace, [{ op: 'reglerCourriels', contenu: 'full' }]);
+    assert.equal(doc(retour.espace, 'app.json').email, undefined);
+    assert.match(retour.changements.map((c) => c.resume).join('\n'), /les courriels reprennent le texte des notifications/);
+    refus({ op: 'reglerCourriels', contenu: 'rien' }, /full .* ou notice/);
+  });
 });
 
 describe('renommage et données propres du jeu d\'essai', () => {

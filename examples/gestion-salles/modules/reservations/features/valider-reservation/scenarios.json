@@ -12,7 +12,7 @@
         {
           "label": "Moussa dirige son service : son chef est le directeur",
           "as": "moussa", "transition": "soumettre", "on": "assemblee",
-          "expect": { "awaiting": ["ibrahima"], "notified": [{ "to": "ibrahima", "template": "approval-requested" }] }
+          "expect": { "awaiting": ["ibrahima"], "notified": [{ "to": "ibrahima", "template": "approval-requested" }], "emailed": [{ "to": "ibrahima", "template": "approval-requested" }] }
         },
         { "as": "ibrahima", "transition": "valider", "on": "assemblee", "expect": { "values": { "statut": "SOUMISE" }, "awaiting": ["fatou"] } },
         {
@@ -27,6 +27,7 @@
             "values": { "statut": "VALIDEE" },
             "awaiting": [],
             "notified": [{ "to": "moussa", "template": "reservation-validee" }, { "to": "fatou", "template": "preparer-salle" }],
+            "emailed": [{ "to": "moussa", "template": "reservation-validee" }],
             "emitted": ["ReservationValidee"]
           }
         }

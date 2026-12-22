@@ -43,3 +43,14 @@ test('les phrases disent les libellés, qui agit et ce qu\'on attend, ensemble e
   assert.ok(phrases.includes('décision attendue de : Moussa Fall, et personne d\'autre'));
   assert.ok(valider.attentes.some((a) => a.phrase === 'décision attendue de : personne'));
 });
+
+test('un courriel attendu se lit comme un avis, avec son destinataire', () => {
+  const espace = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue: CATALOGUE });
+  const { scenario } = lire(espace).find((e) => e.scenario.steps.some((x) => x.expect?.notified?.length));
+  const etape = scenario.steps.find((x) => x.expect?.notified?.length);
+  const attentes = (expect) => phrasesDuScenario(espace, 'reservations', { ...scenario, steps: scenario.steps.map((x) => (x === etape ? { ...x, expect } : x)) }).etapes[scenario.steps.indexOf(etape)].attentes;
+  const [avis] = attentes({ notified: etape.expect.notified });
+  const [courriel] = attentes({ emailed: etape.expect.notified });
+  assert.equal(courriel.phrase, avis.phrase.replace('avis envoyé', 'courriel envoyé'));
+  assert.equal(courriel.lecture, true, 'le studio le lit et le garde, sans le modifier');
+});
