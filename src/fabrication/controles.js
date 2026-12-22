@@ -30,6 +30,7 @@ import { controlerExclusions } from './controles/exclusions.js';
 import { controlerHistorique } from './controles/historique.js';
 import { controlerDocuments } from './controles/documents.js';
 import { controlerNumerotation } from './controles/numerotation.js';
+import { controlerCourriels } from './controles/courriels.js';
 import { controlerReprise } from './controles/reprise.js';
 import { controlerValidation } from './controles/validation.js';
 import { controlerAgregats } from './controles/agregats.js';
@@ -57,6 +58,7 @@ const FAMILLES_JOUEES = [
   { nom: 'historique', titre: 'Historique des actes : une entrée au nom de qui agit, nom figé à l\'acte, motif copié, servi comme la fiche (refus et portée compris), valeurs filtrées et liens, lu par l\'ancien approbateur', jouer: controlerHistorique },
   { nom: 'documents', titre: 'Documents d\'un enregistrement : rendu à la demande selon la rubrique documents, la lecture et la portée du rôle qui le cite (403, 404), mention « non définitif », valeurs canoniques égales à celles de la référence (à la demande et figées, PDF compris), document figé attaché et son code de vérification résolu, spécimens jamais servis', jouer: controlerDocuments },
   { nom: 'numerotation', titre: 'Références séquentielles : une ligne chargée numérotée avance le compteur, deux attributions donnent n et n + 1, une validation à blanc ne consomme rien, un numéro attribué par une transition est gardé à la nouvelle soumission, le compteur repart à chaque période', jouer: controlerNumerotation },
+  { nom: 'courriels', titre: 'Courriels : un par notification au canal email, à l\'adresse de la fiche, avec le seul texte que le modèle admet (rien de la demande en « notice »), lien servi au seul destinataire', jouer: controlerCourriels },
   { nom: 'reprise', titre: 'Reprise de données : lancée selon la rubrique imports (403, liste, OpenAPI), fenêtre fermée (409), contrôle à blanc sans écriture, compte rendu égal à celui de la référence, application refusée sur un autre fichier, un autre plan, un autre opérateur ou un lot qui a des refus, application sans événement ni notification ni appel, marque et historique, valeurs égales à celles de la référence, second passage inchangé', jouer: controlerReprise },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },

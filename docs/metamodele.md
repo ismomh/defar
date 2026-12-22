@@ -820,6 +820,8 @@ Contenu :
 
 ### Système de design
 
+`email` (facultatif) règle ce que disent les **courriels**, copies des notifications qui portent le canal `email` ([`conception-courriels.md`](conception-courriels.md)) : `{ "content": "full" }`, par défaut, reprend l'objet et le texte de la notification ; `{ "content": "notice" }` dit seulement qu'une notification attend, avec le lien, pour une application dont les demandes sont sensibles.
+
 `designSystem` porte les **jetons minimaux du thème** ([`conception-documents.md`](conception-documents.md), décision 10 et section 7) : deux couleurs, un logo et une police, tous facultatifs.
 
 ```json

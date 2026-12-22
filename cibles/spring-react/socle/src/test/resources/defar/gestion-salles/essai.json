@@ -1016,6 +1016,12 @@
                 "to": "ibrahima",
                 "template": "approval-requested"
               }
+            ],
+            "emailed": [
+              {
+                "to": "ibrahima",
+                "template": "approval-requested"
+              }
             ]
           }
         },
@@ -1070,6 +1076,12 @@
               {
                 "to": "fatou",
                 "template": "reservations:preparer-salle"
+              }
+            ],
+            "emailed": [
+              {
+                "to": "moussa",
+                "template": "reservations:reservation-validee"
               }
             ],
             "emitted": [
