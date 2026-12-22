@@ -177,6 +177,17 @@ class ChargeurModeleTest {
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"organization/1\"]}")).getMessage());
     }
 
+    /** Journal des modifications (docs/conception-journal-probant.md, J2) : une trace promise n'est jamais perdue en silence. */
+    @Test
+    void entiteSuivieSansLaCapacite() {
+        String app = "\"app\":{\"name\":\"x\",\"locale\":{\"language\":\"fr\",\"timezone\":\"UTC\"}},";
+        String entite = "\"entities\":{\"m:Demande\":{\"module\":\"m\",\"name\":\"Demande\",\"behaviors\":{\"history\":true}}}";
+        for (String format : List.of("\"format\":\"defar-modele/1\",", "\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/1\"],")) {
+            assertEquals("modèle résolu (flux) : journal des modifications (behaviors.history) sans la capacité changes/1 : entité m:Demande",
+                    assertThrows(ErreurModele.class, () -> charger("{" + format + app + entite + "}")).getMessage());
+        }
+    }
+
     /**
      * Cloisonnement des données (docs/conception-cloisonnement.md, décision 11, étape 4) : sans la capacité dataScope/1,
      * une entité cloisonnée (behaviors.dataScope) ou un rôle à portée (scope) est refusé, y compris dans un modèle /1,

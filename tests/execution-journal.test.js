@@ -182,6 +182,7 @@ describe('journal des modifications : lecture', () => {
 
   test('un attribut que le lecteur ne lit pas n\'est pas cité', () => {
     const env = demarrer('salles', suivreLesSalles((p) => {
+      reservations(p).roles.roles.demandeur.entities.Salle = { access: 'read', attributes: { capacite: 'none' } };
       reservations(p).roles.roles.directeur.entities.Salle = { access: 'read', history: true, attributes: { capacite: 'none' } };
     }));
     const x = salle(env);

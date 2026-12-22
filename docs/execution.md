@@ -54,7 +54,7 @@ Identifiants : chaînes UUID. Les enregistrements créés en cours d'exécution 
 - `optimisticLock` : `_version` vaut 1 à la création et augmente de 1 à chaque écriture de l'enregistrement (modification, transition, accord d'approbation qui apporte des valeurs, suppression logique). Un accord d'approbation sans valeurs ne change pas `_version`.
 - `audit` : `createdBy/createdAt/updatedBy/updatedAt`, mis à jour à chaque écriture, à l'instant de l'horloge de l'application.
 - `softDelete` : la suppression marque l'enregistrement supprimé ; il disparaît de toute lecture, liste, relation, contrôle d'unicité et contrôle `in-use`. Sans `softDelete`, il est retiré.
-- `history` (historisation des versions, différée) n'a aucun effet dans la référence. Ce n'est pas l'**historique des actes du cycle de vie** (« Historique », plus bas), tenu pour toute entité qui a un workflow, sans comportement à déclarer : la route `…/_history` sert des actes, jamais des versions.
+- `history` : garder la trace des modifications de l'entité (« Journal des modifications », plus bas ; capacité `changes/1`). Ce n'est pas l'**historique des actes du cycle de vie** (« Historique », plus bas), tenu pour toute entité qui a un workflow, sans comportement à déclarer : la route `…/_history` sert des actes, `…/_changes` des valeurs.
 
 ### Chargement des données
 
@@ -183,7 +183,7 @@ Contrat : [`contrat-api.md`, « Export d'un tableau »](contrat-api.md#export-du
 5. Les colonnes illisibles sont retirées comme par le client : membre à `none` qu'aucune ligne ne porte (l'approbateur désigné lit l'enregistrement entier), chemin illisible au-delà d'une relation.
 6. Les valeurs deviennent canoniques (`defar-tableau/1`, garanti par `tests/vecteurs/tableau.json`), puis un classeur ou un CSV. Dans le classeur, un entier a le format `0`, sans séparateur de milliers (une année, un matricule), un décimal et un montant le leur ; un nombre dont la colonne montre plus de quinze chiffres significatifs s'écrit en texte, parce qu'un tableur l'arrondirait.
 
-Un export ne modifie rien et n'est pas un acte : ni historique, ni événement.
+Un export ne modifie rien et n'est pas un acte : ni historique, ni événement. Il fait pourtant sortir des données : l'export d'un tableau d'une entité suivie s'inscrit au journal des modifications.
 
 ## Écriture
 
@@ -441,6 +441,33 @@ Champs communs : `at`, `by`, `source` (`engine` ; `reconstitue` pour une entrée
 L'ordre de lecture est l'ordre d'insertion (à l'essai, l'horloge est figée et tous les `at` sont égaux). Les relances et l'escalade n'y entrent pas.
 
 **Lecture** (décision 2) : permise à qui lit l'enregistrement, par la même règle que la fiche (`404` sinon, `403` sans aucun droit sur l'entité), portée et ancien approbateur compris ; il n'y a pas de droit propre à l'historique. Une entité sans cycle de vie : `404`. Les valeurs sont filtrées comme dans la fiche (membre caché ou au niveau `none` : omis ; `values` disparaît s'il ne reste rien) ; une valeur qui désigne un enregistrement lié est servie comme le lien de la fiche, `{ id, _display }`, jamais avec les membres de la cible, même si la cible a été supprimée depuis (la fiche sert aussi ce lien), et une plusieurs-plusieurs ne garde que les cibles vivantes et visibles. Réponse `{ items, page, size, total }`, le plus ancien d'abord ; `page` à partir de 1, `size` 50 par défaut, 200 au plus. `order=desc` inverse exactement l'ordre d'insertion avant la pagination ; `kind` (liste séparée par des virgules parmi `created`, `transition`, `step`, `closed`) filtre avant la pagination, et `total` compte les entrées retenues ; une valeur inconnue de l'un ou de l'autre est refusée en `400` (`bad-request`) avant le contrôle d'accès (`parametresDeLecture`, `src/execution/historique.js`). Une fois l'enregistrement supprimé, l'historique n'est plus lisible (`404`) ; l'essai l'observe encore (`POST /api/essai/observer` avec `history: true`, sans contrôle de droits ; les liens y sont `{ id, key, _display }`, comme dans `values`).
+
+### Journal des modifications — `GET /api/data/{module}/{Entité}/{id}/_changes`
+
+Conception : [`conception-journal-probant.md`](conception-journal-probant.md) (J1 à J9). Exécuté par la référence (`src/execution/journal.js`, table `_changes`) et par `spring-react` (`defar_modification`). Une entité est **suivie** si elle déclare `behaviors.history: true`, ou si elle est contenue dans une entité suivie (composition, à toute profondeur : la résolution étend le comportement). Sans entité suivie, rien n'est écrit et les routes n'existent pas (`404`).
+
+**Écriture**, en ajout seul, dans la transaction de l'écriture : une écriture refusée ou annulée n'y laisse rien.
+
+| Écriture | Entrée |
+|---|---|
+| Création | `created`, sans valeurs : la fiche les dit, et la première modification donne celles d'avant |
+| Modification | `updated`, avec les seules valeurs changées ; aucune entrée si rien ne change |
+| Transition, décision d'étape, `assign`, `produce` | `updated` avec `transition`, si elles changent autre chose que l'état ; l'état seul n'y est pas répété, l'historique le dit |
+| Suppression | `deleted` ; avec les dernières valeurs (`before` seul) si l'entité n'a pas la suppression logique |
+| Ligne d'une composition | sa propre entrée, après celle de l'enregistrement qui la contient, avec `parent` |
+| Reprise de données | une entrée par ligne écrite, `source: "import"`, avec la reprise et le lot |
+| Réaction d'un abonnement | au nom du système, `source: "reaction"`, avec l'abonnement |
+| Export d'un tableau | `exported`, sans enregistrement : écran, format, nombre de lignes, attributs filtrés sans leurs valeurs, `search: true` si une recherche était posée (jamais son texte) |
+
+Rien n'est écrit pendant un chargement (jeu d'essai, données de référence, `given`) ni par la mise à jour de la base d'une version à la suivante.
+
+**Valeurs.** Figées au moment de l'acte : un lien garde l'identifiant et le libellé d'alors, une liste de liens tous les siens, un fichier son nom et l'empreinte SHA-256 de ses octets, jamais son contenu. Un attribut `historyValues: false`, caché ou `renderOnly` n'a que `concealed: true` : on sait qu'il a changé, sans les textes. La clé et le libellé de l'enregistrement sont tus (`null`) s'ils donneraient à lire une telle valeur. Les attributs calculés et les compositions n'ont pas de valeur au journal.
+
+**Auteur et rôles.** `by` et `roles` suivent les règles de l'historique (« Rôle exercé »), `onBehalfOf` aussi.
+
+**Lecture.** Il faut lire l'enregistrement **et** avoir un rôle qui porte `history: true` sur l'entité ; sinon `404`, puis `403`. Les valeurs sont filtrées comme dans la fiche : un attribut au niveau `none` est omis, et l'entrée d'une ligne aussi quand sa composition l'est. `GET /api/data/{module}/{Entité}/_changes?kind=deleted,exported` rend les suppressions et les exports de l'entité aux seuls rôles qui ont ce droit **sans filtre et sur toutes les structures** : on ne sait plus à qui aurait été visible un enregistrement disparu.
+
+**Refus d'accès.** `spring-react` écrit une ligne au journal technique pour chaque `403` d'une personne connectée ; rien n'entre en base ([`cibles/spring-react.md`](cibles/spring-react.md), « Journal des modifications »).
 
 ## Documents
 
@@ -732,6 +759,7 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Transitions système | Workflow | `workflow.js` (`autorise`, `transitionsPermises`), `openapi.js` (`openApiPour`) |
 | Paramètres applicatifs | Paramètres applicatifs | `parametres.js` (`lister`, `modifier`, `revenirAuDefaut`, `historique`, `valeursCourantes`, `poserValeursDEssai`), `moteur.js` (`contexte`, `reinitialiser`), `meta.js`, `openapi.js` (`cheminsParametres`) |
 | Documents | Documents | `documents.js` (`aLaDemande`, `produire`, `verifier`, `valeursCanoniques`, `observer`), `src/pdf/` (`pont.js`, `pdf.js`), `moteur.js` (`lireFichier`, `presenter`) |
+| Journal des modifications | Journal des modifications | `journal.js` (`creation`, `modification`, `suppression`, `exportation`, `differer`, `lire`, `lireDeLEntite`, `observer`), appelé par `moteur.js`, `workflow.js`, `reprise.js`, `evenements.js` et `exports.js` |
 | Références séquentielles | Références séquentielles | `numerotation.js` (`attributionsALaCreation`, `prochainNumero`, `attribuer`, `porterCompteurs`), `src/numerotation.js`, `magasin.js` (`avancerCompteur`, `porterCompteur`), `moteur.js` (`creer`, `modifier`, `charger`, `controlerModele`), `workflow.js` (`franchir`) |
 | Remplacements | Remplacements | `remplacements.js` (`lister`, `candidats`, `declarer`, `arreter`, `remplacantsDe`, `annoncerLesDebuts`), `workflow.js` (`titre`, `etapesDecidees`) |
 

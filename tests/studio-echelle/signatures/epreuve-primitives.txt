@@ -1,4 +1,4 @@
-== accueil d0989f869d81d1c8 (309 éléments)
+== accueil f98eeb6370e18aef (318 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -272,6 +272,15 @@ body [class="studio-app"]
             tr
              td « Références séquentielles »
               span [class="studio-petit"] « sequences »
+             td « par défaut »
+             td « plateforme »
+             td
+              wf-badge
+               span [class="wf-badge wf-badge-success"] « activée (par défaut) »
+             td « — »
+            tr
+             td « Journal des modifications »
+              span [class="studio-petit"] « changes »
              td « par défaut »
              td « plateforme »
              td

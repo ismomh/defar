@@ -16,12 +16,14 @@ export function decrireJournal({ modele }) {
   const suivies = Object.entries(modele.entities ?? {}).filter(([, e]) => e.behaviors?.history);
   if (!suivies.length) return { section: null };
   const roles = Object.entries(modele.moduleRoles ?? {});
+  const contenant = (ref) => Object.entries(modele.entities).find(([, e]) => Object.values(e.members).some((m) => m.composition && m.target === ref));
   return {
     section: {
       objets: suivies.map(([ref, e]) => ({
         entite: ref,
         libelle: libelleDe(e, ref),
         tus: Object.values(e.members).filter((m) => !m.hidden && valeursTues(m)).map((m) => ({ membre: m.name, libelle: m.label ?? m.name })),
+        ...(contenant(ref) ? { avec: libelleDe(contenant(ref)[1], contenant(ref)[0]) } : {}),
         lecteurs: roles.filter(([, r]) => r.entities?.[ref]?.history).map(([nom, r]) => ({ role: nom, libelle: r.label ?? nom })),
       })),
       lignes: [LIGNE_CONSERVATION, LIGNE_ADMINISTRATEUR],
@@ -35,7 +37,7 @@ export function journalEnMarkdown(section) {
   const l = ['## Journal des modifications', ''];
   l.push('Chaque création, modification et suppression de ces objets laisse une entrée : la personne, le rôle exercé, l\'instant et les seules valeurs changées. Un export y est inscrit aussi. Le journal est vérifié par les constats `changes` des scénarios (rangs 1 et 3) et par la famille de contrôles « journal » (rang 4).');
   l.push('', '| Objet suivi | Lu par | Valeurs changées sans être gardées |', '|---|---|---|');
-  for (const o of section.objets) l.push(`| ${o.libelle} (\`${o.entite}\`) | ${cites(o.lecteurs, 'role') || 'aucun rôle en propre'} | ${cites(o.tus, 'membre') || 'aucune'} |`);
+  for (const o of section.objets) l.push(`| ${o.libelle} (\`${o.entite}\`) | ${[o.avec && `avec « ${o.avec} »`, cites(o.lecteurs, 'role')].filter(Boolean).join(', ') || 'personne dans l\'application'} | ${cites(o.tus, 'membre') || 'aucune'} |`);
   l.push('');
   for (const ligne of section.lignes) l.push(`- ${ligne}`);
   l.push('');
