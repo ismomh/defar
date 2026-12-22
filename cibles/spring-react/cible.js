@@ -574,7 +574,7 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages) });
+    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages, { catalogue, modele: resolu.modele }) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }

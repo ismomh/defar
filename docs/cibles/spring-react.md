@@ -928,7 +928,7 @@ Le renommage est une opération tracée de l'outillage ([`edition.md`](../editio
 du projet et versionné avec lui (`src/fabrication/renommages.js`) : les renommages d'entités, de membres, de
 paramètres, de documents, de reprises, de codes et de noms des cycles de vie (rôles et règles ne touchent pas la base), dans l'ordre où ils ont été faits. Les
 propositions acceptées avant l'existence de ce fichier (`<projet>/.defar/propositions/*.json`) sont encore lues,
-avant lui. `--renommages <fichier>` y ajoute une trace écrite à part, dans ce format :
+avant lui ; le `renames.json` de chaque module du catalogue utilisé, après lui. `--renommages <fichier>` y ajoute une trace écrite à part, dans ce format :
 
 ```json
 { "format": "defar-renommages/1", "renommages": [

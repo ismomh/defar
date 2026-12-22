@@ -23,12 +23,12 @@ function decision({ text: question, choices, decision: d }) {
 
 /**
  * Section « Mise à jour », réserves et lignes « Hors du champ » du modèle fabriqué.
- * @param {{ dossierProjet: string, modele: object, scenarios?: { resultats: object[], raison?: string } }} options
+ * @param {{ dossierProjet: string, catalogue?: string, modele: object, scenarios?: { resultats: object[], raison?: string } }} options
  *   scenarios : ce qu'en a joué la chaîne (src/mise-a-jour/scenarios.js)
  * @returns {{ section: object|null, reserves: string[], horsChamp: string[] }} section null sans version en service, ou si c'est elle qu'on fabrique
  */
-export function decrireMiseAJour({ dossierProjet, modele, scenarios = { resultats: [] } }) {
-  const { enService, aJour, plan, modeles } = miseAJourAVenir(dossierProjet, { modele });
+export function decrireMiseAJour({ dossierProjet, catalogue, modele, scenarios = { resultats: [] } }) {
+  const { enService, aJour, plan, modeles } = miseAJourAVenir(dossierProjet, { modele, catalogue });
   if (!enService) return { section: null, reserves: [], horsChamp: [SANS_VERSION] };
   if (JSON.stringify(modeles.avant) === JSON.stringify(modele)) return { section: null, reserves: [], horsChamp: [] };
 

@@ -12,6 +12,9 @@ import { comparer } from '../src/comparaison.js';
 import { appliquerOperations } from '../src/edition.js';
 import { clonerEspace, ouvrirEspace, validerEspace } from '../src/espace.js';
 import { FORMAT_RENOMMAGES, lireRenommages, renommagesDuProjet, traceDesRenommages } from '../src/fabrication/renommages.js';
+import { declarerEnService, miseAJourAVenir, preparerVersion } from '../src/mise-a-jour/versions.js';
+import { chargerProjet } from '../src/projet.js';
+import { resoudreProjet } from '../src/resolution.js';
 import { decisionsEnAttente, renommagesNonConsommes } from '../cibles/spring-react/cible.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -164,4 +167,46 @@ test('un renommage consommé par une migration n\'est plus rejoué, même quand 
   assert.deepEqual(renommagesNonConsommes(historique, { format: FORMAT_RENOMMAGES, renommages: [p1, p7] }).renommages, [p7]);
   // Sans historique, tout est à rejouer.
   assert.deepEqual(renommagesNonConsommes(join(temporaire, 'absent'), trace).renommages, trace.renommages);
+});
+
+test('un module du catalogue trace ses renommages : ils suivent ceux du projet, et une version ne rejoue que les nouveaux', async () => {
+  const dossier = copie('avec-catalogue');
+  const catalogue = join(temporaire, 'catalogue');
+  cpSync(CATALOGUE, catalogue, { recursive: true });
+  const socle = (nom) => join(catalogue, 'rh-socle', nom);
+  const tracer = (...renames) => writeFileSync(socle('renames.json'), JSON.stringify({ renames }));
+  const publier = (version, ...noms) => {
+    // L'auteur du module renomme partout, comme l'opération renommer le fait dans un projet.
+    for (const f of ['domain.json', 'roles.json', 'data/agents.json', 'features/consulter-agents/screens/agent-fiche.json', 'features/agent-carriere/screens/agent-carriere.json', 'module.json']) {
+      let texte = readFileSync(socle(f), 'utf8');
+      for (const [ancien, nouveau] of noms) texte = texte.replaceAll(ancien, nouveau);
+      writeFileSync(socle(f), f === 'module.json' ? JSON.stringify({ ...JSON.parse(texte), version }) : texte);
+    }
+  };
+  const versionDuProjet = (version) => { const f = join(dossier, 'app.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), version })); };
+  const ligne = (from, to) => ({ kind: 'member', module: 'rh-socle', entity: 'Agent', from, to });
+  const renommes = ({ plan }) => plan.lines.filter((l) => l.effect !== 'none').map((l) => [l.code, l.from, l.element]);
+
+  await preparerVersion(dossier, { catalogue });
+  declarerEnService(dossier, '0.1.0');
+  publier('1.7.0', ['datePriseService', 'entree']);
+  versionDuProjet('0.2.0');
+  assert.deepEqual(renommes(await preparerVersion(dossier, { catalogue })), [['membre-retire', undefined, 'rh-socle:Agent.datePriseService'], ['membre-ajoute', undefined, 'rh-socle:Agent.entree']], 'sans trace : une perte à décider');
+
+  tracer(ligne('datePriseService', 'entree'));
+  assert.deepEqual(renommes(await preparerVersion(dossier, { catalogue })), [['membre-renomme', 'rh-socle:Agent.datePriseService', 'rh-socle:Agent.entree']]);
+  const { modele } = resoudreProjet(await chargerProjet(dossier, { catalogue }));
+  assert.equal(miseAJourAVenir(dossier, { modele, catalogue }).aJour, true);
+  assert.equal(renommagesDuProjet(dossier, { catalogue, modele }).renommages.at(-1).source, 'catalogue, rh-socle/renames.json, ligne 1');
+
+  // La version suivante ne rejoue pas ce que celle-ci a consommé.
+  declarerEnService(dossier, '0.2.0', { sansRepetition: 'essai' });
+  publier('1.8.0', ['"entree"', '"arrivee"']);
+  tracer(ligne('datePriseService', 'entree'), ligne('entree', 'arrivee'));
+  versionDuProjet('0.3.0');
+  assert.deepEqual(renommes(await preparerVersion(dossier, { catalogue })), [['membre-renomme', 'rh-socle:Agent.entree', 'rh-socle:Agent.arrivee']]);
+
+  // Un module ne trace que ses propres renommages.
+  tracer({ ...ligne('a', 'b'), module: 'reservations' });
+  assert.deepEqual((await chargerProjet(dossier, { catalogue })).anomalies.map((a) => [a.code, a.chemin]), [['renommage-d-un-autre-module', '/renames/0/module']]);
 });

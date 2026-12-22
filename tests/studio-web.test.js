@@ -658,7 +658,7 @@ test('Studio Web dans un navigateur : créer un projet, par où commencer, y rev
     await page.getByRole('radio', { name: /Demande à valider/ }).check();
     await page.getByRole('button', { name: 'Créer le projet' }).click();
     await page.getByText('Donnez un nom au projet pour continuer.').waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'nom');
+    await page.locator('#nom:focus').waitFor(); // le navigateur donne le curseur un instant après l'affichage
     assert.equal(await page.getByRole('radio', { name: /Demande à valider/ }).isChecked(), true, 'le choix est gardé');
     await page.getByLabel('Nom du projet').fill('Demandes de matériel');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
