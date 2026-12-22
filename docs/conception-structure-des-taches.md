@@ -1,6 +1,6 @@
 # « Mes tâches » : structure du dossier et échéance
 
-> **Statut :** conçue le 22 décembre 2026, suite de la décision D-H3 ([DA-17](decisions/registre.md), validée par Ismaël). Étape 1 (serveur) **réalisée le 22 décembre 2026** dans la référence et `spring-react`. Étape 2 (écran) : maquette montrée à Ismaël, à réaliser selon son choix.
+> **Statut :** conçue le 22 décembre 2026, suite de la décision D-H3 ([DA-17](decisions/registre.md), validée par Ismaël). Étape 1 (serveur) **réalisée le 22 décembre 2026** dans la référence et `spring-react`. Étape 2 (écran) : **réalisée le même jour**, avec une colonne « Structure », présentation choisie par Ismaël sur maquette.
 > **Origine :** adaptations A1 et A2 de [`analyse-habilitations-multi-roles.md`](design/ux-rt/analyse-habilitations-multi-roles.md), section 8.
 > **Périmètre :** `GET /api/tasks`, son OpenAPI et l'écran « Mes tâches » du client. Ni le métamodèle, ni le modèle résolu, ni les droits ne changent.
 
@@ -21,7 +21,7 @@ Une personne qui décide pour plusieurs structures (le gestionnaire des moyens d
 
 ## 3. L'écran
 
-Commun aux deux présentations de la maquette :
+Ismaël a choisi la colonne « Structure ». Commun aux deux présentations de la maquette :
 
 - la colonne d'étape s'intitule « Étape qui vous attend » ;
 - la nature de la demande passe sous son titre, pour faire de la place ;
@@ -32,7 +32,7 @@ Commun aux deux présentations de la maquette :
 
 | Présentation | Gain | Limite |
 |---|---|---|
-| **Une colonne « Structure »** (recommandée) | l'ordre d'ancienneté est gardé ; juste quel que soit le nombre de tâches | les structures sont mélangées |
+| **Une colonne « Structure »** (retenue) | l'ordre d'ancienneté est gardé ; juste quel que soit le nombre de tâches | les structures sont mélangées |
 | Un tableau par structure | on traite ensemble ce qui vient d'une même structure | la liste étant paginée par ancienneté, une structure se répète d'une page à l'autre |
 
 ## 4. Preuves

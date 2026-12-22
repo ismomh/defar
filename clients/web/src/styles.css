@@ -270,14 +270,13 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 .df-vide-bloc { padding: 24px 0; }
 .df-alerte-de-tete ul { margin: 4px 0 0; padding-left: 18px; }
 .df-approbation .ant-card-body { padding-top: 8px; }
-.df-approbation-depuis { margin: 0 0 12px; }
+.df-approbation-depuis, .df-approbation-etape { margin: 0 0 12px; }
 .df-historique.ant-collapse { margin-bottom: 16px; background: var(--df-panneau); border-color: var(--df-bordure); }
 .df-historique-liste { margin: 0; padding-left: 20px; }
 .df-historique-entree { margin: 0 0 6px; }
 .df-historique-entree[data-outcome="rejected"] .df-historique-phrase { color: var(--df-erreur); }
 .df-historique-valeurs { margin: 2px 0 0; padding-left: 18px; }
 .df-erreur-de-page { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 8px; }
-.df-retard { margin-left: 8px; }
 
 /* ---------- notifications */
 .df-cloche { width: 340px; max-width: 80vw; }

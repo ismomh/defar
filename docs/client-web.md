@@ -201,7 +201,9 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   `lignes.2.quantite`), celles sans champ affiché vont dans l'alerte de tête. `409 conflict` propose de recharger.
 - Quitter une saisie en cours demande confirmation.
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
-  compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
+  compteur mènent aux décisions attendues, avec l'étape qui attend la personne, la structure de la demande et
+  l'échéance (deux colonnes qui ne paraissent que si une tâche de la page les remplit) ; une carte par tâche sur
+  téléphone ; les états sont des pastilles colorées d'après le workflow.
 - **Historique** (`src/ecrans/Historique.tsx`) : sous le panneau d'approbation, un enregistrement d'une entité
   qui a un workflow porte un panneau repliable « Historique ». Le journal (`GET …/{id}/_history`, 50 entrées
   par page) est lu **à l'ouverture du panneau**, pas avec l'enregistrement, puis relu quand `_version` change
