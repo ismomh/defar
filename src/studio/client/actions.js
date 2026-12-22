@@ -9,6 +9,7 @@ import { etat, route } from './etat.js';
 import { telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
+import { noterAction, reprendreLesClics, retenirClic } from './clics.js';
 import { saisieEnCours } from './flux.js';
 import { annulerConfirmation, apresLesSaisies, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
@@ -133,8 +134,9 @@ function messageRelecture(code, p) {
 }
 
 export async function agir(action, element) {
-  if (etat.occupe) return;
+  if (etat.occupe) { retenirClic(action, element); return; }
   etat.occupe = true;
+  noterAction(action, element);
   try {
     if (await agirSurSaisie(action, element)) return;
     const p = etat.proposition;
@@ -526,5 +528,6 @@ export async function agir(action, element) {
     else dessiner();
   } finally {
     etat.occupe = false;
+    reprendreLesClics(agir);
   }
 }

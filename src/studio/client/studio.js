@@ -110,7 +110,7 @@ document.addEventListener('keydown', (ev) => {
   const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
   if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }
   // Échap dans une confirmation : elle est annulée, rien n'est écrit ; dans un menu d'actions : il se referme.
-  if (ev.key === 'Escape' && !ev.defaultPrevented && ev.target.closest?.('[data-confirmation]')) { ev.preventDefault(); agir('confirmation-annuler', ev.target); return; }
+  if (ev.key === 'Escape' && !ev.defaultPrevented && ev.target.closest?.('[data-confirmation]')) { ev.preventDefault(); agir('confirmation-annuler', ev.target.closest('[data-confirmation]').querySelector('[data-action="confirmation-annuler"]') ?? ev.target); return; }
   const menuOuvert = ev.key === 'Escape' && !ev.defaultPrevented ? ev.target.closest?.('details[data-menu-actions][open]') : null;
   if (menuOuvert) { ev.preventDefault(); menuOuvert.removeAttribute('open'); menuOuvert.querySelector('summary')?.focus(); return; }
   const m = ev.key === 'Escape' && !ev.defaultPrevented ? menuEtroitOuvert() : null;

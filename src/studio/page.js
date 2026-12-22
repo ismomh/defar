@@ -18,6 +18,7 @@ export const MODULES_CLIENT = [
   'api',
   'avis',
   'cadre',
+  'clics',
   'commun',
   'contexte',
   'dessin',
