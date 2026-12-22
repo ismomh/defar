@@ -337,14 +337,19 @@ function useDonnees(c: Composant): Donnees {
     if (autrePage < 1 || autrePage > Math.ceil(total / taille)) return null;
     return () => { setEnPassant({ page: autrePage, bout: pas === 1 ? 'premiere' : 'derniere' }); changer({ page: autrePage }); };
   };
+  // Le focus revient sur la ligne une fois la fiche retirée de la page, quelle que soit la durée du dessin ; rien si la
+  // garde a retenu la fiche, ou si le focus est déjà ailleurs.
+  const aReprendre = useRef<string | null>(null);
   const fermer = useCallback(() => {
-    const id = derniere.current;
+    aReprendre.current = derniere.current;
     ouvrirACote(null);
-    window.setTimeout(() => {
-      // Le focus revient sur la ligne, sauf si la garde a retenu la fiche ou s'il est déjà ailleurs dans la page.
-      if (id && (document.activeElement === document.body || document.activeElement === null)) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
-    }, 50);
   }, [ouvrirACote]);
+  useEffect(() => {
+    const id = aReprendre.current;
+    aReprendre.current = null;
+    if (ouverte !== null || !id || (document.activeElement !== document.body && document.activeElement !== null)) return;
+    document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
+  }, [ouverte]);
   // Vue partagée : on traite les dossiers à la suite. Quand une action fait sortir la ligne ouverte de la liste, celle
   // qui la suivait s'ouvre ; la dernière laisse place à celle d'avant, et une liste vidée ferme la fiche.
   const partagee = useOuverture(ecran.ref) === 'partage' && large && ouverte !== null;
