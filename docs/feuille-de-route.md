@@ -9,9 +9,9 @@
 | Lot | État | Ce qui reste |
 |---|---|---|
 | **L0** Gouvernance et hygiène | **Fait** (15 décembre) | — |
-| **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | conception des rapports ; xlsx et compositions de la reprise, différés |
+| **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | rapports conçus (DA-19), à réaliser : export Excel d'abord ; xlsx et compositions de la reprise, différés |
 | **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
-| **L2** Second pilote | **Prochain lot** | avant le temps 1 : `rh-socle` 1.6.0 livré le 22 décembre 2026 (DA-20) ; avant le temps 2 : règles d'usage de l'IA (DA-10) |
+| **L2** Second pilote | **Prochain lot** | avant le temps 1 : `rh-socle` 1.6.0 livré le 22 décembre 2026 (DA-20) ; avant le temps 2 : appliquer les [règles d'usage de l'IA](usage-ia.md) (DA-10) |
 | **L3** Évolution en service | À faire | conception du chantier 8, possible pendant L2 |
 | **L4** Maturité pour la production | À faire | après L3 |
 | **L5** (reste), **L6** | Au fil du pilote | — |
@@ -19,7 +19,7 @@
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
-**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. La conception des rapports et celle du chantier 8 avancent en parallèle : le pilote n'en dépend pas.
+**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. L'export Excel et la conception du chantier 8 peuvent avancer en parallèle : le pilote n'en dépend pas.
 
 ## 1. Rapprochement : rangs validés et lots
 
@@ -57,7 +57,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
 
-**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). Reste la conception des rapports, dont le pilote ne dépend pas.
+**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel, peut se réaliser pendant le pilote ; les délais par étape et les lignes répétées attendent un cas du pilote, qui n'en dépend pas.
 
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
@@ -70,7 +70,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 **Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 peut commencer.
 
 - **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
-- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA, **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
+- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA ([`usage-ia.md`](usage-ia.md)), **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
 - **Dépendances :** L1 si le pilote doit reprendre des données.
 - **Sortie :** trois formulaires de la saisie au document signé sur `spring-react`, bon sans réserve cachée ; bilan classant les difficultés (modèle, studio, runtime, modules, documentation) ; matrice de couverture (POS-05) mise à jour.
 - **Arbitrages :** DA-04, DA-10 ; ce qu'on généralise du pilote.
@@ -147,7 +147,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 L0 ─► L1 (reprise) ─► L5-1 ─► L2 ─────────────► L4 ─► (première mise en production)
       │                       │   L3 (conception pendant L2, réalisation après) ─┘
       │                       └─ reste de L5 et L6 au fil du pilote
-      └─ conception des rapports, en parallèle
+      └─ export Excel (DA-19), en parallèle
 L4 ─► L7 (conception) ─► L7 (réalisation) ─► L8
 L4 + une seconde application en service ─► L9 ─► L10
 L11 : minimum au L2, le reste avec L7
