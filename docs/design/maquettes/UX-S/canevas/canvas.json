@@ -1,0 +1,307 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T15:10:00Z"
+ },
+ "title": "UX-S · Créer un écran et un scénario",
+ "launch": {
+  "view": "canvas",
+  "page": "proto"
+ },
+ "pages": [
+  {
+   "id": "proto",
+   "name": "Prototype"
+  },
+  {
+   "id": "deux",
+   "name": "Deux dispositions"
+  },
+  {
+   "id": "etats",
+   "name": "États"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Parcours complet : partez de la vue « Écrans »",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Creation.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "1. Créer la liste et son formulaire",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Organiser.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "2. Organiser le formulaire créé",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ScenarioEcrire.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 1440,
+   "h": 1000,
+   "title": "3a. Écrire une étape",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ScenarioRouge.dc.html": {
+   "x": 1520,
+   "y": 1300,
+   "w": 1440,
+   "h": 1000,
+   "title": "3b. Lire un échec et le corriger",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ScenarioVert.dc.html": {
+   "x": 3040,
+   "y": 1300,
+   "w": 1440,
+   "h": 1000,
+   "title": "3c. Retenir ce qui a été constaté",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CreationSombre.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 1440,
+   "h": 1000,
+   "title": "Création, thème sombre",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OrganiserSombre.dc.html": {
+   "x": 1520,
+   "y": 2600,
+   "w": 1440,
+   "h": 1000,
+   "title": "Organiser, thème sombre",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ScenarioSombre.dc.html": {
+   "x": 3040,
+   "y": 2600,
+   "w": 1440,
+   "h": 1000,
+   "title": "Scénario rouge, thème sombre",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Creation1024.dc.html": {
+   "x": 0,
+   "y": 3900,
+   "w": 1024,
+   "h": 1000,
+   "title": "Création, 1024 px",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Organiser1024.dc.html": {
+   "x": 1104,
+   "y": 3900,
+   "w": 1024,
+   "h": 1000,
+   "title": "Organiser, 1024 px",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Scenario1024.dc.html": {
+   "x": 2208,
+   "y": 3900,
+   "w": 1024,
+   "h": 1000,
+   "title": "Scénario, 1024 px",
+   "page": "proto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CreationEnsemble.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "A. Tout sur une page (recommandée)",
+   "page": "deux",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CreationPas.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "B. Pas à pas",
+   "page": "deux",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatsEcran.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1400,
+   "title": "États d’un écran",
+   "page": "etats"
+  },
+  "EtatsScenario.dc.html": {
+   "x": 0,
+   "y": 1540,
+   "w": 1440,
+   "h": 2110,
+   "title": "États d’un scénario",
+   "page": "etats"
+  },
+  "EtatsEcranSombre.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1400,
+   "title": "États d’un écran, sombre",
+   "page": "etats"
+  },
+  "EtatsScenarioSombre.dc.html": {
+   "x": 1520,
+   "y": 1540,
+   "w": 1440,
+   "h": 2110,
+   "title": "États d’un scénario, sombre",
+   "page": "etats"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Creation.dc.html",
+  "Organiser.dc.html",
+  "ScenarioEcrire.dc.html",
+  "ScenarioRouge.dc.html",
+  "ScenarioVert.dc.html",
+  "CreationSombre.dc.html",
+  "OrganiserSombre.dc.html",
+  "ScenarioSombre.dc.html",
+  "Creation1024.dc.html",
+  "Organiser1024.dc.html",
+  "Scenario1024.dc.html",
+  "CreationEnsemble.dc.html",
+  "CreationPas.dc.html",
+  "EtatsEcran.dc.html",
+  "EtatsScenario.dc.html",
+  "EtatsEcranSombre.dc.html",
+  "EtatsScenarioSombre.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -260,
+   "text": "Créer un écran, puis l’organiser",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "proto"
+  },
+  "t2": {
+   "x": 0,
+   "y": 1080,
+   "text": "Écrire un scénario et le jouer",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "proto"
+  },
+  "t3": {
+   "x": 0,
+   "y": 2380,
+   "text": "Thème sombre",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "proto"
+  },
+  "t4": {
+   "x": 0,
+   "y": 3680,
+   "text": "Largeur 1024 px",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "proto"
+  },
+  "t5": {
+   "x": 0,
+   "y": -260,
+   "text": "Deux dispositions pour créer un écran",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "deux"
+  },
+  "t6": {
+   "x": 0,
+   "y": -260,
+   "text": "Planche des états",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "etats"
+  },
+  "n1": {
+   "x": 4560,
+   "y": 0,
+   "w": 420,
+   "text": "Parcours à suivre dans le premier cadre (lecture)\n\n1. « Créer un écran », puis « Créer la liste et son formulaire ».\n2. Dans le formulaire : cliquez un champ du rendu, changez sa section, ou glissez-le ; au clavier, Alt + flèches dans le plan.\n3. Menu « Scénarios » : une amorce, trois étapes, « Jouer ».\n\nLes autres cadres ouvrent directement chaque moment.",
+   "page": "proto"
+  },
+  "n2": {
+   "x": 4560,
+   "y": 1300,
+   "w": 420,
+   "text": "Lieu des scénarios : une vue « Scénarios » du groupe « Modèle », comme les écrans.\n\nUn scénario se lit, s’écrit et se joue : il lui faut une fiche et une adresse. La page Besoin garde la traçabilité : chaque exigence cite ses scénarios et y renvoie.",
+   "page": "proto"
+  },
+  "n3": {
+   "x": 4560,
+   "y": 1720,
+   "w": 420,
+   "text": "À confirmer : le studio signale « À jouer de nouveau » dès que le modèle ou une étape change, même si le changement est sans effet sur le scénario.\n\nDonnées fictives : les lignes du jeu d’essai autres que « Gestion de projet », les montants et les exigences E1 à E3 complètent le brief.",
+   "page": "proto"
+  },
+  "n4": {
+   "x": 3040,
+   "y": 0,
+   "w": 440,
+   "text": "Recommandation : A, tout sur une page.\n\nLes trois décisions dépendent l’une de l’autre : l’objet rend une forme possible ou non, la forme change le contenu. En A, on revient sur un choix sans perdre le rendu de vue. B guide mieux la toute première fois, mais demande deux clics de plus à chaque écran et ne montre le résultat qu’à la fin.",
+   "page": "deux"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "defar Atelier",
+   "namespace": "defar-atelier",
+   "artifact": "https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY",
+   "version": "1796997507-e369",
+   "copiedAt": "2026-12-22T15:10:00Z"
+  }
+ ]
+}

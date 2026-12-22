@@ -64,6 +64,19 @@ export function membresLies(contenu) {
   return lies;
 }
 
+/**
+ * Membres qu'un écran de création doit faire saisir : obligatoires, sans valeur par défaut, et que l'application ne
+ * remplit pas : [{ nom, label }]. Partagé avec la création d'un écran dans le studio (src/gabarits-ecran.js).
+ */
+export function membresObligatoires(entite) {
+  const attributs = Object.entries(entite?.attributes ?? {})
+    // Un booléen obligatoire vaut faux par défaut.
+    .filter(([, a]) => a.required && !a.readOnly && !a.computed && a.default === undefined && a.type !== 'boolean');
+  const relations = Object.entries(entite?.relations ?? {})
+    .filter(([, r]) => r.required && !r.readOnly && r.default === undefined && !r.composition && (r.kind === 'manyToOne' || r.kind === 'oneToOne'));
+  return [...attributs, ...relations].map(([nom, m]) => ({ nom, label: m.label }));
+}
+
 /** Bouton qui écrit : operation save ou delete, ou transition. */
 const ecrit = (corps) => corpsObjet(corps) && (corps.transition !== undefined || corps.operation === 'save' || corps.operation === 'delete');
 
@@ -267,17 +280,10 @@ export function verifierModeleEcran(v, ecran, fichier, ctx) {
   const entite = ctx.entite;
   if (!entite) return;
   const toujours = new Set(etapes.filter((e) => !(corpsObjet(e.corps) && e.corps.when !== undefined)).flatMap((e) => membresLies(corpsObjet(e.corps) ? e.corps.content : e.corps)));
-  for (const [nom, a] of Object.entries(entite.attributes ?? {})) {
-    if (!a.required || a.readOnly || a.computed || a.default !== undefined || toujours.has(nom)) continue;
-    if (a.type === 'boolean') continue; // un booléen obligatoire vaut faux par défaut
+  for (const { nom, label } of membresObligatoires(entite)) {
+    if (toujours.has(nom)) continue;
     v.avertissement('assistant-membre-absent', fichier, pointeur(...cheminWizard),
-      `« ${a.label ?? nom} » est obligatoire et n'est saisi dans aucune étape toujours affichée : la création par cet assistant pourrait échouer`);
-  }
-  for (const [nom, r] of Object.entries(entite.relations ?? {})) {
-    if (!r.required || r.readOnly || r.default !== undefined || r.composition || toujours.has(nom)) continue;
-    if (r.kind !== 'manyToOne' && r.kind !== 'oneToOne') continue;
-    v.avertissement('assistant-membre-absent', fichier, pointeur(...cheminWizard),
-      `« ${r.label ?? nom} » est obligatoire et n'est saisi dans aucune étape toujours affichée : la création par cet assistant pourrait échouer`);
+      `« ${label ?? nom} » est obligatoire et n'est saisi dans aucune étape toujours affichée : la création par cet assistant pourrait échouer`);
   }
   const workflows = workflowsDe(ctx.m, ctx.nomEntite);
   for (const fin of fins) {

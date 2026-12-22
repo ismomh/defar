@@ -1,8 +1,7 @@
 // Lecture d'un élément du modèle par l'assistant (outil element_lire, docs/conception-studio-echelle.md, décision 13
 // et section 11) : la même fiche que GET /api/modele/element du studio (src/studio/fiches.js), en données, sans le
 // rendu HTML d'un écran. L'IA lit ainsi une entité, un cycle, un rôle… au lieu du fichier entier qui le porte.
-// Comme la fiche du studio, elle ne lit jamais le jeu d'essai ni les scénarios tenus à l'écart (l'index des
-// utilisations les ignore).
+// Comme la fiche du studio, elle ne lit jamais les scénarios tenus à l'écart (l'index des utilisations les ignore).
 import { ElementIntrouvable, elementDemande, ficheElement } from '../studio/fiches.js';
 import { ElementInconnu } from '../studio/modele.js';
 import { elementDeLAdresse } from '../studio/adresses.js';
@@ -22,6 +21,8 @@ export function elementDeLEntree(entree = {}) {
     const adresse = entree.adresse.trim();
     // La matrice des rôles applicatifs s'ouvre par l'entrée « Droits » elle-même (#/modele/droits).
     if (adresse === '#/modele/droits') return elementDemande({ sorte: 'droitsApplication' });
+    if (adresse === '#/modele/application') return elementDemande({ sorte: 'application' });
+    if (adresse === '#/modele/essai') return elementDemande({ sorte: 'jeuEssai' });
     const e = elementDeLAdresse(adresse);
     if (!e) throw new ElementInconnu(`adresse illisible : « ${entree.adresse} » (attendu : une adresse du studio, #/modele/…)`);
     if (e.sorte === 'membre') return elementDemande({ sorte: 'entite', module: e.module, nom: e.entite });
@@ -49,6 +50,10 @@ export function lecteurDElements() {
     if (AVEC_MODELE.has(element.sorte)) {
       const { modeleResolu } = await import('../studio/apercu.js');
       modele = await modeleResolu(espace, espace.catalogue);
+    }
+    // Un scénario tenu à l'écart est inconnu de l'assistant : le même refus que pour un nom qui n'existe pas.
+    if (element.sorte === 'scenario' && idsTenusAEcart(espace).has(`${element.module}:${element.nom}`)) {
+      throw new ElementIntrouvable(`l'élément scenario « ${element.nom} » n'existe pas dans le module « ${element.module} »`);
     }
     try {
       const { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });

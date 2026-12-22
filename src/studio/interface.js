@@ -11,7 +11,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
-  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock',
+  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'check', essai: 'users',
   assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'copy', nouvelle: 'plus',
 };
 
@@ -87,6 +87,8 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
     entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
     '# Modèle',
+    // Page « Application » : ses modules, son menu, sa connexion et ses capacités, d'où part un projet vide.
+    entree('application', 'Application', '#/modele/application'),
     entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
     ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),
     entree('ecrans', 'Écrans', '#/modele/ecrans', String(k.ecrans)),
@@ -104,6 +106,10 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
     // capacité activée en fournit le type (projet.vues.automatismes).
     ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+    // Scénarios : l'entrée est toujours là, le premier s'écrivant depuis sa page.
+    entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
+    // Jeu d'essai : l'entrée est toujours là, la première personne s'ajoutant depuis sa page.
+    entree('essai', 'Jeu d\'essai', '#/modele/essai'),
     '# Travail',
     entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
     entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
@@ -126,16 +132,23 @@ const OPERATIONS = {
   confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
   ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
   modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
-  ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
+  ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierScenario: 'Modifier un scénario', supprimerScenario: 'Supprimer un scénario',
+  modifierEtape: 'Modifier une étape de scénario', deplacerEtape: 'Déplacer une étape de scénario', retirerEtape: 'Retirer une étape de scénario', modifierDroits: 'Modifier des droits',
   ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
   accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
   cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
+  ajouterModule: 'Créer un module', ajouterDependance: 'Utiliser un autre module', activerCapacite: 'Activer une capacité', desactiverCapacite: 'Désactiver une capacité',
+  ajouterEntreeMenu: 'Ajouter une entrée de menu', modifierEntreeMenu: 'Modifier une entrée de menu', supprimerEntreeMenu: 'Supprimer une entrée de menu',
+  ajouterGroupeMenu: 'Ajouter au menu de l\'application', modifierGroupeMenu: 'Modifier un groupe du menu', supprimerGroupeMenu: 'Supprimer un groupe du menu',
+  definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter un persona', modifierPersona: 'Modifier un persona', supprimerPersona: 'Supprimer un persona',
+  definirHorloge: 'Fixer la date du jeu d\'essai', ajouterEnregistrement: 'Ajouter un enregistrement d\'essai', modifierEnregistrement: 'Modifier un enregistrement d\'essai', supprimerEnregistrement: 'Supprimer un enregistrement d\'essai',
   definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
 };
 /** Signalements d'une ligne à trancher : étiquette, classe et raison. */
 const SIGNALEMENTS = {
   'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
   'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
+  'attente modifiée': { classe: 'est-hypothese', texte: 'Résultat attendu changé', aide: 'le scénario n\'attend plus la même chose : vérifiez que c\'est bien le besoin qui a changé' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
 const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet' };
@@ -335,7 +348,7 @@ function ligneTracabilite(exigence, { joue = false } = {}) {
       titre: 'Scénarios qui la vérifient',
       entete: n ? `vérifiée par ${pluriel(n, 'scénario')}, ${resultats.join(', ')}` : 'aucun scénario ne la vérifie',
       alerte: !n,
-      items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout) })),
+      items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout), ...(s.existe !== false && s.fonctionnalite ? { element: { sorte: 'scenario', module: s.id.split(':')[0], fonctionnalite: s.fonctionnalite, nom: s.id.split(':')[1] } } : {}) })),
     },
   ];
   const id = exigence?.id ?? '';
