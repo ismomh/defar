@@ -308,7 +308,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin c5359084f3f5f660 (531 éléments)
+== besoin 4e08911cd6616416 (531 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -463,10 +463,10 @@ body [class="studio-app"]
        a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 11 scénarios »
       wf-tabs [data-onglets="besoin"]
        div [aria-label="Besoin" class="wf-tabs-head" role="tablist"]
-        button [aria-controls="wf-3-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Exigences (7) »
-        button [aria-controls="wf-3-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Hypothèses (0) »
+        button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Exigences (7) »
+        button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Hypothèses (0) »
        div [class="wf-tabs-body"]
-        wf-tab [aria-labelledby="wf-3-t0" role="tabpanel"]
+        wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
          div [class="wf-tab-panel"]
           div [class="studio-liste" data-liste-exigences=""]
            div [class="studio-exigence" data-exigence="E1"]
@@ -830,7 +830,7 @@ body [class="studio-app"]
             button [class="wf-btn wf-btn-ghost"]
              svg [aria-hidden="true" class="wf-ico"]
              span « Ajouter une exigence »
-        wf-tab [aria-labelledby="wf-3-t1" class="wf-is-hidden" role="tabpanel"]
+        wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
          div [class="wf-tab-panel"]
           p [class="studio-petit"]
           p [class="studio-petit"]
@@ -3346,7 +3346,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue dcebcbae6cffa987 (229 éléments)
+== revue e0147d1c791dddf2 (229 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3528,18 +3528,18 @@ body [class="studio-app"]
         span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-45-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
-         button [aria-controls="wf-45-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-45-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-n1-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-45-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
             div [class="studio-rejeu-bilan est-valide" data-rejeu-bilan="" role="status"]
              strong « 11 réussis sur 11 »
              span « Vos choix ne contredisent aucun scénario. »
-         wf-tab [aria-labelledby="wf-45-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3572,7 +3572,7 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"]
             p [class="studio-petit"]
-         wf-tab [aria-labelledby="wf-45-t2" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
@@ -3773,7 +3773,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 78e115552355f41d (222 éléments)
+== relecture-brouillon 417e82aea8b40f15 (222 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3956,10 +3956,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-55-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-55-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-55-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3992,7 +3992,7 @@ body [class="studio-app"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à commander et Commande de fournitures. »
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-55-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

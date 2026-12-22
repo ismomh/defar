@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Requete;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Moteur;
@@ -364,6 +365,16 @@ public final class MoteurDeProcessus implements Processus {
                 return probleme.erreurs();
             }
         }));
+    }
+
+    @Override
+    public Jointures.Elements etapesDecidees(String entite) {
+        return historique.etapesDecidees(entite);
+    }
+
+    @Override
+    public Map<String, List<Map<String, Object>>> lireLesEtapesDecidees(String entite, List<String> ids) {
+        return historique.lireLesEtapesDecidees(entite, ids);
     }
 
     @Override

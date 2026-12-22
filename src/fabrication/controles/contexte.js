@@ -80,7 +80,7 @@ export const composantsNommes = (contenu, retenu) => parcourirEcran(contenu, { r
 
 /** Requête GET …/aggregate d'un composant servi. */
 export const requeteAgregat = (corps) => ({
-  group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit,
+  source: corps.source, group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit,
   filter: corps.filter ? JSON.stringify({ rule: corps.filter }) : undefined,
 });
 

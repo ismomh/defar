@@ -18,11 +18,14 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import defar.socle.donnees.ErreurFiltre;
+import defar.socle.donnees.Filtre;
 import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.TraducteurFiltres;
 import defar.socle.donnees.TypeSql.Nature;
+import defar.socle.expressions.ErreurEvaluation;
+import defar.socle.expressions.Expression;
 import defar.socle.expressions.SousEnsembleTraduisible;
 import defar.socle.expressions.Temps;
 import defar.socle.expressions.Valeurs;
@@ -32,6 +35,7 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.Enumeration;
 import defar.socle.modele.Membre;
 import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.SourceDesEtapes;
 import defar.socle.modele.TypeAttribut;
 import defar.socle.moteur.Acces.RoleSur;
 
@@ -57,8 +61,8 @@ public final class Agregation {
     private static final Set<TypeAttribut> NOMBRES = Set.of(TypeAttribut.INTEGER, TypeAttribut.DECIMAL, TypeAttribut.AMOUNT);
     private static final Set<TypeAttribut> TEMPS = Set.of(TypeAttribut.DATE, TypeAttribut.DATETIME, TypeAttribut.TIME);
 
-    /** Paramètres d'un agrégat reçus par l'API ({@code group}, {@code measure}, {@code sort}, {@code limit}, {@code filter}). */
-    public record Parametres(List<String> group, List<String> measure, List<String> sort, String limit, Object filter) {
+    /** Paramètres d'un agrégat reçus par l'API ({@code source}, {@code group}, {@code measure}, {@code sort}, {@code limit}, {@code filter}). */
+    public record Parametres(String source, List<String> group, List<String> measure, List<String> sort, String limit, Object filter) {
     }
 
     /**
@@ -124,13 +128,15 @@ public final class Agregation {
         if (!session.systeme() && moteur.rolesSur(session, ref).isEmpty()) {
             throw moteur.sansAcces(e);
         }
-        Analyse analyse = analyser(e, params.group(), params.measure(), params.sort(), params.limit(), limiteMax);
+        boolean etapes = surLesEtapes(e, params.source());
+        Entite vue = etapes ? SourceDesEtapes.entite(e) : e;
+        Analyse analyse = analyser(vue, params.group(), params.measure(), params.sort(), params.limit(), limiteMax);
         Object filtre = params.filter();
         List<String> citesFiltre = filtre == null ? List.of()
                 : Validation.variablesDe(filtre).stream().filter(nom -> !nom.equals(Validation.TOUT) && !nom.equals(Magasin.ID)).toList();
         List<String> membres = new ArrayList<>(premiersMembres(analyse.colonnes()));
-        citesFiltre.stream().filter(nom -> e.membre(nom) != null && !e.membre(nom).cache() && !membres.contains(nom)).forEach(membres::add);
-        String illisible = premierIllisible(session, ref, membres);
+        citesFiltre.stream().filter(nom -> vue.membre(nom) != null && !vue.membre(nom).cache() && !membres.contains(nom)).forEach(membres::add);
+        String illisible = premierIllisible(session, ref, membresLus(membres, etapes));
         if (illisible != null) {
             throw Probleme.interdit("agrégat sur un attribut que vous ne pouvez pas lire partout : " + illisible);
         }
@@ -140,11 +146,18 @@ public final class Agregation {
         }
         if (filtre != null) {
             for (String nom : citesFiltre) {
-                if (e.membre(nom) == null || e.membre(nom).cache()) {
+                if (vue.membre(nom) == null || vue.membre(nom).cache()) {
                     throw Probleme.mauvaiseRequete("filtre : « " + nom + " » n'est pas un attribut de « " + e.nom() + " »");
                 }
             }
             for (String chemin : Validation.cheminsDe(filtre)) {
+                String premier = chemin.split("\\.", -1)[0];
+                if (etapes && SourceDesEtapes.MEMBRES.containsKey(premier)) {
+                    if (!chemin.equals(premier)) {
+                        throw Probleme.mauvaiseRequete("filtre : « " + premier + " » n'est pas une relation");
+                    }
+                    continue;
+                }
                 Moteur.RefusDeChemin refus = moteur.suiteIllisible(session, ref, chemin, true);
                 if (refus != null && refus.inconnu()) {
                     throw Probleme.mauvaiseRequete("filtre : « " + refus.membre() + " » n'est pas un attribut de « " + refus.entite() + " »");
@@ -160,10 +173,10 @@ public final class Agregation {
             moteur.lecture().controlerReglesCloisonnees(filtre, ref);
         }
         return moteur.transaction(() -> {
-            Lecture.Candidats candidats = moteur.lecture().candidats(session, e, filtre);
+            Lecture.Candidats candidats = moteur.lecture().candidats(session, e, filtre, etapes ? moteur.processus().etapesDecidees(ref) : null);
             List<Rangee> rangees = candidats.enMemoire().isEmpty() && !enMemoire ? enSql(session, e, analyse, candidats) : null;
             if (rangees == null) {
-                rangees = enMemoire(session, e, analyse, moteur.lecture().vues(session, e, candidats));
+                rangees = enMemoire(session, e, analyse, etapes ? vuesDesEtapes(session, e, filtre) : moteur.lecture().vues(session, e, candidats));
             }
             return finir(e, analyse, rangees);
         });
@@ -177,9 +190,10 @@ public final class Agregation {
         }
         try {
             Object limite = corps.get("limit");
-            Analyse analyse = analyser(e, liste(corps.get("group")), liste(corps.get("measure")), liste(corps.get("sort")),
+            boolean etapes = surLesEtapes(e, corps.get("source") == null ? null : String.valueOf(corps.get("source")));
+            Analyse analyse = analyser(etapes ? SourceDesEtapes.entite(e) : e, liste(corps.get("group")), liste(corps.get("measure")), liste(corps.get("sort")),
                     limite == null ? null : Moteur.texte(limite));
-            return premierIllisible(session, ref, premiersMembres(analyse.colonnes())) == null && suiteIllisible(session, ref, analyse.colonnes()) == null;
+            return premierIllisible(session, ref, membresLus(premiersMembres(analyse.colonnes()), etapes)) == null && suiteIllisible(session, ref, analyse.colonnes()) == null;
         } catch (Probleme refus) {
             return false;
         }
@@ -226,6 +240,55 @@ public final class Agregation {
             return List.of();
         }
         return valeur instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of(String.valueOf(valeur));
+    }
+
+    // ---------------------------------------------------------------- étapes décidées (source « steps »)
+
+    /** La requête porte-t-elle sur les étapes décidées (docs/contrat-api.md, « Délais par étape ») ? Refus 400 si elle ne le peut pas. */
+    private boolean surLesEtapes(Entite e, String source) {
+        if (source == null || source.isEmpty()) {
+            return false;
+        }
+        if (!source.equals(SourceDesEtapes.NOM)) {
+            throw Probleme.mauvaiseRequete("source : « " + source + " » inconnue, attendu " + SourceDesEtapes.NOM);
+        }
+        if (moteur.processus().etapesDecidees(e.ref()) == null) {
+            throw Probleme.mauvaiseRequete("source : « " + e.nom() + " » n'a pas de circuit d'approbation");
+        }
+        String ambigu = SourceDesEtapes.membreAmbigu(e);
+        if (ambigu != null) {
+            throw Probleme.mauvaiseRequete("source : « " + ambigu + " » désigne à la fois un membre de « " + e.nom() + " » et un membre d'une étape");
+        }
+        return true;
+    }
+
+    /** Membres dont le droit de lecture se vérifie : ceux d'une étape se lisent avec l'enregistrement, comme son historique. */
+    private static List<String> membresLus(List<String> membres, boolean etapes) {
+        return etapes ? membres.stream().filter(nom -> !SourceDesEtapes.MEMBRES.containsKey(nom)).toList() : membres;
+    }
+
+    /** Une vue par étape décidée des enregistrements vus : celle de l'enregistrement et les membres de l'étape, si le filtre la retient. */
+    private List<Vue> vuesDesEtapes(Session session, Entite e, Object filtre) {
+        List<Vue> enregistrements = moteur.lecture().vues(session, e, moteur.lecture().candidats(session, e, null));
+        Map<String, List<Map<String, Object>>> etapes = moteur.processus().lireLesEtapesDecidees(e.ref(),
+                enregistrements.stream().map(v -> (String) v.get(Magasin.ID)).toList());
+        Filtre condition = filtre == null ? null : Filtre.de(Expression.de(filtre), Map.of());
+        List<Vue> retenues = new ArrayList<>();
+        for (Vue enregistrement : enregistrements) {
+            for (Map<String, Object> etape : etapes.getOrDefault((String) enregistrement.get(Magasin.ID), List.of())) {
+                Vue vue = new Vue(e.ref());
+                enregistrement.keySet().forEach(nom -> vue.paresseux(nom, () -> enregistrement.get(nom)));
+                etape.forEach(vue::fixer);
+                try {
+                    if (condition == null || moteur.satisfait(condition, vue, session)) {
+                        retenues.add(vue);
+                    }
+                } catch (ErreurEvaluation erreur) {
+                    throw Lecture.erreurDeFiltre(erreur);
+                }
+            }
+        }
+        return retenues;
     }
 
     // ---------------------------------------------------------------- analyse
@@ -465,6 +528,11 @@ public final class Agregation {
         return m.type() == TypeAttribut.AMOUNT ? 2 : 0;
     }
 
+    /** Décimales d'une moyenne : deux de plus que l'attribut ; une durée garde les siennes, elle se lit en jours et en heures. */
+    private static int decimalesDeMoyenne(Membre m) {
+        return echelleDe(m) + (m.option("unit") == null ? 2 : 0);
+    }
+
     // ---------------------------------------------------------------- calcul en SQL
 
     /** Groupes calculés par la base ; {@code null} si une colonne lit un attribut calculé (repli en mémoire). */
@@ -516,7 +584,7 @@ public final class Agregation {
                         natures.add(Nature.NOMBRE);
                     }
                     case "avg" -> {
-                        expressions.add(Fragment.de("ROUND(AVG(" + c.sql() + "), " + (echelleDe(m) + 2) + ")"));
+                        expressions.add(Fragment.de("ROUND(AVG(" + c.sql() + "), " + decimalesDeMoyenne(m) + ")"));
                         natures.add(Nature.NOMBRE);
                     }
                     default -> {
@@ -690,7 +758,7 @@ public final class Agregation {
                 if (col.fonction().equals("sum")) {
                     return arrondir(somme, echelle);
                 }
-                return valeurs.isEmpty() ? null : somme.divide(BigDecimal.valueOf(valeurs.size()), echelle + 2, RoundingMode.HALF_UP);
+                return valeurs.isEmpty() ? null : somme.divide(BigDecimal.valueOf(valeurs.size()), decimalesDeMoyenne(m), RoundingMode.HALF_UP);
             }
             default -> {
                 if (valeurs.isEmpty()) {
@@ -867,9 +935,12 @@ public final class Agregation {
             sortie.put("currency", m.option("currency"));
         }
         if (moyenne) {
-            sortie.put("scale", echelleDe(m) + 2);
+            sortie.put("scale", decimalesDeMoyenne(m));
         } else if (m.type() == TypeAttribut.DECIMAL || m.type() == TypeAttribut.AMOUNT) {
             sortie.put("scale", echelleDe(m));
+        }
+        if (m.option("unit") != null) {
+            sortie.put("unit", m.option("unit"));
         }
         return sortie;
     }

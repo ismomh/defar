@@ -467,10 +467,12 @@ test('navigateur : menu « Modèle », vues en liste et fiche, aperçu par perso
     // Téléphone : aucune vue du groupe ne fait défiler la page en largeur ; colonne d'objet puis fiche, l'une sous l'autre.
     await page.setViewportSize({ width: 390, height: 844 });
     const ADRESSES = { objets: '#/modele/objets/reservations/Reservation', cycles: '#/modele/cycles/reservations/reserver-salle/workflow', ecrans: '#/modele/ecrans', droits: '#/modele/droits', 'droits du module': '#/modele/droits/reservations' };
+    // Repère propre à chaque vue : la précédente reste affichée jusqu'à la réponse du serveur.
+    const REPERES = { objets: '[data-vue-modele="objets"] [data-titre-fiche]', cycles: '[data-transitions]', ecrans: '[data-vue-modele="ecrans"] :is([data-titre-fiche], [data-resume-module])', droits: '[data-matrice-application]', 'droits du module': '[data-matrice-modele]' };
     for (const [v, adresse] of Object.entries(ADRESSES)) {
       await page.goto(`${studio.adresse}${adresse}`);
       await page.locator('h1').first().waitFor();
-      await page.locator('[data-modele-detail] :is([data-titre-fiche], [data-resume-module], [data-matrice-modele])').first().waitFor();
+      await page.locator(REPERES[v]).first().waitFor();
       await page.waitForTimeout(150);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `défilement horizontal sur ${v}`);
       // « Proposer un changement » d'un en-tête de carte : tout entier dans sa carte (hors tableaux qui défilent).

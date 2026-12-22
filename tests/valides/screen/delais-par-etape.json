@@ -1,0 +1,9 @@
+{
+  "id": "delais",
+  "title": "Délais d'approbation",
+  "template": "dashboard",
+  "content": [
+    { "table": { "id": "delais-par-etape", "entity": "DemandeConge", "source": "steps", "group": ["circuit", "step"], "measure": ["count", "avg:duration", "max:duration"], "filters": ["decidedAt", "outcome"], "sort": ["-avg:duration"] } },
+    { "kpi": { "label": "Délai moyen", "entity": "DemandeConge", "source": "steps", "measure": "avg:duration" } }
+  ]
+}

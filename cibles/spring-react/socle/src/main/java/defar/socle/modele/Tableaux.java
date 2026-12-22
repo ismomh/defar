@@ -66,4 +66,11 @@ public final class Tableaux {
         parcourir(contenu, (nom, corps) -> trouve[0] |= "export".equals(corps.get("operation")) && corps.containsKey("target"));
         return trouve[0];
     }
+
+    /** Un contenu calcule-t-il des délais, par un composant agrégé de source {@code steps} ? */
+    static boolean calculeDesDelais(Object contenu) {
+        boolean[] trouve = {false};
+        parcourir(contenu, (nom, corps) -> trouve[0] |= SourceDesEtapes.NOM.equals(corps.get("source")) && estAgrege(corps));
+        return trouve[0];
+    }
 }

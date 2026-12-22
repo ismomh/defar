@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { marquesEcran } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
+import { libelleDEtape } from '../delais.js';
 import { analyserColonne, libelleColonne, listeDe } from '../agregats.js';
 import { libelleParDefaut } from '../resolution.js';
 import { cellule, echapper, elementDeListe, etiqueter, serialiser } from '../maquettes/html.js';
@@ -122,7 +123,7 @@ function libellesAgreges(corps, ctx, entite) {
   const libelle = (texte, sorte) => {
     const col = analyserColonne(texte, sorte);
     if (!col) return String(texte);
-    return libelleColonne(col, col.chemin && entite ? libelleChemin(ctx.L, ctx.module, entite, col.chemin) : undefined);
+    return libelleColonne(col, libelleDEtape(corps.source, col.chemin) ?? (col.chemin && entite ? libelleChemin(ctx.L, ctx.module, entite, col.chemin) : undefined));
   };
   return [...listeDe(corps.group).map((g) => libelle(g, 'group')), ...listeDe(corps.measure).map((m) => libelle(m, 'measure'))];
 }

@@ -76,6 +76,18 @@ L'export Excel ou CSV fait par le serveur (`conception-rapports.md`, étape 1) a
 
 **La borne de 20 000 lignes est confirmée** : l'application la tient avec 512 Mo de mémoire comme avec 1 Go. À 100 000 demandes par an, elle couvre un peu plus de cinq mois du formulaire le plus demandé (45 000 par an).
 
+## 5 bis. Délais par étape
+
+Le tableau des délais par étape (`conception-rapports.md`, étape 2) lit toutes les décisions des demandes visibles. Essayé le 22 décembre 2026 sur les demandes cloisonnées, 1 s de pause, sans choisir de période, soit 291 000 décisions sur trois ans (`--projet epreuve-cloisonnement --pause 1 --delais`) :
+
+| Qui regarde | Médiane | Le plus lent |
+|---|---|---|
+| Une structure | 47 ms | 190 ms |
+| Une structure et celles du dessous | 367 ms | 612 ms |
+| Toutes les structures | 343 ms | 480 ms |
+
+Un cas dépasse donc le seuil de 500 ms des lectures, sur six appels mesurés. Les seuils n'ont pas été relevés, et cette mesure est à part (`--delais`) : un tableau de bord s'ouvre bien moins souvent que ces lecteurs ne le demandent. Un index couvrant a été essayé : il ne gagne que 14 % (320 ms contre 278 pour la requête seule) et pèse 70 Mo, il n'est pas retenu. Sans `--delais`, le parcours habituel tient tous ses seuils avec cette version du socle.
+
 ## 6. Ce que la mesure ne dit pas
 
 - Les pièces jointes, les documents PDF et les appels à d'autres systèmes ne sont pas dans les parcours.
