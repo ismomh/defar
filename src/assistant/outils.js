@@ -164,7 +164,7 @@ const PARAMETRES = {
   ajouterDocument: { module: MODULE, document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: texte('Description'), entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
   modifierDocument: { module: MODULE, document: texte('Document'), changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
   supprimerDocument: { module: MODULE, document: texte('Document ; ses autorisations et son approbation partent avec lui') },
-  lierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, { transition: "id", show: by|at|signature }, { status: true } ou { verification: true }') },
+  lierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, { transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }') },
   delierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit') },
   laisserChampVide: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
   produireALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
@@ -195,6 +195,8 @@ const PARAMETRES = {
   leverExemption: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
   autoriserReprise: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: texte('Reprise') },
   retirerAutorisationDeReprise: { module: MODULE, role: texte('Rôle'), reprise: texte('Reprise') },
+  confierRemplacements: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui nomme un remplaçant pour un approbateur absent') },
+  retirerRemplacements: { module: MODULE, role: texte('Rôle') },
   deposerFichierDImport: { module: MODULE, depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier CSV fictif sous imports/') },
   deposerGabarit: { module: MODULE, depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous templates/') },
   deposerLogo: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/') },
@@ -269,7 +271,7 @@ const OBLIGATOIRES = {
   admettreEtat: ['module', 'reprise', 'membre', 'etat'], retirerEtat: ['module', 'reprise', 'membre', 'etat'],
   ouvrirCircuitsALaReprise: ['module', 'reprise', 'auteur'], nePasOuvrirCircuitsALaReprise: ['module', 'reprise'],
   exempterDeControle: ['module', 'reprise'], leverExemption: ['module', 'reprise'],
-  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], deposerFichierDImport: ['module', 'depot', 'nom'],
+  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], confierRemplacements: ['module', 'role'], retirerRemplacements: ['module', 'role'], deposerFichierDImport: ['module', 'depot', 'nom'],
   deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
   modifierSystemeDeDesign: ['changements'], reglerCourriels: ['contenu'],
   approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
@@ -393,7 +395,7 @@ export function cibleDe(op, espace = null) {
   if (OPERATIONS_DOCUMENTS_FICHIER.has(op.op)) return { module: op.module, fichier: 'documents.json' };
   // Reprises (imports.json du module) ; une autorisation touche roles.json ; le dépôt d'un fichier d'import, imports/.
   if (OPERATIONS_REPRISE.has(op.op)) return { module: op.module, fichier: 'imports.json' };
-  if (op.op === 'autoriserReprise' || op.op === 'retirerAutorisationDeReprise') return { module: op.module, role: op.role };
+  if (['autoriserReprise', 'retirerAutorisationDeReprise', 'confierRemplacements', 'retirerRemplacements'].includes(op.op)) return { module: op.module, role: op.role };
   if (op.op === 'deposerFichierDImport') return { module: op.module, fichier: 'imports' };
   if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
   if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign', 'reglerCourriels'].includes(op.op)) return { module: null, fichier: 'app.json' };
@@ -472,6 +474,8 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
   // Documents et ressources (docs/conception-documents.md, section 11).
   'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
+  // Gestion des remplacements retirée à un rôle.
+  'retirerRemplacements',
   // Références séquentielles (étape 8).
   'retirerReferenceSequentielle', 'retirerAttributionDeReference',
   // Menu et jeu d'essai.

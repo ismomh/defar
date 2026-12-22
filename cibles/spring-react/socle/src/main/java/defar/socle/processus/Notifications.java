@@ -105,6 +105,27 @@ final class Notifications {
      * utile) ; {@code extra} apporte les valeurs propres au moteur ({@code {{_step}}}, {@code {{_since}}}…).
      */
     void notifier(String to, String refModele, Object donnees, String entite, String enregistrement, Map<String, Object> extra) {
+        notifier(to, refModele, donnees, entite, enregistrement, extra, null);
+    }
+
+    /** Phrase ajoutée au corps d'un modèle qui ne cite pas {@code chemin}. */
+    record Complement(String chemin, String texte) {
+
+        String completer(Map<String, Object> modele) {
+            String corps = (String) modele.get("body");
+            if (cite((String) modele.get("subject")) || cite(corps)) {
+                return corps;
+            }
+            return corps == null || corps.isEmpty() ? texte : corps + " " + texte;
+        }
+
+        private boolean cite(String modele) {
+            return modele != null && VARIABLE.matcher(modele).results().anyMatch(m -> m.group(1).equals(chemin));
+        }
+    }
+
+    /** @param complement phrase à ajouter si le modèle ne la prévoit pas, ou {@code null} */
+    void notifier(String to, String refModele, Object donnees, String entite, String enregistrement, Map<String, Object> extra, Complement complement) {
         Map<String, Object> modele = moteur.modele().notifications().get(refModele);
         if (modele == null) {
             throw new IllegalStateException("modèle de notification inconnu : " + refModele);
@@ -114,7 +135,7 @@ final class Notifications {
         java.util.UUID id = Identifiants.uuid(Identifiants.nouveau());
         jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, false)",
                 id, to, refModele, modele.get("label"), Json.ecrire(canaux),
-                rendre((String) modele.get("subject"), donnees, refEntite, extra), rendre((String) modele.get("body"), donnees, refEntite, extra),
+                rendre((String) modele.get("subject"), donnees, refEntite, extra), rendre(complement == null ? (String) modele.get("body") : complement.completer(modele), donnees, refEntite, extra),
                 entite, enregistrement, modele.get("screen"), moteur.maintenant().atOffset(ZoneOffset.UTC));
         courriels.mettreEnFile(id, canaux);
     }

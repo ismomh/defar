@@ -218,6 +218,14 @@ public final class Routeur {
                     c -> Reponse.ok(paginer(moteur.parametres().historique(c.session(), c.p().get("module"), c.p().get("nom")), c.requete())));
         }
 
+        // Remplacements (docs/contrat-api.md, « Remplacements ») : routes servies seulement si un circuit du modèle les admet.
+        if (moteur.processus().avecRemplacements()) {
+            route("GET", "replacements", c -> Reponse.ok(moteur.processus().remplacements(c.session(), c.requete())));
+            route("POST", "replacements", c -> Reponse.de(201, moteur.processus().declarerRemplacement(c.session(), c.corps())));
+            route("GET", "replacements/candidates", c -> Reponse.ok(moteur.processus().candidatsAuRemplacement(c.session(), c.requete())));
+            route("POST", "replacements/:id/stop", c -> Reponse.ok(moteur.processus().arreterRemplacement(c.session(), c.p().get("id"))));
+        }
+
         // Reprise de données (docs/contrat-api.md, « Reprise de données ») : routes servies seulement si le modèle déclare
         // une reprise ; sinon le chemin est inconnu (404).
         if (moteur.reprises().presentes()) {

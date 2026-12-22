@@ -5,8 +5,8 @@
       "scenario": "materiel:bon-produit-a-la-validation",
       "record": "sortie",
       "persona": "awa",
-      "template": "9c28d779b6eeea45bc766776cb8596fdc20e6b1268ff09a4218eb0978ce9653f",
-      "element": "679879c01988458cf1a04ba6bfafda64a7e0db31846373ed1d85b53ab0f89c48",
+      "template": "68fe4d94db63bec97da605e4c4bbe7630d3fa9395149057a7768ea5e6239fa41",
+      "element": "0f9208a0a7fdc834d706f6dc5f6e36779d18bfce7ab7bb0bfe45e5cc7d7d7f48",
       "font": "8f2c103bfa3fd5de71f1b92b18f21906b5a26871fb7e19a9a4c9af539c3cc7ab",
       "values": {
         "reference": "DS-2027-0012",
@@ -35,6 +35,8 @@
           "image": null,
           "by": "A003"
         },
+        "visa_chef_pour": null,
+        "visa_magasin_pour": null,
         "statut_document": "Document non définitif",
         "code": null,
         "cadre_reserve_magasin": null

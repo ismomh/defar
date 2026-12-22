@@ -40,6 +40,7 @@ public final class MoteurDeProcessus implements Processus {
     private final Appels appels;
     private final Historique historique;
     private final Documents documents;
+    private final Remplacements remplacements;
     /** Conservation des appels réussis avant leur purge ({@code DEFAR_APPELS_CONSERVATION}, 30 jours par défaut). */
     private volatile long conservationDesAppelsMs = 30L * 86_400_000;
 
@@ -51,8 +52,10 @@ public final class MoteurDeProcessus implements Processus {
         Workflows workflows = new Workflows(moteur.modele());
         this.historique = new Historique(moteur, workflows, moteur.magasin().jdbc());
         this.documents = new Documents(moteur, historique);
+        this.remplacements = new Remplacements(moteur, workflows, notifications);
         this.workflow = new MoteurDeWorkflow(moteur, workflows, new Approbations(moteur.magasin().jdbc()), evenements, notifications, historique,
-                documents);
+                documents, remplacements);
+        remplacements.brancher(workflow);
         this.minuteurs = new Minuteurs(moteur, evenements);
         this.appels = new Appels(moteur, evenements);
         evenements.brancher(workflow, appels);
@@ -171,6 +174,38 @@ public final class MoteurDeProcessus implements Processus {
         return documents.observer(entite, id, nom, produit);
     }
 
+    // ---------------------------------------------------------------- remplacements
+
+    @Override
+    public boolean avecRemplacements() {
+        return remplacements.presents();
+    }
+
+    @Override
+    public Map<String, Object> metaRemplacements(Session session) {
+        return remplacements.meta(session);
+    }
+
+    @Override
+    public Map<String, Object> remplacements(Session session, Map<String, String> requete) {
+        return moteur.transaction(() -> remplacements.lister(session, requete));
+    }
+
+    @Override
+    public Map<String, Object> candidatsAuRemplacement(Session session, Map<String, String> requete) {
+        return moteur.transaction(() -> remplacements.candidats(session, requete));
+    }
+
+    @Override
+    public Map<String, Object> declarerRemplacement(Session session, Object corps) {
+        return moteur.transaction(() -> remplacements.declarer(session, corps));
+    }
+
+    @Override
+    public Map<String, Object> arreterRemplacement(Session session, String id) {
+        return moteur.transaction(() -> remplacements.arreter(session, id));
+    }
+
     // ---------------------------------------------------------------- écriture
 
     @Override
@@ -231,7 +266,7 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     /**
-     * Échéances (docs/execution.md, « Échéances » et « Passage à l'essai ») : un circuit par transaction, pris
+     * Échéances (docs/execution.md, « Échéances » et « Passage à l'essai ») : les remplacements qui commencent, puis un circuit par transaction, pris
      * sans attendre ({@code SKIP LOCKED}). Un circuit dont le traitement échoue est annulé seul et journalisé ;
      * les autres passent. Puis les minuteurs : à l'essai, recalage si l'horloge a reculé, puis minuteurs échus ;
      * en production, minuteurs échus, appels au bail expiré et purge des appels réussis anciens. Puis la
@@ -241,6 +276,17 @@ public final class MoteurDeProcessus implements Processus {
     @Override
     public void echeances() {
         RuntimeException premiere = null;
+        for (String debut : moteur.transaction(remplacements::debutsAAnnoncer)) {
+            try {
+                moteur.transaction(() -> {
+                    remplacements.annoncerLeDebut(debut);
+                    return null;
+                });
+            } catch (RuntimeException e) {
+                JOURNAL.error("Échéances : l'annonce du remplacement {} est en échec, elle est laissée au passage suivant", debut, e);
+                premiere = e;
+            }
+        }
         for (String circuit : moteur.transaction(workflow::circuitsOuverts)) {
             try {
                 moteur.transaction(() -> {

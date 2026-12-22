@@ -591,10 +591,13 @@ function organisation(modules) {
 function completerLesRemplacements(modele) {
   const modules = new Set(modele.workflows.filter((w) => Object.values(w.approvals).some((c) => c.delegation)).map((w) => w.module));
   for (const role of Object.values(modele.moduleRoles)) if (role.replacements && !modules.has(role.module)) delete role.replacements;
-  if (!modules.size) return;
-  for (const [id, def] of Object.entries(NOTIFICATIONS_DES_REMPLACEMENTS)) {
-    modele.notifications[id] = { id, builtin: true, entity: null, event: null, screen: null, ...def };
-  }
+  if (modules.size) Object.assign(modele.notifications, notificationsDesRemplacements());
+}
+
+/** Les deux modèles de notification des remplacements, sous leur forme résolue. */
+export function notificationsDesRemplacements() {
+  return Object.fromEntries(Object.entries(NOTIFICATIONS_DES_REMPLACEMENTS)
+    .map(([id, def]) => [id, { id, builtin: true, entity: null, event: null, screen: null, ...def }]));
 }
 
 /**

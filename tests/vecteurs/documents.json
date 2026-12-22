@@ -1132,6 +1132,137 @@
    }
   },
   {
+   "nom": "étape décidée en remplacement : by reste la personne qui a décidé, onBehalfOf la personne remplacée (nom figé) ; vide pour une décision en son propre nom",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "multiligne": {
+     "step": "visas.chef",
+     "show": "by"
+    },
+    "nom_ŋ": {
+     "step": "visas.chef",
+     "show": "onBehalfOf"
+    },
+    "texte": {
+     "step": "autre.chef",
+     "show": "onBehalfOf"
+    }
+   },
+   "tours": [
+    {
+     "id": "t1",
+     "circuit": "visas"
+    },
+    {
+     "id": "t2",
+     "circuit": "visas"
+    },
+    {
+     "id": "t3",
+     "circuit": "autre"
+    }
+   ],
+   "historique": [
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t1",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-12T08:00:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Agent Deux"
+     }
+    },
+    {
+     "kind": "step",
+     "circuit": "visas",
+     "run": "t2",
+     "step": "chef",
+     "outcome": "approved",
+     "at": "2027-01-13T09:15:00Z",
+     "by": {
+      "login": "V002",
+      "label": "Chef au moment de l'acte"
+     },
+     "onBehalfOf": {
+      "login": "V001",
+      "label": "Absent au moment de l'acte"
+     }
+    },
+    {
+     "kind": "step",
+     "circuit": "autre",
+     "run": "t3",
+     "step": "chef",
+     "outcome": "rejected",
+     "at": "2027-01-14T09:15:00Z",
+     "by": {
+      "login": "V003",
+      "label": "Agent Trois"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "multiligne": "Chef au moment de l'acte",
+    "nom_ŋ": "Absent au moment de l'acte",
+    "texte": null
+   }
+  },
+  {
    "nom": "étape : issues refus et étape passée",
    "enregistrement": "d1",
    "donnees": {
@@ -1341,6 +1472,115 @@
     "texte": "Agent Trois",
     "nom_ŋ": "14/01/2027 08:00",
     "multiligne": "Agent Un"
+   }
+  },
+  {
+   "nom": "transition franchie en remplacement : la personne remplacée de la dernière fois",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": null,
+      "urgent": null,
+      "priorite": null,
+      "quantite": null,
+      "jour": null,
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ]
+   },
+   "fields": {
+    "multiligne": {
+     "transition": "soumettre",
+     "show": "by"
+    },
+    "nom_ŋ": {
+     "transition": "soumettre",
+     "show": "onBehalfOf"
+    }
+   },
+   "historique": [
+    {
+     "kind": "transition",
+     "transition": "soumettre",
+     "from": "BROUILLON",
+     "to": "SOUMISE",
+     "at": "2027-01-12T07:00:00Z",
+     "by": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    },
+    {
+     "kind": "transition",
+     "transition": "reprendre",
+     "from": "REFUSEE",
+     "to": "BROUILLON",
+     "at": "2027-01-13T07:00:00Z",
+     "by": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    },
+    {
+     "kind": "transition",
+     "transition": "soumettre",
+     "from": "BROUILLON",
+     "to": "SOUMISE",
+     "at": "2027-01-14T07:00:00Z",
+     "by": {
+      "login": "V003",
+      "label": "Agent Trois"
+     },
+     "onBehalfOf": {
+      "login": "V001",
+      "label": "Agent Un"
+     }
+    }
+   ],
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "multiligne": "Agent Trois",
+    "nom_ŋ": "Agent Un"
    }
   },
   {

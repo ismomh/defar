@@ -142,6 +142,28 @@ d'une reprise ; `attend` relit l'exclusion sur l'enregistrement à chaque décis
 reste ouverte, même avec `onNoApprover: skip`. `ChargeurModele` refuse l'option sans la capacité. Rien ne change en
 base. Tests : `ExclusionDesApprobateursTest`.
 
+### Remplacement d'un approbateur absent
+
+`delegation` d'un circuit ([`conception-remplacements.md`](../conception-remplacements.md), capacité `delegation/1`),
+portage de `src/execution/remplacements.js` ; comportement dans [`execution.md`](../execution.md).
+
+- **Table `defar_remplacement`** (tables du système, version 14) : une ligne par période, `modules` en `jsonb`. Rien
+  n'est recopié dans `defar_approbation` : `Remplacements` lit les lignes du jour à chaque requête, et l'étape décidée
+  garde sous `onBehalfOf` la personne remplacée.
+- **Décision** (`MoteurDeWorkflow`) : la ligne du remplacement est verrouillée (`FOR SHARE`) avant d'être relue. Un
+  arrêt déjà écrit empêche la décision qui l'attendait ; un arrêt demandé pendant la décision attend qu'elle finisse.
+  Le verrou de la demande fait qu'un seul de deux accords simultanés du même remplaçant passe.
+- **Listes et « Mes tâches »** : la condition SQL des approbateurs reçoit en plus les personnes que l'utilisateur
+  remplace ; pas une requête par demande.
+- **Annonce** du premier jour par le passage périodique, une seule fois (`FOR UPDATE SKIP LOCKED`, colonne `annonce`).
+- **Annuaire persistant** (D13) : une personne citée par un remplacement en cours ou à venir n'est ni oubliée ni
+  purgée avant sa fin.
+- `ChargeurModele` refuse l'option, dans un circuit du modèle comme dans un circuit gardé, et la rubrique
+  `replacements` d'un rôle sans la capacité.
+
+Tests sur PostgreSQL : `RemplacementsTest` (dont l'arrêt pendant une décision et deux accords simultanés),
+`AnnuairePersistantTest`.
+
 ## Documents d'un enregistrement
 
 Étape 5 de [`conception-documents.md`](../conception-documents.md) (section 12), portage de
@@ -180,7 +202,7 @@ capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `d
   `value` (chemin d'attributs à travers des relations vers un, lu comme le système ; à la demande, la suite
   d'un chemin qui traverse une relation vers une entité cloisonnée vaut vide si la cible n'est pas visible à un
   rôle qui cite le document), `step` (dernier tour du circuit dans `defar_approbation`, puis dernière entrée
-  d'étape de ce tour dans `defar_historique`), `transition` (dernière entrée de la transition), `show` (`by`,
+  d'étape de ce tour dans `defar_historique`), `transition` (dernière entrée de la transition), `show` (`by`, `onBehalfOf`,
   `at`, `outcome`, `signature` : spécimen du registre dont le titulaire est l'enregistrement utilisateur de la
   personne consignée), `status`, `verification`, `blank`. La mise en forme des textes suit le type du membre
   (`defar.socle.moteur.MiseEnForme`, tirée des notifications) ; un texte est normalisé en NFC, ses fins de ligne
@@ -1066,8 +1088,8 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **13** depuis le 22 décembre 2026 :
-  colonne `definition` de `defar_approbation`, voir « Demandes en cours et mise à jour » ; 12 le même jour : table
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **14** depuis le 22 décembre 2026 :
+  table `defar_remplacement`, voir « Remplacement d'un approbateur absent » ; 13 le même jour : colonne `definition` de `defar_approbation`, voir « Demandes en cours et mise à jour » ; 12 le même jour : table
   `defar_courriel` de la file des courriels, voir « Courriels » ; 11 le même jour : table `defar_version`, voir
   « Version servie » ; 10 le même jour : index de la
   [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
@@ -1085,7 +1107,7 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 13.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 14.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant

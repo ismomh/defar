@@ -50,6 +50,10 @@ Toute voie qui n'est pas servie à tous répond `401` sans authentification (fam
 | `GET` | `/api/imports/:module/:nom/runs/:id` | rôle qui cite la reprise | `reprise`, `anonyme` |
 | `POST` | `/api/imports/:module/:nom/runs/:id/apply` | rôle qui cite la reprise, opérateur du contrôle, fenêtre ouverte, même fichier et même plan | `reprise`, `anonyme` |
 | `GET` | `/api/imports/:module/:nom/runs/:id/report` | rôle qui cite la reprise | `reprise`, `anonyme` |
+| `GET` | `/api/replacements` | toute personne connectée, pour ceux qu'elle a donnés ou reçus ; ceux d'un module : rôle qui en gère les remplacements | `remplacements`, `anonyme` |
+| `POST` | `/api/replacements` | toute personne connectée, pour sa propre absence ; pour autrui : rôle qui gère les remplacements du module | `remplacements`, `anonyme` |
+| `GET` | `/api/replacements/candidates` | toute personne connectée, nom et identifiant seulement ; chercher une personne à remplacer : rôle qui gère les remplacements | `remplacements`, `anonyme` |
+| `POST` | `/api/replacements/:id/stop` | la personne absente, son remplaçant, ou un rôle qui gère les remplacements du module | `remplacements`, `anonyme` |
 | `toutes` | `/api/services/:module/:api` | API d'une de ses fonctionnalités, puis droits sur l'entité ; champs déclarés seulement | `voies`, `portee`, `anonyme` |
 | `toutes` | `/api/services/:module/:api/:id` | la même règle, et l'enregistrement visible | `voies`, `anonyme` |
 | `toutes` | `/api/external/:version/:module/:api` | comme une API interne, à la version déclarée | `voies`, `anonyme` |

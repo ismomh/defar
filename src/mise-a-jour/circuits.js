@@ -2,9 +2,11 @@
 // visas de la version qui a ouvert son circuit. Ce fichier dit si c'est encore possible, et écrit la définition gardée
 // avec les noms d'aujourd'hui. Fonctions pures.
 //
-// Gardé : le circuit entier (étapes, approbateurs, conditions, délais, personnes écartées), l'action qu'il franchit et
+// Gardé : le circuit entier (étapes, approbateurs, conditions, délais, personnes écartées,
+// remplaçants admis), l'action qu'il franchit et
 // l'action de refus, avec leurs effets. Suivent la nouvelle version : le libellé des actions et les champs qu'elles
 // exigent (l'écran les demande), le contenu des règles citées et la valeur des paramètres.
+import { notificationsDesRemplacements } from '../resolution.js';
 import { traducteur } from './noms.js';
 
 const dit = (x) => `« ${x} »`;
@@ -154,9 +156,19 @@ export function circuitsGardes({ avant, apres, renommages, gardes, decisions }) 
   return [...herites, ...finis];
 }
 
-/** Modèle à livrer : le modèle résolu et, s'il y en a, les circuits gardés, avec la capacité qui les exécute. */
+/**
+ * Modèle à livrer : le modèle résolu et, s'il y en a, les circuits gardés, avec les capacités qui les exécutent. Un
+ * circuit gardé peut employer une option que plus aucun circuit du nouveau modèle n'emploie : elle est requise aussi.
+ */
 export function avecCircuitsGardes(modele, gardes) {
   if (!gardes.length) return modele;
   const { format, capabilities = [], ...reste } = modele;
-  return { format: 'defar-modele/2', capabilities: [...capabilities, 'formerCircuits/1'].sort(), ...reste, formerCircuits: gardes };
+  const porte = (option) => gardes.some((g) => g.approval[option]);
+  const requises = new Set([...capabilities, 'formerCircuits/1']);
+  if (porte('excludeApprovers')) requises.add('excludedApprovers/1');
+  if (porte('delegation')) {
+    requises.add('delegation/1');
+    reste.notifications = { ...notificationsDesRemplacements(), ...reste.notifications };
+  }
+  return { format: 'defar-modele/2', capabilities: [...requises].sort(), ...reste, formerCircuits: gardes };
 }
