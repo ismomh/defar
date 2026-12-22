@@ -239,6 +239,35 @@ class DemarrageApresMigrationTest {
     }
 
     /**
+     * Version servie (docs/conception-mise-a-jour.md, M1) : une version qui ne change aucune table laisse quand même son
+     * étape, et une base qui n'est pas celle de l'application, ou restée à une autre version, est refusée.
+     */
+    @Test
+    void laBaseDitQuelleVersionElleSert() throws Exception {
+        Modele v1 = Versions.de("gestion-salles").version("0.1.0").charger();
+        Modele v2 = Versions.de("gestion-salles").version("0.2.0").charger();
+        String nom = v1.app().nom();
+        ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").avecVersion(nom, "0.1.0", "e1", true, "v1").sql());
+        demarrer(v1).close();
+        Modele autre = Versions.de("gestion-salles").version("0.1.0").avec(m -> Versions.objet(m, "app").put("name", "autre-application")).charger();
+        String refus = cause(assertThrows(Exception.class, () -> demarrer(autre).close()));
+        assertTrue(refus.contains("base-inattendue : la base est celle de « gestion-salles » version 0.1.0, l'application est « autre-application »"), refus);
+
+        // La 0.2.0 sans son étape est refusée ; sa migration, sans aucune table changée, l'inscrit.
+        String sansEtape = cause(assertThrows(Exception.class, () -> demarrer(v2).close()));
+        assertTrue(sansEtape.contains("base-inattendue") && sansEtape.contains("refaites la fabrication avec cet historique"), sansEtape);
+        Migration seconde = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2");
+        assertTrue(seconde.vide() && seconde.avecVersion(nom, "0.2.0", "e2", false, "v2").vide(), "même version : aucune étape");
+        ecrire("V2__version_0_2_0.sql", seconde.avecVersion(nom, "0.2.0", "e2", true, "v2").sql());
+        demarrer(v2).close();
+        assertEquals(List.of("0.1.0 e1", "0.2.0 e2"), jdbc.queryForList("SELECT version || ' ' || modele_sha256 FROM defar_version ORDER BY rang", String.class));
+
+        // Base en avance, tables inchangées : la version précédente démarre encore, comme avant.
+        Files.delete(migrations.resolve("V2__version_0_2_0.sql"));
+        demarrer(v1).close();
+    }
+
+    /**
      * Paramètres applicatifs (docs/conception-parametres.md, étape 4, et section 12) : la DRH de conges abaisse en
      * service le seuil au-delà duquel elle valide ; la version suivante du modèle (attribut ajouté, défaut du seuil
      * changé, bornes élargies) est livrée par une migration sans décision ; l'application redémarrée garde la valeur,

@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!bin/
+!src/
+!schemas/
+!examples/catalogue/
+!clients/web/
+clients/web/node_modules/
+clients/web/dist/
+**/.defar/
+**/*.log

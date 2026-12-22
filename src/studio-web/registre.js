@@ -134,7 +134,7 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
       .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr')),
     membres(projet) {
       const r = lire();
-      return Object.entries(projetOuRefus(r, projet).membres).map(([id, m]) => ({ ...vue(id, r.personnes[id]), droit: m.droit })).map(({ administrateur, ...m }) => m);
+      return Object.entries(projetOuRefus(r, projet).membres).map(([id, m]) => ({ ...vue(id, r.personnes[id]), droit: m.droit, assistant: m.assistant === true })).map(({ administrateur, ...m }) => m);
     },
     /**
      * Crée un projet. `remplir(dossier)` y met son contenu ; à défaut, une application vide de ce libellé. Le dossier
@@ -164,19 +164,22 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
         return { id, libelle: label, droit: 'responsable' };
       } finally { rmSync(attente, { recursive: true, force: true }); }
     },
-    /** Donne ou change le droit d'une personne admise, désignée par son identifiant. */
-    definirMembre(projet, { identifiant, droit }, par = null) {
+    /** Vrai si la personne peut lancer l'assistant sur ce projet : une autorisation à part de son droit. */
+    assistantPermis(projet, personne) { const p = lire().projets; return Object.hasOwn(p, projet) && p[projet].membres[personne]?.assistant === true; },
+    /** Donne ou change le droit d'une personne admise, désignée par son identifiant, et l'autorisation de l'assistant si elle est dite. */
+    definirMembre(projet, { identifiant, droit, assistant }, par = null) {
       if (!DROITS.includes(droit)) throw new Refus(400, `droit inconnu (${DROITS.join(', ')})`);
+      if (assistant !== undefined && typeof assistant !== 'boolean') throw new Refus(400, 'assistant : vrai ou faux est attendu');
       const ident = texte(identifiant, 'identifiant', 200);
       const id = changer((r) => {
         const p = projetOuRefus(r, projet);
         const qui = Object.entries(r.personnes).find(([, x]) => x.admis && memeIdentifiant(x.identifiant, ident))?.[0];
         if (!qui) throw new Refus(422, 'cette personne n\'est pas admise dans le studio : demandez à l\'administrateur', 'personne-non-admise');
         if (p.membres[qui]?.droit === 'responsable' && droit !== 'responsable' && responsables(p) === 1) throw new Refus(409, 'le projet garde au moins un responsable', 'dernier-responsable');
-        p.membres[qui] = { ...p.membres[qui], droit };
+        p.membres[qui] = { ...p.membres[qui], droit, ...(assistant !== undefined ? { assistant } : {}) };
         return qui;
       });
-      journaliser('membre-defini', { par, projet, personne: id, droit });
+      journaliser('membre-defini', { par, projet, personne: id, droit, ...(assistant !== undefined ? { assistant } : {}) });
     },
     retirerMembre(projet, id, par = null) {
       changer((r) => {

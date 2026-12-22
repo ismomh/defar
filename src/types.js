@@ -10,7 +10,7 @@
 // module après realpath. Le code n'est jamais lu que sur le disque (le catalogue n'est pas dans
 // l'espace de travail du studio).
 import * as disque from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ajvPartage } from './schemas.js';
 import { pointeur } from './anomalies.js';
@@ -64,6 +64,10 @@ export async function chargerTypesFournis(projet, fs = disque) {
       const version = def.version ?? 1;
 
       const cheminSchema = join(charge.dossier, def.schema);
+      if (relative(charge.dossier, cheminSchema).split(sep)[0] === '..') {
+        signaler('schema', `${def.schema} sort du dossier du module « ${charge.nom} »`);
+        continue;
+      }
       let schema;
       try {
         schema = JSON.parse(readFileSync(cheminSchema, 'utf8'));

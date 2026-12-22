@@ -52,6 +52,23 @@ jobs:
           path: sortie/reference/*/bon-de-livraison.*
           if-no-files-found: ignore
 
+  studio-web:
+    # Installation du Studio Web (docs/studio-web.md, « Installer sur un serveur ») dans de vrais conteneurs : HTTPS, premier
+    # accès, publication, essai, export, sauvegarde, perte des données et restauration.
+    name: Studio Web installé (conteneurs, HTTPS, sauvegarde et restauration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node deploiement/studio-web/essai.mjs
+
   studio:
     # Sans wf ni Playwright, les parcours du studio dans un navigateur s'ignorent : ce job les exige.
     # wf est épinglé sur le tag v0.11.1 (menu repliable, wf-segmented, cases de wf-table nommées), version du registre src/wf-registre.json.
@@ -76,7 +93,7 @@ jobs:
           node --test tests/studio.test.js tests/studio-pages.test.js tests/studio-modele.test.js tests/studio-revue.test.js tests/studio-revue-brouillon.test.js
           tests/studio-interface.test.js tests/studio-droits.test.js tests/studio-navigation.test.js tests/primitives-outillage.test.js
           tests/assistant-capacites.test.js tests/studio-relecture-9.test.js tests/studio-saisie.test.js tests/studio-surfaces.test.js tests/studio-surfaces-droits.test.js tests/studio-surfaces-ecrans.test.js
-          tests/studio-documents.test.js tests/studio-historique-apercu.test.js tests/studio-reprises.test.js tests/studio-application.test.js tests/studio-creation-ecran.test.js tests/studio-plan-ecran.test.js tests/studio-vues-liste.test.js tests/studio-scenarios.test.js tests/studio-web.test.js
+          tests/studio-documents.test.js tests/studio-historique-apercu.test.js tests/studio-reprises.test.js tests/studio-application.test.js tests/studio-creation-ecran.test.js tests/studio-plan-ecran.test.js tests/studio-vues-liste.test.js tests/studio-scenarios.test.js tests/studio-web.test.js tests/studio-bon.test.js tests/studio-explication.test.js
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire

@@ -92,7 +92,7 @@ class MigrationDesParametresTest {
                 "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_approbation.auteur_declare » absente (text)",
                 "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent", "table « defar_parametre » absente",
                 "table « defar_parametre_journal » absente", "table « defar_historique » absente",
-                "table « defar_compteur » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente"),
+                "table « defar_compteur » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"),
                 VerificationDeLaBase.verifier(jdbc, Schema.de(modele)).ecarts());
         Migration suivante = Migration.suivante(Schema.de(modele, 4), Schema.de(modele), "v1, socle des paramètres");
         assertEquals(List.of(), suivante.aDecider());
