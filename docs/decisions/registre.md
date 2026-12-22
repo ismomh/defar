@@ -332,7 +332,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 sexies. Exploitation
 
-### DA-30 — Tenue en charge : cible, seuils et réglages de la base
+### DA-31 — Tenue en charge : cible, seuils et réglages de la base
 - **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
 - **Contexte :** chantier 10, PERF-01 à PERF-05. Sur trois ans de demandes fictives, les compteurs, les tâches et les listes dépassaient les seuils.
 - **Options :** (a) corriger les requêtes, ajouter des index et régler la connexion ; (b) un cache dans l'application ; (c) des tables de synthèse tenues à chaque écriture.

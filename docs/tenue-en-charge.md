@@ -1,6 +1,6 @@
 # Tenue en charge d'une application fabriquée (`spring-react`)
 
-> **Statut :** réalisé le 22 décembre 2026 (lot L4, chantier 10, DA-30). Cible donnée par Ismaël le même jour : **10 personnes en même temps et 100 000 demandes par an, par application**.
+> **Statut :** réalisé le 22 décembre 2026 (lot L4, chantier 10, DA-31). Cible donnée par Ismaël le même jour : **10 personnes en même temps et 100 000 demandes par an, par application**.
 
 ## 1. Résultat
 
