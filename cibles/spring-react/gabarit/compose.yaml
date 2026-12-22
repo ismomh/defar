@@ -124,8 +124,9 @@ services:
     ports:
       - "${DEFAR_PORT_HTTPS:-443}:443"
       - "${DEFAR_PORT_HTTP:-80}:80"
+    # 127.0.0.1 et non localhost : le wget de l'image s'arrête à la première adresse, ::1 là où IPv6 existe, et Caddy n'y écoute pas.
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:2019/config/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
       interval: 10s
       timeout: 5s
       retries: 6
