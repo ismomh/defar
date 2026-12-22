@@ -1,4 +1,4 @@
-== accueil 29b8b7b74b031e16 (279 éléments)
+== accueil a286fee094db4e75 (293 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -48,6 +48,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -77,6 +81,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -276,9 +289,10 @@ body [class="studio-app"]
               wf-badge
                span [class="wf-badge wf-badge-success"] « activée »
              td « 2 usages »
-       p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
+       p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
+        a [href="#/modele/application"] « Application »
  noscript
-== besoin e9a851398aed1e95 (622 éléments)
+== besoin 014efb2cacfd891d (523 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -330,6 +344,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -359,6 +377,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -408,11 +435,12 @@ body [class="studio-app"]
         svg [aria-hidden="true" class="wf-ico"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
+      p
+       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 11 scénarios »
       wf-tabs [data-onglets="besoin"]
        div [aria-label="Besoin" class="wf-tabs-head" role="tablist"]
         button [aria-controls="wf-3-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Exigences (7) »
         button [aria-controls="wf-3-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Hypothèses (0) »
-        button [aria-controls="wf-3-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Scénarios (11) »
        div [class="wf-tabs-body"]
         wf-tab [aria-labelledby="wf-3-t0" role="tabpanel"]
          div [class="wf-tab-panel"]
@@ -438,6 +466,7 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/demander-fournitures/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E1"]
@@ -491,6 +520,7 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/commande-acceptee"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E2"]
@@ -537,8 +567,10 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/commande-reprise"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/deux-commandes-reprises"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E3"]
@@ -587,8 +619,10 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/commande-refusee"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/commande-echec-definitif"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E4"]
@@ -635,6 +669,7 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/pas-de-commande-sans-droit"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E5"]
@@ -683,10 +718,13 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/demander-fournitures/classement-brouillons-perimes"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/fournitures/demander-fournitures/classement-reserve-au-systeme"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/fournitures/demander-fournitures/primitives-limites"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E6"]
@@ -734,6 +772,7 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/fournitures/commander-fournitures/rappel-hebdomadaire"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E7"]
@@ -776,132 +815,8 @@ body [class="studio-app"]
             button [class="wf-btn wf-btn-ghost"]
              svg [aria-hidden="true" class="wf-ico"]
              span
-        wf-tab [aria-labelledby="wf-3-t2" class="wf-is-hidden" role="tabpanel"]
-         div [class="wf-tab-panel"]
-          wf-table
-           div [class="wf-table"]
-            div [class="wf-table-scroll"]
-             table
-              thead
-               tr
-                th
-                th
-                th
-                th
-              tbody
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:commande-acceptee"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:commande-reprise"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:commande-echec-definitif"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:commande-refusee"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:pas-de-commande-sans-droit"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:rappel-hebdomadaire"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:deux-commandes-reprises"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:demande-nominale"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:classement-brouillons-perimes"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:classement-reserve-au-systeme"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="fournitures:primitives-limites"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-          p [class="studio-petit"]
  noscript
-== anomalies 329b59a132105090 (133 éléments)
+== anomalies 677d3ccfe8708dc0 (146 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -953,6 +868,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -982,6 +901,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1035,7 +963,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets c2358de8daee8d37 (183 éléments)
+== objets 54882c7b79424148 (196 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1087,6 +1015,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-current="page" aria-label="Objets gérés (1)" class="wf-sidebar-link is-active" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1116,6 +1048,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1219,7 +1160,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles eb4fdb729e35a16e (157 éléments)
+== cycles dccbf5cbed04c22a (170 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1271,6 +1212,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1300,6 +1245,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1377,7 +1331,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 72f907bdb530b56d (161 éléments)
+== ecrans 9fd7c5001def4154 (182 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1429,6 +1383,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1458,6 +1416,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1529,17 +1496,25 @@ body [class="studio-app"]
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/fournitures/commander-fournitures/demande-commande-list"] « Demandes à commander »
           a [href="#/modele/ecrans/fournitures/commander-fournitures/demande-commande"] « Commande de fournitures »
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:commander-fournitures" href="#/modele/ecrans?nouveau=fournitures/commander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Commander les fournitures »
          li « : , »
           strong « Demander des fournitures »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/fournitures/demander-fournitures/demande-detail"] « Demande de fournitures »
           a [href="#/modele/ecrans/fournitures/demander-fournitures/demande-list"] « Demandes de fournitures »
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:demander-fournitures" href="#/modele/ecrans?nouveau=fournitures/demander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Demander des fournitures »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 93207308a55f06d8 (191 éléments)
+== droits 55a0674609347f0b (204 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1591,6 +1566,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1620,6 +1599,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1731,7 +1719,7 @@ body [class="studio-app"]
            p [class="studio-petit"] « : rôles de module, portée, paramètres et accès aux objets. »
             a [href="#/modele/droits/fournitures"] « Matrice du module Fournitures »
  noscript
-== automatismes 2a8c09aa65126a39 (166 éléments)
+== automatismes d1eaaccc951006d1 (179 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1783,6 +1771,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1812,6 +1804,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1898,7 +1899,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 4788149d14539a8a (138 éléments)
+== parametres de8883cec93dec2a (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1950,6 +1951,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1979,6 +1984,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2037,7 +2051,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures bb430a26b20590d1 (118 éléments)
+== structures e7882f3ebd7cac82 (131 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2089,6 +2103,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2118,6 +2136,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2156,7 +2183,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 1983f684282d2b52 (133 éléments)
+== assistant d40cece06b752b18 (146 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2208,6 +2235,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2237,6 +2268,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/assistant"]
@@ -2290,7 +2330,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions fec34d5fb4d9da10 (116 éléments)
+== propositions 40acde58de48dfbc (129 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2342,6 +2382,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2371,6 +2415,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2407,7 +2460,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 0d8f8d29c80a8df5 (116 éléments)
+== brouillon 24b1ec1d21b24c23 (129 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2459,6 +2512,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2488,6 +2545,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2524,7 +2590,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle a96161f4eb988c4a (172 éléments)
+== nouvelle 80ee5cec7b5615db (185 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2578,6 +2644,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2607,6 +2677,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2697,7 +2776,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 2e05be22be4a570b (337 éléments)
+== ecran-choisi 10ae249d965972cd (269 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2751,6 +2830,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2780,6 +2863,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2838,17 +2930,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Commander les fournitures · Liste · objet »
            a [href="#/modele/objets/fournitures/DemandeFourniture"] « Demande de fournitures »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:commander-fournitures" href="#/modele/ecrans?nouveau=fournitures/commander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:fournitures:demande-commande-list"]
            summary [aria-label="Actions sur « Écran « Demandes à commander » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Demandes à commander » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:fournitures:demande-commande-list" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:demande-commande-list\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"fournitures\",\"ecran\":\"demande-commande-list\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"titre\":\"Supprimer l'écran « Demandes à commander » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"fournitures\",\"vue\":\"ecrans\"}}" data-menu="ecran:fournitures:demande-commande-list"]
               wf-icon
@@ -2875,157 +2965,78 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="fournitures:demande-commande-list"]
-          p [class="studio-petit"] « Demandes à commander · tel que le voit Fatou Ndiaye, acheteuse »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Demandes à commander » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Demandes à commander »
-               p [class="wf-heading-sub"] « Les demandes soumises par les agents »
-              div [class="wf-heading-actions"]
-            wf-row
-             div [class="wf-row" data-align="start" data-valign="end"]
-              wf-input
-               div [class="wf-field"]
-                span [class="wf-input-wrap has-icon"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 input [class="wf-control"]
-            wf-table
-             div [class="wf-table"]
-              div [class="wf-table-scroll"]
-               table
-                thead
-                 tr
-                  th « Article »
-                  th « Quantité »
-                  th « Date de besoin »
-                  th « Service demandeur »
-                tbody
-                 tr
-                  td « Ramettes de papier A4 »
-                  td
-                   span « 20 »
-                  td
-                   span « 15/01/2027 »
-                  td
-                   span « Études »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-demande-commande-list" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (3) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « breadcrumb »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/0"]
-             summary [aria-label="Actions sur « breadcrumb »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « breadcrumb »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"retirer\"},\"titre\":\"Retirer breadcrumb de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Demandes à commander »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="fournitures:demande-commande-list"]
+           p [class="studio-petit"] « Demandes à commander · tel que le voit Fatou Ndiaye, acheteuse »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Demandes à commander » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/1"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Demandes à commander »
+                p [class="wf-heading-sub"] « Les demandes soumises par les agents »
+               div [class="wf-heading-actions"]
+             wf-row
+              div [class="wf-row" data-align="start" data-valign="end"]
+               wf-input
+                div [class="wf-field"]
+                 span [class="wf-input-wrap has-icon"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  input [class="wf-control"]
+             wf-table [data-noeud="/content/2"]
+              div [class="wf-table"]
+               div [class="wf-table-scroll"]
+                table
+                 thead
+                  tr
+                   th « Article »
+                   th « Quantité »
+                   th « Date de besoin »
+                   th « Service demandeur »
+                 tbody
+                  tr
+                   td « Ramettes de papier A4 »
+                   td
+                    span « 20 »
+                   td
+                    span « 15/01/2027 »
+                   td
+                    span « Études »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre est-absent" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"]
+             span [class="studio-petit"] « Fil d'Ariane »
+             span [class="wf-sr" data-absent=""] « (pas montré ici) »
+           li [class="studio-plan-ligne est-autre" data-composant="/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1"] « Demandes à commander »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/1"]
-             summary [aria-label="Actions sur « En-tête « Demandes à commander » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Demandes à commander » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Demandes à commander » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « article »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-tableau" data-composant="/content/2"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2"] « Article, Quantité, Date de besoin »
              span [class="studio-petit"] « Tableau »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/2"]
-             summary [aria-label="Actions sur « Tableau « article » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Tableau « article » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/2" data-panneau="composant:/content/2:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/2" data-panneau="composant:/content/2:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"table\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"table\",\"geste\":\"retirer\"},\"titre\":\"Retirer Tableau « article » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/2"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="fonctionnalite"]
@@ -3035,7 +3046,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/fournitures/commander-fournitures"] « Commander les fournitures »
             span [class="studio-petit"] « par entrée de menu · Fournitures »
  noscript
-== propositions-en-attente 77de0e85f0fb713c (131 éléments)
+== propositions-en-attente 4009b04922db7e9a (144 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3087,6 +3098,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3116,6 +3131,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3167,7 +3191,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 10f92d9a93462279 (192 éléments)
+== revue d9564bbffdc87201 (205 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3224,6 +3248,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3253,6 +3281,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3360,7 +3397,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 0c62a372b97e2c54 (175 éléments)
+== brouillon-ouvert 24531d09ae31c68b (188 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3412,6 +3449,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3441,6 +3482,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3536,7 +3586,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon d7fcf3b974472ee1 (201 éléments)
+== relecture-brouillon efcda6b94523c8d2 (214 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3593,6 +3643,10 @@ body [class="studio-app"]
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (1)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3622,6 +3676,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 3 »
+        li
+         a [aria-label="Scénarios (11)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 11 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]

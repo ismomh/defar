@@ -10,7 +10,7 @@
 // « droits » d'une proposition ; page « Besoin » de conges avec ses scénarios joués. Demande Playwright et
 // wf 0.11 (menu à compteurs, contrôle segmenté). Captures 14 à 17 : groupe « Modèle » en liste et fiche sur une copie de
 // examples/guichet-epreuve (studio à l'échelle, docs/conception-studio-echelle.md) ; 18 : cible de l'assistant ; 19 : mode Discuter de l'assistant ; 20 : détail de traçabilité d'une exigence ouvert ; 21-22 : revue demandée (retour du relecteur) et page de revue exportée. La capture 8 (moteur claude-code réel) n'est pas refaite ici.
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -227,6 +227,40 @@ try {
   await page.locator('[data-saisies-etape]').first().waitFor({ timeout: 15000 });
   await attendre();
   await page.locator('[data-etapes]').screenshot({ path: capture('25-brouillon-saisies.png') });
+
+  // 26-27 : écrans sans l'assistant (docs/conception-ecrans-scenarios.md) : « Créer un écran », puis le plan d'un écran
+  // à côté de son rendu, un champ choisi.
+  const studio9 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-ecrans'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio9);
+  await page.goto(`${studio9.adresse}#/modele/ecrans?nouveau=reservations/reserver-salle`);
+  await page.locator('[data-creation-ecran-rendu]').waitFor({ timeout: 15000 });
+  await attendre();
+  await pleinePage('26-creer-un-ecran.png');
+  await page.goto(`${studio9.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-detail`);
+  await page.locator('[data-plan-lignes]').waitFor({ timeout: 15000 });
+  await page.locator('[data-modele-apercu] [data-apercu-ecran]').waitFor({ timeout: 15000 });
+  await page.locator('[data-plan-lignes] .est-champ button').nth(2).click();
+  await attendre();
+  await pleinePage('27-organiser-un-ecran.png');
+
+  // 28-29 : scénarios sans l'assistant : une étape rouge et ses deux corrections, puis le formulaire d'une étape.
+  const dossier10 = copie('gestion-salles', 'gestion-salles-scenarios');
+  const fichier10 = join(dossier10, 'modules/reservations/features/reserver-salle/scenarios.json');
+  const doc10 = JSON.parse(readFileSync(fichier10, 'utf8'));
+  doc10.scenarios.find((s) => s.id === 'reservation-nominale').steps[1].expect.values.statut = 'VALIDEE';
+  writeFileSync(fichier10, `${JSON.stringify(doc10, null, 2)}\n`);
+  const studio10 = await demarrerStudio(dossier10, { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio10);
+  await page.goto(`${studio10.adresse}#/modele/scenarios/reservations/reserver-salle/reservation-nominale`);
+  await page.locator('.studio-scenario [data-action="scenario-jouer"]').click();
+  await page.locator('[data-echec-etape]').waitFor({ timeout: 15000 });
+  await attendre();
+  await pleinePage('28-scenario-rouge.png');
+  await page.locator('[data-panneau^="etape-apres:"]:visible').last().click();
+  await page.locator('[data-formulaire^="etape-apres:"]').waitFor();
+  await page.locator('[data-formulaire^="etape-apres:"] [data-action="formulaire-enregistrer"]').scrollIntoViewIfNeeded();
+  await attendre();
+  await pleinePage('29-ecrire-une-etape.png');
 
   // 21-22 : « Demander une revue » : la revue notée dans le studio avec le retour du relecteur, puis la page
   // exportée (autonome, lue sans JavaScript).

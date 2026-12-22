@@ -24,6 +24,7 @@ import { empreinteDocument } from '../empreintes.js';
 import { comparer } from '../comparaison.js';
 import { lecteurEspace, libelles } from '../lieux.js';
 import { entreeDeRessource } from '../ressources.js';
+import { lecteurDeSaisies } from './scenarios.js';
 
 export const FORMAT_JOURNAL = 'defar-saisies/1';
 /** Source et demande de l'étape des saisies directes (interface.js : « Saisies directes de l'analyste »). */
@@ -162,13 +163,19 @@ export function libelleElement(espace, element) {
     case 'transition': return (lire(`modules/${module}/features/${element.fonctionnalite}/${element.cycle}.json`)?.transitions ?? []).find((t) => t?.id === nom)?.label ?? nom;
     case 'ecran': { const d = lire(`modules/${module}/features/${element.fonctionnalite}/screens/${nom}.json`); return typeof d?.title === 'string' ? d.title : nom; }
     case 'regle': return L.regle(module, nom);
+    // Ce libellé nomme le brouillon, que l'assistant lit : jamais le titre d'un scénario tenu à l'écart.
+    case 'scenario': {
+      const s = lire(`modules/${module}/features/${element.fonctionnalite}/scenarios.json`)?.scenarios?.find((x) => x?.id === nom);
+      return s && !s.holdout && typeof s.label === 'string' ? s.label : `Scénarios de ${L.fonctionnalite(module, element.fonctionnalite)}`;
+    }
     case 'besoin': return 'Besoin';
+    case 'application': return 'Application';
+    case 'jeuEssai': return 'Jeu d\'essai';
+    case 'donnees': return `Données d'essai : ${L.entite(module, nom)}`;
     default: return nom ?? sorte;
   }
 }
 
-/** Ligne du journal en clair, pour l'assistant : « <résumés> ». */
-const texteLigne = (l) => (l.resumes?.length ? l.resumes.join(' ; ') : `modification de « ${l.libelle} »`);
 
 /** Rangs d'une ligne (un journal d'avant les rangs : son numéro) et rang courant du journal. */
 const rangDe = (l) => l.rang ?? l.numero;
@@ -188,9 +195,12 @@ function avancer(journal) {
  * changé : les saisies actives qui ont changé après le repère (« saisie refaite : … » pour une saisie refaite), et
  * les saisies que l'assistant a connues actives puis qui ont été défaites (« saisie annulée : … », par Annuler ou par
  * un retour à une étape). Une saisie faite et annulée entre deux appels n'est pas dite. Rend { brouillon, rang,
- * lignes: [texte], autres } : au plus LIGNES_MAX_ASSISTANT lignes, `autres` compte le reste.
+ * lignes: [texte], autres } : au plus LIGNES_MAX_ASSISTANT lignes, `autres` compte le reste. `espace` : l'état courant,
+ * dont les scénarios tenus à l'écart sont tus (lecteurDeSaisies de scenarios.js).
  */
-export function saisiesDepuis(journal, repere = null, { max = LIGNES_MAX_ASSISTANT } = {}) {
+export function saisiesDepuis(journal, repere = null, { max = LIGNES_MAX_ASSISTANT, espace = null } = {}) {
+  const lire = lecteurDeSaisies(espace);
+  const texteLigne = (l) => lire(l).join(' ; ');
   const rang = rangDuJournal(journal);
   const memeBrouillon = Boolean(repere) && repere.brouillon === journal.brouillon;
   let dites;
@@ -266,7 +276,7 @@ export function poserEtapeHorsOutillage(tx, dossierProjet, fiche, { avant, empre
  * a dépassée), ligne du journal et contenus d'avant et d'après, fiche du brouillon. `avant` : la copie relue sous le
  * verrou ; `apres` : son état après l'opération. Rend { fiche, etape, ligne }.
  */
-export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empreinteAvant, empreinteApres, operation, suite = null, element, libelle, resumes, catalogue, ecriture, date = new Date().toISOString() }) {
+export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empreinteAvant, empreinteApres, operation, suite = null, element, libelle, resumes, resumesAssistant = null, catalogue, ecriture, date = new Date().toISOString() }) {
   const { copie, meta, journal: cheminJournal, contenus } = chemins(dossierProjet);
   const touches = fichiersTouches(avant, apres);
   const ressources = ressourcesTouchees(avant, apres);
@@ -310,7 +320,7 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
   const numero = journal.lignes.reduce((n, l) => Math.max(n, l.numero), 0) + 1;
   const rang = avancer(journal);
   const ligne = {
-    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ecriture, ...champActeur(),
+    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ...(resumesAssistant ? { resumesAssistant } : {}), ecriture, ...champActeur(),
     fichiers: [
       ...touches.map((rel) => ({ fichier: rel, avant: empreinteFichier(avant, rel), apres: empreinteFichier(apres, rel) })),
       ...ressources.map((rel) => ({ fichier: rel, ressource: true, avant: empreinteRessource(avant, rel), apres: empreinteRessource(apres, rel) })),
