@@ -12,6 +12,9 @@ const TITRES_PAR_STATUT: Record<number, string> = {
   413: 'Fichier trop volumineux',
   422: 'Données invalides',
   500: 'Erreur inattendue',
+  502: 'Application indisponible',
+  503: 'Application indisponible',
+  504: 'Application indisponible',
 };
 
 const DETAILS_PAR_STATUT: Record<number, string> = {
@@ -20,6 +23,10 @@ const DETAILS_PAR_STATUT: Record<number, string> = {
   403: "Vous n'avez pas le droit de faire cette action.",
   404: "L'élément demandé n'existe pas ou ne vous est pas visible.",
   413: 'Le fichier envoyé dépasse la taille admise.',
+  // Réponses du mandataire HTTPS, sans problème JSON, pendant un redémarrage ou une mise à jour.
+  502: "L'application redémarre ou est en maintenance. Réessayez dans quelques instants.",
+  503: "L'application redémarre ou est en maintenance. Réessayez dans quelques instants.",
+  504: "L'application met trop de temps à répondre. Réessayez dans quelques instants.",
 };
 
 /** Erreur rendue par l'API : statut HTTP, code du contrat, message affichable et erreurs par champ. */
