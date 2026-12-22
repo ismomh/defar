@@ -178,7 +178,7 @@ public interface Processus {
     /** Mode essai : émet un événement comme le ferait un tiers ; rend son identifiant. */
     String emettre(String evenement, Map<String, Object> charge, String enregistrement);
 
-    /** Mode essai : journal ({@code evenements}, {@code notifications}, {@code echecs}), dans l'ordre d'écriture. */
+    /** Mode essai : journal ({@code evenements}, {@code notifications}, {@code courriels}, {@code echecs}, {@code appels}), dans l'ordre d'écriture. */
     List<Map<String, Object>> journal(String nom);
 
     // ---------------------------------------------------------------- primitives d'exécution

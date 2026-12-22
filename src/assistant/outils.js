@@ -178,6 +178,7 @@ const PARAMETRES = {
   deposerFichierDEssai: { module: texte('Module local'), depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous data/files/') },
   retirerRessource: { chemin: texte('Emplacement de la ressource (ex. modules/materiel/templates/ancien.pdf), qu\'aucun élément ne cite plus') },
   modifierSystemeDeDesign: { changements: objet('primaryColor, secondaryColor (#RRGGBB) ; null retire. logo: null retire le logo, font: null revient à la police par défaut (le fichier reste, à retirer par retirerRessource) ; un logo ou une police se déposent par deposerLogo, deposerPolice') },
+  reglerCourriels: { contenu: { enum: ['full', 'notice'], description: 'full : le courriel reprend le texte de la notification (défaut) ; notice : il ne cite rien de la demande' } },
   approuverDocument: { document: texte('Document « module:nom »'), scenario: texte('Scénario « module:id », non tenu à l\'écart'), enregistrement: texte('Enregistrement nommé par le scénario (name d\'une étape create)'), persona: texte('Persona pour qui le rendu est fait'), valeurs: objet('Valeurs canoniques du rendu'), empreintes: objet('Empreintes du gabarit, de l\'élément document et de la police'), par: texte('Analyste qui approuve'), instant: texte('Instant ISO 8601') },
   ajouter: { fichier: texte('Fichier du projet (chemin relatif)'), chemin: texte('Pointeur JSON ; « - » = fin d\'une liste ; vide = fichier entier'), valeur: { description: 'Valeur à ajouter' } },
   remplacer: { fichier: texte('Fichier du projet'), chemin: texte('Pointeur JSON'), valeur: { description: 'Nouvelle valeur' } },
@@ -238,7 +239,7 @@ const OBLIGATOIRES = {
   exempterDeControle: ['module', 'reprise'], leverExemption: ['module', 'reprise'],
   autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], deposerFichierDImport: ['module', 'depot', 'nom'],
   deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
-  modifierSystemeDeDesign: ['changements'],
+  modifierSystemeDeDesign: ['changements'], reglerCourriels: ['contenu'],
   approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
   ajouter: ['fichier', 'chemin', 'valeur'], remplacer: ['fichier', 'chemin', 'valeur'], supprimer: ['fichier', 'chemin'],
 };
@@ -362,7 +363,7 @@ export function cibleDe(op, espace = null) {
   if (op.op === 'autoriserReprise' || op.op === 'retirerAutorisationDeReprise') return { module: op.module, role: op.role };
   if (op.op === 'deposerFichierDImport') return { module: op.module, fichier: 'imports' };
   if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
-  if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign'].includes(op.op)) return { module: null, fichier: 'app.json' };
+  if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign', 'reglerCourriels'].includes(op.op)) return { module: null, fichier: 'app.json' };
   if (op.op === 'retirerRessource') {
     const m = /^modules\/([^/]+)\//.exec(op.chemin ?? '');
     return m ? { module: m[1], fichier: 'ressources' } : { module: null, fichier: 'app.json' };

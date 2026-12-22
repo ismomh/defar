@@ -344,6 +344,11 @@ const cible = {
    * POST /api/essai/observer ; les constats history des scénarios sont rejoués au rang 3.
    */
   historique: true,
+  /**
+   * Les notifications au canal email partent aussi par courriel (docs/conception-courriels.md) : file defar_courriel,
+   * SMTP réglé par DEFAR_COURRIEL_…, GET /api/essai/courriels à l'essai ; les constats emailed sont rejoués au rang 3.
+   */
+  courriels: true,
   voiesDeConfiguration: ['environnement'],
   /** Le fichier d'un îlot porte le nom de sa classe publique. */
   fichierIlot: ({ element }) => `${classeDeLIlot(element)}.java`,

@@ -92,7 +92,7 @@ Message automatique de Gestion des salles. Merci de ne pas y répondre.
 |---|---|
 | Accepté par le serveur | `envoye` |
 | Refus définitif du message ou de l'adresse (`5xx` sur le destinataire ou le contenu) | `echec` |
-| Refus provisoire (`4xx`), serveur injoignable, délai dépassé, certificat refusé, identifiants refusés | nouvel essai après 1 min, 5 min, 15 min, 1 h, puis toutes les 4 h |
+| Refus de l'adresse d'envoi (réglage de l'exploitant), refus provisoire (`4xx`), serveur injoignable, délai dépassé, certificat refusé, identifiants refusés | nouvel essai après 1 min, 5 min, 15 min, 1 h, puis toutes les 4 h |
 | Notification vieille de plus de 24 h | `expire` : une relance de l'avant-veille n'aide plus personne |
 | Notification déjà lue dans l'application | `inutile`, vérifié avant chaque tentative |
 | Pas d'adresse valable | `sans-adresse` |
@@ -114,10 +114,10 @@ Message automatique de Gestion des salles. Merci de ne pas y répondre.
 | `DEFAR_COURRIEL_DETOURNER_VERS` | envoie tout à cette seule adresse | — |
 
 - `aucun` sert à un relais interne sans chiffrement. Avec un mot de passe, l'application refuse de démarrer.
-- **Bibliothèque** : `spring-boot-starter-mail`, dans la version de Spring Boot du socle (4.2.0). Trois réglages ne sont pas laissés au défaut :
+- **Bibliothèque** : `angus-mail`, dans la version que gère Spring Boot 4.2.0. *Précisé en réalisant :* la bibliothèque seule, sans `spring-boot-starter-mail`, dont la configuration automatique et la sonde de santé ne servaient à rien ici. Trois points ne sont pas laissés au défaut :
   - vérification du nom du serveur, imposée et testée. Son absence a été une faille de Spring Boot ([CVE-2026-40992](https://advisories.gitlab.com/pkg/maven/org.springframework.boot/spring-boot-starter-mail/), versions 4.0.0 à 4.0.6) ;
   - délais bornés à 10 s : [certains sont infinis par défaut](https://docs.spring.io/spring-boot/4.2-SNAPSHOT/reference/io/email.html) ;
-  - sonde de santé de la messagerie coupée : une messagerie en panne ne doit pas sortir l'application du service.
+  - aucune sonde de santé de la messagerie : une messagerie en panne ne doit pas sortir l'application du service.
 - **Exchange Online** : Microsoft commence fin janvier 2027 à couper l'envoi par simple mot de passe, avec une exemption à demander avant le 31 mars 2027 ([annonce](https://techcommunity.microsoft.com/blog/exchange/reminder-smtp-auth-basic-authentication-will-be-disabled-by-default-soon/4583078)). Si l'organisation l'utilise, il faudra un relais interne ou l'étape 4 (OAuth 2). Je ne sais pas quelle messagerie sera utilisée.
 
 **C8. Rien ne part sans un geste de l'exploitant, et tout manque se voit.**
@@ -210,3 +210,12 @@ Pour l'envoi réel, plus tard : le serveur de messagerie de l'organisation, une 
 | Portable et testable ? | Oui : même message dans les deux moteurs, vecteurs communs ; l'envoi appartient à la cible. |
 | Migrations, sécurité, petites applications ? | Une table vide ; rien ne part sans configuration ; une application sans messagerie ne change pas. |
 | Principes | P-03 (aucun fournisseur au modèle), P-09 (une seule source d'adresse), P-11 (messagerie en panne, application en service), P-13 (aucune décision hors de l'application), P-14 (recette et copies isolées), P-15 (ni texte ni adresse aux journaux), P-16 (remise non vérifiée, dite), P-20 (pas de second système) |
+
+## 13. Notes de réalisation
+
+**Réalisée le 22 décembre 2026, étapes 1 à 3**, sans compte d'envoi : les essais se font contre un petit serveur SMTP écrit pour les tests. L'étape 4 attend un besoin.
+
+- **Panne générale** : serveur injoignable, certificat, identifiants ou adresse d'envoi refusés suspendent l'envoi une minute pour tous, au lieu d'user une tentative par message.
+- **Version 11** des tables du système (la 10 est celle de la tenue en charge). **`expire`** se constate quand le message redevient dû : il peut donc suivre les 24 heures de quelques heures.
+- **Section du bon** sans détail des pages : la référence compose les courriels sans les envoyer, et son bon le dit.
+- **Pas fait** : le serveur de messagerie d'essai du profil `integration`, et le parcours de bout en bout dans un navigateur (section 8). L'ouverture du lien est couverte par les tests du client, l'envoi par ceux du socle, sans être enchaînés.

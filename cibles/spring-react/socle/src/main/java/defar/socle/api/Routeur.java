@@ -648,7 +648,7 @@ public final class Routeur {
             }));
         });
         essai("GET", "minuteurs", c -> Reponse.ok(Map.of("items", moteur.processus().minuteurs())));
-        for (String journal : List.of("evenements", "notifications", "echecs", "appels")) {
+        for (String journal : List.of("evenements", "notifications", "courriels", "echecs", "appels")) {
             essai("GET", journal, c -> {
                 List<Map<String, Object>> tous = moteur.processus().journal(journal);
                 Map<String, Object> sortie = new LinkedHashMap<>();

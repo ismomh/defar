@@ -1391,6 +1391,10 @@ function phrasesManifeste(avant, apres) {
     phrases.push(db[cle] === undefined ? `${nom} du thème retiré${e}`
       : da[cle] === undefined ? `${nom} du thème : ${guillemets(db[cle])}` : `${nom} du thème : ${guillemets(da[cle])} → ${guillemets(db[cle])}`);
   }
+  // Contenu des courriels (email.content, docs/conception-courriels.md, C5) : une phrase sur ce qui sort de l'application.
+  const [ca, cb] = [avant.email?.content ?? 'full', apres.email?.content ?? 'full'];
+  if (ca !== cb) phrases.push(cb === 'notice' ? 'les courriels ne citent plus aucune donnée de la demande' : 'les courriels reprennent le texte des notifications, données de la demande comprises');
+  else if (!egal(avant.email, apres.email)) phrases.push('contenu des courriels écrit autrement, sans effet');
   if (!egal(avant.auth, apres.auth)) {
     const a = apres.auth;
     if (!a) phrases.push('authentification retirée');
@@ -1562,7 +1566,7 @@ function comparaisonGenerique(L, sorte, module, fichier, avant, apres, sortie, c
   if (sorte === 'element' && apres.type === 'workflow' && avant.type === 'workflow') { comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx); return; }
   const diff = technique(avant, apres);
   const objets = (v) => v && typeof v === 'object' && !Array.isArray(v);
-  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules', 'roles', 'designSystem'] : sorte === 'module' ? ['organization'] : [];
+  const ignorer = sorte === 'app' ? ['menu', 'auth', 'activations', 'modules', 'roles', 'designSystem', 'email'] : sorte === 'module' ? ['organization'] : [];
   // Manifeste : les capacités activées ou désactivées sont dites à part (avec leurs détails) ; « modules
   // modifiés » ne se dit que s'il reste autre chose que leurs déclarations.
   const capacites = sorte === 'app' && objets(avant) && objets(apres) ? capacitesDuManifeste(avant, apres, ctx.espace?.catalogue ?? null) : null;

@@ -1615,6 +1615,16 @@ const OPERATIONS = {
     if (entiteUtilisateurs && !login) echec('précisez l\'attribut de connexion (login) de l\'entité des utilisateurs');
     app.auth = { provider: fournisseur, ...(parametres ? { params: structuredClone(parametres) } : {}), ...(entiteUtilisateurs ? { user: { entity: entiteUtilisateurs, login, ...(email ? { email } : {}) } } : {}) };
   },
+  // Ce qu'un courriel cite de la notification (docs/conception-courriels.md, C5) ; « full », le défaut, ne s'écrit pas.
+  reglerCourriels(espace, { contenu }) {
+    if (!['full', 'notice'].includes(contenu)) echec('le contenu des courriels vaut full (le texte de la notification) ou notice (rien de la demande)', 'parametres-invalides');
+    const app = manifeste(espace);
+    if (contenu === 'notice') app.email = { ...app.email, content: 'notice' };
+    else if (app.email) {
+      delete app.email.content;
+      if (!Object.keys(app.email).length) delete app.email;
+    }
+  },
 
   // ---- Besoin et traçabilité (requirements.json) : décisions de l'analyste sur les hypothèses du cadrage
   // Une hypothèse rejetée peut encore être confirmée (l'analyste revient sur sa décision) ; une hypothèse

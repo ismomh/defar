@@ -21,7 +21,7 @@ class IdentiteDuJetonTest {
         Application a = GESTION_SALLES;
         Application.Utilisateurs u = a.utilisateurs();
         return new Application(a.nom(), a.libelle(), a.description(), a.version(), a.langue(), a.fuseau(), a.devise(), a.designSystem(), a.cible(),
-                a.fournisseurIdentite(), new Application.Utilisateurs(u.entite(), u.identifiant(), u.courriel(), revendicationLogin), revendicationRoles);
+                a.fournisseurIdentite(), new Application.Utilisateurs(u.entite(), u.identifiant(), u.courriel(), revendicationLogin), revendicationRoles, a.courrielsSansContenu());
     }
 
     @Test

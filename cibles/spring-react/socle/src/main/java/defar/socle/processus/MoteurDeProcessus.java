@@ -34,6 +34,7 @@ public final class MoteurDeProcessus implements Processus {
     private final MoteurDeWorkflow workflow;
     private final Evenements evenements;
     private final Notifications notifications;
+    private final Courriels courriels;
     private final Minuteurs minuteurs;
     private final Appels appels;
     private final Historique historique;
@@ -43,7 +44,8 @@ public final class MoteurDeProcessus implements Processus {
 
     public MoteurDeProcessus(Moteur moteur) {
         this.moteur = moteur;
-        this.notifications = new Notifications(moteur);
+        this.courriels = new Courriels(moteur);
+        this.notifications = new Notifications(moteur, courriels);
         this.evenements = new Evenements(moteur, notifications);
         Workflows workflows = new Workflows(moteur.modele());
         this.historique = new Historique(moteur, workflows, moteur.magasin().jdbc());
@@ -57,6 +59,14 @@ public final class MoteurDeProcessus implements Processus {
 
     Appels appels() {
         return appels;
+    }
+
+    Notifications notifications() {
+        return notifications;
+    }
+
+    Courriels courriels() {
+        return courriels;
     }
 
     Evenements evenements() {
@@ -340,6 +350,7 @@ public final class MoteurDeProcessus implements Processus {
         return switch (nom) {
             case "evenements" -> evenements.journal();
             case "notifications" -> notifications.journal();
+            case "courriels" -> courriels.journal();
             case "echecs" -> evenements.echecs();
             case "appels" -> appels.journal();
             default -> throw new IllegalArgumentException("journal inconnu : " + nom);

@@ -366,6 +366,30 @@ bibliothèque pure (`defar.socle.primitives`) rejoue les vecteurs `tests/vecteur
   pour une simulation mal formée) ; `POST /api/essai/horloge` fait le passage : échéances des circuits,
   recalage, minuteurs, puis livraison avec les tentatives dues.
 
+## Courriels
+
+Une notification au canal `email` part aussi par courriel ([`conception-courriels.md`](../conception-courriels.md),
+DA-30). Le message est celui de la référence (`defar.socle.courriels.Message`, vecteurs `tests/vecteurs/courriels.json`).
+
+- **File** (`defar.socle.processus.Courriels`, table `defar_courriel`) : une ligne par notification, écrite dans sa
+  transaction, et seulement si un serveur est configuré. Elle ne porte ni texte ni adresse : le texte se lit dans la
+  notification, l'adresse sur la fiche de la personne (`auth.user.email`), au moment d'envoyer.
+- **Envoi** (`ExpediteurDeCourriels`, un fil par instance, hors de toute transaction ; `EnvoiSmtp`) : la ligne est prise
+  sous un bail de 5 minutes (`FOR UPDATE SKIP LOCKED`), l'issue s'écrit par une mise à jour conditionnelle. Deux
+  instances n'envoient pas le même message ; une instance arrêtée entre l'acceptation du serveur et l'écriture de
+  l'issue le fait repartir, avec le même `Message-ID`.
+- **États** : `a_envoyer`, `en_cours`, `a_reprendre` (après 1, 5, 15 et 60 min, puis toutes les 4 h), et, clos,
+  `envoye`, `echec` (`5xx` sur le destinataire ou le contenu), `expire` (24 h), `inutile` (déjà lue), `sans-adresse`. Une
+  panne du serveur, un certificat ou des identifiants refusés, une adresse d'envoi refusée suspendent tout l'envoi une
+  minute, sans perdre de message. Les lignes closes sont effacées après 30 jours.
+- **Réglages** : `DEFAR_COURRIEL_…` (`ReglagesCourriel`, README d'une application, « Courriels »), contrôlés au
+  démarrage. `STARTTLS` est exigé et le nom du certificat vérifié. La bibliothèque est `angus-mail`, sans
+  `spring-boot-starter-mail` : ni configuration automatique, ni sonde de santé, qu'une messagerie en panne ferait échouer.
+- **Suivi**, sur le port de gestion : `defar.courriels` (nombre par `etat`) et `defar.courriels.attente` (âge en secondes
+  du plus ancien message en attente).
+- **À l'essai**, aucun client SMTP n'existe : `GET /api/essai/courriels` rend le message exact de chaque notification,
+  et l'application refuse de démarrer si `DEFAR_COURRIEL_SERVEUR` est posée.
+
 ## Paramètres applicatifs
 
 Capacité `settings/1` ([`conception-parametres.md`](../conception-parametres.md), étape 3 ;
@@ -532,7 +556,7 @@ Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colo
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
 `defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
 `defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`,
-`defar_historique`).
+`defar_historique`, `defar_compteur`, `defar_reprise`, `defar_reprise_ligne`, `defar_courriel`).
 
 | Type du modèle | Colonne |
 |---|---|

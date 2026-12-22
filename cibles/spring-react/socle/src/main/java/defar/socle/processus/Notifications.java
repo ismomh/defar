@@ -52,8 +52,11 @@ final class Notifications {
     private final JdbcTemplate jdbc;
     private final MiseEnForme miseEnForme;
 
-    Notifications(Moteur moteur) {
+    private final Courriels courriels;
+
+    Notifications(Moteur moteur, Courriels courriels) {
         this.moteur = moteur;
+        this.courriels = courriels;
         this.jdbc = moteur.magasin().jdbc();
         this.miseEnForme = new MiseEnForme(moteur.modele());
     }
@@ -108,10 +111,12 @@ final class Notifications {
         }
         String refEntite = donnees instanceof Vue vue ? vue.entite() : null;
         List<?> canaux = modele.get("channels") instanceof List<?> declares ? declares : List.of(CANAL_APPLICATION);
+        java.util.UUID id = Identifiants.uuid(Identifiants.nouveau());
         jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, false)",
-                Identifiants.uuid(Identifiants.nouveau()), to, refModele, modele.get("label"), Json.ecrire(canaux),
+                id, to, refModele, modele.get("label"), Json.ecrire(canaux),
                 rendre((String) modele.get("subject"), donnees, refEntite, extra), rendre((String) modele.get("body"), donnees, refEntite, extra),
                 entite, enregistrement, modele.get("screen"), moteur.maintenant().atOffset(ZoneOffset.UTC));
+        courriels.mettreEnFile(id, canaux);
     }
 
     private String rendre(String texte, Object donnees, String refEntite, Map<String, Object> extra) {

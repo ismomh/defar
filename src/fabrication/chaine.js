@@ -18,6 +18,7 @@ import { decrirePrimitives, variablesDuService } from './bon-primitives.js';
 import { decrireCapacites } from './bon-capacites.js';
 import { decrireParametres } from './bon-parametres.js';
 import { decrireCloisonnement } from './bon-cloisonnement.js';
+import { HORS_CHAMP_ENVOI, HORS_CHAMP_REMISE, decrireCourriels } from './bon-courriels.js';
 import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
@@ -42,7 +43,7 @@ const HORS_CHAMP = [
   'Performances et tenue en charge.',
   'Sécurité de l\'infrastructure et configuration réelle du fournisseur d\'identité (les contrôles se font en mode essai).',
   'Rendu des écrans dans le navigateur : il est vérifié par les tests de l\'interface générique, une fois pour toutes les applications.',
-  'Envoi réel des notifications hors de l\'application (courriel).',
+  HORS_CHAMP_ENVOI,
   'Migration des données d\'une version antérieure de l\'application (chantier 8).',
   'Contraintes que ni un scénario ni un contrôle dérivé n\'exerce (formes de texte, bornes de dates, contraintes entre attributs).',
 ];
@@ -340,6 +341,13 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     // Historique des actes (docs/conception-documents.md, section 10) : ligne fixe dès qu'une entité a un cycle de vie.
     const historique = decrireHistorique({ modele });
     if (historique.section) bon.historique = historique.section;
+    // Courriels (docs/conception-courriels.md, section 7) : section, réserves ; hors du champ, la remise.
+    // Chaîne arrêtée avant le rang 2 : la cible n'est pas chargée, le bon ne dit pas si elle envoie.
+    const cibleEnvoie = cible ? cible.courriels === true && nomCible !== cibleDeReference.nom : null;
+    const courriels = decrireCourriels({ modele, essai, envoie: cibleEnvoie });
+    if (courriels.section) bon.courriels = courriels.section;
+    if (courriels.section && cibleEnvoie) bon.horsChamp = bon.horsChamp.map((h) => (h === HORS_CHAMP_ENVOI ? HORS_CHAMP_REMISE : h));
+    bon.reserves.push(...courriels.reserves);
     // Documents d'un enregistrement (docs/conception-documents.md, décision 9, section 10) : section, approbations
     // recalculées (empreintes, puis rejeu du scénario de chaque approbation sur la référence), lignes fixes.
     if (Object.keys(modele.documents ?? {}).length) {
