@@ -134,12 +134,25 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
 - **États** : première lecture (squelette), actualisation discrète, liste vide, aucun résultat, échec avec « Réessayer », accès refusé.
 - **Petit écran** : sous 720 px, chaque ligne devient une carte.
 
-### Fiche à côté de la liste
+### Fiche sans quitter la liste
 
-Quand une ligne ouvre un écran `form` de la même entité, la fiche s'ouvre dans un panneau à droite (`rendu/Panneau.tsx`), sans bloquer la
-liste. En-tête : précédent, suivant, rang dans la page, « Ouvrir en pleine page », fermer. Au clavier : flèches haut et bas ou J et K d'une ligne à l'autre,
+Quand une ligne ouvre un écran `form` de la même entité, la fiche s'ouvre sans quitter la liste (`rendu/Panneau.tsx`). C'est toujours la même fiche ; seul son
+conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu/Conteneurs.tsx`) :
+
+- **À côté** (par défaut) : panneau posé à droite, qui ne bloque pas la liste et ne la rétrécit pas ; la liste défile de ce qu'il recouvre. Son bord
+  se tire à la souris ou aux flèches (`rendu/Separateur.tsx`).
+- **Au centre** : fenêtre modale, le reste de la page hors d'atteinte.
+- **En pleine page** : l'adresse propre de l'enregistrement, d'où l'on peut revenir à côté ou au centre.
+
+**La saisie suit la fiche** d'un conteneur à l'autre, bouton « Précédent » compris, sans question. Entre la liste et la pleine page, elle passe par la mémoire
+de la page (`emporter`, `ecrans/formulaire.ts`), jamais par l'adresse ni par le stockage du navigateur. Toute autre sortie garde sa confirmation.
+
+Le conteneur choisi (par écran) et la largeur du panneau sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
+ne sont pas dans l'adresse : un lien partagé s'ouvre comme le préfère celui qui le reçoit.
+
+En-tête : précédent, suivant, rang dans la page, choix du conteneur, fermer. Au clavier, à côté de la liste : flèches haut et bas ou J et K d'une ligne à l'autre,
 Entrée pour ouvrir, Échap pour fermer (le focus revient à la ligne). Une saisie en cours retient le changement de ligne et la fermeture. Sous
-1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche à côté, le panneau se pose par-dessus la liste. « Retour à
+1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche, le panneau couvre la liste. « Retour à
 la liste » ramène à la même page, au même filtre et à la même ligne. Un écran `masterDetail` garde sa fiche à droite ; sans ligne choisie, il invite
 à en choisir une au lieu de montrer une fiche vide.
 

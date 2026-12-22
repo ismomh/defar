@@ -1,6 +1,6 @@
 # Créer un écran et un scénario dans le studio, sans l'assistant
 
-> **Statut :** proposée le 22 décembre 2026, **en attente de la validation d'Ismaël. Aucun code avant elle.** Seule la création d'un écran tout sur une page (disposition A) est déjà validée ([DA-28](decisions/registre.md)).
+> **Statut :** **validée par Ismaël le 22 décembre 2026** ([DA-28](decisions/registre.md)), section 12 comprise. Réalisation en cours ; l'avancement se lit dans la section 10.
 > **Origine :** seconde moitié de DA-26. Brief [UX-S](design/ux-s/README.md), [maquette UX-S](design/maquettes/UX-S/README.md) rendue le 22 décembre 2026.
 > **Périmètre :** le studio et l'outillage. Ni le métamodèle, ni le contrat d'API, ni les cibles ne changent. Ce qui est dit du code a été lu ou essayé sur `gestion-salles` et `guichet-epreuve` le 22 décembre 2026.
 
@@ -222,7 +222,7 @@ Chaque étape est une PR, avec les tests du studio dans un navigateur. Les proje
 
 Mise en page au pixel ; renommer un écran ou un scénario ; saisir les gestes rares et la situation de départ ; réordonner les groupes du menu ; jouer contre une application fabriquée depuis le studio ; garder l'historique des passages.
 
-## 12. Ce que tu valides
+## 12. Ce qu'Ismaël a validé le 22 décembre 2026
 
 1. Les corrections R1 à R12 à la maquette, sans nouvelle maquette.
 2. Les cinq opérations, et leur ouverture à l'assistant avec signalement des attentes modifiées. L'autre choix, les réserver à l'analyste, est plus strict, mais l'assistant ne pourrait plus corriger un scénario qu'il a mal écrit autrement qu'en en ajoutant un.

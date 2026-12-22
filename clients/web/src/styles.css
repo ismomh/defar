@@ -65,7 +65,7 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-menu.ant-layout-sider-collapsed .df-replier { justify-content: center; }
 
 /* ---------- contenu */
-.df-contenu { padding: 20px 24px 32px; min-width: 0; min-height: 0; flex: 1; overflow: auto; }
+.df-contenu { padding: 20px 24px 32px; min-width: 0; min-height: 0; flex: 1; overflow: auto; isolation: isolate; }
 #df-contenu { outline: none; }
 .df-contenu .df-fil { margin-bottom: 12px; }
 .df-ecran { max-width: 1400px; }
@@ -88,7 +88,6 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-autres-actions { display: flex; flex-direction: column; gap: 4px; }
 .df-autres-actions .ant-btn { justify-content: flex-start; }
 .df-retour { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--df-texte-discret); }
-.df-retour + * { margin-top: 8px !important; }
 
 .df-ligne { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
 .df-ligne > .df-champ { flex: 1 1 200px; min-width: 0; }
@@ -194,21 +193,36 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 
 @media (max-width: 719px) { .df-contenu .ant-table-cell { padding-inline: 8px !important; } .df-recherche { width: 100%; } }
 
-/* ---------- fiche à côté de sa liste : place réservée, jamais par-dessus, sauf sur un écran étroit */
+/* ---------- fiche sans quitter sa liste : panneau posé à droite, ou au centre ; toute la place sur un écran étroit */
 #df-emplacement-du-panneau { display: contents; }
-.df-panneau { flex: none; width: clamp(400px, 42vw, 640px); min-height: 0; display: flex; flex-direction: column; background: var(--df-panneau); border-left: 1px solid var(--df-bordure); outline: none; animation: df-panneau-entree var(--df-moyen) var(--df-courbe); }
+.df-panneau { position: absolute; inset: 0 0 0 auto; width: var(--df-largeur-du-panneau, 540px); z-index: 10; min-height: 0; display: flex; flex-direction: column; background: var(--df-panneau); border-left: 1px solid var(--df-bordure); box-shadow: var(--df-ombre); outline: none; animation: df-panneau-entree var(--df-moyen) var(--df-courbe); }
+/* La liste garde sa largeur ; elle défile de ce que le panneau recouvre, et un élément qui prend le focus en sort. */
+:root[style*="--df-recouvrement"] .df-corps > .df-contenu { scroll-padding-right: calc(var(--df-recouvrement, 0px) + 24px); }
+:root[style*="--df-recouvrement"] .df-corps > .df-contenu .df-ecran { position: relative; }
+:root[style*="--df-recouvrement"] .df-corps > .df-contenu .df-ecran::after { content: ""; position: absolute; top: 0; left: 100%; width: var(--df-recouvrement, 0px); height: 1px; }
+.df-voile-de-fiche { position: fixed; inset: 0; z-index: 899; background: var(--df-voile); }
+.df-panneau-centre { position: fixed; z-index: 900; inset: 6vh auto auto 50%; width: min(760px, calc(100vw - 48px)); max-height: 88vh; transform: translateX(-50%); border: 0; border-radius: 12px; box-shadow: var(--df-ombre-menu); animation-name: df-centre-entree; }
+@keyframes df-centre-entree { from { opacity: 0; } }
+.df-separateur { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; z-index: 1; cursor: col-resize; touch-action: none; }
+.df-separateur::after { content: ""; position: absolute; top: 50%; left: 3px; width: 3px; height: 28px; margin-top: -14px; border-radius: 2px; background: var(--df-bordure-champ); }
+.df-separateur:hover, .df-separateur:focus-visible { background: color-mix(in srgb, var(--df-accent) 25%, transparent); }
+.df-choix-du-conteneur { display: inline-flex; gap: 2px; padding: 1px; border: 1px solid var(--df-bordure); border-radius: 7px; }
+.df-choix-du-conteneur [aria-pressed="true"] { background: var(--df-accent-doux); color: var(--df-accent); }
+.df-choix-pleine-page { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--df-texte); }
+.df-choix-pleine-page:hover { background: var(--df-accent-doux); }
+.df-tete-de-page { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.df-tete-de-page + * { margin-top: 8px !important; }
 @keyframes df-panneau-entree { from { transform: translateX(12px); opacity: 0; } }
 .df-panneau-barre { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 12px; border-bottom: 1px solid var(--df-bordure); }
 .df-panneau-rang { color: var(--df-texte-discret); font-size: 13px; font-variant-numeric: tabular-nums; margin-left: 4px; white-space: nowrap; }
 .df-panneau-fin { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.df-panneau-plein { font-size: 13px; white-space: nowrap; }
 .df-panneau-corps { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 24px; }
 .df-panneau .df-titre h2 { font-size: 18px; line-height: 26px; }
 .df-panneau .df-etapes { padding: 12px 8px; }
 .df-panneau .df-etapes .ant-steps-item-title { font-size: 12px; }
 .df-panneau .df-colonnes { grid-template-columns: 1fr; }
 .df-panneau .df-colonne { grid-column: auto !important; }
-@media (max-width: 1024px) { .df-panneau { position: absolute; inset: 0; width: auto; z-index: 30; border-left: 0; } }
+@media (max-width: 1024px) { .df-panneau { inset: 0; width: auto; z-index: 30; border-left: 0; box-shadow: none; } }
 .df-tableau-statique { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 8px; overflow: hidden; }
 .df-liste-d-elements { list-style: none; margin: 0; padding: 0; }
 .df-liste-d-elements > li + li { border-top: 1px solid var(--df-bordure); }
@@ -319,7 +333,7 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 }
 
 @media print {
-  .df-essai, .df-entete, .df-menu, .df-panneau, .df-titre-actions, .df-criteres, .df-barre, .df-retour, .df-evitement, .ant-pagination { display: none !important; }
+  .df-essai, .df-entete, .df-menu, .df-panneau, .df-voile-de-fiche, .df-choix-du-conteneur, .df-titre-actions, .df-criteres, .df-barre, .df-retour, .df-evitement, .ant-pagination { display: none !important; }
   .df-application, .df-contenu, .df-corps, .df-coquille, html, body, #racine { height: auto !important; overflow: visible !important; display: block !important; }
   .df-contenu { padding: 0; }
   body { background: var(--df-papier); }

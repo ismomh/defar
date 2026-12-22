@@ -7,11 +7,12 @@ import { PageDeGalerie, routeurDeGalerie } from '../galerie/Page';
 import { sansSelection } from '../ecrans/PageEcran';
 import { META_DE_GALERIE } from '../galerie/donnees';
 import { tableauPrincipal } from '../modele/modele';
+import { affichage, relireAffichage } from '../theme/affichage';
 import { normaliserEcran } from './noeuds';
 
 const [premiere, deuxieme] = COMMANDES as [typeof COMMANDES[0], typeof COMMANDES[0]];
 const largeurDOrigine = window.innerWidth;
-beforeEach(() => { window.innerWidth = 1440; });
+beforeEach(() => { window.innerWidth = 1440; window.localStorage.clear(); affichage.pour('essai', 'awa'); });
 afterEach(() => { window.innerWidth = largeurDOrigine; });
 
 function ouvrir(adresse: string) {
@@ -90,7 +91,7 @@ describe('liste et fiche à côté', () => {
     ouvrir('/e/atelier/commande-list');
     fireEvent.click(await screen.findByRole('button', { name: `Actions sur ${String(deuxieme._display)}` }));
     const noms = (await screen.findAllByRole('menuitem')).map((e) => e.textContent);
-    expect(noms).toEqual(['Ouvrir', 'Ouvrir en pleine page', 'Copier le lien', 'Valider', 'Refuser']);
+    expect(noms).toEqual(['Ouvrir', 'Ouvrir au centre', 'Ouvrir en pleine page', 'Copier le lien', 'Valider', 'Refuser']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Refuser' }));
     // Le refus exige une note : la même fenêtre que dans la fiche.
     expect((await screen.findByRole('dialog')).textContent).toContain('Note');
@@ -102,6 +103,62 @@ describe('liste et fiche à côté', () => {
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
     ouvrir('/e/atelier/commande-panne');
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeTruthy();
+  });
+});
+
+describe('conteneurs de la fiche', () => {
+  const objet = (dans: HTMLElement = document.body) => within(dans).getByRole('textbox', { name: /Objet/ }) as HTMLInputElement;
+  const nom = `Fiche ${String(premiere._display)}`;
+
+  it('passe du côté au centre sans perdre la saisie, et le retient pour cet écran', async () => {
+    const { lieu } = ouvrir(`/e/atelier/commande-list?ouvert=${premiere.id}`);
+    const cote = await screen.findByRole('complementary', { name: nom });
+    fireEvent.change(await within(cote).findByRole('textbox', { name: /Objet/ }), { target: { value: 'Saisie en cours' } });
+    fireEvent.click(within(cote).getByRole('button', { name: 'Au centre' }));
+    const centre = await screen.findByRole('dialog', { name: nom });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(objet(centre).value).toBe('Saisie en cours');
+    expect(lieu()).toContain(premiere.id);
+    expect(affichage.lire().ecrans['atelier:commande-list']?.conteneur).toBe('centre');
+    fireEvent.click(within(centre).getByRole('button', { name: 'À côté de la liste' }));
+    expect(objet(await screen.findByRole('complementary', { name: nom })).value).toBe('Saisie en cours');
+  });
+
+  it("emporte la saisie en pleine page et la ramène au centre, sans demander à la quitter", async () => {
+    const { lieu } = ouvrir(`/e/atelier/commande-list?page=1&tri=-budget&ouvert=${premiere.id}`);
+    fireEvent.change(await screen.findByRole('textbox', { name: /Objet/ }), { target: { value: 'Saisie en cours' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Ouvrir en pleine page' }));
+    await waitFor(() => expect(lieu()).toBe(`/e/atelier/commande-detail/${premiere.id}`));
+    expect((await screen.findByRole('textbox', { name: /Objet/ }) as HTMLInputElement).value).toBe('Saisie en cours');
+    fireEvent.click(screen.getByRole('button', { name: 'Au centre' }));
+    expect(objet(await screen.findByRole('dialog', { name: nom })).value).toBe('Saisie en cours');
+    expect(lieu()).toContain('tri=-budget');
+    expect(screen.queryByText('Quitter sans enregistrer ?')).toBeNull();
+  });
+
+  it('retient encore la saisie quand on quitte la pleine page pour la liste seule', async () => {
+    const { lieu } = ouvrir(`/e/atelier/commande-detail/${premiere.id}`);
+    fireEvent.change(await screen.findByRole('textbox', { name: /Objet/ }), { target: { value: 'Saisie en cours' } });
+    fireEvent.click(screen.getByRole('link', { name: /retour à la liste/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rester sur la page' }));
+    expect(lieu()).toContain('commande-detail');
+  });
+
+  it('règle la largeur du panneau au clavier, dans ses bornes, et la garde', async () => {
+    ouvrir(`/e/atelier/commande-list?ouvert=${premiere.id}`);
+    const bord = await screen.findByRole('separator', { name: 'Largeur de la fiche' });
+    const avant = Number(bord.getAttribute('aria-valuenow'));
+    fireEvent.keyDown(bord, { key: 'ArrowLeft' });
+    expect(Number(bord.getAttribute('aria-valuenow'))).toBe(avant + 24);
+    fireEvent.keyDown(bord, { key: 'End' });
+    fireEvent.keyDown(bord, { key: 'ArrowRight' });
+    expect(bord.getAttribute('aria-valuenow')).toBe('400');
+    expect(affichage.lire().largeurDuPanneau).toBe(400);
+  });
+
+  it('ignore des préférences illisibles ou inconnues', () => {
+    expect(relireAffichage('{')).toEqual({ largeurDuPanneau: null, ecrans: {} });
+    expect(relireAffichage('{"largeurDuPanneau":12,"ecrans":{"a:b":{"conteneur":"lune"},"a:c":{"conteneur":"centre"}}}')).toEqual({ largeurDuPanneau: null, ecrans: { 'a:c': { conteneur: 'centre' } } });
   });
 });
 

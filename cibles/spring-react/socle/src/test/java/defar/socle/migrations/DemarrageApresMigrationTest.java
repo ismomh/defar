@@ -292,6 +292,100 @@ class DemarrageApresMigrationTest {
         }
     }
 
+    /**
+     * Demandes en cours d'approbation (docs/conception-mise-a-jour.md, section 2 et M4). Une réservation de 60 personnes
+     * attend le gestionnaire, puis le directeur. Aucune des versions suivantes ne change le schéma, donc aucune migration
+     * ne parle du circuit : sans contrôle au démarrage, le gestionnaire viserait l'étape du directeur à sa place.
+     */
+    @Test
+    void unCircuitOuvertQuiNeRetrouvePasSaDefinitionEmpecheDeDemarrer() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").sql());
+        String id;
+        try (ConfigurableApplicationContext application = demarrer(v1)) {
+            jdbc.update("INSERT INTO rh_socle_structure (id, code, libelle) VALUES (gen_random_uuid(), 'S1', 'Structure fictive')");
+            for (String matricule : List.of("chef", "awa", "gestion", "direction")) {
+                jdbc.update("INSERT INTO rh_socle_agent (id, matricule, nom_complet, structure_id) SELECT gen_random_uuid(), ?, ?, id FROM rh_socle_structure",
+                        matricule, matricule);
+            }
+            jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite) SELECT gen_random_uuid(), 'Baobab', id, 100 FROM reservations_type_salle WHERE code = 'REUNION'");
+            Moteur moteur = application.getBean(Moteur.class);
+            Session chef = moteur.inscrire("chef", "chef", "Chef", List.of("agent"));
+            Session awa = moteur.inscrire("awa", "awa", "Awa", List.of("agent"));
+            moteur.inscrire("gestion", "gestion", "Gestion", List.of("gestionnaire-salles"));
+            moteur.inscrire("direction", "direction", "Direction", List.of("directeur"));
+            id = (String) moteur.ecriture().creer(awa, RESERVATION, Map.of("objet", "Séminaire", "debut", "2099-01-05T09:00:00Z",
+                    "fin", "2099-01-05T11:00:00Z", "participants", 60, "salle", jdbc.queryForObject("SELECT id::text FROM reservations_salle", String.class))).get("id");
+            moteur.transition(awa, RESERVATION, id, "soumettre", Map.of());
+            moteur.transition(chef, RESERVATION, id, "valider", Map.of());
+        }
+
+        // Un visa inséré : c'est le cas où un visa faux serait donné sans aucun signe.
+        Versions securite = salles("0.2.0").avec(m -> etapes(m).add(1, Map.of("label", "Sécurité", "approver", Map.of("role", "reservations:gestionnaire"))));
+        assertTrue(Migration.suivante(v1, Schema.VERSION_SYSTEME, securite.charger(), Renommages.AUCUN, "v2").vide(), "la migration ne voit pas le circuit");
+        assertRefus(securite, "étapes « Chef de service », « Gestionnaire des salles », « Directeur » à l'ouverture, "
+                + "« Chef de service », « Sécurité », « Gestionnaire des salles », « Directeur » dans le modèle");
+        // Deux visas échangés, puis retirés.
+        assertRefus(salles("0.2.0").avec(m -> java.util.Collections.swap(etapes(m), 1, 2)), "« Chef de service », « Directeur », « Gestionnaire des salles » dans le modèle");
+        assertRefus(salles("0.2.0").avec(m -> etapes(m).subList(1, 3).clear()), "à l'ouverture, « Chef de service » dans le modèle");
+        // Transition renommée, qui ne passe plus par un circuit, ou qui ne part plus de l'état.
+        assertRefus(salles("0.2.0").avec(m -> transition(m).put("id", "approuver")), "la transition n'est plus dans le modèle");
+        assertRefus(salles("0.2.0").avec(m -> transition(m).put("approval", null)), "la transition ne passe plus par ce circuit");
+        assertRefus(salles("0.2.0").avec(m -> transition(m).put("from", List.of("BROUILLON"))), "la transition ne part plus de l'état « SOUMISE »");
+        // Se passer de la vérification de la base ne lève pas ce refus.
+        Exception refus = assertThrows(Exception.class, () -> demarrer(securite.charger(), Map.of("defar.base.verifier", "false")).close());
+        assertTrue(cause(refus).contains("1 demande(s) en cours d'approbation"), cause(refus));
+
+        // Une version qui ne touche pas au circuit démarre ; la demande finit avec ses trois visas, chacun de la bonne personne.
+        try (ConfigurableApplicationContext application = demarrer(salles("0.2.0").avec(m -> transition(m).put("label", "Accorder")).charger())) {
+            Moteur moteur = application.getBean(Moteur.class);
+            moteur.transition(moteur.session("gestion"), RESERVATION, id, "valider", Map.of());
+            assertEquals("SOUMISE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+            assertThrows(Exception.class, () -> moteur.transition(moteur.session("gestion"), RESERVATION, id, "valider", Map.of()));
+            moteur.transition(moteur.session("direction"), RESERVATION, id, "valider", Map.of());
+            assertEquals("VALIDEE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+        }
+        // Plus aucune demande en cours : la version refusée démarre.
+        demarrer(securite.charger()).close();
+        // Un circuit resté ouvert sur un enregistrement supprimé ne compte pas.
+        jdbc.update("UPDATE defar_approbation SET statut = 'open'");
+        jdbc.update("UPDATE reservations_reservation SET _supprime = true");
+        demarrer(securite.charger()).close();
+    }
+
+    private static final String RESERVATION = "reservations:Reservation";
+
+    /** gestion-salles sans ses parties à implémenter, que le socle seul n'a pas : pas de contrôle de chevauchement, chef nommé. */
+    private static Versions salles(String version) {
+        return Versions.de("gestion-salles").version(version).avec(m -> {
+            Versions.objet(Versions.objet(m, "entities"), RESERVATION).put("validations", List.of());
+            etapes(m).set(0, new HashMap<>(Map.of("label", "Chef de service", "approver", Map.of("user", "chef"))));
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> workflow(Map<String, Object> modele) {
+        return (Map<String, Object>) ((List<?>) modele.get("workflows")).get(0);
+    }
+
+    /** Transition « valider », celle du circuit. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> transition(Map<String, Object> modele) {
+        return ((List<Map<String, Object>>) workflow(modele).get("transitions")).stream().filter(t -> "valider".equals(t.get("id"))).findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> etapes(Map<String, Object> modele) {
+        return (List<Object>) Versions.objet(Versions.objet(workflow(modele), "approvals"), "circuit-validation").get("steps");
+    }
+
+    private void assertRefus(Versions version, String motif) {
+        Exception refus = assertThrows(Exception.class, () -> demarrer(version.charger()).close());
+        assertTrue(cause(refus).contains("1 demande(s) en cours d'approbation ne correspondent plus au modèle « gestion-salles » version 0.2.0"), cause(refus));
+        assertTrue(cause(refus).contains("1 × « reservations:Reservation », transition « valider », circuit « circuit-validation » : "), cause(refus));
+        assertTrue(cause(refus).contains(motif), cause(refus));
+    }
+
     private static String cause(Throwable erreur) {
         StringBuilder messages = new StringBuilder();
         for (Throwable t = erreur; t != null; t = t.getCause()) {

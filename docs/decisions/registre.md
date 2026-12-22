@@ -289,16 +289,26 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 ## 4 quater. Évolution en service
 
 ### DA-23 — Mise à jour d'une application en service
-- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions M1 à M13 de [conception-mise-a-jour.md](../conception-mise-a-jour.md)), sans code ; à relire avec les leçons du pilote avant toute réalisation. Ismaël peut revenir sur chacune (section 11 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions M1 à M13 de [conception-mise-a-jour.md](../conception-mise-a-jour.md)) ; réalisation commencée le même jour, le pilote étant reporté par Ismaël après la fin du produit : M4 faite dans `spring-react`. Ismaël peut revenir sur chacune (section 11 de la conception).
 - **Contexte :** lot L3, chantier 8 ; suite de DA-01 et DA-02, et de la décision 4 du second pilote, validée le 8 déc. 2026 (« les demandes en cours finissent sous l'ancienne version »). Un essai du 22 déc. 2026 montre qu'un circuit modifié fait valider une étape par la mauvaise personne sur `spring-react`, sans migration ni avertissement.
 - **Options pour les circuits ouverts :** (a) ils finissent avec les étapes prévues à leur ouverture ; (b) ils sont fondus dans le nouveau circuit ; (c) ils recommencent ; (d) toute l'ancienne version de l'application reste à côté.
 - **Recommandation et raison :** (a) par défaut, (c) sur décision explicite. (b) suppose que deux étapes se valent ; (d) double les écrans et les droits pour quelques semaines de demandes.
 - **Autres choix :** modèle livré archivé dans le projet et `renames.json` versionné ; un plan unique, indépendant de la cible ; décisions de l'analyste dans une liste fermée, jamais du SQL ; répétition obligatoire sur une copie restaurée, dont le compte rendu ne donne que des nombres ; arrêt court, retour arrière par la sauvegarde.
-- **Conséquences :** nouveaux fichiers du projet (`renames.json`, `releases/`), capacité `formerCircuits/1`, entrée d'historique `migrated` ; rien à activer, aucun modèle existant ne change. D'ici la réalisation, ne pas mettre à jour une application qui a des circuits ouverts dont la définition change.
+- **Conséquences :** nouveaux fichiers du projet (`renames.json`, `releases/`), capacité `formerCircuits/1`, entrée d'historique `migrated` ; rien à activer, aucun modèle existant ne change. D'ici M7, une version qui change un circuit attend la fin des demandes ouvertes : l'application refuse de démarrer (M4).
 - **Principes :** P-18, P-03, P-04, P-05, P-07, P-14, P-16, P-17 ; aucun n'est modifié ; grille EXT-02 en section 11 de la conception.
 - **Preuves attendues :** section 10 de la conception (vecteurs du plan, quatre cas de circuit sur PostgreSQL, projet cloné, reprise après échec, montée de `rh-socle`).
 
-## 4 quinquies. Studio sans l'assistant
+## 4 quinquies. Studio
+
+### DA-25 — Studio Web centralisé : une passerelle devant le studio actuel
+- **Statut :** **par délégation le 22 déc. 2026** (décisions W1 à W10, S1 et S2 de [conception-studio-web.md](../conception-studio-web.md)), sans code. Le lot est avancé avant le pilote par Ismaël le même jour. Hébergement, fournisseur d'identité de l'organisation, assistant partagé et maquettes restent à lui (section 10 de la conception).
+- **Contexte :** suite de DA-06. L'analyste doit concevoir depuis un navigateur, sur plusieurs projets, sans rien installer ; et le studio ne permet pas de créer sans l'IA un écran, le menu, un scénario ou une personne d'essai.
+- **Options :** (a) une passerelle (connexion, droits, projets) devant le serveur actuel, un processus par projet ; (b) rendre le serveur actuel multi-projets de l'intérieur ; (c) réécrire sur la pile de production.
+- **Recommandation et raison :** (a). Un essai avec trois projets montre que le serveur actuel s'y prête sans modification, et qu'un projet occupé ne ralentit pas les autres ; (b) mêlerait les données de tous dans un processus qui se bloque pendant les scénarios ; (c) est contraire à P-20.
+- **Autres choix :** une personne à la fois écrit dans un projet ; publier crée une révision Git au nom de la personne ; un projet qui contient du code n'entre pas par l'import ; l'IA est éteinte par défaut ; le studio est complété pour s'en passer avant d'être ouvert à un analyste.
+- **Conséquences :** le mode local et le format des projets ne changent pas ; opérations typées à ajouter pour le menu, les scénarios et le jeu d'essai ; l'assistant partagé demanderait de modifier [usage-ia.md](../usage-ia.md). Un processus par projet ne protège pas d'un code hostile : limite écrite.
+- **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
+- **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
 ### DA-26 — Le studio se suffit sans l'assistant, sauf pour créer un écran ou un scénario
 - **Statut :** **par délégation le 22 déc. 2026** ; première moitié réalisée le même jour, seconde moitié en attente de la maquette UX-S. Ismaël peut revenir dessus.
@@ -309,15 +319,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Conséquences :** sept opérations typées de plus (`docs/edition.md`), trois sortes de fiches ; ni le modèle ni le contrat ne changent.
 - **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
 
-### DA-28 — Créer un écran dans le studio : tout sur une page
-- **Statut :** **validée par Ismaël le 22 déc. 2026**, pour la seule disposition de la création d'un écran. Sans code.
+### DA-28 — Créer un écran et un scénario dans le studio, sans l'assistant
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, en deux temps : la disposition de la création d'un écran avec la maquette, puis la conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md) (sa section 12), le même jour. Réalisation en neuf étapes et deux livraisons.
 - **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
 - **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
 - **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.
 - **Numéro :** écrite DA-24 sur la branche de la maquette, renumérotée le même jour (DA-24 est prise par la feuille de route).
-- **Restent à confirmer :** les scénarios en vue du groupe « Modèle », les deux composants nouveaux (rendu sélectionnable, étape de scénario), le fond de la ligne sélectionnée, et le rang du chantier dans la feuille de route.
-- **Conséquences :** aucune sur le modèle ni sur les cibles. La conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md), proposée le même jour, attend la validation d'Ismaël avant tout code.
-- **Preuves attendues :** à fixer par la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+- **Autres choix validés :** les scénarios en vue du groupe « Modèle », la page Besoin gardant le lien avec les exigences ; deux composants nouveaux du système Atelier (rendu sélectionnable, étape de scénario) ; fond `surface-control` pour la ligne choisie d'une liste ; douze corrections à la maquette (R1 à R12) ; cinq opérations typées de scénario, ouvertes aussi à l'assistant avec signalement d'une attente modifiée ; gestes rares et situation de départ en lecture seule ; chantier mené tout de suite, avant d'ouvrir le Studio Web à un analyste.
+- **Conséquences :** aucune sur le modèle, le contrat ni les cibles. Avant toute surface de scénario, le journal des saisies joint à l'assistant doit taire les scénarios tenus à l'écart.
+- **Preuves attendues :** section 10 de la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
 
 ## 5. Modèle de fiche pour une décision future
 

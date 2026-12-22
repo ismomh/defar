@@ -7,6 +7,7 @@ import { App as Antd, ConfigProvider } from 'antd';
 import frFR from 'antd/locale/fr_FR';
 import 'dayjs/locale/fr';
 import { ReglagesDApparence } from '../coquille/Coquille';
+import { affichage } from '../theme/affichage';
 import { apparence } from '../theme/apparence';
 import { useThemeApplique } from '../theme/appliquer';
 import { ACCENT_PAR_DEFAUT, COULEURS, POLICE } from '../theme/jetons';
@@ -52,4 +53,5 @@ function Galerie() {
 }
 
 apparence.pour('galerie', null);
+affichage.pour('galerie', null);
 createRoot(document.getElementById('racine')!).render(<StrictMode><Galerie /></StrictMode>);

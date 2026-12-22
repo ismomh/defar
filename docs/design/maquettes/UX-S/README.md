@@ -8,7 +8,9 @@ C'est une **maquette, pas le produit** : rien n'est réalisé dans le studio. Ca
 
 **Création d'un écran : disposition A, tout sur une page** (retenue par Ismaël le 22 décembre 2026, DA-28). L'objet, la forme, le titre et le contenu se règlent à gauche, et le rendu suit à droite à chaque choix. La disposition B, en trois pas (`CreationPas.dc.html`), est gardée ici pour mémoire : plus calme, elle montre le résultat trop tard.
 
-## Ce qui est proposé, à confirmer
+## Ce qui était proposé, confirmé le même jour
+
+Voir la [conception](../../../conception-ecrans-scenarios.md), qui l'emporte sur la maquette là où les deux diffèrent (corrections R1 à R12).
 
 - **Place des scénarios** : une vue du groupe « Modèle », à côté des écrans et des droits qu'ils vérifient. La page Besoin garde le lien entre exigences et scénarios.
 - **Deux composants nouveaux** du système Atelier, faute d'équivalent :
