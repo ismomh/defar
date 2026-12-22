@@ -25,7 +25,7 @@ Charte, vision et gouvernance (consolidation du 15 décembre 2026) : principes d
 - Écrans : vocabulaire repris du format JSON de la librairie de wireframes `ismomh/wf`.
 - Le modèle reste **indépendant de la stack** : rien de spécifique à une pile (Spring, .NET, et Jmix au départ) dans les schémas ; la correspondance vit dans le socle de chaque cible.
 - L'utilisateur final de la plateforme est un **analyste**, pas un développeur.
-- Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain).
+- Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain). Règles d'usage de l'IA (fournisseur, données permises, personnes autorisées ; retenues par délégation le 22 décembre 2026, DA-10) : [`docs/usage-ia.md`](docs/usage-ia.md), obligatoires avant le temps 2 du pilote et toute donnée réelle.
 - Le préfixe d'une référence inter-modules est le **nom du module** (`rh-socle:Agent`), sans alias.
 - Expressions : JSON Logic standard + **bibliothèque fermée d'opérateurs** de la plateforme ; tout opérateur inconnu est refusé.
 - Version des dépendances facultative pour un module local, obligatoire pour un module du catalogue.

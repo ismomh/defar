@@ -16,6 +16,8 @@ lance le serveur sur l'entrée et la sortie standard. Pour un client comme Claud
 
 Chaque proposition est enregistrée dans `<projet>/.defar/propositions/<id>.json` : l'analyste la retrouve dans le **studio** (`npm run studio -- <projet>`, voir [`studio.md`](studio.md#ce-qui-est-fait)) et y décide ligne par ligne. Une proposition dont un fichier qu'elle écrit a changé depuis sa préparation est périmée tant qu'elle n'a pas été rejouée sur l'état actuel ; rejouée avec les mêmes lignes, elle redevient en attente (édition directe, étape 3 : [`conception-edition-directe.md`](conception-edition-directe.md), section 12). Statuts : en attente, acceptée, refusée, périmée ; « périmée » est calculé à la lecture et jamais écrit au registre (un « périmée » écrit par une version antérieure se lit « en attente »). Une demande de revue faite dans le studio (« Demander une revue ») n'est pas un statut : elle est notée dans l'attribut `revue` de la proposition (`{ demandes: [{ date, fichier }], retours: [{ date, auteur, texte }] }`, page de revue sous `<projet>/.defar/revues/`), et la proposition reste acceptable ou refusable, par l'analyste comme par `accepter` et `refuser`.
 
+**Avant tout usage sur un projet réel**, lire les règles d'usage de l'IA : [`usage-ia.md`](usage-ia.md) (fournisseur, données permises, personnes autorisées).
+
 ## Outils
 
 | Outil | Rôle |
