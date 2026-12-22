@@ -25,7 +25,7 @@ npm run essayer -- <projet> [--catalogue <dossier>] [--port 8080] [--hote 127.0.
 
 `demarrer(dossier, { catalogue, essai })` charge le projet, le valide (un projet invalide n'est pas exécuté), le résout, charge les implémentations de la cible `reference`, crée le moteur et son API.
 
-**Chargement du modèle (garanti).** Avant toute chose, le moteur contrôle le modèle résolu (`controlerModele`) et **refuse de démarrer** sur : un format inconnu (`defar-modele/1` et `defar-modele/2` seuls) ; une rubrique de premier niveau qu'il ne connaît pas pour ce format (`timers` et `services` n'existent qu'en `/2`) ; un `/2` sans liste `capabilities`, ou qui cite une capacité qu'il ne connaît pas (il connaît `dataScope/1`, `documents/1`, `excludedApprovers/1`, `import/1`, `organization/1`, `sequences/1`, `services/1`, `settings/1`, `systemTransitions/1`, `timers/1`) ; un motif (`pattern`) de service hors du sous-ensemble sans retour arrière. Une cible fait de même avec ses propres capacités : mieux vaut ne pas démarrer que d'ignorer un minuteur ou un appel. En **mode essai** (par défaut) le moteur repart du jeu d'essai (`reinitialiser`) ; sinon il charge les seules données de référence (`installer`).
+**Chargement du modèle (garanti).** Avant toute chose, le moteur contrôle le modèle résolu (`controlerModele`) et **refuse de démarrer** sur : un format inconnu (`defar-modele/1` et `defar-modele/2` seuls) ; une rubrique de premier niveau qu'il ne connaît pas pour ce format (`timers` et `services` n'existent qu'en `/2`) ; un `/2` sans liste `capabilities`, ou qui cite une capacité qu'il ne connaît pas (il connaît `dataScope/1`, `delegation/1`, `documents/1`, `excludedApprovers/1`, `import/1`, `organization/1`, `sequences/1`, `services/1`, `settings/1`, `systemTransitions/1`, `timers/1`) ; un motif (`pattern`) de service hors du sous-ensemble sans retour arrière. Une cible fait de même avec ses propres capacités : mieux vaut ne pas démarrer que d'ignorer un minuteur ou un appel. En **mode essai** (par défaut) le moteur repart du jeu d'essai (`reinitialiser`) ; sinon il charge les seules données de référence (`installer`).
 
 `npm run essayer` sert l'API sur HTTP (et l'interface construite de `clients/web/dist` si elle existe), avec l'authentification du mode essai : HTTP Basic dont le nom d'utilisateur est un persona (ou son identifiant de connexion), mot de passe ignoré. La sonde de santé est `GET /sante` → `{"status":"UP"}`.
 
@@ -369,9 +369,34 @@ Un **circuit** s'ouvre quand l'enregistrement entre dans l'état de départ d'un
 
 Une cible où d'autres transactions peuvent tenir des circuits pendant le passage (décisions, réaction qui annule plusieurs enregistrements, autre instance) ne doit pas **s'interbloquer** avec elles : soit elle ne tient qu'un circuit à la fois (`dotnet-react` : un circuit par transaction), soit elle n'attend jamais un circuit tenu ailleurs et le laisse au passage suivant (`spring-react` : `FOR UPDATE SKIP LOCKED`). Les relances se comptent par délai écoulé depuis l'ouverture de l'étape : un circuit laissé ainsi reçoit au passage suivant toutes celles qui sont dues, sans perte ni doublon. Il est recommandé qu'un circuit dont le traitement échoue n'empêche pas celui des autres (`dotnet-react` et `spring-react`, un circuit par transaction, les traitent tous, puis relèvent la première erreur ; le circuit en échec est laissé au passage suivant).
 
+### Remplacements
+
+Un circuit qui porte `delegation` (capacité `delegation/1`, [`conception-remplacements.md`](conception-remplacements.md)) admet qu'un approbateur absent soit remplacé. `src/execution/remplacements.js` tient les lignes (`_replacements`), `src/execution/workflow.js` décide qui est attendu et à quel titre (`titre`). Tests : `tests/remplacements.test.js`.
+
+**Une ligne** : personne absente, remplaçant, premier et dernier jour (inclus, dans le fuseau de l'application), modules (`null` : tous). Elle ne se modifie ni ne se supprime ; on l'arrête. Rien n'en est recopié dans les circuits : tout se juge **à chaque requête**, si bien que les demandes déjà en attente au début de la période apparaissent chez le remplaçant, et le quittent à la fin ou à l'arrêt.
+
+**Décider en remplacement.** L'utilisateur est attendu à une étape `pending` à la place d'un de ses approbateurs, la personne absente, si toutes ces conditions sont vraies :
+
+1. le circuit porte `delegation`, et une ligne en cours du module nomme l'utilisateur remplaçant de cette personne ;
+2. l'utilisateur n'est ni l'auteur (sauf `allowSelfApproval`), ni l'auteur déclaré d'une reprise, ni une personne d'`excludeApprovers` ;
+3. si `delegation` exige un rôle, il le porte dans la session de la requête et la portée de ce rôle couvre l'enregistrement ;
+4. la personne absente **pourrait encore décider elle-même** : rôle toujours porté, non écartée. Seule sa désignation propre compte : on ne remplace pas une personne à l'étape où elle-même n'est que remplaçante (pas de chaîne).
+
+La personne absente garde ses tâches et peut décider ; le premier des deux l'emporte. Attendu à la même étape en son nom et en remplacement, l'utilisateur décide **en son nom**.
+
+**Une seule décision par tour.** Qui a décidé une étape en remplacement n'en décide aucune autre du même circuit ouvert, à aucun titre ; qui a décidé en son nom n'en décide plus en remplacement. `canDecide` est alors faux, l'étape n'est pas dans ses tâches, l'accord est refusé (`403`) et `_allowed.unavailable` dit pourquoi. En parallèle, un accord en son nom vaut pour toutes ses étapes, un accord en remplacement pour une seule, la première.
+
+**Lire.** Le remplaçant lit l'enregistrement tant qu'une étape l'y attend, comme tout approbateur, puis seulement ceux qu'il a décidés. `awaitingDecision`, les tâches, `canDecide` et les listes suivent la même règle.
+
+**Trace.** L'étape décidée garde `onBehalfOf`, la personne absente, à côté de `by`, qui reste qui a décidé ; l'historique le porte sur `step` et sur la `transition` que cette décision franchit, refus compris.
+
+**Déclarer et arrêter** : contrôles dans l'ordre de `declarer` (`403` avant `422`) ; codes dans [`contrat-api.md`](contrat-api.md), « Remplacements ».
+
+**Prévenir.** Une demande ou une relance à un approbateur va aussi, avec le même modèle, à ceux qui peuvent décider à sa place, une seule fois par personne ; le corps est complété de « En remplacement de … ». `replacement-started` part une fois au remplaçant, à la déclaration si la période a commencé, sinon au premier passage du jour (avant les échéances), avec le nombre de demandes déjà en attente. `replacement-changed` prévient les deux personnes, sauf l'auteur du geste, d'une déclaration faite par un gestionnaire et de tout arrêt.
+
 ### Tâches — `GET /api/tasks`
 
-Une tâche par étape `pending` dont l'utilisateur est approbateur, sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `dueAt` : échéance de l'étape (ouverture + `timeout`, durée fixe : un mois vaut 30 jours, sans jours ouvrés), seulement si elle déclare un délai ; `late` : échéance atteinte à l'horloge de l'application (`false` sans délai) ; les mêmes `dueAt` et `late` sont servis sur l'étape `pending` de `_approval` (`echeanceDe`, `src/execution/workflow.js`) ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité (voir « Écran d'un enregistrement ») ; `structure` : pour une entité cloisonnée, `{ id, _display }` de la structure au bout de `dataScope`, `null` si un maillon est vide, clé absente si un membre du chemin n'est pas lisible (`structureLisible`, `src/execution/moteur.js` : niveau du premier membre sur l'enregistrement, puis `suiteIllisible`), ajoutée après la pagination ([`conception-structure-des-taches.md`](conception-structure-des-taches.md)).
+Une tâche par étape `pending` dont l'utilisateur est approbateur, ou qu'il peut décider en remplacement (`onBehalfOf`, voir « Remplacements »), sur un enregistrement vivant ; `id` = `<circuit>.<rang de l'étape>` ; triées par ouverture de l'étape. `dueAt` : échéance de l'étape (ouverture + `timeout`, durée fixe : un mois vaut 30 jours, sans jours ouvrés), seulement si elle déclare un délai ; `late` : échéance atteinte à l'horloge de l'application (`false` sans délai) ; les mêmes `dueAt` et `late` sont servis sur l'étape `pending` de `_approval` (`echeanceDe`, `src/execution/workflow.js`) ; `screen` : l'écran d'une fonctionnalité de l'utilisateur qui affiche l'entité (voir « Écran d'un enregistrement ») ; `structure` : pour une entité cloisonnée, `{ id, _display }` de la structure au bout de `dataScope`, `null` si un maillon est vide, clé absente si un membre du chemin n'est pas lisible (`structureLisible`, `src/execution/moteur.js` : niveau du premier membre sur l'enregistrement, puis `suiteIllisible`), ajoutée après la pagination ([`conception-structure-des-taches.md`](conception-structure-des-taches.md)).
 
 ### Écran d'un enregistrement
 
@@ -697,6 +722,7 @@ Forme RFC 9457 du contrat (`type`, `title`, `status`, `code`, `detail`, `errors`
 | Paramètres applicatifs | Paramètres applicatifs | `parametres.js` (`lister`, `modifier`, `revenirAuDefaut`, `historique`, `valeursCourantes`, `poserValeursDEssai`), `moteur.js` (`contexte`, `reinitialiser`), `meta.js`, `openapi.js` (`cheminsParametres`) |
 | Documents | Documents | `documents.js` (`aLaDemande`, `produire`, `verifier`, `valeursCanoniques`, `observer`), `src/pdf/` (`pont.js`, `pdf.js`), `moteur.js` (`lireFichier`, `presenter`) |
 | Références séquentielles | Références séquentielles | `numerotation.js` (`attributionsALaCreation`, `prochainNumero`, `attribuer`, `porterCompteurs`), `src/numerotation.js`, `magasin.js` (`avancerCompteur`, `porterCompteur`), `moteur.js` (`creer`, `modifier`, `charger`, `controlerModele`), `workflow.js` (`franchir`) |
+| Remplacements | Remplacements | `remplacements.js` (`lister`, `candidats`, `declarer`, `arreter`, `remplacantsDe`, `annoncerLesDebuts`), `workflow.js` (`titre`, `etapesDecidees`) |
 
 ## Écarts connus entre la référence et le contrat
 

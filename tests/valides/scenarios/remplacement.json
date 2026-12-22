@@ -1,0 +1,49 @@
+{
+  "scenarios": [
+    {
+      "id": "remplacement",
+      "label": "Un approbateur absent est remplacé",
+      "steps": [
+        {
+          "as": "ibrahima",
+          "replace": {
+            "by": "mariama",
+            "from": "2027-01-04",
+            "to": "2027-01-08",
+            "modules": [
+              "reservations"
+            ]
+          }
+        },
+        {
+          "as": "mariama",
+          "transition": "valider",
+          "on": "reunion",
+          "expect": {
+            "history": {
+              "last": [
+                {
+                  "kind": "step",
+                  "by": {
+                    "persona": "mariama"
+                  },
+                  "onBehalfOf": {
+                    "persona": "ibrahima"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "as": "moussa",
+          "replace": {
+            "by": "mariama",
+            "for": "ibrahima",
+            "stop": true
+          }
+        }
+      ]
+    }
+  ]
+}

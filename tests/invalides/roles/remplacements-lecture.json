@@ -1,0 +1,8 @@
+{
+  "roles": {
+    "gestion-absences": {
+      "label": "Gestion des absences",
+      "replacements": "read"
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { avecReprises, reprisesPermises } from './reprise.js';
 import { estObjet, sansVide } from './commun.js';
 import { calculable, premierIllisible } from './agregats.js';
 import { avecParametres, modifiables } from './parametres.js';
+import { avecRemplacements, metaRemplacements } from './remplacements.js';
 import { documentsDeLEntite } from './documents.js';
 
 /** Chemin anonyme d'une ressource du système de design (docs/contrat-api.md, « Métadonnées »). */
@@ -256,5 +257,7 @@ export function metaApplication(moteur, session) {
     // Paramètres applicatifs que l'utilisateur peut modifier (entrée de menu /parametres) : clé absente
     // si le modèle n'en déclare aucun, pour qu'un modèle sans paramètre serve les mêmes métadonnées.
     ...(avecParametres(moteur) ? { settings: modifiables(moteur, session) } : {}),
+    // Remplacements (page /remplacements du client) : clé absente si aucun circuit n'admet de remplaçant.
+    ...(avecRemplacements(moteur) ? { replacements: metaRemplacements(moteur, session) } : {}),
   };
 }

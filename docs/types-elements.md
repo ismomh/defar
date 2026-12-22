@@ -149,7 +149,7 @@ Exemple : `examples/catalogue/business-lifecycle/` (schéma et validateur) et `e
 - Machine à états sur une entité : `stateField` (attribut `enum` dont les valeurs sont les états), `initial`, `final`.
 - Transitions : `id`, `from` (un ou plusieurs états), `to`, `roles` (rôles du module), `when` (JSON Logic), `requires` (attributs à renseigner), `approval`, `onComplete` (`notify`, `set`, `emit`), `system` (transition réservée au système : refusée à tout utilisateur, franchie seulement par la réaction `transition` d'un abonnement ; exclut `roles` ; requiert la capacité `systemTransitions/1`).
 - Version du type : 1 (`elementTypes.workflow.version`, `$id` en `v1.json`). Le workflow n'a pas encore de traducteur : sa résolution reste dans le noyau (rubrique `workflows`).
-- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation`, étapes avec approbateur (`role`, `user` ou `rule` de type `approver`), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
+- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation` (`true` ou `{ role }`), étapes avec approbateur (`role`, `user` ou `rule` de type `approver`), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
 
 Vérifications du validateur du type :
 
