@@ -1,10 +1,25 @@
 # Feuille de route consolidée
 
-> Compléments du 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)), adoptés par Ismaël le même jour (DA-01 à DA-14 validées avec amendements). La feuille de route elle-même reste à valider.
+> **Statut :** proposée le 15 décembre 2026, **validée par Ismaël le 22 décembre 2026 telle que proposée**. C'est désormais **la seule feuille de route** : elle fixe l'ordre des travaux. `CLAUDE.md` et [`orientation.md`](orientation.md) y renvoient ; ils gardent le détail de ce qui a été réalisé rang par rang.
+> **Origine :** elle prolonge l'ordre validé le 8 décembre 2026 ([`programme-version-utilisable.md`](programme-version-utilisable.md)) ; elle n'en crée pas un autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification. Compléments du 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)) : DA-01 à DA-14 validées avec amendements.
+> **Conduite :** le 22 décembre 2026, Ismaël a aussi donné délégation pour mener L5-1, `rh-socle`, les deux temps du pilote, puis L3 et L4 sans attendre une réponse à chaque question, avec un point court aux étapes clés. Une décision prise ainsi est notée « par délégation » au [registre](decisions/registre.md).
 
-> **Statut :** proposition du 15 décembre 2026, **à valider par Ismaël**. Tant qu'elle ne l'est pas, l'ordre qui fait foi reste celui de `CLAUDE.md` (« État des travaux et suite ») et de [`programme-version-utilisable.md`](programme-version-utilisable.md), validé le 8 décembre 2026.
-> **Principe :** cette feuille de route **prolonge** l'ordre validé ; elle n'en crée pas une autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification.
-> **Une fois validée**, elle devient la seule feuille de route : `CLAUDE.md` et `docs/orientation.md` y renverront au lieu de la répéter.
+## 0. Où en est-on (22 décembre 2026)
+
+| Lot | État | Ce qui reste |
+|---|---|---|
+| **L0** Gouvernance et hygiène | **Fait** (15 décembre) | — |
+| **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | conception des rapports ; xlsx et compositions de la reprise, différés |
+| **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
+| **L2** Second pilote | **Prochain lot** | avant le temps 1 : version de `rh-socle` avec les données du personnel ; avant le temps 2 : règles d'usage de l'IA (DA-10) |
+| **L3** Évolution en service | À faire | conception du chantier 8, possible pendant L2 |
+| **L4** Maturité pour la production | À faire | après L3 |
+| **L5** (reste), **L6** | Au fil du pilote | — |
+| **L7 à L12** | Plus tard | — |
+
+Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
+
+**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. La conception des rapports et celle du chantier 8 avancent en parallèle : le pilote n'en dépend pas.
 
 ## 1. Rapprochement : rangs validés et lots
 
@@ -32,6 +47,8 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L0 — Gouvernance et hygiène (quelques jours)
 
+**Fait le 15 décembre 2026.**
+
 - **Objectif :** que les documents de référence, la CI et les décisions soient à jour avant d'engager la suite.
 - **Contenu :** livrables A à G de cette mission ; registre des décisions ; renvois de `CLAUDE.md` ; CI `dotnet-react` (DA-07) ; corrections documentaires (rang 6 de `orientation.md`, mention de Jmix et de « `dotnet-react` ensuite » dans `CLAUDE.md`) ; écrire la garantie de livraison des événements dans `docs/execution.md`, telle que le code la donne (boîte d'envoi transactionnelle ; réaction en échec consignée sans nouvel essai ; « au moins une fois » seulement après les tests de panne de L4, DA-11 amendée) ; statut « non qualifiée, vulnérabilité NU1903 connue » de `dotnet-react` (DA-07).
 - **Dépendances :** aucune.
@@ -40,6 +57,8 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
 
+**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). Reste la conception des rapports, dont le pilote ne dépend pas.
+
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
 - **Dépendances :** revue par Ismaël des 21 décisions de la reprise, faite le 15 décembre 2026 (validées avec amendements, `conception-reprise.md`, section 0).
@@ -47,6 +66,8 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Arbitrages :** maquettes Claude Design de la page `/reprise` (UX-R1, avant la page définitive) et de l'éditeur de reprises du studio (UX-R2, avant l'étape 5).
 
 ### L2 — Second pilote (rang 8)
+
+**Prochain lot.** Avant le temps 1, une version de `rh-socle` doit porter les données du personnel : fonction, poste, date d'embauche, prise de service, et la règle « structure désignée = la mienne » (décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md)). La version 1.5.0 n'a que le niveau « site ». La même version peut ouvrir `Agent` et `Structure` à la reprise (`write`), ce qui permettra d'éprouver à l'exécution une reprise sur l'entité d'une dépendance.
 
 - **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
 - **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA, **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
@@ -79,7 +100,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L5 — Thème et expérience des applications (rang 11)
 
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
-- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 et L5-3 à valider) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
+- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026, avant le temps 1 du pilote**, DA-18 ; L5-2 pendant le pilote et L5-3 selon le pilote, chacun avec sa conception ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
 - **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
 
@@ -123,9 +144,10 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ## 3. Enchaînement
 
 ```text
-L0 ─► L1 ─► L2 ─────────────► L4 ─► (première mise en production)
-             │   L3 (conception pendant L2, réalisation après) ─┘
-             └─ L5 et L6 au fil du pilote
+L0 ─► L1 (reprise) ─► L5-1 ─► L2 ─────────────► L4 ─► (première mise en production)
+      │                       │   L3 (conception pendant L2, réalisation après) ─┘
+      │                       └─ reste de L5 et L6 au fil du pilote
+      └─ conception des rapports, en parallèle
 L4 ─► L7 (conception) ─► L7 (réalisation) ─► L8
 L4 + une seconde application en service ─► L9 ─► L10
 L11 : minimum au L2, le reste avec L7

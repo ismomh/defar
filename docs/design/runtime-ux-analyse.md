@@ -127,7 +127,7 @@ Sans changer l'ordre validé, je propose de **remplir le lot L5** avec cette rec
 | Sous-lot | Contenu | Quand |
 |---|---|---|
 | **L5-0 Conception** | Brief UX-RT dans Claude Design, validation par Ismaël, `tokens.json` des applications, fiches DT-1 à DT-11 | **Maintenant**, en parallèle de la reprise (L1) : c'est du travail de conception, sans code |
-| **L5-1 Fondations et DataGrid** | Premier lot de réalisation (section 7) | **Avant le temps 1 du pilote (L2)** — **à arbitrer** : c'est la seule avance proposée, parce que le pilote est la première fois que de vrais utilisateurs verront une application ; sinon après L4 comme prévu |
+| **L5-1 Fondations et DataGrid** | Premier lot de réalisation (section 7) | **Avant le temps 1 du pilote (L2)** — tranché, réalisé le 22 décembre 2026 : c'est la seule avance proposée, parce que le pilote est la première fois que de vrais utilisateurs verront une application ; sinon après L4 comme prévu |
 | **L5-2 Split View et conteneurs** | Split View redimensionnable (refonte de `masterDetail`), Center Peek, passage fluide entre conteneurs, options d'affichage (colonnes, ordre, largeur), fiche EXT-02 `views` / `open` | Pendant le pilote |
 | **L5-3 Vues et filtres avancés** | Vues personnelles, filtres ET / OU, regroupement serveur, Ctrl/Cmd+K | Selon le pilote |
 | L6 (inchangé) | Actions de masse (chantier 21), édition en cellule, Kanban | Après conception dédiée |
