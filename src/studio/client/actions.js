@@ -1,7 +1,8 @@
 // Studio, client : actions de la page (boutons data-action) : conversation, brouillon, hypothèses, revue d'une
 // proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
 import * as S from '../interface.js';
-import { JETON, adresseApi, appeler, ecrireSaisie } from './api.js';
+import { appeler, demander, ecrireSaisie } from './api.js';
+import { avertirTaille } from './avis.js';
 import { amenerEnHaut, pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
@@ -9,7 +10,7 @@ import { telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
-import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
+import { annulerConfirmation, apresLesSaisies, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
 import { jouerDepuisLaPage } from './vue-scenarios.js';
 import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
@@ -337,8 +338,9 @@ export async function agir(action, element) {
       corps.append('fichier', fichier);
       corps.append('sorte', 'gabarit');
       corps.append('module', module);
-      const reponse = await fetch(adresseApi('/api/ressources'), { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const reponse = await demander('/api/ressources', { method: 'POST', body: corps });
       const depot = await reponse.json().catch(() => ({}));
+      if (depot.code === 'projet-trop-grand') { avertirTaille(fichier.name, depot.details.tailleMo); return; }
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Gabarit refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
         dessiner();
@@ -357,8 +359,9 @@ export async function agir(action, element) {
       corps.append('fichier', fichier);
       corps.append('sorte', 'fichier-d-import');
       corps.append('module', module);
-      const reponse = await fetch(adresseApi('/api/ressources'), { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const reponse = await demander('/api/ressources', { method: 'POST', body: corps });
       const depot = await reponse.json().catch(() => ({}));
+      if (depot.code === 'projet-trop-grand') { avertirTaille(fichier.name, depot.details.tailleMo); return; }
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Fichier refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
         dessiner();
@@ -500,6 +503,15 @@ export async function agir(action, element) {
       return;
     }
     if (action === 'essayer') {
+      // Studio Web : l'essai s'ouvre à la place de la page, et « Quitter l'essai » y ramène ; la saisie en cours d'abord.
+      if (etat.projetWeb) {
+        const avant = etat.statutSaisie;
+        await apresLesSaisies();
+        if (etat.statutSaisie !== avant && etat.statutSaisie?.variant === 'erreur') { etat.message = { variant: 'warning', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }; dessiner(); return; }
+        const r = await appeler('POST', '/api/essayer', {});
+        location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`);
+        return;
+      }
       etat.message = { variant: 'info', titre: 'Démarrage de l\'aperçu…' };
       dessiner();
       const r = await appeler('POST', '/api/essayer', {});

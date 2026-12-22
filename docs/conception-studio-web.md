@@ -238,7 +238,7 @@ Rien ici ne touche L3, l'export Excel ni `clients/web/`.
 - **C3.** Des documents plus anciens rattachent la sauvegarde et les manifestes à L4. Le studio a les siens ; ils ne préjugent pas de ceux des applications.
 - **O1.** Application de bureau sans installation (DA-06, option c) : écartée, elle ne centralise rien.
 - **O2.** Nombre d'analystes simultanés : inconnu. Les plafonds se règlent par configuration.
-- **O3.** Un essai par personne plutôt que par projet : à l'étape 2. À l'étape 1, l'essai du projet est commun, comme aujourd'hui.
+- **O3.** Un essai par personne plutôt que par projet : fait le 22 décembre 2026, avec les écrans de la maquette UX-E.
 
 **Grille EXT-02 :** aucun concept n'entre au métamodèle. Les mécanismes existants suffisent pour le modèle ; ce qui s'ajoute est autour de lui.
 

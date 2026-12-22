@@ -17,7 +17,9 @@
 
 ### Connexion et mots de passe
 
-| Sujet | État | Ce qui manque côté serveur |
+> **Étape faite le 22 décembre 2026** (captures `docs/captures/studio-web/`, `node scripts/capturer-studio-web.mjs`). L'heure du prochain essai est écrite par le navigateur, à l'heure de la personne. La session expirée ne retire plus la page : les requêtes refusées repartent après la reconnexion (`src/studio/client/seance.js`). Le menu du compte, qui mène à « Changer mon mot de passe », vient avec la barre ; d'ici là le lien est sur « Mes projets ».
+
+| Sujet | État avant P7 | Ce qui manquait côté serveur |
 |---|---|---|
 | Connexion, message unique, lien d'invitation, lien expiré, compte non admis | Déjà là | — |
 | Trop d'essais | À compléter | l'heure du prochain essai ; la page rend les champs inactifs jusque-là |
@@ -27,7 +29,9 @@
 
 ### Accueil et création
 
-| Sujet | État | Ce qui manque côté serveur |
+> **Étape faite le 22 décembre 2026** (captures 8 à 13). Différences avec la maquette : les scénarios en échec et la demande de publication n'y sont pas encore (étape « Publication et versions »), ni les projets archivés (« Administration »), ni l'import ; la bascule de thème vient avec la barre. Le modèle « Registre à tenir » a deux rôles, et non un : gestionnaire et lecteurs. Un projet vide naît avec un module à son nom et un rôle « Utilisateur », sans quoi il s'ouvrirait sur une erreur. À l'arrivée, le reste de la Vue d'ensemble demeure sous « Par où commencer ».
+
+| Sujet | État avant P7 | Ce qui manquait côté serveur |
 |---|---|---|
 | Liste des projets | À compléter | la route donne le nom, mon droit et qui a la main. Manquent : brouillon (étapes, auteurs), dernière version, erreurs du modèle, scénarios en échec, demande de publication. À garder en résumé : calculer 40 projets à chaque visite serait trop lent |
 | « Reprendre où vous en étiez » | Absent | le dernier projet et la dernière page, par personne |
@@ -44,7 +48,11 @@
 | Saisie en cours gardée, puis remise | Déjà là | l'écran seulement : le texte reste dans la page, et le serveur refuse déjà une remise si l'élément a changé |
 | Essai | À compléter | un essai par personne (il est commun au projet), « Remettre au départ », « Quitter l'essai » |
 
+> **Étape faite le 22 décembre 2026** (captures 14 à 22, et 23 à 25 pour l'essai). Différences avec la maquette : les pages « Membres » et « Versions » et les scénarios en échec arrivent avec leurs étapes ; les champs en lecture gardent le cadenas du studio ; un bouton « Ne pas la garder » permet d'oublier une saisie gardée ; sur un téléphone, « Essayer » se réduit à son icône pour laisser place au nom du projet ; sur une tablette, le menu reste déplié tant que la personne ne le replie pas, comme dans le studio. Une saisie dont le champ a changé entre-temps n'est jamais remise : le texte reste affiché, à recopier. L'essai montre la vraie application, sur toute la largeur, sous l'en-tête de la maquette ; elle garde sa barre « Mode essai » pour l'horloge et les parties à développer, sans le choix de la personne ni la remise au départ, qui sont dans l'en-tête. Un projet sans écran n'offre ni l'un ni l'autre.
+
 ### Publication et versions
+
+> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » est dans l'écran « Membres ». « Importer dans ce projet » est venu avec l'import.
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
@@ -59,13 +67,17 @@
 
 ### Membres
 
+> **Étape faite le 22 décembre 2026** (captures 34 à 38). Différences avec la maquette : la case de l'assistant est fermée pour un lecteur (« Pas pour un lecteur »), qui ne pourrait pas s'en servir ; deux personnes du même nom se distinguent par leur identifiant, montré au seul responsable ; quand la règle « Faire publier par une autre personne » est cochée dans un projet à un seul responsable, la page prévient qu'il pourrait ne plus pouvoir publier. Sur un téléphone, le tableau se lit personne par personne.
+
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
-| Changer un droit, retirer, dernier responsable protégé | Déjà là | un concepteur qui devient lecteur doit aussi perdre la main |
+| Changer un droit, retirer, dernier responsable protégé | Déjà là | un concepteur qui devient lecteur perd aussi la main (étape 3) |
 | Ajouter en choisissant dans une liste | Absent | la liste des personnes admises est réservée à l'administrateur ; il en faut une, réduite aux noms, pour les responsables |
 | Assistant autorisé par personne | Déjà là | écrit, dans la suite de la PR #27 |
 
 ### Administration
+
+> **Étape faite le 22 décembre 2026** (captures 39 à 47). Différences avec la maquette : retirer la seule personne responsable d'un projet fait nommer son remplaçant dans la même carte (T2), jamais l'administrateur qui agit (T1) ; le journal dit le numéro d'une version (T3) et montre aussi les connexions ; le plafond a son bouton « Enregistrer le plafond » et rappelle le maximum du serveur (T4) ; les personnes sont rangées par nom. Sur un téléphone, chaque tableau se lit fiche par fiche. Un projet archivé se voit déjà dans l'accueil et dans le projet, ce que la maquette rangeait dans les états.
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
@@ -80,12 +92,16 @@
 
 ### États
 
+> **Étape faite le 22 décembre 2026** (captures 48 à 56). Différences avec la maquette : une place se libère dès qu'un projet n'est plus ouvert chez personne, et non après 30 minutes, parce qu'un projet au repos cède déjà sa place ; l'avis de taille atteinte se ferme ; une page de plus, « Vous n'êtes plus membre de ce projet », quand on est retiré pendant qu'on y travaille, avec la saisie en cours à recopier. Quand le studio est arrêté, c'est le mandataire (Caddy) qui sert la page d'attente.
+
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
 | Introuvable, service indisponible, trop de projets ouverts | Déjà là | — |
 | Projet archivé, taille atteinte | Absent | voir Administration |
 
 ### Export et import
+
+> **Étape faite le 22 décembre 2026** (captures 57 à 67). Différences avec la maquette : le module absent est nommé par son nom technique, le seul que porte le fichier ; un projet neuf naît « Jamais publié », son contenu dans un premier brouillon ; un message de plus quand une autre personne a la main, et quand le fichier est identique au projet. L'import demande JavaScript ; sans lui, l'option ne s'affiche pas.
 
 **La partie serveur est déjà écrite**, avec l'export et l'import de `docs/studio-web.md`. L'import n'a donc pas à attendre, une fois ces points repris :
 
@@ -100,8 +116,8 @@
 
 ## 3. Suite du lot L3 à reprendre
 
-« Repartir de cette version » ramène aussi l'ancienne liste des renommages (`renames.json`). À la mise à jour d'une application en service, des données pourraient ne plus suivre leur nouveau nom. Le brouillon le signale déjà en clair. À corriger avec l'étape « Publication et versions ».
+« Repartir de cette version » ramène aussi l'ancienne liste des renommages (`renames.json`). À la mise à jour d'une application en service, des données pourraient ne plus suivre leur nouveau nom. Le brouillon le signalait déjà en clair. **Corrigé le 22 décembre 2026** : la reprise garde les renommages déjà faits et ajoute les renommages inverses.
 
 ## 4. Remplissage, pas des écarts
 
-Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Le code admet 20 Mo par fichier importé ; le plafond validé est de 20 USD par mois.
+Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Les trois premiers sont les valeurs de départ, réglables dans l'administration ; le plafond validé est de 20 USD par mois.

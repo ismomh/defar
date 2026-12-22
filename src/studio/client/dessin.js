@@ -8,6 +8,8 @@ import { PAGES, conteneursDesZones, gabarit, nommerReperes, zones } from './cadr
 import { VUES_MODELE, etat, racine, route } from './etat.js';
 import { demarrerHorloge, majConversation, saisieEnCours } from './flux.js';
 import { ficheDe, lireFiches } from './modele.js';
+import { vueMembres } from './membres.js';
+import { lireLaPage, vuePublier, vueVersions } from './publication.js';
 import { vueAccueil } from './vue-accueil.js';
 import { vueAnomalies } from './vue-anomalies.js';
 import { vueAssistant } from './vue-assistant.js';
@@ -19,6 +21,7 @@ import { fichesCycles, vueCycles } from './vue-cycles.js';
 import { fichesDroitsALire, vueDroits } from './vue-droits.js';
 import { chargerApercuModele, fichesEcrans, vueEcrans } from './vue-ecrans.js';
 import { poserLePlan } from './surfaces-ecrans.js';
+import { remettreLesSaisies } from './saisie.js';
 import { chargerCreation } from './vue-creation-ecran.js';
 import { fichesObjets, vueObjets } from './vue-objets.js';
 import { fichesParametres, vueParametres } from './vue-parametres.js';
@@ -38,7 +41,7 @@ import { fichesEssai, vueEssai } from './vue-essai.js';
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
-  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon,
+  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon, publier: vuePublier, versions: vueVersions, membres: vueMembres,
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai, scenarios: vueScenarios,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
@@ -142,11 +145,12 @@ function montrerLigneActive() {
   if (l.top < c.top || l.bottom > c.bottom) corps.scrollTop += l.top - c.top - Math.max(0, (c.height - l.height) / 3);
 }
 
-export function dessiner() {
+/** `cadreSeul` : la barre et le menu seulement ; le contenu attend la fin de la saisie en cours (flux.js). */
+export function dessiner({ cadreSeul = false } = {}) {
   if (!etat.projet) return;
   const r = route();
   const vue = VUES[r.vue];
-  etat.aRedessiner = false;
+  etat.aRedessiner = cadreSeul;
   const z = zones(r, vue());
   // Une autre question d'« Expliquer un droit » est la même vue : le focus reste sur la liste où l'on choisit.
   const cleRoute = JSON.stringify(r.element?.sorte === 'explication' ? { vue: r.vue, element: 'explication' } : r);
@@ -169,6 +173,7 @@ export function dessiner() {
     const aRendre = [];
     if (z.barre !== dessinees.barre) aRendre.push(remplacer('barre', z.barre));
     if (z.menu !== dessinees.menu) aRendre.push(remplacer('menu', z.menu));
+    if (cadreSeul) z.contenu = dessinees.contenu;
     if (z.contenu !== dessinees.contenu) {
       const memeVue = dessinees.route === cleRoute;
       const memeColonne = memeVue || (VUES_MODELE.includes(r.vue) && dessinees.vue === r.vue);
@@ -191,6 +196,7 @@ export function dessiner() {
     if (aRendre.some(Boolean)) requestAnimationFrame(() => { if (document.activeElement === document.body) rendreTout(); });
     Object.assign(dessinees, z, { route: cleRoute, vue: r.vue });
   }
+  remettreLesSaisies();
   if (r.vue === 'ecrans') poserLePlan();
   document.title = `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
   nommerReperes();
@@ -338,4 +344,5 @@ export async function charger({ garderMessage = false, siChange = false, differe
   chargerCreation();
   chargerApercuDocument();
   chargerEssaiReprise();
+  lireLaPage();
 }

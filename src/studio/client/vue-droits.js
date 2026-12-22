@@ -10,7 +10,7 @@
 // applicatifs.
 import { APPLICATION } from '../adresses.js';
 import { cellule, echapper, elementListe, pluriel } from './commun.js';
-import { etat, route } from './etat.js';
+import { etat, route, sansAssistant } from './etat.js';
 import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, erreurDeFiche, ficheDe, ficheEnChargement, ficheIntrouvable, libelleModule, lienCellule, lienElement, ligneObjet, listeEtFiche,
   listeLiens, modulesIndex,
@@ -145,7 +145,7 @@ ${sans}
  * l'édition directe) : un bouton par colonne, nommé par le rôle.
  */
 function proposerRolesApplicatifs(colonnes) {
-  if (!colonnes?.length) return '';
+  if (!colonnes?.length || sansAssistant()) return '';
   const boutons = colonnes.map((c) => {
     const element = { sorte: 'roleApplicatif', nom: c.nom, libelle: `Rôle applicatif ${c.label}` };
     return `<button type="button" class="studio-proposer" data-action="proposer" data-element="${echapper(JSON.stringify(element))}" aria-label="${echapper(`Proposer un changement : ${element.libelle}`)}"><wf-icon name="message"></wf-icon><span>${echapper(c.label)}</span></button>`;
