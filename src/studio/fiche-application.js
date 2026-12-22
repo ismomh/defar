@@ -111,7 +111,7 @@ export function enregistrementsDe(espace, module, nom) {
 }
 
 /** Attribut qui nomme un enregistrement : celui d'affichage, sinon la clé métier, sinon le premier. */
-const nommant = (def) => def?.display ?? def?.key ?? Object.keys(objet(def?.attributes))[0] ?? null;
+export const nommant = (def) => def?.display ?? def?.key ?? Object.keys(objet(def?.attributes))[0] ?? null;
 
 /** Choix d'une relation : { valeur (clé métier ou { ref }), libelle } des enregistrements qui peuvent être cités. */
 function choixDeLaCible(espace, lire, module, ref) {
@@ -131,9 +131,11 @@ function choixDeLaCible(espace, lire, module, ref) {
 /**
  * Champs de saisie d'un enregistrement : attributs, puis relations. Un champ que la page ne sait pas saisir porte
  * `lecture` (fichier d'essai) ; un attribut calculé ou numéroté et l'inverse d'une relation sont omis. Une composition
- * porte les champs de ses lignes (`champs`), sans la relation qui revient au parent.
+ * porte les champs de ses lignes (`champs`), sans la relation qui revient au parent. `cibles` : dire l'objet que vise
+ * chaque relation (`cible`), pour y proposer aussi un enregistrement créé par un scénario.
  */
-function champsDe(espace, lire, module, nom, { imbrique = false, parent = null } = {}) {
+export function champsDe(espace, lire, module, nom, { imbrique = false, parent = null, cibles = false } = {}) {
+  const vers = (ref) => { const t = resoudre(String(ref), module); return cibles ? { cible: `${t.module}:${t.nom}` } : {}; };
   const def = lire(`modules/${module}/domain.json`)?.entities?.[nom];
   const attributs = Object.entries(objet(def?.attributes)).filter(([, a]) => !a?.computed && !a?.sequence).map(([n, a]) => {
     const c = { nom: n, label: a.label ?? libelleParDefaut(n), type: a.type, ...(a.required && a.default === undefined ? { requis: true } : {}), ...(a.multiline ? { long: true } : {}) };
@@ -142,26 +144,26 @@ function champsDe(espace, lire, module, nom, { imbrique = false, parent = null }
       const liste = lire(`modules/${e.module}/domain.json`)?.enums?.[e.nom];
       c.options = (Array.isArray(liste) ? liste.map((x) => ({ code: x })) : liste?.values ?? []).map((v) => ({ valeur: v.code, libelle: v.label ?? v.code }));
     }
-    if (a.type === 'reference') { c.type = 'relation'; c.options = choixDeLaCible(espace, lire, module, a.reference); }
+    if (a.type === 'reference') { c.type = 'relation'; c.options = choixDeLaCible(espace, lire, module, a.reference); Object.assign(c, vers(a.reference)); }
     if (a.type === 'file' || a.type === 'image') c.lecture = 'fichier';
     return c;
   });
   const relations = Object.entries(objet(def?.relations)).flatMap(([n, r]) => {
     const base = { nom: n, label: r.label ?? libelleParDefaut(n), ...(r.required && r.default === undefined ? { requis: true } : {}) };
     const t = resoudre(String(r.target ?? ''), module);
-    if (r.composition) return imbrique ? [] : [{ ...base, type: 'lignes', champs: champsDe(espace, lire, t.module, t.nom, { imbrique: true, parent: nom }) }];
+    if (r.composition) return imbrique ? [] : [{ ...base, type: 'lignes', champs: champsDe(espace, lire, t.module, t.nom, { imbrique: true, parent: nom, cibles }) }];
     if (r.kind === 'manyToOne' || r.kind === 'oneToOne') {
       const retour = imbrique && t.module === module && t.nom === parent;
-      return retour ? [] : [{ ...base, type: 'relation', options: choixDeLaCible(espace, lire, module, r.target) }];
+      return retour ? [] : [{ ...base, type: 'relation', options: choixDeLaCible(espace, lire, module, r.target), ...vers(r.target) }];
     }
     // L'inverse d'une relation se remplit de l'autre côté ; une relation multiple se coche.
-    return r.kind === 'manyToMany' && !imbrique ? [{ ...base, type: 'relations', options: choixDeLaCible(espace, lire, module, r.target) }] : [];
+    return r.kind === 'manyToMany' && !imbrique ? [{ ...base, type: 'relations', options: choixDeLaCible(espace, lire, module, r.target), ...vers(r.target) }] : [];
   });
   return [...attributs, ...relations];
 }
 
 /** Objets du projet dont on peut saisir des enregistrements : ceux des modules, sans les lignes d'une composition. */
-function objetsDuJeuDEssai(espace) {
+export function objetsDuJeuDEssai(espace) {
   const lire = lecteurAvecCatalogue(espace);
   const L = libelles(lire);
   const catalogue = new Set(catalogueDe(espace).map((c) => c.name));

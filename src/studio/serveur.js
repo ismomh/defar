@@ -40,6 +40,7 @@ import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilis
 import { sorteDeFichier } from '../references.js';
 import { etatDuBesoin } from './besoin.js';
 import { creerPassages } from './passages.js';
+import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
 import { phrasesDuPassage } from './phrases-scenario.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
@@ -1274,6 +1275,12 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     if (methode === 'GET' && chemin === '/api/scenarios') return listeDesScenarios();
+    if (methode === 'GET' && chemin === '/api/scenarios/vocabulaire') {
+      const module = new URL(req.url, 'http://studio').searchParams.get('module');
+      const espace = session.actualiser();
+      if (!module || !espace.fichiers.has(`modules/${module}/module.json`)) throw new ErreurHttp(404, `module inconnu du projet : ${module ?? '(aucun)'}`);
+      return vocabulaireDuScenario(espace, module);
+    }
     if (methode === 'GET' && chemin === '/api/scenarios/passage') return passageDuScenario(req);
     if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
       const corps = await lireCorps(req);

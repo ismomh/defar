@@ -34,7 +34,7 @@ function filAriane(r) {
     const libelle = e.sorte === 'module' ? `Module ${libelleDansIndex(e)}` : e.sorte === 'membre' ? `${libelleDansIndex(e)} › ${libelleMembre(e)}` : e.sorte === 'droits' ? `Module ${libelleDansIndex(e)}` : libelleDansIndex(e);
     return [`${app}@#/`, `${PAGES[r.vue]}@#/modele/${r.vue}`, elementFil(libelle)].join('|');
   }
-  if (r.creation) return [`${app}@#/`, `${PAGES.ecrans}@#/modele/ecrans`, 'Créer un écran'].join('|');
+  if (r.creation) return [`${app}@#/`, `${PAGES[r.vue]}@#/modele/${r.vue}`, r.vue === 'scenarios' ? 'Écrire un scénario' : 'Créer un écran'].join('|');
   return `${app}@#/|${PAGES[r.vue]}`;
 }
 

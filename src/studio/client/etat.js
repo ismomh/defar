@@ -41,6 +41,7 @@ export const etat = {
   sujetRevue: null, // ce que relisent la revue et ses vues : l'identifiant de la proposition, ou « brouillon »
   scenarios: null, // GET /api/scenarios : liste et état du dernier passage de chacun, vue « Scénarios »
   passage: null, // dernier passage du scénario ouvert (GET /api/scenarios/passage)
+  vocabulaire: null, // ce qu'une étape peut dire dans un module (GET /api/scenarios/vocabulaire), lu à l'ouverture d'un formulaire
   jeuEnCours: null, // scénario en train d'être joué (« module:id »), ou « * » pour tous
   passageArrete: null, // scénario dont le dernier passage s'est arrêté sur une panne : { id, message }
   besoin: null, // GET /api/besoin
@@ -136,9 +137,9 @@ export const route = () => {
   }
   const v = /^\/modele\/([a-z]+)(\/.*|\?.*)?$/.exec(h);
   if (v && VUES_MODELE.includes(v[1])) {
-    // Page « Créer un écran » : la fonctionnalité qui le reçoit est dans l'adresse.
-    const c = v[1] === 'ecrans' ? /^\?nouveau=([^/&]+)\/([^/&]+)$/.exec(v[2] ?? '') : null;
-    if (c) { try { return { vue: 'ecrans', element: null, creation: { module: decodeURIComponent(c[1]), fonctionnalite: decodeURIComponent(c[2]) } }; } catch { /* adresse illisible */ } }
+    // Pages « Créer un écran » et « Écrire un scénario » : la fonctionnalité qui le reçoit est dans l'adresse.
+    const c = ['ecrans', 'scenarios'].includes(v[1]) ? /^\?nouveau=([^/&]+)\/([^/&]+)$/.exec(v[2] ?? '') : null;
+    if (c) { try { return { vue: v[1], element: null, creation: { module: decodeURIComponent(c[1]), fonctionnalite: decodeURIComponent(c[2]) } }; } catch { /* adresse illisible */ } }
     if (!v[2] || v[2] === '/') return { vue: v[1], element: null };
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };

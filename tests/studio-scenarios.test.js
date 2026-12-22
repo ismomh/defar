@@ -93,7 +93,7 @@ describe('dans le navigateur', { skip: raison }, () => {
       assert.equal(await etat(page), 'Rouge à l\'étape 2');
       const rouge = page.locator('[data-etape-scenario="2"].est-rouge');
       assert.match(await rouge.textContent(), /Statut : Validée obtenu : Soumise/);
-      await rouge.locator('[data-echec-etape] a, [data-echec-etape] button').first().click();
+      await rouge.locator('[data-echec-etape] a', { hasText: 'Ouvrir' }).click();
       await page.waitForFunction(() => location.hash.startsWith('#/modele/cycles/'));
       await page.goBack();
 
@@ -144,6 +144,111 @@ describe('dans le navigateur', { skip: raison }, () => {
       await page.locator('[data-vers-scenarios] , a[href="#/modele/scenarios"][data-vers-scenarios]').first().waitFor();
       assert.equal(await page.locator('wf-tab[label^="Scénarios"]').count(), 0);
       assert.deepEqual(problemes, []);
+    } finally { await fermer(); }
+  });
+
+  // ---- Écrire (étape 8)
+
+  const choisir = (page, form, nom, libelle) => page.locator(`[data-formulaire="${form}"] [data-nom="${nom}"] select`).selectOption({ label: libelle });
+  const remplir = (page, form, nom, texte) => page.locator(`[data-formulaire="${form}"] [data-nom="${nom}"] :is(input, textarea)`).fill(texte);
+  const deplier = (page, form, groupe) => page.locator(`[data-groupe-etape="${form}:${groupe}"]`).evaluate((d) => { d.open = true; });
+  const enregistrer = async (page, form) => {
+    const attente = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
+    await page.locator(`[data-formulaire="${form}"] [data-action="formulaire-enregistrer"]`).click();
+    assert.equal((await attente).status(), 200);
+    await page.locator(`[data-formulaire="${form}"]`).waitFor({ state: 'detached' });
+  };
+  const menu = async (page, cle, libelle) => {
+    await page.locator(`[data-menu-actions="${cle}"] > summary`).click();
+    await page.locator(`[data-menu-actions="${cle}"] button`, { hasText: libelle }).click();
+  };
+  const lireScenarios = (dossier, module = 'reservations', f = 'reserver-salle') => JSON.parse(readFileSync(join(dossier, '.defar/brouillon/projet/modules', module, 'features', f, 'scenarios.json'), 'utf8')).scenarios;
+
+  test('écrire un scénario sans JSON : première étape, suite, passage, constats, correction, copie, suppression', { timeout: 180000 }, async () => {
+    const dossier = copie('gestion-salles', 'ecrire');
+    const { page, problemes, fermer } = await ouvrir(dossier, '#/modele/scenarios?nouveau=reservations/reserver-salle');
+    try {
+      const n = 'scenario-nouveau';
+      await page.locator(`[data-formulaire="${n}"]`).waitFor();
+      // Sans titre, rien ne part.
+      await page.locator(`[data-formulaire="${n}"] [data-action="formulaire-enregistrer"]`).click();
+      assert.match(await page.locator('[data-statut-formulaire]').textContent(), /Corrigez/);
+      await remplir(page, n, 'titre', 'Awa réserve la salle Baobab');
+      await remplir(page, n, 'nom', 'Réunion Awa');
+      await remplir(page, n, 'v_Reservation_objet', 'Point du lundi');
+      await choisir(page, n, 'v_Reservation_salle', 'Baobab');
+      await remplir(page, n, 'v_Reservation_debut', '2027-02-01T09:00');
+      await remplir(page, n, 'v_Reservation_participants', '8');
+      await page.locator(`[data-formulaire="${n}"] [data-action="formulaire-enregistrer"]`).click();
+      await page.waitForFunction(() => location.hash === '#/modele/scenarios/reservations/reserver-salle/awa-reserve-la-salle-baobab');
+      await page.locator('.studio-scenario').waitFor();
+      const ecrit = () => lireScenarios(dossier).find((s) => s.id === 'awa-reserve-la-salle-baobab');
+      assert.deepEqual(ecrit(), { id: 'awa-reserve-la-salle-baobab', label: 'Awa réserve la salle Baobab', steps: [{ as: 'awa', create: 'Reservation', name: 'reunion-awa', with: { objet: 'Point du lundi', debut: '2027-02-01T09:00', participants: 8, salle: 'Baobab' } }] });
+
+      // La fin manque : l'application refuse, et l'étape se corrige sur place.
+      await jouer(page);
+      assert.equal(await etat(page), 'Rouge à l\'étape 1');
+      assert.match(await page.locator('[data-echec-etape]').textContent(), /L'application a refusé/);
+      await page.locator('[data-echec-etape] [data-panneau="etape:0"]').click();
+      await remplir(page, 'etape:0', 'v_Reservation_fin', '2027-02-01T10:00');
+      await enregistrer(page, 'etape:0');
+
+      // Deuxième étape : l'action sur l'enregistrement créé, et qui doit décider.
+      await page.locator('[data-panneau="etape-apres:0"]').last().click();
+      const e = 'etape-apres:0';
+      assert.equal(await page.locator(`[data-formulaire="${e}"] [data-nom="cible"] select option:checked`).textContent(), 'reunion awa (Réservation, étape 1)');
+      await choisir(page, e, 'transition', 'Soumettre');
+      await deplier(page, e, 'attendu-decision');
+      await choisir(page, e, 'decideurs', 'Exactement ces personnes');
+      await page.locator(`[data-formulaire="${e}"] fieldset`, { hasText: 'et personne d\'autre' }).getByLabel('Moussa Fall').check();
+      assert.equal(await page.locator(`[data-formulaire="${e}"] [data-nom="transition"] select option:checked`).textContent(), 'Soumettre', 'le choix est gardé quand le formulaire se redessine');
+      await enregistrer(page, e);
+      assert.deepEqual(ecrit().steps[1], { as: 'awa', transition: 'soumettre', on: 'reunion-awa', expect: { awaiting: ['moussa'] } });
+
+      // Vert ; un constat coché devient une attente, les autres non.
+      await jouer(page);
+      assert.equal(await etat(page), 'Vert');
+      await page.locator('[data-panneau="constats:1"]').click();
+      assert.equal(await page.locator('[data-formulaire="constats:1"] input:checked').count(), 0);
+      await page.locator('[data-formulaire="constats:1"]').getByLabel('Statut : Soumise').check();
+      await enregistrer(page, 'constats:1');
+      assert.deepEqual(ecrit().steps[1].expect, { awaiting: ['moussa'], values: { statut: 'SOUMISE' } });
+
+      // L'étape 2 se sert de l'étape 1 : elle ne passe pas avant elle, et la retirer se confirme.
+      await menu(page, 'etape:1', 'Monter');
+      await page.waitForFunction(() => /doit rester après/.test(document.querySelector('[data-statut-saisie]')?.textContent ?? ''));
+      await menu(page, 'etape:1', 'Retirer');
+      await page.locator('[data-confirmation="etape:1"]').waitFor();
+      await page.locator('[data-action="confirmation-annuler"]').click();
+
+      // Copie tenue à l'écart, puis supprimée.
+      await menu(page, 'scenario:awa-reserve-la-salle-baobab', 'Dupliquer');
+      await page.locator('[data-formulaire="scenario-copie"] [data-action="formulaire-enregistrer"]').click();
+      await page.waitForFunction(() => location.hash.endsWith('/awa-reserve-la-salle-baobab-copie'));
+      await menu(page, 'scenario:awa-reserve-la-salle-baobab-copie', 'Tenir à l\'écart');
+      assert.match(await page.locator('[data-confirmation-note]').textContent(), /a pu lire ce scénario/);
+      await page.locator('[data-action="confirmation-valider"]').click();
+      await page.locator('[data-scenario-tenu]').waitFor();
+      await menu(page, 'scenario:awa-reserve-la-salle-baobab-copie', 'Supprimer');
+      await page.locator('[data-action="confirmation-valider"]').click();
+      await page.waitForFunction(() => location.hash === '#/modele/scenarios');
+      assert.ok(!lireScenarios(dossier).some((s) => s.id.endsWith('-copie')));
+      assert.deepEqual(problemes, []);
+    } finally { await fermer(); }
+  });
+
+  test('supprimer un scénario qui vérifie une exigence retire aussi le lien, en une seule saisie', { timeout: 60000 }, async () => {
+    const dossier = copie('conges', 'supprimer');
+    const besoin = JSON.parse(readFileSync(join(dossier, 'requirements.json'), 'utf8')).requirements.find((x) => x.verifiedBy?.length);
+    const [module, id] = besoin.verifiedBy[0].split(':');
+    const { page, fermer } = await ouvrir(dossier, `#/modele/scenarios/${module}/saisir-demandes/${id}`);
+    try {
+      await menu(page, `scenario:${id}`, 'Supprimer');
+      assert.match(await page.locator('[data-confirmation-note]').textContent(), new RegExp(`Il vérifie .*${besoin.id}`));
+      await page.locator('[data-action="confirmation-valider"]').click();
+      await page.waitForFunction(() => location.hash === '#/modele/scenarios');
+      const apres = JSON.parse(readFileSync(join(dossier, '.defar/brouillon/projet/requirements.json'), 'utf8'));
+      assert.ok(!JSON.stringify(apres.requirements).includes(`"${besoin.verifiedBy[0]}"`));
     } finally { await fermer(); }
   });
 });

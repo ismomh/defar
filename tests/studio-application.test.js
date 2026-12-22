@@ -58,7 +58,7 @@ function outils(page, studio, dossier) {
     assert.equal(r.status(), 200, await r.text());
     await calme(page);
   };
-  const ouvrir = async (id) => { await page.locator(`[data-action="panneau-ouvrir"][data-panneau="${id}"]`).first().click(); await page.locator(`[data-formulaire="${id}"]`).waitFor(); };
+  const ouvrir = async (id) => { await page.locator(`[data-action="panneau-ouvrir"][data-panneau="${id}"]:visible`).first().click(); await page.locator(`[data-formulaire="${id}"]`).waitFor(); };
   const remplir = async (id, champs) => {
     for (const [cle, v] of Object.entries(champs)) {
       const hote = page.locator(`[data-cle-champ="${id}:${cle}"]`);
@@ -242,6 +242,81 @@ test('navigateur : menu d\'une fonctionnalité, groupes du menu, enregistrements
     await completer(page, idLigne);
     await enregistrer(idLigne);
     assert.equal(lire('modules/achats/data/demandes.json').rows.at(-1).lignes.length, 1);
+    assert.deepEqual(problemes, []);
+  } finally {
+    await nav?.close();
+    await studio.fermer();
+    rmSync(dossier, { recursive: true, force: true });
+  }
+});
+
+test('navigateur : d\'un projet vide à un premier écran et un scénario vert, sans assistant ni JSON', { skip: raison, timeout: 240000 }, async (t) => {
+  const dossier = projetVide();
+  const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF });
+  let nav = null;
+  try {
+    try { nav = await playwright.chromium.launch(); } catch (e) { if (obligatoire) throw e; t.skip(`chromium indisponible : ${e.message}`); return; }
+    const page = await nav.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(8000);
+    const { lire, aller, saisie, ouvrir, remplir, enregistrer, formulaire, problemes } = outils(page, studio, dossier);
+    const cocher = (cle) => saisie(() => page.locator(`[data-cle-champ="${cle}"] input`).check());
+
+    // Le module, son objet, sa fonctionnalité.
+    await aller('application');
+    await formulaire('module-nouveau', { label: 'Prêts' });
+    await aller('objets/prets');
+    await formulaire('creer-entite:prets', { singulier: 'Prêt', pluriel: 'Prêts', champLabel: 'Matériel' });
+    await aller('regles/prets');
+    await formulaire('fonctionnalite-nouvelle', { nom: 'suivre-prets', label: 'Suivre les prêts' });
+
+    // Le rôle, sa fonctionnalité, son accès à l'objet, puis le rôle applicatif qui le réunit.
+    await aller('droits');
+    await formulaire('role-nouveau:prets', { nom: 'gestionnaire', label: 'Gestionnaire' });
+    await aller('droits/prets/gestionnaire');
+    await cocher('role:prets:gestionnaire:fct:suivre-prets');
+    await page.locator('[data-modele-role] .studio-actions-fiche [data-menu-actions] summary').click();
+    await formulaire('acces-nouveau', { entite: { label: 'Prêt' }, acces: { label: 'Consultation et modification' } });
+    await aller('droits');
+    await formulaire('role-applicatif-nouveau', { nom: 'gestionnaire', label: 'Gestionnaire des prêts', premier: { index: 1 } });
+
+    // Qui se connecte : une personne de l'annuaire d'essai, et ses droits.
+    await aller('application');
+    await formulaire('module-catalogue', {});
+    await formulaire('connexion', {});
+    await aller('essai/rh-socle/Agent');
+    const nouvel = 'enregistrement-nouveau:rh-socle:Agent';
+    await ouvrir(nouvel);
+    await remplir(nouvel, { matricule: 'Z900', nomComplet: 'Khady Fictive', email: 'khady.fictive@exemple.org' });
+    await completer(page, nouvel);
+    await enregistrer(nouvel);
+    await aller('essai');
+    await ouvrir('persona-nouveau');
+    await page.locator('[data-cle-champ="persona-nouveau:login"] select').selectOption({ label: 'Khady Fictive (Z900)' });
+    await page.locator('[data-formulaire="persona-nouveau"]').getByLabel('Gestionnaire des prêts').check();
+    await enregistrer('persona-nouveau');
+
+    // L'écran, tel qu'il est proposé ; il entre au menu avec sa fonctionnalité.
+    await aller('ecrans?nouveau=prets/suivre-prets');
+    await page.locator('[data-creation-ecran-rendu]').waitFor();
+    await calme(page);
+    await saisie(() => page.locator('wf-button[data-action="creation-creer"]').click());
+
+    // Le scénario : une personne crée un prêt ; il se joue au vert.
+    await aller('scenarios?nouveau=prets/suivre-prets');
+    await remplir('scenario-nouveau', { titre: 'Enregistrer un prêt', v_Pret_materiel: 'Vidéoprojecteur' });
+    await enregistrer('scenario-nouveau');
+    await page.waitForFunction(() => location.hash.endsWith('/enregistrer-un-pret'));
+    await page.locator('.studio-scenario [data-action="scenario-jouer"]').click();
+    await page.locator('.studio-scenario [data-action="scenario-jouer"]', { hasText: 'Rejouer' }).waitFor();
+    assert.match(await page.locator('.studio-scenario-tete .studio-scenario-etat').textContent(), /^Vert/);
+
+    // Ce que la page a écrit : l'écran au menu, un rôle qui l'ouvre, un scénario ; et aucune erreur.
+    assert.deepEqual(lire('app.json').menu, [{ group: 'Prêts', items: ['prets:prets'] }]);
+    assert.deepEqual(lire('modules/prets/roles.json').roles.gestionnaire, { label: 'Gestionnaire', features: ['suivre-prets'], entities: { Pret: 'write' } });
+    assert.deepEqual(lire('modules/prets/module.json').exports.roles, ['gestionnaire'], 'réunir un rôle l\'exporte dans la même saisie');
+    assert.deepEqual(lire('modules/prets/features/suivre-prets/scenarios.json').scenarios.map((x) => x.steps), [[{ as: 'khady-fictive', create: 'Pret', name: 'pret', with: { materiel: 'Vidéoprojecteur' } }]]);
+    const anomalies = await page.evaluate(() => fetch('/api/anomalies', { headers: { 'x-defar-jeton': new URLSearchParams(location.search).get('jeton') } }).then((r) => r.json()));
+    assert.equal(anomalies.erreurs, 0, JSON.stringify(anomalies.anomalies));
     assert.deepEqual(problemes, []);
   } finally {
     await nav?.close();

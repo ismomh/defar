@@ -320,8 +320,11 @@ export function phrasesDuPassage(espace, module, scenario, resultat) {
     const surprise = r.attentes.find((a) => a.cle === 'refused' && a.ok === false);
     const connus = new Set(r.attentes.flatMap((a) => a.ecarts ?? []));
     const autres = (r.erreurs ?? []).filter((m) => !connus.has(m));
+    // Un champ vide nommé par le moteur, sur un enregistrement créé plus haut : la page propose de compléter cette étape.
+    const cree = typeof (etape.on ?? etape.update) === 'string' ? (scenario.steps ?? []).findIndex((y, j) => j < i && y.create && y.name === (etape.on ?? etape.update)) : -1;
+    const manque = cree >= 0 && surprise && (r.refus?.erreurs ?? []).some((y) => ['required', 'requiredIf'].includes(y.code) && y.membre) ? cree : undefined;
     return {
-      ok: r.ok, attentes,
+      ok: r.ok, attentes, ...(manque !== undefined ? { manque } : {}),
       ...(surprise && r.refus && !etape.expect?.refused ? { refus: { message: r.refus.message, details: r.refus.erreurs.map((y) => [y.membre && g(x.libelleMembre(e, y.membre)), y.message].filter(Boolean).join(' : ')).filter(Boolean) } } : {}),
       ...(autres.length ? { autres } : {}),
       ...(r.constats ? { constats: constatsEnClair(x, etape, e, r.constats) } : {}),

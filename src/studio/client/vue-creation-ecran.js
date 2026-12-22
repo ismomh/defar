@@ -33,7 +33,7 @@ const DELAI_FRAPPE = 300;
 const cleDe = (r) => `${r.creation.module}/${r.creation.fonctionnalite}`;
 /** Création ouverte à cette adresse (gardée si l'analyste va voir ailleurs puis revient), ou une nouvelle. */
 function courante(r = route()) {
-  if (!r.creation) return null;
+  if (!r.creation || r.vue !== 'ecrans') return null;
   const cle = cleDe(r);
   if (etat.creation?.cle !== cle) etat.creation = { cle, demande: {}, reponse: null, erreur: null, numero: 0, enCours: false, minuterie: null };
   return etat.creation;
@@ -297,7 +297,7 @@ export async function preparer(c = courante()) {
   try { reponse = await appeler('POST', '/api/ecrans/preparer', { module, fonctionnalite, ...c.demande }); } catch (e) { erreur = e.message; }
   if (etat.creation !== c || c.numero !== numero) return;
   Object.assign(c, { reponse: reponse ?? c.reponse, erreur, enCours: false, empreinteIndex: etat.index?.empreinte });
-  if (route().creation) redessiner(c);
+  if (courante()) redessiner(c);
 }
 
 /** Redessine la page ; sous un texte en cours de frappe, seulement le rendu et le pied (le champ garde le curseur). */

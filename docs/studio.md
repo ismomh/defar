@@ -660,6 +660,17 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Routes** : `GET /api/scenarios` (liste et états), `GET /api/scenarios/passage?module&fonctionnalite&nom` (dernier passage, étape par étape). L'index du modèle n'en porte que le nombre.
 - **Tests** : `tests/phrases-scenario.test.js` (tous les scénarios des projets d'exemple), `tests/studio-scenarios.test.js` (job « Studio dans un navigateur »).
 
+### Scénarios : écrire (DA-28, seconde livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étape 8). Rien ne demande un nom technique ni du JSON.
+
+- **Écrire un scénario** depuis une fonctionnalité (`#/modele/scenarios?nouveau=<module>/<fonctionnalité>`) : un titre et une première étape suffisent.
+- **Une étape** se dit dans l'ordre d'une phrase : qui agit, ce qu'il fait (créer, modifier, faire une action, supprimer, avancer l'horloge…), sur quel enregistrement, avec quelles valeurs, puis ce qu'on attend. Les listes viennent du modèle et du jeu d'essai ; un enregistrement créé par une étape précédente se choisit par le nom qu'elle lui a donné. Les gestes rares déjà écrits (reprise, export, constats particuliers) se lisent et se déplacent, sans se modifier ici : ce que le formulaire ne montre pas est gardé tel quel.
+- **Après un passage** : une étape rouge propose « Corriger l'étape » et « Corriger ce qu'on attend » ; une étape verte propose de cocher, parmi ce qui a été obtenu, ce qui devient une attente. Rien n'est coché d'office.
+- **Le scénario** se renomme, se duplique, se tient à l'écart de l'assistant et se supprime ; supprimer retire dans la même saisie ses liens avec les exigences. Chaque geste est une saisie directe du brouillon, donc annulable.
+- **Code** : `src/studio/client/etape-scenario.js` (calcul pur : une étape lue en champs, et l'inverse), `client/surfaces-scenarios.js` (formulaires), `src/studio/vocabulaire-scenario.js` (personas, objets, champs, transitions et enregistrements d'un module, `GET /api/scenarios/vocabulaire?module=`).
+- **Tests** : `tests/etape-scenario.test.js` (chaque étape des projets d'exemple se relit et se réécrit à l'identique), `tests/studio-scenarios.test.js`, et le parcours complet de `tests/studio-application.test.js` : d'un projet vide à un écran et un scénario vert, sans assistant ni JSON. Ce parcours a corrigé trois défauts du premier rôle applicatif : sa création était refusée dans un projet sans rôle, la page « Application » se croyait à jour après lui, et le rôle de module qu'il réunit n'était pas exporté (il l'est désormais dans la même saisie).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

@@ -98,7 +98,7 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
 /** Empreinte d'un élément (SHA-256 de son contenu), ou null s'il n'existe pas. */
 export function empreinteElement(espace, element) {
   const c = contenuElement(espace, element);
-  return c === undefined ? null : empreinteDocument(c);
+  return c == null ? null : empreinteDocument(c);
 }
 
 /**

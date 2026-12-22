@@ -153,7 +153,7 @@ const introuvable = (message) => { throw new ElementIntrouvable(message); };
  * Fiche d'un élément. `index` : index des utilisations de l'espace (indexDesUtilisations). Rend
  * { sorte, module?, fonctionnalite?, nom, label, adresse, …contenu de la sorte, utilisePar, empreinte,
  * empreinteElement }.
- * - `empreinte` : SHA-256 de la fiche servie (sans ses deux empreintes). Une fiche montre aussi ce que d'autres
+ * - `empreinte` : SHA-256 de la fiche servie (avec `empreinteElement`). Une fiche montre aussi ce que d'autres
  *   fichiers disent de l'élément (« Utilisé par », relations entrantes, accès des rôles, rendu d'un écran avec
  *   les libellés du domaine) : c'est cette empreinte qui dit si la fiche ouverte est périmée (le serveur la sert
  *   aussi en ETag, et répond 304 à une demande qui la porte déjà).
@@ -165,7 +165,10 @@ export function ficheElement(espace, element, { index, modele = null }) {
   // `catalogue` ne dit « lu dans le catalogue » que d'un objet : la page « Application » en fait la liste de ses modules.
   const contenu = fiche.catalogue && element.sorte === 'entite' ? fiche.contenuCatalogue : contenuElement(espace, element);
   delete fiche.contenuCatalogue;
-  return { ...fiche, empreinte: empreinteDocument(fiche), empreinteElement: contenu == null ? null : empreinteDocument(contenu) };
+  const empreinteElement = contenu == null ? null : empreinteDocument(contenu);
+  // L'empreinte de la fiche couvre celle de l'élément : un contenu changé sans effet sur ce que la fiche montre (les
+  // rôles d'app.json pour la page « Application ») la ferait dire « inchangée », et la saisie suivante serait refusée.
+  return { ...fiche, empreinte: empreinteDocument({ ...fiche, empreinteElement }), empreinteElement };
 }
 
 /** Module décrit par le projet : module.json, ou à défaut un fichier sous son dossier (module incomplet). */
@@ -743,12 +746,13 @@ function choixDesRegles(espace, module) {
 
 /**
  * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux du catalogue qu'il réunit
- * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), catalogue? }].
+ * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
+ * `aExporter` : le module ne l'exporte pas encore, le réunir l'exporte dans la même saisie.
  */
 function rolesDisponibles(espace, inclus = []) {
   const lc = lecteurAvecCatalogue(espace);
   const L = libelles(lc);
-  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}` })));
+  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}`, ...((espace.fichiers.get(`modules/${m}/module.json`)?.exports?.roles ?? []).includes(r.nom) ? {} : { aExporter: true }) })));
   const vus = new Set(locaux.map((r) => r.cle));
   const autres = (inclus ?? []).filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
     const r = resoudre(x, null);

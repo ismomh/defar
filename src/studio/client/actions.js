@@ -12,6 +12,7 @@ import { saisieEnCours } from './flux.js';
 import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
 import { jouerDepuisLaPage } from './vue-scenarios.js';
+import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
 
 /**
@@ -33,7 +34,12 @@ async function agirSurSaisie(action, element) {
     element.closest('details[data-menu-actions]')?.removeAttribute('open');
     // L'accès d'un rôle à un objet, ouvert sur la matrice d'un module : la fiche du rôle est lue d'abord.
     if (etat.panneau.startsWith('acces:') && route().vue === 'droits') await lireFiches(fichesDeLaRoute(route()), etat.index?.empreinte);
+    // Le formulaire d'une étape a besoin du vocabulaire du module, lu à sa première ouverture.
+    if (/^etape/.test(etat.panneau) && route().vue === 'scenarios') await chargerVocabulaire();
     dessiner();
+    // « Corriger ce qu'on attend » : le formulaire s'ouvre sur les attentes.
+    const attendu = etat.panneau.endsWith(':attente') ? document.querySelector('[data-groupe-etape*=":attendu"] :is(select, input)') : null;
+    if (attendu) { attendu.focus(); return true; }
     document.querySelector(`:is([data-formulaire="${CSS.escape(etat.panneau)}"], [data-panneau="${CSS.escape(etat.panneau)}"]) :is(input, select, textarea)`)?.focus();
     return true;
   }
@@ -42,6 +48,7 @@ async function agirSurSaisie(action, element) {
     etat.regleContrainte = null;
     etat.valeursPanneau = null;
     etat.panneauRegle = null;
+    if (r.creation && r.vue === 'scenarios') { location.hash = '#/modele/scenarios'; return true; }
     dessiner();
     return true;
   }
@@ -259,6 +266,7 @@ export async function agir(action, element) {
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'scenario-amorce') { amorcer(element.dataset.titre); return; }
     if (action === 'scenario-deplier') {
       for (const d of document.querySelectorAll('[data-etapes-scenario] details')) d.open = true;
       return;

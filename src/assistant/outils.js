@@ -863,6 +863,8 @@ export function operationDansElement(op, element, espace = null) {
   if (!element || !op) return false;
   const s = element.sorte;
   if (s === 'besoin') return OPERATIONS_BESOIN.has(op.op);
+  // Un rôle applicatif réunit des rôles exportés : celui qui ne l'est pas encore l'est dans le même geste.
+  if ((s === 'droitsApplication' || s === 'roleApplicatif') && op.op === 'exporter') return op.genre === 'role';
   if (s === 'droitsApplication') return OPERATIONS_ROLES_APPLICATIFS.has(op.op);
   if (s === 'roleApplicatif') return OPERATIONS_ROLES_APPLICATIFS.has(op.op) && (op.op === 'ajouterRoleApplication' || op.role === element.nom);
   if (s === 'module' && op.op === 'modifierVersionCatalogue') return true;
@@ -881,6 +883,12 @@ export function operationDansElement(op, element, espace = null) {
   if (s === 'fonctionnalite' && op.op === 'ajouterGroupeMenu') {
     // L'entrée naît souvent du même geste (suite d'ajouterEntreeMenu) : elle n'est pas encore dans l'espace.
     return !op.depuis && Array.isArray(op.entrees) && op.entrees.length > 0 && op.entrees.every((e) => String(e).startsWith(`${element.module}:`));
+  }
+  // Fiche d'un scénario : lui-même et ses étapes, sa copie dans la même fonctionnalité, et ses liens avec le besoin.
+  if (s === 'scenario') {
+    if (['lierExigence', 'delierExigence'].includes(op.op)) return op.scenario === `${element.module}:${element.nom}`;
+    if (op.op === 'ajouterScenario') return op.module === element.module && op.fonctionnalite === element.fonctionnalite;
+    return OPERATIONS_SCENARIO.has(op.op) && op.module === element.module && op.scenario === element.nom;
   }
   const c = cibleDe(op, espace);
   if (!c || c.module !== element.module) return false;

@@ -109,15 +109,15 @@ ${ajout}
 
 // ---- Enregistrements d'un objet --------------------------------------------------------------------------------------
 
-const FORMES = {
+export const FORMES = {
   date: ['^\\d{4}-\\d{2}-\\d{2}$', 'Une date s\'écrit AAAA-MM-JJ.', 'Ex. 2027-01-11'],
   datetime: ['^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?$', 'Écrivez la date et l\'heure ainsi : 2027-01-11T09:00', 'Ex. 2027-01-11T09:00'],
   time: ['^\\d{2}:\\d{2}(:\\d{2})?$', 'Une heure s\'écrit HH:MM.', 'Ex. 09:00'],
 };
-const OUI_NON = [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }];
+export const OUI_NON = [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }];
 
 /** Choix d'une liste ; la valeur actuelle y est prise (même référence d'objet), ou ajoutée si elle n'y est plus. */
-function avecActuelle(options, valeur) {
+export function avecActuelle(options, valeur) {
   if (valeur === undefined || valeur === null) return { options, valeur: null };
   const o = options.find((x) => egal(x.valeur, valeur));
   return o ? { options, valeur: o.valeur } : { options: [{ valeur, libelle: `${typeof valeur === 'object' ? valeur.ref ?? '?' : valeur} (introuvable)` }, ...options], valeur };

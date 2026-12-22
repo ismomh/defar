@@ -190,9 +190,9 @@ export const derivations = [];
  * champs portent `nom` ; le bouton porte l'opération, où « $nom » est remplacé par la valeur du champ de ce nom.
  * `id` : clé du formulaire (panneau ouvert par le menu d'actions, etat.panneau).
  */
-export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite, suiteSi, imbrique = false, rester = false, contexte }) {
+export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite, suiteSi, imbrique = false, rester = false, contexte, niveau = 4 }) {
   return `<div class="studio-formulaire" role="group" aria-labelledby="titre-${echapper(id)}" data-formulaire="${echapper(id)}">
-  <h4 id="titre-${echapper(id)}">${echapper(titre)}</h4>
+  <h${niveau} id="titre-${echapper(id)}">${echapper(titre)}</h${niveau}>
   ${aide ? `<p class="studio-petit">${echapper(aide)}</p>` : ''}
   <div class="studio-formulaire-champs">${champs.join('\n')}</div>
   <p class="studio-petit studio-formulaire-statut" role="status" data-statut-formulaire></p>
@@ -226,6 +226,7 @@ export function confirmation(cle) {
   const b = c.bilan ?? {};
   const erreurs = (b.introduites ?? []).filter((a) => a.gravite === 'erreur').length;
   const lignes = [
+    c.note ? `<li data-confirmation-note>${echapper(c.note)}</li>` : '',
     b.utilisePar && !c.sansUtilise ? `<li data-confirmation-utilise>${echapper(b.utilisePar.texte)}</li>` : '',
     erreurs ? `<li>${echapper(`${pluriel(erreurs, 'référence restera', 'références resteront')} à corriger : ${erreurs > 1 ? 'elles deviendront des anomalies' : 'elle deviendra une anomalie'} du brouillon`)}</li>` : '',
     b.horsSurfaces ? `<li data-confirmation-hors>${echapper(`${b.horsSurfaces.texte}.`)}</li>` : '',
@@ -567,6 +568,7 @@ function elementCree(op, v, element = null) {
   if (o.op === 'ajouterDocument') return { sorte: 'document', module: o.module, nom: o.document };
   if (o.op === 'ajouterReprise') return { sorte: 'reprise', module: o.module, nom: o.reprise };
   if (o.op === 'renommer' && o.genre === 'reprise') return { sorte: 'reprise', module: o.module, nom: o.nouveau };
+  if (o.op === 'ajouterScenario') return { sorte: 'scenario', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.scenario?.id };
   if (o.op === 'ajouterRegle') return { sorte: 'regle', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.regle };
   if (o.op === 'ajouterFonctionnalite') return { sorte: 'fonctionnalite', module: o.module, nom: o.fonctionnalite };
   if (o.op === 'ajouterAttribut' || o.op === 'ajouterRelation') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.attribut ?? o.relation };
@@ -601,7 +603,7 @@ export async function validerConfirmation() {
   etat.confirmation = null;
   // Après la suppression d'un membre ou d'une entité, la fiche de ce qui reste ; après un renommage, l'élément renommé.
   // L'adresse change dès la réponse, avant le rechargement : la page ne relit pas la fiche de ce qui n'existe plus.
-  const vers = c.ouvrir ? adresseDe(c.ouvrir) : null;
+  const vers = c.adresse ?? (c.ouvrir ? adresseDe(c.ouvrir) : null);
   const ailleurs = vers && vers !== location.hash;
   const r = await envoyer({ element: c.element, operation: c.operation, apres: (x) => { if (ailleurs && x?.fiche !== undefined) { etat.focusFiche = true; porterStatut(vers); location.hash = vers; } } });
   if (!r || r.sansEffet) { dessiner(); return; }
@@ -617,7 +619,8 @@ export function operationDuBouton({ op, construire, args }) {
 
 /**
  * Bouton d'un geste (data-action="saisie-geste") : une suppression, un retrait, confirmés d'abord (décision 6).
- * geste : { cle, element, op | construire et args, cible?, titre, verbe?, icone?, ouvrir?, sansUtilise? }.
+ * geste : { cle, element, op | construire et args, cible?, titre, verbe?, icone?, ouvrir? (élément) ou
+ * adresse?, note? (ce que l'analyste doit savoir avant), sansUtilise? }.
  */
 const suffixeSr = (sujet) => (sujet ? `<span class="wf-sr"> ${echapper(sujet)}</span>` : '');
 export function boutonGeste({ libelle, icone = 'trash', danger = true, sujet, ...geste }) {
