@@ -120,6 +120,17 @@ constructeurs.composant = (f, { pointeur, type, geste, code, cible, typeCible, o
   }
 };
 
+/** Section des délais par étape d'un objet qui a un circuit : combien de décisions, délai moyen et le plus long. */
+const carteDesDelais = (entity) => ({
+  card: {
+    title: 'Délais par étape',
+    content: [{ table: {
+      entity, source: 'steps', group: ['circuit', 'step'], measure: ['count', 'avg:duration', 'max:duration'], filters: ['decidedAt'],
+      columns: ['Circuit', 'Étape', 'Décisions', 'Délai moyen', 'Délai le plus long'], empty: 'Aucune décision sur cette période',
+    } }],
+  },
+});
+
 /** Ajout d'un bloc à l'écran, à sa place d'après la ligne choisie (`choisi`, son pointeur). */
 constructeurs.ajoutAuPlan = (f, { choisi: pointeur }, v) => {
   const libelle = v?.libelle ? { label: v.libelle } : {};
@@ -129,6 +140,7 @@ constructeurs.ajoutAuPlan = (f, { choisi: pointeur }, v) => {
     onglet: () => ({ tab: { label: v.titre, content: [] } }),
     etape: () => ({ step: { label: v.titre, content: [] } }),
     tableau: () => { const l = f.ajouts?.lignes?.[v.ligne]; return l ? { table: { relation: l.relation, bind: l.colonnes, empty: 'Aucune ligne' } } : null; },
+    delais: () => { const o = f.circuits?.[v.objet]; return o ? carteDesDelais(o.entite) : null; },
     bouton: () => { const b = f.ajouts?.boutons?.[v.bouton]; return b ? { button: b.button } : null; },
   }[v?.sorte]?.();
   if (!noeud) return { erreur: 'choisissez ce qui s\'ajoute' };
@@ -310,6 +322,7 @@ function formulaireAjout(e, actuel) {
     { valeur: 'section', libelle: 'Une section' },
     ...(assistant ? [{ valeur: 'etape', libelle: 'Une étape' }] : [{ valeur: 'onglet', libelle: onglets ? 'Un onglet' : 'Des onglets : le premier' }]),
     ...(a.lignes.length ? [{ valeur: 'tableau', libelle: 'Un tableau de lignes' }] : []),
+    ...(e.circuits?.length ? [{ valeur: 'delais', libelle: 'Les délais par étape' }] : []),
     ...(a.boutons.length ? [{ valeur: 'bouton', libelle: 'Un bouton' }] : []),
   ];
   const sorte = valeurDuPanneau(id, 'sorte', sortes[0].valeur) ?? sortes[0].valeur;
@@ -318,13 +331,14 @@ function formulaireAjout(e, actuel) {
     champs.push(champ({ cle: `${id}:chemin`, nom: 'chemin', type: 'choix', label: 'Champ de l\'objet', requis: true, placeholder: 'Choisir un champ', options: e.chemins.map((x) => ({ valeur: x.chemin, libelle: x.label })) }),
       champ({ cle: `${id}:libelle`, nom: 'libelle', label: 'Libellé (facultatif)', aide: 'Vide : celui de l\'objet.' }));
   } else if (sorte === 'tableau') champs.push(champ({ cle: `${id}:ligne`, nom: 'ligne', type: 'choix', label: 'Lignes à montrer', valeur: 0, options: a.lignes.map((x, i) => ({ valeur: i, libelle: x.label })) }));
+  else if (sorte === 'delais') champs.push(champ({ cle: `${id}:objet`, nom: 'objet', type: 'choix', label: 'Circuit de', valeur: 0, options: e.circuits.map((x, i) => ({ valeur: i, libelle: x.label })), aide: 'Le temps que prend chaque étape : décisions, délai moyen et le plus long, à filtrer par période.' }));
   else if (sorte === 'bouton') champs.push(champ({ cle: `${id}:bouton`, nom: 'bouton', type: 'choix', label: 'Ce qu\'il fait', valeur: 0, options: a.boutons.map((x, i) => ({ valeur: i, libelle: x.label })) }));
   else champs.push(champ({ cle: `${id}:titre`, nom: 'titre', label: { section: 'Titre de la section', onglet: 'Nom de l\'onglet', etape: 'Nom de l\'étape' }[sorte], requis: true }));
   const pres = actuel ? ` Il se place d'après la ligne choisie, « ${libelleComposant(actuel).texte ?? libelleComposant(actuel).type} ».` : '';
   return formulaire({
     id, titre: 'Ajouter à l\'écran', element: elementEcran(e), bouton: 'Ajouter', rester: true, champs,
     aide: `Ce qui s'ajoute devient la ligne choisie, et se déplace ensuite.${pres}`,
-    op: { construire: 'ajoutAuPlan', args: { choisi: actuel?.pointeur ?? null }, valeur: { sorte: '$sorte', chemin: '$chemin', libelle: '$libelle', titre: '$titre', ligne: '$ligne', bouton: '$bouton' } },
+    op: { construire: 'ajoutAuPlan', args: { choisi: actuel?.pointeur ?? null }, valeur: { sorte: '$sorte', chemin: '$chemin', libelle: '$libelle', titre: '$titre', ligne: '$ligne', bouton: '$bouton', objet: '$objet' } },
   });
 }
 

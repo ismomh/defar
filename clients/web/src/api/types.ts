@@ -378,6 +378,8 @@ export interface FichierRecu {
 
 /** Paramètres d'un agrégat (docs/contrat-api.md, « Agrégat »). */
 export interface ParametresDAgregat {
+  /** « steps » : une rangée comptée par étape décidée des circuits, au lieu d'une par enregistrement. */
+  source?: string;
   /** Regroupements : chemin, ou day:, month:, year: devant une date (0 à 2). */
   group?: string[];
   /** Mesures : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin (1 à 8). */
@@ -403,6 +405,8 @@ export interface ColonneDAgregat {
   enum?: Reference;
   currency?: string;
   scale?: number;
+  /** Unité d'une durée (délais par étape) : la valeur reste un nombre d'heures. */
+  unit?: 'hours';
 }
 
 /** Agrégat : une rangée par groupe, indexée par la clé des colonnes ; total avant limit. */

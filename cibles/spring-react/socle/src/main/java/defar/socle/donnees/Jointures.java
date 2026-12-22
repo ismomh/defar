@@ -32,10 +32,23 @@ public final class Jointures {
         }
     }
 
+    /**
+     * Requête jointe à chaque enregistrement, une ligne par élément rattaché (les étapes décidées de ses circuits) : la
+     * requête en compte alors une par élément, et non une par enregistrement.
+     *
+     * @param sql     requête qui rend {@code enregistrement} et une colonne par membre
+     * @param membres membres qu'elle apporte ; un chemin qui commence par l'un d'eux le lit, sans aller plus loin
+     */
+    public record Elements(String sql, Map<String, Membre> membres) {
+    }
+
+    private static final String ALIAS_DES_ELEMENTS = "elt";
+
     private final Modele modele;
     private final Etape racine;
     private final Map<String, Etape> etapes = new LinkedHashMap<>();
     private final StringBuilder sql = new StringBuilder();
+    private Elements elements;
 
     public Jointures(Modele modele, Entite entite) {
         this.modele = modele;
@@ -47,9 +60,26 @@ public final class Jointures {
         return racine;
     }
 
-    /** Clause FROM : « "table" t0 ». */
+    /** Joint à chaque enregistrement ses éléments rattachés ({@code null} : aucun). */
+    public void joindre(Elements rattaches) {
+        elements = rattaches;
+    }
+
+    /** Membre apporté par les éléments rattachés, ou {@code null}. */
+    public Membre membreDesElements(String nom) {
+        return elements == null ? null : elements.membres().get(nom);
+    }
+
+    /** Colonne des éléments rattachés. */
+    public String colonneDesElements(String nom) {
+        return ALIAS_DES_ELEMENTS + "." + citer(nom);
+    }
+
+    /** Clause FROM : « "table" t0 », et les éléments rattachés s'il y en a. */
     public String origine() {
-        return citer(Nommage.table(racine.entite())) + " " + racine.alias();
+        String table = citer(Nommage.table(racine.entite())) + " " + racine.alias();
+        return elements == null ? table
+                : table + " JOIN (" + elements.sql() + ") " + ALIAS_DES_ELEMENTS + " ON " + colonneDesElements("enregistrement") + " = " + racine.colonne(Nommage.ID);
     }
 
     /** Table atteinte en suivant, depuis une table de la requête, une relation vers un enregistrement. */
