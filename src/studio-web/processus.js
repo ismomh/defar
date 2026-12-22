@@ -1,0 +1,70 @@
+// Processus des projets ouverts (W1) : un par projet, lancé à la première requête, arrêté après un temps sans requête,
+// relancé s'il tombe. Un projet lent ou en panne n'arrête pas les autres.
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { Refus } from './registre.js';
+
+const OUVRIER = fileURLToPath(new URL('./ouvrier.js', import.meta.url));
+/** Variables transmises à un processus de projet : aucun secret de la passerelle n'en fait partie. */
+const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot'];
+export const environnementDUnProjet = (env = process.env) => Object.fromEntries(TRANSMISES.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
+
+export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
+  const ouverts = new Map(); // projet → { pret (promesse), enfant, vu, enCours }
+  let ferme = false;
+
+  function lancer(projet) {
+    const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf })], { env: environnementDUnProjet(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
+    const o = { enfant, vu: Date.now(), enCours: 0, essai: null };
+    let erreurs = '';
+    enfant.stderr.on('data', (d) => { erreurs = (erreurs + d).slice(-2000); });
+    o.fini = new Promise((ok) => {
+      const finir = () => { if (ouverts.get(projet) === o) ouverts.delete(projet); ok(); };
+      enfant.once('exit', finir);
+      enfant.once('error', finir);
+    });
+    o.pret = new Promise((ok, ko) => {
+      enfant.once('message', (m) => ok({ ...m, projet: o }));
+      o.fini.then(() => { if (!ferme && erreurs) console.error(`projet ${projet} : ${erreurs}`); ko(new Refus(503, 'le projet n\'a pas pu s\'ouvrir : réessayez', 'projet-indisponible')); });
+    });
+    o.pret.catch(() => {});
+    ouverts.set(projet, o);
+    return o;
+  }
+
+  const arreter = async (o) => {
+    o.enfant.kill('SIGTERM');
+    const force = setTimeout(() => o.enfant.kill('SIGKILL'), 5000);
+    await o.fini;
+    clearTimeout(force);
+  };
+
+  const horloge = setInterval(() => {
+    for (const o of ouverts.values()) if (!o.enCours && Date.now() - o.vu > limites.projetInactif) arreter(o);
+  }, Math.min(limites.projetInactif, 60 * 1000));
+  horloge.unref();
+
+  return {
+    /** Projet ouvert (lancé au besoin) : { port, jeton, projet }. Plein : le plus anciennement servi, s'il est au repos, cède la place. */
+    async ouvrir(projet) {
+      if (ferme) throw new Refus(503, 'le studio s\'arrête', 'arret');
+      let o = ouverts.get(projet);
+      if (!o) {
+        if (ouverts.size >= limites.projetsOuverts) {
+          const repos = [...ouverts.values()].filter((x) => !x.enCours).sort((a, b) => a.vu - b.vu)[0];
+          if (!repos) throw new Refus(503, 'trop de projets sont ouverts en ce moment : réessayez dans quelques minutes', 'trop-de-projets-ouverts');
+          await arreter(repos);
+        }
+        o = ouverts.get(projet) ?? lancer(projet);
+      }
+      o.vu = Date.now();
+      return o.pret;
+    },
+    /** Compte une requête en cours : un projet qui travaille n'est jamais arrêté pour inactivité. */
+    occuper(o) { o.enCours += 1; let rendu = false; return () => { if (!rendu) { rendu = true; o.enCours -= 1; o.vu = Date.now(); } }; },
+    /** Tue le processus d'un projet qui ne répond plus ; le brouillon est sur le disque. */
+    tuer(o) { o.enfant.kill('SIGKILL'); return o.fini; },
+    ouvert: (projet) => ouverts.get(projet) ?? null,
+    async fermer() { ferme = true; clearInterval(horloge); await Promise.all([...ouverts.values()].map(arreter)); },
+  };
+}

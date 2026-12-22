@@ -1,0 +1,73 @@
+// Studio Web complet pour les tests : fournisseur d'identité d'essai, passerelle sur deux adresses, données temporaires
+// et un navigateur minimal (cookies par adresse). Personnes et projets fictifs.
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LIMITES } from '../../src/studio-web/configuration.js';
+import { creerPasserelle } from '../../src/studio-web/passerelle.js';
+import { demarrerFournisseur } from './fournisseur.js';
+
+export const RACINE = fileURLToPath(new URL('../..', import.meta.url));
+const portLibre = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+export const compte = (nom) => ({ sub: `sujet-${nom}`, email: `${nom}@exemple.test`, email_verified: true, name: `${nom[0].toUpperCase()}${nom.slice(1)} Exemple` });
+
+export async function ouvrirBanc({ limites = {}, wf = null } = {}) {
+  const donnees = mkdtempSync(join(tmpdir(), 'defar-test-studio-web-'));
+  const fournisseur = await demarrerFournisseur();
+  const [port, portEssai] = [await portLibre(), await portLibre()];
+  const config = {
+    donnees, adresse: `http://127.0.0.1:${port}`, adresseEssai: `http://localhost:${portEssai}`, hote: '127.0.0.1', port, portEssai,
+    oidc: { emetteur: fournisseur.emetteur, client: 'studio', secret: 'secret-d-essai', identifiant: 'email', portee: 'openid profile email' },
+    administrateur: 'oumar@exemple.test', catalogue: join(RACINE, 'examples/catalogue'), wf, limites: { ...LIMITES, ...limites },
+  };
+  const passerelle = creerPasserelle(config);
+  await passerelle.demarrer();
+  const { registre } = passerelle;
+
+  /** Navigateur d'une personne : garde les cookies de chaque adresse et suit les renvois lui-même. */
+  function navigateur() {
+    const cookies = new Map();
+    const n = {
+      cookies,
+      async aller(adresse, { methode = 'GET', corps, entetes = {}, suivre = false } = {}) {
+        const url = new URL(adresse, config.adresse);
+        const pot = cookies.get(url.host) ?? new Map();
+        cookies.set(url.host, pot);
+        const r = await fetch(url, {
+          method: methode, redirect: 'manual',
+          headers: { ...(pot.size ? { cookie: [...pot].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...(corps !== undefined ? { 'content-type': 'application/json' } : {}), ...entetes },
+          body: corps !== undefined ? JSON.stringify(corps) : undefined,
+        });
+        for (const c of r.headers.getSetCookie()) {
+          const [, k, v] = /^([^=]+)=([^;]*)/.exec(c);
+          if (/Max-Age=0/.test(c)) pot.delete(k); else pot.set(k, v);
+        }
+        if (suivre && r.status === 302) return n.aller(new URL(r.headers.get('location'), url).href, { suivre });
+        const texte = await r.text();
+        let lu = null;
+        try { lu = JSON.parse(texte); } catch { /* page */ }
+        return { status: r.status, texte, corps: lu, entetes: r.headers };
+      },
+      /** Appel comme le fait la page du studio : origine et en-tête du client. */
+      appeler: (methode, chemin, corps) => n.aller(chemin, { methode, corps: methode === 'GET' || methode === 'DELETE' ? undefined : corps ?? {}, entetes: { 'x-defar-jeton': '', ...(methode === 'GET' ? {} : { origin: config.adresse }) } }),
+      async connecter(personne) { fournisseur.connecte = personne; return n.aller('/connexion', { suivre: true }); },
+    };
+    return n;
+  }
+  const connecter = async (nom) => { const n = navigateur(); n.reponse = await n.connecter(compte(nom)); return n; };
+  const idDe = (nom) => registre.personnes().find((p) => p.identifiant === `${nom}@exemple.test`).id;
+  return {
+    config, donnees, fournisseur, passerelle, registre, navigateur, connecter, idDe,
+    admettre: (...noms) => { for (const n of noms) registre.admettre({ identifiant: `${n}@exemple.test` }); },
+    /** Installe un projet d'exemple ; `membres` : { nom: droit }, le premier responsable en est l'auteur. */
+    async installer(exemple, membres) {
+      const auteur = Object.keys(membres).find((k) => membres[k] === 'responsable');
+      const p = await registre.creerProjet({ libelle: exemple }, registre.personne(idDe(auteur)), (d) => cpSync(join(RACINE, 'examples', exemple), d, { recursive: true, filter: (f) => !/[\\/]\.defar($|[\\/])/.test(f) }));
+      for (const [nom, droit] of Object.entries(membres)) if (nom !== auteur) registre.definirMembre(p.id, { identifiant: `${nom}@exemple.test`, droit });
+      return p.id;
+    },
+    async fermer() { await passerelle.fermer(); await fournisseur.fermer(); rmSync(donnees, { recursive: true, force: true }); },
+  };
+}

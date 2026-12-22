@@ -1,6 +1,6 @@
 # Studio Web centralisé : conception (lot L7)
 
-> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)), **sans code**. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
+> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travail P1 réalisé le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
 > **Maquettes :** briefs [UX-E](design/studio-web/brief-UX-E-studio-multi-projets.txt) (accueil, membres, versions) et UX-S (`docs/design/ux-s/`, PR #18 : écrans et scénarios sans IA), à passer dans Claude Design.
 
@@ -209,7 +209,7 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 
 Rien ici ne touche L3, l'export Excel ni `clients/web/`.
 
-**Avant l'accueil définitif :** l'étape 1 se contente de la page de connexion du fournisseur d'identité et du studio actuel. Aucun écran provisoire n'est dessiné sans maquette.
+**Avant l'accueil définitif :** l'étape 1 se contente de la page de connexion du fournisseur d'identité et du studio actuel. Aucun écran provisoire n'est dessiné sans maquette ; une simple liste de liens mène aux projets.
 
 ## 10. Ce que seul Ismaël peut décider ou fournir
 

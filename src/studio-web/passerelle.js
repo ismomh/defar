@@ -1,0 +1,380 @@
+// Passerelle du Studio Web (docs/conception-studio-web.md, docs/studio-web.md) : connexion, droits, main et projets,
+// devant le studio d'un projet, qui n'est pas modifié (un processus par projet, processus.js).
+//
+// Deux adresses : celle du studio, et celle de l'essai (W7), où une page de l'application conçue ne trouve ni la session
+// du studio ni son API. Toute requête passe, dans l'ordre : hôte, session, personne encore admise, appartenance au
+// projet, route connue et droit (droits.js), origine de la page pour une écriture, main.
+import { createServer, request } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { libWfLocale } from '../studio/serveur.js';
+import { FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
+import { creerConnexion } from './connexion.js';
+import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
+import { creerMains } from './main.js';
+import { pageMessage, pageProjets, POLITIQUE_PAGES } from './pages.js';
+import { creerProcessus } from './processus.js';
+import { ouvrirRegistre, Refus } from './registre.js';
+import { creerMagasin, ecrireCookie, lireCookies, nomDuCookie } from './sessions.js';
+
+const STUDIO = new URL('../studio/', import.meta.url);
+const COOKIE = 'defar-studio';
+const COOKIE_CONNEXION = 'defar-connexion';
+const COOKIE_ESSAI = 'defar-essai';
+const CORPS_MAX = 64 * 1024;
+const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8' };
+const SURS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' };
+/** En-têtes propres à une liaison, ou que la passerelle est seule à poser : jamais transmis. */
+const NON_TRANSMIS = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host', 'cookie', 'set-cookie', 'x-defar-jeton', 'forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto']);
+const transmis = (entetes) => Object.fromEntries(Object.entries(entetes).filter(([k]) => !NON_TRANSMIS.has(k)));
+
+const envoyer = (res, status, corps, type, entetes = {}) => {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', ...SURS, ...entetes });
+  res.end(corps);
+};
+const json = (res, status, corps, entetes) => envoyer(res, status, JSON.stringify(corps), TYPES.json, entetes);
+const html = (res, status, corps, entetes) => envoyer(res, status, corps, TYPES.html, { 'content-security-policy': POLITIQUE_PAGES, ...entetes });
+const renvoyer = (res, adresse, entetes = {}) => { res.writeHead(302, { location: adresse, 'cache-control': 'no-store', ...SURS, ...entetes }); res.end(); };
+
+async function lireJson(req) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'corps JSON attendu');
+  const morceaux = [];
+  let taille = 0;
+  for await (const m of req) {
+    taille += m.length;
+    if (taille > CORPS_MAX) throw new Refus(413, 'requête trop volumineuse');
+    morceaux.push(m);
+  }
+  let corps;
+  try { corps = JSON.parse(Buffer.concat(morceaux).toString('utf8') || '{}'); } catch { throw new Refus(400, 'corps illisible : du JSON est attendu'); }
+  if (!corps || typeof corps !== 'object' || Array.isArray(corps)) throw new Refus(400, 'corps illisible : un objet est attendu');
+  return corps;
+}
+
+export function creerPasserelle(config) {
+  const { limites } = config;
+  const registre = ouvrirRegistre(config);
+  const connexion = creerConnexion(config);
+  const sessions = creerMagasin({ duree: limites.session, inactivite: limites.sessionInactive });
+  const sessionsEssai = creerMagasin({ duree: limites.session, inactivite: limites.sessionInactive });
+  const billets = creerMagasin({ duree: 60 * 1000 });
+  const mains = creerMains(config);
+  const libWf = libWfLocale(config.wf);
+  if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
+  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites });
+  const flux = new Set(); // flux ouverts : { valide, couper }
+  const files = new Map(); // projet → fin de la dernière écriture
+
+  // Premier lancement : l'administrateur nommé par l'exploitant est admis.
+  if (config.administrateur && !registre.personnes().length) registre.admettre({ identifiant: config.administrateur, administrateur: true });
+
+  const controlerFlux = () => { for (const f of flux) if (!f.valide()) f.couper(); };
+  const horloge = setInterval(controlerFlux, limites.controleDesFlux);
+  horloge.unref();
+
+  /** Écritures d'un projet, une à la fois : vérifier qu'un brouillon est ouvert et écrire dedans ne se séparent pas. */
+  function enFile(projet, f) {
+    const suite = (files.get(projet) ?? Promise.resolve()).then(f);
+    const fin = suite.catch(() => {}).then(() => { if (files.get(projet) === fin) files.delete(projet); });
+    files.set(projet, fin);
+    return suite;
+  }
+
+  // ---- Vers le processus d'un projet
+
+  /** Appel de la passerelle elle-même à l'API d'un projet. */
+  function appeler({ port, jeton }, methode, chemin, corps) {
+    return new Promise((ok, ko) => {
+      const r = request({ host: '127.0.0.1', port, path: chemin, method: methode, headers: { 'x-defar-jeton': jeton, ...(corps ? { 'content-type': 'application/json' } : {}) } }, (rep) => {
+        const morceaux = [];
+        rep.on('data', (m) => morceaux.push(m));
+        rep.on('error', ko);
+        rep.on('end', () => { try { ok({ status: rep.statusCode, corps: JSON.parse(Buffer.concat(morceaux).toString('utf8')) }); } catch (e) { ko(e); } });
+      });
+      r.on('error', ko);
+      r.setTimeout(limites.requete, () => r.destroy(new Error('délai dépassé')));
+      r.end(corps ? JSON.stringify(corps) : undefined);
+    });
+  }
+
+  /**
+   * Transmet une requête et sa réponse. `adapter(corps)` change une réponse JSON réussie. Sans réponse dans le délai, le
+   * processus du projet est tué : un calcul sans fin n'arrête que lui, et la requête suivante le relance.
+   */
+  function transmettre(req, res, { port, jeton = null, projet, chemin, adapter = null, valide = null }) {
+    return new Promise((fini) => {
+      const liberer = processus.occuper(projet);
+      let abonne = null;
+      let depasse = false;
+      const delai = valide ? null : setTimeout(() => { depasse = true; processus.tuer(projet); }, limites.requete);
+      const finir = () => { clearTimeout(delai); if (abonne) flux.delete(abonne); liberer(); fini(); };
+      const amont = request({ host: '127.0.0.1', port, path: chemin, method: req.method, headers: { ...transmis(req.headers), ...(jeton ? { 'x-defar-jeton': jeton } : {}) } }, (rep) => {
+        const entetes = { ...transmis(rep.headers), ...SURS };
+        if (adapter && rep.statusCode < 300) {
+          const morceaux = [];
+          rep.on('data', (m) => morceaux.push(m));
+          rep.on('end', () => {
+            delete entetes['content-length'];
+            try { json(res, rep.statusCode, adapter(JSON.parse(Buffer.concat(morceaux).toString('utf8')))); } catch { json(res, 502, { erreur: 'réponse illisible du projet' }); }
+            finir();
+          });
+          return;
+        }
+        res.writeHead(rep.statusCode, entetes);
+        if (valide) { res.flushHeaders(); abonne = { valide, couper: () => { amont.destroy(); res.end(); } }; flux.add(abonne); }
+        rep.pipe(res);
+        rep.once('close', () => { if (!rep.complete) res.destroy(); finir(); });
+      });
+      amont.on('error', () => {
+        if (!res.headersSent) json(res, depasse ? 504 : 503, { erreur: depasse ? 'ce calcul a dépassé le temps permis et a été arrêté ; le brouillon est gardé' : 'le projet a été interrompu : réessayez', code: depasse ? 'delai-depasse' : 'projet-indisponible' });
+        else res.destroy();
+        finir();
+      });
+      res.once('close', () => { if (!res.writableFinished) amont.destroy(); });
+      req.pipe(amont);
+    });
+  }
+
+  /** Requête d'un projet, une fois la personne et son appartenance établies. */
+  async function servirProjet(req, res, { personne, projet, chemin, recherche, session }) {
+    const droit = registre.droit(projet, personne.id);
+    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (chemin === '/') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
+      const cible = await processus.ouvrir(projet);
+      return transmettre(req, res, { ...cible, chemin: '/' });
+    }
+    const regle = regleDeLaRoute(req.method, chemin);
+    if (!regle) throw new Refus(404, 'introuvable');
+    if (req.method !== 'GET') verifierOrigine(req);
+    if (regle.acte === 'assistant') throw new Refus(403, 'l\'assistant n\'est pas activé sur ce studio', 'assistant-eteint');
+    if (!permet(droit, regle.acte)) throw new Refus(403, regle.acte === 'publier' ? 'seul un responsable du projet peut publier' : `votre droit sur ce projet (${LIBELLES_DROITS[droit]}) ne permet pas de le modifier`, 'droit-insuffisant');
+    // Le jeton d'adresse du studio local ne sert pas ici : retiré s'il est donné.
+    recherche.delete('jeton');
+    const suite = recherche.size ? `?${recherche}` : '';
+    if (regle.acte === 'lire') {
+      const cible = await processus.ouvrir(projet);
+      const encoreValide = () => Boolean(sessions.valable(session) && registre.personne(personne.id) && registre.droit(projet, personne.id));
+      return transmettre(req, res, {
+        ...cible, chemin: `${chemin}${suite}`,
+        ...(regle.flux ? { valide: encoreValide } : {}),
+        ...(regle.adapter ? { adapter: (corps) => adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible }) } : {}),
+      });
+    }
+    if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
+    return enFile(projet, async () => {
+      // Le tour a pu attendre : le droit et la main sont revus au moment d'écrire.
+      if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), regle.acte)) throw new Refus(404, 'projet introuvable');
+      mains.prendre(projet, personne);
+      const cible = await processus.ouvrir(projet);
+      if (regle.brouillon) {
+        const etat = await appeler(cible, 'GET', '/api/brouillon');
+        if (!etat.corps.ouvert) await appeler(cible, 'POST', '/api/brouillon/ouvrir', { nom: 'Brouillon ouvert depuis le studio' });
+      }
+      await transmettre(req, res, { ...cible, chemin: `${chemin}${suite}` });
+      if (regle.acte === 'publier' && res.statusCode < 300) registre.journaliser('publication', { par: personne, projet });
+    });
+  }
+
+  /** Réponse de « Essayer » ou des maquettes : l'adresse locale devient un billet à usage unique vers l'adresse d'essai. */
+  function adresseDEssai(corps, { sorte, personne, projet, cible }) {
+    if (sorte === 'essai') cible.projet.essai = Number(new URL(corps.url).port);
+    const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? '/' : '/__maquettes/index.html' });
+    return { ...corps, url: `${config.adresseEssai}/__entrer?billet=${billet}`, ...(corps.commande ? { commande: 'exportez le projet, puis npm run essayer' } : {}) };
+  }
+
+  /** Écriture demandée par une page du studio, et par elle seule : origine exacte, et en-tête qu'un formulaire n'envoie pas. */
+  function verifierOrigine(req) {
+    if (req.headers.origin !== config.adresse || req.headers['x-defar-jeton'] === undefined) throw new Refus(403, 'requête refusée : elle ne vient pas du studio', 'origine-refusee');
+  }
+
+  // ---- Fichiers du client : les mêmes pour tous, sans contenu d'un projet
+  function servirFichier(res, chemin) {
+    let fichier = null;
+    if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
+    const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
+    if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
+    const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
+    if (wf && libWf && existsSync(join(libWf, wf))) fichier = join(libWf, wf);
+    if (!fichier) return false;
+    envoyer(res, 200, readFileSync(fichier), TYPES[chemin.split('.').pop()], { 'cache-control': 'no-cache' });
+    return true;
+  }
+
+  // ---- API de la passerelle : compte, projets, membres, main, personnes
+  async function servirPasserelle(req, chemin, { personne, session }) {
+    const lire = req.method === 'GET';
+    if (!lire) verifierOrigine(req);
+    const administrer = () => { if (!personne.administrateur) throw new Refus(404, 'introuvable'); };
+    if (chemin === '/studio/moi' && lire) return { corps: personne };
+    if (chemin === '/studio/deconnexion' && req.method === 'POST') {
+      const s = sessions.lire(session);
+      sessions.retirer(session);
+      mains.rendreTout(personne.id);
+      controlerFlux();
+      return { corps: { url: await connexion.sortie(s?.jetonIdentite) ?? `${config.adresse}/` }, entetes: { 'set-cookie': ecrireCookie(COOKIE, '', { adresse: config.adresse, duree: 0 }) } };
+    }
+    if (chemin === '/studio/projets' && lire) return { corps: { projets: registre.projetsDe(personne.id).map((p) => ({ ...p, main: mains.lire(p.id) })) } };
+    if (chemin === '/studio/projets' && req.method === 'POST') return { status: 201, corps: await registre.creerProjet(await lireJson(req), personne) };
+    let m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(membres|main)$/.exec(chemin);
+    if (m) {
+      const [, projet, quoi] = m;
+      const droit = registre.droit(projet, personne.id);
+      if (!droit) throw new Refus(404, 'projet introuvable');
+      if (lire) return { corps: quoi === 'membres' ? { membres: registre.membres(projet) } : { main: mains.lire(projet) } };
+      if (req.method !== 'POST') throw new Refus(405, 'méthode non permise');
+      const corps = await lireJson(req);
+      if (quoi === 'membres') {
+        if (!permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
+        registre.definirMembre(projet, corps, personne);
+        return { corps: { membres: registre.membres(projet) } };
+      }
+      if (corps.action === 'rendre') mains.rendre(projet, personne.id);
+      else if (corps.action === 'prendre' || corps.action === 'reprendre') {
+        const exige = corps.action === 'prendre' ? 'modifier' : 'publier';
+        if (!permet(droit, exige)) throw new Refus(403, corps.action === 'prendre' ? 'votre droit sur ce projet ne permet pas de le modifier' : 'seul un responsable peut reprendre la main', 'droit-insuffisant');
+        if (corps.action === 'prendre') mains.prendre(projet, personne);
+        else { const avant = mains.reprendre(projet, personne); registre.journaliser('main-reprise', { par: personne, projet, ...(avant ? { a: avant } : {}) }); }
+      } else throw new Refus(400, 'action attendue : prendre, rendre ou reprendre');
+      return { corps: { main: mains.lire(projet) } };
+    }
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/membres\/(u[0-9a-f]{12})$/.exec(chemin);
+    if (m && req.method === 'DELETE') {
+      const droit = registre.droit(m[1], personne.id);
+      if (!droit) throw new Refus(404, 'projet introuvable');
+      // Chacun peut se retirer d'un projet ; retirer un autre revient au responsable.
+      if (m[2] !== personne.id && !permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
+      registre.retirerMembre(m[1], m[2], personne);
+      mains.rendre(m[1], m[2]);
+      controlerFlux();
+      return { corps: { retire: true } };
+    }
+    if (chemin === '/studio/personnes') {
+      administrer();
+      if (lire) return { corps: { personnes: registre.personnes() } };
+      if (req.method === 'POST') {
+        const { identifiant, nom, administrateur } = await lireJson(req);
+        return { status: 201, corps: registre.admettre({ identifiant, nom: nom ?? null, administrateur: administrateur === true }, personne) };
+      }
+    }
+    m = /^\/studio\/personnes\/(u[0-9a-f]{12})$/.exec(chemin);
+    if (m && req.method === 'DELETE') {
+      administrer();
+      registre.ecarter(m[1], personne);
+      mains.rendreTout(m[1]);
+      controlerFlux();
+      return { corps: { ecarte: true } };
+    }
+    throw new Refus(404, 'introuvable');
+  }
+
+  /** Page demandée avant la connexion : une adresse du studio, jamais d'ailleurs. */
+  const suiteSure = (v) => {
+    try {
+      const u = new URL(v ?? '/', config.adresse);
+      return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? u.pathname : '/';
+    } catch { return '/'; }
+  };
+
+  async function servirConnexion(req, res, url, cookies) {
+    const vider = ecrireCookie(COOKIE_CONNEXION, '', { adresse: config.adresse, duree: 0 });
+    if (url.pathname === '/connexion') {
+      try {
+        const { url: vers, secret } = await connexion.commencer(suiteSure(url.searchParams.get('suite')));
+        return renvoyer(res, vers, { 'set-cookie': ecrireCookie(COOKIE_CONNEXION, secret, { adresse: config.adresse, duree: connexion.duree }) });
+      } catch (e) {
+        console.error(`fournisseur d'identité injoignable : ${e.message}`);
+        return html(res, 503, pageMessage('Connexion impossible', 'Le service de connexion de votre organisation ne répond pas. Réessayez dans quelques minutes.', { adresse: '/connexion', libelle: 'Réessayer' }));
+      }
+    }
+    let r = null;
+    try { r = await connexion.terminer(cookies.get(nomDuCookie(COOKIE_CONNEXION, config.adresse)), req.url); } catch (e) { console.error(`connexion refusée : ${e.code ?? e.name}`); }
+    if (!r) return html(res, 400, pageMessage('Connexion interrompue', 'La connexion n\'a pas abouti, ou a pris trop de temps.', { adresse: '/connexion', libelle: 'Se connecter' }), { 'set-cookie': vider });
+    const personne = registre.reconnaitre(r.identite);
+    if (!personne) {
+      registre.journaliser('connexion-refusee');
+      return html(res, 403, pageMessage('Compte non admis', 'Vous êtes bien connecté, mais votre compte n\'est pas admis dans ce studio. Demandez à l\'administrateur du studio de vous ajouter.'), { 'set-cookie': vider });
+    }
+    registre.journaliser('connexion', { par: personne });
+    const secret = sessions.creer({ personne: personne.id, jetonIdentite: r.jetonIdentite });
+    return renvoyer(res, r.suite, { 'set-cookie': [vider, ecrireCookie(COOKIE, secret, { adresse: config.adresse })] });
+  }
+
+  const garder = (f, adresse) => async (req, res) => {
+    let url;
+    const page = () => /\btext\/html\b/.test(req.headers.accept ?? '');
+    try {
+      try { url = new URL(req.url, adresse); } catch { throw new Refus(400, 'adresse illisible'); }
+      if (url.pathname === '/sante') return json(res, 200, { etat: 'ok' });
+      if (!url.href.startsWith(`${adresse}/`) || req.headers.host !== new URL(adresse).host) throw new Refus(421, 'hôte refusé');
+      return await f(req, res, url);
+    } catch (e) {
+      const refus = e instanceof Refus || e?.name === 'ErreurEcriture';
+      if (!refus) console.error(e);
+      const status = e instanceof Refus ? e.status : refus ? 409 : 500;
+      const message = refus ? e.message : 'erreur inattendue du studio';
+      if (res.headersSent) return res.destroy();
+      if (page()) return html(res, status, pageMessage(status === 404 ? 'Introuvable' : 'Action impossible', `${message[0].toUpperCase()}${message.slice(1)}.`, { adresse: `${config.adresse}/`, libelle: 'Mes projets' }));
+      return json(res, status, { erreur: message, ...(e.code && refus ? { code: e.code } : {}) });
+    }
+  };
+
+  const studio = createServer(garder(async (req, res, url) => {
+    const chemin = url.pathname;
+    if ((req.method === 'GET' || req.method === 'HEAD') && servirFichier(res, chemin)) return undefined;
+    const cookies = lireCookies(req.headers.cookie);
+    if (req.method === 'GET' && (chemin === '/connexion' || chemin === '/connexion/retour')) return servirConnexion(req, res, url, cookies);
+    const secret = cookies.get(nomDuCookie(COOKIE, config.adresse));
+    const session = sessions.lire(secret);
+    const personne = session ? registre.personne(session.personne) : null;
+    if (!personne) {
+      if (req.method === 'GET' && (chemin === '/' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
+    }
+    if (chemin === '/' && req.method === 'GET') {
+      const projets = registre.projetsDe(personne.id);
+      return html(res, 200, pageProjets(personne, projets, LIBELLES_DROITS));
+    }
+    if (chemin.startsWith('/studio/')) {
+      const r = await servirPasserelle(req, chemin, { personne, session: secret });
+      return json(res, r.status ?? 200, r.corps, r.entetes);
+    }
+    const m = /^\/p\/([a-z0-9-]{1,60})(\/.*)$/.exec(chemin);
+    if (!m) throw new Refus(404, 'introuvable');
+    return servirProjet(req, res, { personne, projet: m[1], chemin: m[2], recherche: url.searchParams, session: secret });
+  }, config.adresse));
+
+  const essai = createServer(garder(async (req, res, url) => {
+    if (url.pathname === '/__entrer' && req.method === 'GET') {
+      const billet = billets.consommer(url.searchParams.get('billet'));
+      if (!billet) throw new Refus(403, 'ce lien ne sert qu\'une fois et pendant une minute : relancez l\'essai depuis le studio', 'billet-perime');
+      const { suite, ...session } = billet;
+      return renvoyer(res, suite, { 'set-cookie': ecrireCookie(COOKIE_ESSAI, sessionsEssai.creer(session), { adresse: config.adresseEssai }) });
+    }
+    const session = sessionsEssai.lire(lireCookies(req.headers.cookie).get(nomDuCookie(COOKIE_ESSAI, config.adresseEssai)));
+    if (!session || !registre.personne(session.personne) || !registre.droit(session.projet, session.personne)) throw new Refus(403, 'relancez l\'essai depuis le studio', 'essai-ferme');
+    const o = processus.ouvert(session.projet);
+    if (url.pathname.startsWith('/wf/') && servirFichier(res, url.pathname)) return undefined;
+    if (url.pathname.startsWith('/__maquettes/') && req.method === 'GET' && o) {
+      const cible = await o.pret;
+      return transmettre(req, res, { ...cible, chemin: `/m/${cible.jeton}/${url.pathname.slice('/__maquettes/'.length)}` });
+    }
+    if (!o?.essai) throw new Refus(404, 'l\'essai est arrêté : relancez-le depuis le studio', 'essai-ferme');
+    return transmettre(req, res, { port: o.essai, projet: o, chemin: `${url.pathname}${url.search}` });
+  }, config.adresseEssai));
+
+  const ecouter = (serveur, port) => new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(port, config.hote, () => ok(serveur.address().port)); });
+  const arreter = (serveur) => new Promise((ok) => { serveur.close(ok); serveur.closeAllConnections(); });
+
+  return {
+    registre,
+    processus,
+    async demarrer() { return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
+    async fermer() {
+      clearInterval(horloge);
+      await Promise.all([arreter(studio), arreter(essai)]);
+      await Promise.all(files.values());
+      await processus.fermer();
+    },
+  };
+}

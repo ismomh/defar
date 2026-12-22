@@ -1,0 +1,77 @@
+// Réglages du Studio Web (docs/studio-web.md) : lus une fois au lancement, dans l'environnement. Un réglage absent ou
+// illisible arrête le lancement avec un message qui le nomme ; aucun secret n'est jamais écrit dans un message.
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const MINUTE = 60 * 1000;
+export const LIMITES = {
+  /** Session : durée totale, et durée sans aucune requête. */
+  session: 12 * 60 * MINUTE,
+  sessionInactive: 2 * 60 * MINUTE,
+  /** Projet ouvert sans requête : son processus est arrêté. */
+  projetInactif: 30 * MINUTE,
+  /** Main sur un projet, sans écriture : elle se libère. */
+  mainInactive: 30 * MINUTE,
+  /** Requête d'un projet : au-delà, son processus est tué puis relancé à la demande suivante. */
+  requete: 60 * 1000,
+  /** Nouveau contrôle des droits d'un flux ouvert. */
+  controleDesFlux: 10 * 1000,
+  projetsOuverts: 20,
+  projetsParPersonne: 20,
+};
+
+const estLocal = (hote) => ['localhost', '127.0.0.1', '[::1]'].includes(hote);
+
+/** Origine (sans chemin) d'une adresse publique ; https exigé hors de la machine. */
+function origine(nom, valeur) {
+  let url;
+  try { url = new URL(valeur); } catch { throw new Error(`${nom} : une adresse est attendue (https://studio.exemple)`); }
+  if (url.pathname !== '/' || url.search || url.hash || url.username) throw new Error(`${nom} : l'adresse s'écrit sans chemin (https://studio.exemple)`);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && estLocal(url.hostname))) throw new Error(`${nom} : https est obligatoire hors de cette machine`);
+  return url.origin;
+}
+
+const port = (nom, valeur) => {
+  const n = Number(valeur);
+  if (!Number.isInteger(n) || n < 0 || n > 65535) throw new Error(`${nom} : un numéro de port est attendu`);
+  return n;
+};
+
+export function lireConfiguration(env = process.env) {
+  const exiger = (nom) => {
+    const v = env[nom]?.trim();
+    if (!v) throw new Error(`réglage absent : ${nom} (docs/studio-web.md, « Réglages »)`);
+    return v;
+  };
+  const adresse = origine('DEFAR_STUDIO_ADRESSE', exiger('DEFAR_STUDIO_ADRESSE'));
+  const adresseEssai = origine('DEFAR_STUDIO_ADRESSE_ESSAI', exiger('DEFAR_STUDIO_ADRESSE_ESSAI'));
+  if (new URL(adresse).hostname === new URL(adresseEssai).hostname && !estLocal(new URL(adresse).hostname)) {
+    // Un cookie ne connaît pas le port : le même nom donnerait à une page à l'essai la session du studio.
+    throw new Error('DEFAR_STUDIO_ADRESSE_ESSAI : un nom différent de celui du studio est obligatoire');
+  }
+  const emetteur = exiger('DEFAR_STUDIO_OIDC_EMETTEUR');
+  const e = new URL(emetteur);
+  if (e.protocol !== 'https:' && !estLocal(e.hostname) && env.DEFAR_STUDIO_OIDC_SANS_TLS !== 'oui') throw new Error('DEFAR_STUDIO_OIDC_EMETTEUR : https est obligatoire hors de cette machine');
+  const catalogue = env.DEFAR_STUDIO_CATALOGUE?.trim() ? resolve(env.DEFAR_STUDIO_CATALOGUE) : undefined;
+  if (catalogue && !existsSync(catalogue)) throw new Error('DEFAR_STUDIO_CATALOGUE : dossier introuvable');
+  return {
+    donnees: resolve(exiger('DEFAR_STUDIO_DONNEES')),
+    adresse,
+    adresseEssai,
+    hote: env.DEFAR_STUDIO_HOTE?.trim() || '127.0.0.1',
+    port: port('DEFAR_STUDIO_PORT', env.DEFAR_STUDIO_PORT ?? '8780'),
+    portEssai: port('DEFAR_STUDIO_PORT_ESSAI', env.DEFAR_STUDIO_PORT_ESSAI ?? '8781'),
+    oidc: {
+      emetteur,
+      client: exiger('DEFAR_STUDIO_OIDC_CLIENT'),
+      secret: env.DEFAR_STUDIO_OIDC_SECRET || null,
+      // Information du jeton d'identité comparée à l'identifiant d'une personne admise.
+      identifiant: env.DEFAR_STUDIO_OIDC_IDENTIFIANT?.trim() || 'email',
+      portee: env.DEFAR_STUDIO_OIDC_PORTEE?.trim() || 'openid profile email',
+    },
+    administrateur: env.DEFAR_STUDIO_ADMINISTRATEUR?.trim() || null,
+    catalogue,
+    wf: env.DEFAR_WF?.trim() || null,
+    limites: LIMITES,
+  };
+}

@@ -1,0 +1,47 @@
+// Droits de conception du Studio Web (docs/conception-studio-web.md, W3 et section 4) : la table fermée des routes du
+// studio d'un projet. Une route absente de la table est refusée ; tests/studio-web-droits.test.js échoue si
+// src/studio/serveur.js sert une route que la table ne connaît pas. Aucun lien avec les rôles de l'application conçue.
+
+/** Droits d'un membre, du plus faible au plus fort. */
+export const DROITS = ['lecteur', 'concepteur', 'responsable'];
+export const LIBELLES_DROITS = { lecteur: 'Lecteur', concepteur: 'Concepteur', responsable: 'Responsable' };
+
+/** Droit exigé par chaque acte. L'assistant est refusé à tous tant que l'usage partagé n'est pas autorisé (section 7). */
+const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable', gerer: 'responsable' };
+
+export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXIGES && DROITS.indexOf(droit) >= DROITS.indexOf(EXIGES[acte]);
+
+/**
+ * Routes de l'API d'un projet : [méthode, chemin, acte, options]. « lire » n'écrit ni le modèle ni le brouillon, même
+ * en POST (jouer les scénarios, essayer). `brouillon` : l'acte écrirait dans le projet publié s'il n'y avait pas de
+ * brouillon ; la passerelle en ouvre donc un d'abord, et seule la publication change le projet.
+ */
+export const ROUTES = [
+  ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|moteur|saisies|besoin)$/, 'lire'],
+  ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu)$/, 'lire'],
+  ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
+  ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],
+  ['GET', /^\/api\/flux$/, 'lire', { flux: true }],
+  ['POST', /^\/api\/flux\/ticket$/, 'lire'],
+  ['POST', /^\/api\/scenarios\/jouer$/, 'lire'],
+  ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
+  ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
+  ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],
+  ['POST', /^\/api\/ressources$/, 'modifier'],
+  ['POST', /^\/api\/propositions$/, 'modifier'],
+  ['POST', /^\/api\/propositions\/p\d+\/(refuser|recalculer|revue|retours)$/, 'modifier'],
+  ['POST', /^\/api\/propositions\/p\d+\/accepter$/, 'modifier', { brouillon: true }],
+  ['POST', /^\/api\/hypotheses\/[A-Za-z][A-Za-z0-9-]*\/(confirmer|rejeter)$/, 'modifier', { brouillon: true }],
+  ['POST', /^\/api\/documents\/approuver$/, 'modifier', { brouillon: true }],
+  ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
+  ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
+  ['POST', /^\/api\/conversation(\/arreter)?$/, 'assistant'],
+];
+
+/** Règle d'une route, ou null : la passerelle répond alors « introuvable ». */
+export function regleDeLaRoute(methode, chemin) {
+  const r = ROUTES.find(([m, motif]) => m === methode && motif.test(chemin));
+  return r ? { acte: r[2], ...(r[3] ?? {}) } : null;
+}
