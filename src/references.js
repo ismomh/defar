@@ -208,6 +208,7 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/filter', 'regle'),
     ref('/scenarios/*/steps/*/aggregate/entity', 'entite'),
     ref('/scenarios/*/steps/*/aggregate/filter', 'regle'),
+    ref('/scenarios/*/steps/*/export/filter', 'regle'),
     ref('/scenarios/*/steps/*/expect/errors/*/rule', 'regle'),
     ref('/scenarios/{s}/steps/{e}/aggregate/group', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),
     ref('/scenarios/{s}/steps/{e}/aggregate/measure', 'colonne', { entite: '@/scenarios/{s}/steps/{e}/aggregate/entity' }),

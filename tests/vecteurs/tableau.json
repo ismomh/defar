@@ -1,0 +1,625 @@
+{
+  "description": "Export d'un tableau (docs/execution.md, « Export d'un tableau ») : valeurs canoniques defar-tableau/1, cellules du classeur, textes écrits en XML, CSV et nom du fichier. Un texte long s'écrit { debut, repete, fois, suite }.",
+  "enums": {
+    "m:Statut": {
+      "values": [
+        {
+          "code": "OUVERT",
+          "label": "Ouvert"
+        }
+      ]
+    }
+  },
+  "valeurs": [
+    {
+      "nom": "date-heure un peu avant minuit UTC, déjà le lendemain à Nouméa",
+      "fuseau": "Pacific/Noumea",
+      "membre": {
+        "type": "datetime"
+      },
+      "valeur": "2027-02-03T23:30:00Z",
+      "canonique": "2027-02-04T10:30"
+    },
+    {
+      "nom": "date-heure un peu après minuit UTC, encore la veille à New York",
+      "fuseau": "America/New_York",
+      "membre": {
+        "type": "datetime"
+      },
+      "valeur": "2027-02-04T00:30:00Z",
+      "canonique": "2027-02-03T19:30"
+    },
+    {
+      "nom": "secondes ignorées",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "datetime"
+      },
+      "valeur": "2027-02-03T09:05:59Z",
+      "canonique": "2027-02-03T09:05"
+    },
+    {
+      "nom": "date",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "date"
+      },
+      "valeur": "2027-02-03",
+      "canonique": "2027-02-03"
+    },
+    {
+      "nom": "heure à la minute",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "time"
+      },
+      "valeur": "08:15:30",
+      "canonique": "08:15"
+    },
+    {
+      "nom": "énumération par son libellé",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "enum",
+        "enum": "m:Statut"
+      },
+      "valeur": "OUVERT",
+      "canonique": "Ouvert"
+    },
+    {
+      "nom": "code d'énumération inconnu, tel quel",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "enum",
+        "enum": "m:Statut"
+      },
+      "valeur": "ANCIEN",
+      "canonique": "ANCIEN"
+    },
+    {
+      "nom": "relation par son affichage",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "kind": "relation"
+      },
+      "valeur": {
+        "id": "1",
+        "_display": "Awa Diop"
+      },
+      "canonique": "Awa Diop"
+    },
+    {
+      "nom": "relation vers plusieurs",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "kind": "relation"
+      },
+      "valeur": [
+        {
+          "id": "1",
+          "_display": "Awa Diop"
+        },
+        {
+          "id": "2",
+          "_display": "Moussa Fall"
+        }
+      ],
+      "canonique": "Awa Diop, Moussa Fall"
+    },
+    {
+      "nom": "relation vers plusieurs, vide",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "kind": "relation"
+      },
+      "valeur": [],
+      "canonique": null
+    },
+    {
+      "nom": "fichier par son nom seul",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "file"
+      },
+      "valeur": {
+        "id": "f1",
+        "name": "devis.pdf",
+        "size": 12,
+        "contentType": "application/pdf"
+      },
+      "canonique": "devis.pdf"
+    },
+    {
+      "nom": "adresse électronique",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "email"
+      },
+      "valeur": "a@exemple.org",
+      "canonique": "a@exemple.org"
+    },
+    {
+      "nom": "valeur vide",
+      "fuseau": "Africa/Dakar",
+      "membre": {
+        "type": "integer"
+      },
+      "valeur": null,
+      "canonique": null
+    }
+  ],
+  "cellules": [
+    {
+      "nom": "texte",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "Papier",
+      "cellule": {
+        "texte": "Papier"
+      }
+    },
+    {
+      "nom": "texte vide",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": null,
+      "cellule": null
+    },
+    {
+      "nom": "groupe vide d'une synthèse",
+      "colonne": {
+        "type": "text",
+        "kind": "group"
+      },
+      "valeur": null,
+      "cellule": {
+        "texte": "Non renseigné"
+      }
+    },
+    {
+      "nom": "date vide d'un groupe",
+      "colonne": {
+        "type": "date",
+        "kind": "group"
+      },
+      "valeur": null,
+      "cellule": {
+        "texte": "Non renseigné"
+      }
+    },
+    {
+      "nom": "texte commençant par égal : il reste du texte",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "=SOMME(A1)",
+      "cellule": {
+        "texte": "=SOMME(A1)"
+      }
+    },
+    {
+      "nom": "texte commençant par plus : il reste du texte",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "+SOMME(A1)",
+      "cellule": {
+        "texte": "+SOMME(A1)"
+      }
+    },
+    {
+      "nom": "texte commençant par moins : il reste du texte",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "-SOMME(A1)",
+      "cellule": {
+        "texte": "-SOMME(A1)"
+      }
+    },
+    {
+      "nom": "texte commençant par arobase : il reste du texte",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "@SOMME(A1)",
+      "cellule": {
+        "texte": "@SOMME(A1)"
+      }
+    },
+    {
+      "nom": "texte fait de chiffres : zéros de tête gardés",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": "00221",
+      "cellule": {
+        "texte": "00221"
+      }
+    },
+    {
+      "nom": "entier",
+      "colonne": {
+        "type": "integer"
+      },
+      "valeur": 2027,
+      "cellule": {
+        "nombre": 2027,
+        "style": "integer"
+      }
+    },
+    {
+      "nom": "entier vide",
+      "colonne": {
+        "type": "integer"
+      },
+      "valeur": null,
+      "cellule": null
+    },
+    {
+      "nom": "décimal à deux décimales",
+      "colonne": {
+        "type": "decimal",
+        "scale": 2
+      },
+      "valeur": 12.5,
+      "cellule": {
+        "nombre": 12.5,
+        "style": "scale:2"
+      }
+    },
+    {
+      "nom": "décimal sans échelle",
+      "colonne": {
+        "type": "decimal"
+      },
+      "valeur": 0.125,
+      "cellule": {
+        "nombre": 0.125,
+        "style": "general"
+      }
+    },
+    {
+      "nom": "montant négatif",
+      "colonne": {
+        "type": "amount",
+        "scale": 0,
+        "currency": "XOF"
+      },
+      "valeur": -340000,
+      "cellule": {
+        "nombre": -340000,
+        "style": "scale:0"
+      }
+    },
+    {
+      "nom": "quinze chiffres significatifs : nombre",
+      "colonne": {
+        "type": "amount",
+        "scale": 2
+      },
+      "valeur": 1234567890123.45,
+      "cellule": {
+        "nombre": 1234567890123.45,
+        "style": "scale:2"
+      }
+    },
+    {
+      "nom": "seize chiffres significatifs : texte",
+      "colonne": {
+        "type": "amount",
+        "scale": 2
+      },
+      "valeur": 12345678901234.56,
+      "cellule": {
+        "texte": "12345678901234,56"
+      }
+    },
+    {
+      "nom": "zéros de fin non significatifs",
+      "colonne": {
+        "type": "integer"
+      },
+      "valeur": 100000000000000000000,
+      "cellule": {
+        "nombre": 100000000000000000000,
+        "style": "integer"
+      }
+    },
+    {
+      "nom": "très petit nombre",
+      "colonne": {
+        "type": "decimal"
+      },
+      "valeur": 1.5e-07,
+      "cellule": {
+        "nombre": 1.5e-07,
+        "style": "general"
+      }
+    },
+    {
+      "nom": "booléen vrai",
+      "colonne": {
+        "type": "boolean"
+      },
+      "valeur": true,
+      "cellule": {
+        "texte": "Oui"
+      }
+    },
+    {
+      "nom": "booléen faux",
+      "colonne": {
+        "type": "boolean"
+      },
+      "valeur": false,
+      "cellule": {
+        "texte": "Non"
+      }
+    },
+    {
+      "nom": "date",
+      "colonne": {
+        "type": "date"
+      },
+      "valeur": "2027-02-03",
+      "cellule": {
+        "nombre": 46421,
+        "style": "date"
+      }
+    },
+    {
+      "nom": "premier jour sûr d'un tableur",
+      "colonne": {
+        "type": "date"
+      },
+      "valeur": "1900-03-01",
+      "cellule": {
+        "nombre": 61,
+        "style": "date"
+      }
+    },
+    {
+      "nom": "date trop ancienne : texte",
+      "colonne": {
+        "type": "date"
+      },
+      "valeur": "1900-02-28",
+      "cellule": {
+        "texte": "28/02/1900"
+      }
+    },
+    {
+      "nom": "date-heure à midi",
+      "colonne": {
+        "type": "datetime"
+      },
+      "valeur": "2027-02-03T12:00",
+      "cellule": {
+        "nombre": 46421.5,
+        "style": "datetime"
+      }
+    },
+    {
+      "nom": "date-heure à minuit",
+      "colonne": {
+        "type": "datetime"
+      },
+      "valeur": "2027-02-03T00:00",
+      "cellule": {
+        "nombre": 46421,
+        "style": "datetime"
+      }
+    },
+    {
+      "nom": "date-heure trop ancienne : texte",
+      "colonne": {
+        "type": "datetime"
+      },
+      "valeur": "1899-12-31T08:30",
+      "cellule": {
+        "texte": "31/12/1899 08:30"
+      }
+    },
+    {
+      "nom": "heure",
+      "colonne": {
+        "type": "time"
+      },
+      "valeur": "18:00",
+      "cellule": {
+        "nombre": 0.75,
+        "style": "time"
+      }
+    },
+    {
+      "nom": "texte de 32 767 caractères : entier",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": {
+        "repete": "a",
+        "fois": 32767
+      },
+      "cellule": {
+        "texte": {
+          "repete": "a",
+          "fois": 32767
+        }
+      }
+    },
+    {
+      "nom": "texte de 32 768 caractères : coupé, et compté",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": {
+        "repete": "a",
+        "fois": 32768
+      },
+      "cellule": {
+        "texte": {
+          "repete": "a",
+          "fois": 32758,
+          "suite": "… [coupé]"
+        },
+        "coupe": true
+      }
+    },
+    {
+      "nom": "coupe qui tomberait dans une paire de substitution",
+      "colonne": {
+        "type": "text"
+      },
+      "valeur": {
+        "debut": "a",
+        "repete": "😀",
+        "fois": 16384
+      },
+      "cellule": {
+        "texte": {
+          "debut": "a",
+          "repete": "😀",
+          "fois": 16378,
+          "suite": "… [coupé]"
+        },
+        "coupe": true
+      }
+    }
+  ],
+  "textes": [
+    {
+      "nom": "caractères réservés",
+      "texte": "A & <b> \"c\"",
+      "xml": "A &amp; &lt;b&gt; &quot;c&quot;"
+    },
+    {
+      "nom": "écriture littérale d'un caractère",
+      "texte": "_x0041_",
+      "xml": "_x005F_x0041_"
+    },
+    {
+      "nom": "deux écritures qui partagent un souligné",
+      "texte": "_x0041_x0042_",
+      "xml": "_x005F_x0041_x005F_x0042_"
+    },
+    {
+      "nom": "caractère de commande",
+      "texte": "a\u0001b",
+      "xml": "a_x0001_b"
+    },
+    {
+      "nom": "retour chariot gardé, saut de ligne et tabulation tels quels",
+      "texte": "a\r\nb\tc",
+      "xml": "a_x000D_\nb\tc"
+    },
+    {
+      "nom": "écriture littérale fermée par un caractère de commande",
+      "texte": "_x0041\u000b",
+      "xml": "_x005F_x0041_x000B_"
+    },
+    {
+      "nom": "substitut isolé remplacé",
+      "texte": "a\ud83db",
+      "xml": "a\ufffdb"
+    },
+    {
+      "nom": "souligné ordinaire",
+      "texte": "a_b_x12_",
+      "xml": "a_b_x12_"
+    }
+  ],
+  "csv": [
+    {
+      "nom": "toutes les sortes de colonnes, formules neutralisées",
+      "tableau": {
+        "columns": [
+          {
+            "label": "Objet",
+            "type": "text"
+          },
+          {
+            "label": "Montant",
+            "type": "amount",
+            "scale": 2,
+            "currency": "XOF"
+          },
+          {
+            "label": "Le",
+            "type": "date"
+          },
+          {
+            "label": "À",
+            "type": "datetime"
+          },
+          {
+            "label": "Actif",
+            "type": "boolean"
+          },
+          {
+            "label": "Mois",
+            "type": "text",
+            "kind": "group"
+          }
+        ],
+        "rows": [
+          [
+            "=1+1",
+            1234.5,
+            "2027-02-03",
+            "2027-02-03T09:05",
+            true,
+            "février 2027"
+          ],
+          [
+            "Papier ; \"A4\"",
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          [
+            "+33 6 12",
+            -3,
+            "1899-12-31",
+            "1899-12-31T08:30",
+            false,
+            "-x"
+          ],
+          [
+            "Deux\nlignes",
+            0,
+            null,
+            null,
+            null,
+            "'a"
+          ]
+        ]
+      },
+      "texte": "\ufeffObjet;Montant (XOF);Le;À;Actif;Mois\r\n'=1+1;1234,5;03/02/2027;03/02/2027 09:05;Oui;février 2027\r\n\"Papier ; \"\"A4\"\"\";;;;;Non renseigné\r\n+33 6 12;-3;31/12/1899;31/12/1899 08:30;Non;'-x\r\n\"Deux\nlignes\";0;;;;'a\r\n"
+    }
+  ],
+  "noms": [
+    {
+      "titre": "Demandes : à valider / traiter",
+      "extension": "xlsx",
+      "nom": "Demandes à valider traiter 2027-02-03.xlsx",
+      "jour": "2027-02-03"
+    },
+    {
+      "titre": "Suivi du S.I.",
+      "extension": "csv",
+      "nom": "Suivi du S.I 2027-02-03.csv",
+      "jour": "2027-02-03"
+    },
+    {
+      "titre": "???",
+      "extension": "xlsx",
+      "nom": "export 2027-02-03.xlsx",
+      "jour": "2027-02-03"
+    }
+  ]
+}

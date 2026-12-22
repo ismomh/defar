@@ -386,6 +386,21 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       return sortie;
     };
 
+    /** Constat d'un export (docs/scenarios.md, « Export d'un tableau ») : nombre de lignes, titres des colonnes, lignes contenues. */
+    const comparerExport = (attendu, tableau) => {
+      if (!Array.isArray(tableau?.rows)) return ['count, columns, lines : la réponse n\'est pas un tableau exporté'];
+      const sortie = [];
+      const titres = tableau.columns.map((c) => c.label);
+      if (attendu.count !== undefined && tableau.rows.length !== attendu.count) sortie.push(`nombre de lignes exportées : attendu ${attendu.count}, obtenu ${tableau.rows.length}`);
+      if (attendu.columns && ecrire(attendu.columns) !== ecrire(titres)) sortie.push(`colonnes exportées : attendu ${attendu.columns.join(', ')} ; obtenu ${titres.join(', ')}`);
+      for (const ligne of attendu.lines ?? []) {
+        const inconnus = Object.keys(ligne).filter((t) => !titres.includes(t));
+        if (inconnus.length) sortie.push(`le fichier n'a pas de colonne « ${inconnus.join(' », « ')} »`);
+        else if (!tableau.rows.some((r) => Object.entries(ligne).every(([t, v]) => titres.some((x, i) => x === t && ecrire(r[i]) === ecrire(v))))) sortie.push(`le fichier devrait contenir la ligne ${ecrire(ligne)}`);
+      }
+      return sortie;
+    };
+
     async function jouerEtape(etape) {
       const erreurs = [];
       const x = etape.expect ?? {};
@@ -474,6 +489,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
             calendrier = { ref, corps };
           }
         }
+      } else if (etape.export) {
+        // Export d'un tableau (docs/scenarios.md, « Export d'un tableau ») : ses valeurs canoniques.
+        const { screen, table, filter, search } = etape.export;
+        const refEcran = screen.includes(':') ? screen : `${scenario.module}:${screen}`;
+        action = `export ${screen}${table ? ` › ${table}` : ''}`;
+        reponse = await appel('GET', `/api/screens/${refEcran.replace(':', '/')}/export`, {
+          persona, requete: { format: 'values', table, q: search, filter: filter ? ecrire({ rule: filter }) : undefined },
+        });
       } else if (etape.validate) {
         const v = etape.validate;
         action = `validate ${v.screen} › étape ${v.step}`;
@@ -597,7 +620,11 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           for (const nom of x.hidden ?? []) if (Object.hasOwn(vu, nom)) erreurs.push(`${persona} ne devrait pas voir : ${nom}`);
         }
       }
-      if (x.count !== undefined || x.contains || x.excludes) {
+      if (etape.export && (x.count !== undefined || x.columns || x.lines)) {
+        erreurs.push(...comparerExport(x, vu));
+      } else if (x.columns || x.lines) {
+        erreurs.push('columns, lines : la réponse n\'est pas un export');
+      } else if (x.count !== undefined || x.contains || x.excludes) {
         if (!Array.isArray(vu?.items)) erreurs.push('count, contains, excludes : la réponse n\'est pas une liste');
         else {
           if (x.count !== undefined && vu.total !== x.count) erreurs.push(`nombre d'instances : attendu ${x.count}, obtenu ${vu.total}`);
@@ -653,7 +680,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.

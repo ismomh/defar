@@ -1,0 +1,41 @@
+{
+  "scenarios": [
+    {
+      "id": "export-de-la-liste",
+      "label": "La liste filtrée s'exporte",
+      "steps": [
+        {
+          "as": "awa",
+          "export": {
+            "screen": "reservation-list",
+            "filter": "aVenir",
+            "search": "comité"
+          },
+          "expect": {
+            "count": 1,
+            "columns": [
+              "Objet",
+              "Début"
+            ],
+            "lines": [
+              {
+                "Objet": "Comité",
+                "Début": "2027-02-03T09:00"
+              }
+            ]
+          }
+        },
+        {
+          "as": "awa",
+          "export": {
+            "screen": "occupation",
+            "table": "par-salle"
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ]
+    }
+  ]
+}

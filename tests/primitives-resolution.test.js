@@ -201,13 +201,13 @@ describe('applications de référence', () => {
   // Étape 7 : conges reçoit le classement nocturne et la déclaration au SIRH (section 9) et passe en
   // defar-modele/2 ; le modèle livré à spring-react a été régénéré (outils/modeles-de-test.sh). Étape 4 des
   // paramètres applicatifs : le seuil de la DRH devient un paramètre, d'où settings/1 et la rubrique settings.
-  test('conges : defar-modele/2 et ses quatre capacités, identique octet pour octet au modèle livré à spring-react', async () => {
+  test('conges : defar-modele/2 et ses cinq capacités, identique octet pour octet au modèle livré à spring-react', async () => {
     const projet = await chargerProjet(join(racine, 'examples', 'conges'), { catalogue: CATALOGUE });
     const { anomalies } = verifierProjet(projet);
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
     const resolu = resoudreProjet(projet).modele;
     assert.equal(resolu.format, 'defar-modele/2');
-    assert.deepEqual(resolu.capabilities, ['services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(resolu.capabilities, ['exports/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(resolu.timers.map((t) => t.id), ['conges:saisir-demandes/classement']);
     assert.deepEqual(Object.keys(resolu.services), ['conges:sirh']);
     assert.deepEqual(Object.keys(resolu.settings), ['conges:seuilValidationDrh']);
