@@ -316,6 +316,23 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         return new Remarque(texte, requetes, true);
     }
 
+    /**
+     * La même migration, qui inscrit en plus la version servie dans {@code defar_version}, dans sa transaction. Sans autre
+     * changement, elle n'est écrite que si {@code toujours} (la version de l'application a changé) : toute version a ainsi
+     * son étape dans l'historique, même quand seul un circuit change.
+     *
+     * @param empreinte SHA-256 du fichier du modèle résolu, la même que garde {@code releases/<version>/release.json}
+     */
+    Migration avecVersion(String application, String version, String empreinte, boolean toujours, String entete) {
+        if (vide() && !toujours) {
+            return this;
+        }
+        String debut = vide() ? entete(entete) + "--\n-- Les tables ne changent pas : cette étape inscrit seulement la version servie.\n" : sql;
+        String instruction = "INSERT INTO " + citer(Nommage.TABLE_VERSIONS) + " (\"application\", \"version\", \"modele_sha256\", \"appliquee_le\") VALUES ("
+                + String.join(", ", List.of(SchemaSql.litteral(application), SchemaSql.litteral(version), SchemaSql.litteral(empreinte))) + ", now())";
+        return new Migration(debut + "\n-- Version servie par la base.\n" + SchemaSql.script(List.of(instruction)), automatiques, aDecider, renommages, aSavoir);
+    }
+
     private static String entete(String entete) {
         StringBuilder sql = new StringBuilder();
         entete.lines().forEach(ligne -> sql.append("-- ").append(ligne).append('\n'));

@@ -70,11 +70,11 @@ releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
-- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. Restent `update.json` (M6), la migration de la cible et `defar_version` dans la base, avec l'étape de l'historique pour toute version.
+- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. `defar_version` et l'étape de toute version dans l'historique : réalisés le même jour dans `spring-react`. Restent `update.json` (M6) et la migration de la cible.
 - L'outillage écrit ces fichiers, personne ne les retouche à la main. Les empreintes le vérifient.
 - **Une version « préparée » se refait** autant de fois qu'il le faut ; une seule existe à la fois, la suivante la remplace. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
 - Toute version a son étape dans l'historique, même si le schéma ne change pas. Aujourd'hui un changement de circuit seul n'y laisse rien.
-- La base garde la version et l'empreinte du modèle qu'elle sert (`defar_version`). L'application refuse une base qui n'est ni à la version attendue, ni à une version antérieure de la même suite (`base-inattendue`). Un environnement en retard passe toutes les versions dans l'ordre.
+- La base garde la version et l'empreinte du modèle qu'elle sert (`defar_version`). L'application refuse une base qui n'est ni à la version attendue, ni à une version antérieure de la même suite (`base-inattendue`). *Écart retenu à la réalisation :* une base en avance dont les tables conviennent encore reste servie, avec un avertissement, comme avant : c'est ce qui permet de revenir à la version précédente sans restaurer. L'empreinte est inscrite, pas encore comparée au démarrage. Un environnement en retard passe toutes les versions dans l'ordre.
 - Contrôles ajoutés : le `name` ne change pas (`nom-d-application-change`, DA-01) ; un modèle différent porte une version plus grande (`version-non-augmentee`).
 - Poids : 64 Ko pour `gestion-salles`, 1 Mo pour `guichet-epreuve`, le plus gros projet. C'est acceptable dans Git.
 - *Écarté :* s'appuyer sur les étiquettes Git. Un projet exporté sans son historique perdrait son point de départ (P-04), et l'analyste n'a pas à connaître Git (P-07).
@@ -257,7 +257,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. Restent la part de M1 dans la base, les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Restent les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.

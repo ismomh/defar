@@ -107,9 +107,11 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * avertissements, avec l'enregistrement et sa version écrite pour une ligne écrite d'un lot appliqué), écrites dans la
      * transaction du lot, hors du point de reprise annulé du jugement ; colonne {@code auteur_declare} de
      * {@code defar_approbation} (auteur d'origine d'un circuit ouvert par une reprise, écarté des approbateurs).</li>
+     * <li>10 : version servie (22 décembre 2026, docs/conception-mise-a-jour.md, M1) : plus {@code defar_version}, une ligne
+     * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 9;
+    public static final int VERSION_SYSTEME = 10;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -407,6 +409,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         List.of(index(Nommage.TABLE_LIGNES_DE_REPRISE, "lot", false, ""),
                                 index(Nommage.TABLE_LIGNES_DE_REPRISE, "enregistrement", false, "")),
                         List.of()));
+            }
+            if (version >= 10) {
+                // Versions servies : la dernière ligne (rang) dit à quelle application et à quelle version est la base ; le
+                // démarrage la compare aux siennes (VerificationAuDemarrage).
+                ajouter(new Table(Nommage.TABLE_VERSIONS, List.of(rang,
+                        requis("application", "text"), requis("version", "text"), requis("modele_sha256", "text"), requis("appliquee_le", "timestamptz")),
+                        List.of("rang"), List.of(), List.of()));
             }
         }
 
