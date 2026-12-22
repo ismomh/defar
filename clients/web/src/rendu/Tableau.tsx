@@ -26,6 +26,7 @@ import { icone } from './icones';
 import { appelDepuis, MenuDeLigne, type Appel } from './MenuDeLigne';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
 import { Panneau, surgissantOuvert } from './Panneau';
+import { BordDeColonne, ChoixDesColonnes, COMPOSANTS_DU_TABLEAU, useColonnesReglees, type ProprietesDEnTete, type ReglageDesColonnes } from './ReglageDesColonnes';
 import { SelectLien } from './Saisie';
 
 const EXPORT_MAXIMAL = 5000;
@@ -470,7 +471,7 @@ function Squelette({ lignes }: { lignes: number }) {
   );
 }
 
-function Barre({ d }: { d: Donnees }) {
+function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
   return (
     <BarreDeListe
       entite={d.entite}
@@ -481,13 +482,13 @@ function Barre({ d }: { d: Donnees }) {
       filtres={d.filtres}
       filtrer={d.filtrer}
       actualisation={d.rafraichissement && !d.chargement}
-      affichage={d.principale ? <Affichage d={d} /> : undefined}
+      affichage={d.principale ? <Affichage d={d} reglage={reglage} /> : undefined}
     />
   );
 }
 
-/** Réglages de la liste : tri (seul moyen sur téléphone, où les lignes sont des cartes) et densité. */
-function Affichage({ d }: { d: Donnees }) {
+/** Réglages de la liste : tri (seul moyen sur téléphone, où les lignes sont des cartes), densité et colonnes. */
+function Affichage({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
   const { densite } = useApparence();
   const tri = d.tri ?? d.triParDefaut;
   const triables = d.colonnes.filter((col) => col.triable);
@@ -514,6 +515,7 @@ function Affichage({ d }: { d: Donnees }) {
             <span>Densité</span>
             <Segmented<Densite> size="small" aria-label="Densité" value={densite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} onChange={(v) => apparence.changer({ densite: v })} />
           </div>
+          {reglage && reglage.reglables.length ? <ChoixDesColonnes reglage={reglage} /> : null}
         </div>
       )}
     >
@@ -564,6 +566,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   const enCartes = useMedia('(max-width: 719px)');
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
+  const reglage = useColonnesReglees(d.colonnes, d.principale);
   if (d.enAttenteDeCreation) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Les éléments liés s'afficheront une fois l'enregistrement créé" />;
 
   const enPleinePage = (id: string) => {
@@ -656,7 +659,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
   else if (enCartes) {
-    const [titre, ...autres] = d.colonnes;
+    const [titre, ...autres] = reglage.visibles;
     corps = d.lignes.length === 0 ? <ListeVide d={d} /> : (
       <>
         <ul className="df-cartes">
@@ -683,6 +686,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
         size="middle"
         rowKey="id"
         dataSource={d.lignes}
+        components={COMPOSANTS_DU_TABLEAU}
         scroll={{ x: 'max-content' }}
         sticky={d.principale ? { getContainer: conteneurDefilant } : undefined}
         locale={{ emptyText: <ListeVide d={d} />, triggerAsc: 'Trier par ordre croissant', triggerDesc: 'Trier par ordre décroissant', cancelSort: 'Revenir au tri initial' }}
@@ -705,9 +709,11 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
           };
         }}
         columns={[
-          ...d.colonnes.map((col, rang) => ({
+          ...reglage.visibles.map((col, rang) => ({
             key: col.chemin,
             title: col.libelle,
+            onHeaderCell: (): ProprietesDEnTete => ({ 'aria-label': col.libelle, bord: d.principale ? <BordDeColonne col={col} reglage={reglage} /> : undefined }),
+            onCell: () => ({ style: reglage.styleDe(col.chemin) }),
             align: col.numerique ? 'right' as const : undefined,
             className: col.numerique ? 'df-num' : undefined,
             sorter: col.triable,
@@ -734,7 +740,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   return (
     <>
       <div className="df-tableau" ref={zone} aria-busy={d.chargement || d.rafraichissement || undefined} onKeyDown={auClavier} aria-label={d.entite ? meta.entities[d.entite]?.label.plural : undefined} role="group">
-        <Barre d={d} />
+        <Barre d={d} reglage={reglage} />
         <div className={d.rafraichissement && !d.chargement ? 'df-lignes df-lignes-relues' : 'df-lignes'}>{corps}</div>
       </div>
       {avecMenu ? <MenuDeLigne entite={d.entite!} appel={appel} fermer={() => setAppel(null)} ouvrir={ouvrir} adresse={d.cible} aCote={d.aCote} pleinePage={enPleinePage} /> : null}

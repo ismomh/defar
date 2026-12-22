@@ -155,6 +155,10 @@ En-tête : précédent, suivant, rang dans la page, choix du conteneur, fermer. 
 Entrée pour ouvrir, Échap pour fermer (le focus revient à la ligne). Une saisie en cours retient le changement de ligne et la fermeture. Sous
 1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche, le panneau couvre la liste. « Retour à
 la liste » ramène à la même page, au même filtre et à la même ligne. 
+**Colonnes** (`rendu/ReglageDesColonnes.tsx`). « Affichage » montre ou masque les colonnes de l'écran et change leur ordre ; leur bord d'en-tête se tire à la souris ou aux flèches, et un double clic le rend à
+sa largeur propre. La première colonne garde sa place et reste visible : elle désigne la ligne et porte son lien. Seules les colonnes que l'écran déclare se proposent. Le réglage vaut pour la liste
+principale d'un écran, en tableau ou en cartes, et reste dans le navigateur (chemins du modèle et pixels) ; un chemin que l'écran n'a plus est ignoré. Le fichier exporté suit toujours l'écran du modèle, et le menu le dit.
+
 **Maître-détail.** Un écran `masterDetail` dont deux colonnes séparent le tableau et la fiche se montre toujours en vue partagée
 (`colonnesAPartager`, `ecrans/PageEcran.tsx`), avec le même bord à tirer. Circuit d'approbation, documents et historique y vont en tête de la fiche. Sans
 ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vide. Sous 1025 px, les deux colonnes se suivent.
@@ -309,7 +313,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 ## Limites
 
-- Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, de regroupement, ni de choix des colonnes (lots L5-2, L5-3 et chantier 21).
+- Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, ni de regroupement (lot L5-3 et chantier 21). L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.
