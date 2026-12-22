@@ -330,6 +330,18 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
+## 4 sexies. Compléments (L6)
+
+### DA-30 — Envoi des courriels : la copie d'une notification
+- **Statut :** **par délégation le 22 déc. 2026** (décisions C1 à C9 de [conception-courriels.md](../conception-courriels.md)), sans code. Ismaël peut revenir sur chacune (section 11 de la conception).
+- **Contexte :** chantier 17, retenu dans le produit fini par DA-24. Le modèle déclare déjà le canal `email` ; aucun moteur n'envoie.
+- **Options :** (a) envoyer la notification existante par un second canal ; (b) une action `sendEmail` avec ses propres destinataires ; (c) un appel sortant vers l'API d'un fournisseur.
+- **Recommandation et raison :** (a), en SMTP. Un seul endroit décide à qui l'on écrit, délégation comprise ; (b) ferait diverger deux listes ; (c) lierait l'application à un fournisseur.
+- **Autres choix :** texte simple avec un lien, jamais de décision par courriel ; adresse lue sur la fiche à l'envoi ; contenu réductible à un simple avis pour toute l'application (`email.content`) ; abandon après 24 heures ; rien ne part sans serveur configuré.
+- **Conséquences :** une table du système, deux routes ajoutées au contrat, une propriété facultative du modèle ; aucune capacité nouvelle. `emailDelivery`, prévue par `conception-capacites.md`, est abandonnée.
+- **Principes :** P-03, P-09, P-11, P-13, P-14, P-15, P-16, P-20 ; aucun n'est modifié ; grille EXT-02 en section 12 de la conception.
+- **Preuves attendues :** vecteurs communs, famille de contrôles `courriels` et ses trois mutants, essais contre un serveur SMTP local, parcours du courriel à la demande ouverte.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
