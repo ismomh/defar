@@ -943,6 +943,11 @@ concernée (`CycleRenomme`). Une demande en cours retrouve ainsi sa définition 
 trace, l'application refuserait de démarrer (« Demandes en cours et mise à jour »). La personne, la date, l'issue et les
 libellés d'alors restent.
 
+Une **fonctionnalité** renommée (genre `fonctionnalite`) change l'identifiant de son cycle de vie, qui contient son nom et
+que chaque circuit garde (`defar_approbation.workflow`) : sans ce suivi, un circuit rouvert après la mise à jour
+recommencerait à compter ses tours. L'identifiant de ses minuteurs suit de même (`defar_minuteur`, `defar_echec`) : une
+échéance passée pendant l'arrêt n'est pas perdue. Une fonctionnalité sans cycle de vie ni minuteur ne touche pas la base.
+
 « À SAVOIR » : un événement ou un appel sortant encore en attente au moment de la mise à jour garde l'ancien code dans
 son contenu, figé à l'émission. La migration ne le réécrit pas ; elle donne les requêtes qui les comptent. Il vaut
 mieux laisser les files se vider avant d'arrêter la version précédente.
@@ -994,6 +999,17 @@ déjà présente). Une ligne déjà dans la base (même identifiant ou même cl�
 ligne modifiée ou supprimée ensuite par l'exploitation n'est jamais rétablie, même après le renommage de son
 entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le profil essai a son propre jeu.
 
+### Version servie
+
+Chaque migration écrite par la fabrication inscrit dans `defar_version` l'application, la version et l'empreinte du
+modèle résolu (la même que garde `releases/<version>/release.json`), dans sa propre transaction. Une version nouvelle a
+toujours son étape, même si aucune table ne change. Refabriquer la même version sans changer de table n'en écrit pas :
+l'empreinte inscrite reste alors celle du modèle qui a écrit la dernière étape.
+
+Au démarrage, l'application refuse une base qui est celle d'une autre application, ou que ses migrations ont laissée à
+une autre version que la sienne (`base-inattendue`). Une base en avance reste jugée par sa conformité (« Revenir en
+arrière »). Une base plus ancienne que la version 11 des tables du système reçoit la table à sa prochaine migration.
+
 ### Réglages de la base et listes longues
 
 Chaque connexion règle deux paramètres de PostgreSQL (`spring.datasource.hikari.connection-init-sql`) : les requêtes sont
@@ -1003,8 +1019,9 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **10** depuis le 22 décembre 2026 : index
-  de la [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **11** depuis le 22 décembre 2026 :
+  table `defar_version`, voir « Version servie » ; 10 le même jour : index de la
+  [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
   `defar_reprise_ligne`, colonne `auteur_declare` de `defar_approbation` ; 8 depuis le 15 décembre 2026 :
   table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
   colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
@@ -1019,7 +1036,7 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 10.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 11.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant

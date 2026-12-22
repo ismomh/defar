@@ -416,7 +416,7 @@ ${CSS_WF_STATIQUE}
 `;
 }
 
-const CSS_REVUE = `
+export const CSS_REVUE = `
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--atelier-bg); color: var(--atelier-ink); font: var(--atelier-body); -webkit-font-smoothing: antialiased; }
 h1 { margin: 0; font: var(--atelier-title-page); letter-spacing: var(--atelier-title-page-tracking); overflow-wrap: anywhere; }

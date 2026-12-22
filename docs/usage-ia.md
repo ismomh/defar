@@ -1,8 +1,8 @@
 # Règles d'usage de l'IA
 
-> **Statut :** retenues par délégation d'Ismaël le 22 décembre 2026 (DA-10 du [registre](decisions/registre.md)). **Obligatoires avant le temps 2 du pilote et avant toute donnée réelle.** La politique complète (budgets, catalogue de modèles, registre de consommation) viendra au lot L11.
+> **Statut :** retenues par délégation d'Ismaël le 22 décembre 2026 (DA-10 du [registre](decisions/registre.md)). Usage partagé dans le Studio Web et son plafond de 20 USD par mois **validés par Ismaël le 22 décembre 2026** (DA-25). **Obligatoires avant le temps 2 du pilote et avant toute donnée réelle.** La politique complète (budgets, catalogue de modèles, registre de consommation) viendra au lot L11.
 
-Ces règles couvrent l'assistant du studio, le serveur MCP (`npm run assistant`), l'atelier (`npm run implementer`) et Claude Code utilisé sur un projet defar. Une application fabriquée n'appelle aucune IA.
+Ces règles couvrent l'assistant du studio, local ou partagé dans le Studio Web, le serveur MCP (`npm run assistant`), l'atelier (`npm run implementer`) et Claude Code utilisé sur un projet defar. Une application fabriquée n'appelle aucune IA.
 
 ## 1. Fournisseur
 
@@ -28,7 +28,8 @@ L'assistant peut lire **tous les fichiers JSON du projet, jeu d'essai compris**.
 ## 3. Personnes
 
 - **Qui lance l'assistant :** l'analyste et le porteur du projet, nommés dans le journal du projet. L'atelier est réservé au porteur ou à un développeur qu'il désigne.
-- **Comment :** sur son poste, avec son propre accès. Une clé d'API reste dans une variable d'environnement, jamais dans le projet, un message ou une capture.
+- **Comment :** sur son poste, avec son propre accès ; **ou dans le Studio Web, par la clé du serveur.** Une clé reste dans une variable d'environnement, jamais dans le projet, un message ou une capture.
+- **Dans le Studio Web :** la clé vient d'un compte commercial (console Claude), créée pour ce seul usage. Un responsable autorise chaque personne, projet par projet. Avant la première autorisation, il coche la liste de la section 5. Chaque personne autorisée connaît le tableau de la section 2. Sur un serveur hors de l'organisation, seul le niveau 1 (fictif ou public) est admis, avec ou sans assistant.
 - **Qui décide :** l'IA propose, l'analyste relit et accepte dans le studio. `--avec-decision` n'est pas utilisé sur un projet réel.
 - **Atelier :** son agent peut lire le disque. Sur un projet de niveau 2, il tourne dans un conteneur qui ne monte que l'atelier.
 - **Sans IA :** le studio permet la saisie directe d'une partie du modèle ; le reste (écrans, menu, scénarios, jeu d'essai) est alors écrit à la main par le porteur ([`pilote-temps-1.md`](pilote-temps-1.md), section 1). Un projet réel qui ne remplit pas ces conditions avance ainsi ; le pilote, fictif, utilise l'assistant avec un compte personnel (DA-22).
@@ -37,7 +38,8 @@ L'assistant peut lire **tous les fichiers JSON du projet, jeu d'essai compris**.
 
 - Avec Claude Code, poser `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` et `DISABLE_FEEDBACK_COMMAND=1`. Ne jamais envoyer de transcription.
 - Garder le plafond par conversation (3 USD par défaut). Le relever est une décision du porteur.
-- Les conversations restent sur le poste, dans `.defar/conversations/`, hors de Git. Elles sont supprimées à la clôture du projet.
+- Studio Web : 3 USD par conversation et **20 USD par mois**, posés dans le studio **et** dans la console. Changer le plafond mensuel est une décision du porteur. Les conversations restent sur le serveur, dans le dossier du projet ; l'exploitant peut les lire. Elles sont supprimées à la clôture du projet.
+- Les conversations du studio local restent sur le poste, dans `.defar/conversations/`, hors de Git. Elles sont supprimées à la clôture du projet.
 - **Donnée interdite envoyée :** arrêter la conversation, prévenir le porteur le jour même, changer la clé ou le mot de passe exposé, retirer la donnée du projet, noter l'incident sans la recopier. Le porteur prévient la structure propriétaire.
 
 ## 5. Avant le premier usage sur un projet réel

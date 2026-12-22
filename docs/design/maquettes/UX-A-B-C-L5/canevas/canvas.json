@@ -1,0 +1,582 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T15:56:00Z"
+ },
+ "title": "Studio defar · Bon, droits, revue, automatismes (UX-A, B, C, L5)",
+ "launch": {
+  "view": "canvas",
+  "page": "bon"
+ },
+ "pages": [
+  {
+   "id": "bon",
+   "name": "UX-A · Bon de livraison"
+  },
+  {
+   "id": "droits",
+   "name": "UX-B · Expliquer un droit"
+  },
+  {
+   "id": "revue",
+   "name": "UX-C · Revue sensible"
+  },
+  {
+   "id": "auto",
+   "name": "UX-L5 · Automatismes"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Parcours complet : partez de la vue d’ensemble",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonLire.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "1. Lire les réserves",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonSigne.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "2. Réserves lues, premier signataire",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonEchec.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Des scénarios échouent",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonPerime.dc.html": {
+   "x": 1520,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Le modèle a changé depuis",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonDense.dc.html": {
+   "x": 3040,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Trente réserves (Gestion des congés)",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonLireSombre.dc.html": {
+   "x": 0,
+   "y": 2840,
+   "w": 1440,
+   "h": 1000,
+   "title": "Bon, thème sombre",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BonEchecSombre.dc.html": {
+   "x": 1520,
+   "y": 2840,
+   "w": 1440,
+   "h": 1000,
+   "title": "Échec, thème sombre",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Bon1024.dc.html": {
+   "x": 3040,
+   "y": 2840,
+   "w": 1024,
+   "h": 1000,
+   "title": "Bon, 1024 px",
+   "page": "bon",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatsBon.dc.html": {
+   "x": 0,
+   "y": 4260,
+   "w": 1440,
+   "h": 880,
+   "title": "États du bon de livraison",
+   "page": "bon",
+   "expand": "fill"
+  },
+  "EtatsBonSombre.dc.html": {
+   "x": 1520,
+   "y": 4260,
+   "w": 1440,
+   "h": 880,
+   "title": "États du bon de livraison, thème sombre",
+   "page": "bon",
+   "expand": "fill"
+  },
+  "Droits.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Posez votre question : toutes les combinaisons répondent",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DroitsRole.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Un rôle réservé au site lui-même",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DroitsOui.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "La réponse est oui",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DroitsEtat.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "L’état ne le permet pas",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DroitsSombre.dc.html": {
+   "x": 1520,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Thème sombre",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Droits1024.dc.html": {
+   "x": 3040,
+   "y": 1420,
+   "w": 1024,
+   "h": 1000,
+   "title": "1024 px",
+   "page": "droits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatsDroits.dc.html": {
+   "x": 0,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États de l’explication",
+   "page": "droits",
+   "expand": "fill"
+  },
+  "EtatsDroitsSombre.dc.html": {
+   "x": 1520,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États de l’explication, thème sombre",
+   "page": "droits",
+   "expand": "fill"
+  },
+  "Revue.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Parcours complet : tranchez, les scénarios se rejouent",
+   "page": "revue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RevueTranche.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Tout est tranché, la portée est gardée",
+   "page": "revue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RevueEcarte.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "La portée est écartée",
+   "page": "revue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RevueSombre.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Thème sombre",
+   "page": "revue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Revue1024.dc.html": {
+   "x": 1520,
+   "y": 1420,
+   "w": 1024,
+   "h": 1000,
+   "title": "1024 px",
+   "page": "revue",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatsRevue.dc.html": {
+   "x": 0,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États de la revue",
+   "page": "revue",
+   "expand": "fill"
+  },
+  "EtatsRevueSombre.dc.html": {
+   "x": 1520,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États de la revue, thème sombre",
+   "page": "revue",
+   "expand": "fill"
+  },
+  "Automatismes.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Parcours complet : réglez, essayez, ajoutez",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AutoService.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Un service externe",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AutoNumero.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Un numéro automatique",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AutoAjout.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Ajouter un automatisme",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AutoFormat.dc.html": {
+   "x": 1520,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Format de numéro refusé",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AutoSombre.dc.html": {
+   "x": 3040,
+   "y": 1420,
+   "w": 1440,
+   "h": 1000,
+   "title": "Thème sombre",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Auto1024.dc.html": {
+   "x": 4560,
+   "y": 1420,
+   "w": 1024,
+   "h": 1000,
+   "title": "1024 px",
+   "page": "auto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EtatsAutomatismes.dc.html": {
+   "x": 0,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États des automatismes",
+   "page": "auto",
+   "expand": "fill"
+  },
+  "EtatsAutomatismesSombre.dc.html": {
+   "x": 1520,
+   "y": 2840,
+   "w": 1440,
+   "h": 880,
+   "title": "États des automatismes, thème sombre",
+   "page": "auto",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "BonLire.dc.html",
+  "BonSigne.dc.html",
+  "BonEchec.dc.html",
+  "BonPerime.dc.html",
+  "BonDense.dc.html",
+  "BonLireSombre.dc.html",
+  "BonEchecSombre.dc.html",
+  "Bon1024.dc.html",
+  "EtatsBon.dc.html",
+  "EtatsBonSombre.dc.html",
+  "Droits.dc.html",
+  "DroitsRole.dc.html",
+  "DroitsOui.dc.html",
+  "DroitsEtat.dc.html",
+  "DroitsSombre.dc.html",
+  "Droits1024.dc.html",
+  "EtatsDroits.dc.html",
+  "EtatsDroitsSombre.dc.html",
+  "Revue.dc.html",
+  "RevueTranche.dc.html",
+  "RevueEcarte.dc.html",
+  "RevueSombre.dc.html",
+  "Revue1024.dc.html",
+  "EtatsRevue.dc.html",
+  "EtatsRevueSombre.dc.html",
+  "Automatismes.dc.html",
+  "AutoService.dc.html",
+  "AutoNumero.dc.html",
+  "AutoAjout.dc.html",
+  "AutoFormat.dc.html",
+  "AutoSombre.dc.html",
+  "Auto1024.dc.html",
+  "EtatsAutomatismes.dc.html",
+  "EtatsAutomatismesSombre.dc.html"
+ ],
+ "notes": {
+  "t-bon-0": {
+   "x": 0,
+   "y": -260,
+   "text": "UX-A · Lire, comprendre et signer le bon",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "bon"
+  },
+  "n-bon-0-0": {
+   "x": 4560,
+   "y": 0,
+   "w": 420,
+   "text": "Parcours à suivre dans le premier cadre (lecture)\n\n1. « Lire le bon ».\n2. Marquez les cinq réserves lues.\n3. Donnez un nom, puis « Signer ».\n4. « Fabriquer à nouveau » montre les six vérifications avancer.\n\nLes chiffres viennent d’un vrai bon, fabriqué sur un projet fictif du dépôt.",
+   "page": "bon"
+  },
+  "n-bon-0-1": {
+   "x": 5020,
+   "y": 0,
+   "w": 420,
+   "text": "À confirmer\n\n1. L’entrée « Bon de livraison » est dans le groupe « Projet ».\n2. On ne signe qu’après avoir marqué chaque réserve lue.\n3. La signature se fait dans le studio : un nom, une date, l’empreinte du modèle. Ce n’est pas une signature électronique.",
+   "page": "bon"
+  },
+  "t-bon-1": {
+   "x": 0,
+   "y": 1160,
+   "text": "Quand tout ne va pas",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "bon"
+  },
+  "t-bon-2": {
+   "x": 0,
+   "y": 2580,
+   "text": "Thème sombre et 1024 px",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "bon"
+  },
+  "t-bon-3": {
+   "x": 0,
+   "y": 4000,
+   "text": "États du bon de livraison",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "bon"
+  },
+  "t-droits-0": {
+   "x": 0,
+   "y": -260,
+   "text": "UX-B · Pourquoi cette personne peut, ou ne peut pas",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "droits"
+  },
+  "n-droits-0-0": {
+   "x": 4560,
+   "y": 0,
+   "w": 420,
+   "text": "À essayer dans le premier cadre (lecture)\n\nChangez la personne, l’objet, l’action ou l’enregistrement. Cliquez un nom de « Qui peut le faire ? » pour voir son cas.\n\nLes 936 réponses possibles ont été comparées à celles du moteur de defar sur le même jeu d’essai : aucun écart.",
+   "page": "droits"
+  },
+  "n-droits-0-1": {
+   "x": 5020,
+   "y": 0,
+   "w": 420,
+   "text": "À confirmer\n\n1. L’explication est un second onglet de la page « Droits », à côté de la matrice.\n2. On s’arrête à la première raison qui bloque ; la suite est dite « non examinée ».\n3. La page explique et n’accorde rien : on change un droit depuis le rôle ou par l’assistant.",
+   "page": "droits"
+  },
+  "t-droits-1": {
+   "x": 0,
+   "y": 1160,
+   "text": "Autres raisons, thème sombre et 1024 px",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "droits"
+  },
+  "t-droits-2": {
+   "x": 0,
+   "y": 2580,
+   "text": "États de l’explication",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "droits"
+  },
+  "t-revue-0": {
+   "x": 0,
+   "y": -260,
+   "text": "UX-C · Trancher les changements sensibles et voir les scénarios",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "revue"
+  },
+  "n-revue-0-0": {
+   "x": 4560,
+   "y": 0,
+   "w": 420,
+   "text": "Parcours à suivre dans le premier cadre (lecture)\n\n1. Lisez les quatre points « À regarder de près ».\n2. Écartez la portée élargie : quatre scénarios repassent au vert.\n3. Gardez l’attente modifiée sans la portée : elle devient fausse.\n4. « Tout garder » ne touche pas les points sensibles.\n\nLes résultats viennent de vrais passages des scénarios, pour chaque combinaison.",
+   "page": "revue"
+  },
+  "n-revue-0-1": {
+   "x": 5020,
+   "y": 0,
+   "w": 420,
+   "text": "À confirmer\n\n1. Aucun choix par défaut sur un point sensible.\n2. On peut ajouter au brouillon même si un scénario échoue ; le bon restera non conforme.\n3. Une attente modifiée par l’assistant est toujours signalée.\n4. La liste fermée de ce qui est signalé (voir la planche des états).",
+   "page": "revue"
+  },
+  "t-revue-1": {
+   "x": 0,
+   "y": 1160,
+   "text": "Thème sombre et 1024 px",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "revue"
+  },
+  "t-revue-2": {
+   "x": 0,
+   "y": 2580,
+   "text": "États de la revue",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "revue"
+  },
+  "t-auto-0": {
+   "x": 0,
+   "y": -260,
+   "text": "UX-L5 · Traitements planifiés, services externes et numéros",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "auto"
+  },
+  "n-auto-0-0": {
+   "x": 4560,
+   "y": 0,
+   "w": 420,
+   "text": "À essayer dans le premier cadre (lecture)\n\n1. Changez la fréquence : la phrase et les prochains passages suivent.\n2. Essayez au 5 janvier puis au 2 mars 2027.\n3. Service externe : changez le nombre d’essais et la réponse simulée.\n4. Numéro : retirez l’année du format.\n\nLe numéro de demande est ajouté pour la maquette ; ce projet d’essai n’en a pas.",
+   "page": "auto"
+  },
+  "n-auto-0-1": {
+   "x": 5020,
+   "y": 0,
+   "w": 420,
+   "text": "À confirmer\n\n1. Une seule vue « Automatismes » pour les trois.\n2. L’adresse et le mot de passe d’un service ne se saisissent jamais dans le studio.\n3. Le contrat d’un service s’importe par l’assistant, puis se relit.",
+   "page": "auto"
+  },
+  "t-auto-1": {
+   "x": 0,
+   "y": 1160,
+   "text": "Ajouter, corriger, thème sombre et 1024 px",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "auto"
+  },
+  "t-auto-2": {
+   "x": 0,
+   "y": 2580,
+   "text": "États des automatismes",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "auto"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "defar Atelier",
+   "namespace": "defar-atelier",
+   "artifact": "https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY",
+   "version": "1797954411-795a",
+   "copiedAt": "2026-12-22T15:56:35Z"
+  }
+ ]
+}
