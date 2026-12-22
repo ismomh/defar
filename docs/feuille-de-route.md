@@ -12,14 +12,14 @@
 | **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | rapports conçus (DA-19), à réaliser : export Excel d'abord ; xlsx et compositions de la reprise, différés |
 | **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
 | **L2** Second pilote | **Temps 1 prêt à commencer**, sur des données et des formulaires fictifs (22 décembre, DA-21 et DA-22) | un analyste non développeur, à trouver par Ismaël ([`pilote-temps-1.md`](pilote-temps-1.md)) ; puis temps 2, lui aussi fictif |
-| **L3** Évolution en service | À faire | conception du chantier 8, possible pendant L2 |
+| **L3** Évolution en service | **Conçu, sans code** (22 décembre, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23) | relire la conception avec les leçons du pilote, puis réaliser ; l'étape 1 passe avant le passage du temps 1 au temps 2 de l'application du pilote, si elle a des demandes en cours |
 | **L4** Maturité pour la production | À faire | après L3 ; reçoit la confrontation au réel que le pilote fictif ne fait plus (DA-22) |
 | **L5** (reste), **L6** | Au fil du pilote | — |
 | **L7 à L12** | Plus tard | — |
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
-**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. L'export Excel et la conception du chantier 8 peuvent avancer en parallèle : le pilote n'en dépend pas.
+**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. L'export Excel peut avancer en parallèle : le pilote n'en dépend pas. La conception du chantier 8 est faite ; son code attend la relecture du pilote.
 
 ## 1. Rapprochement : rangs validés et lots
 
@@ -77,11 +77,13 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L3 — Évolution d'une application en service (rang 9, chantier 8)
 
+**Conçu le 22 décembre 2026, par délégation** ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23), sans code. Un essai y a montré un défaut de `spring-react` : modifier un circuit alors que des demandes y sont en cours peut faire valider une étape par la mauvaise personne, sans avertissement. L'étape 1 de la réalisation le ferme ; d'ici là, on ne met pas à jour une application dans ce cas.
+
 - **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
 - **Dépendances :** L2 (cas de mise à jour : l'application du temps 1 devenue celle du temps 2, avec des dossiers fictifs en cours) ; peut commencer en conception pendant L2.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
-- **Arbitrages :** politique des instances en cours (versionner le cycle de vie ou migrer les instances).
+- **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7) ; maquette UX-D.
 
 ### L4 — Maturité pour une première mise en production (rang 10)
 
