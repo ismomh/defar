@@ -440,7 +440,7 @@ function useDonnees(c: Composant): Donnees {
     groupe,
     grouper: (chemin) => changer({ groupe: chemin, page: 1 }),
     // D'une vue personnelle, ses filtres ne suivent pas ; d'une vue de l'écran à l'autre, ceux de la personne restent.
-    voir: (v) => changer({ vue: v === null || v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null, ...(perso.active ? { perso: null, filtres: [], avance: null, groupe: null } : {}) }),
+    voir: (v) => changer((avant) => ({ vue: v === null || v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null, ...(avant.perso !== null ? { perso: null, filtres: [], avance: null, groupe: null } : {}) })),
     regle: texte(c, 'filter'),
     entite,
     principale,

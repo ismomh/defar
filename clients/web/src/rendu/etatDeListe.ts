@@ -64,7 +64,10 @@ interface OptionsDEtat {
   groupables: string[];
 }
 
-export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues, persos, groupables }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
+/** Un changement, ou son calcul depuis l'état le plus récent, que le dernier dessin peut ne pas montrer encore. */
+export type ChangerLaListe = (c: Partial<EtatDeListe> | ((avant: EtatDeListe) => Partial<EtatDeListe>)) => void;
+
+export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues, persos, groupables }: OptionsDEtat): [EtatDeListe, ChangerLaListe] {
   const lieu = useLocation();
   const naviguer = useNavigate();
   const [local, setLocal] = useState<EtatDeListe>({ vue: null, perso: null, page: 1, taille, tri: null, filtres: [], avance: null, groupe: null, recherche: '', ouvert: null });
@@ -96,10 +99,11 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
   const courant = useRef({ lieu, etat: deLAdresse });
   if (courant.current.lieu !== lieu) courant.current = { lieu, etat: deLAdresse };
 
-  const changer = useCallback((c: Partial<EtatDeListe>) => {
-    if (!dansLAdresse) { setLocal((avant) => ({ ...avant, ...c })); return; }
+  const changer = useCallback<ChangerLaListe>((c) => {
+    const depuis = (avant: EtatDeListe): EtatDeListe => ({ ...avant, ...(typeof c === 'function' ? c(avant) : c) });
+    if (!dansLAdresse) { setLocal(depuis); return; }
     const { lieu: ici, etat } = courant.current;
-    const apres = { ...etat, ...c };
+    const apres = depuis(etat);
     courant.current.etat = apres;
     const p = new URLSearchParams(ici.search);
     const poser = (nom: string, v: string | null) => { if (v === null) p.delete(nom); else p.set(nom, v); };
