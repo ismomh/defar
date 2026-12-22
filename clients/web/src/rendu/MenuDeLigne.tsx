@@ -8,7 +8,9 @@ import { useApplication } from '../contexte';
 import { documentsOfferts, useDocuments } from '../ecrans/Documents';
 import { useFormulaire } from '../ecrans/formulaire';
 import { transitionDe } from '../modele/modele';
+import { affichage, CONTENEURS, useAffichageDEcran, type Conteneur } from '../theme/affichage';
 import { BoutonDeTransition } from './Bouton';
+import { LIBELLES_DE_CONTENEUR } from './Conteneurs';
 import { ContexteEcran, useEcran } from './contexte';
 
 export interface Appel { ligne: Enregistrement; x: number; y: number; origine: HTMLElement | null }
@@ -35,6 +37,8 @@ export function MenuDeLigne({ entite, appel, fermer, ouvrir, adresse, aCote, ple
   const { meta } = useApplication();
   const { message } = App.useApp();
   const { obtenir } = useDocuments(meta, entite);
+  const { ref } = useEcran();
+  const { conteneur } = useAffichageDEcran(ref);
   const [action, setAction] = useState<{ id: string; transition: string } | null>(null);
 
   const copier = async (lien: string) => {
@@ -53,6 +57,7 @@ export function MenuDeLigne({ entite, appel, fermer, ouvrir, adresse, aCote, ple
   const items: NonNullable<MenuProps['items']> = [
     ...(lien ? [
       { key: 'ouvrir', label: 'Ouvrir', icon: <FolderOpenOutlined aria-hidden /> },
+      ...(aCote ? CONTENEURS.filter((c) => c !== conteneur).map((c) => ({ key: `c:${c}`, label: LIBELLES_DE_CONTENEUR[c].action, icon: LIBELLES_DE_CONTENEUR[c].icone })) : []),
       ...(aCote ? [{ key: 'pleine-page', label: 'Ouvrir en pleine page', icon: <ExpandAltOutlined aria-hidden /> }] : []),
       { key: 'lien', label: 'Copier le lien', icon: <LinkOutlined aria-hidden /> },
     ] : []),
@@ -83,7 +88,10 @@ export function MenuDeLigne({ entite, appel, fermer, ouvrir, adresse, aCote, ple
               fermer();
               appel.origine?.focus();
               if (key === 'ouvrir') ouvrir(ligne.id);
-              else if (key === 'pleine-page') pleinePage(ligne.id);
+              else if (key.startsWith('c:')) {
+                affichage.changerLEcran(ref, { conteneur: key.slice(2) as Conteneur });
+                ouvrir(ligne.id);
+              } else if (key === 'pleine-page') pleinePage(ligne.id);
               else if (key === 'lien') void copier(lien!);
               else if (key.startsWith('t:')) setAction({ id: ligne.id, transition: key.slice(2) });
               else if (key.startsWith('d:')) void obtenir(ligne, key.slice(2));

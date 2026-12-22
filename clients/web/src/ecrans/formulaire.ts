@@ -1,6 +1,6 @@
 // État d'un formulaire : l'enregistrement servi par l'API, la saisie posée dessus, les erreurs rendues
 // par le serveur, et les écritures (création, modification partielle, suppression, transition).
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { ErreurApi, estErreurApi } from '../api/client';
@@ -46,6 +46,8 @@ export interface Formulaire {
   /** Déclenche une transition ; rend l'enregistrement, { id } s'il n'est plus visible, null en cas d'échec. */
   declencher(transition: string, valeurs?: Valeurs): Promise<Enregistrement | null>;
   abandonner(): void;
+  /** Dépose la saisie pour le conteneur suivant du même enregistrement. */
+  emporter(): void;
   recharger(): Promise<void>;
 }
 
@@ -90,7 +92,16 @@ export function membresACreer(definition: Entite, valeurs: Valeurs, saisis: Vale
     .map((m) => m.name);
 }
 
+/**
+ * Saisie qui change de conteneur (de la fiche à côté à sa pleine page, ou l'inverse) : déposée par l'écran qu'on
+ * quitte, reprise par celui qui montre le même enregistrement. En mémoire seulement, et jamais au-delà du trajet.
+ */
+let enTransit: { cle: string; ecran: Reference; saisie: Saisie; expire: number } | null = null;
+const DUREE_DU_TRAJET = 10_000;
+
 export interface OptionsDeFormulaire {
+  /** Écran qui porte le formulaire : lui seul peut reprendre une saisie qu'il a laissée. */
+  ecran?: Reference;
   entite: Reference;
   /** Identifiant de l'enregistrement, ou null. */
   id: string | null;
@@ -129,7 +140,11 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     gcTime: 0,
   });
 
-  const [saisieGardee, setSaisie] = useState<Saisie>({ pour, ...SAISIE_VIDE });
+  const [saisieGardee, setSaisie] = useState<Saisie>(() => (
+    enTransit && enTransit.cle === cle && enTransit.ecran === options?.ecran && enTransit.saisie.pour === pour && enTransit.expire > Date.now() ? enTransit.saisie : { pour, ...SAISIE_VIDE }
+  ));
+  // Reprise une fois montée ; un formulaire monté entre-temps pour autre chose n'y touche pas.
+  useEffect(() => { if (enTransit?.saisie === saisieGardee) enTransit = null; }, [saisieGardee]);
   const saisie = saisieGardee.pour === pour ? saisieGardee : { pour, ...SAISIE_VIDE };
   // L'écriture en cours se rapporte à un enregistrement : après une suppression, elle reste posée jusqu'à ce que
   // la page le quitte, pour que rien ne reparte vers l'enregistrement disparu.
@@ -162,6 +177,11 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
   }, [pour]);
 
   const oublierLaSaisie = useCallback(() => setSaisie({ pour, ...SAISIE_VIDE }), [pour]);
+
+  const ecran = options?.ecran;
+  const emporter = useCallback(() => {
+    if (ecran) enTransit = { cle, ecran, saisie: saisieGardee, expire: Date.now() + DUREE_DU_TRAJET };
+  }, [cle, ecran, saisieGardee]);
 
   const recharger = useCallback(async () => {
     oublierLaSaisie();
@@ -369,7 +389,8 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       supprimer,
       declencher,
       abandonner: oublierLaSaisie,
+      emporter,
       recharger,
     };
-  }, [actif, afficherErreurs, corps, creation, creationInterdite, declencher, defauts.error, defauts.isPending, definir, definition, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, permissionsDeCreation, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
+  }, [actif, afficherErreurs, corps, creation, creationInterdite, declencher, defauts.error, defauts.isPending, definir, definition, emporter, enregistrement, enregistrer, entite, id, lecture.error, lecture.isPending, modifies.length, occupation, oublierLaSaisie, permissionsDeCreation, recharger, saisie.alertes, saisie.erreurs, supprimer, valeurs]);
 }
