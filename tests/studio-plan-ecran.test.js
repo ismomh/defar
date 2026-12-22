@@ -46,7 +46,20 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     const liens = (l) => l.flatMap((n) => (n.row ? liens(n.row.content) : n.field ? [n.field.bind] : []));
     const ligne = (texte) => page.locator('[data-plan-lignes] [data-composant]').filter({ has: page.locator('button', { hasText: new RegExp(`^(Champ |Bouton |Section |Onglet |Alerte |Tableau |En-tête )?${texte}`) }) }).first();
     const choisie = () => page.locator('[data-plan-lignes] .est-choisi button').textContent();
-    const pret = async () => { await page.waitForFunction(() => document.querySelector('[data-modele-apercu] [data-noeud]')); await page.waitForTimeout(150); };
+    // Le studio ignore un clic pendant qu'une action recharge la page : on attend la fin des lectures en cours (le flux,
+    // toujours ouvert, à part), pas une durée.
+    const enVol = new Set();
+    page.on('request', (r) => { if (/\/api\/(?!flux)/.test(r.url())) enVol.add(r); });
+    for (const fin of ['requestfinished', 'requestfailed']) page.on(fin, (r) => enVol.delete(r));
+    const calme = async () => {
+      const limite = Date.now() + 15000;
+      for (let depuis = Date.now(); Date.now() - depuis < 200;) {
+        if (enVol.size) depuis = Date.now();
+        assert.ok(Date.now() < limite, `lectures sans fin : ${[...enVol].map((r) => r.url()).join(', ')}`);
+        await page.waitForTimeout(25);
+      }
+    };
+    const pret = async () => { await calme(); await page.waitForFunction(() => document.querySelector('[data-modele-apercu] [data-noeud]')); };
     const saisie = async (f) => {
       const attente = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
       await f();
@@ -153,6 +166,9 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     writeFileSync(fichier, `${JSON.stringify(change, null, 2)}\n`);
     await page.locator('wf-button[data-action="plan-deplacer"][data-sens="descendre"]').click();
     await page.waitForFunction(() => /Non enregistré/.test(document.querySelector('[data-statut-saisie]')?.textContent ?? ''));
+    // Les lectures retardées aboutissent avant la suite : retirer la route sans les attendre les laisserait en suspens,
+    // et la file des saisies avec elles.
+    await calme();
     await page.unroute('**/api/modele/element**');
     assert.deepEqual(statuts, [409]);
     assert.equal(liens(onglets()[0].content)[0], 'objet');
