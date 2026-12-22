@@ -172,7 +172,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Suite (22 déc. 2026), par délégation d'Ismaël :** la page est écrite, [`usage-ia.md`](../usage-ia.md). Anthropic est le seul fournisseur activé ; le modèle réel d'un projet demande un compte commercial et l'accord écrit de la structure propriétaire ; aucune donnée de production, personne réelle ni secret, quel que soit le compte ; l'analyste et le porteur nommés au journal lancent l'assistant. Options écartées : un compte personnel pour un projet réel (entraînement selon un réglage, conditions grand public) ; attendre un second fournisseur qualifié (le pilote n'en a pas besoin). Limite : règles d'usage, defar ne détecte pas une donnée interdite. Le temps 2 reste bloqué tant que la liste de la section 5 n'est pas cochée pour le projet.
 
 ### DA-11 — Livraison des événements
-- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
+- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)). **Tests de panne réalisés le 22 déc. 2026** : la garantie de `docs/execution.md`, « Événements », est qualifiée pour `spring-react`.
 - **Recommandation :** constater que `defar_evenement` est une boîte d'envoi transactionnelle et l'écrire (au moins une fois, ordre par enregistrement, profondeur bornée) ; aucun broker.
 - **Principes :** P-11, P-20.
 

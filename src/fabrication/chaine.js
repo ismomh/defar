@@ -23,6 +23,7 @@ import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
 import { decrireMiseAJour } from './bon-mise-a-jour.js';
+import { reserveDeRelecture } from './relecture-des-parties.js';
 import { jouerMiseAJour } from '../mise-a-jour/scenarios.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
@@ -289,6 +290,8 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
         if (provenance?.empreinte && !empreintes.some((f) => f.empreinte === provenance.empreinte)) {
           bon.reserves.push(`L'implémentation de ${partie.element} a changé depuis ce que consigne sa provenance (${provenance.auteur ?? 'auteur inconnu'}${provenance.date ? `, ${provenance.date.slice(0, 10)}` : ''}) : qui l'a modifiée n'est pas consigné.`);
         }
+        const aRelire = integree ? null : reserveDeRelecture(partie, provenance, empreintes);
+        if (aRelire) bon.reserves.push(aRelire);
         bon.ilots.push({
           element: partie.element,
           usage: partie.usage,

@@ -370,9 +370,9 @@ L'isolement est **logique** : l'agent travaille sur une copie d'où les scénari
 }
 ```
 
-Une implémentation écrite à la main s'y consigne de la même façon (`auteur`, `date`). `relecture` se renseigne à la main quand quelqu'un a relu le fichier ; le bon l'affiche. Si le fichier ne correspond plus à l'empreinte consignée, le bon porte une réserve : une retouche sans trace doit se voir.
+Une implémentation écrite à la main s'y consigne de la même façon (`auteur`, `date`). `relecture` se renseigne à la main quand quelqu'un a relu le fichier (avec l'`empreinte` du fichier relu, donnée par `bon-de-livraison.json`, si la provenance n'en a pas) ; le bon l'affiche. Si le fichier ne correspond plus à l'empreinte consignée, le bon porte une réserve : une retouche sans trace doit se voir.
 
-Les parties à relire par une personne sont fixées par [`code-specifique.md`](code-specifique.md) : toujours une `api`, une `reaction` et le filtre d'un rôle, et toute partie dont le bon dit `sans scénario tenu à l'écart`.
+Les parties à relire par une personne sont fixées par [`code-specifique.md`](code-specifique.md) : toujours une `api`, une `reaction` et le filtre d'un rôle (sans relecture de la version livrée, le bon porte une réserve : `src/fabrication/relecture-des-parties.js`), et toute partie dont le bon dit `sans scénario tenu à l'écart`.
 
 ## Écrire de bons scénarios pour les parties à implémenter
 
