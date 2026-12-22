@@ -63,7 +63,7 @@ export function formulaireFactice(enregistrement: Enregistrement | null, surchar
   };
 }
 
-export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): RenderResult & { formulaire: Formulaire | null; appels: string[] } {
+export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): RenderResult & { formulaire: Formulaire | null; appels: string[]; compter: ContexteDEcran['compter'] } {
   const appels: string[] = [];
   const http = new ClientHttp({
     fetch: ((adresse: RequestInfo | URL, init?: RequestInit) => {
@@ -101,5 +101,5 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
       </QueryClientProvider>
     </Antd>
   );
-  return { ...render(arbre), formulaire, appels };
+  return { ...render(arbre), formulaire, appels, compter: contexte.compter };
 }
