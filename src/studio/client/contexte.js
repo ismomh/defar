@@ -129,7 +129,7 @@ export function raisonLecture() {
 // ---- Après chaque dessin -----------------------------------------------------------------------------------------
 
 /** Gestes qui écrivent, hors des surfaces de saisie (celles-ci suivent enLecture d'elles-mêmes). */
-const ECRITURES = ['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'refaire-assistant', 'annuler-saisie', 'refaire-saisie', 'approuver-rendu', 'brouillon-abandonner', 'brouillon-ouvrir', 'brouillon-revenir', 'brouillon-revenir-confirmer', 'conv-envoyer', 'conv-arreter', 'hypothese-confirmer', 'hypothese-rejet-saisir', 'hypothese-rejeter', 'preparer', 'creation-creer', 'proposer', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'revue-retour-saisir', 'deposer-fichier-import', 'deposer-gabarit'];
+const ECRITURES = ['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'refaire-assistant', 'annuler-saisie', 'refaire-saisie', 'approuver-rendu', 'brouillon-abandonner', 'brouillon-ouvrir', 'brouillon-revenir', 'brouillon-revenir-confirmer', 'conv-envoyer', 'conv-arreter', 'hypothese-confirmer', 'hypothese-rejet-saisir', 'hypothese-rejeter', 'preparer', 'creation-creer', 'bon-fabriquer', 'bon-signer', 'proposer', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'revue-retour-saisir', 'deposer-fichier-import', 'deposer-gabarit'];
 
 export function apresDessin() {
   if (!etat.projetWeb) return;

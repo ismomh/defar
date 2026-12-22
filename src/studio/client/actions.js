@@ -3,7 +3,7 @@
 import * as S from '../interface.js';
 import { appeler, demander, ecrireSaisie } from './api.js';
 import { avertirTaille } from './avis.js';
-import { pluriel } from './commun.js';
+import { amenerEnHaut, pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
 import { telechargerRevue } from './vue-revue.js';
@@ -15,6 +15,7 @@ import { phraseContrainte } from './surfaces-objets.js';
 import { jouerDepuisLaPage } from './vue-scenarios.js';
 import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
+import { exporterBon, fabriquerBon, signerBon, telechargerBonDetaille } from './vue-bon.js';
 
 /**
  * Gestes des surfaces de saisie (chantier 13, étapes 6 et 7) : panneaux du menu d'actions, formulaires, confirmations
@@ -304,6 +305,16 @@ export async function agir(action, element) {
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'bon-section') {
+      const titre = document.querySelector(`[data-bon-section="${CSS.escape(element.dataset.section)}"] h2`);
+      amenerEnHaut(titre);
+      titre?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === 'bon-fabriquer') { await fabriquerBon(); return; }
+    if (action === 'bon-signer') { await signerBon(element.dataset.role); return; }
+    if (action === 'bon-exporter') { await exporterBon(); return; }
+    if (action === 'bon-detail') { await telechargerBonDetaille(); return; }
     if (action === 'approuver-rendu') {
       // « Approuver ce rendu » (docs/conception-documents.md, décision 9) : une décision de l'analyste, tracée comme
       // une proposition de source « analyste », écrite là où vit la version relue (brouillon ouvert, sinon projet).

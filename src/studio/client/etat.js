@@ -1,5 +1,5 @@
 // Studio, client : état de la page (projet, propositions, vue ouverte, saisies en cours…), racine du dessin et route
-// tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/assistant, #/brouillon,
+// tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/bon (bon de livraison), #/assistant, #/brouillon,
 // #/brouillon/revue (relecture du brouillon entier), #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
 // L'adresse d'un élément du modèle se lit par ../adresses.js, partagé avec le serveur (décision 3).
 import { elementDeLAdresse } from '../adresses.js';
@@ -46,6 +46,9 @@ export const etat = {
   jeuEnCours: null, // scénario en train d'être joué (« module:id »), ou « * » pour tous
   passageArrete: null, // scénario dont le dernier passage s'est arrêté sur une panne : { id, message }
   besoin: null, // GET /api/besoin
+  bon: null, // GET /api/bon : { enCours, erreur, bon }
+  explication: null, // GET /api/modele/explication : réponse à la question de l'adresse (vue « Droits », « Expliquer un droit »)
+  signataires: {}, // nom saisi par signataire du bon (analyste, responsable), tant qu'il n'a pas signé
   vues: null, // vues métier de la proposition affichée (lignes retenues)
   vuesCle: null,
   apercu: null, // « Ce que verra l'utilisateur » (GET /api/propositions/<id>/apercu)
@@ -97,7 +100,7 @@ export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.ass
  * portent sur tout le projet ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
 export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
-const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
+const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin', '/bon': 'bon' };
 /** Pages du Studio Web seulement (publication.js, membres.js) : dans le studio local, leur adresse ouvre la vue d'ensemble. */
 const PAGES_WEB = { '/publier': 'publier', '/versions': 'versions', '/membres': 'membres' };
 

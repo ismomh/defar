@@ -14,6 +14,10 @@ const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'para
 /** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
 export const APPLICATION = '@application';
 
+/** « Expliquer un droit » (#/modele/droits/@expliquer?personne=…) : les choix de la question, dans l'adresse. */
+export const EXPLIQUER = '@expliquer';
+const CHOIX_EXPLICATION = ['personne', 'role', 'objet', 'action', 'enregistrement', 'structure'];
+
 /**
  * Adresse (ancre du studio) d'un élément, ou null pour une sorte qui n'a pas de vue où s'ouvrir (écran d'un module
  * du catalogue, règle dont on ne connaît pas la fonctionnalité…). Élément : { sorte, module, nom, fonctionnalite?,
@@ -36,6 +40,10 @@ export function adresseDe(e) {
     case 'ecran': return fonctionnalite ? `#/modele/ecrans/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     case 'droits': return `#/modele/droits/${seg(module)}`;
     case 'droitsApplication': return '#/modele/droits';
+    case 'explication': {
+      const q = new URLSearchParams(CHOIX_EXPLICATION.filter((k) => e[k]).map((k) => [k, e[k]])).toString();
+      return `#/modele/droits/${EXPLIQUER}${q ? `?${q}` : ''}`;
+    }
     // Page « Application » (modules, capacités, menu, connexion), jeu d'essai, et données d'essai d'un objet.
     case 'application': return '#/modele/application';
     case 'jeuEssai': return '#/modele/essai';
@@ -78,6 +86,7 @@ export function elementDeLAdresse(adresse) {
   }
   if (vue === 'ecrans' && p.length === 3) return { sorte: 'ecran', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'droits') {
+    if (p.length === 1 && p[0] === EXPLIQUER) return { sorte: 'explication', ...Object.fromEntries(CHOIX_EXPLICATION.filter((k) => q.get(k)).map((k) => [k, q.get(k)])) };
     if (p.length === 2 && p[0] === APPLICATION) return { sorte: 'roleApplicatif', nom: p[1] };
     if (p.length === 1 && p[0] !== APPLICATION) return { sorte: 'droits', module: p[0] };
     if (p.length === 2) return { sorte: 'role', module: p[0], nom: p[1] };

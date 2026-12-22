@@ -58,6 +58,7 @@ export function libelleDansIndex(e) {
     case 'scenario': return etat.scenarios?.scenarios?.find((x) => x.module === e.module && x.nom === e.nom)?.label ?? ficheDe(e)?.label ?? e.nom;
     case 'droits': return m?.label ?? e.module;
     case 'droitsApplication': return 'Qui fait quoi';
+    case 'explication': return 'Expliquer un droit';
     case 'application': return 'Application';
     case 'jeuEssai': return 'Jeu d\'essai';
     case 'donnees': return ficheDe({ sorte: 'jeuEssai' })?.objets?.find((x) => x.module === e.module && x.nom === e.nom)?.label ?? libelleEntite(e.module, e.nom);
