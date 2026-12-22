@@ -28,6 +28,7 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
             Map.entry("not-editable", "Enregistrement non modifiable dans cet état"),
             Map.entry("in-use", "Enregistrement utilisé ailleurs"),
             Map.entry(VALIDATION, "Données invalides"),
+            Map.entry("export-too-large", "Export trop volumineux"),
             Map.entry("not-implemented", "Partie à implémenter absente"),
             Map.entry("internal", "Erreur inattendue"));
 

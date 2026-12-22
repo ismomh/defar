@@ -1,12 +1,25 @@
 // Ce qu'un composant d'écran sait de l'écran qui le contient.
-import { createContext, useContext, type ReactNode } from 'react';
-import type { Ecran, Reference } from '../api/types';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import type { Ecran, ParametresDExport, Reference } from '../api/types';
 import type { Formulaire } from '../ecrans/formulaire';
-import type { Noeud } from './noeuds';
+import type { Composant, Noeud } from './noeuds';
 
-/** Tableau principal d'un écran : c'est lui qu'exporte le bouton « export » de l'écran. */
-export interface ListeExportable {
-  exporter(): Promise<void>;
+/** Tableau affiché que le bouton « export » de l'écran peut exporter : liste ou synthèse. */
+export interface TableauExportable {
+  /** Critères choisis par l'utilisateur, sans la règle ni le tri du modèle : le serveur les applique lui-même. */
+  criteres: Pick<ParametresDExport, 'filter' | 'q' | 'sort'>;
+  /** CSV écrit par le navigateur, pour un serveur qui n'exporte pas ; une synthèse n'en a pas. */
+  enCsv?(): Promise<void>;
+}
+
+/** Inscrit un tableau auprès de l'écran tant qu'il est affiché (null : il ne s'exporte pas). */
+export function useExportable(composant: Composant, exportable: TableauExportable | null): void {
+  const { exportables } = useEcran();
+  useEffect(() => {
+    if (!exportable) return undefined;
+    exportables.set(composant, exportable);
+    return () => { if (exportables.get(composant) === exportable) exportables.delete(composant); };
+  }, [composant, exportable, exportables]);
 }
 
 export interface FicheEnPanneau {
@@ -35,7 +48,8 @@ export interface ContexteDEcran {
   conditions: Record<string, boolean> | null;
   /** Écran maître-détail : la ligne choisie devient l'enregistrement courant. */
   selection: { id: string | null; choisir(id: string | null): void } | null;
-  listePrincipale: { current: ListeExportable | null };
+  /** Tableaux affichés qui s'exportent, avec leurs critères du moment. */
+  exportables: Map<Composant, TableauExportable>;
   /** Nombre d'enregistrements de la liste principale, une fois lue : le titre de l'écran le montre. */
   compte: number | null;
   compter(total: number | null): void;

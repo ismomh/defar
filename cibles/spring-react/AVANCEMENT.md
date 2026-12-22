@@ -2378,6 +2378,18 @@ pouvait y devenir approbateur, contrairement à la référence et à `docs/conce
 
 À reporter sur `dotnet-react` (à sa reprise) : l'option et la capacité, qu'il refuse d'ici là.
 
+## Export d'un tableau (22 décembre 2026)
+
+Étape 1 de `docs/conception-rapports.md` (capacité `exports/1`) : `Exports`, `Tableaux`, `Classeur`, route de `Routeur`,
+une seule image des données (`Magasin.lectureSurUneImage`). Aucune table ni colonne nouvelle. Exports égaux à ceux de
+la référence sur trois projets (`ExportsTest`).
+
+Écart corrigé au passage, dans les deux moteurs : `screen` désigne le premier tableau que l'utilisateur reçoit, et non
+plus un tableau réservé à d'autres rôles (`Lecture.tableauDe`).
+
+À reporter sur `dotnet-react` (à sa reprise) : la route, la capacité, la clé `exports` de `/api/meta/app` et la règle de
+`screen`.
+
 ## Demandes en cours et mise à jour (22 décembre 2026)
 
 Première part du lot L3 (`docs/conception-mise-a-jour.md`, M4) : `processus.CircuitsAuDemarrage` refuse de démarrer

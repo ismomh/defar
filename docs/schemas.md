@@ -233,3 +233,11 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 
 - **`workflow`** (`business-lifecycle` 2.6.0) : `excludeApprovers` d'un circuit, liste non vide et sans doublon de noms de membres ; le module déclare sa référence (genre `membre`, `/approvals/*/excludeApprovers/*`). Une contrainte du projet qui s'en sert s'écrit `^2.6`. Cas : `tests/valides/workflow/personnes-ecartees.json` ; `tests/invalides/workflow/exclusion-vide.json` (`minItems`).
 - **`primitives`** : `excludedApprovers/1` entre dans le motif des capacités d'exécution.
+
+## Export d'un tableau
+
+Étape 1 de [`conception-rapports.md`](conception-rapports.md) (22 décembre 2026).
+
+- **`scenarios`** : étape `export` (`screen` obligatoire ; `table`, `filter`, `search`) et constats `columns` et `lines`, une ligne ayant au moins une valeur.
+- **`primitives`** (`$defs/resolved`) : la capacité `exports/1`.
+- Le `target` d'un bouton reste l'attribut de wf : son sens pour `"operation": "export"` est contrôlé par le validateur (`export-sans-tableau`).

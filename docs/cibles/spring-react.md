@@ -656,6 +656,17 @@ deux fois (SQL et mémoire forcée) sur PostgreSQL ; `AgregatsTest` couvre l'ord
 partout », la cohérence avec le total d'une liste, le repli en mémoire, le retrait de `/api/meta/app` et
 OpenAPI.
 
+## Export d'un tableau
+
+`GET /api/screens/{module}/{écran}/export` (capacité `exports/1` ; [`conception-rapports.md`](../conception-rapports.md), R1 à R5) : même comportement et mêmes valeurs que la référence.
+
+- `defar.socle.moteur.Exports` choisit le tableau dans l'écran filtré pour la session (`defar.socle.modele.Tableaux`), lit la liste (`Lecture.listerTout`) ou la synthèse (`Agregation`) et rend les valeurs canoniques ; `defar.socle.tableur.Classeur` écrit le classeur et le CSV avec `java.util.zip` et un écrivain XML en flux, sans POI.
+- Toute la lecture se fait sur **une seule image des données** : transaction en lecture seule au niveau `REPEATABLE READ` (`Magasin.lectureSurUneImage`).
+- Un filtre que la base ne sait pas exécuter seule (attribut calculé en mémoire) garde sa limite de 10 000 candidats et son refus `400`.
+- Une ligne du journal technique par export : écran, format, personne, nombre de lignes et de colonnes, durée ; ni filtre ni valeur. Le journal probant viendra avec le lot L4.
+- Mesuré le 22 décembre 2026 : 19 002 lignes sur 6 colonnes en 2 s environ, classeur de 397 Ko.
+- Tests : `VecteursTableauTest` (`tests/vecteurs/tableau.json`), `ExportsTest` (exports de `suivi-achats`, `conges` et `epreuve-cloisonnement` égaux à ceux de la référence, écrits par `outils/exports-de-reference.mjs`), `VecteursExportsTest`.
+
 ## Clés métier
 
 `moteur/Cles` porte `src/cles.js` : une clé est `text`, `integer` ou `date`, comparée sous sa forme

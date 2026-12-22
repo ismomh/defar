@@ -60,6 +60,8 @@ export interface OptionsDAppel {
   signal?: AbortSignal;
   /** Rend le contenu brut (fichier) au lieu de lire du JSON. */
   brut?: boolean;
+  /** Rend le contenu brut et le nom que lui donne le serveur (en-tête Content-Disposition). */
+  nomme?: boolean;
   /** Appel anonyme : aucun en-tête d'authentification. */
   anonyme?: boolean;
 }
@@ -131,6 +133,7 @@ export class ClientHttp {
       if (reponse.status === 401 && autorisation) this.surSessionPerdue();
       throw new ErreurApi(reponse.status, probleme);
     }
+    if (options.nomme) return { contenu: await reponse.blob(), nom: nomDuFichier(reponse.headers.get('content-disposition')) } as T;
     if (options.brut) return (await reponse.blob()) as T;
     if (reponse.status === 204) return undefined as T;
     const texte = await reponse.text();
@@ -157,6 +160,19 @@ export class ClientHttp {
   supprimer(chemin: string): Promise<void> {
     return this.appeler<void>('DELETE', chemin);
   }
+}
+
+/** Nom d'un fichier dans Content-Disposition : la forme encodée (filename*) l'emporte sur la forme simple. */
+export function nomDuFichier(entete: string | null): string | null {
+  const encode = /filename\*=UTF-8''([^;]+)/i.exec(entete ?? '')?.[1];
+  if (encode) {
+    try {
+      return decodeURIComponent(encode.trim());
+    } catch {
+      return null;
+    }
+  }
+  return /filename="([^"]+)"/i.exec(entete ?? '')?.[1] ?? null;
 }
 
 async function lireProbleme(reponse: Response): Promise<ProblemeJson> {

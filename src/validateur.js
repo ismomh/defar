@@ -1,6 +1,7 @@
 // Validateur global : cohérence entre les fichiers d'un projet (section 9 de la spec).
 // Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
 // valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
+import { tableauAExporter } from './tableaux-exportes.js';
 import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
 import { parcourirExpression, OPERATEURS_PLATEFORME } from './operateurs.js';
@@ -1303,7 +1304,7 @@ class Verification {
           entite = m.domain.entities[ecran.entity];
           if (!entite) this.erreur('reference-inconnue', fichier, '/entity', `l'entité « ${ecran.entity} » n'existe pas dans le module « ${m.nom} »`);
         }
-        const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity, template: ecran.template };
+        const contexte = { m, fichier, feature: nomFeature, entite, nomEntite: ecran.entity, ecranSansEntite: !ecran.entity, template: ecran.template, contenu: ecran.content };
         verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
         verifierModeleEcran(this, ecran, fichier, contexte);
@@ -1422,6 +1423,12 @@ class Verification {
   /** Ajouts de la plateforme qui précisent l'exécution : navigation, requête d'un tableau, condition d'affichage. */
   verifierAjoutsEcran(corps, chemin, ctx, local, triVerifie = false) {
     const { m, fichier } = ctx;
+    // Bouton d'export (docs/conception-rapports.md, décision R1) : target désigne un tableau de l'écran ; sans target,
+    // il exporte le tableau principal, qui doit exister.
+    if (corps.operation === 'export' && !tableauAExporter(ctx.contenu, corps.target)) {
+      if (corps.target !== undefined) this.erreur('export-sans-tableau', fichier, pointeur(...chemin, 'target'), `« ${corps.target} » n'est l'id d'aucun tableau exportable de l'écran (une liste ou une synthèse, sans relation)`);
+      else this.avertissement('export-sans-tableau', fichier, pointeur(...chemin, 'operation'), "l'écran n'a pas de tableau à exporter (une liste ou une synthèse, sans relation) : le bouton ne fera rien");
+    }
     if (corps.screen !== undefined) {
       const ecrans = this.ecrans(m);
       if (ecrans && !ecrans.has(corps.screen)) {

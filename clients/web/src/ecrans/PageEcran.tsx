@@ -15,7 +15,7 @@ import { cles, saisieEnCours, useDiffere } from '../outils';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
 import { ChoixDuConteneur } from '../rendu/Conteneurs';
-import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type ListeExportable } from '../rendu/contexte';
+import { ContexteEcran, useEcran, type ContexteDEcran, type FicheEnPanneau, type TableauExportable } from '../rendu/contexte';
 import { avecFicheOuverte, PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
 import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
 import { affichage, type Conteneur } from '../theme/affichage';
@@ -214,7 +214,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     return ficheOuverte(suivant) === id && Object.keys(meta.screens).some((ref) => suivant.pathname === adresses.ecran(ref) && ecranDeFicheDe(meta, ref) === refEcran);
   }, [id, maitreDetail, meta, refEcran]);
 
-  const listePrincipale = useRef<ListeExportable | null>(null);
+  const [exportables] = useState(() => new Map<Composant, TableauExportable>());
   const [ouverts, setOuverts] = useState<ReadonlySet<string>>(new Set());
 
   const aller = useCallback((adresse: string, options?: { remplacer?: boolean; etat?: unknown }) => {
@@ -240,7 +240,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     formulaire,
     conditions,
     selection: maitreDetail ? { id: enCreation ? null : id, choisir } : null,
-    listePrincipale,
+    exportables,
     compte,
     compter: setCompte,
     panneau: enPanneau,
@@ -249,7 +249,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     ouvrir: (cible) => setOuverts((avant) => new Set(avant).add(cible)),
     fermer: (cible) => setOuverts((avant) => { const apres = new Set(avant); apres.delete(cible); return apres; }),
     aller,
-  }), [aller, choisir, compte, conditions, contenu, dessinerFiche, ecran, enCreation, enPanneau, entite, formulaire, id, maitreDetail, ouverts, panneau, refEcran]);
+  }), [aller, choisir, compte, conditions, contenu, dessinerFiche, ecran, enCreation, enPanneau, entite, exportables, formulaire, id, maitreDetail, ouverts, panneau, refEcran]);
 
   const nomDeLApplication = meta.app.label ?? meta.app.name;
   const designation = formulaire?.enregistrement?._display;

@@ -13,6 +13,7 @@ import { openApiPour } from './openapi.js';
 import { etatDesMinuteurs } from './minuteurs.js';
 import * as parametres from './parametres.js';
 import * as reprise from './reprise.js';
+import { exporter, formatDExport } from './exports.js';
 import { ajvPartage, valider } from '../schemas.js';
 import { extensionDuTransport } from '../ressources.js';
 
@@ -193,6 +194,13 @@ export function creerApi(moteur) {
 
     ['POST', 'screens/:module/:ecran/validate', ({ p, session, corps, requete }) => ok(moteur.validerEtape(session, `${p.module}:${p.ecran}`, requete.step, corps))],
     ['POST', 'screens/:module/:ecran/conditions', ({ p, session, corps }) => ok(moteur.conditions(session, `${p.module}:${p.ecran}`, corps ?? {}))],
+
+    // Export d'un tableau de l'écran (docs/contrat-api.md, « Export d'un tableau ») : le format d'abord (400), puis l'écran.
+    ['GET', 'screens/:module/:ecran/export', ({ p, session, requete }) => {
+      const format = formatDExport(requete.format);
+      const { sort, q, filter } = parametresDeListe(requete);
+      return exporter(moteur, session, `${p.module}:${p.ecran}`, { format, table: requete.table || undefined, sort, q, filter });
+    }],
 
     ['GET', 'tasks', ({ session, requete }) => ok(paginer(flux.taches(moteur, session), requete))],
     ['GET', 'tasks/count', ({ session }) => ok({ count: flux.taches(moteur, session).length })],

@@ -1,0 +1,21 @@
+{
+  "scenarios": [
+    {
+      "id": "e",
+      "label": "Ligne attendue sans colonne",
+      "steps": [
+        {
+          "as": "awa",
+          "export": {
+            "screen": "reservation-list"
+          },
+          "expect": {
+            "lines": [
+              {}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

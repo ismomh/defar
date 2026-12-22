@@ -64,6 +64,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
 | `excludedApprovers/1` | un circuit d'approbation porte `excludeApprovers` ; pas de rubrique nouvelle ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), décision 11) |
 | `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
+| `exports/1` | un bouton `"operation": "export"` désigne son tableau par `target` ; pas de rubrique nouvelle. Un bouton sans `target` ne la demande pas : le modèle reste identique à l'octet ([`conception-rapports.md`](conception-rapports.md), « Modèle, capacité, versions ») |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
 

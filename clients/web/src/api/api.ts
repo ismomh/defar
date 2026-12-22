@@ -1,8 +1,8 @@
 // Opérations du contrat d'API (docs/contrat-api.md), une méthode par point d'entrée.
 import { ClientHttp, type ValeurDeRequete } from './client';
 import type {
-  Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, MetaApplication, MetaPublique, MetaSession, Notification, Page,
-  ListeDesReprises, LotDeReprise, Parametre, ParametresDeListe, ParametresDAgregat, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
+  Agregat, ChangementDeParametre, Enregistrement, EntreeDHistorique, ErreurDeChamp, Fichier, FichierRecu, MetaApplication, MetaPublique, MetaSession, Notification, Page,
+  ListeDesReprises, LotDeReprise, Parametre, ParametresDeListe, ParametresDAgregat, ParametresDExport, PartieNonImplementee, PermissionsDeCreation, Persona, Reference, Tache, Valeurs,
 } from './types';
 
 /** « module:Nom » → { module, nom }. */
@@ -168,6 +168,13 @@ export class Api {
     const { module, nom } = decouperReference(ecran);
     const reponse = await this.http.post<{ conditions?: Record<string, boolean> }>(`/screens/${segment(module)}/${segment(nom)}/conditions`, valeurs, signal);
     return reponse?.conditions ?? {};
+  }
+
+  /** Exporte un tableau d'un écran : le serveur relit toutes ses lignes et écrit le fichier. */
+  exporter(ecran: Reference, parametres: ParametresDExport, signal?: AbortSignal): Promise<FichierRecu> {
+    const { module, nom } = decouperReference(ecran);
+    const { filter, q, sort } = requeteDeListe({ filter: parametres.filter, q: parametres.q, sort: parametres.sort });
+    return this.http.appeler('GET', `/screens/${segment(module)}/${segment(nom)}/export`, { requete: { format: parametres.format, table: parametres.table, filter, q, sort }, nomme: true, signal });
   }
 
   // ---- workflow

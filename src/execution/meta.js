@@ -243,6 +243,8 @@ export function metaApplication(moteur, session) {
 
   return {
     format: FORMAT_META,
+    // Formats d'export d'un tableau écrits par le serveur (docs/contrat-api.md, « Export d'un tableau »).
+    exports: ['xlsx', 'csv'],
     app: sansVide({ name: modele.app.name, label: modele.app.label, version: modele.app.version, locale: modele.app.locale, designSystem: apparence(modele.app) }),
     modules: Object.fromEntries(Object.entries(modele.modules).map(([nom, m]) => [nom, { label: m.label }])),
     menu,
