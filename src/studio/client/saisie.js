@@ -619,6 +619,13 @@ function elementCree(op, v, element = null) {
  * fiche montre ce qu'elle toucherait. `geste` : { cle, element, operation, cible, titre, verbe, icone, ouvrir? }.
  */
 export async function demanderConfirmation(geste) {
+  // Construite une seule fois : on confirme l'opération jouée à blanc (avec son `attendu`, que le serveur contrôle), pas
+  // celle que la même place donnerait si la fiche a changé entre-temps.
+  if (typeof geste.operation === 'function') {
+    const construire = geste.operation;
+    let figee;
+    geste = { ...geste, operation: (f) => (figee ??= construire(f)) };
+  }
   let bilan = null;
   let refus = null;
   try {

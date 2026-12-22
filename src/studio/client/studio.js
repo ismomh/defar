@@ -6,6 +6,7 @@
 // d'interface (menu, lignes à trancher, confirmation d'un retour en arrière) sont dans ../interface.js.
 // Ici : écoute des événements de la page (clics, choix, saisies, ancre) et premier chargement.
 import { agir } from './actions.js';
+import { brancherLesClics } from './clics.js';
 import { nommerReperes } from './cadre.js';
 import { echapper, estEtroit, etroit, telephone } from './commun.js';
 import { premierAvis } from './contexte.js';
@@ -62,6 +63,7 @@ document.addEventListener('click', (ev) => {
   if (cible.dataset.action.startsWith('automatisme-')) { agirAutomatisme(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
+brancherLesClics(agir);
 for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
 document.addEventListener('wf-change', (ev) => {
   if (ev.target.closest('wf-segmented[data-creation-montre]')) { montrerEcranCree(ev.detail.index); return; }
@@ -116,7 +118,7 @@ document.addEventListener('keydown', (ev) => {
   const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
   if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }
   // Échap dans une confirmation : elle est annulée, rien n'est écrit ; dans un menu d'actions : il se referme.
-  if (ev.key === 'Escape' && !ev.defaultPrevented && ev.target.closest?.('[data-confirmation]')) { ev.preventDefault(); agir('confirmation-annuler', ev.target); return; }
+  if (ev.key === 'Escape' && !ev.defaultPrevented && ev.target.closest?.('[data-confirmation]')) { ev.preventDefault(); agir('confirmation-annuler', ev.target.closest('[data-confirmation]').querySelector('[data-action="confirmation-annuler"]') ?? ev.target); return; }
   const menuOuvert = ev.key === 'Escape' && !ev.defaultPrevented ? ev.target.closest?.('details[data-menu-actions][open]') : null;
   if (menuOuvert) { ev.preventDefault(); menuOuvert.removeAttribute('open'); menuOuvert.querySelector('summary')?.focus(); return; }
   const m = ev.key === 'Escape' && !ev.defaultPrevented ? menuEtroitOuvert() : null;
