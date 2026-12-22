@@ -516,7 +516,8 @@ describe('renommer un document', () => {
       requirements: [{ id: 'E1', text: 'Le magasin remet un bon de sortie.', realizedBy: [`${M}:documents.${D}`] }],
     });
     const { espace } = appliquerOperations(depart, [{ op: 'renommer', genre: 'document', module: M, ancien: D, nouveau: 'bon-sortie' }]);
-    const texte = JSON.stringify([...espace.fichiers]);
+    // Hors de la trace, qui garde l'ancien nom.
+    const texte = JSON.stringify([...espace.fichiers].filter(([f]) => f !== 'renames.json'));
     assert.ok(!texte.includes(`"${D}"`) && !texte.includes(`:${D}"`) && !texte.includes(`.${D}"`), 'plus aucune citation de l\'ancien nom');
     assert.ok(lire(espace, DOCS).documents['bon-sortie']);
     assert.deepEqual(lire(espace, ROLES).roles.chef.documents, ['bon-sortie']);
@@ -550,7 +551,7 @@ describe('renommer un document', () => {
       assert.equal(p.valide, true, JSON.stringify(p.introduites ?? p));
       await session.accepter(p.id);
       const { renommages } = renommagesDuProjet(dossier);
-      assert.deepEqual(renommages.map(({ date, ...r }) => r), [{ genre: 'document', module: M, ancien: D, nouveau: 'bon-sortie', source: `proposition ${p.id}, ligne 1` }]);
+      assert.deepEqual(renommages.map(({ date, ...r }) => r), [{ genre: 'document', module: M, ancien: D, nouveau: 'bon-sortie', source: 'renames.json, ligne 1' }]);
       const fichier = join(dossier, 'trace.json');
       writeFileSync(fichier, JSON.stringify({ format: 'defar-renommages/1', renommages }));
       assert.equal(lireRenommages(fichier).renommages[0].genre, 'document');

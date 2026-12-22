@@ -87,9 +87,9 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
 - Une ligne s'ajoute quand le renommage atteint le projet : publication d'un brouillon, ou acceptation directe. Un brouillon abandonné n'y laisse rien. `after` dit la dernière version livrée à ce moment ; une mise à jour ne rejoue donc que les lignes qui la concernent.
-- **Une seule source.** À la première écriture, l'outillage y verse la trace de `.defar/propositions/`, puis ne lit plus que ce fichier. `--renommages` disparaît.
+- **Une seule source.** Les renommages faits avant ce fichier restent lus dans `.defar/propositions/`, avant lui ; les nouveaux ne sont que dans le fichier. `--renommages` disparaîtra avec le plan (M3).
 - **Jamais deviné.** Si un champ disparaît et qu'un champ de même type apparaît, le plan pose la question : « « Places » remplace-t-il « Capacité » ? ». Un oui ajoute la ligne.
-- **Deux branches Git.** Le fichier peut entrer en conflit. Après une fusion, le validateur refuse une suite incohérente (`renommage-incoherent`) : deux départs du même nom, une arrivée absente du modèle, un cycle.
+- **Deux branches Git.** Le fichier peut entrer en conflit. Le plan juge la suite et pose la question quand elle est ambiguë. *Écarté à la réalisation :* un refus du validateur (`renommage-incoherent`). Deux départs du même nom, un cycle ou une arrivée supprimée depuis sont légitimes quand un nom est réutilisé.
 - Un module du catalogue porte son propre `renames.json` ; `after` y désigne la version du module. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
 
 ### M3. Un plan, calculé une fois
@@ -253,7 +253,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite ; restent M1 à M3.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon ; `after` viendra avec l'archive (M1), les renommages d'un module du catalogue avec lui. Restent M1 et M3.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.

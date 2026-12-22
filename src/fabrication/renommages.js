@@ -1,33 +1,47 @@
 // Trace des renommages d'un projet, pour les migrations de la base de production.
 //
-// Le renommage est une opération tracée de l'outillage (docs/edition.md) : chaque proposition acceptée garde ses
-// opérations dans <projet>/.defar/propositions/<id>.json. Une cible qui migre une base d'une version du modèle à
-// la suivante a besoin de savoir qu'une entité ou un attribut a été renommé, pour renommer la table ou la colonne
-// (données gardées) au lieu de la supprimer et d'en créer une vide. Ce module recueille ces renommages, dans l'ordre
-// où ils ont été faits, au format « defar-renommages/1 » que lisent les cibles (spring-react : OutilMigrations
-// --renommages). Le modèle résolu (defar-modele/1) n'en dit rien : il décrit un état, pas un historique.
+// Le renommage est une opération tracée de l'outillage (docs/edition.md) : elle ajoute une ligne à renames.json, à la
+// racine du projet (schemas/renames.schema.json ; docs/conception-mise-a-jour.md, M2). Une cible qui migre une base
+// d'une version du modèle à la suivante a besoin de savoir qu'une entité ou un attribut a été renommé, pour renommer la
+// table ou la colonne (données gardées) au lieu de la supprimer et d'en créer une vide. Ce module rend ces renommages,
+// dans l'ordre où ils ont été faits, au format « defar-renommages/1 » que lisent les cibles (spring-react :
+// OutilMigrations --renommages). Le modèle résolu (defar-modele/1) n'en dit rien : il décrit un état, pas un historique.
 //
-// Retenu : les lignes « renommer » (genres entite, membre, parametre : la valeur en service d'un paramètre
-// applicatif, docs/conception-parametres.md, section 12 ; et document : la marque des documents déjà figés,
-// docs/conception-documents.md, décision 20 ; les rôles et règles ne touchent pas la base) des
-// propositions acceptées, sauf celles d'un brouillon abandonné ou encore ouvert (le projet ne les a pas). La cible
-// rapporte la trace au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
-import { readFileSync } from 'node:fs';
+// Retenu : les genres entite, membre, parametre (la valeur en service d'un paramètre applicatif,
+// docs/conception-parametres.md, section 12) et document (la marque des documents déjà figés,
+// docs/conception-documents.md, décision 20) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
+// au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
+//
+// Avant renames.json, la trace n'était que dans les propositions acceptées (<projet>/.defar/propositions/, que Git
+// ignore). Celles qui datent d'alors (décision sans `renommagesConsignes`) sont encore lues, avant le fichier.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
 const GENRES = new Set(['entite', 'membre', 'parametre', 'document']);
+const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document' };
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
- * Renommages d'entités, de membres, de paramètres applicatifs et de documents faits sur le projet par l'outillage (propositions
- * acceptées), dans l'ordre.
- * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date }[] }}
+ * Renommages d'entités, de membres, de paramètres applicatifs et de documents faits sur le projet par l'outillage, dans
+ * l'ordre : propositions d'avant renames.json, puis renames.json.
+ * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date? }[] }}
  */
 export function renommagesDuProjet(dossierProjet) {
+  const fichier = join(dossierProjet, 'renames.json');
+  const consignes = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).renames ?? [] : [];
+  return { format: FORMAT_RENOMMAGES, renommages: [...renommagesDesPropositions(dossierProjet), ...consignes.map((r, i) => ({
+    genre: GENRE_DE[r.kind], module: r.module, ...(r.kind === 'member' ? { entite: r.entity } : {}), ancien: r.from, nouveau: r.to,
+    source: `renames.json, ligne ${i + 1}`,
+  }))] };
+}
+
+/** Renommages des propositions acceptées avant que l'opération renommer n'écrive renames.json. */
+function renommagesDesPropositions(dossierProjet) {
   const lignes = [];
   for (const p of ouvrirRegistre(dossierProjet).lister()) {
-    if (p?.statut !== 'acceptée' || !p.decision || !Array.isArray(p.operations)) continue;
+    if (p?.statut !== 'acceptée' || !p.decision || p.decision.renommagesConsignes || !Array.isArray(p.operations)) continue;
     if (p.publication?.statut === 'abandonné') continue;
     if (p.decision.cible === 'brouillon' && p.publication?.statut !== 'publié') continue;
     const indices = Array.isArray(p.decision.indices) ? p.decision.indices : p.operations.map((_, i) => i);
@@ -41,7 +55,7 @@ export function renommagesDuProjet(dossierProjet) {
     }
   }
   lignes.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.ordre[0] - b.ordre[0] || a.ordre[1] - b.ordre[1]);
-  return { format: FORMAT_RENOMMAGES, renommages: lignes.map(({ ordre, ...l }) => l) };
+  return lignes.map(({ ordre, ...l }) => l);
 }
 
 /** Lit un fichier de trace (format defar-renommages/1) ; erreur claire sinon. */
