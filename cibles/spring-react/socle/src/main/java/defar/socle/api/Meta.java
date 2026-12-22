@@ -15,6 +15,7 @@ import defar.socle.modele.Modele;
 import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.RoleModule.Droits;
 import defar.socle.moteur.Ecrans;
+import defar.socle.moteur.Exports;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.Session;
 
@@ -323,6 +324,7 @@ final class Meta {
 
         Map<String, Object> sortie = new LinkedHashMap<>();
         sortie.put("format", FORMAT);
+        sortie.put("exports", Exports.FORMATS);
         sortie.put("app", application());
         sortie.put("modules", modules);
         sortie.put("menu", menu);

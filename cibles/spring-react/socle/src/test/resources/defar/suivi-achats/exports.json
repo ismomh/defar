@@ -1,0 +1,2729 @@
+[
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/demande-approbation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à approuver »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/commande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Commandes »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/fournisseur-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Fournisseurs »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/pilotage-achats/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Pilotage des achats »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/reception-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Réceptions »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/categorie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Catégories d'achat »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/achats/unite-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Unités de mesure »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/budget/budget-tableau-de-bord/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Budget »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/budget/ligne-budgetaire-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Lignes budgétaires »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Renouvellement de cinq ordinateurs portables",
+     "Matériel informatique",
+     2250000,
+     "2027-02-01",
+     "Normale",
+     "Approuvée"
+    ],
+    [
+     "Cartouches d'encre",
+     "Fournitures de bureau",
+     216000,
+     "2027-01-18",
+     "Normale",
+     "Refusée"
+    ]
+   ],
+   "total": 2,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/demande-approbation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-approbation",
+   "title": "Demandes à approuver",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "demandeur.nomComplet",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/commande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Commandes »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/fournisseur-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Fournisseurs »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/pilotage-achats/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Pilotage des achats »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/reception-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Réceptions »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/categorie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Catégories d'achat »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/achats/unite-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Unités de mesure »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/budget/budget-tableau-de-bord/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Budget »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/budget/ligne-budgetaire-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Lignes budgétaires »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Ramettes de papier",
+     "Fournitures de bureau",
+     229500,
+     "2027-01-20",
+     "Normale",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-approbation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-approbation",
+   "title": "Demandes à approuver",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "demandeur.nomComplet",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [
+    [
+     "Licences du progiciel de gestion",
+     "Mariama Ba",
+     6000000,
+     "Normale",
+     "2026-12-29"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/commande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:commande-list",
+   "title": "Commandes",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    },
+    {
+     "key": "fournisseur",
+     "label": "Fournisseur retenu",
+     "type": "text"
+    },
+    {
+     "key": "referenceCommande",
+     "label": "N° du bon de commande",
+     "type": "text"
+    },
+    {
+     "key": "livraisonPrevue",
+     "label": "Livraison prévue",
+     "type": "date"
+    }
+   ],
+   "rows": [
+    [
+     "Fauteuils de bureau ergonomiques",
+     "Mobilier de bureau",
+     340000,
+     "Commandée",
+     "Bureau Plus",
+     "BC-2026-118",
+     "2027-01-08"
+    ],
+    [
+     "Renouvellement de cinq ordinateurs portables",
+     "Matériel informatique",
+     2250000,
+     "Approuvée",
+     null,
+     null,
+     null
+    ]
+   ],
+   "total": 2,
+   "filters": [
+    "Filtre de l'écran : « Demandes à commander ou en cours de livraison »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/fournisseur-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:fournisseur-list",
+   "title": "Fournisseurs",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "raisonSociale",
+     "label": "Raison sociale",
+     "type": "text"
+    },
+    {
+     "key": "categories",
+     "label": "Catégories fournies",
+     "type": "text"
+    },
+    {
+     "key": "evaluation",
+     "label": "Évaluation interne",
+     "type": "integer"
+    },
+    {
+     "key": "actif",
+     "label": "Actif",
+     "type": "boolean"
+    }
+   ],
+   "rows": [
+    [
+     "F002",
+     "Bureau Plus",
+     "Mobilier de bureau, Fournitures de bureau",
+     3,
+     true
+    ],
+    [
+     "F004",
+     "Papeterie du Plateau",
+     "Fournitures de bureau",
+     2,
+     false
+    ],
+    [
+     "F001",
+     "Sahel Informatique",
+     "Matériel informatique",
+     4,
+     true
+    ],
+    [
+     "F003",
+     "Teranga Conseil",
+     "Prestations de service",
+     5,
+     true
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/pilotage-achats/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:pilotage-achats",
+   "title": "Pilotage des achats",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "fournisseur.raisonSociale",
+     "label": "Fournisseur retenu",
+     "type": "text"
+    },
+    {
+     "key": "livraisonPrevue",
+     "label": "Livraison prévue",
+     "type": "date"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Livraisons en retard »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/reception-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:reception-list",
+   "title": "Réceptions",
+   "table": null,
+   "columns": [
+    {
+     "key": "numeroBon",
+     "label": "N° du bon de livraison",
+     "type": "text"
+    },
+    {
+     "key": "demande.objet",
+     "label": "Demande",
+     "type": "text"
+    },
+    {
+     "key": "dateReception",
+     "label": "Date de réception",
+     "type": "date"
+    },
+    {
+     "key": "complete",
+     "label": "Livraison complète",
+     "type": "boolean"
+    },
+    {
+     "key": "receptionnaire.nomComplet",
+     "label": "Réceptionnaire",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "BL-0457",
+     "Fauteuils de bureau ergonomiques",
+     "2027-01-03",
+     false,
+     "Mariama Ba"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/categorie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Catégories d'achat »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/unite-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Unités de mesure »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/budget/budget-tableau-de-bord/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Budget »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/budget/ligne-budgetaire-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Lignes budgétaires »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:agent-list",
+   "title": "Agents",
+   "table": null,
+   "columns": [
+    {
+     "key": "matricule",
+     "label": "Matricule",
+     "type": "text"
+    },
+    {
+     "key": "nomComplet",
+     "label": "Nom complet",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "fonction",
+     "label": "Fonction",
+     "type": "text"
+    },
+    {
+     "key": "poste",
+     "label": "Poste",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "A001",
+     "Awa Diop",
+     "Service des études",
+     "Chargée d'études",
+     "Études fonctionnelles"
+    ],
+    [
+     "A003",
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Cheffe de service",
+     "Direction du service logistique"
+    ],
+    [
+     "A004",
+     "Ibrahima Sow",
+     "Direction générale",
+     "Directeur général",
+     "Direction générale"
+    ],
+    [
+     "A005",
+     "Mariama Ba",
+     "Service logistique",
+     "Assistante",
+     "Secrétariat du service logistique"
+    ],
+    [
+     "A002",
+     "Moussa Fall",
+     "Service des études",
+     "Chef de service",
+     "Direction du service des études"
+    ]
+   ],
+   "total": 5,
+   "filters": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:structure-list",
+   "title": "Structures",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "niveau",
+     "label": "Niveau",
+     "type": "text"
+    },
+    {
+     "key": "parent",
+     "label": "Parent",
+     "type": "text"
+    },
+    {
+     "key": "responsable",
+     "label": "Responsable",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "DG",
+     "Direction générale",
+     null,
+     null,
+     "Ibrahima Sow"
+    ],
+    [
+     "ETU",
+     "Service des études",
+     null,
+     "Direction générale",
+     "Moussa Fall"
+    ],
+    [
+     "LOG",
+     "Service logistique",
+     null,
+     "Direction générale",
+     "Fatou Ndiaye"
+    ]
+   ],
+   "total": 3,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Audit de sécurité du système d'information",
+     "Prestations de service",
+     3500000,
+     "2027-03-01",
+     "Normale",
+     "Soumise"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/demande-approbation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-approbation",
+   "title": "Demandes à approuver",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "demandeur.nomComplet",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [
+    [
+     "Licences du progiciel de gestion",
+     "Mariama Ba",
+     6000000,
+     "Normale",
+     "2026-12-29"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/commande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:commande-list",
+   "title": "Commandes",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    },
+    {
+     "key": "fournisseur",
+     "label": "Fournisseur retenu",
+     "type": "text"
+    },
+    {
+     "key": "referenceCommande",
+     "label": "N° du bon de commande",
+     "type": "text"
+    },
+    {
+     "key": "livraisonPrevue",
+     "label": "Livraison prévue",
+     "type": "date"
+    }
+   ],
+   "rows": [
+    [
+     "Fauteuils de bureau ergonomiques",
+     "Mobilier de bureau",
+     340000,
+     "Commandée",
+     "Bureau Plus",
+     "BC-2026-118",
+     "2027-01-08"
+    ],
+    [
+     "Renouvellement de cinq ordinateurs portables",
+     "Matériel informatique",
+     2250000,
+     "Approuvée",
+     null,
+     null,
+     null
+    ]
+   ],
+   "total": 2,
+   "filters": [
+    "Filtre de l'écran : « Demandes à commander ou en cours de livraison »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/fournisseur-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:fournisseur-list",
+   "title": "Fournisseurs",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "raisonSociale",
+     "label": "Raison sociale",
+     "type": "text"
+    },
+    {
+     "key": "categories",
+     "label": "Catégories fournies",
+     "type": "text"
+    },
+    {
+     "key": "evaluation",
+     "label": "Évaluation interne",
+     "type": "integer"
+    },
+    {
+     "key": "actif",
+     "label": "Actif",
+     "type": "boolean"
+    }
+   ],
+   "rows": [
+    [
+     "F002",
+     "Bureau Plus",
+     "Mobilier de bureau, Fournitures de bureau",
+     3,
+     true
+    ],
+    [
+     "F004",
+     "Papeterie du Plateau",
+     "Fournitures de bureau",
+     2,
+     false
+    ],
+    [
+     "F001",
+     "Sahel Informatique",
+     "Matériel informatique",
+     4,
+     true
+    ],
+    [
+     "F003",
+     "Teranga Conseil",
+     "Prestations de service",
+     5,
+     true
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/pilotage-achats/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:pilotage-achats",
+   "title": "Pilotage des achats",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "fournisseur.raisonSociale",
+     "label": "Fournisseur retenu",
+     "type": "text"
+    },
+    {
+     "key": "livraisonPrevue",
+     "label": "Livraison prévue",
+     "type": "date"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Livraisons en retard »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/reception-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Réceptions »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/categorie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:categorie-list",
+   "title": "Catégories d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "plafond",
+     "label": "Plafond par demande",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "referent",
+     "label": "Référent",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "FOUR",
+     "Fournitures de bureau",
+     3000000,
+     null
+    ],
+    [
+     "INFO",
+     "Matériel informatique",
+     20000000,
+     "Fatou Ndiaye"
+    ],
+    [
+     "MOB",
+     "Mobilier de bureau",
+     10000000,
+     "Fatou Ndiaye"
+    ],
+    [
+     "PREST",
+     "Prestations de service",
+     null,
+     "Moussa Fall"
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/achats/unite-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:unite-list",
+   "title": "Unités de mesure",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "H",
+     "Heure"
+    ],
+    [
+     "J",
+     "Jour"
+    ],
+    [
+     "KG",
+     "Kilogramme"
+    ],
+    [
+     "LOT",
+     "Lot"
+    ],
+    [
+     "M",
+     "Mètre"
+    ],
+    [
+     "U",
+     "Unité"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/budget/budget-tableau-de-bord/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "budget:budget-tableau-de-bord",
+   "title": "Budget",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "categorie.libelle",
+     "label": "Catégorie d'achat",
+     "type": "text"
+    },
+    {
+     "key": "dotation",
+     "label": "Dotation",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "engage",
+     "label": "Engagé",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "disponible",
+     "label": "Disponible",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "tauxEngagement",
+     "label": "Taux d'engagement (%)",
+     "type": "decimal",
+     "scale": 2
+    }
+   ],
+   "rows": [
+    [
+     "2027-LOG-MOB",
+     "Service logistique",
+     "Mobilier de bureau",
+     2000000,
+     340000,
+     1660000,
+     17
+    ],
+    [
+     "2027-ETU-INFO",
+     "Service des études",
+     "Matériel informatique",
+     20000000,
+     2250000,
+     17750000,
+     11.25
+    ],
+    [
+     "2027-DG-FOUR",
+     "Direction générale",
+     "Fournitures de bureau",
+     20000000,
+     0,
+     20000000,
+     0
+    ],
+    [
+     "2027-DG-INFO",
+     "Direction générale",
+     "Matériel informatique",
+     50000000,
+     0,
+     50000000,
+     0
+    ],
+    [
+     "2027-DG-MOB",
+     "Direction générale",
+     "Mobilier de bureau",
+     30000000,
+     0,
+     30000000,
+     0
+    ],
+    [
+     "2027-DG-PREST",
+     "Direction générale",
+     "Prestations de service",
+     40000000,
+     0,
+     40000000,
+     0
+    ],
+    [
+     "2027-ETU-FOUR",
+     "Service des études",
+     "Fournitures de bureau",
+     500000,
+     0,
+     500000,
+     0
+    ]
+   ],
+   "total": 7,
+   "filters": [
+    "Filtre de l'écran : « Lignes des exercices ouverts »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/budget/ligne-budgetaire-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "budget:ligne-budgetaire-list",
+   "title": "Lignes budgétaires",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "exercice",
+     "label": "Exercice",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie d'achat",
+     "type": "text"
+    },
+    {
+     "key": "dotation",
+     "label": "Dotation",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "engage",
+     "label": "Engagé",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "disponible",
+     "label": "Disponible",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    }
+   ],
+   "rows": [
+    [
+     "2026-ETU-INFO",
+     "Exercice 2026",
+     "Service des études",
+     "Matériel informatique",
+     8000000,
+     0,
+     8000000
+    ],
+    [
+     "2027-DG-FOUR",
+     "Exercice 2027",
+     "Direction générale",
+     "Fournitures de bureau",
+     20000000,
+     0,
+     20000000
+    ],
+    [
+     "2027-DG-INFO",
+     "Exercice 2027",
+     "Direction générale",
+     "Matériel informatique",
+     50000000,
+     0,
+     50000000
+    ],
+    [
+     "2027-DG-MOB",
+     "Exercice 2027",
+     "Direction générale",
+     "Mobilier de bureau",
+     30000000,
+     0,
+     30000000
+    ],
+    [
+     "2027-DG-PREST",
+     "Exercice 2027",
+     "Direction générale",
+     "Prestations de service",
+     40000000,
+     0,
+     40000000
+    ],
+    [
+     "2027-ETU-FOUR",
+     "Exercice 2027",
+     "Service des études",
+     "Fournitures de bureau",
+     500000,
+     0,
+     500000
+    ],
+    [
+     "2027-ETU-INFO",
+     "Exercice 2027",
+     "Service des études",
+     "Matériel informatique",
+     20000000,
+     2250000,
+     17750000
+    ],
+    [
+     "2027-LOG-MOB",
+     "Exercice 2027",
+     "Service logistique",
+     "Mobilier de bureau",
+     2000000,
+     340000,
+     1660000
+    ]
+   ],
+   "total": 8,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:agent-list",
+   "title": "Agents",
+   "table": null,
+   "columns": [
+    {
+     "key": "matricule",
+     "label": "Matricule",
+     "type": "text"
+    },
+    {
+     "key": "nomComplet",
+     "label": "Nom complet",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "fonction",
+     "label": "Fonction",
+     "type": "text"
+    },
+    {
+     "key": "poste",
+     "label": "Poste",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "A001",
+     "Awa Diop",
+     "Service des études",
+     "Chargée d'études",
+     "Études fonctionnelles"
+    ],
+    [
+     "A003",
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Cheffe de service",
+     "Direction du service logistique"
+    ],
+    [
+     "A004",
+     "Ibrahima Sow",
+     "Direction générale",
+     "Directeur général",
+     "Direction générale"
+    ],
+    [
+     "A005",
+     "Mariama Ba",
+     "Service logistique",
+     "Assistante",
+     "Secrétariat du service logistique"
+    ],
+    [
+     "A002",
+     "Moussa Fall",
+     "Service des études",
+     "Chef de service",
+     "Direction du service des études"
+    ]
+   ],
+   "total": 5,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:structure-list",
+   "title": "Structures",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "niveau",
+     "label": "Niveau",
+     "type": "text"
+    },
+    {
+     "key": "parent",
+     "label": "Parent",
+     "type": "text"
+    },
+    {
+     "key": "responsable",
+     "label": "Responsable",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "DG",
+     "Direction générale",
+     null,
+     null,
+     "Ibrahima Sow"
+    ],
+    [
+     "ETU",
+     "Service des études",
+     null,
+     "Direction générale",
+     "Moussa Fall"
+    ],
+    [
+     "LOG",
+     "Service logistique",
+     null,
+     "Direction générale",
+     "Fatou Ndiaye"
+    ]
+   ],
+   "total": 3,
+   "filters": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Licences du progiciel de gestion",
+     "Matériel informatique",
+     6000000,
+     "2027-02-15",
+     "Normale",
+     "Visée"
+    ],
+    [
+     "Fauteuils de bureau ergonomiques",
+     "Mobilier de bureau",
+     340000,
+     "2027-01-15",
+     "Normale",
+     "Commandée"
+    ]
+   ],
+   "total": 2,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/demande-approbation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-approbation",
+   "title": "Demandes à approuver",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "demandeur.nomComplet",
+     "label": "Demandeur",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [
+    [
+     "Audit de sécurité du système d'information",
+     "Ibrahima Sow",
+     3500000,
+     "Normale",
+     "2027-01-02"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/commande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Commandes »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/fournisseur-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Fournisseurs »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/pilotage-achats/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Pilotage des achats »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/reception-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:reception-list",
+   "title": "Réceptions",
+   "table": null,
+   "columns": [
+    {
+     "key": "numeroBon",
+     "label": "N° du bon de livraison",
+     "type": "text"
+    },
+    {
+     "key": "demande.objet",
+     "label": "Demande",
+     "type": "text"
+    },
+    {
+     "key": "dateReception",
+     "label": "Date de réception",
+     "type": "date"
+    },
+    {
+     "key": "complete",
+     "label": "Livraison complète",
+     "type": "boolean"
+    },
+    {
+     "key": "receptionnaire.nomComplet",
+     "label": "Réceptionnaire",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "BL-0457",
+     "Fauteuils de bureau ergonomiques",
+     "2027-01-03",
+     false,
+     "Mariama Ba"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/categorie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Catégories d'achat »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/achats/unite-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Unités de mesure »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/budget/budget-tableau-de-bord/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "budget:budget-tableau-de-bord",
+   "title": "Budget",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "categorie.libelle",
+     "label": "Catégorie d'achat",
+     "type": "text"
+    },
+    {
+     "key": "dotation",
+     "label": "Dotation",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "engage",
+     "label": "Engagé",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "disponible",
+     "label": "Disponible",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "tauxEngagement",
+     "label": "Taux d'engagement (%)",
+     "type": "decimal",
+     "scale": 2
+    }
+   ],
+   "rows": [
+    [
+     "2027-LOG-MOB",
+     "Service logistique",
+     "Mobilier de bureau",
+     2000000,
+     340000,
+     1660000,
+     17
+    ],
+    [
+     "2027-ETU-INFO",
+     "Service des études",
+     "Matériel informatique",
+     20000000,
+     2250000,
+     17750000,
+     11.25
+    ],
+    [
+     "2027-DG-FOUR",
+     "Direction générale",
+     "Fournitures de bureau",
+     20000000,
+     0,
+     20000000,
+     0
+    ],
+    [
+     "2027-DG-INFO",
+     "Direction générale",
+     "Matériel informatique",
+     50000000,
+     0,
+     50000000,
+     0
+    ],
+    [
+     "2027-DG-MOB",
+     "Direction générale",
+     "Mobilier de bureau",
+     30000000,
+     0,
+     30000000,
+     0
+    ],
+    [
+     "2027-DG-PREST",
+     "Direction générale",
+     "Prestations de service",
+     40000000,
+     0,
+     40000000,
+     0
+    ],
+    [
+     "2027-ETU-FOUR",
+     "Service des études",
+     "Fournitures de bureau",
+     500000,
+     0,
+     500000,
+     0
+    ]
+   ],
+   "total": 7,
+   "filters": [
+    "Filtre de l'écran : « Lignes des exercices ouverts »"
+   ]
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/budget/ligne-budgetaire-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "budget:ligne-budgetaire-list",
+   "title": "Lignes budgétaires",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "exercice",
+     "label": "Exercice",
+     "type": "text"
+    },
+    {
+     "key": "structure",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie d'achat",
+     "type": "text"
+    },
+    {
+     "key": "dotation",
+     "label": "Dotation",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "engage",
+     "label": "Engagé",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "disponible",
+     "label": "Disponible",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    }
+   ],
+   "rows": [
+    [
+     "2026-ETU-INFO",
+     "Exercice 2026",
+     "Service des études",
+     "Matériel informatique",
+     8000000,
+     0,
+     8000000
+    ],
+    [
+     "2027-DG-FOUR",
+     "Exercice 2027",
+     "Direction générale",
+     "Fournitures de bureau",
+     20000000,
+     0,
+     20000000
+    ],
+    [
+     "2027-DG-INFO",
+     "Exercice 2027",
+     "Direction générale",
+     "Matériel informatique",
+     50000000,
+     0,
+     50000000
+    ],
+    [
+     "2027-DG-MOB",
+     "Exercice 2027",
+     "Direction générale",
+     "Mobilier de bureau",
+     30000000,
+     0,
+     30000000
+    ],
+    [
+     "2027-DG-PREST",
+     "Exercice 2027",
+     "Direction générale",
+     "Prestations de service",
+     40000000,
+     0,
+     40000000
+    ],
+    [
+     "2027-ETU-FOUR",
+     "Exercice 2027",
+     "Service des études",
+     "Fournitures de bureau",
+     500000,
+     0,
+     500000
+    ],
+    [
+     "2027-ETU-INFO",
+     "Exercice 2027",
+     "Service des études",
+     "Matériel informatique",
+     20000000,
+     2250000,
+     17750000
+    ],
+    [
+     "2027-LOG-MOB",
+     "Exercice 2027",
+     "Service logistique",
+     "Mobilier de bureau",
+     2000000,
+     340000,
+     1660000
+    ]
+   ],
+   "total": 8,
+   "filters": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values",
+   "q": "papier"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Ramettes de papier",
+     "Fournitures de bureau",
+     229500,
+     "2027-01-20",
+     "Normale",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »",
+    "Recherche : « papier »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values",
+   "filter": "{\"and\":[{\"==\":[{\"var\":\"statut\"},\"BROUILLON\"]},{\">=\":[{\"var\":\"total\"},1500.5]}]}"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Ramettes de papier",
+     "Fournitures de bureau",
+     229500,
+     "2027-01-20",
+     "Normale",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »",
+    "Statut = Brouillon",
+    "Total ≥ 1500,5"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values",
+   "filter": "{\"or\":[{\"in\":[\"a\",{\"var\":\"objet\"}]},{\"!=\":[{\"var\":\"objet\"},null]}]}",
+   "sort": "-objet"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "achats:demande-list",
+   "title": "Mes demandes d'achat",
+   "table": null,
+   "columns": [
+    {
+     "key": "objet",
+     "label": "Objet",
+     "type": "text"
+    },
+    {
+     "key": "categorie",
+     "label": "Catégorie",
+     "type": "text"
+    },
+    {
+     "key": "total",
+     "label": "Total",
+     "type": "amount",
+     "scale": 2,
+     "currency": "XOF"
+    },
+    {
+     "key": "dateBesoin",
+     "label": "Date du besoin",
+     "type": "date"
+    },
+    {
+     "key": "urgence",
+     "label": "Urgence",
+     "type": "text"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Ramettes de papier",
+     "Fournitures de bureau",
+     229500,
+     "2027-01-20",
+     "Normale",
+     "Brouillon"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »",
+    "Objet contient « a » ou Objet non vide"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values",
+   "filter": "{\"==\":[{\"var\":\"inconnu\"},1]}"
+  },
+  "statut": 400,
+  "corps": {
+   "type": "https://fabrique.local/problems/bad-request",
+   "title": "Requête invalide",
+   "status": 400,
+   "code": "bad-request",
+   "detail": "filtre : « inconnu » n'est pas un attribut de « DemandeAchat »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "pdf"
+  },
+  "statut": 400,
+  "corps": {
+   "type": "https://fabrique.local/problems/bad-request",
+   "title": "Requête invalide",
+   "status": 400,
+   "code": "bad-request",
+   "detail": "format admis : xlsx, csv ou values",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/achats/demande-list/export",
+  "requete": {
+   "format": "values",
+   "table": "inconnu"
+  },
+  "statut": 404,
+  "corps": {
+   "type": "https://fabrique.local/problems/not-found",
+   "title": "Introuvable",
+   "status": 404,
+   "code": "not-found",
+   "detail": "aucun tableau « inconnu » à exporter dans l'écran « Mes demandes d'achat »",
+   "errors": []
+  }
+ }
+]

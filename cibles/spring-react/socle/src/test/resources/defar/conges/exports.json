@@ -1,0 +1,1933 @@
+[
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Congé annuel",
+     "2027-03-01",
+     "2027-03-05",
+     null,
+     "Refusée"
+    ],
+    [
+     "Congé annuel",
+     "2027-02-08",
+     "2027-02-12",
+     null,
+     "Validée"
+    ],
+    [
+     "Congé exceptionnel",
+     "2027-01-25",
+     "2027-01-26",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 3,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes du service »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Jours fériés »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Soldes de congé annuel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Absences du mois »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "awa",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Congé annuel",
+     "2027-01-18",
+     "2027-02-05",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-service-list",
+   "title": "Demandes du service",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Moussa Fall",
+     "Service des études",
+     "Congé annuel",
+     "2027-01-18",
+     "2027-02-05",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 1,
+   "filters": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-validation",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Jours fériés »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Soldes de congé annuel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "moussa",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Congé exceptionnel",
+     "2027-01-14",
+     "2027-01-15",
+     null,
+     "Brouillon"
+    ],
+    [
+     "Congé annuel",
+     "2026-12-28",
+     "2027-01-05",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-service-list",
+   "title": "Demandes du service",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Congé exceptionnel",
+     "2027-01-14",
+     "2027-01-15",
+     null,
+     "Brouillon"
+    ],
+    [
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Congé annuel",
+     "2026-12-28",
+     "2027-01-05",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 2,
+   "filters": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-validation",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Jours fériés »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Soldes de congé annuel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "fatou",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Maladie",
+     "2027-01-04",
+     "2027-01-06",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 1,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes du service »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Demandes à valider »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Jours fériés »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Soldes de congé annuel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Absences du mois »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "mariama",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-service-list",
+   "title": "Demandes du service",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-validation",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Jours fériés »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Soldes de congé annuel »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Agents »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "ibrahima",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 403,
+  "corps": {
+   "type": "https://fabrique.local/problems/forbidden",
+   "title": "Action non autorisée",
+   "status": 403,
+   "code": "forbidden",
+   "detail": "vous n'avez pas accès à l'écran « Structures »",
+   "errors": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/demande-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-list",
+   "title": "Mes demandes de congé",
+   "table": null,
+   "columns": [
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Mes demandes »"
+   ]
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/demande-service-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-service-list",
+   "title": "Demandes du service",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "statut",
+     "label": "Statut",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "Awa Diop",
+     "Service des études",
+     "Congé annuel",
+     "2027-03-01",
+     "2027-03-05",
+     null,
+     "Refusée"
+    ],
+    [
+     "Awa Diop",
+     "Service des études",
+     "Congé annuel",
+     "2027-02-08",
+     "2027-02-12",
+     null,
+     "Validée"
+    ],
+    [
+     "Awa Diop",
+     "Service des études",
+     "Congé exceptionnel",
+     "2027-01-25",
+     "2027-01-26",
+     null,
+     "Validée"
+    ],
+    [
+     "Moussa Fall",
+     "Service des études",
+     "Congé annuel",
+     "2027-01-18",
+     "2027-02-05",
+     null,
+     "Validée"
+    ],
+    [
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Congé exceptionnel",
+     "2027-01-14",
+     "2027-01-15",
+     null,
+     "Brouillon"
+    ],
+    [
+     "Mariama Ba",
+     "Service logistique",
+     "Maladie",
+     "2027-01-04",
+     "2027-01-06",
+     null,
+     "Validée"
+    ],
+    [
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Congé annuel",
+     "2026-12-28",
+     "2027-01-05",
+     null,
+     "Validée"
+    ]
+   ],
+   "total": 7,
+   "filters": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/demande-validation/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:demande-validation",
+   "title": "Demandes à valider",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    },
+    {
+     "key": "dateSoumission",
+     "label": "Date de soumission",
+     "type": "date"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Demandes qui attendent ma décision »"
+   ]
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/jour-ferie-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:jour-ferie-list",
+   "title": "Jours fériés",
+   "table": null,
+   "columns": [
+    {
+     "key": "date",
+     "label": "Date",
+     "type": "date"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "2027-01-01",
+     "Jour de l'an"
+    ],
+    [
+     "2027-03-29",
+     "Lundi de Pâques"
+    ],
+    [
+     "2027-04-04",
+     "Fête de l'indépendance"
+    ],
+    [
+     "2027-05-01",
+     "Fête du travail"
+    ],
+    [
+     "2027-05-06",
+     "Ascension"
+    ],
+    [
+     "2027-08-15",
+     "Assomption"
+    ],
+    [
+     "2027-11-01",
+     "Toussaint"
+    ],
+    [
+     "2027-12-25",
+     "Noël"
+    ]
+   ],
+   "total": 8,
+   "filters": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/solde-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:solde-list",
+   "title": "Soldes de congé annuel",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "annee",
+     "label": "Année",
+     "type": "integer"
+    },
+    {
+     "key": "droits",
+     "label": "Droits acquis (jours ouvrés)",
+     "type": "integer"
+    },
+    {
+     "key": "joursPris",
+     "label": "Jours pris",
+     "type": "integer"
+    },
+    {
+     "key": "solde",
+     "label": "Solde restant",
+     "type": "integer"
+    }
+   ],
+   "rows": [
+    [
+     "Awa Diop",
+     2027,
+     24,
+     null,
+     null
+    ],
+    [
+     "Fatou Ndiaye",
+     2027,
+     30,
+     null,
+     null
+    ],
+    [
+     "Ibrahima Sow",
+     2027,
+     30,
+     null,
+     null
+    ],
+    [
+     "Khady Sarr",
+     2027,
+     30,
+     null,
+     null
+    ],
+    [
+     "Mariama Ba",
+     2027,
+     30,
+     null,
+     null
+    ],
+    [
+     "Moussa Fall",
+     2027,
+     30,
+     null,
+     null
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/rh-socle/agent-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:agent-list",
+   "title": "Agents",
+   "table": null,
+   "columns": [
+    {
+     "key": "matricule",
+     "label": "Matricule",
+     "type": "text"
+    },
+    {
+     "key": "nomComplet",
+     "label": "Nom complet",
+     "type": "text"
+    },
+    {
+     "key": "structure.libelle",
+     "label": "Structure",
+     "type": "text"
+    },
+    {
+     "key": "fonction",
+     "label": "Fonction",
+     "type": "text"
+    },
+    {
+     "key": "poste",
+     "label": "Poste",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "A001",
+     "Awa Diop",
+     "Service des études",
+     "Chargée d'études",
+     "Études fonctionnelles"
+    ],
+    [
+     "A003",
+     "Fatou Ndiaye",
+     "Service logistique",
+     "Cheffe de service",
+     "Direction du service logistique"
+    ],
+    [
+     "A004",
+     "Ibrahima Sow",
+     "Direction générale",
+     "Directeur général",
+     "Direction générale"
+    ],
+    [
+     "A010",
+     "Khady Sarr",
+     "Service des ressources humaines",
+     null,
+     null
+    ],
+    [
+     "A005",
+     "Mariama Ba",
+     "Service logistique",
+     "Assistante",
+     "Secrétariat du service logistique"
+    ],
+    [
+     "A002",
+     "Moussa Fall",
+     "Service des études",
+     "Chef de service",
+     "Direction du service des études"
+    ]
+   ],
+   "total": 6,
+   "filters": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/rh-socle/structure-list/export",
+  "requete": {
+   "format": "values"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "rh-socle:structure-list",
+   "title": "Structures",
+   "table": null,
+   "columns": [
+    {
+     "key": "code",
+     "label": "Code",
+     "type": "text"
+    },
+    {
+     "key": "libelle",
+     "label": "Libellé",
+     "type": "text"
+    },
+    {
+     "key": "niveau",
+     "label": "Niveau",
+     "type": "text"
+    },
+    {
+     "key": "parent",
+     "label": "Parent",
+     "type": "text"
+    },
+    {
+     "key": "responsable",
+     "label": "Responsable",
+     "type": "text"
+    }
+   ],
+   "rows": [
+    [
+     "DG",
+     "Direction générale",
+     null,
+     null,
+     "Ibrahima Sow"
+    ],
+    [
+     "ETU",
+     "Service des études",
+     null,
+     "Direction générale",
+     "Moussa Fall"
+    ],
+    [
+     "LOG",
+     "Service logistique",
+     null,
+     "Direction générale",
+     "Fatou Ndiaye"
+    ],
+    [
+     "RH",
+     "Service des ressources humaines",
+     null,
+     "Direction générale",
+     "Khady Sarr"
+    ]
+   ],
+   "total": 4,
+   "filters": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values",
+   "table": "absences-par-service"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": "absences-par-service",
+   "columns": [
+    {
+     "key": "agent.structure",
+     "label": "Service",
+     "type": "text",
+     "kind": "group"
+    },
+    {
+     "key": "count",
+     "label": "Demandes",
+     "type": "integer"
+    },
+    {
+     "key": "countDistinct:agent",
+     "label": "Agents absents",
+     "type": "integer"
+    },
+    {
+     "key": "sum:joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values",
+   "table": "absences-par-service",
+   "q": "x"
+  },
+  "statut": 400,
+  "corps": {
+   "type": "https://fabrique.local/problems/bad-request",
+   "title": "Requête invalide",
+   "status": 400,
+   "code": "bad-request",
+   "detail": "q : une synthèse n'a pas de recherche",
+   "errors": []
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values",
+   "table": "absences-par-service",
+   "sort": "-count"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": "absences-par-service",
+   "columns": [
+    {
+     "key": "agent.structure",
+     "label": "Service",
+     "type": "text",
+     "kind": "group"
+    },
+    {
+     "key": "count",
+     "label": "Demandes",
+     "type": "integer"
+    },
+    {
+     "key": "countDistinct:agent",
+     "label": "Agents absents",
+     "type": "integer"
+    },
+    {
+     "key": "sum:joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »"
+   ]
+  }
+ },
+ {
+  "persona": "khady",
+  "chemin": "/api/screens/conges/tableau-absences/export",
+  "requete": {
+   "format": "values",
+   "filter": "{\"and\":[{\">=\":[{\"var\":\"dateDebut\"},\"2027-01-01\"]},{\"in\":[{\"var\":\"statut\"},[\"APPROUVEE\",\"REFUSEE\"]]},{\"==\":[{\"var\":\"agent\"},\"inconnu\"]}]}"
+  },
+  "statut": 200,
+  "corps": {
+   "format": "defar-tableau/1",
+   "screen": "conges:tableau-absences",
+   "title": "Absences du mois",
+   "table": null,
+   "columns": [
+    {
+     "key": "agent.structure.libelle",
+     "label": "Agent – Structure",
+     "type": "text"
+    },
+    {
+     "key": "agent.nomComplet",
+     "label": "Agent",
+     "type": "text"
+    },
+    {
+     "key": "type",
+     "label": "Type de congé",
+     "type": "text"
+    },
+    {
+     "key": "dateDebut",
+     "label": "Date de début",
+     "type": "date"
+    },
+    {
+     "key": "dateFin",
+     "label": "Date de fin",
+     "type": "date"
+    },
+    {
+     "key": "joursOuvres",
+     "label": "Jours ouvrés",
+     "type": "integer"
+    }
+   ],
+   "rows": [],
+   "total": 0,
+   "filters": [
+    "Filtre de l'écran : « Absences du mois en cours »",
+    "Date de début ≥ 01/01/2027",
+    "Statut parmi APPROUVEE, Refusée",
+    "Agent = un enregistrement que vous ne voyez pas"
+   ]
+  }
+ }
+]

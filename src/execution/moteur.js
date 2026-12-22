@@ -1496,7 +1496,8 @@ export class Moteur {
     if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
     let { sort = [], rule = null } = params;
     // Règle d'un filtre du client (décision 9b) : refusée si son expression traverse une relation vers une entité cloisonnée.
-    if (rule && this.avecCloisonnement) this.controlerRegleCloisonnee(rule, ref);
+    // Celle d'un export vient de l'écran.
+    if (rule && !params.complet && this.avecCloisonnement) this.controlerRegleCloisonnee(rule, ref);
     let recherche = params.recherche ?? null;
     if (params.screen) {
       const tableau = this.tableauDe(session, params.screen, ref);
