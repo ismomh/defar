@@ -50,7 +50,7 @@ export const FAMILLES = {
   anonyme: 'Accès sans connexion', droits: 'Droits', cloisonnement: 'Cloisonnement des données', portee: 'Portée des rôles', transitions: 'Transitions',
   exclusions: 'Personnes écartées des approbateurs', historique: 'Historique des actes', documents: 'Documents', numerotation: 'Références séquentielles', reprise: 'Reprises de données',
   validation: 'Règles de validation', agregats: 'Totaux affichés', calendriers: 'Calendriers', assistants: 'Création guidée', minuteurs: 'Traitements planifiés', appels: 'Services extérieurs',
-  'parametres-applicatifs': 'Paramètres', reference: 'Comparaison avec l\'aperçu', exports: 'Exports de listes',
+  'parametres-applicatifs': 'Paramètres', reference: 'Comparaison avec l\'aperçu', exports: 'Exports de listes', courriels: 'Courriels',
 };
 
 /** Limites générales d'un bon, redites simplement ; les autres gardent leur texte. */
@@ -59,6 +59,7 @@ const LIMITES = [
   [/^Sécurité de l'infrastructure/, 'La sécurité du serveur et le réglage réel de la connexion.'],
   [/^Rendu des écrans dans le navigateur/, 'L\'affichage des écrans dans le navigateur, vérifié une fois pour toutes les applications.'],
   [/^Envoi réel des notifications/, 'L\'envoi réel des courriels.'],
+  [/^Remise des courriels/, 'L\'arrivée des courriels dans la boîte de chacun, qui dépend de la messagerie de l\'organisation.'],
   [/^Migration des données d'une version antérieure/, 'Le passage des données d\'une version à la suivante.'],
   [/^Mise à jour : le volume et la qualité/, 'Le volume et la qualité des données réelles, lors de la mise à jour.'],
   [/^Contraintes que ni un scénario/, 'Les formats de texte et les bornes de dates qu\'aucun scénario ne joue.'],

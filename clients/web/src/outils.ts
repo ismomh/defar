@@ -26,6 +26,7 @@ export const cles = {
   taches: (cle: string, page: number) => [cle, 'donnees', 'taches', page] as const,
   nombreDeTaches: (cle: string) => [cle, 'donnees', 'taches', 'nombre'] as const,
   notifications: (cle: string, page: number, nonLues: boolean) => [cle, 'donnees', 'notifications', page, nonLues] as const,
+  notification: (cle: string, id: string) => [cle, 'donnees', 'notifications', 'une', id] as const,
   nombreDeNotifications: (cle: string) => [cle, 'donnees', 'notifications', 'nombre'] as const,
   parametres: (cle: string) => [cle, 'donnees', 'parametres'] as const,
   historique: (cle: string, entite: string, id: string, page: number) => [cle, 'donnees', 'historique', entite, id, page] as const,

@@ -109,6 +109,6 @@ class DemarrageEssaiTest {
         jdbc.execute("ALTER TABLE ailleurs RENAME TO reservations_salle");
         new DemarrageEssai(magasin, moteur, "flyway_schema_history", "2027-01-05T09:00:00Z").afterSingletonsInstantiated();
         assertEquals(1, donneesDeProduction(), "rien n'est effacé");
-        assertEquals("2027-01-05T09:00:00.000Z", moteur.instant());
+        assertEquals("2027-01-05T09:00:00Z", moteur.instant());
     }
 }

@@ -11,8 +11,11 @@ import java.util.Map;
 
 import jakarta.servlet.MultipartConfigElement;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -36,6 +39,7 @@ import defar.socle.api.ControleurApi;
 import defar.socle.api.InterfaceWeb;
 import defar.socle.api.Routeur;
 import defar.socle.api.SuiviDesRequetes;
+import defar.socle.courriels.ReglagesCourriel;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.ReglagesFichiers;
@@ -61,6 +65,7 @@ import defar.socle.processus.EtatsDeplacesAuDemarrage;
 import defar.socle.processus.ConfigurationDesServices;
 import defar.socle.processus.Expediteur;
 import defar.socle.processus.InstallationDesMinuteurs;
+import defar.socle.processus.ExpediteurDeCourriels;
 import defar.socle.processus.MoteurDeProcessus;
 import defar.socle.processus.Repetition;
 import defar.socle.processus.ReprisePeriodique;
@@ -198,6 +203,42 @@ public class SocleMoteurAutoConfiguration {
     @Profile(EN_SERVICE)
     Expediteur expediteur(Moteur moteur, Environment environnement, ConfigurationDesServices.Verifiee verifiee) {
         return new Expediteur(moteur, environnement::getProperty, environnement.getProperty("defar.appels.paralleles", Integer.class, 4));
+    }
+
+    /** À l'essai, aucun serveur de courriel ne doit être configuré : aucun message ne peut sortir. */
+    @Bean
+    @Profile(PROFIL_ESSAI)
+    InitializingBean aucunCourrielALEssai(Environment environnement) {
+        return () -> ReglagesCourriel.refuserALEssai(environnement::getProperty);
+    }
+
+    /**
+     * Hors essai : expéditeur des courriels ({@code DEFAR_COURRIEL_…}, docs/cibles/spring-react.md, « Courriels ») ; sans
+     * serveur configuré, il n'envoie rien et n'écrit rien dans la file. Absent d'une répétition : la file de la base copiée
+     * porte des courriels destinés à de vraies personnes.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile(EN_SERVICE)
+    ExpediteurDeCourriels expediteurDeCourriels(Moteur moteur, Environment environnement) {
+        String adressePublique = environnement.getProperty("defar.web.adresse-publique", environnement.getProperty("DEFAR_ADRESSE_PUBLIQUE"));
+        return new ExpediteurDeCourriels(moteur, ReglagesCourriel.lire(environnement::getProperty, adressePublique));
+    }
+
+    /** Suivi des courriels sur le port de gestion : nombre par état et âge du plus ancien en attente. */
+    @Bean
+    @Profile(EN_SERVICE)
+    MeterBinder mesuresDesCourriels(ExpediteurDeCourriels expediteur) {
+        return registre -> {
+            if (!expediteur.active()) {
+                return;
+            }
+            for (String etat : List.of("a_envoyer", "en_cours", "a_reprendre", "envoye", "echec", "expire", "inutile", "sans-adresse")) {
+                Gauge.builder("defar.courriels", expediteur, e -> e.nombre(etat)).tag("etat", etat).description("Courriels par état, sur 30 jours").register(registre);
+            }
+            Gauge.builder("defar.courriels.attente", expediteur, ExpediteurDeCourriels::ageDuPlusAncien).baseUnit("seconds")
+                    .description("Âge du plus ancien courriel qui n'est pas parti").register(registre);
+        };
     }
 
     /**

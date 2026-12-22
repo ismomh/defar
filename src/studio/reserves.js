@@ -171,6 +171,18 @@ const FORMES = [
   [/^Cible « reference »/, () => ({
     groupe: 'production', titre: 'Aucune application de production n\'a été fabriquée', explication: 'Ce bon vaut pour le modèle et son aperçu. Pour mettre en service, il faut fabriquer pour la cible de production.', consequence: 'Le responsable applicatif ne peut pas signer ce bon.',
   })],
+  [/^Courriels : le manifeste ne dit pas où lire l'adresse/, () => ({
+    groupe: 'production', titre: 'Aucun courriel ne partira', explication: 'L\'application ne sait pas où lire l\'adresse des personnes. Les avis restent dans l\'application.', consequence: 'À renseigner si les personnes doivent être prévenues par courriel.',
+  })],
+  [/^Courriels : l'adresse « (.+?) » \(\S+\) est facultative/, (m) => ({
+    groupe: 'production', titre: 'Une personne sans adresse ne reçoit pas de courriel', explication: `Le champ « ${m[1]} » peut rester vide. La personne n'est alors prévenue que dans l'application.`,
+  })],
+  [/^Courriels : message\(s\) dont aucun scénario ne constate l'envoi \(emailed\) : ([\s\S]*?)\.$/, (m) => ({
+    groupe: 'scenarios', titre: 'Aucun scénario ne vérifie l\'envoi de certains courriels', explication: `Messages concernés : ${point(m[1])}`,
+  })],
+  [/^Courriels : (\d+) constat/, (m) => ({
+    groupe: 'production', titre: 'L\'envoi des courriels n\'est pas vérifié sur l\'application', explication: `La cible n'envoie pas de courriel. ${m[1] === '1' ? 'Une vérification n\'a été faite' : `${m[1]} vérifications n'ont été faites`} que sur l'aperçu.`,
+  })],
   [/^Exigence (\S+) en échec : .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'echec', titre: `${m[1]} : ${m[2]}`, explication: 'Au moins un scénario qui la vérifie échoue.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],
   [/^Exigence (\S+) non couverte : .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'exigences', titre: `${m[1]} : ${m[2]}`, explication: 'Aucun scénario réussi ne la vérifie.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],
   [/^Hypothèse (\S+) rejetée par l'analyste mais encore mise en œuvre .*? — « ([\s\S]*) »$/, (m) => ({ groupe: 'hypotheses', titre: `${m[1]} : ${m[2]}`, explication: 'Vous l\'avez rejetée, mais le modèle l\'applique encore.', liens: [['Ouvrir dans Besoin', '#/besoin']] })],

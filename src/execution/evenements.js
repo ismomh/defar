@@ -1,6 +1,7 @@
 // Événements, abonnements et notifications du moteur de référence (docs/execution.md).
 // Un événement est d'abord consigné (table _events), dans la transaction de l'action qui l'émet ; il
 // est livré aux abonnés une fois l'action enregistrée, chaque réaction dans sa propre transaction.
+import { ADRESSE_A_L_ESSAI, CANAL_COURRIEL, adresseValable, composerCourriel } from '../courriels.js';
 import { estVrai } from '../evaluation.js';
 import { lireDate, lireInstant } from '../operateurs.js';
 import { ENTITE, estObjet, auChemin } from './commun.js';
@@ -306,8 +307,36 @@ export function notificationsDe(moteur, session, { unread = false } = {}) {
     .map(({ _seq, to, ...n }) => n);
 }
 
-export function marquerLue(moteur, session, id) {
+/** Notification d'un utilisateur, quel que soit son canal ; celle d'autrui n'existe pas pour lui (404). */
+function notificationDe(moteur, session, id) {
   const n = moteur.magasin.lire('_notifications', id);
   if (!n || n.to !== session.login) throw new Probleme(404, 'not-found', 'notification inconnue');
+  return n;
+}
+
+/** Une notification, telle que la liste la sert ; aussi celle du seul canal email, dont le courriel porte le lien. */
+export function lireNotification(moteur, session, id) {
+  const { _seq, to, ...n } = notificationDe(moteur, session, id);
+  return n;
+}
+
+export function marquerLue(moteur, session, id) {
+  const n = notificationDe(moteur, session, id);
   if (!n.read) moteur.magasin.remplacer('_notifications', { ...n, read: true });
+}
+
+/**
+ * Journal d'essai des courriels, dans l'ordre des notifications qui portent le canal email : le message exact, sans
+ * aucun envoi (docs/conception-courriels.md, C9). L'adresse vient de la fiche de la personne (auth.user.email), lue
+ * au moment de composer ; sans adresse valable, status vaut « no-address » et rien n'est composé.
+ */
+export function courriels(moteur) {
+  const { app } = moteur.modele;
+  const attribut = app.auth?.user?.email;
+  return moteur.magasin.tous('_notifications').filter((n) => n.channels.includes(CANAL_COURRIEL)).sort((a, b) => a._seq - b._seq).map((n) => {
+    const adresse = attribut ? moteur.enregistrementUtilisateur(n.to)?.[attribut] : null;
+    const entete = { notification: n.id, to: n.to, template: n.template, at: n.at };
+    if (!adresseValable(adresse)) return { ...entete, status: 'no-address', address: null, subject: null, text: null };
+    return { ...entete, status: 'composed', address: adresse, ...composerCourriel({ app, adressePublique: ADRESSE_A_L_ESSAI, notification: n }) };
+  });
 }

@@ -290,6 +290,40 @@
         }
       }
     },
+    "/api/notifications/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "notification",
+        "summary": "Une notification de l'utilisateur",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Une notification de l'utilisateur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
     "/api/notifications/{id}/read": {
       "parameters": [
         {

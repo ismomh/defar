@@ -84,6 +84,7 @@ export function resoudreProjet(projet) {
         user: app.auth?.user ?? null,
         rolesClaim: app.auth?.rolesClaim,
       }),
+      email: app.email,
     }),
     modules: {},
     roles: {},
@@ -716,7 +717,9 @@ export function resoudreEtape(M, e, { qualifierRegle, citerFichierDImport }) {
     for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);
     if (x.emitted) x.emitted = x.emitted.map(q);
     if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
-    if (x.notified) x.notified = x.notified.map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
+    for (const cle of ['notified', 'emailed']) {
+      if (x[cle]) x[cle] = x[cle].map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
+    }
     etape.expect = x;
   }
   return etape;

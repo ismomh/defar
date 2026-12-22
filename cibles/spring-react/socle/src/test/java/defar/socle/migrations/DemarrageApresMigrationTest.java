@@ -522,6 +522,8 @@ class DemarrageApresMigrationTest {
         try (ConfigurableApplicationContext application = demarrer(v2, Map.of("spring.profiles.active", "repetition", "defar.repetition.feuille", "file:" + feuille))) {
             assertEquals(0, application.getBeanNamesForType(defar.socle.processus.ReprisePeriodique.class).length, "aucune échéance traitée");
             assertEquals(0, application.getBeanNamesForType(defar.socle.processus.Expediteur.class).length, "aucun envoi");
+            assertEquals(0, application.getBeanNamesForType(defar.socle.processus.ExpediteurDeCourriels.class).length,
+                    "aucun courriel : la file de la base copiée s'adresse à de vraies personnes");
         } finally {
             System.setOut(console);
         }

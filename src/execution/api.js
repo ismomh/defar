@@ -130,10 +130,8 @@ export function creerApi(moteur) {
     if (!moteur.modeEssai) introuvable("le mode essai n'est pas actif");
     return fn(contexte);
   };
-  const depuis = (table, requete, forme) => {
-    const tous = moteur.magasin.tous(table);
-    return ok({ items: tous.slice(Number(requete.depuis) || 0).map(forme), total: tous.length });
-  };
+  const suite = (tous, requete, forme = (x) => x) => ok({ items: tous.slice(Number(requete.depuis) || 0).map(forme), total: tous.length });
+  const depuis = (table, requete, forme) => suite(moteur.magasin.tous(table), requete, forme);
 
   /** Routes : [méthode, motif, traitement, { anonyme }]. Les segments littéraux passent avant les paramètres. */
   const routes = [
@@ -207,6 +205,7 @@ export function creerApi(moteur) {
 
     ['GET', 'notifications', ({ session, requete }) => ok(paginer(faits.notificationsDe(moteur, session, { unread: requete.unread === 'true' }), requete))],
     ['GET', 'notifications/count', ({ session }) => ok({ count: faits.notificationsDe(moteur, session, { unread: true }).length })],
+    ['GET', 'notifications/:id', ({ p, session }) => ok(faits.lireNotification(moteur, session, p.id))],
     ['POST', 'notifications/:id/read', ({ p, session }) => { faits.marquerLue(moteur, session, p.id); return ok(null, 204); }],
 
     ['POST', 'files', ({ session, corps }) => ok(moteur.deposerFichier(session, objet(corps)), 201)],
@@ -311,6 +310,7 @@ export function creerApi(moteur) {
     }), { anonyme: true }],
     ['GET', 'essai/evenements', essai(({ requete }) => depuis('_events', requete, ({ id, event, version, entity, record, payload, at }) => ({ id, event, version, entity, record, payload, at }))), { anonyme: true }],
     ['GET', 'essai/notifications', essai(({ requete }) => depuis('_notifications', requete, ({ _seq, read, ...n }) => n)), { anonyme: true }],
+    ['GET', 'essai/courriels', essai(({ requete }) => suite(faits.courriels(moteur), requete)), { anonyme: true }],
     ['GET', 'essai/echecs', essai(({ requete }) => depuis('_failures', requete, ({ _seq, ...f }) => f)), { anonyme: true }],
     ['GET', 'essai/appels', essai(({ requete }) => depuis('_attempts', requete, ({ _seq, ...t }) => t)), { anonyme: true }],
     ['GET', 'essai/minuteurs', essai(() => ok({ items: etatDesMinuteurs(moteur) })), { anonyme: true }],

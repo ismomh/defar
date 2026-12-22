@@ -67,7 +67,7 @@ export async function jouerMiseAJour({ cible, dossierProjet, catalogue, sortie, 
     try {
       application = await applications.avant();
       const bilan = await jouerScenarios({
-        modele: depart.modele, essai: depart.essai, transport: transport(application.url), scenarios: [scenario], historique: cible.historique === true, ressources,
+        modele: depart.modele, essai: depart.essai, transport: transport(application.url), scenarios: [scenario], historique: cible.historique === true, courriels: cible.courriels === true, ressources,
         mettreAJour: async (instant) => {
           await application.arreter();
           application = null;

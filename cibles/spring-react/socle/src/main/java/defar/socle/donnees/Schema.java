@@ -119,12 +119,14 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * d'un circuit (GIN sur {@code etapes}), notifications d'une personne dans leur ordre, et non lues.</li>
      * <li>11 : version servie (22 décembre 2026, docs/conception-mise-a-jour.md, M1) : plus {@code defar_version}, une ligne
      * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
-     * <li>12 : circuits gardés (22 décembre 2026, docs/conception-mise-a-jour.md, M7) : colonne {@code definition} de
+     * <li>12 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
+     * ligne par notification à envoyer, sans texte ni adresse.</li>
+     * <li>13 : circuits gardés (22 décembre 2026, docs/conception-mise-a-jour.md, M7) : colonne {@code definition} de
      * {@code defar_approbation}, la version dont le circuit suit encore la définition ({@code formerCircuits} du modèle),
      * vide pour un circuit de la version servie.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 12;
+    public static final int VERSION_SYSTEME = 13;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -288,7 +290,7 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 // approbateurs comme l'auteur de la demande (docs/conception-reprise.md, décision 6).
                 approbations.add(facultatif("auteur_declare", "text"));
             }
-            if (version >= 12) {
+            if (version >= 13) {
                 approbations.add(facultatif("definition", "text"));
             }
             List<Index> indexDesApprobations = new java.util.ArrayList<>(List.of(
@@ -410,6 +412,16 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 ajouter(new Table(Nommage.TABLE_COMPTEURS, List.of(
                         requis("attribut", "text"), requis("periode", "text"), requis("valeur", "bigint")),
                         List.of("attribut", "periode"), List.of(), List.of()));
+            }
+            if (version >= 12) {
+                // File des courriels : écrite avec la notification ; ni le texte ni l'adresse n'y sont recopiés.
+                ajouter(new Table(Nommage.TABLE_COURRIELS, List.of(id, rang,
+                        requis("notification", "uuid"), requis("etat", "text"), requis("tentative", "integer"), requis("prochaine", "timestamptz"),
+                        facultatif("bail", "timestamptz"), facultatif("derniere_erreur", "text"), requis("cree_le", "timestamptz"),
+                        facultatif("termine_le", "timestamptz")),
+                        List.of(Nommage.ID),
+                        List.of(new Index("ix_" + Nommage.TABLE_COURRIELS + "_en_attente", "prochaine", false, Nommage.citer("termine_le") + " IS NULL")),
+                        List.of()));
             }
             if (version >= 9) {
                 // Reprise de données (docs/execution.md, « Reprise de données ») : le lot et son compte rendu, écrits dans la
