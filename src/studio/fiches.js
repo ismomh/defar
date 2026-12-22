@@ -19,16 +19,17 @@ import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
 import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
+import { ficheDuScenario } from './fiche-scenario.js';
 import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
 import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'application', 'jeuEssai', 'donnees'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication', 'application', 'jeuEssai']);
-const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme']);
+const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario']);
 
 /** Élément désigné par la requête (sorte, module, nom, fonctionnalite, cycle), contrôlé. */
 export function elementDemande(q) {
@@ -465,6 +466,11 @@ function calculerFiche(espace, element, { index, modele = null }) {
       // de ses surfaces ; les fichiers d'essai et le compte rendu sont servis à part (GET /api/reprises/essai).
       const label = typeof contenu.label === 'string' ? contenu.label : nom;
       return { ...entete(label), ...ficheDeLaReprise(espace, module, nom, contenu), utilisePar: utilisePar() };
+    }
+    case 'scenario': {
+      // Fiche d'un scénario (docs/conception-ecrans-scenarios.md, section 6) : lu en phrases ; l'état de son dernier
+      // passage est servi à part (GET /api/scenarios/passage), pour la seule page du studio.
+      return { ...entete(contenu.label ?? nom, { fonctionnaliteLabel: L.fonctionnalite(module, fonctionnalite) }), ...ficheDuScenario(espace, module, contenu) };
     }
     case 'enumeration': {
       const longue = contenu && typeof contenu === 'object' && !Array.isArray(contenu);

@@ -80,6 +80,7 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
     case 'document': return lire(`modules/${module}/documents.json`)?.documents?.[nom];
     // Reprise de données (docs/conception-reprise.md, étape 5) : sa déclaration dans imports.json.
     case 'reprise': return lire(`modules/${module}/imports.json`)?.imports?.[nom];
+    case 'scenario': return lire(`${fct(fonctionnalite)}/scenarios.json`)?.scenarios?.find((s) => s?.id === nom);
     // Le besoin (page Besoin, saisies des exigences et des hypothèses, conception-edition-directe.md, section 15).
     case 'besoin': return lire('requirements.json');
     case 'application': return lire('app.json');

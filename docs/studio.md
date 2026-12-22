@@ -648,6 +648,18 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Limites** : renommer un écran et la mise en page au pixel restent hors du studio.
 - **Tests** : `tests/gabarits-ecran.test.js`, `tests/plan-ecran.test.js` (tous les déplacements proposés sur les écrans des projets d'exemple), `tests/studio-creation-ecran.test.js` et `tests/studio-plan-ecran.test.js` (souris, clavier, éditeur de wf), ces deux derniers joués par le job « Studio dans un navigateur ».
 
+### Scénarios : lire et jouer (DA-28, seconde livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étapes 5 à 7).
+
+- **Vue « Scénarios »** du groupe « Modèle » (`#/modele/scenarios`, `client/vue-scenarios.js`) : les scénarios par module et fonctionnalité, avec l'état de leur dernier passage ; à droite, le bilan (verts, rouges, à jouer de nouveau, non joués), « Tout jouer », et les fonctionnalités sans scénario. Un scénario a son adresse, `#/modele/scenarios/<module>/<fonctionnalité>/<scénario>`, et sort dans la recherche. La page Besoin perd son onglet « Scénarios » : elle garde la traçabilité, les verdicts et les liens.
+- **Fiche** (`src/studio/fiche-scenario.js`) : les exigences et hypothèses qu'il vérifie, ce qu'il couvre, sa situation de départ et ses étapes, toutes en phrases (`src/studio/phrases-scenario.js`) avec les libellés du modèle. « Son nom ici » est le nom sous lequel les étapes suivantes reprennent l'enregistrement.
+- **Jouer** : devant chaque attente, « vérifié », « attendu » avec ce qui a été **obtenu**, ou « non joué ». Une étape rouge dit le refus de l'application et mène à la transition ou à l'objet concerné. Au-delà de huit étapes, les vérifications se replient, sauf celles d'une étape rouge ; « Tout déplier » les ouvre.
+- **Ce qui n'est pas un résultat** : une modification du scénario ou du modèle depuis le passage affiche « À jouer de nouveau », avec l'ancien résultat et la cause, sans rien montrer comme vérifié. Un passage arrêté par une panne le dit et garde le résultat d'avant. Un modèle qui a des erreurs ne se joue pas. Les passages vivent en mémoire du studio (`src/studio/passages.js`) : ils ne remplacent pas le bon de livraison.
+- **Tenu à l'écart** : l'analyste le voit et le joue ; pour l'assistant, `element_lire` répond comme pour un nom qui n'existe pas.
+- **Routes** : `GET /api/scenarios` (liste et états), `GET /api/scenarios/passage?module&fonctionnalite&nom` (dernier passage, étape par étape). L'index du modèle n'en porte que le nombre.
+- **Tests** : `tests/phrases-scenario.test.js` (tous les scénarios des projets d'exemple), `tests/studio-scenarios.test.js` (job « Studio dans un navigateur »).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

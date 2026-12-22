@@ -162,6 +162,11 @@ export function libelleElement(espace, element) {
     case 'transition': return (lire(`modules/${module}/features/${element.fonctionnalite}/${element.cycle}.json`)?.transitions ?? []).find((t) => t?.id === nom)?.label ?? nom;
     case 'ecran': { const d = lire(`modules/${module}/features/${element.fonctionnalite}/screens/${nom}.json`); return typeof d?.title === 'string' ? d.title : nom; }
     case 'regle': return L.regle(module, nom);
+    // Ce libellé nomme le brouillon, que l'assistant lit : jamais le titre d'un scénario tenu à l'écart.
+    case 'scenario': {
+      const s = lire(`modules/${module}/features/${element.fonctionnalite}/scenarios.json`)?.scenarios?.find((x) => x?.id === nom);
+      return s && !s.holdout && typeof s.label === 'string' ? s.label : `Scénarios de ${L.fonctionnalite(module, element.fonctionnalite)}`;
+    }
     case 'besoin': return 'Besoin';
     case 'application': return 'Application';
     case 'jeuEssai': return 'Jeu d\'essai';

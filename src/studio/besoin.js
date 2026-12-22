@@ -91,7 +91,7 @@ export function etatDuBesoin(espace, jeu = null) {
   const doc = espace.fichiers.get('requirements.json');
   const connus = scenariosDeLEspace(espace);
   const resultat = (id) => (jeu?.resultats.has(id) ? jeu.resultats.get(id) : null);
-  const decrire = ({ id, ok }) => ({ id, label: connus.get(id)?.label ?? id, holdout: connus.get(id)?.holdout ?? false, existe: connus.has(id), ok });
+  const decrire = ({ id, ok }) => ({ id, label: connus.get(id)?.label ?? id, fonctionnalite: connus.get(id)?.fonctionnalite ?? null, holdout: connus.get(id)?.holdout ?? false, existe: connus.has(id), ok });
   const scenarios = (refs) => (refs ?? []).map((id) => decrire({ id, ok: resultat(id)?.ok ?? null }));
   const exigences = (doc?.requirements ?? []).map((e) => {
     // Même calcul que le bon de livraison (src/tracabilite.js) ; « non jouée » tant que rien n'a été joué

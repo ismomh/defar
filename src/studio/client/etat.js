@@ -39,6 +39,10 @@ export const etat = {
   brouillon: null, // GET /api/brouillon
   relecture: null, // relecture du brouillon entier (GET /api/brouillon/relecture), vue « Relecture du brouillon »
   sujetRevue: null, // ce que relisent la revue et ses vues : l'identifiant de la proposition, ou « brouillon »
+  scenarios: null, // GET /api/scenarios : liste et état du dernier passage de chacun, vue « Scénarios »
+  passage: null, // dernier passage du scénario ouvert (GET /api/scenarios/passage)
+  jeuEnCours: null, // scénario en train d'être joué (« module:id »), ou « * » pour tous
+  passageArrete: null, // scénario dont le dernier passage s'est arrêté sur une panne : { id, message }
   besoin: null, // GET /api/besoin
   vues: null, // vues métier de la proposition affichée (lignes retenues)
   vuesCle: null,
@@ -78,7 +82,7 @@ export const etat = {
  * modèle s'en sert ; « application » (modules, capacités, menu, connexion) et « essai » (personas et données d'essai)
  * portent sur tout le projet ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
-export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai'];
+export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
 const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
 
 /**

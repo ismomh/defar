@@ -56,6 +56,7 @@ export const MODULES_CLIENT = [
   'vue-regles',
   'vue-relecture',
   'vue-revue',
+  'vue-scenarios',
   'vue-saisie',
   'vue-structures',
   'vues-metier',

@@ -51,6 +51,7 @@ describe('menu latéral (wf-sidebar)', () => {
       '[monitor]Écrans@#/modele/ecrans{0}',
       '[shield]Droits@#/modele/droits{0}',
       '[settings]Paramètres@#/modele/parametres{0}',
+      '[check]Scénarios@#/modele/scenarios{0}',
       '[users]Jeu d\'essai@#/modele/essai',
       '# Travail',
       '[message]Assistant@#/assistant{en cours}',
@@ -67,12 +68,12 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
     assert.equal(vide[2], '[list-check]Besoin@#/besoin');
     assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[13], '[message]Assistant@#/assistant');
-    assert.equal(vide[14], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[15], '[git-branch]Brouillon@#/brouillon');
+    assert.equal(vide[14], '[message]Assistant@#/assistant');
+    assert.equal(vide[15], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[16], '[git-branch]Brouillon@#/brouillon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
     assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[15], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[16], '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
   test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {

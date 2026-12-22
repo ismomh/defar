@@ -1,4 +1,4 @@
-== accueil eb389e264046b784 (292 éléments)
+== accueil 9889ee4c4cff8c67 (297 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -76,6 +76,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -291,7 +296,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin e5f38b594b0833e7 (373 éléments)
+== besoin f817e274f7c15867 (136 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -372,6 +377,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -420,252 +430,10 @@ body [class="studio-app"]
         svg [aria-hidden="true" class="wf-ico"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
-      section [aria-labelledby="studio-scenarios" class="studio-section"]
-       h2 « Scénarios · 23 »
-       wf-table
-        div [class="wf-table"]
-         div [class="wf-table-scroll"]
-          table
-           thead
-            tr
-             th « Scénario »
-             th « Fonctionnalité »
-             th « Résultat »
-             th « Action »
-           tbody
-            tr
-             td « Le gestionnaire administre les salles et leurs types ; les agents les consultent »
-              span [class="studio-petit"] « reservations:administration-des-salles »
-             td « gerer-salles »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:administration-des-salles"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « La liste des salles se cherche et se trie comme à l'écran »
-              span [class="studio-petit"] « reservations:recherche-et-tri-des-salles »
-             td « gerer-salles »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:recherche-et-tri-des-salles"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Au-delà de 20 participants, les gestionnaires sont prévenus pour préparer la salle »
-              span [class="studio-petit"] « reservations:salle-a-preparer »
-             td « gerer-salles »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:salle-a-preparer"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le gestionnaire consulte les agents sans voir leur adresse ; un simple agent n'y a pas accès »
-              span [class="studio-petit"] « reservations:annuaire-en-lecture »
-             td « gerer-salles »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:annuaire-en-lecture"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une réservation soumise est validée par le chef de service, puis par le gestionnaire des salles »
-              span [class="studio-petit"] « reservations:reservation-nominale »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:reservation-nominale"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une réservation qui dépasse la capacité de la salle ne peut pas être soumise »
-              span [class="studio-petit"] « reservations:capacite-depassee »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:capacite-depassee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les contrôles de saisie d'une réservation »
-              span [class="studio-petit"] « reservations:saisie-controlee »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:saisie-controlee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une salle ne se réserve pas deux fois sur des créneaux qui se chevauchent »
-              span [class="studio-petit"] « reservations:double-reservation-refusee »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:double-reservation-refusee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Deux créneaux qui se suivent, ou dont l'un contient l'autre »
-              span [class="studio-petit"] « reservations:creneaux-qui-se-suivent · tenu à l'écart »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:creneaux-qui-se-suivent"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une réservation rejetée ou annulée libère son créneau, et une réservation ne se gêne pas elle-même »
-              span [class="studio-petit"] « reservations:reservations-closes-ne-bloquent-pas · tenu à l'écart »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:reservations-closes-ne-bloquent-pas"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Un agent ne voit que ses réservations ; le gestionnaire et le directeur les voient toutes »
-              span [class="studio-petit"] « reservations:chacun-ses-reservations »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:chacun-ses-reservations"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Seul un brouillon se modifie ou se supprime ; le statut et le demandeur ne se saisissent pas »
-              span [class="studio-petit"] « reservations:brouillon-seul-modifiable »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:brouillon-seul-modifiable"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le demandeur ou le gestionnaire annule une réservation soumise ou validée »
-              span [class="studio-petit"] « reservations:annulation »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:annulation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Quand un agent quitte l'organisation, ses réservations à venir sont annulées et ses brouillons supprimés »
-              span [class="studio-petit"] « reservations:agent-parti »
-             td « reserver-salle »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:agent-parti"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Au-delà de 50 participants, le directeur approuve après le gestionnaire »
-              span [class="studio-petit"] « reservations:grande-reunion »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:grande-reunion"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'historique d'une réservation garde chaque acte : accord en deux étapes, étape du directeur passée »
-              span [class="studio-petit"] « reservations:historique-d-une-validation »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:historique-d-une-validation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le directeur n'a pas de chef et ne valide pas sa propre demande : ces étapes sont passées »
-              span [class="studio-petit"] « reservations:demande-du-directeur »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:demande-du-directeur"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'approbateur refuse en donnant un motif ; le demandeur est prévenu »
-              span [class="studio-petit"] « reservations:refus-du-chef-de-service »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:refus-du-chef-de-service"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le gestionnaire des salles rejette une demande sans attendre son tour d'approbation »
-              span [class="studio-petit"] « reservations:rejet-par-le-gestionnaire »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:rejet-par-le-gestionnaire"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Sans décision au bout de deux jours, le chef de service est relancé »
-              span [class="studio-petit"] « reservations:relance-de-l-approbateur »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:relance-de-l-approbateur"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'écran « Réservations à valider » ne montre à chacun que ce qui attend sa décision »
-              span [class="studio-petit"] « reservations:reservations-a-valider »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:reservations-a-valider"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le planning montre les réservations soumises ou validées de la semaine, salle par salle, à qui voit toutes les réservations »
-              span [class="studio-petit"] « reservations:planning-salles »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:planning-salles"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Planning : une réservation est dans la semaine si elle la chevauche, sa fin étant exclue »
-              span [class="studio-petit"] « reservations:planning-bornes · tenu à l'écart »
-             td « valider-reservation »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="reservations:planning-bornes"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-       p [class="studio-petit"] « Y compris les scénarios tenus à l'écart de l'assistant. »
+      p
+       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 23 scénarios »
  noscript
-== anomalies 169b695fa9c6c230 (136 éléments)
+== anomalies 5cb7f372184abc63 (141 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -746,6 +514,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -802,7 +575,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 8d0385c63e8388cf (207 éléments)
+== objets 8363cf46837000f3 (212 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -882,6 +655,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1010,7 +788,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 3f0d5dab89817af7 (158 éléments)
+== cycles 530a6fe8a25e00c8 (163 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1091,6 +869,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -1169,7 +952,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 27b59a9ec855cd7b (187 éléments)
+== ecrans 827d84ee77518312 (192 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1249,6 +1032,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1357,7 +1145,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 304a350f2201f2f1 (217 éléments)
+== droits 7d1eb521bfd4bf71 (222 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1437,6 +1225,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -1575,7 +1368,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes fad00dce6b601051 (137 éléments)
+== automatismes 08e73c1af0455140 (142 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1656,6 +1449,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -1713,7 +1511,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres ef8cd49581da9cef (139 éléments)
+== parametres 4fe2255a6117ab96 (144 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1794,6 +1592,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -1853,7 +1656,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 5233ec0698d48a98 (121 éléments)
+== structures 446e9b7f632f4ee2 (126 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1934,6 +1737,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -1975,7 +1783,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 5c42f89e8ecff7a3 (136 éléments)
+== assistant 5710d3a7960cdce6 (141 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2056,6 +1864,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2112,7 +1925,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions e60b2f6b96949ad9 (119 éléments)
+== propositions fd9366d8e4c8efdc (124 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2193,6 +2006,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2232,7 +2050,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon b3bab83591408dd6 (119 éléments)
+== brouillon f9b3912d553891f2 (124 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2313,6 +2131,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2352,7 +2175,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 4564c7afa684cf58 (147 éléments)
+== nouvelle 5d314b597ecd08e9 (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2435,6 +2258,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2500,7 +2328,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi cb3e00835fa818ba (341 éléments)
+== ecran-choisi 6d7ef073df52f7c2 (346 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2582,6 +2410,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2842,7 +2675,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente c263b8432d239f85 (134 éléments)
+== propositions-en-attente 62192147420e0745 (139 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2923,6 +2756,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2977,7 +2815,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue ef07f36c47059139 (193 éléments)
+== revue 33726efaf5daacae (198 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3062,6 +2900,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3171,7 +3014,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert a42c297797d03a0f (178 éléments)
+== brouillon-ouvert dc30974315256be1 (183 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3251,6 +3094,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3350,7 +3198,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon d15d504cd1c762ed (202 éléments)
+== relecture-brouillon 29aa0f0b5aee761a (207 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3435,6 +3283,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 23 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]

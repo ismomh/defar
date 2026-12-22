@@ -11,6 +11,7 @@ import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
 import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
+import { jouerDepuisLaPage } from './vue-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
 
 /**
@@ -258,7 +259,12 @@ export async function agir(action, element) {
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'scenario-deplier') {
+      for (const d of document.querySelectorAll('[data-etapes-scenario] details')) d.open = true;
+      return;
+    }
     if (action === 'scenarios-jouer' || action === 'scenario-jouer') {
+      if (route().vue === 'scenarios') { await jouerDepuisLaPage(action === 'scenario-jouer' ? element.dataset.scenario : null); return; }
       etat.message = { variant: 'info', titre: 'Scénarios en cours…', texte: 'Sur le moteur de référence, données du jeu d\'essai.' };
       dessiner();
       etat.besoin = await appeler('POST', '/api/scenarios/jouer', action === 'scenario-jouer' ? { scenario: element.dataset.scenario } : {});

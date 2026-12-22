@@ -793,3 +793,31 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-ecran-organise [data-modele-apercu] .studio-fenetre { cursor: pointer; }
 .studio-ecran-organise .est-noeud-choisi { outline: 2px solid var(--atelier-accent); outline-offset: 3px; border-radius: var(--atelier-radius-md); background: var(--atelier-accent-soft); }
 .studio-ecran-organise .est-noeud-choisi:is(wf-tab, wf-step, wf-card, wf-accordion) { background: none; }
+
+/* Scénarios (docs/conception-ecrans-scenarios.md, sections 6 et 7) : état dans la liste, étapes numérotées, ce qui est
+   vérifié devant chaque attente ; l'état se lit toujours en toutes lettres, la couleur ne fait que l'appuyer. */
+.studio-ligne-objet[data-etat-scenario="vert"] .studio-petit { color: var(--atelier-added); }
+.studio-ligne-objet[data-etat-scenario="rouge"] .studio-petit { color: var(--atelier-removed); font-weight: 600; }
+.studio-ligne-objet[data-etat-scenario="périmé"] .studio-petit { color: var(--atelier-changed); }
+.studio-scenario-tete { position: sticky; top: calc(-1 * var(--atelier-space-4)); z-index: 1; padding: var(--atelier-space-2) 0; background: var(--atelier-surface-detail); }
+.studio-scenario-etat { margin-right: var(--atelier-space-2); font-weight: 600; }
+.studio-scenario-etat.est-vert, .studio-scenario-mot.est-vert { color: var(--atelier-added); }
+.studio-scenario-etat.est-rouge, .studio-scenario-mot.est-rouge { color: var(--atelier-removed); }
+.studio-scenario-etat.est-perime { color: var(--atelier-changed); }
+.studio-scenario-etapes { margin: 0; padding: 0; list-style: none; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-scenario-etape { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); }
+.studio-scenario-etape + .studio-scenario-etape { border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-scenario-etape > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.studio-scenario-etape p { margin: 0; overflow-wrap: anywhere; }
+.studio-scenario-rang { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--atelier-surface-control); font: var(--atelier-label); }
+.studio-scenario-etape.est-vert .studio-scenario-rang { background: var(--atelier-added-soft); color: var(--atelier-added); }
+.studio-scenario-etape.est-rouge .studio-scenario-rang { background: var(--atelier-removed); color: var(--atelier-bg); }
+.studio-scenario-attentes { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.studio-scenario-attentes > li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: var(--atelier-space-2); overflow-wrap: anywhere; }
+.studio-scenario-mot { font: var(--atelier-label); line-height: 19px; color: var(--atelier-ink-secondary); }
+.studio-scenario-obtenu { color: var(--atelier-removed); }
+.studio-scenario-obtenu::before { content: '· '; }
+.studio-scenario-echec { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-removed); border-radius: var(--atelier-radius-lg); }
+[data-bilan-scenarios] .studio-tuiles { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.studio-scenario-titre { display: flex; align-items: center; justify-content: space-between; }
+.studio-barre wf-breadcrumb nav > :last-child { display: inline-block; max-width: 44ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

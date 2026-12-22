@@ -11,7 +11,7 @@ import { ficheDe, libelleDansIndex } from './modele.js';
 
 export const PAGES = {
   accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', besoin: 'Besoin',
-  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles', application: 'Application', essai: 'Jeu d\'essai',
+  objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles', application: 'Application', essai: 'Jeu d\'essai', scenarios: 'Scénarios',
 };
 export { VUES_MODELE };
 

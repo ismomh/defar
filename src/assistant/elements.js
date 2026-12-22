@@ -51,6 +51,10 @@ export function lecteurDElements() {
       const { modeleResolu } = await import('../studio/apercu.js');
       modele = await modeleResolu(espace, espace.catalogue);
     }
+    // Un scénario tenu à l'écart est inconnu de l'assistant : le même refus que pour un nom qui n'existe pas.
+    if (element.sorte === 'scenario' && idsTenusAEcart(espace).has(`${element.module}:${element.nom}`)) {
+      throw new ElementIntrouvable(`l'élément scenario « ${element.nom} » n'existe pas dans le module « ${element.module} »`);
+    }
     try {
       const { html, ...fiche } = ficheElement(espace, element, { index: indexDe(espace), modele });
       // Une approbation faite sur un scénario tenu à l'écart ne dit pas son nom (comme projet_lire de signoffs.json).

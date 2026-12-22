@@ -11,7 +11,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
-  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', essai: 'users',
+  accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'check', essai: 'users',
   assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
 };
 
@@ -106,6 +106,8 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
     // capacité activée en fournit le type (projet.vues.automatismes).
     ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+    // Scénarios : l'entrée est toujours là, le premier s'écrivant depuis sa page.
+    entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
     // Jeu d'essai : l'entrée est toujours là, la première personne s'ajoutant depuis sa page.
     entree('essai', 'Jeu d\'essai', '#/modele/essai'),
     '# Travail',
@@ -344,7 +346,7 @@ function ligneTracabilite(exigence, { joue = false } = {}) {
       titre: 'Scénarios qui la vérifient',
       entete: n ? `vérifiée par ${pluriel(n, 'scénario')}, ${resultats.join(', ')}` : 'aucun scénario ne la vérifie',
       alerte: !n,
-      items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout) })),
+      items: scenarios.map((s, i) => ({ texte: s.label ?? s.id, etat: etats[i], holdout: Boolean(s.holdout), ...(s.existe !== false && s.fonctionnalite ? { element: { sorte: 'scenario', module: s.id.split(':')[0], fonctionnalite: s.fonctionnalite, nom: s.id.split(':')[1] } } : {}) })),
     },
   ];
   const id = exigence?.id ?? '';

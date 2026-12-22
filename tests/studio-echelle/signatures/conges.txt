@@ -1,4 +1,4 @@
-== accueil f40fc84937bcdf4c (312 éléments)
+== accueil f58c79acccc30b50 (317 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -82,6 +82,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -311,7 +316,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin a3f1eaa27a22ebe5 (1930 éléments)
+== besoin 17b4201d72d57fc9 (1640 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -398,6 +403,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -450,11 +460,12 @@ body [class="studio-app"]
         svg [aria-hidden="true" class="wf-ico"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
+      p
+       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 36 scénarios »
       wf-tabs [data-onglets="besoin"]
        div [aria-label="Besoin" class="wf-tabs-head" role="tablist"]
         button [aria-controls="wf-3-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Exigences (19) »
         button [aria-controls="wf-3-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Hypothèses (23) »
-        button [aria-controls="wf-3-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Scénarios (36) »
        div [class="wf-tabs-body"]
         wf-tab [aria-labelledby="wf-3-t0" role="tabpanel"]
          div [class="wf-tab-panel"]
@@ -480,6 +491,7 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E1"]
@@ -527,10 +539,13 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/solde-insuffisant"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E2"]
@@ -579,8 +594,10 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/dates-incoherentes"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E3"]
@@ -628,10 +645,13 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/jours-ouvres-et-feries"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/jours-ouvres-cas-limites"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E4"]
@@ -681,12 +701,16 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/solde-insuffisant"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/gerer-soldes/tenir-les-soldes"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/solde-revu-a-la-validation"]
                  span [class="studio-trace-etat est-non-joue"]
               span [class="studio-petit"] « Note : Deux opérations peuvent casser l'invariant : une demande (règle soldeSuffisant, refaite à chaque transition) et une baisse des droits par la DRH (contrainte « solde ≥ 0 » sur SoldeConge, ajoutée à la relecture critique). »
              span [class="studio-statut est-non-jouee"] « non jouée »
@@ -739,14 +763,19 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/saisir-demandes/demande-nominale"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/chef-de-l-agent"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/refus-motive"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/demandes-a-valider"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/cloisonnement-des-decisions"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E6"]
@@ -793,8 +822,10 @@ body [class="studio-app"]
                p [class="studio-petit"]
                ul [class="studio-trace-liste studio-petit"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/refus-motive"]
                  span [class="studio-trace-etat est-non-joue"]
                 li
+                 a [href="#/modele/scenarios/conges/valider-demandes/solde-revu-a-la-validation"]
                  span [class="studio-trace-etat est-non-joue"]
              span [class="studio-statut est-non-jouee"] « non jouée »
              details [class="studio-menu-actions" data-menu-actions="exigence:E7"]
@@ -844,10 +875,13 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/au-dela-de-dix-jours"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/drh-propre-demande"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/seuil-abaisse-par-la-drh"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E8"]
@@ -894,8 +928,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/saisir-demandes/annulation-avant-debut"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E9"]
@@ -943,6 +979,7 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/perimetres"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E10"]
@@ -991,8 +1028,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/perimetres"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/cloisonnement-des-decisions"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E11"]
@@ -1039,6 +1078,7 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/perimetres"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E12"]
@@ -1088,6 +1128,7 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/gerer-soldes/tenir-les-soldes"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E13"]
@@ -1137,16 +1178,22 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/absences-du-mois"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/absences-limites-du-mois"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/absences-par-service"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/demandes-par-etat"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/jours-par-type"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/agregats-limites"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E14"]
@@ -1194,8 +1241,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/calendrier-absences"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/tableau-de-bord/calendrier-fin-incluse"]
                   span [class="studio-trace-etat est-non-joue"]
               span [class="studio-statut est-non-jouee"]
               details [class="studio-menu-actions" data-menu-actions="exigence:E15"]
@@ -1244,8 +1293,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/saisir-demandes/classement-brouillons-perimes"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/saisir-demandes/primitives-limites"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
@@ -1298,10 +1349,13 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh-reprise"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/pas-de-declaration-sans-validation"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
@@ -1350,8 +1404,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh-echec"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh-refus"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
@@ -1400,8 +1456,10 @@ body [class="studio-app"]
                 p [class="studio-petit"]
                 ul [class="studio-trace-liste studio-petit"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/seuil-abaisse-par-la-drh"]
                   span [class="studio-trace-etat est-non-joue"]
                  li
+                  a [href="#/modele/scenarios/conges/valider-demandes/seuil-reserve-a-la-drh"]
                   span [class="studio-trace-etat est-non-joue"]
                span [class="studio-petit"]
               span [class="studio-statut est-non-jouee"]
@@ -1452,6 +1510,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/drh-propre-demande"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H1"]
               button [class="wf-btn"]
@@ -1470,8 +1529,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/chef-de-l-agent"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/demandes-a-valider"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H2"]
               button [class="wf-btn"]
@@ -1490,8 +1551,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/chef-de-l-agent"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/drh-propre-demande"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H3"]
               button [class="wf-btn"]
@@ -1525,6 +1588,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/au-dela-de-dix-jours"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H5"]
               button [class="wf-btn"]
@@ -1543,6 +1607,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/refus-motive"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H6"]
               button [class="wf-btn"]
@@ -1561,8 +1626,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/chef-de-l-agent"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/drh-propre-demande"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H7"]
               button [class="wf-btn"]
@@ -1581,6 +1648,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/refus-motive"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H8"]
               button [class="wf-btn"]
@@ -1614,6 +1682,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/annulation-avant-debut"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H10"]
               button [class="wf-btn"]
@@ -1632,6 +1701,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/gerer-soldes/tenir-les-soldes"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H11"]
               button [class="wf-btn"]
@@ -1650,8 +1720,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-insuffisant"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H12"]
               button [class="wf-btn"]
@@ -1670,6 +1742,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H13"]
               button [class="wf-btn"]
@@ -1688,8 +1761,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-insuffisant"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H14"]
               button [class="wf-btn"]
@@ -1708,6 +1783,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/solde-cas-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H15"]
               button [class="wf-btn"]
@@ -1726,8 +1802,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/gerer-soldes/jours-feries"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/jours-ouvres-et-feries"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H16"]
               button [class="wf-btn"]
@@ -1746,6 +1824,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/tableau-de-bord/absences-limites-du-mois"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H17"]
               button [class="wf-btn"]
@@ -1764,8 +1843,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/tableau-de-bord/absences-du-mois"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/tableau-de-bord/absences-par-service"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H18"]
               button [class="wf-btn"]
@@ -1784,8 +1865,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/tableau-de-bord/absences-par-service"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/tableau-de-bord/agregats-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H19"]
               button [class="wf-btn"]
@@ -1804,6 +1887,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/classement-brouillons-perimes"]
            div [class="studio-hypothese" data-hypothese-ligne="H21"]
             div [class="studio-hypothese-tete"]
              span [class="studio-id"]
@@ -1814,8 +1898,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/classement-brouillons-perimes"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/saisir-demandes/primitives-limites"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H21"]
               button [class="wf-btn"]
@@ -1834,8 +1920,10 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh-echec"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/declaration-sirh-refus"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H22"]
               button [class="wf-btn"]
@@ -1854,6 +1942,7 @@ body [class="studio-app"]
             div [class="studio-badges studio-retrait"]
              wf-badge
               span [class="wf-badge wf-badge-neutral"]
+               a [href="#/modele/scenarios/conges/valider-demandes/seuil-abaisse-par-la-drh"]
             div [class="studio-actions"]
              wf-button [data-action="hypothese-confirmer" data-hypothese="H23"]
               button [class="wf-btn"]
@@ -1867,382 +1956,8 @@ body [class="studio-app"]
             button [class="wf-btn wf-btn-ghost"]
              svg [aria-hidden="true" class="wf-ico"]
              span
-        wf-tab [aria-labelledby="wf-3-t2" class="wf-is-hidden" role="tabpanel"]
-         div [class="wf-tab-panel"]
-          wf-table
-           div [class="wf-table"]
-            div [class="wf-table-scroll"]
-             table
-              thead
-               tr
-                th
-                th
-                th
-                th
-              tbody
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:tenir-les-soldes"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:jours-feries"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:demande-nominale"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:dates-incoherentes"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:jours-ouvres-et-feries"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:jours-ouvres-cas-limites"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:solde-insuffisant"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:solde-cas-limites"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:annulation-avant-debut"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:classement-brouillons-perimes"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:primitives-limites"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:absences-du-mois"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:en-attente"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:absences-limites-du-mois"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:absences-par-service"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:demandes-par-etat"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:jours-par-type"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:agregats-limites"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:calendrier-absences"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:calendrier-fin-incluse"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:export-des-absences"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:au-dela-de-dix-jours"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:chef-de-l-agent"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:refus-motive"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:perimetres"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:demandes-a-valider"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:cloisonnement-des-decisions"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:drh-propre-demande"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:solde-revu-a-la-validation"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:declaration-sirh"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:declaration-sirh-reprise"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:declaration-sirh-echec"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:declaration-sirh-refus"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:pas-de-declaration-sans-validation"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:seuil-abaisse-par-la-drh"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-               tr
-                td
-                 span [class="studio-petit"]
-                td
-                td
-                td
-                 wf-button [data-action="scenario-jouer" data-scenario="conges:seuil-reserve-a-la-drh"]
-                  button [class="wf-btn wf-btn-ghost"]
-                   svg [aria-hidden="true" class="wf-ico"]
-                   span
-          p [class="studio-petit"]
  noscript
-== anomalies 1a56c8e4beb74138 (142 éléments)
+== anomalies 85297268c244ba5f (147 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2329,6 +2044,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2385,7 +2105,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets f2de117e2504bdac (233 éléments)
+== objets 05464ea8344ee9c7 (238 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2471,6 +2191,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -2619,7 +2344,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles b07db4d9b9e3398b (167 éléments)
+== cycles 379c8f8a05b517be (172 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2706,6 +2431,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -2787,7 +2517,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 5b053e6ee7010501 (216 éléments)
+== ecrans d3416192af9126a1 (221 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2873,6 +2603,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3004,7 +2739,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 35fb6f694ea00048 (228 éléments)
+== droits e7c78281dbc79ddf (233 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3090,6 +2825,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -3233,7 +2973,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 21b7f08f6a12c758 (169 éléments)
+== automatismes 48df0d54f7800975 (174 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3320,6 +3060,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -3403,7 +3148,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 3432e94e7e0981b0 (163 éléments)
+== parametres c2c39bc01bdb6555 (168 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3490,6 +3235,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -3567,7 +3317,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures a8b3fbcec604e0f8 (127 éléments)
+== structures b6662707ce61420b (132 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3654,6 +3404,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -3695,7 +3450,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 95ba56cca3e9947d (142 éléments)
+== assistant 952fcbf79cd09057 (147 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3782,6 +3537,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -3838,7 +3598,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 0c0225732f418166 (125 éléments)
+== propositions ccce73edeb94e685 (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3925,6 +3685,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -3964,7 +3729,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon d203454cfef6055b (125 éléments)
+== brouillon fd500411df0b9e54 (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4051,6 +3816,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -4090,7 +3860,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 81c4c813f523954a (181 éléments)
+== nouvelle 949a1144c77c3d7e (186 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4178,6 +3948,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -4272,7 +4047,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 0d19dbe418afe7bb (291 éléments)
+== ecran-choisi 1115ea223fffe6e7 (296 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4360,6 +4135,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -4564,7 +4344,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/conges/gerer-soldes/jour-ferie-list"] « Jours fériés »
             span [class="studio-petit"] « par lien vers l'écran · Congés »
  noscript
-== propositions-en-attente 0a82ee847a44519e (140 éléments)
+== propositions-en-attente 8cf626c18ab9ff61 (145 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4651,6 +4431,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
         li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
+        li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Jeu d'essai »
@@ -4705,7 +4490,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue b81fc398966d29eb (204 éléments)
+== revue 7c5fa89c7cc1d57c (209 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4796,6 +4581,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -4910,7 +4700,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 87a4b0a6ff755d8b (184 éléments)
+== brouillon-ouvert bc1efa12d74180b1 (189 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4996,6 +4786,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
@@ -5095,7 +4890,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon f37cb2f32b57313c (213 éléments)
+== relecture-brouillon f9fbd19d9afdc894 (218 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -5186,6 +4981,11 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 2 »
+        li
+         a [aria-label="Scénarios (36)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 36 »
         li
          a [class="wf-sidebar-link" href="#/modele/essai"]
           svg [aria-hidden="true" class="wf-ico"]
