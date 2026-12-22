@@ -219,6 +219,7 @@ function phrasesDesAttentes(x, etape, e) {
   if (a.contains) dire('contains', `la liste contient ${enListe(a.contains.map(x.designe))}`);
   if (a.excludes) dire('excludes', `la liste ne contient pas ${enListe(a.excludes.map(x.designe))}`);
   if (a.notified) dire('notified', `avis envoyé : ${avis(x, a.notified)}`);
+  if (a.emailed) dire('emailed', `courriel envoyé : ${avis(x, a.emailed)}`);
   if (a.can?.length) dire('can', `${qui} peut ${enListe(a.can.map((q) => action(x, e, q)))}`);
   if (a.cannot?.length) dire('cannot', `${qui} ne peut ${a.cannot.length > 1 ? 'ni ' : 'pas '}${a.cannot.map((q) => action(x, e, q)).join(' ni ')}`);
   if (a.hidden?.length) dire('hidden', `${qui} ne voit pas ${enListe(a.hidden.map((m) => g(x.libelleMembre(e, m))))}`);
@@ -291,7 +292,7 @@ function obtenuEnClair(x, e, a, refus) {
   if (a.obtenu === undefined) return null;
   if (a.cle === 'values') return x.valeur(e, a.membre, a.obtenu);
   if (a.cle === 'awaiting') return a.obtenu.length ? enListe(a.obtenu.map(x.persona)) : 'personne';
-  if (a.cle === 'notified') return a.obtenu.length ? enListe(a.obtenu.map((n) => `${g(x.notification(n.template))} à ${x.persona(n.to)}`)) : 'personne';
+  if (['notified', 'emailed'].includes(a.cle)) return a.obtenu.length ? enListe(a.obtenu.map((n) => `${g(x.notification(n.template))} à ${x.persona(n.to)}`)) : 'personne';
   if (a.cle === 'emitted') return a.obtenu.length ? enListe(a.obtenu.map((n) => { const r = resoudre(n, x.module); return g(x.L.evenement(r.module, r.nom)); })) : 'aucun';
   return String(a.obtenu);
 }

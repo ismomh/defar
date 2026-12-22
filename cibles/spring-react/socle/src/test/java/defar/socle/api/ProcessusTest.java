@@ -244,6 +244,11 @@ class ProcessusTest {
         Map<?, ?> notification = (Map<?, ?>) items(socle.lire("/api/notifications", "moussa")).get(0);
         assertEquals("Votre décision est attendue : Revue", notification.get("subject"));
         assertEquals("Étape « Chef de service » — Réservation « Revue ».", notification.get("body"));
+        // Par son identifiant (lien d'un courriel) : même forme que la liste, au destinataire seul.
+        String unique = "/api/notifications/" + notification.get("id");
+        assertEquals(notification, socle.lire(unique, "moussa").corps());
+        refus(socle.lire(unique, "awa"), 404, "not-found", "notification inconnue");
+        refus(socle.lire("/api/notifications/inconnue", "moussa"), 404, "not-found", "notification inconnue");
 
         refus(transition("fatou", id, "valider", null), 403, "transition-forbidden", null);
         reussie("moussa", id, "valider", null);

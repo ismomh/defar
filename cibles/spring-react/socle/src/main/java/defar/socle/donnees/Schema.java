@@ -119,9 +119,11 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * d'un circuit (GIN sur {@code etapes}), notifications d'une personne dans leur ordre, et non lues.</li>
      * <li>11 : version servie (22 décembre 2026, docs/conception-mise-a-jour.md, M1) : plus {@code defar_version}, une ligne
      * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
+     * <li>12 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
+     * ligne par notification à envoyer, sans texte ni adresse.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 11;
+    public static final int VERSION_SYSTEME = 12;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -404,6 +406,16 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 ajouter(new Table(Nommage.TABLE_COMPTEURS, List.of(
                         requis("attribut", "text"), requis("periode", "text"), requis("valeur", "bigint")),
                         List.of("attribut", "periode"), List.of(), List.of()));
+            }
+            if (version >= 12) {
+                // File des courriels : écrite avec la notification ; ni le texte ni l'adresse n'y sont recopiés.
+                ajouter(new Table(Nommage.TABLE_COURRIELS, List.of(id, rang,
+                        requis("notification", "uuid"), requis("etat", "text"), requis("tentative", "integer"), requis("prochaine", "timestamptz"),
+                        facultatif("bail", "timestamptz"), facultatif("derniere_erreur", "text"), requis("cree_le", "timestamptz"),
+                        facultatif("termine_le", "timestamptz")),
+                        List.of(Nommage.ID),
+                        List.of(new Index("ix_" + Nommage.TABLE_COURRIELS + "_en_attente", "prochaine", false, Nommage.citer("termine_le") + " IS NULL")),
+                        List.of()));
             }
             if (version >= 9) {
                 // Reprise de données (docs/execution.md, « Reprise de données ») : le lot et son compte rendu, écrits dans la

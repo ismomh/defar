@@ -94,6 +94,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierGroupeMenu` | `groupe`, `changements` (`group`, `icon`, `items` si le groupe ne reprend pas un module) |
 | `supprimerGroupeMenu` | `groupe` |
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
+| `reglerCourriels` | `contenu` : `notice` (les courriels ne citent rien de la demande) ou `full` (défaut, `email` retiré d'`app.json`) |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
 | `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
 | `modifierEvenement`, `supprimerEvenement` | `module`, `evenement`, et `changements` (label, description, version, payload) : l'entité d'un événement ne change pas ; un événement émis, écouté, exporté ou cité par un message ne se supprime pas |
