@@ -1453,6 +1453,14 @@ commande ([livraison.md](../livraison.md)). Sinon, revenir en arrière, c'est do
 `DemarrageApresMigrationTest.revenirALaVersionPrecedente` l'éprouve : base menée en V3, l'application de la
 V2 refuse de démarrer avec ce message.
 
+**Répéter avant d'installer** ([`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M9). Sous le profil Spring
+`repetition`, l'application migre la base qu'on lui donne, compte les enregistrements et les demandes en cours avant et
+après, relit « Mes tâches » et la fiche de chaque dossier en cours, écrit une ligne `DEFAR-REPETITION {…}` puis s'arrête.
+Ni le traitement périodique ni les expéditeurs (appels, courriels) ne sont créés : rien ne part, même de ce qui attendait dans la base copiée. Elle ne connaît pas l'origine de la base :
+c'est `exploitation/repeter.sh` qui lui donne une copie, reconstruite depuis une sauvegarde et effacée ensuite. Les tables
+se suivent par leur identifiant PostgreSQL, donc à travers un renommage. `DemarrageApresMigrationTest` et
+`outils/essai-exploitation.mjs` l'éprouvent.
+
 ### Sauvegarder et restaurer
 
 `exploitation/sauvegarder.sh` et `exploitation/restaurer.sh` du projet fabriqué (README, « Sauvegarder et restaurer »).

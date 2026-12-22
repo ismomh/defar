@@ -275,6 +275,36 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 { "wait": "P5D", "expect": { "notified": [] } }
 ```
 
+## Scénarios de mise à jour
+
+Quand une version est en service, un scénario peut commencer sur elle et finir sur la suivante. Il s'écrit dans `releases/scenarios.json`, à la racine du projet ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M11 ; schéma `update-scenarios`).
+
+```json
+{
+  "from": "0.1.0",
+  "scenarios": [{
+    "id": "demande-en-cours", "module": "reservations",
+    "label": "Une demande soumise avant la mise à jour finit avec les visas de sa version",
+    "covers": ["reservations:reserver-salle/workflow.valider"],
+    "before": [
+      { "as": "awa", "create": "Reservation", "name": "reunion", "with": { "objet": "Réunion", "salle": "Baobab", "debut": "2027-01-11T09:00", "fin": "2027-01-11T10:30", "participants": 8 } },
+      { "as": "awa", "transition": "soumettre", "on": "reunion", "expect": { "awaiting": ["moussa"] } }
+    ],
+    "after": [
+      { "as": "moussa", "transition": "valider", "on": "reunion", "expect": { "awaiting": ["fatou"] } }
+    ]
+  }]
+}
+```
+
+- `before` et `given` portent les noms de la version en service, `after` ceux du projet. Les étapes sont celles de tout scénario, sauf `import`. Un nom donné avant vaut encore après.
+- `covers` cite les changements du plan que le scénario éprouve (leur `element`, `mettre-a-jour --plan --json`) : réussi, il lève la réserve du bon sur ce circuit ou cet état.
+- L'horloge ne bouge pas pendant la mise à jour. Les simulations de services sont ensuite celles du jeu d'essai.
+- La version en service repart de son propre jeu d'essai, gardé avec elle (`releases/<version>/trial.json`, sans scénarios). Une version archivée avant qu'il le soit ne se rejoue pas, et le bon le dit.
+- Seule une cible qui a une vraie base les joue ; la référence n'a pas de migration.
+
+À la mise en service, le fichier suit la version, sous `releases/<version>/scenarios.json`.
+
 ## Résolution
 
 `resoudreProjet` (voir [`modele-resolu.md`](modele-resolu.md)) rend les scénarios de tous les modules dans `essai.scenarios`, références qualifiées par le module du fichier :
