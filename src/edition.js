@@ -2224,6 +2224,7 @@ const OPERATIONS = {
       settings: 'le droit sur un paramètre s\'accorde et se retire par accorderParametre et retirerParametre',
       scope: 'la portée se définit par definirPortee',
       for: 'la condition de rattachement se pose par conditionnerRole',
+      replacements: 'la gestion des remplacements se confie et se retire par confierRemplacements et retirerRemplacements',
     });
     if (changements.label === null) echec('le libellé d\'un rôle est obligatoire', 'parametres-invalides');
     fusionner(r, structuredClone(changements));
@@ -2721,6 +2722,20 @@ const OPERATIONS = {
     if (!(r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » ne lance pas « ${nom} »`, 'autorisation-inconnue');
     r.imports = r.imports.filter((x) => x !== nom);
     if (!r.imports.length) delete r.imports;
+  },
+  // Remplacements d'approbateurs qu'un rôle gère (rubrique replacements, docs/conception-remplacements.md, D5).
+  confierRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (r.replacements) echec(`le rôle « ${role} » gère déjà les remplacements`, 'deja-autorise');
+    if (r.for || (r.scope !== undefined && r.scope !== 'all')) echec(`le rôle « ${role} » ne vaut que pour une partie des structures : la gestion des remplacements ne se confie qu'à un rôle sans condition, de portée « toutes »`, 'role-restreint');
+    r.replacements = 'write';
+  },
+  retirerRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!r.replacements) echec(`le rôle « ${role} » ne gère pas les remplacements`, 'autorisation-inconnue');
+    delete r.replacements;
   },
   deposerFichierDImport(espace, { module, depot, nom }) {
     mettreEnPlace(espace, { depot, sorte: 'fichier-d-import', nom, module });

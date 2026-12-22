@@ -732,6 +732,13 @@ API : `GET /api/automatismes/creation`, `/format` et `/essai`. Tests : `tests/st
 - **API** (lecture seule, rien n'est écrit) : `GET /api/propositions/<id>/scenarios?indices=0,2` et `GET /api/propositions/<id>/effets` (`src/studio/rejeu.js`, résultats gardés par empreinte de l'état composé). Client : `vue-revue.js` et `rejeu-revue.js`. Tests : `tests/sensibles.test.js`, `tests/studio-revue-sensible.test.js`.
 - **Écart avec la maquette.** L'attente dit « Scénarios en cours… » sans compter les scénarios déjà joués.
 
+### Remplacement d'un approbateur absent (chantier 20)
+
+- **Circuit** (fiche d'un cycle de vie) : « Une personne absente peut être remplacée » se choisit parmi « Non », « Oui, par tout utilisateur » et « Oui, par un porteur du rôle … » (`modifierCircuit`, `delegation`).
+- **Rôle** (fiche d'un rôle de module) : « Peut nommer un remplaçant pour un approbateur absent du module » (`confierRemplacements`, `retirerRemplacements`), proposé dès qu'un circuit du module admet un remplacement. Un rôle réservé à une structure ou de portée restreinte ne peut pas le recevoir, et la fiche le dit. La matrice du module montre une colonne « Remplacements » quand un rôle les gère.
+- **Revue** : admettre un remplacement, l'élargir à tout utilisateur ou en confier la gestion à un rôle est signalé comme sensible (`src/sensibles.js`) ; le retirer d'un circuit ne l'est pas.
+- Le remplaçant d'une personne donnée ne se déclare jamais dans le studio : c'est un geste de l'application.
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

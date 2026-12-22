@@ -723,6 +723,10 @@ function organisationPourSaisie(espace) {
 
 const parametresDuModule = (lire, module) => Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
 
+/** Un circuit d'approbation du module admet-il qu'un approbateur absent soit remplacé (delegation) ? */
+const remplacementsAdmis = (espace, module) => [...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/features/`)
+  && d?.type === 'workflow' && Object.values(d.approvals ?? {}).some((c) => c?.delegation));
+
 /** Choix des surfaces des droits d'un module : fonctionnalités, paramètres, objets et leurs champs, filtres, organisation. */
 function choixDesDroits(espace, module) {
   const lire = lecteurEspace(espace);
@@ -731,6 +735,7 @@ function choixDesDroits(espace, module) {
   return {
     fonctionnalitesModule: (lire(`modules/${module}/module.json`)?.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
     parametresModule: parametresDuModule(lire, module),
+    remplacementsAdmis: remplacementsAdmis(espace, module),
     entitesModule: Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({
       nom, label: d?.label?.singular ?? nom,
       membres: [...Object.entries(d?.attributes ?? {}), ...Object.entries(d?.relations ?? {})].map(([m, x]) => ({ nom: m, label: x?.label ?? libelleParDefaut(m) })),

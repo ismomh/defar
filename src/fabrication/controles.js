@@ -24,6 +24,7 @@ import { controlerCloisonnement } from './controles/cloisonnement.js';
 import { controlerPortee } from './controles/portee.js';
 import { controlerTransitions } from './controles/transitions.js';
 import { controlerExclusions } from './controles/exclusions.js';
+import { controlerRemplacements } from './controles/remplacements.js';
 import { controlerHistorique } from './controles/historique.js';
 import { controlerDocuments } from './controles/documents.js';
 import { controlerNumerotation } from './controles/numerotation.js';
@@ -49,6 +50,7 @@ const FAMILLES_JOUEES = [
   { nom: 'portee', titre: 'Cloisonnement par structure : rôles réservés (for) valant pour les seules personnes rattachées, portée des rôles sur les entités cloisonnées (listes, fiche, agrégats, écritures, canaux 9a à 9d), écriture de l\'organisation par un rôle transverse', jouer: controlerPortee },
   { nom: 'transitions', titre: 'Transitions interdites refusées, avec le motif annoncé ; l\'état ne change que par une transition, hors reprise de données', jouer: controlerTransitions },
   { nom: 'exclusions', titre: 'Personnes écartées des approbateurs (excludeApprovers) : ni attendues, ni tâche, accord refusé (403), étape jamais passée faute d\'un autre approbateur', jouer: controlerExclusions },
+  { nom: 'remplacements', titre: 'Remplaçant d\'un approbateur absent (delegation) : attendu à sa place dès la demande déjà en attente et jusqu\'à l\'arrêt, décision aux deux noms, une seule par tour, pas de chaîne, personne écartée jamais remplaçante', jouer: controlerRemplacements },
   { nom: 'historique', titre: 'Historique des actes : une entrée au nom de qui agit, nom figé à l\'acte, motif copié, servi comme la fiche (refus et portée compris), valeurs filtrées et liens, lu par l\'ancien approbateur', jouer: controlerHistorique },
   { nom: 'documents', titre: 'Documents d\'un enregistrement : rendu à la demande selon la rubrique documents, la lecture et la portée du rôle qui le cite (403, 404), mention « non définitif », valeurs canoniques égales à celles de la référence (à la demande et figées, PDF compris), document figé attaché et son code de vérification résolu, spécimens jamais servis', jouer: controlerDocuments },
   { nom: 'numerotation', titre: 'Références séquentielles : une ligne chargée numérotée avance le compteur, deux attributions donnent n et n + 1, une validation à blanc ne consomme rien, un numéro attribué par une transition est gardé à la nouvelle soumission, le compteur repart à chaque période', jouer: controlerNumerotation },

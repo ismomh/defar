@@ -58,16 +58,16 @@ test('rejeu : scénarios rouges avec leur étape et le choix en cause ; tout pas
     assert.deepEqual(p.lignes.map((l) => (l.sensibles ?? []).map((x) => x.nature)), [[], ['portee'], ['condition'], ['droit'], []]);
     const tout = (await appeler('GET', `/api/propositions/${p.id}/scenarios?indices=0,1,2,3,4`)).corps;
     assert.equal(tout.jouables, true);
-    assert.equal(tout.total, 20);
+    assert.equal(tout.total, 21);
     assert.equal(tout.reussis, 15);
-    assert.equal(tout.rouges.length, 5);
+    assert.equal(tout.rouges.length, 6);
     for (const r of tout.rouges) {
       assert.deepEqual(r.cause, { indice: 1, gardee: true }, r.id);
       assert.ok(r.etape >= 1 && r.attendu && r.obtenu, r.id);
     }
     assert.deepEqual(tout.nouveaux.map((x) => [x.nom, x.ok]), [['urgente-demain', true]]);
     const sans = (await appeler('GET', `/api/propositions/${p.id}/scenarios?indices=0,2,3,4`)).corps;
-    assert.equal(sans.reussis, 20);
+    assert.equal(sans.reussis, 21);
     assert.deepEqual(sans.rouges, []);
   });
 });
@@ -124,7 +124,7 @@ test('navigateur : choix, cause d\'un échec, ajout au brouillon malgré un scé
       const ajouter = page.locator('wf-button[data-action="accepter-brouillon"] button');
 
       await page.goto(`${studio.adresse}#/propositions/${p.id}`);
-      await bilan.filter({ hasText: '15 réussis sur 20' }).waitFor();
+      await bilan.filter({ hasText: '15 réussis sur 21' }).waitFor();
       assert.equal(await page.locator('[data-point]').count(), 3);
       assert.equal(await page.locator('wf-segmented[data-decision] :is(.is-active, [aria-checked="true"], [aria-pressed="true"])').count(), 0, 'aucun choix fait d\'avance');
       assert.equal(await ajouter.isDisabled(), true);
@@ -142,7 +142,7 @@ test('navigateur : choix, cause d\'un échec, ajout au brouillon malgré un scé
       await page.waitForFunction(() => /Le bon de livraison restera non conforme/.test(document.querySelector('[data-compte-revue]')?.textContent ?? ''));
       assert.equal(await ajouter.isDisabled(), false, 'un scénario rouge n\'empêche pas le brouillon');
       await choisir(1, 'Écarter');
-      await bilan.filter({ hasText: '20 réussis sur 20' }).waitFor();
+      await bilan.filter({ hasText: '21 réussis sur 21' }).waitFor();
       assert.match(await compte.textContent(), /^\s*4 lignes gardées sur 5\s*$/);
       assert.equal(await page.locator('[data-rejeu-rouge]').count(), 0);
       assert.equal(await debordement(), 0);

@@ -191,6 +191,27 @@
         { "as": "zoe", "read": "dm-cartouches", "expect": { "values": { "statut": "ACCORDEE" } } },
         { "as": "zoe", "list": "DemandeMateriel", "expect": { "count": 3, "contains": ["dm-cartouches"] } }
       ]
+    },
+    {
+      "id": "gestionnaire-absent-remplace",
+      "label": "Yann, gestionnaire du site Nord, est absent : Nora nomme Inès, responsable du site Nord, à sa place ; Rita, responsable du site Sud, ne le remplace pas au Nord, la portée du rôle exigé ne couvrant pas la demande",
+      "covers": ["features.demander-materiel", "roles.gestionnaire-materiel", "roles.responsable-materiel", "roles.controleur-materiel"],
+      "steps": [
+        { "as": "lea", "transition": "soumettre", "on": "dm-gants", "expect": { "awaiting": ["yann"] } },
+        { "label": "Sans remplacement, Inès lit la demande mais ne la décide pas", "as": "ines", "transition": "accorder", "on": "dm-gants", "expect": { "refused": "transition-forbidden" } },
+        { "label": "Zoé, qui n'est pas responsable des moyens, ne peut pas être nommée", "as": "yann", "replace": { "by": "zoe", "from": "2027-01-04", "to": "2027-01-08" }, "expect": { "refused": "noEffect" } },
+        { "label": "Un agent ne nomme pas pour un autre", "as": "lea", "replace": { "for": "yann", "by": "ines", "from": "2027-01-04", "to": "2027-01-08" }, "expect": { "refused": "forbidden" } },
+        { "as": "yann", "replace": { "by": "rita", "from": "2027-01-04", "to": "2027-01-08" } },
+        { "label": "Nora, contrôleuse des moyens, nomme pour Yann", "as": "nora", "replace": { "for": "yann", "by": "ines", "from": "2027-01-04", "to": "2027-01-08" } },
+        { "as": "rita", "transition": "accorder", "on": "dm-gants", "expect": { "refused": "transition-forbidden" } },
+        {
+          "as": "ines", "transition": "accorder", "on": "dm-gants",
+          "expect": {
+            "values": { "statut": "ACCORDEE" },
+            "history": { "last": [{ "kind": "step", "outcome": "approved", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" } }, { "kind": "transition", "transition": "accorder", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" } }, { "kind": "closed", "outcome": "approved" }] }
+          }
+        }
+      ]
     }
   ]
 }

@@ -12,7 +12,7 @@ import { creerMoteur } from '../src/execution/moteur.js';
 import { creerApi } from '../src/execution/api.js';
 import { jouerScenarios, transportLocal } from '../src/execution/scenarios.js';
 import { ouvrirEspace } from '../src/espace.js';
-import { proposer } from '../src/edition.js';
+import { appliquerOperations, proposer } from '../src/edition.js';
 import { comparer } from '../src/comparaison.js';
 import { renommerDansEspace } from '../src/references.js';
 import { formaterAnomalies } from '../src/anomalies.js';
@@ -523,5 +523,31 @@ describe('modèle, validateur et outillage', () => {
     assert.equal(bilan.ok, true, JSON.stringify(bilan.resultats, null, 1));
     steps[2].replace.by = 'personne';
     assert.ok(verifierProjet(p).anomalies.some((a) => a.code === 'persona-inconnu' && a.chemin.endsWith('/steps/2/replace/by')));
+  });
+});
+
+describe('gestion des remplacements confiée à un rôle (opérations typées)', () => {
+  const fichier = 'modules/reservations/roles.json';
+  const op = (nom, role) => [{ op: nom, module: 'reservations', role }];
+  const refus = (espace, nom, role, code) => assert.throws(() => appliquerOperations(espace, op(nom, role)), (e) => e.code === code, code);
+
+  test('confier, retirer, et leurs refus', () => {
+    const espace = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue });
+    refus(espace, 'confierRemplacements', 'inconnu', 'role-inconnu');
+    refus(espace, 'retirerRemplacements', 'directeur', 'autorisation-inconnue');
+    const { espace: avec } = appliquerOperations(espace, op('confierRemplacements', 'directeur'));
+    assert.equal(avec.fichiers.get(fichier).roles.directeur.replacements, 'write');
+    assert.match(comparer(espace, avec)[0].resume, /peut désormais nommer un remplaçant/);
+    refus(avec, 'confierRemplacements', 'directeur', 'deja-autorise');
+    const { espace: sans } = appliquerOperations(avec, op('retirerRemplacements', 'directeur'));
+    assert.deepEqual(sans.fichiers.get(fichier), espace.fichiers.get(fichier));
+  });
+
+  test('un rôle réservé à une structure, ou de portée restreinte, est refusé', () => {
+    for (const plus of [{ for: { structure: 'DG' } }, { scope: 'structure' }]) {
+      const espace = ouvrirEspace(join(racine, 'examples/gestion-salles'), { catalogue });
+      Object.assign(espace.fichiers.get(fichier).roles.directeur, plus);
+      refus(espace, 'confierRemplacements', 'directeur', 'role-restreint');
+    }
   });
 });

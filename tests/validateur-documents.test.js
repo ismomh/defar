@@ -233,7 +233,8 @@ describe('validation des documents', () => {
     });
 
     test('étape d\'un circuit à remplaçant montrée sans la personne remplacée : avertissement remplacement-non-mentionne, un par étape', () => {
-      const deleguer = (p) => { workflow(p).approvals.visas.delegation = true; };
+      const POUR = ['visa_chef_pour', 'visa_magasin_pour'];
+      const deleguer = (p) => { for (const c of POUR) { delete doc(p).fields[c]; doc(p).blank.push(c); } };
       const tus = (r) => r.anomalies.filter((a) => a.code === 'remplacement-non-mentionne').map((a) => [a.gravite, a.fichier, a.chemin]);
       const r = verifier(deleguer);
       assert.deepEqual(tus(r), [['avertissement', DOCUMENTS, CHAMP('visa_chef')], ['avertissement', DOCUMENTS, CHAMP('visa_magasin')]], formaterAnomalies(r.anomalies));
@@ -241,6 +242,8 @@ describe('validation des documents', () => {
       assert.deepEqual(tus(dit), [['avertissement', DOCUMENTS, CHAMP('visa_chef')]]);
       const sansNom = verifier((p) => { deleguer(p); for (const c of ['visa_chef', 'visa_chef_signature', 'visa_magasin', 'visa_magasin_signature']) doc(p).fields[c] = { value: 'motif' }; });
       assert.deepEqual(tus(sansNom), [], 'une date ou une issue seule ne nomme personne');
+      const sansRemplacant = verifier((p) => { deleguer(p); delete workflow(p).approvals.visas.delegation; });
+      assert.deepEqual(tus(sansRemplacant), []);
       const transition = verifier((p) => { deleguer(p); const w = workflow(p); doc(p).fields.visa_chef_date = { transition: w.transitions.find((t) => t.approval === 'visas').id, show: 'by' }; });
       assert.equal(tus(transition).some(([, , c]) => c === CHAMP('visa_chef_date')), true);
     });

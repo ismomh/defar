@@ -1793,6 +1793,128 @@
       "feature": "acces:demander-materiel"
     },
     {
+      "id": "acces:gestionnaire-absent-remplace",
+      "label": "Yann, gestionnaire du site Nord, est absent : Nora nomme Inès, responsable du site Nord, à sa place ; Rita, responsable du site Sud, ne le remplace pas au Nord, la portée du rôle exigé ne couvrant pas la demande",
+      "covers": [
+        "acces:features.demander-materiel",
+        "acces:roles.gestionnaire-materiel",
+        "acces:roles.responsable-materiel",
+        "acces:roles.controleur-materiel"
+      ],
+      "steps": [
+        {
+          "as": "lea",
+          "transition": "soumettre",
+          "on": "dm-gants",
+          "expect": {
+            "awaiting": [
+              "yann"
+            ]
+          }
+        },
+        {
+          "label": "Sans remplacement, Inès lit la demande mais ne la décide pas",
+          "as": "ines",
+          "transition": "accorder",
+          "on": "dm-gants",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Zoé, qui n'est pas responsable des moyens, ne peut pas être nommée",
+          "as": "yann",
+          "replace": {
+            "by": "zoe",
+            "from": "2027-01-04",
+            "to": "2027-01-08"
+          },
+          "expect": {
+            "refused": "noEffect"
+          }
+        },
+        {
+          "label": "Un agent ne nomme pas pour un autre",
+          "as": "lea",
+          "replace": {
+            "for": "yann",
+            "by": "ines",
+            "from": "2027-01-04",
+            "to": "2027-01-08"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        },
+        {
+          "as": "yann",
+          "replace": {
+            "by": "rita",
+            "from": "2027-01-04",
+            "to": "2027-01-08"
+          }
+        },
+        {
+          "label": "Nora, contrôleuse des moyens, nomme pour Yann",
+          "as": "nora",
+          "replace": {
+            "for": "yann",
+            "by": "ines",
+            "from": "2027-01-04",
+            "to": "2027-01-08"
+          }
+        },
+        {
+          "as": "rita",
+          "transition": "accorder",
+          "on": "dm-gants",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "as": "ines",
+          "transition": "accorder",
+          "on": "dm-gants",
+          "expect": {
+            "values": {
+              "statut": "ACCORDEE"
+            },
+            "history": {
+              "last": [
+                {
+                  "kind": "step",
+                  "outcome": "approved",
+                  "by": {
+                    "persona": "ines"
+                  },
+                  "onBehalfOf": {
+                    "persona": "yann"
+                  }
+                },
+                {
+                  "kind": "transition",
+                  "transition": "accorder",
+                  "by": {
+                    "persona": "ines"
+                  },
+                  "onBehalfOf": {
+                    "persona": "yann"
+                  }
+                },
+                {
+                  "kind": "closed",
+                  "outcome": "approved"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "module": "acces",
+      "feature": "acces:demander-materiel"
+    },
+    {
       "id": "acces:equipements-du-site",
       "label": "Le gestionnaire tient les équipements de son site : la création prend sa structure, hors du site elle est refusée",
       "covers": [
