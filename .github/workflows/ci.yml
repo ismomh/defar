@@ -1,13 +1,16 @@
 # Intégration continue de la fabrique.
 name: CI
 
+# Une branche est vérifiée par sa pull request, une seule fois (« push » sur toutes les branches doublait chaque exécution).
 on:
   push:
+    branches: [main]
   pull_request:
 
+# Un nouveau commit d'une pull request annule la vérification du précédent ; sur main, toutes vont au bout.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   fabrique:
