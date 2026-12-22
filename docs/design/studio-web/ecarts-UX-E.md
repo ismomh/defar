@@ -87,16 +87,16 @@
 
 ### Export et import
 
-**La partie serveur est déjà écrite**, dans la suite de la PR #27. L'import n'a donc pas à attendre, une fois ces points repris :
+**La partie serveur est déjà écrite**, avec l'export et l'import de `docs/studio-web.md`. L'import n'a donc pas à attendre, une fois ces points repris :
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
 | Exporter une version | Déjà là | le nom du fichier porte un numéro au lieu de la date |
 | Contrôler, montrer, puis créer | À compléter | tout se fait en un seul appel ; il faut un contrôle qui ne crée rien, avec le contenu du fichier et les différences |
-| Import dans un projet existant | À compléter | le code l'ouvre au concepteur ; maquette et conception le réservent au responsable. **À corriger** |
-| Fichier qui contient du code | À compléter | refusé vers un projet neuf ; vers un projet existant, le code est laissé de côté au lieu d'être refusé. **À corriger** |
+| Import dans un projet existant, réservé au responsable | Déjà là | corrigé avec l'export et l'import |
+| Fichier qui contient du code, refusé dans les deux cas | Déjà là | corrigé avec l'export et l'import |
 | Module absent du studio | À compléter | compté parmi les erreurs, au lieu d'un refus qui le nomme |
-| Archive d'un projet déjà mis en service (`releases/`) | À compléter | l'import refuserait ce dossier, ajouté par le lot L3 |
+| Archive d'un projet déjà mis en service (`releases/`) | Déjà là | ce dossier est laissé de côté |
 
 ## 3. Suite du lot L3 à reprendre
 

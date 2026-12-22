@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vu par un lecteur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.at{--bg:#fff;--side:#f6f6f8;--detail:#fbfbfd;--muted:#f7f7f9;--ctl:#ebebef;--act:#e3e3e8;--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#3a3a3c;--faint:#aeaeb2;--line:#e5e5ea;--soft:#f0f0f2;--cb:#d2d2d7;--fb:#86868b;--acc:#0071e3;--acci:#0058b0;--accs:#eaf2fd;--pri:#1d1d1f;--onpri:#fff;--link:#0066cc;--add:#1e7a3a;--adds:#f1f8f3;--chg:#9a5200;--chgs:#fff6e8;--chgi:#5c3a00;--rem:#b3261e;color-scheme:light;background:var(--bg);color:var(--ink);font:13px/19px -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.at.sombre{--bg:#1c1c1e;--side:#232326;--detail:#18181a;--muted:#2a2a2d;--ctl:#323235;--act:#3a3a3d;--ink:#f5f5f7;--ink2:#a1a1a6;--ink3:#d1d1d6;--faint:#636366;--line:#38383a;--soft:#2c2c2e;--cb:#48484a;--fb:#7c7c80;--acc:#0a6fd8;--acci:#64a8ff;--accs:#1b2a3d;--pri:#f5f5f7;--onpri:#1d1d1f;--link:#64a8ff;--add:#4cc774;--adds:#17281c;--chg:#f0a64a;--chgs:#33240f;--chgi:#ffd59a;--rem:#ff6b61;color-scheme:dark}
+.at *{box-sizing:border-box;min-width:0}.at h1,.at h2,.at h3,.at p,.at ul,.at ol{margin:0;padding:0}.at li{list-style:none}
+.at a{color:var(--link);text-decoration:none}.at a:hover{text-decoration:underline}
+.at button,.at select,.at input{font:inherit;color:inherit}.at :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.at .b{min-height:32px;padding:5px 14px;border-radius:7px;border:1px solid var(--cb);background:var(--bg);font-weight:500;cursor:pointer}
+.at .b.acc{background:var(--acc);border-color:var(--acc);color:#fff}.at .b.pri{background:var(--pri);border-color:var(--pri);color:var(--onpri)}.at .b.rem{color:var(--rem);background:var(--bg)}
+.at .b:disabled{background:var(--ctl);border-color:var(--ctl);color:var(--ink2);cursor:not-allowed}
+.at .lien{border:0;background:none;padding:0;color:var(--link);cursor:pointer;text-align:start}.at .lien:hover{text-decoration:underline}
+.at .seg{display:inline-flex;padding:2px;background:var(--ctl);border-radius:8px}.at .seg button{height:28px;padding:0 14px;border:0;border-radius:6px;background:none;color:var(--ink3);cursor:pointer;white-space:nowrap}
+.at .seg button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.at .f{height:32px;padding:0 10px;border:1px solid var(--fb);border-radius:7px;background:var(--bg);width:100%;max-width:320px}
+.at .carte{background:var(--bg);border:1px solid var(--line);border-radius:12px}.at .s{color:var(--ink2)}.at .m{font-weight:500}.at .t{font-weight:600}.at .c{font-size:12px;line-height:17px}.at .g{font-size:11px;line-height:14px;font-weight:600;color:var(--ink2)}
+.at .e{font-size:11px;line-height:14px;font-weight:600;white-space:nowrap}.at .dec{color:var(--chg)}.at .aut{color:var(--add)}.at .per{color:var(--rem)}.at .rien{color:var(--ink2)}
+.at .opt{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border:1px solid var(--cb);border-radius:9px;cursor:pointer;background:var(--bg)}.at .opt:has(input:checked){border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.at .opt input[type=radio]{margin:2px 0 0;width:16px;height:16px;flex:none;accent-color:var(--acc)}
+.at .alerte{background:var(--chgs);border:1px solid var(--rem);border-radius:9px;color:var(--chgi);padding:14px 16px}
+.at .pas{padding:5px 11px;border:1px solid var(--cb);border-radius:9px;white-space:nowrap;background:var(--bg)}.at .pas.n{border-color:var(--acc);color:var(--acci);font-weight:600}.at .fl{color:var(--ink2)}
+.at .nav{height:32px;padding:0 10px;display:flex;align-items:center;gap:10px;border-radius:7px;color:var(--ink);background:none;border:0;width:100%;text-align:start;cursor:pointer}.at .nav:hover{background:var(--ctl)}.at .nav[aria-current=page]{background:var(--act);font-weight:500}
+.at .lg{display:flex;gap:12px;align-items:baseline;padding:9px 12px;border-radius:9px;color:var(--ink)}.at a.lg:hover{background:var(--muted);text-decoration:none}
+.at select:disabled,.at input:disabled{opacity:.7}
+</style>
+</helmet>
+<dc-import name="Main" etat="lecteur" hint-size="100%,1680px"></dc-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1680}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

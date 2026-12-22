@@ -78,6 +78,8 @@ public final class Nommage {
     public static final String TABLE_REPRISES = "defar_reprise";
     /** Compte rendu ligne à ligne d'un lot de reprise, réécrit avec son lot. */
     public static final String TABLE_LIGNES_DE_REPRISE = "defar_reprise_ligne";
+    /** Versions de l'application que la base a servies : une ligne par migration jouée. */
+    public static final String TABLE_VERSIONS = "defar_version";
 
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;

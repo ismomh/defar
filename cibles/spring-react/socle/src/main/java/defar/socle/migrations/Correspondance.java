@@ -40,20 +40,24 @@ import defar.socle.modele.SorteRelation;
  * @param codes     codes renommés d'une liste de valeurs : référence de la liste (« module:nom ») → (ancien code → nouveau),
  *                  mêmes règles
  * @param cycles    noms changés dans les cycles de vie, par référence ancienne de l'entité, mêmes règles
+ * @param fonctionnalites fonctionnalités renommées qui portent un cycle de vie ou un minuteur : référence ancienne → nouvelle
+ *                  (« module:nom »), mêmes règles
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
         Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, Map<String, String> reprises,
-        Map<String, Map<String, String>> codes, Map<String, CycleRenomme> cycles, List<String> appliques, List<String> ecartes) {
+        Map<String, Map<String, String>> codes, Map<String, CycleRenomme> cycles, Map<String, String> fonctionnalites, List<String> appliques,
+        List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
     public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-            Map.of(), List.of(), List.of());
+            Map.of(), Map.of(), List.of(), List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
-        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty() && codes.isEmpty() && cycles.isEmpty();
+        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty() && codes.isEmpty() && cycles.isEmpty()
+                && fonctionnalites.isEmpty();
     }
 
     /** Correspondance entre deux versions d'un modèle, d'après la trace des renommages. */
@@ -165,6 +169,8 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
                 Renommages.Operation::surReprise, "reprise", "reprise", sources, appliques, ecartes);
         Map<String, Map<String, String>> codes = codesRenommes(ancien, nouveau, renommages, appliques, ecartes);
         Map<String, CycleRenomme> cycles = CycleRenomme.de(ancien, nouveau, renommages, entites, appliques, ecartes);
+        Map<String, String> fonctionnalites = renommesSansAmbiguite(aIdentifiantsEnBase(ancien), aIdentifiantsEnBase(nouveau), renommages,
+                Renommages.Operation::surFonctionnalite, "fonctionnalite", "fonctionnalité", sources, appliques, ecartes);
 
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
@@ -195,8 +201,16 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
                 Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents),
-                Collections.unmodifiableMap(reprises), Collections.unmodifiableMap(codes), Collections.unmodifiableMap(cycles), List.copyOf(appliques),
-                List.copyOf(ecartes));
+                Collections.unmodifiableMap(reprises), Collections.unmodifiableMap(codes), Collections.unmodifiableMap(cycles),
+                Collections.unmodifiableMap(fonctionnalites), List.copyOf(appliques), List.copyOf(ecartes));
+    }
+
+    /** Fonctionnalités (« module:nom ») qui portent un cycle de vie ou un minuteur : les seules dont la base garde le nom. */
+    private static java.util.Set<String> aIdentifiantsEnBase(Modele modele) {
+        java.util.Set<String> refs = new java.util.LinkedHashSet<>();
+        modele.workflows().forEach(w -> refs.add(String.valueOf(w.get("feature"))));
+        modele.minuteurs().forEach(m -> refs.add(String.valueOf(m.get("feature"))));
+        return refs;
     }
 
     /**
@@ -217,7 +231,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
                 }
             }
         }
-        boolean feminin = "reprise".equals(quoi);
+        boolean feminin = "reprise".equals(quoi) || "fonctionnalité".equals(quoi);
         Map<String, String> retenus = new LinkedHashMap<>();
         for (Map.Entry<String, String> renomme : courant.entrySet()) {
             String avant = renomme.getKey();
