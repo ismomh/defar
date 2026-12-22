@@ -368,9 +368,10 @@ function refuserActivationGenerique(espace, fichier, avant) {
 /** Applique une opération générique en place puis la garde des capacités sur app.json. */
 /**
  * Une approbation de document (signoffs.json) n'est écrite que par l'analyste, depuis le studio, par approuverDocument
- * (décision 9) : les opérations génériques ne l'écrivent pas.
+ * (décision 9) : les opérations génériques ne l'écrivent pas. La trace des renommages (renames.json), par renommer seul.
  */
-function refuserApprobationGenerique(fichier) {
+function refuserFichierReserve(fichier) {
+  if (fichier === FICHIER_RENOMMAGES) echec('renames.json (trace des renommages) ne s\'écrit que par l\'opération renommer', 'renommages-reserves');
   if (fichier === FICHIER_SIGNOFFS) echec('signoffs.json (approbations des documents) ne s\'écrit que par approuverDocument, depuis le studio', 'approbation-reservee');
 }
 
@@ -712,6 +713,21 @@ function attributionsDe(espace, module, nomEntite, attribut) {
 const SCHEMA_DOCUMENTS = 'https://fabrique.local/schemas/documents/v1.json';
 const SCHEMA_SIGNOFFS = 'https://fabrique.local/schemas/signoffs/v1.json';
 const FICHIER_SIGNOFFS = 'signoffs.json';
+const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
+const FICHIER_RENOMMAGES = 'renames.json';
+/** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document' };
+
+/**
+ * Ajoute un renommage à renames.json : la ligne voyage avec le modèle qu'elle décrit, donc un brouillon abandonné ou
+ * une ligne refusée n'y laisse rien.
+ */
+function consignerRenommage(espace, { genre, module, entite, ancien, nouveau }) {
+  const kind = SORTES_DE_RENOMMAGE[genre];
+  if (!kind) return;
+  if (!espace.fichiers.has(FICHIER_RENOMMAGES)) espace.fichiers.set(FICHIER_RENOMMAGES, { $schema: SCHEMA_RENOMMAGES, renames: [] });
+  (espace.fichiers.get(FICHIER_RENOMMAGES).renames ??= []).push({ kind, module, ...(genre === 'membre' ? { entity: entite } : {}), from: ancien, to: nouveau });
+}
 
 /** documents.json d'un module (créé à la demande) : [chemin, document]. */
 function documentsDuModule(espace, module, { creer = false } = {}) {
@@ -1030,7 +1046,9 @@ const OPERATIONS = {
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }
-    return { modifications: renommerDansEspace(espace, cible) };
+    const modifications = renommerDansEspace(espace, cible);
+    consignerRenommage(espace, cible);
+    return { modifications };
   },
   // Création depuis rien : l'application, ses modules, leurs fonctionnalités, rôles et dépendances.
   creerApplication(espace, { nom, label, description, version = '0.1.0', cible = 'spring-react', langue = 'fr', fuseau, devise }) {
@@ -2447,7 +2465,7 @@ const OPERATIONS = {
   // de docs/conception-primitives.md) ; ni activations d'app.json, ni un module du catalogue porteur d'un bloc
   // activation dans modules.catalog : activerCapacite et desactiverCapacite (docs/conception-capacites.md, section 9).
   ajouter(espace, { fichier, chemin, valeur }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!cheminDeProjetValide(fichier)) echec(`« ${fichier} » n'est pas un fichier de métadonnées du projet (chemin relatif, sans « .. » ni dossier caché, extension .json)`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -2460,7 +2478,7 @@ const OPERATIONS = {
     });
   },
   remplacer(espace, { fichier, chemin, valeur }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     refuserTypesDElements(espace, fichier, chemin, valeur);
     avecGardeDesCapacites(espace, fichier, () => {
@@ -2469,7 +2487,7 @@ const OPERATIONS = {
     });
   },
   supprimer(espace, { fichier, chemin }) {
-    refuserApprobationGenerique(fichier);
+    refuserFichierReserve(fichier);
     if (!espace.fichiers.has(fichier)) echec(`le fichier « ${fichier} » n'existe pas`);
     avecGardeDesCapacites(espace, fichier, () => {
       if (chemin === '') espace.fichiers.delete(fichier);
