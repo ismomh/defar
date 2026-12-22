@@ -25,6 +25,7 @@ import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
 import * as reprise from './reprise.js';
 import { dansLaPortee } from '../portee.js';
+import { refusDeFichier } from '../fichiers-admis.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const A_UN = new Set(['manyToOne', 'oneToOne']);
@@ -902,7 +903,7 @@ export class Moteur {
    * Convertit une valeur reçue (JSON de l'API) en valeur enregistrée ; signale les valeurs mal formées. attache :
    * qui écrit, et dans quel enregistrement ({ session, id }, id absent pour un enregistrement nouveau), dont dépend
    * la garde d'un spécimen de signature ; null pour un brouillon (conditions d'affichage), où un spécimen n'est
-   * jamais reçu ni marqué.
+   * jamais reçu ni marqué. attache.confiance : valeur calculée par le modèle (action set), et non reçue de la personne.
    */
   convertir(ref, nom, m, valeur, erreurs, attache = null) {
     const erreur = (message) => { erreurs.push({ path: nom, code: 'format', message: `« ${m.label} » : ${message}` }); return undefined; };
@@ -948,6 +949,17 @@ export class Moteur {
         if (!attache || !this.specimenAdmis(fichier, ref, nom, attache)) return erreur('fichier inconnu');
         if (!fichier.specimen) this.magasin.remplacer('_files', { ...fichier, specimen: true });
       } else if (fichier.specimen) return erreur('fichier inconnu');
+      // Attacher un fichier le fait lire à qui lit l'enregistrement : la personne doit le lire elle-même (même refus qu'un
+      // fichier absent), et les limites de l'attribut (accept, maxSize) valent aussi pour un fichier déposé sans le nommer.
+      // Le fichier que porte déjà l'attribut n'est pas rejugé (docs/execution.md, « API »).
+      if (attache && !attache.session.systeme && !attache.confiance) {
+        const porte = attache.id ? this.magasin.lire(ref, attache.id)?.[nom]?.id === fichier.id : false;
+        if (!porte) {
+          if (!m.renderOnly && !this.fichierLisible(attache.session, fichier)) return erreur('fichier inconnu');
+          const refus = refusDeFichier(nom, m, fichier);
+          if (refus.length) { erreurs.push(...refus); return undefined; }
+        }
+      }
       return { id: fichier.id, name: fichier.name, size: fichier.size, contentType: fichier.contentType };
     }
     return valeur;
@@ -980,7 +992,7 @@ export class Moteur {
    * l'appelant fournit la liste formats : l'erreur y est alors ajoutée et la valeur omise, pour être
    * rendue avec les autres erreurs de validation (docs/contrat-api.md, « Ordre des contrôles en écriture »).
    */
-  normaliser(ref, entree, { technique = false, formats = null, session = SYSTEME, id = null } = {}) {
+  normaliser(ref, entree, { technique = false, formats = null, session = SYSTEME, id = null, confiance = false } = {}) {
     if (!estObjet(entree)) mauvaiseRequete('un objet est attendu');
     const e = this.entite(ref);
     const erreurs = formats ?? [];
@@ -990,7 +1002,7 @@ export class Moteur {
       if (technique && m?.hidden) { valeurs[nom] = brut; continue; }
       if (nom === 'id' || nom.startsWith('_')) continue;
       if (!m || m.hidden) mauvaiseRequete(`« ${nom} » n'est ni un attribut ni une relation de « ${e.name} »`);
-      const valeur = this.convertir(ref, nom, m, brut, erreurs, { session, id });
+      const valeur = this.convertir(ref, nom, m, brut, erreurs, { session, id, confiance });
       if (valeur !== undefined) valeurs[nom] = valeur;
     }
     if (!formats && erreurs.length) invalide(erreurs);
@@ -1986,11 +1998,7 @@ Object.assign(Moteur.prototype, {
     if (entity !== undefined || attribute !== undefined) {
       const m = this.entite(entity).members[attribute];
       if (!m || (m.type !== 'file' && m.type !== 'image')) mauvaiseRequete(`« ${attribute} » n'est pas un attribut de type fichier de « ${entity} »`);
-      const erreurs = [];
-      if (m.accept && !m.accept.includes(contentType)) erreurs.push({ path: attribute, code: 'format', message: `« ${m.label} » : type de fichier non admis (${m.accept.join(', ')})` });
-      const lu = /^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB)?$/i.exec(m.maxSize ?? '');
-      const maximum = lu ? Number(lu[1]) * { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 }[(lu[2] ?? 'B').toUpperCase()] : Infinity;
-      if (size > maximum) erreurs.push({ path: attribute, code: 'max', message: `« ${m.label} » : le fichier dépasse ${m.maxSize}` });
+      const erreurs = refusDeFichier(attribute, m, { name, contentType, size });
       if (erreurs.length) invalide(erreurs);
     }
     const fichier = { id: this.magasin.nouvelIdentifiant(), name, contentType, size, content, by: session.login, at: this.instant() };
@@ -2009,8 +2017,14 @@ Object.assign(Moteur.prototype, {
     // Spécimen de signature, attaché ou l'ayant été (marque specimen, posée par convertir et jamais retirée) : servi à
     // personne, déposant et titulaire compris (docs/execution.md, « Spécimens de signature ») ; seul le rendu d'un
     // document le lit.
-    if (fichier.specimen) introuvable('fichier inconnu');
-    if (fichier.by === session.login) return fichier;
+    if (fichier.specimen || !this.fichierLisible(session, fichier)) introuvable('fichier inconnu');
+    return fichier;
+  },
+
+  /** La personne lit-elle ce fichier (hors spécimen) ? Elle l'a déposé, ou lit un enregistrement vivant qui le porte. */
+  fichierLisible(session, fichier) {
+    const { id } = fichier;
+    if (session.login && fichier.by === session.login) return true;
     for (const [ref, e] of Object.entries(this.modele.entities)) {
       // Un attribut renderOnly ne fait jamais lire un fichier à ses lecteurs, même s'il n'est pas (encore) marqué.
       const attributs = Object.entries(e.members).filter(([, m]) => (m.type === 'file' || m.type === 'image') && !m.renderOnly).map(([nom]) => nom);
@@ -2019,10 +2033,10 @@ Object.assign(Moteur.prototype, {
         const porteurs = enr._deleted ? [] : attributs.filter((nom) => enr[nom]?.id === id);
         if (!porteurs.length) continue;
         const acces = this.acces(session, ref, enr);
-        if (acces.visible && porteurs.some((nom) => acces.niveau(nom) !== 'none')) return fichier;
+        if (acces.visible && porteurs.some((nom) => acces.niveau(nom) !== 'none')) return true;
       }
     }
-    return introuvable('fichier inconnu');
+    return false;
   },
 
   /**

@@ -60,8 +60,8 @@ export function valeursDeLEntree(meta: MetaApplication, entite: Reference, entre
     .filter((x): x is string => x !== null);
 }
 
-export function PanneauDHistorique({ entite, id, version }: { entite: Reference; id: string; version?: number }) {
-  const [ouvert, setOuvert] = useState(false);
+export function PanneauDHistorique({ entite, id, version, ouvertDOffice = false }: { entite: Reference; id: string; version?: number; ouvertDOffice?: boolean }) {
+  const [ouvert, setOuvert] = useState(ouvertDOffice);
   return (
     <Collapse
       className="df-historique"

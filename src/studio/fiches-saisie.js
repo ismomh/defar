@@ -174,8 +174,24 @@ function formeDuComposant(type, corps) {
 }
 
 /**
+ * Une liste d'enregistrements (docs/conception-vues-et-ouverture.md, section 3) peut porter des vues ; `ouvre` dit que
+ * ses lignes mènent à une fiche, sans quoi une ouverture proposée ne ferait rien. Mêmes conditions que le validateur
+ * (verifierVues, verifierOuverture). Rend { entite, ouvre? }, ou null.
+ */
+function listeOuverte(espace, module, doc, type, corps) {
+  if (!['table', 'list'].includes(type) || !Array.isArray(corps.bind) || corps.relation !== undefined || corps.measure !== undefined) return null;
+  if (![undefined, false, 'false'].includes(corps.selectable)) return null;
+  const entite = corps.entity ?? doc?.entity;
+  if (typeof entite !== 'string') return null;
+  const vise = corps.screen === undefined ? null
+    : [...espace.fichiers].find(([f, d]) => f.startsWith(`modules/${module}/features/`) && f.includes('/screens/') && d?.id === corps.screen)?.[1];
+  const ouvre = corps.screen === undefined || (vise?.template === 'form' && vise.entity === entite);
+  return { entite, ...(ouvre ? { ouvre: true } : {}) };
+}
+
+/**
  * Composants d'un écran, en profondeur d'abord : [{ pointeur, freres, attendu, cleLibelle?, libelleDomaine?,
- * conteneur? }]. `pointeur` désigne le composant (« /content/1/card/content/0 ») ; son dernier segment est sa place
+ * conteneur?, liste? (listeOuverte) }]. `pointeur` désigne le composant (« /content/1/card/content/0 ») ; son dernier segment est sa place
  * parmi `freres` éléments de la même liste, et ce qui le précède (« /content/1 », ou « /content/1/card/slots/footer »)
  * son conteneur et son emplacement. `attendu` est le composant sans ses enfants (décision 14) : type, libellé écrit
  * (`cleLibelle`), rôles, condition et lien s'y lisent.
@@ -215,6 +231,7 @@ export function composantsDeLEcran(espace, module, doc) {
       const pointeur = `${base}/${index}`;
       const cle = cleLibelle(type, corps);
       const binds = [].concat(corps.bind ?? []).filter((b) => typeof b === 'string');
+      const listeVues = listeOuverte(espace, module, doc, type, corps);
       // Le type, le libellé écrit, les rôles, la condition et le lien se lisent dans `attendu` (rien n'est dit deux fois :
       // cible de 22 Ko d'une fiche) ; le conteneur, la place et la profondeur, dans le pointeur.
       sortie.push({
@@ -222,6 +239,7 @@ export function composantsDeLEcran(espace, module, doc) {
         attendu: formeDuComposant(type, corps),
         ...(cle ? { cleLibelle: cle } : {}),
         ...(type === 'table' && binds.length ? { colonnes: binds.map((b) => libelleChemin(b, objetDuTableau(corps)) ?? b) } : {}),
+        ...(listeVues ? { liste: listeVues } : {}),
         ...(type === 'field' && binds[0] ? { libelleDomaine: libelleChemin(binds[0]) } : {}),
         ...(CONTENEURS.has(type) && (corps.content === undefined || Array.isArray(corps.content)) ? { conteneur: true } : {}),
       });

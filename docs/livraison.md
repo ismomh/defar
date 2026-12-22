@@ -80,6 +80,14 @@ L'étape 5 ne concerne pas une première version, ni une version sans données e
 - Vérifiée : date, par, résultat ; retour à la version d'avant : oui / non
 ```
 
+## Failles des composants
+
+Chaque mois, l'exploitant confronte les composants de la version en service aux failles publiées depuis ([`modele-de-menace.md`](modele-de-menace.md), « Dépendances ») :
+
+```
+node cibles/spring-react/outils/audit-dependances.mjs <livraison>/composants-serveur.cdx.json <livraison>/composants-client.cdx.json
+```
+
 ## Limites
 
 - Les empreintes disent qu'une livraison n'a pas été altérée depuis son approbation, à condition que la fiche soit gardée ailleurs. La livraison n'est pas signée par une clé : cela dépend de l'organisation (L8).

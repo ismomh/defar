@@ -120,6 +120,8 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 `rendu/Tableau.tsx`, sur le `Table` d'Ant Design (décisions DT-1 à DT-11, [registre](decisions/registre.md), DA-18). Rien de nouveau dans le
 modèle ni dans le contrat : tri, page, filtre et compte restent faits par le serveur.
 
+- **Liste principale** (`listePrincipale`, `modele/modele.ts`) : une seule par écran, celle de son entité, à défaut la première. Elle donne le
+  compte du titre et garde page, tri, filtres et fiche ouverte dans l'adresse ; une autre liste du même écran garde son état pour elle.
 - **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
   filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
 - **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
@@ -201,7 +203,7 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
 | `modal`, `drawer` | Fenêtre et panneau, fermés tant qu'un bouton `opens` ne les ouvre pas |
 | `input`, `select`, `checkbox`, `radio`, `switch` sans `bind` | Saisie de maquette, sans effet sur les données |
 | `table`, `list` sans `bind` | Rangées écrites dans l'écran ; pour `list`, à défaut de contenu, `rows` écrites dans une chaîne (« Simple\|Liste » : un élément par segment) ou une liste de lignes ; un `rows` numérique (lignes fictives de la maquette) ne dessine rien |
-| `badge`, `alert`, `toast`, `note`, `kpi`, `empty`, `stepper`, `progress`, `timeline`, `dropdown`, `avatar`, `icon` | Équivalent Ant Design |
+| `badge`, `alert`, `toast` (sauf un message flottant sans `when`, qui annoncerait un acte non fait), `note`, `kpi`, `empty`, `stepper`, `progress`, `timeline`, `dropdown`, `avatar`, `icon` | Équivalent Ant Design |
 | `placeholder` | Zone réservée (graphique, image, carte) avec son libellé |
 | `layout`, `device`, `marker`, `states`/`state` | Contenu seul : la coquille tient lieu de squelette |
 | `nav`, `sidebar`, `toolbar`, `specs`, `flow` | Rien : éléments de pure maquette |
@@ -216,7 +218,13 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   compteur mènent aux décisions attendues, avec l'étape qui attend la personne, la structure de la demande et
   l'échéance (deux colonnes qui ne paraissent que si une tâche de la page les remplit) ; une carte par tâche sur
   téléphone ; les états sont des pastilles colorées d'après le workflow.
-- **Historique** (`src/ecrans/Historique.tsx`) : sous le panneau d'approbation, un enregistrement d'une entité
+- **Fiche** (`src/ecrans/PageEcran.tsx`) : le nom de l'enregistrement en titre, sa nature et son état au-dessus ;
+  « Votre décision est attendue » en tête pour qui peut décider (`BandeauDeDecision`) ; la dernière rangée de
+  boutons reste en vue au bas. En pleine page et dès 1280 px, le circuit et l'historique (ouvert) sont à droite ;
+  sinon le circuit est avant le contenu, l'historique après.
+- **Points à corriger** (`src/ecrans/ResumeDesErreurs.tsx`) : les erreurs d'une saisie en tête, un lien par champ,
+  qui ouvre au besoin son onglet ; un assistant garde ses erreurs à leur étape.
+- **Historique** (`src/ecrans/Historique.tsx`) : avec le circuit, un enregistrement d'une entité
   qui a un workflow porte un panneau repliable « Historique ». Le journal (`GET …/{id}/_history`, 50 entrées
   par page) est lu **à l'ouverture du panneau**, pas avec l'enregistrement, puis relu quand `_version` change
   (transition, décision). Chaque acte s'y lit en une phrase avec les libellés figés (« « Soumettre » :

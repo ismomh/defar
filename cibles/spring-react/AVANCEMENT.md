@@ -48,7 +48,7 @@ Fait :
 
 | Sujet | Où |
 |---|---|
-| Projet Maven : parent `defar:defar-spring-react`, module `defar:defar-socle`, Spring Boot 4.2.0 (dernière 4.2.x sur Maven Central le 5 décembre 2026), Java 21 | `pom.xml`, `socle/pom.xml`, `.mvn/jvm.config` (console en UTF-8) |
+| Projet Maven : parent `defar:defar-spring-react`, module `defar:defar-socle`, Spring Boot 4.2.1 (depuis le 22 décembre 2026, pour Tomcat 11.0.30 : faille GHSA-hjgg-fgrg-v37h vue par l'audit), Java 21 | `pom.xml`, `socle/pom.xml`, `.mvn/jvm.config` (console en UTF-8) |
 | Grappe PostgreSQL locale (`demarrer`, `arreter`, `etat`) | `outils/postgres-local.sh` |
 | Valeurs JSON en décimal exact | `defar.socle.json` |
 | Modèle résolu « defar-modele/1 » en objets immuables | `defar.socle.modele` (`ChargeurModele`, `Modele`) |

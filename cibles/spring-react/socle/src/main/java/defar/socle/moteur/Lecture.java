@@ -1186,32 +1186,41 @@ public final class Lecture {
             // Spécimen de signature, attaché ou l'ayant été (marque specimen, posée par convertir et jamais retirée) :
             // servi à personne, déposant et titulaire compris (docs/execution.md, « Spécimens de signature ») ; seul le
             // rendu d'un document le lit.
-            if (fichier == null || fichier.specimen()) {
+            if (fichier == null || fichier.specimen() || !fichierLisible(session, fichier)) {
                 throw Probleme.introuvable("fichier inconnu");
             }
-            if (session.login() != null && session.login().equals(fichier.deposePar())) {
-                return fichier;
-            }
-            // Un attribut renderOnly ne rend jamais son fichier lisible : sa valeur porte la marque specimen ; par prudence
-            // (une base où la marque manquerait), il n'est pas compté parmi les porteurs.
-            for (Entite e : moteur.modele.entites().values()) {
-                List<Membre> attributs = e.membres().values().stream()
-                        .filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier() && m.option("renderOnly") == null).toList();
-                if (attributs.isEmpty()) {
-                    continue;
-                }
-                Requete requete = new Requete(moteur.modele, e);
-                requete.si(Fragment.ou(attributs.stream().map(m -> moteur.magasin.vaut(requete, m, id)).toList()));
-                for (Map<String, Object> enr : moteur.magasin.enregistrements(requete)) {
-                    Acces acces = moteur.acces(session, e, enr);
-                    boolean lisible = attributs.stream().anyMatch(m -> enr.get(m.nom()) instanceof Map<?, ?> valeur && id.equals(valeur.get("id"))
-                            && acces.niveau(m.nom()) != NiveauAcces.NONE);
-                    if (acces.visible() && lisible) {
-                        return fichier;
-                    }
-                }
-            }
-            throw Probleme.introuvable("fichier inconnu");
+            return fichier;
         });
+    }
+
+    /**
+     * La personne lit-elle ce fichier (hors spécimen, dans une transaction) ? Elle l'a déposé, ou lit un enregistrement
+     * vivant qui le porte dans un attribut lisible.
+     */
+    boolean fichierLisible(Session session, Magasin.Fichier fichier) {
+        String id = fichier.id();
+        if (session.login() != null && session.login().equals(fichier.deposePar())) {
+            return true;
+        }
+        // Un attribut renderOnly ne rend jamais son fichier lisible : sa valeur porte la marque specimen ; par prudence
+        // (une base où la marque manquerait), il n'est pas compté parmi les porteurs.
+        for (Entite e : moteur.modele.entites().values()) {
+            List<Membre> attributs = e.membres().values().stream()
+                    .filter(m -> m.estAttribut() && !m.estCalcule() && m.type().estFichier() && m.option("renderOnly") == null).toList();
+            if (attributs.isEmpty()) {
+                continue;
+            }
+            Requete requete = new Requete(moteur.modele, e);
+            requete.si(Fragment.ou(attributs.stream().map(m -> moteur.magasin.vaut(requete, m, id)).toList()));
+            for (Map<String, Object> enr : moteur.magasin.enregistrements(requete)) {
+                Acces acces = moteur.acces(session, e, enr);
+                boolean lisible = attributs.stream().anyMatch(m -> enr.get(m.nom()) instanceof Map<?, ?> valeur && id.equals(valeur.get("id"))
+                        && acces.niveau(m.nom()) != NiveauAcces.NONE);
+                if (acces.visible() && lisible) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

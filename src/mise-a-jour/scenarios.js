@@ -57,7 +57,7 @@ export async function jouerMiseAJour({ cible, dossierProjet, catalogue, sortie, 
   const scenarios = scenariosDeMiseAJour(dossierProjet);
   if (!scenarios.length) return { resultats: [] };
   if (!cible.essaiDeMiseAJour) return { resultats: [], raison: `la cible « ${cible.nom} » ne sait pas mettre une base à jour à l'essai` };
-  if (!miseAJourAVenir(dossierProjet, { modele }).aJour) return { resultats: [], raison: 'la version n\'est pas préparée sur ce modèle' };
+  if (!miseAJourAVenir(dossierProjet, { modele, catalogue }).aJour) return { resultats: [], raison: 'la version n\'est pas préparée sur ce modèle' };
   const depart = departDeLaMiseAJour(dossierProjet);
   if (!depart.essai) return { resultats: [], raison: 'la version en service a été archivée sans son jeu d\'essai' };
   const applications = await cible.essaiDeMiseAJour({ dossierProjet, catalogue, sortie, depart: { ...depart, ressources } });

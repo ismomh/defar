@@ -63,9 +63,14 @@ public final class Ecriture {
      * Qui écrit une valeur, et dans quel enregistrement (docs/execution.md, « Spécimens de signature ») : la garde
      * d'un spécimen en dépend. {@code session} est la personne qui écrit vraiment (l'auteur d'un enfant de
      * composition, écrit au nom du système), ou le système (chargement, réaction) ; {@code enregistrement} est
-     * {@code null} pour un enregistrement nouveau.
+     * {@code null} pour un enregistrement nouveau. {@code confiance} : valeur calculée par le modèle (action
+     * {@code set}), et non reçue de la personne.
      */
-    record Attache(Session session, Entite entite, String enregistrement) {
+    record Attache(Session session, Entite entite, String enregistrement, boolean confiance) {
+
+        Attache(Session session, Entite entite, String enregistrement) {
+            this(session, entite, enregistrement, false);
+        }
     }
 
     Ecriture(Moteur moteur, Validation validation) {
@@ -149,6 +154,19 @@ public final class Ecriture {
                 } else if (fichier.specimen()) {
                     yield erreur(m, "fichier inconnu", erreurs);
                 }
+                // Attacher un fichier le fait lire à qui lit l'enregistrement : la personne doit le lire elle-même (même
+                // refus qu'un fichier absent), et les limites de l'attribut (accept, maxSize) valent aussi pour un fichier
+                // déposé sans le nommer. Le fichier que porte déjà l'attribut n'est pas rejugé (docs/execution.md, « API »).
+                if (attache != null && !attache.session().systeme() && !attache.confiance() && !porteDeja(attache, m, fichier)) {
+                    if (m.option("renderOnly") == null && !moteur.lecture().fichierLisible(attache.session(), fichier)) {
+                        yield erreur(m, "fichier inconnu", erreurs);
+                    }
+                    List<Map<String, Object>> refus = refusDeFichier(m, fichier.nom(), fichier.typeDeContenu(), fichier.taille());
+                    if (!refus.isEmpty()) {
+                        erreurs.addAll(refus);
+                        yield ABSENT;
+                    }
+                }
                 yield Magasin.valeurDeFichier(fichier);
             }
         };
@@ -178,6 +196,15 @@ public final class Ecriture {
             return false;
         }
         return !moteur.magasin.fichierPorteAilleurs(fichier.id(), attache.entite(), m, attache.enregistrement());
+    }
+
+    /** L'attribut de l'enregistrement modifié porte-t-il déjà ce fichier ? */
+    private boolean porteDeja(Attache attache, Membre m, Magasin.Fichier fichier) {
+        if (attache.enregistrement() == null) {
+            return false;
+        }
+        Map<String, Object> avant = moteur.magasin.lire(attache.entite(), attache.enregistrement());
+        return avant != null && avant.get(m.nom()) instanceof Map<?, ?> valeur && fichier.id().equals(valeur.get(Magasin.ID));
     }
 
     private static Object erreur(Membre m, String message, List<Map<String, Object>> erreurs) {
@@ -252,6 +279,11 @@ public final class Ecriture {
      */
     public Map<String, Object> normaliser(Entite e, Object entree, Session session, String enregistrement) {
         return normaliser(e, entree, false, new Attache(session, e, enregistrement));
+    }
+
+    /** Comme {@link #normaliser(Entite, Object, Session, String)}, pour une valeur que calcule le modèle (action {@code set}). */
+    public Map<String, Object> normaliserCalculee(Entite e, Object entree, Session session, String enregistrement) {
+        return normaliser(e, entree, false, new Attache(session, e, enregistrement, true));
     }
 
     /** Sépare les compositions reçues (nom → lignes des enfants) des autres valeurs, qu'elle laisse dans la table donnée. */
@@ -905,18 +937,7 @@ public final class Ecriture {
             if (m == null || !m.estAttribut() || !m.type().estFichier()) {
                 throw Probleme.mauvaiseRequete("« " + depot.get("attribute") + " » n'est pas un attribut de type fichier de « " + depot.get("entity") + " »");
             }
-            List<Map<String, Object>> erreurs = new ArrayList<>();
-            if (m.option("accept") instanceof List<?> admis && !admis.isEmpty() && !admis.contains(type)) {
-                erreurs.add(Probleme.erreur(m.nom(), "format", "« " + m.libelle() + " » : type de fichier non admis ("
-                        + String.join(", ", admis.stream().map(String::valueOf).toList()) + ")"));
-            }
-            Matcher taille = TAILLE.matcher(m.option("maxSize") instanceof String maximum ? maximum : "");
-            if (taille.matches()) {
-                BigDecimal maximum = new BigDecimal(taille.group(1)).multiply(BigDecimal.valueOf(UNITES.get(taille.group(2) == null ? "B" : taille.group(2).toUpperCase(Locale.ROOT))));
-                if (BigDecimal.valueOf(octets.length).compareTo(maximum) > 0) {
-                    erreurs.add(Probleme.erreur(m.nom(), "max", "« " + m.libelle() + " » : le fichier dépasse " + m.option("maxSize")));
-                }
-            }
+            List<Map<String, Object>> erreurs = refusDeFichier(m, nom, type, octets.length);
             if (!erreurs.isEmpty()) {
                 throw Probleme.invalide(erreurs);
             }
@@ -926,5 +947,33 @@ public final class Ecriture {
             moteur.magasin.deposerFichier(new Magasin.Fichier(id, nom, type, octets.length, octets, session.login()), moteur.maintenant());
             return moteur.magasin.fichier(id);
         });
+    }
+
+    /**
+     * Erreurs de validation d'un fichier pour un attribut (codes {@code format} et {@code max}), les mêmes que
+     * {@code refusDeFichier} de la référence ({@code src/fichiers-admis.js}).
+     */
+    private static List<Map<String, Object>> refusDeFichier(Membre m, String nom, String type, long octets) {
+        List<Map<String, Object>> erreurs = new ArrayList<>();
+        if (m.option("accept") instanceof List<?> admis && !admis.isEmpty() && admis.stream().map(String::valueOf).noneMatch(a -> typeAdmis(a, nom, type))) {
+            erreurs.add(Probleme.erreur(m.nom(), "format", "« " + m.libelle() + " » : type de fichier non admis ("
+                    + String.join(", ", admis.stream().map(String::valueOf).toList()) + ")"));
+        }
+        Matcher taille = TAILLE.matcher(m.option("maxSize") instanceof String maximum ? maximum : "");
+        if (taille.matches()) {
+            BigDecimal maximum = new BigDecimal(taille.group(1)).multiply(BigDecimal.valueOf(UNITES.get(taille.group(2) == null ? "B" : taille.group(2).toUpperCase(Locale.ROOT))));
+            if (BigDecimal.valueOf(octets).compareTo(maximum) > 0) {
+                erreurs.add(Probleme.erreur(m.nom(), "max", "« " + m.libelle() + " » : le fichier dépasse " + m.option("maxSize")));
+            }
+        }
+        return erreurs;
+    }
+
+    /** Une entrée d'{@code accept} : type MIME comparé tel quel, famille ({@code image/*}) ou extension du nom ({@code .docx}, sans la casse). */
+    private static boolean typeAdmis(String admis, String nom, String type) {
+        if (admis.startsWith(".")) {
+            return nom.toLowerCase(Locale.ROOT).endsWith(admis.toLowerCase(Locale.ROOT));
+        }
+        return admis.endsWith("/*") ? type.startsWith(admis.substring(0, admis.length() - 1)) : admis.equals(type);
     }
 }
