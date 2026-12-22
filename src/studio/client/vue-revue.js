@@ -3,7 +3,7 @@
 // lignes retenues ; revue demandée et retours du relecteur.
 import { libelleOrigine, SIGNALEMENTS, perimetreTexte, sorteLigne, titreLigne } from '../interface.js';
 import * as S from '../interface.js';
-import { JETON, appeler } from './api.js';
+import { JETON, adresseApi, appeler } from './api.js';
 import { badgeStatut, date, echapper, elementFil, fenetreInerte, messages, page, pluriel, technique } from './commun.js';
 import { contenuPerime, dessiner } from './dessin.js';
 import { panneauHistorique, rouvrirHistoriques } from './historique-apercu.js';
@@ -196,7 +196,7 @@ function blocRevue(p) {
 
 /** Télécharge une page de revue (lue avec le jeton, jamais ouverte dans l'origine du studio). */
 export async function telechargerRevue(fichier) {
-  const r = await fetch(`/api/revues/${encodeURIComponent(fichier)}`, { headers: { 'x-defar-jeton': JETON } });
+  const r = await fetch(adresseApi(`/api/revues/${encodeURIComponent(fichier)}`), { headers: { 'x-defar-jeton': JETON } });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`);
   const lien = document.createElement('a');
   lien.href = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'application/octet-stream' }));
