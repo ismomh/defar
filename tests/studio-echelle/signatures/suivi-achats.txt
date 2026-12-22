@@ -1,4 +1,4 @@
-== accueil 31cafd4cfa37a32f (359 éléments)
+== accueil 0231d7c9dcb8991c (364 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -79,6 +79,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -358,7 +363,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin dc39c065af10ce05 (140 éléments)
+== besoin fe727a3bf9ed48d3 (145 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -443,6 +448,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -499,7 +509,7 @@ body [class="studio-app"]
       p
        a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 45 scénarios »
  noscript
-== anomalies aac24a3250e40ad4 (146 éléments)
+== anomalies 050d743ee69b07a1 (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -584,6 +594,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -646,7 +661,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets e19a7d62ad586316 (271 éléments)
+== objets 98ee7a5ce52cc099 (276 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -729,6 +744,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -918,7 +938,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 3b9733d83a10fa9a (168 éléments)
+== cycles 2782964c2d4838a2 (173 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1001,6 +1021,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -1087,7 +1112,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans da673dace33965a0 (243 éléments)
+== ecrans 5e8ad3f731d77b57 (248 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1170,6 +1195,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -1331,7 +1361,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits fe93dec338c95bab (322 éléments)
+== droits 147a4e021a6bc96b (327 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1414,6 +1444,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -1654,7 +1689,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 2d504b67aae51547 (148 éléments)
+== automatismes 378e38e06bb75fba (145 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1739,6 +1774,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-current="page" aria-label="Automatismes (0)" class="wf-sidebar-link is-active" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -1772,38 +1812,30 @@ body [class="studio-app"]
         p [class="studio-petit"] « 0 automatisme · Modèle actuel : le projet publié »
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
-        wf-empty
+        p [class="studio-petit"] « Rien n'est automatique dans cette application. »
+      section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [class="studio-fiche"]
+        div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
+        wf-empty [data-aucun-automatisme=""]
          div [class="wf-empty"]
           span [class="wf-empty-icon"]
            svg [aria-hidden="true" class="wf-ico"]
-          strong [class="wf-empty-title"] « Aucun automatisme »
-          div [class="wf-empty-text"] « Le modèle ne décrit ni traitement planifié ni service externe. »
-      section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
-       div [data-resume-module="achats"]
-        div [class="studio-detail-modele-tete"]
-         div
-          h2 [data-titre-fiche=""] « Module « Achats » »
-          p [class="studio-petit"] « achats · version 0.1.0 »
-        p [class="studio-phrase"] « Demandes d'achat, circuit d'approbation, commandes et réceptions. »
-        p [data-comptes-module=""] « · · · · »
-         a [href="#/modele/objets/achats"] « 6 objets gérés »
-         a [href="#/modele/regles/achats"] « 5 fonctionnalités »
-         a [href="#/modele/cycles/achats"] « 1 cycle de vie »
-         a [href="#/modele/ecrans/achats"] « 12 écrans »
-         a [href="#/modele/droits/achats"] « 7 rôles »
-        p [class="studio-petit"] « Ce module ne décrit ni traitement planifié ni service externe. »
+          strong [class="wf-empty-title"] « Rien n'est automatique dans cette application »
+          div [class="wf-empty-text"] « Vous pouvez faire agir l'application à date fixe, appeler un autre système, ou numéroter des enregistrements. »
+           div [class="studio-actions"]
+            a [class="studio-bouton-lien" data-ajouter-automatisme="" href="#/modele/automatismes/@nouveau?module=achats"] « Ajouter un automatisme »
+             wf-icon
+              svg [aria-hidden="true" class="wf-ico"]
         h3 « Réactions aux événements »
         ul [class="studio-regles" data-reactions=""]
          li [data-reaction="achats:solder-a-reception"] « Quand « Réception enregistrée » survient : solder la demande quand la livraison est complète (sous condition). »
+          a [href="#/modele/automatismes/achats/receptionner/@reaction/solder-a-reception"] « Ouvrir »
          li [data-reaction="achats:prevenir-acheteurs"] « Quand « Demande approuvée » survient : prévenir les acheteurs qu'une demande est à commander. »
+          a [href="#/modele/automatismes/achats/traiter-commandes/@reaction/prevenir-acheteurs"] « Ouvrir »
          li [data-reaction="achats:signaler-fournisseur-inactif"] « Quand « Activité d'un fournisseur modifiée » survient : signaler aux acheteurs qu'un fournisseur n'est plus actif (sous condition). »
-        p [class="studio-petit"] « Phrases recomposées par la plateforme à partir du modèle (déclencheur, événement, abonnements, réactions) ; la description technique est celle que lisent le moteur et les cibles. »
-        p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
-        section [class="studio-utilise" data-utilise-par=""]
-         h3 « Utilisé par »
-         p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
+          a [href="#/modele/automatismes/achats/traiter-commandes/@reaction/signaler-fournisseur-inactif"] « Ouvrir »
  noscript
-== parametres ec8cc0394a360cf8 (151 éléments)
+== parametres f488a39e48a9ebdf (156 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1888,6 +1920,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -1955,7 +1992,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures ac2ea395a8510fed (130 éléments)
+== structures db94d35b5d2c66d3 (135 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2040,6 +2077,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -2086,7 +2128,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 7fa5a59e3d5c6275 (145 éléments)
+== assistant ece0e288599047fd (150 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2171,6 +2213,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -2232,7 +2279,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions c4cec8d1191f788b (128 éléments)
+== propositions aa4a0f585a0f263b (133 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2317,6 +2364,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -2361,7 +2413,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon ff93e9b7b6bcbe52 (128 éléments)
+== brouillon f03ea3a5b733e356 (133 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2446,6 +2498,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -2490,7 +2547,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle de0ecc4ad0aab917 (156 éléments)
+== nouvelle 378600e7a70ffe5f (161 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2577,6 +2634,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -2647,7 +2709,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 915e3a521b7f3d5c (325 éléments)
+== ecran-choisi 26a30f95f164d22a (330 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2732,6 +2794,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -2973,7 +3040,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
             span [class="studio-petit"] « par entrée de menu · Achats »
  noscript
-== propositions-en-attente e3d36c587d086e05 (143 éléments)
+== propositions-en-attente f81bd413e0096275 (148 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3058,6 +3125,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -3117,7 +3189,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 17348471751e67a4 (202 éléments)
+== revue cb9c8e9d4ea76a01 (207 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3205,6 +3277,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -3320,7 +3397,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 15bc6ea739f4c066 (187 éléments)
+== brouillon-ouvert 636572d61bfc0acc (192 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3403,6 +3480,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -3508,7 +3590,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon eab0fe92bfc4c5c3 (211 éléments)
+== relecture-brouillon 5549e69727488e13 (216 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3596,6 +3678,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]

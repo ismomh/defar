@@ -29,6 +29,8 @@ import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
+import { agirAutomatisme, choisirDateEssai, choisirModuleAutomatisme, montrerReponse } from './vue-automatismes.js';
+import { apercevoirFormat } from './surfaces-automatismes.js';
 
 document.addEventListener('click', (ev) => {
   // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
@@ -53,6 +55,7 @@ document.addEventListener('click', (ev) => {
   ev.preventDefault();
   if (cible.dataset.action.startsWith('creation-')) { agirCreation(cible.dataset.action, cible); return; }
   if (cible.dataset.action.startsWith('plan-')) { agirPlan(cible.dataset.action, cible); return; }
+  if (cible.dataset.action.startsWith('automatisme-')) { agirAutomatisme(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
 for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
@@ -63,6 +66,7 @@ document.addEventListener('wf-change', (ev) => {
   if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
   if (ev.target.closest('wf-segmented[data-conv-mode-ia]')) { changerMode(ev.detail.index); return; }
   if (ev.target.closest('wf-segmented[data-reprise-onglet]')) { filtrerCompteRendu({ indiceOnglet: ev.detail.index }); return; }
+  if (ev.target.closest('wf-segmented[data-reponse-service]')) { montrerReponse(ev.detail.index); return; }
   const onglets = ev.target.closest('wf-tabs[data-onglets]');
   if (onglets) {
     etat.onglets[onglets.dataset.onglets] = ev.detail.index;
@@ -132,6 +136,8 @@ document.addEventListener('change', (ev) => {
   if (ev.target.matches('[data-creation-forme]')) { choisirForme(ev.target.value); return; }
   const creation = ev.target.closest('[data-creation-ecran] [data-cle-champ]');
   if (creation) { changerCreation(creation); return; }
+  if (ev.target.closest('wf-select[data-module-automatisme]')) { choisirModuleAutomatisme(ev.target.selectedIndex); return; }
+  if (ev.target.closest('[data-date-essai]')) { choisirDateEssai(ev.target.value); return; }
   // Surfaces de saisie (chantier 13) : un champ simple s'enregistre à sa sortie ; la sorte d'une contrainte à ajouter
   // montre ses champs.
   const sorteContrainte = ev.target.closest('[data-formulaire-contrainte] [data-nom="regle"]');
@@ -219,6 +225,8 @@ document.addEventListener('change', (ev) => {
 document.addEventListener('input', (ev) => {
   const creation = ev.target.closest('[data-creation-ecran] wf-input[data-cle-champ]');
   if (creation) { changerCreation(creation, { frappe: true }); return; }
+  const format = ev.target.closest('.studio-champ-format [data-nom="format"]');
+  if (format) apercevoirFormat(format);
   const hote = ev.target.closest('[data-champ]');
   if (hote) etat.formulaire[hote.dataset.champ] = ev.target.value;
   const conv = ev.target.closest('wf-input[data-conv]');

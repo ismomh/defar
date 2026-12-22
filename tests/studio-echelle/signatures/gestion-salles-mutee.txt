@@ -1,4 +1,4 @@
-== anomalies 8435ff0d202b2cbc (173 éléments)
+== anomalies 73c92d7b61312b19 (178 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -81,6 +81,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -172,7 +177,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi 2d0939e574bb0ed6 (347 éléments)
+== ecran-choisi 60d5887efb23c860 (352 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -257,6 +262,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
@@ -520,7 +530,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente 515cbb21f5e3e479 (143 éléments)
+== propositions-en-attente 1876c999705dcd63 (148 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -605,6 +615,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -664,7 +679,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 0e18fa87bc4116e3 (179 éléments)
+== revue eb878e965006d1cb (184 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -752,6 +767,11 @@ body [class="studio-app"]
          a [aria-label="Paramètres (0)" class="wf-sidebar-link" href="#/modele/parametres"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]

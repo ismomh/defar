@@ -557,6 +557,8 @@ function deriver(valeurs, element) {
  * de vie, transition, rôle, rôle applicatif, paramètre). `element` : celui de la fiche d'où part le formulaire.
  */
 function elementCree(op, v, element = null) {
+  // Une création de plusieurs opérations (operationsDerivees) dit elle-même ce qu'elle ouvre.
+  if (op?.ouvrir) return remplir(op.ouvrir, v);
   const o = remplir(op, v);
   if (o.op === 'ajouterWorkflow') return { sorte: 'cycle', module: o.module, fonctionnalite: o.fonctionnalite, nom: (o.fichier ?? 'workflow.json').slice(0, -5) };
   if (o.op === 'ajouterTransition' && element?.sorte === 'cycle') return { sorte: 'transition', module: o.module, fonctionnalite: o.fonctionnalite, cycle: element.nom, nom: o.transition?.id };

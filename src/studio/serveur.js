@@ -32,6 +32,7 @@ import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revue
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { expliquerDroit } from './explication.js';
+import { choixDeCreation, essayerTraitement, exemplesDuFormat } from './fiche-automatisme.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
@@ -616,6 +617,25 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const contexte = await contexteDExecution(espace, catalogue);
     if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
     return expliquerDroit(contexte, espace, { persona: q.get('personne'), role: q.get('role'), entite: q.get('objet'), action: q.get('action'), enregistrement: q.get('enregistrement'), structure: q.get('structure') });
+  }
+
+  /**
+   * GET /api/automatismes/creation?module= : ce qu'il faut pour ajouter un automatisme ; /format?format= : ce que donne un
+   * modèle de numéro ; /essai?module=&fonctionnalite=&nom=&date= : prochains passages d'un traitement et enregistrements du jeu d'essai
+   * qu'il retiendrait à une date (maquette UX-L5, fiche-automatisme.js). Rien n'y est écrit.
+   */
+  async function automatisme(quoi, req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    if (quoi === 'format') return exemplesDuFormat((q.get('format') ?? '').slice(0, 200));
+    const { espace } = etatCourant();
+    if (quoi === 'creation') return choixDeCreation(espace, q.get('module'));
+    const date = q.get('date') || null;
+    if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) throw new ErreurHttp(400, 'la date de l\'essai s\'écrit AAAA-MM-JJ');
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
+    const r = essayerTraitement(contexte, { module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), nom: q.get('nom'), date });
+    if (!r) throw new ErreurHttp(404, 'ce traitement n\'existe pas dans le modèle actuel');
+    return r;
   }
 
   /**
@@ -1205,6 +1225,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
+    if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));

@@ -33,6 +33,7 @@ function modulesDuModele(index) {
       roles: (m.roles ?? []).map((r) => ({ nom: r.nom, label: r.label, fonctionnalites: (r.fonctionnalites ?? []).map((x) => (typeof x === 'number' ? fonctionnalites[x]?.nom : x)) })),
       cycles: parFonctionnalite('cycles', (c) => ({ nom: c.nom, label: c.label, etats: c.etats })),
       automatismes: parFonctionnalite('automatismes', (a) => ({ nom: a.nom, type: a.type, label: a.label })),
+      ...(m.numeros?.length ? { numeros: m.numeros.map((n) => ({ entite: n.entite, nom: n.nom, label: n.label })) } : {}),
       parametres: (m.parametres ?? []).map((p) => ({ nom: p.nom, label: p.label })),
       documents: (m.documents ?? []).map((d) => ({ nom: d.nom, label: d.label })),
       reprises: (m.reprises ?? []).map((d) => ({ nom: d.nom, label: d.label })),
@@ -75,7 +76,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
   const f = projet?.brouillon;
   const actif = vue === 'revue' ? 'propositions' : vue === 'relecture' ? 'brouillon' : vue;
   const k = comptesModele(projet);
-  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
+  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length + (m.numeros ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
   // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
   // sans lui, tout est montré comme avant).
@@ -105,9 +106,9 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     // Reprises de données (docs/conception-reprise.md, étape 5) : de même, avec la capacité import.
     ...(k.reprises || projet?.vues?.reprises ? [entree('reprises', 'Reprises', '#/modele/reprises', String(k.reprises ?? 0))] : []),
     ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
-    // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
-    // capacité activée en fournit le type (projet.vues.automatismes).
-    ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+    // Traitements planifiés, services externes, numéros automatiques (maquette UX-L5) : l'entrée est toujours là, le
+    // premier s'ajoutant depuis sa page.
+    entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes)),
     // Scénarios : l'entrée est toujours là, le premier s'écrivant depuis sa page.
     entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
     // Jeu d'essai : l'entrée est toujours là, la première personne s'ajoutant depuis sa page.
@@ -143,6 +144,10 @@ const OPERATIONS = {
   ajouterGroupeMenu: 'Ajouter au menu de l\'application', modifierGroupeMenu: 'Modifier un groupe du menu', supprimerGroupeMenu: 'Supprimer un groupe du menu',
   definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter un persona', modifierPersona: 'Modifier un persona', supprimerPersona: 'Supprimer un persona',
   definirHorloge: 'Fixer la date du jeu d\'essai', ajouterEnregistrement: 'Ajouter un enregistrement d\'essai', modifierEnregistrement: 'Modifier un enregistrement d\'essai', supprimerEnregistrement: 'Supprimer un enregistrement d\'essai',
+  'job.planifier': 'Planifier un traitement', 'job.modifierPlanification': 'Modifier un traitement planifié', 'service.modifierService': 'Modifier les réglages d\'un service',
+  definirReferenceSequentielle: 'Numéroter automatiquement', retirerReferenceSequentielle: 'Retirer une numérotation', attribuerReference: 'Attribuer un numéro à une transition', retirerAttributionDeReference: 'Ne plus attribuer un numéro à une transition',
+  ajouterEvenement: 'Ajouter un événement', modifierEvenement: 'Modifier un événement', supprimerEvenement: 'Supprimer un événement', ajouterAbonnement: 'Ajouter une réaction', modifierAbonnement: 'Modifier une réaction', supprimerAbonnement: 'Supprimer une réaction',
+  ajouterNotification: 'Ajouter un message', modifierNotification: 'Modifier un message', supprimerNotification: 'Supprimer un message', supprimerAutomatisme: 'Supprimer un automatisme',
   definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
 };
 /** Signalements d'une ligne à trancher : étiquette, classe et raison. */

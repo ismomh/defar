@@ -3012,7 +3012,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 24030a64b175975b (178 éléments)
+== automatismes a0bfa87a9c1b2507 (190 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3134,6 +3134,9 @@ body [class="studio-app"]
        div [class="studio-revue-entete"]
         h1 « Automatismes »
         p [class="studio-petit"] « 2 automatismes · Modèle actuel : le projet publié »
+        a [class="studio-bouton-lien" data-ajouter-automatisme="" href="#/modele/automatismes/@nouveau?module=conges"] « Ajouter un automatisme »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
         wf-input [class="studio-filtre" data-filtre-colonne="automatismes"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Automatismes »
@@ -3143,21 +3146,30 @@ body [class="studio-app"]
         p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
-        wf-accordion [class="studio-groupe" data-groupe="conges"]
+        wf-accordion [class="studio-groupe" data-groupe="job"]
          details [class="wf-accordion"]
           summary
-           span [class="wf-accordion-title"] « Congés »
-           span [class="wf-accordion-sub"] « 2 »
+           span [class="wf-accordion-title"] « Traitements planifiés »
+           span [class="wf-accordion-sub"] « 1 »
            svg [aria-hidden="true" class="wf-ico"]
           div [class="wf-accordion-body"]
            div [class="studio-liste studio-liste-objets"]
-            a [class="studio-ligne-objet" data-filtre="classer les brouillons perimes classement job · saisir ses demandes" data-ligne-objet="" href="#/modele/automatismes/conges/saisir-demandes/classement"]
+            a [class="studio-ligne-objet" data-filtre="classer les brouillons perimes classement saisir ses demandes" data-ligne-objet="" href="#/modele/automatismes/conges/saisir-demandes/classement"]
              strong « Classer les brouillons périmés »
-             span [class="studio-petit"] « job · Saisir ses demandes »
-            a [class="studio-ligne-objet" data-filtre="sirh de la direction sirh service · valider les demandes" data-ligne-objet="" href="#/modele/automatismes/conges/valider-demandes/sirh"]
+             span [class="studio-petit"] « Saisir ses demandes »
+        wf-accordion [class="studio-groupe" data-groupe="service"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Services externes »
+           span [class="wf-accordion-sub"] « 1 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="sirh de la direction sirh valider les demandes" data-ligne-objet="" href="#/modele/automatismes/conges/valider-demandes/sirh"]
              strong « SIRH de la direction »
-             span [class="studio-petit"] « service · Valider les demandes »
+             span [class="studio-petit"] « Valider les demandes »
       section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
        div [data-resume-module="conges"]
         div [class="studio-detail-modele-tete"]
          div
@@ -3185,7 +3197,7 @@ body [class="studio-app"]
         h3 « Réactions aux événements »
         ul [class="studio-regles" data-reactions=""]
          li [data-reaction="conges:declarer-absence-sirh"] « Quand « Demande validée » survient : déclarer l'absence au SIRH ; si l'appel réussit : ranger la référence du SIRH sur la demande ; si « SIRH de la direction » refuse ou reste indisponible environ cinq heures : prévenir la DRH d'une déclaration échouée. »
-        p [class="studio-petit"] « Phrases recomposées par la plateforme à partir du modèle (déclencheur, événement, abonnements, réactions) ; la description technique est celle que lisent le moteur et les cibles. »
+          a [href="#/modele/automatismes/conges/valider-demandes/@reaction/declarer-absence-sirh"] « Ouvrir »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -3923,7 +3935,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle d844bc39794e3e98 (190 éléments)
+== nouvelle d90517a825628006 (194 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4096,6 +4108,10 @@ body [class="studio-app"]
               tr
                td « service.declarerService »
                td « Déclarer un service externe »
+               td « Appels sortants »
+              tr
+               td « service.modifierService »
+               td « Modifier les réglages d'un service »
                td « Appels sortants »
               tr
                td « service.importerContrat »

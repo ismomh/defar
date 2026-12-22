@@ -329,7 +329,7 @@ const json = (v) => JSON.parse(JSON.stringify(v));
 
 describe('studio : vues et opérations d\'une capacité non activée masquées', () => {
   const projet = (vues, modules = []) => ({ validation: { erreurs: 0, avertissements: 0 }, modules, vues });
-  const entrees = (p) => json(S.itemsMenu({ projet: p, vue: 'accueil' })).filter((x) => /cycles|automatismes/.test(x));
+  const entrees = (p) => json(S.itemsMenu({ projet: p, vue: 'accueil' })).filter((x) => /cycles/.test(x));
 
   test('menu : « Cycles de vie » masqué sans capacité qui fournit les workflows ni cycle décrit ; gardé s\'il en décrit', () => {
     assert.deepEqual(entrees(projet({ cycles: false, automatismes: false })), []);
@@ -337,10 +337,6 @@ describe('studio : vues et opérations d\'une capacité non activée masquées',
     // Un cycle décrit reste visible (le modèle en parle, une anomalie le dit) ; sans « vues », tout est montré.
     assert.deepEqual(entrees(projet({ cycles: false }, [{ cycles: [{}] }])), ['[flow]Cycles de vie@#/modele/cycles{1}']);
     assert.deepEqual(entrees(projet(undefined)), ['[flow]Cycles de vie@#/modele/cycles{0}']);
-  });
-
-  test('menu : « Automatismes » montré dès qu\'une capacité activée en fournit le type, même sans élément', () => {
-    assert.deepEqual(entrees(projet({ cycles: false, automatismes: true })), ['[clock]Automatismes@#/modele/automatismes{0}']);
   });
 
   test('API : capacités, vues et opérations des seules capacités activées ; puis activées par une proposition', async () => {

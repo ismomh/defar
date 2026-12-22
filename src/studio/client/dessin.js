@@ -11,7 +11,7 @@ import { ficheDe, lireFiches } from './modele.js';
 import { vueAccueil } from './vue-accueil.js';
 import { vueAnomalies } from './vue-anomalies.js';
 import { vueAssistant } from './vue-assistant.js';
-import { fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
+import { chargerEssaiTraitement, fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
 import { vueBesoin } from './vue-besoin.js';
 import { vueBon } from './vue-bon.js';
 import { vueBrouillon } from './vue-brouillon.js';
@@ -267,6 +267,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
   if (r.vue === 'scenarios') await chargerScenarios(r);
   // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
+  if (r.element?.sorte === 'nouvelAutomatisme') etat.creationAutomatisme = await appeler('GET', `/api/automatismes/creation?${new URLSearchParams(r.element.module ? { module: r.element.module } : {})}`);
   if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
   let proposition = null;
   let vues = null;
@@ -324,7 +325,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.element?.sorte === 'nouvelAutomatisme' ? etat.creationAutomatisme : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
   Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
@@ -338,4 +339,5 @@ export async function charger({ garderMessage = false, siChange = false, differe
   chargerCreation();
   chargerApercuDocument();
   chargerEssaiReprise();
+  chargerEssaiTraitement();
 }

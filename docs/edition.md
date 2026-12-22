@@ -96,6 +96,10 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
 | `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
+| `modifierEvenement`, `supprimerEvenement` | `module`, `evenement`, et `changements` (label, description, version, payload) : l'entité d'un événement ne change pas ; un événement émis, écouté, exporté ou cité par un message ne se supprime pas |
+| `modifierAbonnement`, `supprimerAbonnement` | `module`, `fonctionnalite`, `abonnement`, et `changements` (label, event, when, reaction ; `when: null` retire la condition), contrôlés comme à l'ajout |
+| `modifierNotification`, `supprimerNotification` | `module`, `notification`, et `changements` (label, description, channels, subject, body, screen) ; un message encore envoyé ne se supprime pas |
+| `supprimerAutomatisme` | `module`, `fonctionnalite`, `element` : un traitement planifié ou un service externe, avec le contrat que lui seul cite et ses réponses simulées de `trial.json` ; un service encore appelé ne se supprime pas |
 | `ajouterApi` | `module`, `fonctionnalite`, `api` (forme de `feature.json` : `id`, `label`, `operation`, `entity`, `fields`…), `position` — membres de `fields` vérifiés |
 | `definirSimulation` | `module`, `service` (élément de type `service`), `operation` (operationId), `reponse` (`{ status, body? }`, `{ timeout: true }` ou une liste) — simulation par défaut du jeu d'essai (`trial.json`, `services`) |
 | `migrerElements` | `module`, `type` — migre les éléments périmés d'un type vers sa version courante (voir « Opérations des types et migrations ») |
@@ -153,6 +157,10 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 |---|---|
 | `ajouterEvenement` | `nom-invalide`, `evenement-existant`, `entite-inconnue`, `charge-invalide` |
 | `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue`, `position-invalide` |
+| `modifierEvenement`, `supprimerEvenement` | `evenement-inconnu`, `charge-invalide`, `evenement-utilise` |
+| `modifierAbonnement`, `supprimerAbonnement` | `abonnement-inconnu`, et les refus d'`ajouterAbonnement` |
+| `modifierNotification`, `supprimerNotification` | `notification-inconnue`, `notification-utilisee` |
+| `supprimerAutomatisme` | `element-inconnu`, `service-utilise` |
 | `ajouterApi` | `api-invalide` (l'API n'est pas un objet), `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu`, `position-invalide` |
 | `definirSimulation` | `service-inconnu`, `simulation-invalide` (réponse mal formée, `operation` qui n'est pas un operationId ou qui vaut `__proto__`, `constructor`, `prototype`) |
 | `activerCapacite` | `capacite-inconnue` (ni du noyau ni présente au catalogue avec un bloc `activation` : nom inconnu, module de contenu, catalogue non fourni), `capacite-du-coeur`, `capacite-deja-active`, `capacite-requise-non-active`, `parametres-invalides` (`module` ou `version` pour une capacité du noyau), `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`, `module-inconnu` |

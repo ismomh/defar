@@ -52,6 +52,7 @@ describe('menu latéral (wf-sidebar)', () => {
       '[monitor]Écrans@#/modele/ecrans{0}',
       '[shield]Droits@#/modele/droits{0}',
       '[settings]Paramètres@#/modele/parametres{0}',
+      '[clock]Automatismes@#/modele/automatismes{0}',
       '[play]Scénarios@#/modele/scenarios{0}',
       '[users]Jeu d\'essai@#/modele/essai',
       '# Travail',
@@ -69,9 +70,9 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
     assert.equal(vide[2], '[list-check]Besoin@#/besoin');
     assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[15], '[message]Assistant@#/assistant');
-    assert.equal(vide[16], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[17], '[git-branch]Brouillon@#/brouillon');
+    assert.equal(vide[16], '[message]Assistant@#/assistant');
+    assert.equal(vide[17], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[18], '[git-branch]Brouillon@#/brouillon');
     assert.equal(vide[4], '[check]Bon de livraison@#/bon');
     // Le compteur du bon : les réserves qui restent à lire, seulement tant qu'il peut encore être signé.
     const entreeDuBon = (bon) => json(S.itemsMenu({ projet: { bon } }))[4];
@@ -79,7 +80,7 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(entreeDuBon({ conforme: true, perime: true, enCours: null, lues: 1, total: 5 }), '[check]Bon de livraison@#/bon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
     assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[17], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[18], '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
   test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {

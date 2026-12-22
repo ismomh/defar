@@ -1758,7 +1758,7 @@ body [class="studio-app"]
            p [class="studio-petit"] « : rôles de module, portée, paramètres et accès aux objets. »
             a [href="#/modele/droits/fournitures"] « Matrice du module Fournitures »
  noscript
-== automatismes 576a4065095b6ed2 (183 éléments)
+== automatismes b478f5e475579c58 (195 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1879,6 +1879,9 @@ body [class="studio-app"]
        div [class="studio-revue-entete"]
         h1 « Automatismes »
         p [class="studio-petit"] « 3 automatismes · Modèle actuel : le projet publié »
+        a [class="studio-bouton-lien" data-ajouter-automatisme="" href="#/modele/automatismes/@nouveau?module=fournitures"] « Ajouter un automatisme »
+         wf-icon
+          svg [aria-hidden="true" class="wf-ico"]
         wf-input [class="studio-filtre" data-filtre-colonne="automatismes"]
          div [class="wf-field"]
           label [class="wf-label"] « Filtrer : Automatismes »
@@ -1888,24 +1891,33 @@ body [class="studio-app"]
         p [aria-live="polite" class="wf-sr" data-filtre-annonce="" role="status"]
        div [class="studio-revue-corps studio-liste-groupee" data-liste-groupee=""]
         div [class="studio-messages" role="status"]
-        wf-accordion [class="studio-groupe" data-groupe="fournitures"]
+        wf-accordion [class="studio-groupe" data-groupe="job"]
          details [class="wf-accordion"]
           summary
-           span [class="wf-accordion-title"] « Fournitures »
-           span [class="wf-accordion-sub"] « 3 »
+           span [class="wf-accordion-title"] « Traitements planifiés »
+           span [class="wf-accordion-sub"] « 2 »
            svg [aria-hidden="true" class="wf-ico"]
           div [class="wf-accordion-body"]
            div [class="studio-liste studio-liste-objets"]
-            a [class="studio-ligne-objet" data-filtre="service de commande du fournisseur fournisseur service · commander les fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/commander-fournitures/fournisseur"]
-             strong « Service de commande du fournisseur »
-             span [class="studio-petit"] « service · Commander les fournitures »
-            a [class="studio-ligne-objet" data-filtre="rappel du lundi rappel job · commander les fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/commander-fournitures/rappel"]
+            a [class="studio-ligne-objet" data-filtre="rappel du lundi rappel commander les fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/commander-fournitures/rappel"]
              strong « Rappel du lundi »
-             span [class="studio-petit"] « job · Commander les fournitures »
-            a [class="studio-ligne-objet" data-filtre="classer les brouillons perimes classement job · demander des fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/demander-fournitures/classement"]
+             span [class="studio-petit"] « Commander les fournitures »
+            a [class="studio-ligne-objet" data-filtre="classer les brouillons perimes classement demander des fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/demander-fournitures/classement"]
              strong « Classer les brouillons périmés »
-             span [class="studio-petit"] « job · Demander des fournitures »
+             span [class="studio-petit"] « Demander des fournitures »
+        wf-accordion [class="studio-groupe" data-groupe="service"]
+         details [class="wf-accordion"]
+          summary
+           span [class="wf-accordion-title"] « Services externes »
+           span [class="wf-accordion-sub"] « 1 »
+           svg [aria-hidden="true" class="wf-ico"]
+          div [class="wf-accordion-body"]
+           div [class="studio-liste studio-liste-objets"]
+            a [class="studio-ligne-objet" data-filtre="service de commande du fournisseur fournisseur commander les fournitures" data-ligne-objet="" href="#/modele/automatismes/fournitures/commander-fournitures/fournisseur"]
+             strong « Service de commande du fournisseur »
+             span [class="studio-petit"] « Commander les fournitures »
       section [aria-label="Fiche de l'automatisme" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       div [aria-live="polite" class="studio-statut-saisie" data-statut-saisie="" role="status"]
        div [data-resume-module="fournitures"]
         div [class="studio-detail-modele-tete"]
          div
@@ -1936,7 +1948,7 @@ body [class="studio-app"]
         h3 « Réactions aux événements »
         ul [class="studio-regles" data-reactions=""]
          li [data-reaction="fournitures:passer-commande"] « Quand « Demande commandée » survient : passer la commande au fournisseur ; si l'appel réussit : ranger le numéro de commande sur la demande ; si « Service de commande du fournisseur » refuse ou reste indisponible environ cinq heures : prévenir l'acheteur d'une commande échouée ; remettre à commander une demande dont la commande a échoué. »
-        p [class="studio-petit"] « Phrases recomposées par la plateforme à partir du modèle (déclencheur, événement, abonnements, réactions) ; la description technique est celle que lisent le moteur et les cibles. »
+          a [href="#/modele/automatismes/fournitures/commander-fournitures/@reaction/passer-commande"] « Ouvrir »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2653,7 +2665,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 857759527a11fca3 (189 éléments)
+== nouvelle fe34ac124d78cf5a (193 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2825,6 +2837,10 @@ body [class="studio-app"]
               tr
                td « service.declarerService »
                td « Déclarer un service externe »
+               td « Appels sortants »
+              tr
+               td « service.modifierService »
+               td « Modifier les réglages d'un service »
                td « Appels sortants »
               tr
                td « service.importerContrat »

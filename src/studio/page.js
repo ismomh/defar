@@ -28,6 +28,7 @@ export const MODULES_CLIENT = [
   'saisie',
   'studio',
   'surfaces-application',
+  'surfaces-automatismes',
   'surfaces-besoin',
   'surfaces-cycles',
   'surfaces-droits',
