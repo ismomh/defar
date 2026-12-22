@@ -15,7 +15,11 @@ Le temps 1 met en service trois formulaires internes, **sans document ni signatu
 | Le dépôt privé `defar-pilote-formulaires` | son accord pour le créer, ou sa création | GitHub |
 | Les trois formulaires réels | gabarits vierges et circuit de chacun | dépôt privé |
 
-Le temps 1 peut se faire **sans IA**, par saisie directe dans le studio. Pour que l'assistant lise le modèle réel, il faut d'abord un compte commercial et l'accord écrit de la structure propriétaire.
+Pour que l'assistant lise le modèle réel, il faut d'abord un compte commercial et l'accord écrit de la structure propriétaire. **Sans IA, l'analyste ne peut pas aller seul jusqu'au bout** (constat du 22 décembre 2026, sur le projet vide ; limites déjà notées dans [`conception-edition-directe.md`](conception-edition-directe.md), « Surfaces absentes ») :
+
+- **Par saisie directe :** objets, listes, cycles de vie, circuits, droits, règles, besoin.
+- **Sans formulaire dans le studio :** créer un écran, le menu, les scénarios, les personnes et données du jeu d'essai, les notifications, un module ou une capacité. L'assistant les propose, ou le porteur les écrit à la main.
+- **Défaut relevé :** sur un module sans rôle, la page « Droits » n'offre pas d'en créer un. Le projet vide porte donc un premier rôle.
 
 ## 2. Contrôler l'organigramme réel
 
@@ -76,7 +80,7 @@ npm run scenarios -- examples/pilote-formulaires --catalogue examples/catalogue
 ## 4. Déroulé du temps 1
 
 1. Contrôler l'organigramme (section 2) et corriger ce qui bloque.
-2. Créer le dépôt privé : le besoin, le journal, un projet defar **vide**. L'analyste ne part pas de la répétition : la mesure n'aurait plus de sens.
+2. Créer le dépôt privé : le besoin, le journal, un projet defar **vide** (un module, un premier rôle, le lien avec l'annuaire et les cycles de vie, rien d'autre). L'analyste ne part pas de la répétition : la mesure n'aurait plus de sens.
 3. F1 avec l'analyste, accompagné par Ismaël. F2 puis F3 par l'analyste seul.
 4. Relecture des scénarios par la structure qui valide, puis fabrication sur `spring-react` et signature du bon.
 5. Reprise de l'annuaire réel sur le poste ou le serveur de l'organisation, jamais dans le projet.
