@@ -28,11 +28,11 @@ const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
  * Renommages d'entités, de membres, de paramètres applicatifs et de documents faits sur le projet par l'outillage, dans
- * l'ordre : propositions d'avant renames.json, puis renames.json.
+ * l'ordre : propositions d'avant renames.json, puis renames.json, lu dans `copie` pour un brouillon ouvert.
  * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date? }[] }}
  */
-export function renommagesDuProjet(dossierProjet) {
-  const fichier = join(dossierProjet, 'renames.json');
+export function renommagesDuProjet(dossierProjet, { copie = dossierProjet } = {}) {
+  const fichier = join(copie, 'renames.json');
   const consignes = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).renames ?? [] : [];
   return { format: FORMAT_RENOMMAGES, renommages: [...renommagesDesPropositions(dossierProjet), ...consignes.map((r, i) => ({
     genre: GENRE_DE[r.kind], module: r.module, ...(r.entity ? { entite: r.entity } : {}), ...(r.enum ? { enumeration: r.enum } : {}), ...(r.circuit ? { circuit: r.circuit } : {}), ancien: r.from, nouveau: r.to,

@@ -108,7 +108,7 @@ ${blocUtilisePar(d.utilisePar)}
 // ---- Aperçu et approbation -------------------------------------------------------------------------------
 
 const NOM_ANALYSTE = 'defar-studio-analyste';
-function nomRetenu() {
+export function nomRetenu() {
   if (etat.documentPar !== undefined) return etat.documentPar;
   try { etat.documentPar = localStorage.getItem(NOM_ANALYSTE) ?? ''; } catch { etat.documentPar = ''; }
   return etat.documentPar;

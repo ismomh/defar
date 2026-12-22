@@ -12,7 +12,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
   accueil: 'grid', besoin: 'list-check', anomalies: 'warning', bon: 'check', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock', application: 'home', scenarios: 'play', essai: 'users',
-  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', membres: 'users', nouvelle: 'plus',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', livrees: 'copy', membres: 'users', nouvelle: 'plus',
 };
 
 /**
@@ -73,7 +73,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
   const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
   const b = projet?.besoin;
   const f = projet?.brouillon;
-  const actif = vue === 'revue' ? 'propositions' : ['relecture', 'publier'].includes(vue) ? 'brouillon' : vue;
+  const actif = vue === 'revue' ? 'propositions' : ['relecture', 'publier'].includes(vue) ? 'brouillon' : vue === 'effet' ? 'livrees' : vue;
   const k = comptesModele(projet);
   const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
@@ -119,6 +119,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
     // Studio Web : chaque publication y est une version.
     ...(web ? [entree('versions', 'Versions', '#/versions')] : []),
+    entree('livrees', 'Versions livrées', '#/livrees'),
     // « Saisir une proposition » (opérations en JSON) a quitté le menu au chantier 13 (conception-edition-directe.md,
     // décision 3) : les fiches ont leurs surfaces de saisie. La page reste à son adresse (#/nouvelle), hors menu.
   ];

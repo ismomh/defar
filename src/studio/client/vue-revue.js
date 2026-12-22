@@ -6,6 +6,7 @@ import * as S from '../interface.js';
 import { appeler, demander } from './api.js';
 import { badgeStatut, date, echapper, elementFil, fenetreInerte, messages, page, pluriel, technique } from './commun.js';
 import { contenuPerime, dessiner } from './dessin.js';
+import { effetSurLesDonnees } from './effet-donnees.js';
 import { panneauHistorique, rouvrirHistoriques } from './historique-apercu.js';
 import { etat, personaDeLAdresse, route } from './etat.js';
 import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
@@ -267,7 +268,7 @@ export function colonneDetail({ relecture = false } = {}) {
 <wf-tabs segmented label="Vue" data-onglets="revue">
   <wf-tab label="Ce que verra l'utilisateur"${ouvert === 0 ? ' active' : ''}><div data-apercu aria-live="polite">${zoneApercu()}</div></wf-tab>
   <wf-tab label="Modèle"${ouvert === 1 ? ' active' : ''}><div data-vues-zone>${ouvert === 1 ? sectionVuesMetier() : ''}</div></wf-tab>
-</wf-tabs>`;
+${relecture && etat.miseAJour?.enService ? `  <wf-tab label="Effet sur les données${etat.miseAJour.enAttente ? ` (${etat.miseAJour.enAttente})` : ''}"${ouvert === 2 ? ' active' : ''}><div data-effet-zone>${ouvert === 2 ? effetSurLesDonnees() : ''}</div></wf-tab>\n` : ''}</wf-tabs>`;
 }
 
 /**
