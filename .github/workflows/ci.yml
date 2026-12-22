@@ -249,6 +249,38 @@ jobs:
             build/keycloak/*/target/application.log
           if-no-files-found: ignore
 
+  exploitation:
+    # Ce que le README d'une application fabriquée demande à l'exploitant, joué sur un vrai moteur de conteneurs : image
+    # OCI, compose, HTTPS derrière le mandataire avec une autorité interne, Keycloak en HTTPS, connexion dans un navigateur,
+    # sauvegarde et restauration, serveur perdu et reconstruit.
+    name: Exploitation (conteneurs, HTTPS, sauvegarde et restauration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: npm ci
+      - name: Client web (clients/web/dist, servi par l'application)
+        run: npm ci && npm run build
+        working-directory: clients/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: clients/web
+      - name: Essai d'exploitation
+        run: node cibles/spring-react/outils/essai-exploitation.mjs
+        env:
+          DEFAR_NAVIGATEUR: obligatoire
+
   migrations:
     # Migrations d'une version du modèle à l'autre, de bout en bout : gestion-salles fabriquée cinq fois avec un
     # renommage accepté par le registre des propositions ; V3 = RENAME ; V4 porte une décision (note), tranchée par

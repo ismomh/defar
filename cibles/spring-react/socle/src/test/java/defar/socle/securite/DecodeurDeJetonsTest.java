@@ -148,4 +148,55 @@ class DecodeurDeJetonsTest {
         ReglagesOidc avec = new ReglagesOidc(JetonsDeTest.EMETTEUR, null, null, "openid", List.of("api://salles"), null);
         assertEquals(List.of("api://salles"), avec.avecAudiencesParDefaut(List.of("gestion-salles")).audiences());
     }
+
+    /**
+     * Fournisseur d'identité arrêté au démarrage de l'application : elle démarre, ne fait confiance à aucun jeton (panne, et non
+     * refus : pas de BadJwtException), puis l'accepte sans redémarrer dès que la découverte répond ; un jeton faux reste refusé.
+     */
+    @Test
+    void unEmetteurInjoignableAuDemarrageEstRetrouveEnsuite() throws Exception {
+        int port;
+        try (java.net.ServerSocket libre = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+            port = libre.getLocalPort();
+        }
+        String emetteur = "http://127.0.0.1:" + port;
+        JwtDecoder decodeur = DecodeurDeJetons.de(new ReglagesOidc(emetteur, null, "app", "openid", List.of(JetonsDeTest.AUDIENCE), null));
+        String jeton = EMETTEUR.jeton(emetteur, Instant.now().plusSeconds(600), Map.of("preferred_username", "A001"));
+        JwtException panne = assertThrows(JwtException.class, () -> decodeur.decode(jeton));
+        org.junit.jupiter.api.Assertions.assertFalse(panne instanceof org.springframework.security.oauth2.jwt.BadJwtException, "une panne n'est pas un refus");
+
+        String cles = java.nio.file.Files.readString(Path.of(java.net.URI.create(EMETTEUR.ecrireJwks(dossier))));
+        com.sun.net.httpserver.HttpServer serveur = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", port), 0);
+        servir(serveur, "/.well-known/openid-configuration", "{\"issuer\":\"" + emetteur + "\",\"jwks_uri\":\"" + emetteur + "/cles\"}");
+        servir(serveur, "/cles", cles);
+        serveur.start();
+        try {
+            assertEquals("A001", decodeur.decode(jeton).getClaimAsString("preferred_username"));
+            assertThrows(org.springframework.security.oauth2.jwt.BadJwtException.class,
+                    () -> decodeur.decode(JetonsDeTest.nouveau("cle-inconnue").jeton(emetteur, Instant.now().plusSeconds(600), Map.of())));
+        } finally {
+            serveur.stop(0);
+        }
+    }
+
+    private static void servir(com.sun.net.httpserver.HttpServer serveur, String chemin, String json) {
+        serveur.createContext(chemin, echange -> {
+            byte[] octets = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            echange.getResponseHeaders().add("Content-Type", "application/json");
+            echange.sendResponseHeaders(200, octets.length);
+            echange.getResponseBody().write(octets);
+            echange.close();
+        });
+    }
+
+    /** La panne devient un 503 lisible, sans dévoiler l'adresse du fournisseur ; toute autre erreur suit son cours. */
+    @Test
+    void unePanneDeLEmetteurEstUn503() throws Exception {
+        var reponse = new org.springframework.mock.web.MockHttpServletResponse();
+        new EmetteurInjoignable().doFilter(new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/meta/session"), reponse, (q, r) -> {
+            throw new org.springframework.security.authentication.AuthenticationServiceException("panne", new java.net.ConnectException("identite.exemple.test"));
+        });
+        assertEquals(503, reponse.getStatus());
+        assertTrue(reponse.getContentAsString().contains("identity-unavailable") && !reponse.getContentAsString().contains("exemple.test"), reponse.getContentAsString());
+    }
 }

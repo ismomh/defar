@@ -1080,6 +1080,13 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs`, `logstash` ou `gelf` | `ecs` |
 
+### Fournisseur d'identité injoignable
+
+La découverte OIDC est essayée au démarrage, sans en être une condition : si le fournisseur est arrêté, l'application démarre,
+l'écrit au journal, et réessaie à chaque jeton (`DecodeurDeJetons.parDecouverte`). D'ici là, comme quand ses clés deviennent
+illisibles en cours de route, une requête authentifiée reçoit `503` `identity-unavailable` (`EmetteurInjoignable`), jamais `401` :
+la session n'est pas refusée. Aucun jeton n'est accepté sans vérification.
+
 ### Keycloak
 
 Éprouvé contre Keycloak 26.8.2 (distribution officielle de Maven Central, mode dev, sans Docker) :
@@ -1174,6 +1181,9 @@ l'image de base est lue dans son registre (puis gardée dans le cache de Jib,
 | Reproductible | date de création fixée (1970) : le même projet donne les mêmes couches et la même image |
 | Rien de secret | aucune variable de base ni de fournisseur d'identité n'est figée dans l'image ; une image fabriquée avec `--essai` contient le jeu d'essai (l'inspection le signale) |
 
+Le nom par défaut commence par `localhost/` : `docker load` d'une archive OCI ne complète pas un nom sans registre dans le
+magasin d'images de Docker 29 (containerd), et l'image chargée restait introuvable sous le nom donné à compose.
+
 Le format par défaut est OCI : `podman load -i`, `skopeo copy oci-archive:<archive> docker://<registre>/<nom>`,
 et `docker load -i` depuis Docker 25 ; `-Ddefar.image.format=Docker` écrit l'archive de `docker save` pour un
 Docker plus ancien. Pour pousser directement vers un registre, `mvn jib:build` (avec les accès au registre)
@@ -1210,18 +1220,22 @@ l'application fabriquée), ou déployer l'image OCI, immuable. `fabriquer.js --d
 
 ### `compose.yaml` de référence
 
-Le projet fabriqué contient `compose.yaml`, `integration.env` et `keycloak/<application>.json` :
+Le projet fabriqué contient `compose.yaml`, `production.env.exemple`, `mandataire/Caddyfile`, les scripts
+d'`exploitation/`, `integration.env` et `keycloak/<application>.json`. `.env` et `local/` (certificats, sites
+du mandataire, sauvegardes) appartiennent à l'exploitant : une nouvelle fabrication ne les touche pas.
 
 ```sh
 docker load -i target/gestion-salles-image.tar                         # ou podman load
-docker compose up -d                                                   # production : variables ci-dessous (.env)
+cp production.env.exemple .env                                         # à remplir ; README du projet fabriqué, « Installer »
+docker compose up -d --wait                                            # production
 docker compose --env-file integration.env --profile integration up -d  # essai d'intégration avec Keycloak
 ```
 
 | Service | Rôle |
 |---|---|
 | `base` | `postgres:16` (`DEFAR_IMAGE_POSTGRES`), base `<application>` en UTF-8 / `C.UTF-8` (collation ICU `und-x-icu` fournie par l'image), volume `donnees`, sonde `pg_isready`. À la première initialisation du volume, `base/initdb/10-compte-application.sh` crée le compte de l'application (`DEFAR_BASE_UTILISATEUR`), **sans** SUPERUSER, CREATEDB, CREATEROLE, REPLICATION ni BYPASSRLS, propriétaire du schéma `public` ; le superutilisateur `postgres` (mot de passe `DEFAR_BASE_MOT_DE_PASSE_ADMIN`) ne sert qu'à l'administration. Une injection ou un îlot fautif ne peut donc ni lancer de commande sur le serveur (`COPY … TO PROGRAM`) ni lire ses fichiers |
-| `application` | `DEFAR_IMAGE` (défaut `<application>:<version>`, l'image de Jib), ou construite par le `Dockerfile` ; démarre quand la base est prête ; stockage des fichiers sur disque dans le volume `fichiers` ; port public `DEFAR_PORT_PUBLIC` (8080) ; 8081 reste interne |
+| `application` | `DEFAR_IMAGE` (défaut `localhost/<application>:<version>`, l'image de Jib ; compose ne la construit jamais lui-même) ; démarre quand la base est prête ; stockage des fichiers sur disque dans le volume `fichiers` ; port `DEFAR_PORT_PUBLIC` (8080) publié sur `DEFAR_ADRESSE_ECOUTE` (`127.0.0.1`) seulement ; 8081 reste interne ; aucun privilège du noyau |
+| `mandataire` | profil `https` (`COMPOSE_PROFILES=https`) : `caddy:2` (`DEFAR_IMAGE_MANDATAIRE`), HTTPS sur `DEFAR_DOMAINE`, renvoi de HTTP, en-têtes `X-Forwarded-*` du client écartés ; certificat fourni, ACME ou interne (`DEFAR_CERTIFICAT`) |
 | `keycloak` | profil `integration` seulement : `keycloak/keycloak:26.8.2` (`DEFAR_IMAGE_KEYCLOAK`) en mode dev, royaume importé au démarrage (un utilisateur par persona, mot de passe `defar-essai`), port `DEFAR_KEYCLOAK_PORT` (8180) |
 
 Variables du compose : `DEFAR_BASE_MOT_DE_PASSE`, `DEFAR_BASE_MOT_DE_PASSE_ADMIN`, `DEFAR_OIDC_ISSUER` et
@@ -1280,18 +1294,35 @@ migrations, ou restaurez la sauvegarde faite avant elles ; n'écrivez pas de mig
 base lui reste conforme (une migration qui n'a fait qu'ajouter), elle démarre avec un avertissement.
 Revenir en arrière, c'est donc :
 
-1. **Avant** chaque mise à jour, une sauvegarde de la base (`pg_dump -Fc`), et garder l'artefact de la
-   version en service (image, ou copie du jar).
+1. **Avant** chaque mise à jour, `exploitation/sauvegarder.sh --a-garder` (base et fichiers), et garder l'artefact de
+   la version en service (image, ou copie du jar).
 2. Si la nouvelle version échoue **avant** d'avoir migré (migration refusée, « À DÉCIDER », doublons) :
    Flyway a annulé la migration entière (transaction), la base est intacte, on redéploie l'ancienne version.
-3. Si la nouvelle version a migré puis doit être retirée : arrêter toutes les instances, restaurer la
-   sauvegarde (`pg_restore --clean`), redéployer l'ancienne version. Les écritures faites entre-temps sont
+3. Si la nouvelle version a migré puis doit être retirée : remettre `DEFAR_IMAGE` à l'ancienne version, puis
+   `exploitation/restaurer.sh <sauvegarde> --confirmer`. Pas de `pg_restore --clean` sur la base en service : il laisse
+   les tables que la nouvelle version a créées, et la mise à jour suivante échouerait dessus. Les écritures faites entre-temps sont
    perdues, sauf à les reprendre à la main.
 4. Ne jamais supprimer à la main des lignes de `flyway_schema_history` ni écrire une migration « inverse » :
    l'historique de la fabrication et la base divergeraient.
 
 `DemarrageApresMigrationTest.revenirALaVersionPrecedente` l'éprouve : base menée en V3, l'application de la
 V2 refuse de démarrer avec ce message.
+
+### Sauvegarder et restaurer
+
+`exploitation/sauvegarder.sh` et `exploitation/restaurer.sh` du projet fabriqué (README, « Sauvegarder et restaurer »).
+Trois choix les gouvernent :
+
+- **la base avant les fichiers**, application en marche : `StockageFichiers.surDisque` écrit un fichier avant la ligne qui le
+  cite et n'en efface aucun, donc tout fichier cité par la base sauvegardée est dans l'archive. Un changement de
+  cette règle (effacer un fichier) demanderait de revoir la sauvegarde ;
+- **reconstruire à côté, puis échanger** : la base en service n'est renommée qu'une fois la copie complète et contrôlée ;
+  une sauvegarde altérée ou incomplète est refusée sans que rien ait été touché ;
+- **le même chemin pour l'exercice et pour de vrai** : `--essai` s'arrête juste avant l'échange.
+
+`outils/essai-exploitation.mjs` joue le README sur un vrai moteur de conteneurs, avec des données inventées : installation, HTTPS avec
+une autorité interne, connexion dans un navigateur, sauvegarde en marche, exercice, refus, restauration, ménage, puis
+serveur perdu et reconstruit. Job « Exploitation » de la CI.
 
 ### Deux instances ou plus
 
@@ -1300,7 +1331,7 @@ instance à la fois (verrou consultatif), la livraison des événements prend ch
 l'annuaire est dans la base, les paramètres applicatifs sont lus dans la base une fois par transaction (pas de
 cache à invalider). Le stockage `disque` demande un volume partagé par les instances (ou
 `DEFAR_FICHIERS_STOCKAGE=base`). Avec compose, `docker compose up -d --scale application=2` demande de
-retirer la publication du port 8080 et de mettre un mandataire inverse devant (`DEFAR_EN_TETES_MANDATAIRE=native`).
+retirer la publication du port 8080 ; le mandataire fourni (profil `https`) répartit alors les requêtes.
 
 ### Arrêt propre
 
@@ -1352,10 +1383,9 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
   la prochaine connexion de la personne (mais un approbateur désigné par rôle ne décide plus dès que son jeton
   ne porte plus le rôle) ; une personne désactivée y reste jusqu'à `DEFAR_ANNUAIRE_CONSERVATION`, ou à la
   main sans ce réglage.
-- Non éprouvés ici (pas de moteur de conteneurs) : `docker load`/`podman load` de l'archive, `docker compose
-  up`, le `Dockerfile`. L'image de Jib a été inspectée et lancée dépliée par `chroot` (voir AVANCEMENT.md,
-  « Conditionnement ») ; le compose a été validé contre le schéma compose-spec. Keycloak en HTTPS derrière un
-  mandataire : seulement le mode dev en HTTP sur 127.0.0.1.
+- Éprouvés en CI avec Docker (« Sauvegarder et restaurer ») : `docker load`, `docker compose up`, le `Dockerfile`, HTTPS
+  derrière le mandataire fourni, Keycloak compris. Non éprouvés : `podman`, un certificat ACME, plusieurs instances
+  derrière le mandataire, le conditionnement `war` en conteneur.
 
 - Minuteurs et appels sortants : la ponctualité dépend de la reprise périodique (`DEFAR_REPRISE`, une minute)
   et un appel est envoyé « au moins une fois » (un service qui ignore `Idempotency-Key` peut recevoir un

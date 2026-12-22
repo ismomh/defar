@@ -29,7 +29,8 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
             Map.entry("in-use", "Enregistrement utilisé ailleurs"),
             Map.entry(VALIDATION, "Données invalides"),
             Map.entry("not-implemented", "Partie à implémenter absente"),
-            Map.entry("internal", "Erreur inattendue"));
+            Map.entry("internal", "Erreur inattendue"),
+            Map.entry("identity-unavailable", "Connexion momentanément indisponible"));
 
     private final int statut;
     private final String code;
