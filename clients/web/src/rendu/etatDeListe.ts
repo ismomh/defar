@@ -15,6 +15,8 @@ export interface Tri { chemin: string; ordre: 'ascend' | 'descend' }
 export interface EtatDeListe {
   /** Nom de la vue choisie ; null : la première, ou une liste sans vues. */
   vue: string | null;
+  /** Vue personnelle ouverte ; ses réglages sont ceux de la liste, sa règle celle de `vue`. */
+  perso: string | null;
   page: number;
   taille: number;
   tri: Tri | null;
@@ -33,6 +35,8 @@ interface EtatDHistorique { recherche?: string; textes?: Filtre[]; avance?: Filt
 export const PARAMETRE_OUVERT = 'ouvert';
 /** Paramètre d'adresse de la vue choisie. */
 const PARAMETRE_VUE = 'vue';
+/** Paramètre d'adresse de la vue personnelle. Un lien partagé garde filtres et vue ; ailleurs, l'identifiant est ignoré. */
+const PARAMETRE_PERSO = 'perso';
 
 const lireEtatDHistorique = (etat: unknown): EtatDHistorique => (etat && typeof etat === 'object' ? etat as EtatDHistorique : {});
 const entier = (brut: string | null, defaut: number, max: number): number => {
@@ -51,12 +55,14 @@ interface OptionsDEtat {
   triables: string[];
   /** Vues que l'adresse peut désigner, sans la première, qui s'ouvre d'office : une vue inconnue est ignorée. */
   vues: string[];
+  /** Identifiants des vues personnelles de la personne. */
+  persos: string[];
 }
 
-export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
+export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues, persos }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
   const lieu = useLocation();
   const naviguer = useNavigate();
-  const [local, setLocal] = useState<EtatDeListe>({ vue: null, page: 1, taille, tri: null, filtres: [], avance: null, recherche: '', ouvert: null });
+  const [local, setLocal] = useState<EtatDeListe>({ vue: null, perso: null, page: 1, taille, tri: null, filtres: [], avance: null, recherche: '', ouvert: null });
 
   const deLAdresse = useMemo<EtatDeListe>(() => {
     const p = new URLSearchParams(lieu.search);
@@ -65,8 +71,10 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
     const chemin = tri?.replace(/^-/, '') ?? '';
     const textes = (Array.isArray(h.textes) ? h.textes : []).filter((f) => cheminsDeFiltre.includes(f.chemin) && estComplet(f));
     const vue = p.get(PARAMETRE_VUE);
+    const perso = p.get(PARAMETRE_PERSO);
     return {
       vue: vue !== null && vues.includes(vue) ? vue : null,
+      perso: perso !== null && persos.includes(perso) ? perso : null,
       page: entier(p.get('page'), 1, 1_000_000),
       taille: entier(p.get('taille'), taille, 200),
       tri: tri && triables.includes(chemin) ? { chemin, ordre: tri.startsWith('-') ? 'descend' : 'ascend' } : null,
@@ -75,7 +83,7 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
       recherche: typeof h.recherche === 'string' ? h.recherche : '',
       ouvert: p.get(PARAMETRE_OUVERT),
     };
-  }, [cheminsDeFiltre, entite, lieu.search, lieu.state, meta, taille, triables, vues]);
+  }, [cheminsDeFiltre, entite, lieu.search, lieu.state, meta, persos, taille, triables, vues]);
 
   // Deux changements dans le même geste s'ajoutent : le second part du résultat du premier, pas du dernier dessin.
   const courant = useRef({ lieu, etat: deLAdresse });
@@ -89,6 +97,7 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
     const p = new URLSearchParams(ici.search);
     const poser = (nom: string, v: string | null) => { if (v === null) p.delete(nom); else p.set(nom, v); };
     poser(PARAMETRE_VUE, apres.vue);
+    poser(PARAMETRE_PERSO, apres.perso);
     poser('page', apres.page > 1 ? String(apres.page) : null);
     poser('taille', apres.taille !== taille ? String(apres.taille) : null);
     poser('tri', apres.tri ? `${apres.tri.ordre === 'descend' ? '-' : ''}${apres.tri.chemin}` : null);

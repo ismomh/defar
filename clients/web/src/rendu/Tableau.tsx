@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
-import { MoreOutlined, RightOutlined, SlidersOutlined } from '@ant-design/icons';
+import { MoreOutlined, RightOutlined, SlidersOutlined, UserOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
 import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDAgregat, ParametresDeListe, Reference } from '../api/types';
@@ -17,12 +17,14 @@ import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipa
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
+import { useAffichageDEcran } from '../theme/affichage';
 import type { Densite } from '../theme/jetons';
 import { useAujourdhui } from './aujourdhui';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
 import { useAssistant, useEcran, useExportable, type TableauExportable } from './contexte';
 import { estUnRetour, ligneQuittee, retenirLaListe, useEtatDeListe, useRecherche, type Tri } from './etatDeListe';
 import { BarreDeListe } from './Filtres';
+import { AUCUNE_VUE, EtatDeLaVue, useVuesPersonnelles, type VuesPersonnelles } from './VuesPersonnelles';
 import { icone } from './icones';
 import { appelDepuis, MenuDeLigne, type Appel } from './MenuDeLigne';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
@@ -117,7 +119,8 @@ interface Donnees {
   /** Vues de la liste, celle qui est montrée, et la règle du tableau que leurs comptes reprennent. */
   vues: VueDeListe[];
   vue: VueDeListe | null;
-  voir(vue: VueDeListe): void;
+  voir(vue: VueDeListe | null): void;
+  perso: VuesPersonnelles;
   regle: string | undefined;
   entite: Reference | null;
   /** Liste principale de l'écran : son état vit dans l'adresse, ses lignes ont un menu. */
@@ -207,7 +210,9 @@ function useDonnees(c: Composant): Donnees {
   const principale = principal && listePrincipale(ecran.ecran, ecran.contenu) === c && !ecran.panneau && !estFormulaire(ecran.ecran);
   const vues = useMemo(() => vuesDe(c), [c]);
   const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
-  const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
+  const { vues: gardees = AUCUNE_VUE } = useAffichageDEcran(ecran.ref);
+  const persos = useMemo(() => gardees.map((v) => v.id), [gardees]);
+  const [etat, changer] = useEtatDeListe({ persos, vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
   const { page, taille, tri, filtres, avance, recherche: q, ouvert } = etat;
   const [recherche, chercher] = useRecherche(q, (t) => changer({ recherche: t, page: 1 }));
   const aujourdhui = useAujourdhui();
@@ -391,10 +396,14 @@ function useDonnees(c: Composant): Donnees {
   }), [exporter, q, relation, restriction, triChoisi, triDeLaVue]);
   useExportable(c, exportable);
 
+  const perso = useVuesPersonnelles({ ref: ecran.ref, gardees: principale ? gardees : AUCUNE_VUE, etat, changer, admis: { meta, entite, chemins: cheminsDeFiltre, triables, vues: autresVues }, vues, principale });
+
   return {
     vues,
     vue,
-    voir: (v) => changer({ vue: v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null }),
+    perso,
+    // D'une vue personnelle, ses filtres ne suivent pas ; d'une vue de l'écran à l'autre, ceux de la personne restent.
+    voir: (v) => changer({ vue: v === null || v === vues[0] ? null : v.name, page: 1, tri: null, ouvert: null, ...(perso.active ? { perso: null, filtres: [], avance: null } : {}) }),
     regle: texte(c, 'filter'),
     entite,
     principale,
@@ -549,21 +558,35 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
 
 /** Vues de la liste, en onglets. Des boutons à deux états plutôt que des onglets ARIA : la liste reste la même, restreinte. */
 function Onglets({ d }: { d: Donnees }) {
-  if (d.vues.length === 0) return null;
+  const { active, gardees } = d.perso;
+  const aDire = d.perso.modifiee || active !== null;
+  if (d.vues.length === 0 && gardees.length === 0 && !aDire) return null;
   return (
-    <div className="df-vues" role="group" aria-label="Vues de la liste">
+    <div className="df-vues">
+      <div className="df-vues-onglets" role="group" aria-label="Vues de la liste">
+      {d.vues.length === 0 ? <button type="button" className="df-vue" aria-pressed={!active} onClick={() => { if (active) d.voir(null); }}>Liste entière<CompteDeVue entite={d.entite} filtres={[regleDe(d.regle)]} /></button> : null}
       {d.vues.map((v) => (
-        <button key={v.name} type="button" className="df-vue" aria-pressed={v === d.vue} onClick={() => { if (v !== d.vue) d.voir(v); }}>
+        <button key={v.name} type="button" className="df-vue" aria-pressed={!active && v === d.vue} onClick={() => { if (active || v !== d.vue) d.voir(v); }}>
           {v.label}
-          <CompteDeVue entite={d.entite} regles={[d.regle, v.filter]} />
+          <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(v.filter)]} />
         </button>
       ))}
+      {gardees.map((v) => (
+        <button key={v.id} type="button" className="df-vue" aria-pressed={v === active} onClick={() => { if (v !== active) d.perso.ouvrir(v); }}>
+          <UserOutlined aria-label="Vue personnelle" /> {v.nom}
+          <CompteDeVue entite={d.entite} filtres={[regleDe(d.regle), regleDe(d.vues.find((x) => x.name === v.base)?.filter ?? d.vues[0]?.filter), d.perso.expressionDe(v)]} />
+        </button>
+      ))}
+      </div>
+      {aDire ? <EtatDeLaVue perso={d.perso} base={d.vue?.label ?? null} /> : null}
     </div>
   );
 }
 
-function CompteDeVue({ entite, regles }: { entite: Reference | null; regles: (string | undefined)[] }) {
-  const { total } = useDecompte(entite, ...regles);
+const regleDe = (rule: string | undefined): unknown => (rule ? { rule } : null);
+
+function CompteDeVue({ entite, filtres }: { entite: Reference | null; filtres: unknown[] }) {
+  const { total } = useDecompteFiltre(entite, conjonction(filtres));
   return total === null ? null : <span className="df-vue-compte">{total}</span>;
 }
 
@@ -647,7 +670,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   const enCartes = useMedia('(max-width: 719px)');
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
-  const reglage = useColonnesReglees(d.colonnes, d.principale);
+  const reglage = useColonnesReglees(d.colonnes, d.principale, d.perso.active);
   // Le tableau cède la place à des lignes serrées, ou l'inverse : le lien qui avait le focus est remplacé, on le lui rend.
   const { partagee, ouverte } = d;
   useLayoutEffect(() => {
@@ -925,11 +948,16 @@ export { initiales };
  * Nombre d'enregistrements d'une entité, restreint par une règle de filtre : la valeur d'un indicateur
  * compté sans measure. Calculé par le serveur (GET …/aggregate?measure=count), sans lire de ligne.
  */
-export function useDecompte(entite: Reference | null, ...regles: (string | undefined)[]): { total: number | null; chargement: boolean; erreur: boolean } {
+export function useDecompte(entite: Reference | null, ...regles: (string | undefined)[]): Decompte {
+  return useDecompteFiltre(entite, conjonction(regles.map((rule) => (rule ? { rule } : null))));
+}
+interface Decompte { total: number | null; chargement: boolean; erreur: boolean }
+
+function useDecompteFiltre(entite: Reference | null, filtre: unknown): Decompte {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
-  const ecrites = regles.filter(Boolean).join('|');
-  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: conjonction(ecrites ? ecrites.split('|').map((rule) => ({ rule })) : []) }), [ecrites]);
+  const ecrit = filtre === undefined ? '' : JSON.stringify(filtre);
+  const parametres = useMemo<ParametresDAgregat>(() => ({ measure: ['count'], filter: ecrit ? JSON.parse(ecrit) as unknown : undefined }), [ecrit]);
   const lisible = entite !== null && meta.entities[entite] !== undefined;
   const lecture = useQuery({
     queryKey: cles.agregat(cle, entite ?? '', parametres),

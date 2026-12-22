@@ -179,7 +179,15 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-squelette { display: grid; gap: 12px; padding: 16px; }
 .df-lignes { transition: opacity var(--df-court) var(--df-courbe); }
 .df-lignes-relues { opacity: .7; }
-.df-vues { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--df-bordure); overflow-x: auto; }
+.df-vues { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 0 12px; border-bottom: 1px solid var(--df-bordure); }
+.df-vues-onglets { flex: 1 1 auto; min-width: 0; max-width: 100%; display: flex; gap: 4px; overflow-x: auto; }
+.df-vue-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; margin-left: auto; font-size: 13px; }
+.df-vue-point { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--df-attention); }
+.df-vue-origine, .df-aide-de-nom { color: var(--df-texte-discret); }
+.df-vue-reduite { flex-basis: 100%; }
+.df-champ-de-nom { display: grid; gap: 4px; }
+.df-aide-de-nom { margin: 8px 0 0; font-size: 13px; }
+.df-aide-de-nom strong { display: block; color: var(--df-erreur); font-weight: 500; }
 .df-vue { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--df-texte-discret); font: inherit; cursor: pointer; }
 .df-vue:hover { color: var(--df-texte); }
 .df-vue:focus-visible { outline: 2px solid var(--df-accent); outline-offset: -2px; }
