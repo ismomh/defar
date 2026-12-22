@@ -320,6 +320,19 @@
             "additionalProperties": false
           }
         },
+        "emailed": {
+          "description": "Courriels composés par l'action : une notification au canal email, à une personne dont l'adresse est connue. Même forme que notified.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "to": { "$ref": "../module/v1.json#/$defs/kebabName" },
+              "template": { "$ref": "../module/v1.json#/$defs/kebabName" }
+            },
+            "required": ["to", "template"],
+            "additionalProperties": false
+          }
+        },
         "emitted": {
           "description": "Événements émis par l'action.",
           "type": "array",
