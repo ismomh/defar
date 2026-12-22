@@ -877,6 +877,9 @@ final class OpenApi {
         parametresNotifications.add(o("name", "unread", "in", "query", "schema", o("type", "boolean"), "description", "Seulement les non lues"));
         chemins.put("/api/notifications", lire.apply(new Object[] {"notifications", "Notifications", page(ref("Notification")), parametresNotifications}));
         chemins.put("/api/notifications/count", lire.apply(new Object[] {"nombreDeNotifications", "Notifications non lues", ref("Compte")}));
+        Map<String, Object> uneNotification = op.apply("notification", "Une notification de l'utilisateur");
+        uneNotification.put("responses", reponses(200, reponse("Une notification de l'utilisateur", ref("Notification"))));
+        chemins.put("/api/notifications/{id}", o("parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", chaine)), "get", uneNotification));
         Map<String, Object> marquer = op.apply("lireNotification", "Marque une notification comme lue");
         marquer.put("responses", reponses(204, reponse("Lue", null)));
         chemins.put("/api/notifications/{id}/read", o("parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", chaine)), "post", marquer));

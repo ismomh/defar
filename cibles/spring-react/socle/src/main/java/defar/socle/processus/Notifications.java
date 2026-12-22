@@ -173,6 +173,15 @@ final class Notifications {
                 (ligne, n) -> notification(ligne, false, true), session.login(), Json.ecrire(List.of(CANAL_APPLICATION)));
     }
 
+    /** Une notification de l'utilisateur, quel que soit son canal ; celle d'autrui n'existe pas pour lui ({@code 404}). */
+    Map<String, Object> lire(Session session, String id) {
+        if (Identifiants.uuid(id) == null || session.login() == null) {
+            throw Probleme.introuvable("notification inconnue");
+        }
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"id\" = ? AND \"destinataire\" = ?", (ligne, n) -> notification(ligne, false, true),
+                Identifiants.uuid(id), session.login()).stream().findFirst().orElseThrow(() -> Probleme.introuvable("notification inconnue"));
+    }
+
     void marquerLue(Session session, String id) {
         int lues = Identifiants.uuid(id) == null || session.login() == null ? 0
                 : jdbc.update("UPDATE " + TABLE + " SET \"lue\" = true WHERE \"id\" = ? AND \"destinataire\" = ?", Identifiants.uuid(id), session.login());

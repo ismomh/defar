@@ -1,6 +1,7 @@
 // Validateur global : cohérence entre les fichiers d'un projet (section 9 de la spec).
 // Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
 // valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
+import { verifierCourriels } from './validateur-courriels.js';
 import { tableauAExporter } from './tableaux-exportes.js';
 import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
@@ -139,6 +140,7 @@ class Verification {
     verifierRolesReserves(this);
     verifierCloisonnement(this);
     verifierDocumentsApresModules(this);
+    verifierCourriels(this);
     this.verifierCycles();
     verifierCyclesDAppels(this);
     verifierSystemeDeDesign(this);

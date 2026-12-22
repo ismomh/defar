@@ -70,6 +70,7 @@ export const cibleDeReference = {
   // système) ; il ne lit sa configuration que dans l'environnement du processus.
   capacites: [...CAPACITES_D_EXECUTION],
   historique: true,
+  courriels: true,
   voiesDeConfiguration: ['environnement'],
 
   /** Écrit le modèle résolu et le jeu d'essai : ce que le moteur exécute, gardé pour la traçabilité. */

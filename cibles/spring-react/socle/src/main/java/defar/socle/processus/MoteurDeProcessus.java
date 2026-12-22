@@ -321,6 +321,11 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
+    public Map<String, Object> notification(Session session, String idNotification) {
+        return notifications.lire(session, idNotification);
+    }
+
+    @Override
     public void marquerLue(Session session, String idNotification) {
         notifications.marquerLue(session, idNotification);
     }

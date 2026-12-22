@@ -361,6 +361,8 @@ Bloc `organization` de `module.json` ([`conception-cloisonnement.md`](conception
 | `notification-inconnue` | élément, subscriptions.json, scenarios.json | Le modèle cité est déclaré dans notifications.json (ou produit par le moteur : `approval-requested`…) |
 | `notification-incompatible` | élément, subscriptions.json | Le modèle porte sur l'entité ou l'événement de l'appelant |
 | `notification-inutilisee` ⚠ | notifications.json | Chaque modèle est cité par un workflow ou un abonnement |
+| `courriel-sans-canal` | scenarios.json | Un constat `emailed` cite un modèle qui porte le canal `email` |
+| `courriel-revele-membre` ⚠ | notifications.json | Un message au canal `email`, adressé à un rôle par une action `notify`, ne cite pas un membre que ce rôle ne lit pas (`none`, ou sans droit sur son entité). Sans objet quand `email.content` vaut `notice` (`src/validateur-courriels.js`) |
 | `ecran-introuvable` | notifications.json, scenarios.json | L'écran d'un modèle ou d'une étape existe dans le module |
 | `cle-en-double`, `nom-en-double` | data/*.json, scenarios.json | Clé métier unique par entité, comparée sous sa forme canonique (`src/cles.js` : `5` et `"5"` pour un entier) ; nom (`_ref`, `name`) unique parmi les instances connues |
 | `valeur-invalide` | data/*.json, scenarios.json | Valeur conforme au type (énumération, nombre, entier, booléen, texte, format de date et d'heure ; une date est une date du calendrier, `2027-02-30` est refusée) ; relation renseignée par une clé, `{ "ref": nom }` ou une liste selon sa cardinalité, vers une instance de la bonne entité |

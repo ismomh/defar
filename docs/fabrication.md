@@ -279,6 +279,7 @@ export default {
   capacites: ['timers/1', 'services/1', 'systemTransitions/1'],  // capacités de defar-modele/2 exécutées (facultatif : aucune)
   voiesDeConfiguration: ['environnement'],     // où l'application lit DEFAR_SERVICE__… (obligatoire avec services/1)
   historique: true,                             // sert GET …/{id}/_history (facultatif : constats history non rejoués au rang 3)
+  courriels: true,                               // compose et envoie les courriels (facultatif : constats emailed non rejoués au rang 3)
   async verifierIlot({ fichier, element, usage }) { return { ok, sortie }; }, // construire un îlot seul (facultatif)
   async assembler({ dossierProjet, catalogue, sortie, essai }) { return { dossier, migration }; }, // migration : facultatif
   async construire({ dossier }) { return { artefact }; },
@@ -288,6 +289,7 @@ export default {
 
 - `capacites` : ce que la cible exécute au-delà de `defar-modele/1`. `reference` déclare toutes les capacités d'exécution connues (`CAPACITES_D_EXECUTION` de `src/primitives.js` : `dataScope/1`, `documents/1`, `organization/1`, `services/1`, `settings/1`, `systemTransitions/1`, `timers/1` ; les services contre le simulateur) ; `spring-react` les déclare aussi (les primitives depuis leur étape 6, `documents/1` depuis l'étape 5 du chantier des documents) ; `dotnet-react`, en pause, n'en déclare aucune, si bien qu'une application à primitives y serait refusée au rang 2.
 - `historique` : la cible sert l'historique des actes du cycle de vie (`GET /api/data/{module}/{entité}/{id}/_history` et `history: true` de `POST /api/essai/observer`). `reference` et `spring-react` le déclarent (étape 2 du chantier 18 pour `spring-react`) ; sans lui, les constats `history` ne sont pas rejoués au rang 3, et le bon le dit en réserve.
+- `courriels` : la cible compose les courriels des notifications au canal `email` (`GET /api/essai/courriels`) et les envoie en production. `reference` le déclare pour le journal d'essai ; sans lui, les constats `emailed` ne sont pas rejoués au rang 3 et le bon le dit en réserve.
 - `voiesDeConfiguration` et `configuration` : la chaîne passe `configuration: { <voie>: { VARIABLE: valeur } }` à `demarrer` pour vérifier le refus de démarrer à l'essai avec l'adresse d'un service ; `demarrer` lève quand l'application refuse. `reference` lit l'environnement du processus (`environnement`), complété par `configuration.environnement`.
 
 - `reference` est fournie par la fabrique : c'est le moteur de référence servi en HTTP, sans rien à construire. Elle vérifie le modèle et son aperçu, pas une application de production.

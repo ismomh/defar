@@ -13,7 +13,7 @@ import type { MetaPublique } from './api/types';
 import { adresses, ContexteApplication, ContexteSocle, useApplication, useSocle, type Socle } from './contexte';
 import { Connexion } from './coquille/Connexion';
 import { Coquille, premiereEntree } from './coquille/Coquille';
-import { PageNotifications } from './coquille/Notifications';
+import { PageDUneNotification, PageNotifications } from './coquille/Notifications';
 import { ErreurDeRoute, PageDErreur } from './ecrans/Erreurs';
 import { deviseValide } from './formats/nombres';
 import { fuseauValide } from './formats/dates';
@@ -186,6 +186,8 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'reprise/:module/:nom', element: differee(<PageDUneReprise />) },
         { path: 'reprise/:module/:nom/lots/:lot', element: differee(<PageDuLot />) },
         { path: 'notifications', element: <PageNotifications /> },
+        // Lien d'un courriel : la notification est marquée lue, puis son enregistrement s'ouvre.
+        { path: 'notifications/:id', element: <PageDUneNotification /> },
         { path: '*', element: <PageDErreur sorte="introuvable" /> },
       ],
     },

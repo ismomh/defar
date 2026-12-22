@@ -224,9 +224,12 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   try {
     // Rang 3 — les mêmes scénarios, en boîte noire, par l'API de l'application.
     await rang(3, async () => {
-      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true, ressources });
+      bilanCible = await jouerScenarios({ modele, essai, transport: transportHttp(application.url), historique: cible.historique === true, courriels: cible.courriels === true, ressources });
       if (bilanCible.historiqueNonRejoue) {
         bon.reserves.push(`Historique : ${bilanCible.historiqueNonRejoue} constat(s) history des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas servir l'historique des actes du cycle de vie (contrat \`historique\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
+      }
+      if (bilanCible.courrielsNonRejoues) {
+        bon.reserves.push(`Courriels : ${bilanCible.courrielsNonRejoues} constat(s) emailed des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas envoyer les courriels (contrat \`courriels\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
       }
       return { ok: bilanCible.ok, resume: `${bilanCible.reussis} scénario(s) sur ${bilanCible.total}`, echecs: echecsDeScenarios(bilanCible) };
     });

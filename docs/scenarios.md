@@ -203,6 +203,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `total`, `truncated` | avec `aggregate` : nombre de groupes avant `limit`, et si la réponse est tronquée |
 | `import` | avec `import` : le lot contrôlé ou appliqué. Les comptes cités (`created`, `updated`, `unchanged`, `rejected`, `warnings`, nombre de lignes à avertissement) sont comparés ; `errors` et `lineWarnings`, s'ils sont cités, sont les listes **entières** des erreurs et des avertissements des lignes, **dans l'ordre des lignes** (puis de la ligne), chacun `{ line, code, column? }`, la colonne comparée si elle est citée ; `[]` : aucune. Les messages et les empreintes ne sont jamais comparés |
 | `notified` | notifications produites par l'action : ensemble exact de `{ to: persona, template }`, ordre indifférent ; `[]` : aucune |
+| `emailed` | courriels composés par l'action (`/api/essai/courriels`, `status: "composed"`) : même forme et même comparaison que `notified`. Une personne sans adresse valable n'en reçoit pas. Rejoué seulement sur une cible qui déclare `courriels` |
 | `emitted` | événements émis par l'action : ensemble exact (avec répétitions), ordre indifférent ; `[]` : aucun |
 | `called` | tentatives d'appel sortant faites pendant l'étape (`/api/essai/appels`) : ensemble exact (avec répétitions), ordre indifférent ; chaque tentative attendue ne compare que ce qu'elle cite : `service` (court, qualifié par le module du scénario, ou qualifié), `operation`, `body` (par inclusion : les propriétés citées, à toute profondeur ; une liste élément par élément), `status` (`null` : pas de réponse), `timeout`, `outcome` (`succeeded`, `retrying`, `failed`) ; `[]` : aucune tentative |
 
@@ -321,6 +322,7 @@ L'exécuteur n'utilise que ces points d'entrée ; une cible les sert en mode ess
 | `history` | `POST /api/essai/observer` avec `history: true` → `history` : les entrées du journal, dans l'ordre (sans droits ; `by.login` ramené au persona). Une cible dont le contrat ne déclare pas `historique` ne le sert pas encore : la chaîne de fabrication ne rejoue alors pas ce constat et le dit en réserve (`jouerScenarios({ …, historique: false })`, bilan `historiqueNonRejoue`) |
 | `document` | `POST /api/essai/observer` avec `document: { name, produced }` → `document` : les valeurs canoniques (`defar-document-valeurs/1`), ou `null` sans document figé ; `GET /api/documents/verification/{code}` pour `{ "resolves": true }`. Une cible dont le modèle requiert `documents/1` doit les servir |
 | `emitted`, `notified`, réactions et minuteurs en échec | `GET /api/essai/evenements`, `/notifications`, `/echecs` avec `depuis` (rang) → `{ items, total }` |
+| `emailed` | `GET /api/essai/courriels` avec `depuis` → `{ items, total }` (lu seulement si le scénario porte ce constat) |
 | `called`, tentatives `failed` | `GET /api/essai/appels` avec `depuis` → `{ items, total }` (lu seulement si le modèle déclare des services : une cible sans appels sortants n'a pas à le servir) |
 
 Points d'attention pour une cible :

@@ -170,6 +170,9 @@ public interface Processus {
     /** Notifications de l'utilisateur, les plus récentes d'abord. */
     List<Map<String, Object>> notifications(Session session, boolean nonLues);
 
+    /** Une notification de l'utilisateur, tous canaux ; {@code 404} si elle est à un autre. */
+    Map<String, Object> notification(Session session, String idNotification);
+
     void marquerLue(Session session, String idNotification);
 
     /** Mode essai : émet un événement comme le ferait un tiers ; rend son identifiant. */

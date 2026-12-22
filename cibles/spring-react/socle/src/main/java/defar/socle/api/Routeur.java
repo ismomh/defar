@@ -239,6 +239,7 @@ public final class Routeur {
         route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().taches(c.session()).size())));
         route("GET", "notifications", c -> Reponse.ok(paginer(moteur.processus().notifications(c.session(), "true".equals(c.requete().get("unread"))), c.requete())));
         route("GET", "notifications/count", c -> Reponse.ok(Map.of("count", moteur.processus().notifications(c.session(), true).size())));
+        route("GET", "notifications/:id", c -> Reponse.ok(moteur.processus().notification(c.session(), c.p().get("id"))));
         route("POST", "notifications/:id/read", c -> {
             moteur.processus().marquerLue(c.session(), c.p().get("id"));
             return Reponse.sansCorps();
