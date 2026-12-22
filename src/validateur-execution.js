@@ -774,7 +774,8 @@ function verifierConstatDocument(v, constat, visee, { fichier, personas, cheminA
  * Constat history d'une étape (chantier 18 ; docs/scenarios.md, « Historique ») : by.persona est un persona ; pour
  * l'entité observée, quand elle est du module : elle a un cycle de vie (historique-sans-cycle-de-vie), transition et
  * closedBy (hors deleted) sont ses transitions, circuit l'identifiant d'un circuit de ses workflows, step le nom d'une
- * étape de ce circuit, from et to des codes de l'énumération de son attribut d'état ; values ne cite que ses membres.
+ * étape de ce circuit, from et to des codes de l'énumération de son attribut d'état ; values ne cite que ses membres ;
+ * roles ne cite que des rôles de module du projet.
  * Les références au modèle ne se jugent que si tous les éléments du module ont pu être vérifiés.
  */
 function verifierConstatHistorique(v, m, history, visee, { fichier, personas, cheminAttendu, verifierValeurs }) {
@@ -802,6 +803,14 @@ function verifierConstatHistorique(v, m, history, visee, { fichier, personas, ch
       const nom = entree[cle]?.persona;
       if (nom !== undefined && personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...chemin, cle, 'persona'), `« ${nom} » n'est pas un persona du jeu d'essai`);
     }
+    (entree.roles ?? []).forEach((ref, i) => {
+      const [nomModule, nom] = ref.split(':');
+      if (!v.connu(nomModule, pointeur(...chemin, 'roles', i), fichier)) return;
+      const cite = v.examinable(nomModule);
+      if (cite?.roles && !Object.hasOwn(cite.roles.roles ?? {}, nom)) {
+        v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'roles', i), `« ${nom} » n'est pas un rôle du module « ${nomModule} »`);
+      }
+    });
     for (const cle of ['transition', 'closedBy']) {
       if (entree[cle] === undefined || (cle === 'closedBy' && entree[cle] === 'deleted') || !visee || visee.m !== m) continue;
       v.verifierTransition(m, visee.nom, entree[cle], fichier, pointeur(...chemin, cle));

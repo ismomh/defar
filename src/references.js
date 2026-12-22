@@ -222,6 +222,8 @@ export const REFERENCES_NOYAU = {
     ref('/scenarios/*/steps/*/setting', 'parametre'),
     ref('/scenarios/*/steps/*/expect/document/name', 'document'),
     ref('/scenarios/*/steps/*/import', 'reprise'),
+    ref('/scenarios/*/steps/*/expect/history/*/roles/*', 'role-qualifie'),
+    ref('/scenarios/*/steps/*/expect/history/last/*/roles/*', 'role-qualifie'),
     ref('/scenarios/*', 'scenario'),
   ],
   trial: [

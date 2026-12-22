@@ -412,13 +412,22 @@ Toute entité qui a un **cycle de vie** (au moins un workflow) a un journal par 
 
 | `kind` | Quand | Champs propres |
 |---|---|---|
-| `created` | création, par une personne ou le système | — |
-| `transition` | transition franchie, y compris par le dernier accord ou par le système | `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `values` |
-| `step` | étape décidée (`approved`, `rejected`) ou passée (`skipped`) | `circuit`, `circuitLabel`, `run`, `step` (nom de l'étape, s'il existe), `rank` (à partir de 1), `stepLabel`, `openedAt`, `outcome`, `values` |
-| `closed` | circuit clos | `circuit`, `circuitLabel`, `run`, `outcome` (`approved`, `rejected`, `cancelled`), `closedBy` (la transition, `deleted` ou `update`) |
+| `created` | création, par une personne ou le système | `roles` |
+| `transition` | transition franchie, y compris par le dernier accord ou par le système | `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `roles`, `values` |
+| `step` | étape décidée (`approved`, `rejected`) ou passée (`skipped`) | `circuit`, `circuitLabel`, `run`, `step` (nom de l'étape, s'il existe), `rank` (à partir de 1), `stepLabel`, `openedAt`, `outcome`, `roles`, `values` |
+| `closed` | circuit clos | `circuit`, `circuitLabel`, `run`, `outcome` (`approved`, `rejected`, `cancelled`), `closedBy` (la transition, `deleted` ou `update`), `roles` pour une suppression |
 | `migrated` | état retiré par une mise à jour : écrite par la migration d'une cible, jamais par la référence ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M8) | `from`, `fromLabel`, `to`, `toLabel` |
 
 Champs communs : `at`, `by`, `source` (`engine` ; `reconstitue` pour une entrée reconstituée par la migration d'une base `spring-react`, jamais à l'essai). `run` est l'identifiant du circuit ouvert (celui de `_approvals`) : il distingue les tours d'un même circuit quand une demande est soumise de nouveau. `round` le numérote à la lecture (`toursDe`, `src/execution/workflow.js`) : rang à partir de 1 parmi les circuits du même workflow et du même nom ouverts sur l'enregistrement, dans l'ordre de `_approvals`, clos compris ; il suit `run` dans les entrées `step` et `closed` et dans `_approval`, n'est jamais écrit dans `_history` et manque si le circuit n'est pas connu du moteur. `openedAt` est l'instant où l'étape est devenue attendue (ouverture du circuit, ou décision de l'étape précédente en séquence) ; une étape passée dès son ouverture (`when` fausse, aucun approbateur avec `onNoApprover: "skip"`) l'a pour `openedAt` et pour `at`, et elle est passée **par le système**. Les étapes encore en attente quand le circuit est clos par une autre transition, ou par une suppression, n'ont pas d'entrée (`cancelled` n'est pas une issue d'étape). `values` reprend, lues sur l'enregistrement, les valeurs des attributs exigés (`requires`) de la transition franchie, ou de la transition du circuit pour un accord ; une entrée sans attribut exigé n'en a pas.
+
+**Rôle exercé** ([`conception-journal-probant.md`](conception-journal-probant.md), J7 ; `rolesExerces` et `rolesDesDecisions` de `src/execution/workflow.js`). `roles` est la liste des rôles de module au titre desquels la personne a agi, `{ name: "module:rôle", label }`, figée à l'acte et rangée par nom. Ils sont lus **avant** l'écriture, filtre et portée compris :
+
+- **création** : ses rôles qui permettent de créer cet enregistrement (jugés sur l'enregistrement écrit), aussi pour une reprise de données ;
+- **transition** : ceux que la transition cite, ou à défaut ceux qui permettent de modifier l'enregistrement ; si la personne refuse parce qu'une étape l'attend, ceux de sa décision ;
+- **décision d'étape** : le rôle qui la désigne à cette étape (`approver`, et `escalateTo` après l'escalade) ; le dernier accord les donne aussi à la transition. En remplacement, ce sont ceux de la personne remplacée ;
+- **suppression** : ceux qui la permettent, sur l'entrée `closed`, seule trace de cet acte.
+
+`roles` manque pour un acte du système, pour une personne désignée par son nom ou par une règle, pour une clôture faite par une transition (qui porte déjà les siens), et dans les entrées écrites avant cette version.
 
 **Ordre d'écriture**, celui du moteur :
 

@@ -479,11 +479,12 @@ public final class Ecriture {
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
-        if (!session.systeme() && moteur.acces(session, e, enr).roles().stream().noneMatch(r -> r.droits().creer())) {
+        List<String> rolesDeCreation = session.systeme() ? List.of() : rolesDeCreation(moteur.acces(session, e, enr));
+        if (!session.systeme() && rolesDeCreation.isEmpty()) {
             throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
         }
         // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
-        moteur.processus().consignerCreation(ref, (String) enr.get(Magasin.ID), session);
+        moteur.processus().consignerCreation(ref, (String) enr.get(Magasin.ID), session, rolesDeCreation);
         moteur.processus().cycleDeVie(ref, "created", null, enr);
         moteur.processus().ouvrirCircuits(ref, (String) enr.get(Magasin.ID), session, false);
         return enr;
@@ -699,6 +700,11 @@ public final class Ecriture {
 
     // ---------------------------------------------------------------- suppression
 
+    /** Rôles de la session qui permettent de créer cet enregistrement. */
+    static List<String> rolesDeCreation(Acces acces) {
+        return acces.roles().stream().filter(r -> r.droits().creer()).map(Acces.RoleSur::role).toList();
+    }
+
     /** Supprime un enregistrement (logiquement si l'entité a la suppression logique). */
     public void supprimer(Session session, String ref, String id) {
         Entite e = moteur.entite(ref);
@@ -736,7 +742,8 @@ public final class Ecriture {
             }
         }
         // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
-        moteur.processus().fermerCircuits(ref, id, "cancelled", session);
+        moteur.processus().fermerCircuits(ref, id, "cancelled", session,
+                acces.roles().stream().filter(r -> r.droits().supprimer()).map(Acces.RoleSur::role).toList());
         if (e.comportements().suppressionLogique()) {
             Map<String, Object> supprime = new LinkedHashMap<>(enr);
             supprime.put(Magasin.SUPPRIME, true);

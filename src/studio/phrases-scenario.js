@@ -205,6 +205,12 @@ function phraseDuGeste(x, etape, e) {
 const personnes = (x, liste) => (liste.length ? `${enListe(liste.map(x.persona))}, et personne d'autre` : 'personne');
 const avis = (x, liste) => (liste.length ? `${enListe(liste.map((n) => `${g(x.notification(n.template))} à ${x.persona(n.to)}`))}, et personne d'autre` : 'personne');
 const ISSUES_D_APPEL = { succeeded: 'réussi', retrying: 'à reprendre', failed: 'en échec' };
+/** Libellé d'un rôle de module cité « module:rôle », le nom faute de libellé. */
+function roleLu(x, ref) {
+  const [module, nom] = ref.split(':');
+  return `« ${x.lire(`modules/${module}/roles.json`)?.roles?.[nom]?.label ?? nom} »`;
+}
+
 const ACTES = { created: 'créé', transition: 'action', step: 'décision', closed: 'circuit clos', import: 'repris' };
 
 /** Phrase d'une attente (une clé de `expect`), et celle de chaque valeur attendue à part. */
@@ -229,7 +235,7 @@ function phrasesDesAttentes(x, etape, e) {
   if (a.called) dire('called', a.called.length ? `appel sortant : ${enListe(a.called.map((c) => [c.service ?? 'service', c.operation, c.timeout ? 'sans réponse' : c.status && `réponse ${c.status}`, ISSUES_D_APPEL[c.outcome]].filter(Boolean).join(', ')))}` : 'aucun appel sortant');
   if (a.history) {
     const entrees = Array.isArray(a.history) ? a.history : a.history.last ?? [];
-    dire('history', `historique${Array.isArray(a.history) ? '' : ', en dernier'} : ${enListe(entrees.map((h) => [h.transition ? g(h.transitionLabel ?? x.transition(e, h.transition)) : h.stepLabel ? `décision ${g(h.stepLabel)}` : ACTES[h.kind] ?? h.kind, h.by?.persona ? `par ${x.persona(h.by.persona)}` : h.by?.system ? 'par le système' : '', h.onBehalfOf?.persona ? `en remplacement de ${x.persona(h.onBehalfOf.persona)}` : ''].filter(Boolean).join(' '))) || 'aucun acte'}`);
+    dire('history', `historique${Array.isArray(a.history) ? '' : ', en dernier'} : ${enListe(entrees.map((h) => [h.transition ? g(h.transitionLabel ?? x.transition(e, h.transition)) : h.stepLabel ? `décision ${g(h.stepLabel)}` : ACTES[h.kind] ?? h.kind, h.by?.persona ? `par ${x.persona(h.by.persona)}` : h.by?.system ? 'par le système' : '', h.onBehalfOf?.persona ? `en remplacement de ${x.persona(h.onBehalfOf.persona)}` : '', h.roles?.length ? `en qualité de ${enListe(h.roles.map((r) => roleLu(x, r)))}` : ''].filter(Boolean).join(' '))) || 'aucun acte'}`);
   }
   if (a.document) {
     const r = resoudre(String(a.document.name), e?.module ?? x.module);

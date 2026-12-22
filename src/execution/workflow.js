@@ -136,6 +136,23 @@ function etapesDecidees(moteur, session, a) {
 /** Personnes que l'utilisateur remplace dans la décision qu'il prend (la première, s'il en remplace), ou null. */
 const remplaceDans = (decidees) => [...decidees.values()].find((pour) => pour !== null) ?? null;
 
+/**
+ * Rôles exercés dans une décision (docs/conception-journal-probant.md, J7) : Map(rang → rôles qui désignent qui décide,
+ * ou la personne qu'il remplace, à cette étape), à lire avant toute écriture. Une liste vide : la personne est désignée
+ * par son nom ou par une règle.
+ */
+function rolesDesDecisions(moteur, session, a, decidees) {
+  const { circuit } = definition(moteur, a);
+  const enr = moteur.magasin.lire(a.entity, a.record);
+  return new Map([...decidees].map(([i, pour]) => {
+    const def = circuit.steps[i];
+    const decideur = pour ? moteur.session(pour) : session;
+    const roles = (a.steps[i].escalated ? [def.approver, def.escalateTo] : [def.approver]).map((source) => source?.role)
+      .filter((role) => typeof role === 'string' && moteur.rolesPourDecider(decideur).includes(role) && moteur.couvre(decideur, role, a.entity, enr));
+    return [i, roles];
+  }));
+}
+
 /** Pourquoi l'utilisateur, attendu à une étape, ne peut plus décider dans ce tour (D9) ; null sinon. */
 function messageDuCumul(moteur, session, a) {
   const bloque = a.steps.map((s, i) => titre(moteur, session, a, i)?.bloque).find(Boolean);
@@ -241,6 +258,18 @@ function autorise(moteur, session, enr, w, t, acces) {
   if (enCours.some((a) => w.approvals[a.circuit]?.onReject === t.id && attendUneEtape(moteur, session, a))) return true;
   if (t.roles.length) return acces.roles.some((r) => t.roles.includes(r.role));
   return acces.update;
+}
+
+/**
+ * Rôles au titre desquels l'utilisateur déclenche une transition permise (docs/conception-journal-probant.md, J7) : le
+ * premier titre qu'autorise reconnaît, dans le même ordre. Une transition soumise à approbation tient les siens de la
+ * décision qui l'achève (approuver).
+ */
+function rolesExerces(moteur, session, enr, w, t, acces) {
+  if (session.systeme || t.approval) return [];
+  const refuse = ouvertes(moteur, enr.id).filter((a) => w.approvals[a.circuit]?.onReject === t.id && attendUneEtape(moteur, session, a));
+  if (refuse.length) return refuse.flatMap((a) => [...rolesDesDecisions(moteur, session, a, etapesDecidees(moteur, session, a)).values()].flat());
+  return acces.roles.filter((r) => (t.roles.length ? t.roles.includes(r.role) : r.droits.update)).map((r) => r.role);
 }
 
 const majuscule = (texte) => (texte ? texte[0].toUpperCase() + texte.slice(1) : texte);
@@ -566,7 +595,7 @@ export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, p
  * Fait avancer un circuit : ouvre l'étape suivante (ou toutes, en parallèle), passe celles qui ne
  * s'appliquent pas, et franchit la transition quand le circuit est complet.
  */
-function avancer(moteur, idApprobation, session, { silencieux = false, profondeur = 0, pour = null } = {}) {
+function avancer(moteur, idApprobation, session, { silencieux = false, profondeur = 0, pour = null, roles = [] } = {}) {
   const a = structuredClone(moteur.magasin.lire('_approvals', idApprobation));
   const { w, t, circuit } = definition(moteur, a);
   const enr = moteur.magasin.lire(a.entity, a.record);
@@ -606,7 +635,7 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
   }
   moteur.magasin.remplacer('_approvals', a);
   if (complet) {
-    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1, auteur: a.openedBy, pour });
+    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1, auteur: a.openedBy, pour, roles });
   } else if (!silencieux) {
     for (const etape of nouvelles) demander(moteur, a, etape, enr, etape.approvers);
   }
@@ -616,6 +645,7 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
 function approuver(moteur, session, ref, enr, w, t, valeurs) {
   const a = structuredClone(ouvertes(moteur, enr.id).find((x) => x.transition === t.id));
   const decidees = etapesDecidees(moteur, session, a);
+  const roles = rolesDesDecisions(moteur, session, a, decidees);
   for (const [i, pour] of decidees) {
     Object.assign(a.steps[i], { status: 'approved', by: session.login, ...(pour ? { onBehalfOf: pour } : {}), at: moteur.instant() });
   }
@@ -630,15 +660,16 @@ function approuver(moteur, session, ref, enr, w, t, valeurs) {
     faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   }
   // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
-  for (const [i, pour] of decidees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt, pour });
-  avancer(moteur, a.id, session, { pour: remplaceDans(decidees) });
+  for (const [i, pour] of decidees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt, pour, roles: roles.get(i) });
+  avancer(moteur, a.id, session, { pour: remplaceDans(decidees), roles: [...roles.values()].flat() });
 }
 
 /**
  * Ferme les circuits ouverts d'un enregistrement (suppression, sortie de l'état). suppression : la session de
- * celui qui supprime l'enregistrement ; l'historique dit alors closedBy « deleted », à son nom.
+ * celui qui supprime l'enregistrement ; l'historique dit alors closedBy « deleted », à son nom, avec les rôles qui le
+ * lui permettent (roles).
  */
-export function fermerCircuits(moteur, ref, id, statut, { transition = null, session = moteur.SYSTEME, suppression = null } = {}) {
+export function fermerCircuits(moteur, ref, id, statut, { transition = null, session = moteur.SYSTEME, suppression = null, roles = [] } = {}) {
   for (const a of ouvertes(moteur, id)) {
     const { circuit } = definition(moteur, a);
     // Franchie : approuvé ; refusée par la transition de refus du circuit : rejeté ; sinon : annulé.
@@ -647,6 +678,7 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
     const maintenant = moteur.instant();
     const decisions = []; // étapes passées ou rejetées à la clôture, pour l'historique
     const refusees = issue === 'rejected' ? etapesDecidees(moteur, session, a) : new Map();
+    const rolesDesRefus = rolesDesDecisions(moteur, session, a, refusees);
     moteur.magasin.remplacer('_approvals', {
       ...a,
       status: issue,
@@ -664,8 +696,8 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
       }),
     });
     // Historique : les étapes décidées à la clôture (refus, étapes passées), puis la clôture et ce qui l'a faite.
-    for (const [i, issueDEtape, ouverte, pour = null] of decisions) historique.etape(moteur, session, a, i, issueDEtape, { openedAt: ouverte ?? null, pour });
-    historique.cloture(moteur, suppression ?? session, a, issue, suppression ? 'deleted' : transition);
+    for (const [i, issueDEtape, ouverte, pour = null] of decisions) historique.etape(moteur, session, a, i, issueDEtape, { openedAt: ouverte ?? null, pour, roles: rolesDesRefus.get(i) });
+    historique.cloture(moteur, suppression ?? session, a, issue, suppression ? 'deleted' : transition, roles);
   }
 }
 
@@ -678,7 +710,7 @@ function remplaceEnRefusant(moteur, session, w, t, id) {
 }
 
 /** Change l'état de l'enregistrement, exécute les actions de la transition et ouvre les circuits du nouvel état. */
-function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0, auteur = null, pour = null } = {}) {
+function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0, auteur = null, pour = null, roles = [] } = {}) {
   if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) throw new Error(`workflow « ${w.id} » : les transitions s'enchaînent sans fin`);
   const ecrire = (avant, changements) => {
     const apres = { ...avant, ...changements, _version: avant._version + 1 };
@@ -692,7 +724,7 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   const enRemplacement = pour ?? (parApprobation ? null : remplaceEnRefusant(moteur, session, w, t, enr.id));
   let courant = ecrire(enr, { ...valeurs, [w.stateField]: t.to });
   // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
-  historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant, { pour: enRemplacement });
+  historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant, { pour: enRemplacement, roles });
   fermerCircuits(moteur, ref, enr.id, null, { transition: t.id, session });
   for (const action of t.onComplete) {
     if (action.set) {
@@ -773,7 +805,7 @@ export function franchirSansLivrer(moteur, session, ref, id, idTransition, corps
     }
     // Le système franchit une transition soumise à approbation sans attendre les approbateurs.
     if (t.approval && !session.systeme) approuver(moteur, session, ref, enr, w, t, valeurs);
-    else franchir(moteur, session, ref, enr, w, t, valeurs);
+    else franchir(moteur, session, ref, enr, w, t, valeurs, { roles: rolesExerces(moteur, session, enr, w, t, acces) });
   });
 }
 

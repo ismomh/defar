@@ -398,6 +398,50 @@ final class MoteurDeWorkflow {
         return premiere;
     }
 
+    /**
+     * Rôles exercés dans une décision (docs/conception-journal-probant.md, J7) : rang → rôles qui désignent qui décide,
+     * ou la personne qu'il remplace, à cette étape ; à lire avant toute écriture. Une liste vide : la personne est
+     * désignée par son nom ou par une règle.
+     */
+    private Map<Integer, List<String>> rolesDesDecisions(Session session, Approbation a, Map<Integer, String> decidees) {
+        Map<Integer, List<String>> parRang = new LinkedHashMap<>();
+        if (decidees.isEmpty()) {
+            return parRang;
+        }
+        Circuit circuit = definition(a).circuit();
+        Entite e = moteur.modele().entite(a.entite);
+        Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
+        decidees.forEach((i, pour) -> {
+            Workflows.Etape def = circuit.etapes().get(i);
+            Session decideur = pour == null ? session : moteur.sessionConnue(pour);
+            List<String> roles = new ArrayList<>();
+            for (Map<String, Object> source : a.etapes.get(i).escaladee ? Arrays.asList(def.approbateur(), def.escaladeVers()) : Arrays.asList(def.approbateur())) {
+                if (source != null && source.get("role") instanceof String role && decideur.roles().contains(role) && moteur.couvre(decideur, role, e, enr)) {
+                    roles.add(role);
+                }
+            }
+            parRang.put(i, roles);
+        });
+        return parRang;
+    }
+
+    /**
+     * Rôles au titre desquels l'utilisateur déclenche une transition permise (docs/conception-journal-probant.md, J7) : le
+     * premier titre que {@link #autorise} reconnaît, dans le même ordre. Une transition soumise à approbation tient les
+     * siens de la décision qui l'achève ({@link #approuver}).
+     */
+    private List<String> rolesExerces(Session session, Workflow w, Transition t, Acces acces, List<Approbation> enCours) {
+        if (session.systeme() || t.circuit() != null) {
+            return List.of();
+        }
+        List<Approbation> refuses = enCours.stream()
+                .filter(a -> w.circuits().containsKey(a.circuit) && t.id().equals(w.circuits().get(a.circuit).refus()) && attend(session, a)).toList();
+        if (!refuses.isEmpty()) {
+            return refuses.stream().flatMap(a -> rolesDesDecisions(session, a, etapesDecidees(session, a)).values().stream().flatMap(List::stream)).toList();
+        }
+        return acces.roles().stream().filter(r -> t.roles().isEmpty() ? r.droits().modifier() : t.roles().contains(r.role())).map(Acces.RoleSur::role).toList();
+    }
+
     /** Personne que l'utilisateur remplace dans la décision qu'il prend, ou {@code null}. */
     private static String remplaceDans(Map<Integer, String> decidees) {
         return decidees.values().stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
@@ -903,7 +947,7 @@ final class MoteurDeWorkflow {
                         auteurImpose ? auteur : login(session), moteur.instant(), null, null, etapes);
                 a.auteurDeclare = auteurDeclare;
                 approbations.inserer(a);
-                avancer(a.id, session, chargement, profondeur, null);
+                avancer(a.id, session, chargement, profondeur, null, List.of());
             }
         }
     }
@@ -913,8 +957,9 @@ final class MoteurDeWorkflow {
      * s'appliquent pas, et franchit la transition quand le circuit est complet.
      *
      * @param pour personne remplacée par qui vient de donner son accord, ou {@code null}
+     * @param roles rôles au titre desquels cet accord est donné
      */
-    private void avancer(String idApprobation, Session session, boolean silencieux, int profondeur, String pour) {
+    private void avancer(String idApprobation, Session session, boolean silencieux, int profondeur, String pour, List<String> roles) {
         Approbation a = approbations.lirePourModifier(idApprobation);
         Definition d = definition(a);
         Circuit circuit = d.circuit();
@@ -935,7 +980,7 @@ final class MoteurDeWorkflow {
             if (complet) {
                 for (Approbation.Etape s : enAttente) {
                     s.statut = Approbation.Etape.PASSEE;
-                    historique.etape(session, a, a.etapes.indexOf(s), Approbation.Etape.PASSEE, s.ouverteLe, null);
+                    historique.etape(session, a, a.etapes.indexOf(s), Approbation.Etape.PASSEE, s.ouverteLe, null, List.of());
                 }
             }
         } else {
@@ -950,7 +995,7 @@ final class MoteurDeWorkflow {
         }
         approbations.enregistrer(a);
         if (complet) {
-            franchir(session, e, enr, d.w(), d.t(), Map.of(), true, profondeur + 1, a.ouvertePar, pour);
+            franchir(session, e, enr, d.w(), d.t(), Map.of(), true, profondeur + 1, a.ouvertePar, pour, roles);
         } else if (!silencieux) {
             nouvelles.forEach(etape -> demander(a, etape, enr, etape.approbateurs, DEMANDE));
         }
@@ -990,7 +1035,7 @@ final class MoteurDeWorkflow {
 
     private void passer(Approbation a, int i, Session session) {
         a.etapes.get(i).statut = Approbation.Etape.PASSEE;
-        historique.etape(session, a, i, Approbation.Etape.PASSEE, moteur.instant(), null);
+        historique.etape(session, a, i, Approbation.Etape.PASSEE, moteur.instant(), null, List.of());
     }
 
     /** Accord d'un approbateur : son étape est approuvée (en parallèle, toutes les siennes), puis le circuit avance. */
@@ -1001,6 +1046,7 @@ final class MoteurDeWorkflow {
             // Décidée par quelqu'un d'autre entre le contrôle des droits et le verrou du circuit.
             throw interditeA(e, enr, t);
         }
+        Map<Integer, List<String>> roles = rolesDesDecisions(session, a, decidees);
         decidees.forEach((i, pour) -> {
             Approbation.Etape etape = a.etapes.get(i);
             etape.statut = Approbation.Etape.APPROUVEE;
@@ -1014,8 +1060,8 @@ final class MoteurDeWorkflow {
             evenements.cycleDeVie(e.ref(), "updated", enr, courant);
         }
         // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
-        decidees.forEach((i, pour) -> historique.etape(session, a, i, Approbation.Etape.APPROUVEE, a.etapes.get(i).ouverteLe, pour));
-        avancer(a.id, session, false, 0, remplaceDans(decidees));
+        decidees.forEach((i, pour) -> historique.etape(session, a, i, Approbation.Etape.APPROUVEE, a.etapes.get(i).ouverteLe, pour, roles.get(i)));
+        avancer(a.id, session, false, 0, remplaceDans(decidees), roles.values().stream().flatMap(List::stream).toList());
     }
 
     /**
@@ -1026,8 +1072,9 @@ final class MoteurDeWorkflow {
      * @param transition transition franchie, ou {@code null}
      * @param suppression la session de qui supprime l'enregistrement, ou {@code null} : l'historique dit alors
      *                    {@code closedBy} « deleted », à son nom
+     * @param rolesDeSuppression rôles qui lui permettent de supprimer
      */
-    void fermerCircuits(String id, String statut, String transition, Session session, Session suppression) {
+    void fermerCircuits(String id, String statut, String transition, Session session, Session suppression, List<String> rolesDeSuppression) {
         String login = login(session);
         for (Approbation a : approbations.ouvertes(id, true)) {
             Circuit circuit = definition(a).circuit();
@@ -1041,6 +1088,7 @@ final class MoteurDeWorkflow {
             List<Integer> decidees = new ArrayList<>(); // étapes passées ou rejetées à la clôture, pour l'historique
             List<String> ouvertesLe = new ArrayList<>();
             Map<Integer, String> refusees = issue.equals(Approbation.Etape.REJETEE) ? etapesDecidees(session, a) : Map.of();
+            Map<Integer, List<String>> rolesDesRefus = rolesDesDecisions(session, a, refusees);
             for (int i = 0; i < a.etapes.size(); i++) {
                 Approbation.Etape s = a.etapes.get(i);
                 if (!s.enCours()) {
@@ -1065,9 +1113,9 @@ final class MoteurDeWorkflow {
             // Historique : les étapes décidées à la clôture (refus, étapes passées), puis la clôture et ce qui l'a faite.
             for (int k = 0; k < decidees.size(); k++) {
                 Approbation.Etape s = a.etapes.get(decidees.get(k));
-                historique.etape(session, a, decidees.get(k), s.statut, ouvertesLe.get(k), s.pour);
+                historique.etape(session, a, decidees.get(k), s.statut, ouvertesLe.get(k), s.pour, rolesDesRefus.getOrDefault(decidees.get(k), List.of()));
             }
-            historique.cloture(suppression != null ? suppression : session, a, issue, suppression != null ? Historique.SUPPRESSION : transition);
+            historique.cloture(suppression != null ? suppression : session, a, issue, suppression != null ? Historique.SUPPRESSION : transition, rolesDeSuppression);
         }
     }
 
@@ -1084,7 +1132,7 @@ final class MoteurDeWorkflow {
 
     /** Change l'état de l'enregistrement, exécute les actions de la transaction et ouvre les circuits du nouvel état. */
     private void franchir(Session session, Entite e, Map<String, Object> enr, Workflow w, Transition t, Map<String, Object> valeurs,
-            boolean parApprobation, int profondeur, String auteur, String pour) {
+            boolean parApprobation, int profondeur, String auteur, String pour, List<String> roles) {
         if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) {
             throw new IllegalStateException("workflow « " + w.id() + " » : les transitions s'enchaînent sans fin");
         }
@@ -1095,8 +1143,8 @@ final class MoteurDeWorkflow {
         changements.put(w.champEtat(), t.vers());
         Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, changements);
         // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
-        historique.transition(session, e, w, t, (String) enr.get(w.champEtat()), courant, enRemplacement);
-        fermerCircuits(id, null, t.id(), session, null);
+        historique.transition(session, e, w, t, (String) enr.get(w.champEtat()), courant, enRemplacement, roles);
+        fermerCircuits(id, null, t.id(), session, null, List.of());
         for (Map<String, Object> action : t.aLaFin()) {
             if (action.get("set") instanceof Map<?, ?> set) {
                 Object valeur = moteur.evaluer(Expression.de(set.get("value")), moteur.vue(e, courant, session), session, null);
@@ -1133,9 +1181,9 @@ final class MoteurDeWorkflow {
         // permettent (son set, ou ses valeurs, changent sa structure). Le système et les approbateurs ne changent pas.
         if (!session.systeme() && !parApprobation && moteur.avecCloisonnement()) {
             Map<String, Object> apres = courant;
-            List<Acces.RoleSur> roles = moteur.rolesSur(session, e.ref()).stream()
+            List<Acces.RoleSur> permettent = moteur.rolesSur(session, e.ref()).stream()
                     .filter(r -> t.roles().isEmpty() ? r.droits().modifier() : t.roles().contains(r.role())).toList();
-            if (!roles.isEmpty() && roles.stream().noneMatch(r -> moteur.couvre(session, r.role(), e, apres))) {
+            if (!permettent.isEmpty() && permettent.stream().noneMatch(r -> moteur.couvre(session, r.role(), e, apres))) {
                 throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
             }
         }
@@ -1209,7 +1257,7 @@ final class MoteurDeWorkflow {
         if (t.circuit() != null && !session.systeme()) {
             approuver(session, e, enr, w, t, valeurs);
         } else {
-            franchir(session, e, enr, w, t, valeurs, false, 0, null, null);
+            franchir(session, e, enr, w, t, valeurs, false, 0, null, null, rolesExerces(session, w, t, visible.acces(), enCours));
         }
     }
 

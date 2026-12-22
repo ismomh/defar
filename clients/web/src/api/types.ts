@@ -280,6 +280,8 @@ export interface EntreeDHistorique {
   /** Entrée de création par une reprise de données (source import) : la reprise, son libellé et le lot. */
   import?: string;
   importLabel?: string;
+  /** Rôles au titre desquels la personne a agi ; absent pour le système, une désignation par règle, ou une entrée antérieure. */
+  roles?: { name: string; label: string }[];
   at: string;
   by: Acteur;
   /** Personne remplacée par « by » (entrées step et transition d'une décision prise en remplacement). */
