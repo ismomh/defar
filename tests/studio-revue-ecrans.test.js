@@ -243,6 +243,7 @@ describe('écrans touchés par cause, écran non montré, revue par écran (guic
       assert.ok(!e.aussi.includes(e.vuPar.label));
     }
     const html = pageDeRevue({ app: { label: 'Guichet' }, proposition: { id: 'p1', statut: 'en attente', lignes: [], perimetre: [], valide: true, introduites: [], corrigees: [] }, vues: null, apercu: r, date: '2026-12-09T12:00:00.000Z' });
+    assert.doesNotMatch(html, /data-noeud/, 'les repères de la page « Organiser » ne sortent pas du studio');
     assert.ok(Buffer.byteLength(html) < 400 * 1024, `${Buffer.byteLength(html)} octets`);
     assert.doesNotMatch(html, /<script|<wf-/i);
     const titres = [...html.matchAll(/<h4>Écran « ([^<]*) »/g)].map((m) => m[1]);

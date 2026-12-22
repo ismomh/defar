@@ -19,6 +19,9 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 /** Opérations réservées à l'analyste : ressources et approbation des documents. */
 const OPERATIONS_DE_L_ANALYSTE = new Set(['deposerGabarit', 'deposerLogo', 'deposerPolice', 'deposerFichierDEssai', 'deposerFichierDImport', 'retirerRessource', 'approuverDocument']);
 
+/** Opérations qui désignent un scénario existant par son identifiant (`module`, `scenario`). */
+export const OPERATIONS_SUR_UN_SCENARIO = ['ajouterEtape', 'modifierScenario', 'supprimerScenario', 'modifierEtape', 'deplacerEtape', 'retirerEtape'];
+
 const court = (id) => (typeof id === 'string' ? id.split(':').pop() : id);
 const designe = (voulu, id) => voulu === id || voulu === court(id);
 
@@ -297,12 +300,55 @@ export function masquerProposition(p, avant, apres) {
   return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres, [avant]), corrigees: masquerAnomalies(p.corrigees, avant, [apres]) };
 }
 
+/** Ce que l'assistant lit à la place d'une saisie qui porte sur un scénario tenu à l'écart. */
+export const SAISIE_MASQUEE = 'saisie sur un scénario tenu à l\'écart (détail masqué)';
+
+/** Vrai si une valeur d'une opération (à toute profondeur) désigne un des scénarios `ids` (« id » ou « module:id »). */
+function designeUnScenario(valeur, ids) {
+  if (typeof valeur === 'string') return ids.has(valeur);
+  if (valeur && typeof valeur === 'object') return Object.values(valeur).some((v) => designeUnScenario(v, ids));
+  return false;
+}
+
+/**
+ * Résumés d'une saisie de l'analyste tels que l'IA peut les lire, d'après ses changements (comparer) entre `avant` et
+ * `apres` : ceux qui portent sur un scénario tenu à l'écart avant ou après elle, ou qui en citent un, sont masqués.
+ * Rend null quand rien n'est à masquer.
+ */
+export function resumesPourLAssistant(changements, avant, apres) {
+  const marques = marquesTenusAEcart([avant, apres]);
+  if (!marques.ids.size) return null;
+  const visibles = changements.map((c) => {
+    const [vu] = masquerProposition({ lignes: [{ changements: [c] }] }, avant, apres).lignes[0].changements;
+    const cache = (vu.bloc === 'scenarios' && vu.resume !== c.resume) || citeTenuAEcart({ resume: vu.resume }, marques);
+    return cache ? SAISIE_MASQUEE : vu.resume;
+  });
+  return visibles.every((r, i) => r === changements[i].resume) ? null : [...new Set(visibles)];
+}
+
+/**
+ * Rend une fonction ligne du journal → résumés que l'IA peut lire dans l'état courant `espace` : ceux masqués à la
+ * saisie le restent (la marque a pu être retirée depuis) ; une saisie faite avant que la marque soit posée se masque
+ * aussi, par l'élément ou l'opération qui désigne le scénario, ou par son nom cité.
+ */
+export function lecteurDeSaisies(espace) {
+  const marques = marquesTenusAEcart([espace]);
+  const ids = new Set([...marques.ids, ...(espace ? idsTenusAEcart(espace) : [])]);
+  return (l) => {
+    const resumes = l.resumesAssistant ?? (l.resumes?.length ? l.resumes : [`modification de « ${l.libelle} »`]);
+    if (!ids.size) return resumes;
+    if (designeUnScenario([l.element, l.operation, l.suite], ids)) return [SAISIE_MASQUEE];
+    return [...new Set(resumes.map((r) => (citeTenuAEcart({ resume: r }, marques) ? SAISIE_MASQUEE : r)))];
+  };
+}
+
 /**
  * Refuse, pour l'assistant, une opération qui toucherait aux scénarios tenus à l'écart :
  * - une opération générique qui écrirait un fichier de scénarios par un pointeur (l'IA ne voit pas les
  *   scénarios tenus à l'écart, elle les écraserait ou se tromperait de rang) ; les opérations typées
- *   (ajouterScenario, ajouterEtape) servent à cela ;
- * - une étape ajoutée à un scénario tenu à l'écart : refusée comme pour un scénario inconnu ;
+ *   (ajouterScenario, modifierEtape…) servent à cela ;
+ * - une opération sur un scénario tenu à l'écart (OPERATIONS_SUR_UN_SCENARIO) : refusée comme pour un scénario inconnu ;
+ * - la marque « tenu à l'écart » posée ou retirée (modifierScenario) ;
  * - un scénario tenu à l'écart écrit par l'IA : c'est l'analyste qui les tient ;
  * - la confirmation ou le rejet d'une hypothèse du besoin : c'est une décision de l'analyste ;
  * - un lien d'exigence vers un scénario tenu à l'écart (lierExigence, delierExigence) : refusé comme pour un
@@ -319,9 +365,9 @@ export function verifierPourAssistant(entree, espace = null) {
   }
   (entree?.operations ?? []).forEach((operation, indice) => {
     if (['ajouter', 'remplacer', 'supprimer'].includes(operation?.op) && estFichierScenarios(operation.fichier)) {
-      throw new ErreurEdition(`les scénarios ne s'écrivent pas par l'opération générique « ${operation.op} » : utilisez ajouterScenario ou ajouterEtape`, { operation, indice });
+      throw new ErreurEdition(`les scénarios ne s'écrivent pas par l'opération générique « ${operation.op} » : utilisez les opérations de scénario (ajouterScenario, modifierScenario, supprimerScenario, ajouterEtape, modifierEtape, deplacerEtape, retirerEtape)`, { operation, indice });
     }
-    if (operation?.op === 'ajouterEtape' && tenus.has(`${operation.module}|${operation.scenario}`)) {
+    if (OPERATIONS_SUR_UN_SCENARIO.includes(operation?.op) && tenus.has(`${operation.module}|${operation.scenario}`)) {
       throw new ErreurEdition(`le scénario « ${operation.scenario} » n'existe pas dans le module « ${operation.module} »`, { operation, indice });
     }
     // Ressources et approbation des documents : à l'analyste seul (docs/conception-documents.md, section 11).
@@ -341,6 +387,9 @@ export function verifierPourAssistant(entree, espace = null) {
     }
     if (operation?.op === 'ajouterHypothese' && (operation.origine ?? 'analyst') !== 'assistant') {
       throw new ErreurEdition('l\'assistant prend ses hypothèses à son nom : ajouterHypothese avec origine « assistant » ; elles naissent « à confirmer », et seul l\'analyste les confirme ou les rejette', { operation, indice, code: 'parametres-invalides' });
+    }
+    if (operation?.op === 'modifierScenario' && Object.hasOwn(operation.changements ?? {}, 'holdout')) {
+      throw new ErreurEdition('seul l\'analyste met un scénario à l\'écart, ou l\'en retire', { operation, indice, code: 'reserve-a-l-analyste' });
     }
     if (operation?.op === 'ajouterScenario' && operation.scenario?.holdout) {
       throw new ErreurEdition('l\'assistant n\'écrit pas de scénario tenu à l\'écart (holdout) : c\'est l\'analyste qui les tient', { operation, indice });

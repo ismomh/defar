@@ -10,8 +10,10 @@ import {
   blocUtilisePar, boutonProposer, colonneObjets, enteteFiche, ficheDe, ficheIntrouvable, libelleModule, lienElement, ligneObjet, listeEtFiche, listeLiens,
   moduleIndex, modulesIndex, resumeModule, selonFiche,
 } from './modele.js';
+import { surfaceMenuDeLaFonctionnalite } from './surfaces-application.js';
 import { surfaceCycleDeLaFonctionnalite } from './surfaces-cycles.js';
 import { surfaceNouvelleFonctionnalite, surfacesFonctionnalite, surfacesRegle } from './surfaces-regles.js';
+import { lienCreation } from './vue-creation-ecran.js';
 import { moduleCourant } from './vue-objets.js';
 
 /** Usage d'une règle (rules.schema.json), dit à l'analyste. */
@@ -77,6 +79,8 @@ ${surfaceCycleDeLaFonctionnalite(f)}
 ${regles.length ? listeLiens(regles, 'data-regles-fonctionnalite') : '<p class="studio-petit">Cette fonctionnalité ne nomme aucune règle.</p>'}
 <h3>${echapper(`Écrans (${ecrans.length})`)}</h3>
 ${ecrans.length ? listeLiens(ecrans, 'data-ecrans-fonctionnalite') : '<p class="studio-petit">Cette fonctionnalité n\'a pas d\'écran.</p>'}
+<p>${lienCreation(f.module, f.nom)}</p>
+${surfaceMenuDeLaFonctionnalite(f)}
 ${blocUtilisePar(f.utilisePar)}
 </div>`;
 }

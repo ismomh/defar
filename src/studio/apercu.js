@@ -22,6 +22,7 @@ import { creerSource, REGISTRE } from '../maquettes/index.js';
 import { creerFormat } from '../maquettes/format.js';
 import { pagesDuPersona } from '../maquettes/pages.js';
 import { arobaseDeLien, reecrireLiens, serialiser } from '../maquettes/html.js';
+import { avecReperes, sansReperes } from '../maquettes/reperes.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteDossier, empreinteImplementations } from '../empreintes.js';
 import { verificationPartagee } from './verification.js';
@@ -209,6 +210,8 @@ async function construireContexte(espace, catalogue) {
   const { projet, valide, anomalies } = await verificationPartagee(espace, catalogue);
   if (!valide) return { valide: false, erreurs: anomalies.filter((a) => a.gravite === 'erreur').length };
   const { modele, essai, ressources } = resoudreProjet(projet);
+  // Chaque composant porte son pointeur : le studio sait quel bloc est sous la souris (plan d'un écran).
+  for (const s of Object.values(modele.screens ?? {})) s.content = avecReperes(s.content);
   // Étiquettes « Réservé à » et « Affiché sous condition » des pages (libellés lus dans les fichiers de l'espace).
   // Ressources et parties à implémenter : l'aperçu d'un document les reprend pour rejouer un scénario (fiche-document.js).
   const contexte = { valide: true, modele, essai, ressources, metas: new Map(), fonctionnalites: new Map(), pages: new Map(), etiquettes: lecteurEtiquettes(lecteurEspace(espace)) };
@@ -283,13 +286,14 @@ function raisonSansPage(s) {
  * conditions de l'écran (légende liée) et composants qu'il ne voit pas (réservés à un autre rôle, masqués par une
  * condition fausse ici).
  */
-function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
+function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds, reperes = false }) {
   const trouvee = pageDeLEcran(pagesPersona.pages, ref);
   if (!trouvee) return null;
   const { fichier, page } = trouvee;
   // Page d'un enregistrement existant (et non la page « nouveau » de la création, ni la liste d'un maître-détail).
   const surUnEnregistrement = /--/.test(fichier) && !/--nouveau\.html$/.test(fichier);
   const contenu = sansLiens(page.contenu);
+  const html = serialiser(contenu, { registre: REGISTRE, signaler: avertir });
   const reserves = composantsReserves(modele.screens[ref].content, pagesPersona.session?.moduleRoles);
   // Chaque composant réservé à d'autres rôles : nommé dans la légende, avec les rôles (liés) qui le voient.
   const libelleRole = (r) => {
@@ -304,7 +308,7 @@ function rendreLEcran(modele, pagesPersona, ref, { avertir, noeuds }) {
     page: page.titre,
     // Maître-détail sans aucune ligne pour ce persona : la fiche (et ce qui y change) n'est pas montrée.
     sansEnregistrement: modele.screens[ref].template === 'masterDetail' && !/--/.test(fichier),
-    html: serialiser(contenu, { registre: REGISTRE, signaler: avertir }),
+    html: reperes ? html : sansReperes(html),
     conditions: [...ajouterConditions([], page.legende ?? []), ...masquesParRole],
     masques: { roles: reserves.length, condition: page.masques?.condition ?? 0 },
     // Arbre des nœuds wf (option `noeuds`) : pour un rendu statique, sans wf.js (page de revue exportée).
@@ -411,7 +415,7 @@ async function executer(espace, choisir, { catalogue, persona: voulu = null, quo
     for (const t of touches) {
       if (!choisi.meta.screens[t.ref]) continue;
       const s = modele.screens[t.ref];
-      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds });
+      const rendu = rendreLEcran(modele, pagesPersona, t.ref, { avertir, noeuds, reperes: t.nature === 'modele' });
       const base = { ref: t.ref, module: s.module, ecran: s.id, titre: titre(t.ref), direct: t.direct, nature: t.nature };
       if (t.direct) {
         if (rendu) ecrans.push({ ...base, ...rendu });
