@@ -35,6 +35,8 @@ const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
 // Le module d'une opération est un module local : dit une fois lui aussi, dans DESCRIPTION_OPERATIONS.
 const MODULE = { type: 'string' };
+// Nom d'un élément que sa clé dit déjà (document, reprise, prefixe) : une description ne ferait que la répéter.
+const NOM = { type: 'string' };
 // pourquoi et hypothese, communs à toutes les opérations : expliqués une seule fois, dans la description de la
 // liste des opérations de l'outil proposer (DESCRIPTION_OPERATIONS), et non dans chacune (chantier 13, étape 4 :
 // la liste fermée aurait porté le contexte d'une demande ciblée au-delà de sa cible).
@@ -162,18 +164,18 @@ const PARAMETRES = {
   // Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11).
   nommerEtape: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
   ajouterDocument: { module: MODULE, document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: texte('Description'), entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
-  modifierDocument: { module: MODULE, document: texte('Document'), changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
+  modifierDocument: { module: MODULE, document: NOM, changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
   supprimerDocument: { module: MODULE, document: texte('Document ; ses autorisations et son approbation partent avec lui') },
-  lierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, { transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }') },
-  delierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit') },
-  repeterLignes: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe des champs numérotés du gabarit (« lignes » pour lignes.1.quantite)'), relation: texte('Composition, bornée par maxItems'), rangees: { type: 'integer', description: 'Nombre de rangées du gabarit' } },
-  lierColonneDeLignes: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe'), colonne: texte('Colonne (« quantite » pour lignes.1.quantite)'), source: { type: ['object', 'null'], description: '{ value: "chemin depuis la ligne" } (et options) ; null délie' } },
-  retirerLignesRepetees: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe') },
-  laisserChampVide: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
-  produireALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
-  retirerProductionALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: texte('Document') },
-  autoriserDocument: { module: MODULE, role: texte('Rôle du module qui obtient le document à la demande'), document: texte('Document') },
-  retirerAutorisationDeDocument: { module: MODULE, role: texte('Rôle'), document: texte('Document') },
+  lierChampDeDocument: { module: MODULE, document: NOM, champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, { transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }') },
+  delierChampDeDocument: { module: MODULE, document: NOM, champ: texte('Champ du gabarit') },
+  repeterLignes: { module: MODULE, document: NOM, prefixe: texte('Préfixe des champs numérotés du gabarit (« lignes » pour lignes.1.quantite)'), relation: texte('Composition, bornée par maxItems'), rangees: { type: 'integer', description: 'Nombre de rangées du gabarit' } },
+  lierColonneDeLignes: { module: MODULE, document: NOM, prefixe: NOM, colonne: texte('Colonne (« quantite » pour lignes.1.quantite)'), source: { type: ['object', 'null'], description: '{ value: "chemin depuis la ligne" } (et options) ; null délie' } },
+  retirerLignesRepetees: { module: MODULE, document: NOM, prefixe: NOM },
+  laisserChampVide: { module: MODULE, document: NOM, champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
+  produireALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: NOM, attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
+  retirerProductionALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: NOM },
+  autoriserDocument: { module: MODULE, role: texte('Rôle du module qui obtient le document à la demande'), document: NOM },
+  retirerAutorisationDeDocument: { module: MODULE, role: texte('Rôle'), document: NOM },
   reserverAuRendu: { module: MODULE, entite: texte('Entité du registre des spécimens'), attribut: texte('Attribut image réservé au rendu (spécimen de signature)'), titulaire: texte('Relation vers le titulaire du spécimen') },
   leverReserveAuRendu: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut image') },
   definirReferenceSequentielle: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut texte numéroté par le moteur (ni clé, ni obligatoire, ni défaut, ni calcul, écrit par aucun rôle)'), format: texte('Format : texte littéral, {year}, {month} (avec {year}) et une fois {n} ou {n:k} (k chiffres, 1 à 12) ; ex. « DS-{year}-{n:4} ». Le compteur repart à 1 à chaque période (année, mois, ou jamais)') },
@@ -183,21 +185,21 @@ const PARAMETRES = {
   // Reprise de données (docs/conception-reprise.md, section 13) : CSV seul en V1. L'en-tête d'une colonne et les textes de
   // la table des valeurs viennent de l'inventaire du fichier d'import d'essai (projet_fichiers), jamais d'un fichier réel.
   ajouterReprise: { module: MODULE, reprise: texte('Nom de la reprise (minuscules, tirets)'), label: texte('Libellé de la reprise'), description: texte('Description'), entite: texte('Entité que la reprise remplit : du module, ou « dependance:Entite » exportée en write'), source: objet('Forme du fichier CSV : encoding (utf-8 ou windows-1252), separator (« ; », « , » ou tabulation), headerRow (1 par défaut)') },
-  modifierReprise: { module: MODULE, reprise: texte('Reprise'), changements: objet('label, description, source, match (membres qui reconnaissent une ligne), onExisting (reject ou update), unscoped (« allow »), correctClosed ({ reason }) ; null retire') },
+  modifierReprise: { module: MODULE, reprise: NOM, changements: objet('label, description, source, match (membres qui reconnaissent une ligne), onExisting (reject ou update), unscoped (« allow »), correctClosed ({ reason }) ; null retire') },
   supprimerReprise: { module: MODULE, reprise: texte('Reprise ; ses autorisations partent avec elle') },
-  lierColonne: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête exact de la colonne du fichier, tel que l\'inventaire le lit'), membre: texte('Attribut ou relation de l\'entité visée que la colonne remplit'), formats: objet('Conversion selon le type du membre : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal (« . » ou « , »), thousands, true et false (textes du booléen), split (relation vers plusieurs)') },
-  delierColonne: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête de la colonne') },
-  definirCorrespondanceDeValeurs: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête d\'une colonne liée à une énumération ou à un membre d\'état'), valeurs: objet('Texte de l\'ancien outil → code ; null ou {} retire la table') },
-  fixerValeur: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre non repris en colonne'), valeur: { description: 'Valeur reçue par toutes les lignes (code d\'énumération, texte, nombre, booléen)' } },
-  retirerValeurFixe: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre') },
-  admettreEtat: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre d\'état repris'), etat: texte('Code de l\'état admis, écrit sans transition') },
-  retirerEtat: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre d\'état'), etat: texte('Code de l\'état') },
-  ouvrirCircuitsALaReprise: { module: MODULE, reprise: texte('Reprise'), auteur: texte('Relation reprise vers l\'utilisateur, auteur d\'origine déclaré, écarté des approbateurs') },
-  nePasOuvrirCircuitsALaReprise: { module: MODULE, reprise: texte('Reprise') },
+  lierColonne: { module: MODULE, reprise: NOM, colonne: texte('En-tête exact de la colonne du fichier, tel que l\'inventaire le lit'), membre: texte('Attribut ou relation de l\'entité visée que la colonne remplit'), formats: objet('Conversion selon le type du membre : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal (« . » ou « , »), thousands, true et false (textes du booléen), split (relation vers plusieurs)') },
+  delierColonne: { module: MODULE, reprise: NOM, colonne: texte('En-tête de la colonne') },
+  definirCorrespondanceDeValeurs: { module: MODULE, reprise: NOM, colonne: texte('En-tête d\'une colonne liée à une énumération ou à un membre d\'état'), valeurs: objet('Texte de l\'ancien outil → code ; null ou {} retire la table') },
+  fixerValeur: { module: MODULE, reprise: NOM, membre: texte('Membre non repris en colonne'), valeur: { description: 'Valeur reçue par toutes les lignes (code d\'énumération, texte, nombre, booléen)' } },
+  retirerValeurFixe: { module: MODULE, reprise: NOM, membre: texte('Membre') },
+  admettreEtat: { module: MODULE, reprise: NOM, membre: texte('Membre d\'état repris'), etat: texte('Code de l\'état admis, écrit sans transition') },
+  retirerEtat: { module: MODULE, reprise: NOM, membre: texte('Membre d\'état'), etat: texte('Code de l\'état') },
+  ouvrirCircuitsALaReprise: { module: MODULE, reprise: NOM, auteur: texte('Relation reprise vers l\'utilisateur, auteur d\'origine déclaré, écarté des approbateurs') },
+  nePasOuvrirCircuitsALaReprise: { module: MODULE, reprise: NOM },
   exempterDeControle: { module: MODULE, reprise: texte('Reprise sur une entité du module'), membre: texte('Membre repris exempté de notInPast'), regle: texte('Ou règle validation nommée de l\'entité, non appliquée pendant la reprise') },
-  leverExemption: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
-  autoriserReprise: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: texte('Reprise') },
-  retirerAutorisationDeReprise: { module: MODULE, role: texte('Rôle'), reprise: texte('Reprise') },
+  leverExemption: { module: MODULE, reprise: NOM, membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
+  autoriserReprise: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: NOM },
+  retirerAutorisationDeReprise: { module: MODULE, role: texte('Rôle'), reprise: NOM },
   confierRemplacements: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui nomme un remplaçant pour un approbateur absent') },
   retirerRemplacements: { module: MODULE, role: texte('Rôle') },
   deposerFichierDImport: { module: MODULE, depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier CSV fictif sous imports/') },
