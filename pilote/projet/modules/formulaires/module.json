@@ -1,0 +1,25 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "formulaires",
+  "label": "Formulaires internes",
+  "version": "0.1.0",
+  "features": [],
+  "dependsOn": [
+    {
+      "module": "rh-socle",
+      "version": "^1.6",
+      "uses": [
+        "entities.Agent",
+        "entities.Structure",
+        "rules.managerOf"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "version": "^2.6",
+      "uses": [
+        "elementTypes.workflow"
+      ]
+    }
+  ]
+}
