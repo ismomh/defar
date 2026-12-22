@@ -45,14 +45,13 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus de maquette à produire, seulement à regarder.
 
+**Aucune maquette n'attend plus sa validation.** Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
+
 | Sujet | Attendu | Bloque |
 |---|---|---|
-| Effet d'une mise à jour sur les données | valider la maquette UX-D (confiée au fil du L3) | l'étape 6 de L3 |
-| Studio Web (L7) | répondre aux points de la section 10 de [sa conception](conception-studio-web.md), dont l'hébergement | la mise en ligne, pas les travaux |
-| Vue du bon, explication des droits, revue des nouveaux scénarios | valider les maquettes UX-A, UX-B, UX-C (dessinées, proposées) | les trois vues du studio de L4 |
-| Automatismes et numérotation | valider la maquette UX-L5 (dessinée, proposée) | ces surfaces du studio |
+| Studio Web (L7) | un serveur et deux noms d'adresse ; la clé de sa console Claude s'il veut l'assistant partagé, posée sur le serveur, jamais dans un message | la mise en ligne, pas les travaux |
 
-Les maquettes UX-S (écrans et scénarios sans IA) et UX-E (accueil et projets du Studio Web) sont validées. L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
+L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
@@ -120,7 +119,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
 - **Dépendances :** aucune depuis le report du pilote (DA-24). Les cas de mise à jour viennent des projets fictifs du dépôt en deux versions (`epreuve-documents`, `pilote-formulaires`), comme le prévoit la section 10 de la conception. Les points de sa section 9 (« Ce que le pilote peut remettre en cause ») restent des risques acceptés, à relire au pilote.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
-- **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7) ; maquette UX-D.
+- **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7).
 
 ### L4 — Maturité pour une première mise en production (rang 10)
 
