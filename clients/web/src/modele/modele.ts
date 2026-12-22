@@ -191,6 +191,17 @@ export function ecranDeListe(meta: MetaApplication, ecran: Ecran): Reference | n
   return (memeFonctionnalite ?? candidats[0])?.[0] ?? null;
 }
 
+/** Écran où une liste montre la fiche d'une ligne sans être quittée, ou null : même entité, et un formulaire (à défaut, celui qu'elle génère). */
+export function ecranDeFicheDe(meta: MetaApplication, liste: Reference): Reference | null {
+  const ecran = meta.screens[liste];
+  if (!ecran?.entity || ecran.template === 'masterDetail' || estFormulaire(ecran)) return null;
+  const tableau = tableauPrincipal(ecran, ecran.entity);
+  if (!tableau) return null;
+  const cible = texteDe(tableau.attributs.screen);
+  if (!cible) return ecran.template === 'list' ? liste : null;
+  return meta.screens[cible]?.entity === ecran.entity && meta.screens[cible]?.template === 'form' ? cible : null;
+}
+
 /** Un écran affiche-t-il un seul enregistrement (formulaire) ? */
 export const estFormulaire = (ecran: Ecran): boolean => ecran.template === 'form' || ecran.template === 'wizard';
 

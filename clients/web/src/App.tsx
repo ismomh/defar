@@ -21,6 +21,7 @@ import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
 import { ressourceDuTheme } from './outils';
+import { affichage } from './theme/affichage';
 import { apparence } from './theme/apparence';
 import { useThemeApplique } from './theme/appliquer';
 import { ACCENT_PAR_DEFAUT, POLICE } from './theme/jetons';
@@ -157,7 +158,7 @@ function Session() {
   const memoire = useQueryClient();
   const cle = useSyncExternalStore(fournisseur.abonner, () => fournisseur.cle());
   // Apparence choisie par cette personne pour cette application (sur la page de connexion : la dernière du poste).
-  useLayoutEffect(() => { apparence.pour(publique.name, cle); }, [cle, publique.name]);
+  useLayoutEffect(() => { apparence.pour(publique.name, cle); affichage.pour(publique.name, cle); }, [cle, publique.name]);
   // Changement d'utilisateur : rien de ce qui a été lu pour le précédent ne doit rester.
   useEffect(() => () => { memoire.removeQueries({ predicate: (q) => q.queryKey[0] !== 'essai' }); }, [cle, memoire]);
   if (cle === null) return <Connexion />;

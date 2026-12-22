@@ -57,6 +57,7 @@ export function formulaireFactice(enregistrement: Enregistrement | null, surchar
     supprimer: vi.fn(() => Promise.resolve(true)),
     declencher: vi.fn(() => Promise.resolve(enregistrement)),
     abandonner: vi.fn(),
+    emporter: vi.fn(),
     recharger: vi.fn(() => Promise.resolve()),
     ...surcharges,
   };
