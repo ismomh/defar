@@ -78,6 +78,8 @@ public final class Nommage {
     public static final String TABLE_REPRISES = "defar_reprise";
     /** Compte rendu ligne à ligne d'un lot de reprise, réécrit avec son lot. */
     public static final String TABLE_LIGNES_DE_REPRISE = "defar_reprise_ligne";
+    /** Versions de l'application que la base a servies : une ligne par migration jouée. */
+    public static final String TABLE_VERSIONS = "defar_version";
 
     /** File des courriels : une ligne par notification à envoyer, sans texte ni adresse (chantier 17). */
     public static final String TABLE_COURRIELS = "defar_courriel";

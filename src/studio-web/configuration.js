@@ -2,6 +2,7 @@
 // illisible arrête le lancement avec un message qui le nomme ; aucun secret n'est jamais écrit dans un message.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { MODELE_PAR_DEFAUT, TARIFS } from '../assistant/moteurs/api.js';
 
 const MINUTE = 60 * 1000;
 export const LIMITES = {
@@ -36,6 +37,21 @@ const port = (nom, valeur) => {
   if (!Number.isInteger(n) || n < 0 || n > 65535) throw new Error(`${nom} : un numéro de port est attendu`);
   return n;
 };
+
+/** Assistant partagé : éteint sans clé ; avec elle, un plafond mensuel est obligatoire. */
+function lireAssistant(env) {
+  const cle = env.DEFAR_STUDIO_IA_CLE?.trim();
+  if (!cle) return null;
+  const montant = (nom, valeur) => {
+    const n = Number(valeur);
+    if (!valeur?.trim() || !Number.isFinite(n) || n <= 0) throw new Error(`${nom} : un montant en USD est attendu, supérieur à zéro`);
+    return n;
+  };
+  const plafondMois = montant('DEFAR_STUDIO_IA_PLAFOND_MOIS', env.DEFAR_STUDIO_IA_PLAFOND_MOIS);
+  const modele = env.DEFAR_STUDIO_IA_MODELE?.trim() || MODELE_PAR_DEFAUT;
+  if (!Object.hasOwn(TARIFS, modele)) throw new Error(`DEFAR_STUDIO_IA_MODELE : modèle sans tarif connu (${Object.keys(TARIFS).join(', ')})`);
+  return { cle, modele, plafondMois, plafondProjet: env.DEFAR_STUDIO_IA_PLAFOND_PROJET ? montant('DEFAR_STUDIO_IA_PLAFOND_PROJET', env.DEFAR_STUDIO_IA_PLAFOND_PROJET) : plafondMois };
+}
 
 export function lireConfiguration(env = process.env) {
   const exiger = (nom) => {
@@ -74,6 +90,7 @@ export function lireConfiguration(env = process.env) {
       identifiant: env.DEFAR_STUDIO_OIDC_IDENTIFIANT?.trim() || 'email',
       portee: env.DEFAR_STUDIO_OIDC_PORTEE?.trim() || 'openid profile email',
     } : null,
+    ia: lireAssistant(env),
     administrateur: env.DEFAR_STUDIO_ADMINISTRATEUR?.trim() || null,
     catalogue,
     wf: env.DEFAR_WF?.trim() || null,

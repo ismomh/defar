@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import defar.socle.donnees.Nommage;
 import defar.socle.donnees.Schema;
 import defar.socle.modele.Modele;
 
@@ -56,6 +57,7 @@ public final class VerificationAuDemarrage implements SmartInitializingSingleton
         List<MigrationInfo> futures = Arrays.stream(toutes)
                 .filter(i -> i.getState() == MigrationState.FUTURE_SUCCESS || i.getState() == MigrationState.FUTURE_FAILED)
                 .sorted(Comparator.comparing(MigrationInfo::getVersion)).toList();
+        versionServie(futures.isEmpty());
         if (!futures.isEmpty()) {
             String enAvance = enAvance(toutes, futures);
             if (!verification.conforme()) {
@@ -75,6 +77,30 @@ public final class VerificationAuDemarrage implements SmartInitializingSingleton
         }
         faite = true;
         JOURNAL.info("Base conforme au modèle « {} » version {} ({} tables)", modele.app().nom(), modele.app().version(), Schema.de(modele).tables().size());
+    }
+
+    /**
+     * Refuse une base qui n'est pas celle de cette application, ou que ses migrations ont laissée à une autre version
+     * ({@code base-inattendue}, docs/conception-mise-a-jour.md, M1). Une base sans ligne (schéma créé sans migration) ne
+     * dit rien ; une base en avance est jugée par sa conformité.
+     */
+    private void versionServie(boolean aJour) {
+        if (jdbc.queryForObject("SELECT to_regclass('" + Nommage.citer(Nommage.TABLE_VERSIONS) + "') IS NULL", Boolean.class)) {
+            return; // la vérification du schéma dit la table absente
+        }
+        List<String[]> lignes = jdbc.query("SELECT \"application\", \"version\" FROM " + Nommage.citer(Nommage.TABLE_VERSIONS) + " ORDER BY \"rang\" DESC LIMIT 1",
+                (ligne, rang) -> new String[] { ligne.getString(1), ligne.getString(2) });
+        if (lignes.isEmpty()) {
+            return;
+        }
+        String[] servie = lignes.get(0);
+        boolean memeApplication = servie[0].equals(modele.app().nom());
+        if (!memeApplication || (aJour && !servie[1].equals(modele.app().version()))) {
+            throw new IllegalStateException("base-inattendue : la base est celle de « " + servie[0] + " » version " + servie[1] + ", l'application est « "
+                    + modele.app().nom() + " » version " + modele.app().version() + ". " + (memeApplication
+                            ? "L'historique des migrations de cette application ne contient pas l'étape de sa version : refaites la fabrication avec cet historique."
+                            : "Vérifiez l'adresse de la base (DEFAR_BASE_URL)."));
+        }
     }
 
     /**

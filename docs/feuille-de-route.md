@@ -17,7 +17,7 @@
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel fait** | délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
 | **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
-| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
 | **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel | retenus : délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
@@ -32,7 +32,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
 | **C. Écrans des applications** | fin de L5-2 (vues d'une liste) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
-| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, maquette validée | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
+| **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
@@ -142,7 +142,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
 - **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 puis L5-3 avant le pilote désormais (DA-24), chacun avec sa conception courte et la maquette UX-RT déjà validée ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
 - **Tâches (D-H3) :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
-- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario suivent la maquette UX-S ([brief](design/ux-s/README.md)), validée.
+- **Studio utilisable sans IA** (ajouté et **réalisé le 22 décembre 2026**, DA-26 et DA-28, [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md)) : un analyste part d'un projet vide et crée par formulaires, sans l'assistant, ses modules, le menu, les capacités, les rôles, les personnes et données d'essai, les écrans et les scénarios, jusqu'à un scénario vert. Restent en lecture seule dans la page « Scénarios » les gestes rares d'un scénario et sa situation de départ ([`studio.md`](studio.md)).
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
 - **Arbitrages :** maquettes du thème des applications et des surfaces.
 
@@ -192,7 +192,7 @@ L0, L1 (reprise), L5-1 et conception de L3 : faits
       ├─ A. L3 ► G. journal probant
       ├─ B. export Excel (fait) ► tâches ► reste des rapports
       ├─ C. fin de L5-2 ► thème ► L5-3 et sélection de lignes
-      ├─ D. studio sans IA
+      ├─ D. studio sans IA (fait)
       ├─ I. Studio Web (L7), étapes 1 et 2
       ├─ E. exploitation et livraison (L4)
       ├─ F. charge (L4)

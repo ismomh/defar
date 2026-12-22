@@ -117,11 +117,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * {@code defar_approbation} (auteur d'origine d'un circuit ouvert par une reprise, écarté des approbateurs).</li>
      * <li>10 : tenue en charge (22 décembre 2026, docs/tenue-en-charge.md) : index seuls, aucune colonne. Approbateurs
      * d'un circuit (GIN sur {@code etapes}), notifications d'une personne dans leur ordre, et non lues.</li>
-     * <li>11 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
+     * <li>11 : version servie (22 décembre 2026, docs/conception-mise-a-jour.md, M1) : plus {@code defar_version}, une ligne
+     * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
+     * <li>12 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
      * ligne par notification à envoyer, sans texte ni adresse.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 11;
+    public static final int VERSION_SYSTEME = 12;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -405,7 +407,7 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         requis("attribut", "text"), requis("periode", "text"), requis("valeur", "bigint")),
                         List.of("attribut", "periode"), List.of(), List.of()));
             }
-            if (version >= 11) {
+            if (version >= 12) {
                 // File des courriels : écrite avec la notification ; ni le texte ni l'adresse n'y sont recopiés.
                 ajouter(new Table(Nommage.TABLE_COURRIELS, List.of(id, rang,
                         requis("notification", "uuid"), requis("etat", "text"), requis("tentative", "integer"), requis("prochaine", "timestamptz"),
@@ -440,6 +442,13 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         List.of(index(Nommage.TABLE_LIGNES_DE_REPRISE, "lot", false, ""),
                                 index(Nommage.TABLE_LIGNES_DE_REPRISE, "enregistrement", false, "")),
                         List.of()));
+            }
+            if (version >= 11) {
+                // Versions servies : la dernière ligne (rang) dit à quelle application et à quelle version est la base ; le
+                // démarrage la compare aux siennes (VerificationAuDemarrage).
+                ajouter(new Table(Nommage.TABLE_VERSIONS, List.of(rang,
+                        requis("application", "text"), requis("version", "text"), requis("modele_sha256", "text"), requis("appliquee_le", "timestamptz")),
+                        List.of("rang"), List.of(), List.of()));
             }
         }
 

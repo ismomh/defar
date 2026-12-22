@@ -2,8 +2,8 @@
 
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
-**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte.
-**Pas encore :** export et import, accueil et écrans des membres (maquette UX-E), image à déployer. L'assistant est éteint. À n'utiliser qu'avec du contenu fictif tant que ces points manquent.
+**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, l'assistant partagé (éteint sans clé).
+**Pas encore :** accueil et écrans des membres, des versions et de l'import (maquette UX-E) ; d'ici là, ils passent par l'API ci-dessous. **Contenu fictif seulement** tant que le studio n'est pas chez l'organisation.
 
 ## Lancer
 
@@ -20,6 +20,27 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 
 `installer` copie un projet existant, code compris : c'est un acte de l'exploitant, qui répond de ce code. Les fichiers cachés (`.defar`, `.git`) ne sont pas copiés.
 
+## Installer sur un serveur
+
+Il faut un serveur Linux (4 processeurs, 8 Go de mémoire et 50 Go de disque ; 2 processeurs et 4 Go suffisent pour deux ou trois personnes), les ports 80 et 443 ouverts, et **deux noms** qui mènent à son adresse. Rien d'autre : ni base de données, ni Keycloak, ni service payant. Fichiers : [`deploiement/studio-web/`](../deploiement/studio-web/).
+
+```bash
+curl -fsSL https://get.docker.com | sh
+git clone https://github.com/ismomh/defar.git && cd defar/deploiement/studio-web
+cp reglages.env.exemple .env && chmod 600 .env    # les deux noms, votre identifiant, la mémoire
+docker compose up -d --build --wait
+docker compose exec studio node bin/studio-web.js inviter vous@exemple.org   # le lien pour choisir votre mot de passe
+```
+
+Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, pour un essai, `studio.203-0-113-7.sslip.io` et `essai-studio.203-0-113-7.sslip.io` mènent à l'adresse `203.0.113.7` (service gratuit d'un tiers).
+
+- **Mettre à jour :** `./sauvegarder.sh`, puis `git pull` et `docker compose up -d --build --wait`. Les sessions sont fermées ; les brouillons restent.
+- **Sauvegarder :** `./sauvegarder.sh`, sans arrêt, 14 gardées. Tous les jours par `crontab -e` : `0 3 * * * /chemin/defar/deploiement/studio-web/sauvegarder.sh`. **Copier ces fichiers ailleurs** : sur le même disque, ils se perdent avec lui. Ils contiennent les empreintes des mots de passe et les conversations.
+- **Restaurer :** `./restaurer.sh <fichier> --remplacer`.
+- **Autres commandes :** `docker compose exec studio node bin/studio-web.js admettre|inviter|installer …`.
+
+`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue.
+
 ## Réglages
 
 | Variable | Sens |
@@ -32,6 +53,9 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 | `DEFAR_STUDIO_OIDC_IDENTIFIANT` | information comparée à l'identifiant d'une personne admise (défaut `email`, qui doit être vérifié par le fournisseur) |
 | `DEFAR_STUDIO_OIDC_PORTEE` | portée demandée (défaut `openid profile email`) |
 | `DEFAR_STUDIO_ADMINISTRATEUR` | identifiant admis comme administrateur au premier lancement |
+| `DEFAR_STUDIO_IA_CLE` | clé d'un compte commercial Anthropic ; absente, l'assistant est éteint (voir plus bas avant de la poser) |
+| `DEFAR_STUDIO_IA_PLAFOND_MOIS`, `_PLAFOND_PROJET` | dépense mensuelle maximale en USD, pour le studio (obligatoire avec une clé) et par projet (la même à défaut) |
+| `DEFAR_STUDIO_IA_MODELE` | modèle, parmi ceux dont le tarif est connu (`src/assistant/moteurs/api.js`) |
 | `DEFAR_STUDIO_HOTE`, `_PORT`, `_PORT_ESSAI` | écoute (défaut `127.0.0.1`, 8780 et 8781) |
 | `DEFAR_STUDIO_CATALOGUE`, `DEFAR_WF` | catalogue des modules ; copie locale de wf (sinon le CDN) |
 
@@ -50,7 +74,7 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 - **Essai et maquettes** sur leur adresse, par un lien valable une minute et une fois. L'essai est commun aux membres d'un projet : le relancer repart du jeu d'essai pour tous. Un navigateur n'essaie qu'un projet à la fois.
 - **Isolement.** Un processus par projet, sans aucun secret dans son environnement. Une requête de plus de 60 secondes arrête le processus de ce projet seul ; le brouillon est sur le disque. Ce n'est pas une barrière contre du code hostile (section 6 de la conception).
 - **Arrêt en pleine publication.** Le projet est écrit en entier ou pas du tout. S'il l'est, la version est faite à la relance, avec sa phrase et son auteur.
-- **Journal** `studio/journal.ndjson`, en ajout seul : connexions, projets, membres, main, publications, reprises d'une version. Jamais le contenu d'une saisie.
+- **Journal** `studio/journal.ndjson`, en ajout seul : connexions, projets, membres, main, publications, reprises d'une version, exports, imports, conversations. Jamais le contenu d'une saisie.
 
 ## API de la passerelle
 
@@ -60,10 +84,14 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 |---|---|
 | `GET /studio/moi`, `POST /studio/deconnexion` | toute personne admise |
 | `GET`, `POST /studio/projets` (`{ libelle }`) | toute personne admise ; 20 projets au plus par responsable |
-| `GET`, `POST /studio/projets/<p>/membres` (`{ identifiant, droit }`), `DELETE …/membres/<personne>` | lire : membre ; changer : responsable ; se retirer : chacun |
+| `GET`, `POST /studio/projets/<p>/membres` (`{ identifiant, droit, assistant }`), `DELETE …/membres/<personne>` | lire : membre ; changer : responsable ; se retirer : chacun |
 | `GET`, `POST /studio/projets/<p>/main` (`{ action }` : `prendre`, `rendre`, `reprendre`) | lire : membre ; prendre : concepteur ; reprendre : responsable |
 | `GET /studio/projets/<p>/versions`, `GET …/versions/<id>/changements[?depuis=<id>]` | membre |
 | `POST /studio/projets/<p>/versions/<id>/repartir` | responsable ; refusé si un brouillon est ouvert |
+| `GET /studio/projets/<p>/assistant` ; `GET /studio/assistant` (dépense de tous les projets) | membre ; administrateur |
+| `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
+| `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
+| `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
 | `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
 | `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
@@ -75,9 +103,30 @@ La page `/` est une simple liste des projets, en attendant la maquette UX-E.
 
 Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`), que le serveur seul écrit. L'auteur d'une révision est `<nom> <<id>@studio.invalid>` : le courriel n'y figure pas. Les dossiers cachés (`.defar`) n'y entrent pas. Une modification faite hors du studio reçoit sa propre version, « Modifications faites hors du studio », avant la publication suivante. Git 2.28 ou plus récent est nécessaire.
 
+## Assistant partagé
+
+Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 décembre 2026, avec **20 USD par mois**. Créer dans la console Claude une clé pour ce seul usage, avec la même limite de dépense, puis poser `DEFAR_STUDIO_IA_CLE` et `DEFAR_STUDIO_IA_PLAFOND_MOIS=20`. Le reste du studio se passe de l'assistant.
+
+- La clé reste dans la passerelle. Un processus de projet reçoit un jeton qui ne vaut que pour lui, sur un relais local ; il ne peut choisir ni le modèle, ni un outil payant du fournisseur.
+- Un responsable autorise chaque personne, projet par projet. Personne ne l'est au départ, pas même lui. Il faut aussi pouvoir modifier le projet.
+- Plafonds : 3 USD par conversation, puis par projet et par mois. Le coût le plus haut possible d'un appel est réservé avant l'envoi : un appel qui pourrait dépasser n'est pas envoyé. L'assistant peut donc s'arrêter un peu avant le plafond.
+- Un appel interrompu est compté au plus haut. Le compte exact est celui de la console du fournisseur, où il faut poser aussi une limite de dépense.
+- `studio/depenses.ndjson` garde date, projet, personne, modèle et coût. Les conversations restent dans le dossier du projet, hors des versions et des exports.
+
+## Exporter et importer
+
+**Exporter** donne un `.zip` de la version publiée, ou d'une autre : modèle, ressources, parties à implémenter, versions des modules (dans `app.json`). Ni brouillon, ni conversation, ni historique, ni fichier caché. Décompressé, il s'ouvre en local par `npm run studio -- <dossier>`.
+
+**Importer** crée un projet neuf, ou un brouillon du projet présent, montré en différences. Rien n'est jamais remplacé sans publication.
+
+- 20 Mio au plus, 60 Mio une fois ouvert, 3 000 fichiers ; seulement des fichiers du modèle et des ressources à leur place (`src/ressources.js`), vérifiés par leur contenu. Un chemin qui sort, un fichier caché, un lien ou un fichier de code fait refuser l'archive entière, avec les raisons.
+- Une archive qui contient des parties à implémenter est refusée, vers un projet neuf comme vers un projet existant : l'exploitant l'installe (`installer`). Dans un projet existant, seul un responsable importe, et le code déjà présent reste.
+- Les fichiers `.md` et `.txt`, et les versions livrées (`releases/`), sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
+- Le contrôle se fait dans un processus à part, borné en temps et en mémoire.
+
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `pages.js`, `configuration.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire avec l'image.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

@@ -216,6 +216,6 @@ Pour l'envoi réel, plus tard : le serveur de messagerie de l'organisation, une 
 **Réalisée le 22 décembre 2026, étapes 1 à 3**, sans compte d'envoi : les essais se font contre un petit serveur SMTP écrit pour les tests. L'étape 4 attend un besoin.
 
 - **Panne générale** : serveur injoignable, certificat, identifiants ou adresse d'envoi refusés suspendent l'envoi une minute pour tous, au lieu d'user une tentative par message.
-- **Version 11** des tables du système (la 10 est celle de la tenue en charge). **`expire`** se constate quand le message redevient dû : il peut donc suivre les 24 heures de quelques heures.
+- **Version 12** des tables du système (la 10 est celle de la tenue en charge, la 11 celle de la version servie). **`expire`** se constate quand le message redevient dû : il peut donc suivre les 24 heures de quelques heures.
 - **Section du bon** sans détail des pages : la référence compose les courriels sans les envoyer, et son bon le dit.
 - **Pas fait** : le serveur de messagerie d'essai du profil `integration`, et le parcours de bout en bout dans un navigateur (section 8). L'ouverture du lien est couverte par les tests du client, l'envoi par ceux du socle, sans être enchaînés.

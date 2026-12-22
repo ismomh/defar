@@ -44,7 +44,7 @@ const CARDINALITES = { manyToOne: 'plusieurs vers une', oneToMany: 'une vers plu
 const ACCES = { read: 'lecture', write: 'lecture et écriture', none: 'aucun accès' };
 const USAGES = { validation: 'validation', computation: 'calcul', condition: 'condition', approver: 'approbateur', filter: 'filtre' };
 // « Renommage de l'entité… », « du rôle… » : complément du nom, article contracté compris.
-const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document', transition: 'de la transition', circuit: 'du circuit', etape: 'de l\'étape' };
+const GENRES = { entite: "de l'entité", membre: "de l'attribut", role: 'du rôle', regle: 'de la règle', parametre: 'du paramètre applicatif', document: 'du document', transition: 'de la transition', circuit: 'du circuit', etape: 'de l\'étape', fonctionnalite: 'de la fonctionnalité' };
 const DES_CYCLES = new Set(['transition', 'circuit', 'etape']);
 
 // Noms des propriétés en clair, avec leur genre (m, f, mp, fp) pour accorder « ajouté », « retiré »…
@@ -1643,6 +1643,13 @@ function libellesAvecRepli(apres, avant) {
  * Compare deux espaces. Les renommages du journal (opérations « renommer ») sont présentés comme un
  * seul changement chacun : on les rejoue sur l'espace d'origine avant de comparer le reste.
  */
+/** Rejoue une opération « renommer » sur un espace, sans ses contrôles, et rend ses modifications. */
+export function rejouerRenommage(espace, operation) {
+  if (operation.genre === 'code') return renommerCodeDansEspace(espace, operation).modifications;
+  if (DES_CYCLES.has(operation.genre)) return renommerDansLesCycles(espace, operation).modifications;
+  return renommerDansEspace(espace, operation);
+}
+
 /** Valeur au pointeur JSON `p` d'un document (undefined si absente). */
 function noeudAuPointeur(doc, p) {
   let v = doc;
@@ -1665,9 +1672,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     reference = clonerEspace(avant);
     const lireApres = lecteurEspace(apres);
     for (const { operation, modifications } of renommages) {
-      if (operation.genre === 'code') renommerCodeDansEspace(reference, operation);
-      else if (DES_CYCLES.has(operation.genre)) renommerDansLesCycles(reference, operation);
-      else renommerDansEspace(reference, operation);
+      rejouerRenommage(reference, operation);
       const L = libelles(lecteurEspace(avant));
       let quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}`;
       if (operation.genre === 'membre') {
@@ -1682,6 +1687,10 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         const libelle = libelleDocument(avant, operation.module, operation.ancien);
         quoi = `du document ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
       }
+      if (operation.genre === 'fonctionnalite') {
+        const libelle = L.fonctionnalite(operation.module, operation.ancien);
+        quoi = `de la fonctionnalité ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
+      }
       if (operation.genre === 'code') {
         lieux.push(...partiesQuiCitent(avant.dossier, operation.ancien).map((f) => `À reprendre à la main : ${f}`));
         const def = avant.fichiers.get(`modules/${operation.module}/domain.json`)?.enums?.[operation.enumeration];
@@ -1695,7 +1704,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
           etape: () => doc?.approvals?.[operation.circuit]?.steps?.find((s) => s.name === operation.ancien)?.label }[operation.genre]();
         quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}${libelle ? ` (${libelle})` : ''} de ${guillemets(L.entite(operation.module, operation.entite))}`;
       }
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents', code: 'domaine', transition: 'elements', circuit: 'elements', etape: 'elements' }[operation.genre], fichier: '', chemin: '',
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents', code: 'domaine', transition: 'elements', circuit: 'elements', etape: 'elements', fonctionnalite: 'fonctionnalites' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });

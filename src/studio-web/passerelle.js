@@ -4,9 +4,13 @@
 // Deux adresses : celle du studio, et celle de l'essai (W7), où une page de l'application conçue ne trouve ni la session
 // du studio ni son API. Toute requête passe, dans l'ordre : hôte, session, personne encore admise, appartenance au
 // projet, route connue et droit (droits.js), origine de la page pour une écriture, main.
+import { execFile } from 'node:child_process';
 import { createServer, request } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { archiverProjet, LIMITES_ARCHIVE } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
 import { FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
@@ -15,7 +19,8 @@ import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerMains } from './main.js';
 import { pageConnexion, pageMessage, pageMotDePasse, pageProjets, POLITIQUE_PAGES } from './pages.js';
-import { creerProcessus } from './processus.js';
+import { creerProcessus, environnementDUnProjet } from './processus.js';
+import { creerRelais } from './relais-ia.js';
 import { creerRevisions } from './revisions.js';
 import { ouvrirRegistre, Refus } from './registre.js';
 import { creerMagasin, ecrireCookie, lireCookies, nomDuCookie } from './sessions.js';
@@ -24,6 +29,7 @@ const STUDIO = new URL('../studio/', import.meta.url);
 const COOKIE = 'defar-studio';
 const COOKIE_CONNEXION = 'defar-connexion';
 const COOKIE_ESSAI = 'defar-essai';
+const EXTRAIRE = fileURLToPath(new URL('./extraire.js', import.meta.url));
 const CORPS_MAX = 64 * 1024;
 const PHRASE_MAX = 200;
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8' };
@@ -41,16 +47,19 @@ const json = (res, status, corps, entetes) => envoyer(res, status, JSON.stringif
 const html = (res, status, corps, entetes) => envoyer(res, status, corps, TYPES.html, { 'referrer-policy': 'same-origin', 'content-security-policy': POLITIQUE_PAGES, ...entetes });
 const renvoyer = (res, adresse, entetes = {}) => { res.writeHead(302, { location: adresse, 'cache-control': 'no-store', ...SURS, ...entetes }); res.end(); };
 
-async function lireCorps(req) {
+async function lireOctets(req, max = CORPS_MAX) {
+  // Annoncé trop grand : refusé sans rien lire, et la connexion reste utilisable pour la réponse.
+  if (Number(req.headers['content-length']) > max) throw new Refus(413, 'requête trop volumineuse');
   const morceaux = [];
   let taille = 0;
   for await (const m of req) {
     taille += m.length;
-    if (taille > CORPS_MAX) throw new Refus(413, 'requête trop volumineuse');
+    if (taille > max) throw new Refus(413, 'requête trop volumineuse');
     morceaux.push(m);
   }
-  return Buffer.concat(morceaux).toString('utf8');
+  return Buffer.concat(morceaux);
 }
+const lireCorps = async (req) => (await lireOctets(req)).toString('utf8');
 
 async function lireJson(req) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'corps JSON attendu');
@@ -80,7 +89,8 @@ export function creerPasserelle(config) {
   const mains = creerMains(config);
   const libWf = libWfLocale(config.wf);
   if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
-  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites });
+  const relais = config.ia ? creerRelais(config) : null;
+  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, relais });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
   const flux = new Set(); // flux ouverts : { valide, couper }
   const files = new Map(); // projet → fin de la dernière écriture
@@ -167,8 +177,9 @@ export function creerPasserelle(config) {
     const regle = regleDeLaRoute(req.method, chemin);
     if (!regle) throw new Refus(404, 'introuvable');
     if (req.method !== 'GET') verifierOrigine(req);
-    if (regle.acte === 'assistant') throw new Refus(403, 'l\'assistant n\'est pas activé sur ce studio', 'assistant-eteint');
     if (!permet(droit, regle.acte)) throw new Refus(403, regle.acte === 'publier' ? 'seul un responsable du projet peut publier' : `votre droit sur ce projet (${LIBELLES_DROITS[droit]}) ne permet pas de le modifier`, 'droit-insuffisant');
+    const empeche = regle.acte === 'assistant' ? assistantEmpeche(projet, personne) : null;
+    if (empeche) throw new Refus(403, empeche, 'assistant-eteint');
     // Le jeton d'adresse du studio local ne sert pas ici : retiré s'il est donné.
     recherche.delete('jeton');
     const suite = recherche.size ? `?${recherche}` : '';
@@ -178,13 +189,14 @@ export function creerPasserelle(config) {
       return transmettre(req, res, {
         ...cible, chemin: `${chemin}${suite}`,
         ...(regle.flux ? { valide: encoreValide } : {}),
-        ...(regle.adapter ? { adapter: (corps) => adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible }) } : {}),
+        ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible })) } : {}),
       });
     }
     if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
     const corps = regle.acte === 'publier' ? await lireJson(req) : null;
     return ecrireDans(projet, personne, regle.acte, async () => {
       const cible = await processus.ouvrir(projet);
+      if (regle.acte === 'assistant') { relais.noterLanceur(projet, personne.id); registre.journaliser('conversation', { par: personne, projet }); }
       if (regle.acte === 'publier') return publier(res, { cible, projet, personne, corps });
       if (regle.brouillon) {
         const etat = await appeler(cible, 'GET', '/api/brouillon');
@@ -193,6 +205,14 @@ export function creerPasserelle(config) {
       return transmettre(req, res, { ...cible, personne, chemin: `${chemin}${suite}` });
     });
   }
+
+  /** Raison pour laquelle cette personne ne peut pas lancer l'assistant sur ce projet, ou null. */
+  function assistantEmpeche(projet, personne) {
+    if (!relais) return 'l\'assistant n\'est pas activé sur ce studio';
+    if (!registre.assistantPermis(projet, personne.id)) return 'vous n\'êtes pas autorisé à utiliser l\'assistant sur ce projet : demandez à son responsable';
+    return relais.epuise(projet);
+  }
+  const moteurVu = (corps, projet, personne) => { const raison = assistantEmpeche(projet, personne); return { ...corps, ...(raison ? { disponible: false, raison } : {}) }; };
 
   /** Écriture d'une personne, à son tour : le droit et la main sont revus, une publication interrompue est terminée. */
   const ecrireDans = (projet, personne, acte, f) => enFile(projet, async () => {
@@ -248,6 +268,65 @@ export function creerPasserelle(config) {
 
   // ---- API de la passerelle : compte, projets, membres, main, personnes
   /** Versions d'un projet : liste, changements depuis une autre (la précédente à défaut), et brouillon qui en repart. */
+  /**
+   * Ouvre l'archive reçue dans un dossier temporaire, le temps de `f(dossier, compte rendu)`. Un processus à part, borné
+   * en temps et en mémoire, la contrôle ; une seule à la fois pour tout le studio.
+   */
+  async function avecArchive(req, f) {
+    if (!/^application\/zip\b/.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'une archive .zip est attendue');
+    const octets = await lireOctets(req, LIMITES_ARCHIVE.taille);
+    const temporaire = mkdtempSync(join(tmpdir(), 'defar-archive-'));
+    try {
+      const [archive, dossier] = [join(temporaire, 'recue.zip'), join(temporaire, 'projet')];
+      writeFileSync(archive, octets, { mode: 0o600 });
+      mkdirSync(dossier);
+      const lu = await enFile(' archives', () => new Promise((ok) => {
+        execFile(process.execPath, ['--max-old-space-size=512', EXTRAIRE, JSON.stringify({ archive, dossier, catalogue: config.catalogue })], { env: environnementDUnProjet(), timeout: limites.requete, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (e, sortie) => {
+          if (e) console.error(`archive non lue : ${e.signal ?? e.code}`);
+          ok(e ? null : JSON.parse(sortie));
+        });
+      }));
+      if (!lu) throw new Refus(422, 'cette archive n\'a pas pu être lue dans les limites permises', 'archive-refusee');
+      if (lu.refus) { const r = new Refus(422, lu.refus.message, 'archive-refusee'); r.details = lu.refus.details; throw r; }
+      return await f(dossier, lu.rendu);
+    } finally { rmSync(temporaire, { recursive: true, force: true }); }
+  }
+
+  /** Archive de la version publiée, ou d'une autre : tout membre peut repartir avec le projet. */
+  async function exporter(projet, personne, id) {
+    if (!registre.droit(projet, personne.id)) throw new Refus(404, 'projet introuvable');
+    await enFile(projet, async () => { await revisions.terminer(projet); await revisions.preparer(projet); });
+    const versions = await revisions.lister(projet, { limite: 10000 });
+    const version = id ? versions.find((v) => v.id === id) : versions[0];
+    if (!version) throw new Refus(404, 'version introuvable');
+    const octets = await revisions.avecContenu(projet, version.id, (dossier) => archiverProjet(dossier, projet));
+    registre.journaliser('export', { par: personne, projet, version: version.id });
+    return { octets, entetes: { 'content-disposition': `attachment; filename="${projet}-v${version.numero}.zip"` } };
+  }
+
+  /** Archive importée : un projet neuf, ou un brouillon du projet montré en différences ; jamais un remplacement. */
+  async function importer(req, projet, { personne, recherche }) {
+    if (!projet) {
+      return avecArchive(req, async (source, { fichiers, ignores, anomalies }) => {
+        const p = await registre.creerProjet({ libelle: recherche.get('libelle') }, personne, (cible) => cpSync(source, cible, { recursive: true }));
+        await enFile(p.id, () => revisions.preparer(p.id, personne));
+        registre.journaliser('import', { par: personne, projet: p.id });
+        return { status: 201, corps: { ...p, fichiers, ignores, anomalies } };
+      });
+    }
+    const droit = registre.droit(projet, personne.id);
+    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (!permet(droit, 'importer')) throw new Refus(403, 'seul un responsable peut importer dans ce projet', 'droit-insuffisant');
+    if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
+    return avecArchive(req, (source, { fichiers, ignores, anomalies }) => ecrireDans(projet, personne, 'importer', async () => {
+      const cible = await processus.ouvrir(projet);
+      const nom = 'Import d\'une archive';
+      const r = await processus.demander(cible.projet, 'repartir', { source, nom, demande: nom, origine: 'archive', acteur: personne });
+      registre.journaliser('import', { par: personne, projet });
+      return { status: 201, corps: { ...r, fichiers, ignores, anomalies } };
+    }));
+  }
+
   async function servirVersions(req, [, projet, id, quoi], { personne, recherche }) {
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable');
@@ -311,7 +390,22 @@ export function creerPasserelle(config) {
       await enFile(p.id, () => revisions.preparer(p.id, personne));
       return { status: 201, corps: p };
     }
-    let m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(membres|main)$/.exec(chemin);
+    if (chemin === '/studio/projets/importer' && req.method === 'POST') return importer(req, null, { personne, recherche });
+    // Dépense de l'assistant, en USD : l'administrateur voit les montants par projet, jamais leur contenu.
+    if (chemin === '/studio/assistant' && lire) {
+      administrer();
+      return { corps: relais ? { actif: true, modele: relais.modele, plafondMois: config.ia.plafondMois, plafondProjet: config.ia.plafondProjet, depenseMois: relais.depense(), parProjet: relais.parProjet() } : { actif: false } };
+    }
+    let m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/assistant$/.exec(chemin);
+    if (m && lire) {
+      if (!registre.droit(m[1], personne.id)) throw new Refus(404, 'projet introuvable');
+      const empeche = assistantEmpeche(m[1], personne);
+      return { corps: { actif: Boolean(relais), permis: !empeche, ...(empeche ? { raison: empeche } : {}), ...(relais ? { depenseMois: relais.depense(m[1]), plafondProjet: config.ia.plafondProjet } : {}) } };
+    }
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
+    if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
+    if (m && m[2] === 'importer' && req.method === 'POST') return importer(req, m[1], { personne, recherche });
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(membres|main)$/.exec(chemin);
     if (m) {
       const [, projet, quoi] = m;
       const droit = registre.droit(projet, personne.id);
@@ -486,7 +580,7 @@ export function creerPasserelle(config) {
       const message = refus ? e.message : 'erreur inattendue du studio';
       if (res.headersSent) return res.destroy();
       if (page()) return html(res, status, pageMessage(status === 404 ? 'Introuvable' : 'Action impossible', `${message[0].toUpperCase()}${message.slice(1)}.`, { adresse: `${config.adresse}/`, libelle: 'Mes projets' }));
-      return json(res, status, { erreur: message, ...(e.code && refus ? { code: e.code } : {}) });
+      return json(res, status, { erreur: message, ...(e.code && refus ? { code: e.code } : {}), ...(e.details ? { details: e.details } : {}) });
     }
   };
 
@@ -509,6 +603,7 @@ export function creerPasserelle(config) {
     }
     if (chemin.startsWith('/studio/')) {
       const r = await servirPasserelle(req, chemin, { personne, session: secret, recherche: url.searchParams });
+      if (r.octets) return envoyer(res, 200, r.octets, 'application/zip', r.entetes);
       return json(res, r.status ?? 200, r.corps, r.entetes);
     }
     const m = /^\/p\/([a-z0-9-]{1,60})(\/.*)$/.exec(chemin);
@@ -541,12 +636,13 @@ export function creerPasserelle(config) {
   return {
     registre,
     processus,
-    async demarrer() { return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
+    async demarrer() { await relais?.demarrer(); return { port: await ecouter(studio, config.port), portEssai: await ecouter(essai, config.portEssai) }; },
     async fermer() {
       clearInterval(horloge);
       await Promise.all([arreter(studio), arreter(essai)]);
       await Promise.all(files.values());
       await processus.fermer();
+      await relais?.fermer();
     },
   };
 }
