@@ -131,7 +131,9 @@ test('navigateur : de la matrice à l\'explication, le focus gardé, sans débor
       const index = await liste.locator('option').evaluateAll((os, t) => os.findIndex((o) => o.textContent.includes(t)), texte);
       await liste.focus();
       await liste.selectOption({ index });
-      await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"] select`)?.selectedOptions[0]?.textContent.includes(t), [cle, texte]);
+      // Le choix rendu par la réponse du serveur (« * » dans les options du composant), pas celui que le navigateur montre
+      // aussitôt : les listes suivantes en dépendent.
+      await page.waitForFunction(([c, t]) => document.querySelector(`[data-explication-choix="${c}"]`)?.getAttribute('options')?.split('|').some((o) => o.startsWith('*') && o.includes(t)), [cle, texte]);
       await page.waitForFunction((c) => document.activeElement?.closest('[data-explication-choix]')?.dataset.explicationChoix === c, cle);
     };
     await choisir('personne', 'Yann');
