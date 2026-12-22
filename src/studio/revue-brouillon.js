@@ -9,9 +9,8 @@
 // apercu.js, revue.js), calculées sur les deux espaces (projet, copie). Dans le studio, l'analyste voit tout, y
 // compris ses scénarios tenus à l'écart, comme sur la page « Brouillon » ; pour la page exportée (`masquer`), les
 // changements, le contrôle et les comptes des étapes passent par masquerProposition, comme la revue d'une proposition.
-import { comparer } from '../comparaison.js';
+import { comparer, rejouerRenommage } from '../comparaison.js';
 import { clonerEspace } from '../espace.js';
-import { renommerDansEspace } from '../references.js';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 import { avecLieux } from '../anomalies.js';
 import { lecteurEspace, libelles } from '../lieux.js';
@@ -93,7 +92,7 @@ export function journalDesRenommages(dossierProjet, fiche, projet) {
       if (brute?.op !== 'renommer') continue;
       const { pourquoi, hypothese, ...operation } = brute;
       try {
-        journal.push({ operation, modifications: renommerDansEspace(reference, operation) });
+        journal.push({ operation, modifications: rejouerRenommage(reference, operation) });
       } catch {
         // Renommage qui ne s'applique plus au projet (élément retiré, déjà renommé) : la différence le dira autrement.
       }

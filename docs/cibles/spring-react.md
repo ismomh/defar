@@ -934,6 +934,11 @@ concernée (`CycleRenomme`). Une demande en cours retrouve ainsi sa définition 
 trace, l'application refuserait de démarrer (« Demandes en cours et mise à jour »). La personne, la date, l'issue et les
 libellés d'alors restent.
 
+Une **fonctionnalité** renommée (genre `fonctionnalite`) change l'identifiant de son cycle de vie, qui contient son nom et
+que chaque circuit garde (`defar_approbation.workflow`) : sans ce suivi, un circuit rouvert après la mise à jour
+recommencerait à compter ses tours. L'identifiant de ses minuteurs suit de même (`defar_minuteur`, `defar_echec`) : une
+échéance passée pendant l'arrêt n'est pas perdue. Une fonctionnalité sans cycle de vie ni minuteur ne touche pas la base.
+
 « À SAVOIR » : un événement ou un appel sortant encore en attente au moment de la mise à jour garde l'ancien code dans
 son contenu, figé à l'émission. La migration ne le réécrit pas ; elle donne les requêtes qui les comptent. Il vaut
 mieux laisser les files se vider avant d'arrêter la version précédente.

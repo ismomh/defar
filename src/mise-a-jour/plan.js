@@ -64,6 +64,28 @@ function suivre(avant, renommages) {
 }
 
 /**
+ * Modèle de départ dont les cycles de vie et les automatismes portent l'identifiant d'aujourd'hui, qui contient le nom
+ * de leur fonctionnalité, et les fonctionnalités renommées qui en portent un (la base ne garde le nom que de celles-là).
+ */
+function suivreLesFonctionnalites(livre, renommages) {
+  const faits = renommages.filter((r) => r.genre === 'fonctionnalite');
+  if (!faits.length) return { avant: livre, renommees: [] };
+  const suivi = (feature) => faits.reduce((f, r) => (f === `${r.module}:${r.ancien}` ? `${r.module}:${r.nouveau}` : f), feature);
+  const suivre = (x, id) => `${suivi(x.feature)}${id.slice(x.feature.length)}`;
+  const traduire = (x) => ({ ...x, feature: suivi(x.feature), ...(x.origin ? { origin: { ...x.origin, element: suivre(x, x.origin.element) } } : {}) });
+  const parIdentifiant = (x) => ({ ...traduire(x), id: suivre(x, x.id) });
+  return {
+    avant: {
+      ...livre,
+      workflows: livre.workflows.map(parIdentifiant),
+      ...(livre.timers ? { timers: livre.timers.map(parIdentifiant) } : {}),
+      ...(livre.services ? { services: Object.fromEntries(Object.entries(livre.services).map(([k, s]) => [k, traduire(s)])) } : {}),
+    },
+    renommees: [...new Set([...livre.workflows, ...(livre.timers ?? [])].map((x) => x.feature))].map((f) => ({ ancien: f, nouveau: suivi(f), label: livre.features?.[f]?.label ?? f })).filter((f) => f.ancien !== f.nouveau),
+  };
+}
+
+/**
  * Modèle de départ dont les transitions, circuits et étapes portent leurs noms d'aujourd'hui : la comparaison ne voit
  * plus que les vrais changements. Une ligne par nom changé, avec son premier et son dernier nom.
  */
@@ -131,7 +153,8 @@ const TRAITEES = ['kind', 'name', 'type', 'enum', 'state', 'required', 'unique',
  * @returns {{ format, application, from, to, summary, lines: { code, kind, element, effect, text, module?, from? }[] }}
  */
 export function calculerPlan({ avant: livre, apres, renommages = [] }) {
-  const { avant, renommes } = suivreLesCycles(livre, renommages);
+  const { avant: suiviDesFonctionnalites, renommees } = suivreLesFonctionnalites(livre, renommages);
+  const { avant, renommes } = suivreLesCycles(suiviDesFonctionnalites, renommages);
   const lignes = [];
   const ligne = (code, kind, element, effect, text, plus = {}) => lignes.push({ code, kind, element, effect, text, ...plus });
   const suivi = suivre(avant, renommages);
@@ -265,6 +288,9 @@ export function calculerPlan({ avant: livre, apres, renommages = [] }) {
   }
 
   // ---- Cycles de vie et circuits ----
+  for (const f of renommees) {
+    if (apres.features[f.nouveau]) ligne('fonctionnalite-renommee', 'feature', f.nouveau, 'automatic', `La fonctionnalité ${dit(f.label)} change de nom technique (${f.ancien} devient ${f.nouveau}) : les demandes en cours et les automatismes suivent.`, { from: f.ancien });
+  }
   const NOMS_DE_CYCLE = { transition: 'L\'action', circuit: 'Le circuit', etape: 'L\'étape' };
   for (const r of renommes) {
     const w = apres.workflows.find((x) => x.entity === entiteDe(r.entite));

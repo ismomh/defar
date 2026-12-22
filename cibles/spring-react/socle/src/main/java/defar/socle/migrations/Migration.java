@@ -186,7 +186,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         }
         return new Migration(sql.toString(), automatiques, List.copyOf(comparaison.decisions),
                 renommage.instructions.isEmpty() && correspondance.parametres().isEmpty() && correspondance.documents().isEmpty()
-                        && correspondance.codes().isEmpty() && correspondance.cycles().isEmpty()
+                        && correspondance.codes().isEmpty() && correspondance.cycles().isEmpty() && correspondance.fonctionnalites().isEmpty()
                         && correspondance.reprises().isEmpty() ? List.of()
                         : correspondance.appliques(), aSavoir);
     }
@@ -674,7 +674,23 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             instructions.addAll(codes.historique());
             c.cycles().forEach((ref, cycle) -> instructions.addAll(
                     cycle.instructions(c.entites().getOrDefault(ref, ref), ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE))));
+            // La base garde des identifiants qui contiennent le nom d'une fonctionnalité (« module:fonctionnalité/fichier ») :
+            // sous l'ancien nom, un circuit rouvert recommencerait au premier tour, et un minuteur perdrait sa dernière échéance.
+            c.fonctionnalites().forEach((avant, apres) -> {
+                for (String[] lieu : new String[][] { { Nommage.TABLE_APPROBATIONS, "workflow" }, { Nommage.TABLE_MINUTEURS, "id" }, { Nommage.TABLE_ECHECS, "minuteur" } }) {
+                    Schema.Table table = ancien.tables().get(lieu[0]);
+                    if (table != null && table.colonne(lieu[1]) != null) {
+                        instructions.add(fonctionnaliteRenommee(lieu[0], lieu[1], avant, apres));
+                    }
+                }
+            });
             schema = new Schema(ancien.langueDuTri(), java.util.Collections.unmodifiableMap(tables));
+        }
+
+        private static String fonctionnaliteRenommee(String table, String colonne, String avant, String apres) {
+            String prefixe = avant + "/";
+            return "UPDATE " + citer(table) + " SET " + citer(colonne) + " = " + SchemaSql.litteral(apres + "/") + " || substr(" + citer(colonne) + ", "
+                    + (prefixe.length() + 1) + ") WHERE left(" + citer(colonne) + ", " + prefixe.length() + ") = " + SchemaSql.litteral(prefixe);
         }
 
         /**

@@ -438,6 +438,7 @@ export function reecrireElement(texte, cible) {
     else if (parties[2] === cible.ancien) i = 2;
   }
   if (cible.genre === 'regle' && categorie === 'rules' && parties[1] === cible.ancien) i = 1;
+  if (cible.genre === 'fonctionnalite' && categorie === 'features' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'role' && categorie === 'roles' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'parametre' && categorie === 'settings' && parties[1] === cible.ancien) i = 1;
   if (cible.genre === 'document' && categorie === 'documents' && parties[1] === cible.ancien) i = 1;
@@ -512,8 +513,10 @@ export function outilsDesReferences(espace) {
 
 /**
  * Renomme un élément d'un module local dans tout l'espace (définition et références).
- * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre', module, ancien, nouveau, entite? (pour un membre) }.
- * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }].
+ * cible = { genre: 'entite' | 'membre' | 'role' | 'regle' | 'parametre' | 'document' | 'reprise' | 'fonctionnalite', module, ancien,
+ * nouveau, entite? (pour un membre) }.
+ * Modifie l'espace en place et renvoie la liste des modifications [{ fichier, chemin, avant, apres }]. Une fonctionnalité
+ * change aussi de dossier : ses fichiers sont déplacés, et les modifications les citent sous leur nouveau chemin.
  * Les structures (relations entre entités) sont lues avant toute modification.
  */
 export function renommerDansEspace(espace, cible) {
@@ -622,6 +625,13 @@ export function renommerDansEspace(espace, cible) {
 
   const modifications = []; // { fichier, chemin, avant, apres, cle? }
   const noter = (fichier, chemin, avant, apres, cle = false) => modifications.push({ fichier, chemin, avant, apres, cle });
+
+  // Une fonctionnalité est définie à deux endroits : la liste de son module et son propre fichier.
+  if (cible.genre === 'fonctionnalite') {
+    const [duModule, sien] = [`modules/${cible.module}/module.json`, `modules/${cible.module}/features/${cible.ancien}/feature.json`];
+    (espace.fichiers.get(duModule)?.features ?? []).forEach((f, i) => { if (f === cible.ancien) noter(duModule, ['features', String(i)], f, cible.nouveau); });
+    if (espace.fichiers.get(sien)?.name === cible.ancien) noter(sien, ['name'], cible.ancien, cible.nouveau);
+  }
 
   for (const [fichier, document] of espace.fichiers) {
     const { sorte, module: moduleFichier } = sorteDeFichier(fichier);
@@ -844,12 +854,14 @@ export function renommerDansEspace(espace, cible) {
             if (entiteCible({ module: moduleFichier, nom: nomEntite }) && nomMembre === cible.ancien) noter(fichier, c.chemin, v, `${nomEntite}.${cible.nouveau}`);
             break;
           }
+          case 'fonctionnalite':
+            if (cible.genre === 'fonctionnalite' && moduleFichier === cible.module && v === cible.ancien) noter(fichier, c.chemin, v, cible.nouveau);
+            break;
           case 'transition':
           case 'ecran':
-          case 'fonctionnalite':
           case 'etape':
-            // Lus par l'index « où est utilisé » seulement : ces éléments ne se renomment pas encore (les étapes,
-            // comme les circuits et les transitions, attendent le chantier 8).
+            // Lus par l'index « où est utilisé » seulement : un écran ne se renomme pas encore ; une transition et une
+            // étape, uniques dans leur entité seulement, se renomment par cycles.js.
             break;
           default:
             throw new Error(`genre de référence inconnu : ${d.genre}`);
@@ -867,5 +879,18 @@ export function renommerDansEspace(espace, cible) {
   for (const m of modifications.filter((x) => x.cle).sort((a, b) => b.chemin.length - a.chemin.length)) {
     renommerCle(lire(espace.fichiers.get(m.fichier), m.chemin.slice(0, -1)), m.avant, m.apres);
   }
-  return modifications.map(({ fichier, chemin, avant, apres }) => ({ fichier, chemin, avant, apres }));
+  const deplacer = cible.genre === 'fonctionnalite' ? deplacerFonctionnalite(espace, cible) : (fichier) => fichier;
+  return modifications.map(({ fichier, chemin, avant, apres }) => ({ fichier: deplacer(fichier), chemin, avant, apres }));
+}
+
+/** Déplace les fichiers d'une fonctionnalité dans le dossier de son nouveau nom ; rend la fonction ancien chemin → nouveau. */
+function deplacerFonctionnalite(espace, { module, ancien, nouveau }) {
+  const [de, vers] = [`modules/${module}/features/${ancien}/`, `modules/${module}/features/${nouveau}/`];
+  const deplacer = (fichier) => (fichier.startsWith(de) ? `${vers}${fichier.slice(de.length)}` : fichier);
+  for (const [fichier, document] of [...espace.fichiers]) {
+    if (!fichier.startsWith(de)) continue;
+    espace.fichiers.delete(fichier);
+    espace.fichiers.set(deplacer(fichier), document);
+  }
+  return deplacer;
 }

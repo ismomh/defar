@@ -98,6 +98,52 @@ class MigrationDesCyclesTest {
     }
 
     @Test
+    void lIdentifiantDuCycleSuitLaFonctionnaliteRenommee() {
+        Modele v1 = Versions.de("epreuve-documents").charger();
+        jdbc.execute(Migration.initiale(Schema.de(v1), "v1").sql());
+        for (String workflow : List.of("materiel:demander-sortie/workflow", "materiel:demander-sortie-bis/workflow", "autre:demander-sortie/workflow")) {
+            jdbc.update("INSERT INTO defar_approbation (id, entite, enregistrement, workflow, transition, circuit, statut, ouverte_par, ouverte_le, etapes)"
+                    + " VALUES (gen_random_uuid(), ?, gen_random_uuid(), ?, 'valider', 'visas', 'open', 'awa', now(), '[]')", ENTITE, workflow);
+        }
+        Modele v2 = Versions.de("epreuve-documents").version("0.9.0").avec(m -> {
+            Map<String, Object> cycle = cycle(m);
+            cycle.put("feature", "materiel:sortir-materiel");
+            cycle.put("id", "materiel:sortir-materiel/workflow");
+        }).charger();
+        Renommages trace = Versions.trace("fonctionnalite", "materiel", null, "demander-sortie", "sortir-materiel");
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, trace, "v2");
+        assertEquals(List.of(), migration.aDecider(), migration.sql());
+        assertEquals(List.of("fonctionnalité « materiel:demander-sortie » renommée « materiel:sortir-materiel » (test)"), migration.renommages());
+        jdbc.execute(migration.sql());
+        assertEquals(List.of("materiel:sortir-materiel/workflow", "materiel:demander-sortie-bis/workflow", "autre:demander-sortie/workflow"),
+                jdbc.queryForList("SELECT workflow FROM defar_approbation ORDER BY rang", String.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void unMinuteurGardeSaDerniereEcheance() {
+        Modele v1 = Versions.de("epreuve-primitives").charger();
+        jdbc.execute(Migration.initiale(Schema.de(v1), "v1").sql());
+        jdbc.update("INSERT INTO defar_minuteur (id, empreinte, derniere, executions) VALUES"
+                + " ('fournitures:demander-fournitures/classement', 'e', now(), 7), ('fournitures:commander-fournitures/rappel', 'e', now(), 2)");
+        jdbc.update("INSERT INTO defar_echec (id, minuteur, survenu_le, code, erreurs) VALUES (gen_random_uuid(), 'fournitures:demander-fournitures/classement', now(), 'x', '[]')");
+        Modele v2 = Versions.de("epreuve-primitives").version("0.9.0").avec(m -> {
+            for (String rubrique : List.of("workflows", "timers")) {
+                ((List<Map<String, Object>>) m.get(rubrique)).stream().filter(x -> "fournitures:demander-fournitures".equals(x.get("feature"))).forEach(x -> {
+                    x.put("feature", "fournitures:demander");
+                    x.put("id", String.valueOf(x.get("id")).replace("demander-fournitures", "demander"));
+                });
+            }
+        }).charger();
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2,
+                Versions.trace("fonctionnalite", "fournitures", null, "demander-fournitures", "demander"), "v2");
+        jdbc.execute(migration.sql());
+        assertEquals(List.of("fournitures:commander-fournitures/rappel|2", "fournitures:demander/classement|7"),
+                jdbc.queryForList("SELECT id || '|' || executions FROM defar_minuteur ORDER BY id", String.class));
+        assertEquals("fournitures:demander/classement", jdbc.queryForObject("SELECT minuteur FROM defar_echec", String.class));
+    }
+
+    @Test
     void deuxNomsEchangesSontEcartesEtDits() {
         Modele v1 = Versions.de("epreuve-documents").charger();
         Renommages trace = Versions.trace("transition", "materiel", "DemandeSortie", "valider", "refuser");

@@ -718,7 +718,7 @@ const FICHIER_SIGNOFFS = 'signoffs.json';
 const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
 const FICHIER_RENOMMAGES = 'renames.json';
 /** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
-const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step' };
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code', transition: 'transition', circuit: 'circuit', etape: 'step', fonctionnalite: 'feature' };
 /** Mots que `can` et `cannot` d'un scénario, et `closedBy` de l'historique, lisent comme des actions ordinaires. */
 const MOTS_RESERVES = new Set(['create', 'update', 'delete', 'deleted']);
 
@@ -1047,6 +1047,13 @@ const OPERATIONS = {
       repriseDe(espace, module, ancien);
       verifierNom(nouveau, 'reprise');
       if (reprisesDuModule(espace, module)[1].imports[nouveau]) echec(`la reprise « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'fonctionnalite') {
+      // Fonctionnalité : son dossier, sa place dans module.json, les droits des rôles, les scénarios et le besoin suivent.
+      dossierFonctionnalite(espace, module, ancien);
+      verifierNom(nouveau, 'la fonctionnalité');
+      if (espace.fichiers.get(`modules/${module}/module.json`).features.includes(nouveau) || fichiersDesFonctionnalites(espace, module, /./).some(([, f]) => f === nouveau)) {
+        echec(`la fonctionnalité « ${nouveau} » existe déjà dans le module « ${module} »`);
+      }
     } else if (genre === 'code') {
       // Code d'une liste de valeurs ou état d'un cycle de vie : une valeur, suivie par le type de ce qui la porte (codes.js).
       const def = domaine(espace, module).enums?.[cible.enumeration];
@@ -1958,7 +1965,7 @@ const OPERATIONS = {
     const doc = espace.fichiers.get(`${dossierFonctionnalite(espace, module, fonctionnalite)}/feature.json`);
     if (!doc) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de feature.json`, 'fonctionnalite-inconnue');
     verifierChangements(changements, ['label', 'description'], 'd\'une fonctionnalité', {
-      name: 'le nom d\'une fonctionnalité ne se change pas encore (renommage hors champ)',
+      name: 'le nom d\'une fonctionnalité se change par renommer (genre fonctionnalite)',
       menu: 'une entrée de menu s\'ajoute par ajouterEntreeMenu',
       api: 'une API s\'ajoute par ajouterApi',
     });

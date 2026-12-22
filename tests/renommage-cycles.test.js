@@ -1,4 +1,4 @@
-// Renommage d'une transition, d'un circuit ou d'une étape nommée (src/cycles.js ; docs/conception-mise-a-jour.md, M5).
+// Renommage d'une transition, d'un circuit ou d'une étape nommée (src/cycles.js), et d'une fonctionnalité (src/references.js ; docs/conception-mise-a-jour.md, M5).
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -39,7 +39,7 @@ function toutRenommer(espace) {
 async function resolu(espace, suffixe = '', operations = []) {
   const dossier = join(temporaire, `${basename(espace.dossier)}${suffixe}`);
   cpSync(espace.dossier, dossier, { recursive: true });
-  ecrireEspace({ ...espace, dossier });
+  ecrireEspace({ ...espace, dossier }, { supprimer: [...ouvrirEspace(dossier, { catalogue: CATALOGUE }).fichiers.keys()].filter((f) => !espace.fichiers.has(f)) });
   const nouveaux = new Map(operations.map((o) => [o.ancien, o.nouveau]));
   for (const f of readdirSync(dossier, { recursive: true }).filter((x) => /implementations[\\/]reference[\\/].+\.js$/.test(x))) {
     const texte = readFileSync(join(dossier, f), 'utf8');
@@ -70,6 +70,46 @@ describe('toutes les transitions, tous les circuits et toutes les étapes d\'un 
       assert.deepEqual(plan.lines.filter((l) => !/-renommee?$/.test(l.code) && l.effect !== 'none'), []);
     });
   }
+});
+
+describe('toutes les fonctionnalités d\'un projet renommées ensemble', () => {
+  for (const nom of readdirSync(EXEMPLES).filter((n) => existsSync(join(EXEMPLES, n, 'app.json')) && n !== 'guichet-epreuve')) {
+    test(nom, async () => {
+      const depart = ouvrir(nom);
+      const fonctionnalites = [...depart.fichiers].filter(([f]) => f.endsWith('/feature.json')).map(([f, d]) => ({ module: f.split('/')[1], nom: d.name }));
+      const operations = fonctionnalites.map((f) => ({ op: 'renommer', genre: 'fonctionnalite', module: f.module, ancien: f.nom, nouveau: `x-${f.nom}` }));
+      const { espace, journal } = appliquerOperations(depart, operations);
+      const codes = async (e) => (await validerEspace(e)).anomalies.map((a) => a.code).sort();
+      assert.deepEqual(await codes(espace), await codes(depart));
+      // Un changement par fonctionnalité, et rien d'autre : ni ajout ni suppression.
+      const changements = comparer(depart, espace, { journal });
+      assert.deepEqual(changements.map((c) => c.nature), operations.map(() => 'renommage'), JSON.stringify(changements.map((c) => c.resume)));
+      const { dossier, projet, modele, essai, ressources } = await resolu(espace, '-fonctionnalites');
+      const { implementations } = await chargerImplementations(projet, modele);
+      const moteur = creerMoteur(modele, { implementations, essai, ressources });
+      moteur.reinitialiser();
+      const { resultats } = await jouerScenarios({ modele, essai, ressources, transport: transportLocal(creerApi(moteur)) });
+      assert.deepEqual(resultats.filter((r) => !r.ok).map((r) => r.id), []);
+      const { modele: avant } = await resolu(depart, '-depart-fonctionnalites');
+      const plan = calculerPlan({ avant, apres: modele, renommages: renommagesDuProjet(dossier).renommages });
+      assert.equal(plan.lines.filter((l) => l.code === 'fonctionnalite-renommee').length, new Set([...avant.workflows, ...(avant.timers ?? [])].map((x) => x.feature)).size);
+      assert.deepEqual(plan.lines.filter((l) => l.code !== 'fonctionnalite-renommee' && l.effect !== 'none'), []);
+    });
+  }
+});
+
+test('une fonctionnalité : fichiers déplacés, rôles, module, besoin et trace, et refus', () => {
+  const depart = ouvrir('gestion-salles');
+  const op = (ancien, nouveau) => ({ op: 'renommer', genre: 'fonctionnalite', module: 'reservations', ancien, nouveau });
+  const { espace, journal } = appliquerOperations(depart, [op('reserver-salle', 'demander-salle')]);
+  assert.ok(![...espace.fichiers].some(([f, d]) => f.includes('reserver-salle') || (f !== 'renames.json' && /"(features\.)?reserver-salle"/.test(JSON.stringify(d)))));
+  assert.deepEqual(espace.fichiers.get('modules/reservations/module.json').features, depart.fichiers.get('modules/reservations/module.json').features.map((f) => (f === 'reserver-salle' ? 'demander-salle' : f)));
+  assert.deepEqual(espace.fichiers.get('renames.json').renames, [{ kind: 'feature', module: 'reservations', from: 'reserver-salle', to: 'demander-salle' }]);
+  assert.match(comparer(depart, espace, { journal })[0].resume, /^Renommage de la fonctionnalité « .+ » \(reserver-salle\) en « demander-salle »/);
+  const refuse = (o, motif) => assert.throws(() => appliquerOperations(depart, [o]), motif);
+  refuse(op('absente', 'x'), /n'existe pas/);
+  refuse(op('reserver-salle', 'gerer-salles'), /existe déjà/);
+  refuse(op('reserver-salle', 'Mal Formé'), /minuscules/);
 });
 
 test('la même transition dans deux entités : seule la bonne est réécrite', () => {

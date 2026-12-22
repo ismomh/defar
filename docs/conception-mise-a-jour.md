@@ -123,7 +123,7 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 |---|---|
 | Code d'énumération, état | la colonne et sa contrainte, les valeurs d'un paramètre, les états de l'historique |
 | Transition, circuit, étape nommée | `defar_approbation`, `defar_historique` |
-| Fonctionnalité | l'identifiant du workflow, qui contient son nom |
+| Fonctionnalité | l'identifiant du workflow et celui des minuteurs, qui contiennent son nom |
 | `job`, `service`, événement (étape 7) | `defar_minuteur`, `defar_appel`, `defar_evenement` ; l'exploitant renomme aussi les variables du service, le plan les cite |
 
 **L'identifiant suit, le fait reste.** Un journal en ajout seul garde sa personne, sa date, son issue et ses **libellés d'alors**. Seuls changent les noms techniques qui servent à relire : sans cela, un document ne retrouverait plus le visa d'une étape renommée. C'est déjà la règle des membres renommés. Un changement de **libellé** seul n'est pas un renommage et ne touche pas la base.
@@ -258,7 +258,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 ## 10. Étapes de réalisation
 
 1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. Restent la part de M1 dans la base, les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
-2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Restent les fonctionnalités.
+2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.
 5. **Répéter et prouver** (M9 à M11).
