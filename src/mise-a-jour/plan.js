@@ -20,7 +20,7 @@ const singulier = (e) => e.label?.singular ?? e.name;
 const lib = (m) => m.label ?? m.name;
 const liste = (xs) => xs.map(dit).join(', ');
 const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
-const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau]);
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? r.enumeration ?? null, r.circuit ?? null, r.ancien, r.nouveau]);
 
 /** Renommages faits depuis une version : ceux de la trace courante que la sienne ne contenait pas (ils se comptent). */
 export function renommagesDepuis(avant, apres) {
@@ -37,13 +37,14 @@ export function renommagesDepuis(avant, apres) {
  * Suit chaque élément du modèle de départ à travers les renommages, dans l'ordre : une chaîne (A → B → C), un nom
  * réutilisé et deux noms échangés donnent le bon élément. Un nom d'arrivée déjà porté par un autre élément veut dire
  * que celui-ci avait été supprimé.
- * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map }} ancienne clé → clé dans le nouveau modèle
+ * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map, codes: Map }} ancienne clé → clé dans le nouveau modèle
  */
 function suivre(avant, renommages) {
   const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
   const membres = new Map(Object.entries(avant.entities).map(([k, e]) => [k, new Map(Object.keys(e.members).map((m) => [m, m]))]));
   const parametres = new Map(Object.keys(avant.settings ?? {}).map((k) => [k, k]));
   const documents = new Map(Object.keys(avant.documents ?? {}).map((k) => [k, k]));
+  const codes = new Map(Object.entries(avant.enums).map(([k, e]) => [k, new Map(e.values.map((v) => [v.code, v.code]))]));
   const appliquer = (table, de, vers) => {
     const suivi = [...table].find(([, courant]) => courant === de)?.[0];
     for (const [k, courant] of table) if (courant === vers) table.set(k, null);
@@ -54,12 +55,68 @@ function suivre(avant, renommages) {
     if (r.genre === 'entite') appliquer(entites, de, vers);
     else if (r.genre === 'parametre') appliquer(parametres, de, vers);
     else if (r.genre === 'document') appliquer(documents, de, vers);
-    else if (r.genre === 'membre') {
+    else if (r.genre === 'code') { const table = codes.get(`${r.module}:${r.enumeration}`); if (table) appliquer(table, r.ancien, r.nouveau); } else if (r.genre === 'membre') {
       const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
       if (entite) appliquer(membres.get(entite), r.ancien, r.nouveau);
     }
   }
-  return { entites, membres, parametres, documents };
+  return { entites, membres, parametres, documents, codes };
+}
+
+/**
+ * Modèle de départ dont les transitions, circuits et étapes portent leurs noms d'aujourd'hui : la comparaison ne voit
+ * plus que les vrais changements. Une ligne par nom changé, avec son premier et son dernier nom.
+ */
+function suivreLesCycles(livre, renommages) {
+  if (!renommages.some((r) => ['transition', 'circuit', 'etape'].includes(r.genre))) return { avant: livre, renommes: [] };
+  const avant = structuredClone(livre);
+  const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
+  const renommes = [];
+  const EXISTE = {
+    transition: (r) => (w) => w.transitions.some((t) => t.id === r.nouveau),
+    circuit: (r) => (w) => Boolean(w.approvals?.[r.nouveau]),
+    etape: (r) => (w) => Boolean(w.approvals?.[r.circuit]?.steps.some((s) => s.name === r.nouveau)),
+  };
+  const garder = (r, entite, label) => {
+    const deja = renommes.find((x) => x.genre === r.genre && x.entite === entite && x.nouveau === r.ancien && x.circuit === r.circuit);
+    if (deja) deja.nouveau = r.nouveau;
+    else renommes.push({ genre: r.genre, entite, ...(r.circuit ? { circuit: r.circuit } : {}), ancien: r.ancien, nouveau: r.nouveau, label: label ?? r.ancien });
+  };
+  for (const r of renommages) {
+    if (r.genre === 'entite') {
+      for (const [k, courant] of entites) if (courant === `${r.module}:${r.ancien}`) entites.set(k, `${r.module}:${r.nouveau}`);
+      continue;
+    }
+    if (!EXISTE[r.genre]) continue;
+    const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
+    for (const w of avant.workflows.filter((x) => x.entity === entite)) {
+      const champs = Object.values(avant.documents ?? {}).filter((d) => d.entity === entite).flatMap((d) => Object.values(d.fields ?? {}));
+      if (r.genre === 'transition') {
+        const t = w.transitions.find((x) => x.id === r.ancien);
+        if (!t) continue;
+        t.id = r.nouveau;
+        for (const c of Object.values(w.approvals ?? {})) if (c.onReject === r.ancien) c.onReject = r.nouveau;
+        for (const s of champs) if (s.transition === r.ancien) s.transition = r.nouveau;
+        garder(r, entite, t.label);
+      } else if (r.genre === 'circuit') {
+        const c = w.approvals?.[r.ancien];
+        if (!c) continue;
+        w.approvals = Object.fromEntries(Object.entries(w.approvals).map(([k, v]) => [k === r.ancien ? r.nouveau : k, v]));
+        if (c.id === r.ancien) c.id = r.nouveau;
+        for (const t of w.transitions) if (t.approval === r.ancien) t.approval = r.nouveau;
+        for (const s of champs) if (s.step?.startsWith?.(`${r.ancien}.`)) s.step = `${r.nouveau}${s.step.slice(r.ancien.length)}`;
+        for (const x of renommes) if (x.genre === 'etape' && x.entite === entite && x.circuit === r.ancien) x.circuit = r.nouveau;
+        garder(r, entite, c.label);
+      } else {
+        const s = w.approvals?.[r.circuit]?.steps.find((x) => x.name === r.ancien);
+        if (!s) continue;
+        s.name = r.nouveau;
+        for (const x of champs) if (x.step === `${r.circuit}.${r.ancien}`) x.step = `${r.circuit}.${r.nouveau}`;
+        garder(r, entite, s.label);
+      }
+    }
+  }
+  return { avant, renommes: renommes.filter((r) => r.ancien !== r.nouveau).map((r) => ({ ...r, existe: EXISTE[r.genre](r) })) };
 }
 
 /** Propriétés d'un membre qui ne touchent pas les valeurs déjà saisies : présentation, ou contrôle à la prochaine modification. */
@@ -73,7 +130,8 @@ const TRAITEES = ['kind', 'name', 'type', 'enum', 'state', 'required', 'unique',
  *   renommages faits entre les deux (format « defar-renommages/1 », dans l'ordre)
  * @returns {{ format, application, from, to, summary, lines: { code, kind, element, effect, text, module?, from? }[] }}
  */
-export function calculerPlan({ avant, apres, renommages = [] }) {
+export function calculerPlan({ avant: livre, apres, renommages = [] }) {
+  const { avant, renommes } = suivreLesCycles(livre, renommages);
   const lignes = [];
   const ligne = (code, kind, element, effect, text, plus = {}) => lignes.push({ code, kind, element, effect, text, ...plus });
   const suivi = suivre(avant, renommages);
@@ -94,10 +152,14 @@ export function calculerPlan({ avant, apres, renommages = [] }) {
     const mot = etats.has(cle) ? 'L\'état' : 'La valeur';
     const codes = (e) => new Map(e.values.map((v) => [v.code, v.label ?? v.code]));
     const [a, b] = [codes(ancienne), codes(nouvelle)];
+    const vus = new Set();
     for (const [code, label] of a) {
-      if (!b.has(code)) ligne(etats.has(cle) ? 'etat-retire' : 'code-retire', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'decision', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} est ${etats.has(cle) ? 'retiré' : 'retirée'} : où vont les enregistrements qui l'ont ?`);
+      const courant = suivi.codes.get(cle).get(code);
+      if (courant) vus.add(courant);
+      if (courant && courant !== code && b.has(courant)) ligne('code-renomme', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${courant}`, 'automatic', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} change de code (${code} devient ${courant}) : les enregistrements suivent.`, { from: `${cle}.${code}` });
+      else if (!courant || !b.has(courant)) ligne(etats.has(cle) ? 'etat-retire' : 'code-retire', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'decision', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} est ${etats.has(cle) ? 'retiré' : 'retirée'} : où vont les enregistrements qui l'ont ?`);
     }
-    for (const [code, label] of b) if (!a.has(code)) ligne('code-ajoute', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'automatic', `${mot} ${dit(label)} s'ajoute à ${dit(nouvelle.label ?? cle)}.`);
+    for (const [code, label] of b) if (!vus.has(code)) ligne('code-ajoute', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'automatic', `${mot} ${dit(label)} s'ajoute à ${dit(nouvelle.label ?? cle)}.`);
   }
 
   // ---- Entités et membres ----
@@ -203,6 +265,12 @@ export function calculerPlan({ avant, apres, renommages = [] }) {
   }
 
   // ---- Cycles de vie et circuits ----
+  const NOMS_DE_CYCLE = { transition: 'L\'action', circuit: 'Le circuit', etape: 'L\'étape' };
+  for (const r of renommes) {
+    const w = apres.workflows.find((x) => x.entity === entiteDe(r.entite));
+    if (w && r.existe(w)) ligne(`${r.genre}-renomme${r.genre === 'circuit' ? '' : 'e'}`, r.genre === 'transition' ? 'transition' : 'approval', `${w.id}.${r.circuit ? `${r.circuit}.` : ''}${r.nouveau}`, 'automatic',
+      `${NOMS_DE_CYCLE[r.genre]} ${dit(r.label)} change de nom technique (${r.ancien} devient ${r.nouveau}) : les demandes en cours et l'historique suivent.`, { from: r.ancien });
+  }
   const libelleEtat = (modele, w, code) => modele.enums[modele.entities[w.entity]?.members[w.stateField]?.enum]?.values.find((v) => v.code === code)?.label ?? code;
   for (const ancien of avant.workflows) {
     const nouveau = apres.workflows.find((w) => w.id === ancien.id);

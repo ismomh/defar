@@ -1,0 +1,12 @@
+{
+  "$schema": "https://fabrique.local/schemas/renames/v1.json",
+  "renames": [
+    {
+      "kind": "step",
+      "module": "m",
+      "entity": "E",
+      "from": "a",
+      "to": "b"
+    }
+  ]
+}
