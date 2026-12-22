@@ -87,8 +87,8 @@ describe('Studio Web : connexion', () => {
     banc.fournisseur.connecte = compte('awa');
     const fin = await n.aller('/connexion?suite=https%3A%2F%2Failleurs.exemple%2Fp%2Fx%2F', { suivre: true });
     assert.equal(fin.status, 200, 'une adresse d\'ailleurs est ignorée');
-    assert.match(fin.texte, /Bonjour Awa Exemple/);
-    assert.deepEqual(Object.keys((await n.appeler('GET', '/studio/moi')).corps), ['id', 'identifiant', 'nom', 'administrateur']);
+    assert.match(fin.texte, /Compte de Awa Exemple/);
+    assert.deepEqual(Object.keys((await n.appeler('GET', '/studio/moi')).corps), ['id', 'identifiant', 'nom', 'administrateur', 'motDePasse', 'organisation']);
   });
 
   test('le cookie est illisible par la page et ne porte aucun jeton', async () => {
@@ -186,7 +186,7 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'reprendre' })).corps.main.nom, 'Moussa Exemple');
     assert.equal((await saisie(qui.awa)).status, 409, 'Awa a perdu la main');
     assert.ok((await qui.moussa.appeler('GET', `${P}/api/brouillon`)).corps.etapes.length, 'son travail est gardé');
-    const publie = await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`);
+    const publie = await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`, { phrase: 'Ajoute une note à la salle' });
     assert.equal(publie.status, 200, publie.texte);
     assert.notEqual(source('gestion-salles', 'modules/reservations/domain.json'), avant);
     await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
@@ -196,7 +196,7 @@ describe('Studio Web : projets, membres et travail', () => {
   test('la publication est une version, au nom de qui publie, et chaque acte dit sa personne', async () => {
     const V = '/studio/projets/gestion-salles/versions';
     const { versions } = (await qui.fatou.appeler('GET', V)).corps;
-    assert.deepEqual(versions.map((v) => [v.numero, v.par.nom, v.phrase]), [[2, 'Moussa Exemple', 'Modifications de « Salle »'], [1, 'Studio defar', 'Version de départ']]);
+    assert.deepEqual(versions.map((v) => [v.numero, v.par.nom, v.phrase]), [[2, 'Moussa Exemple', 'Ajoute une note à la salle'], [1, 'Studio defar', 'Version de départ']]);
     const changements = (await qui.fatou.appeler('GET', `${V}/${versions[0].id}/changements`)).corps;
     assert.equal(changements.depuis, versions[1].id);
     assert.match(changements.changements[0].resume, /Note/);
@@ -239,15 +239,15 @@ describe('Studio Web : projets, membres et travail', () => {
     const G = '/studio/projets/gestion-salles';
     const export1 = await qui.fatou.archive('GET', `${G}/archive`);
     assert.equal(export1.status, 200, 'un lecteur exporte aussi');
-    assert.match(export1.entetes.get('content-disposition'), /^attachment; filename="gestion-salles-v\d+\.zip"$/);
+    assert.match(export1.entetes.get('content-disposition'), /^attachment; filename="gestion-salles-\d{4}-\d\d-\d\d\.zip"$/);
     assert.equal((await qui.paul.archive('GET', `${G}/archive`)).status, 404);
     assert.equal((await qui.fatou.archive('GET', `${G}/archive?version=${'0'.repeat(40)}`)).status, 404);
 
     // Ce projet contient du code : il n'entre pas comme projet neuf, et le code du projet présent n'est pas touché.
     const refuse = await qui.awa.archive('POST', '/studio/projets/importer?libelle=Salles', export1.octets);
-    assert.deepEqual([refuse.status, refuse.corps.code], [422, 'archive-refusee']);
-    assert.match(refuse.corps.details[0], /contient du code/);
-    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, export1.octets)).corps.code, 'archive-refusee');
+    assert.deepEqual([refuse.status, refuse.corps.code], [422, 'contient-du-code']);
+    assert.ok(refuse.corps.details.length);
+    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, export1.octets)).corps.code, 'contient-du-code');
 
     const { noms, lire } = ouvrirZip(export1.octets);
     const sansCode = noms.filter((n) => !n.includes('/implementations/')).map((n) => [n, n.endsWith('/reservations/domain.json') ? lire(n).toString().replace('"singular": "Salle"', '"singular": "Salle de réunion"') : lire(n)]);
@@ -257,11 +257,31 @@ describe('Studio Web : projets, membres et travail', () => {
     for (const p of ['fatou', 'awa']) assert.deepEqual(await qui[p].archive('POST', `${G}/importer`, archive).then((x) => [x.status, x.corps.code]), [403, 'droit-insuffisant'], `${p} n'importe pas dans ce projet`);
     assert.equal((await qui.moussa.archive('POST', `${G}/importer`, archive, { origin: 'https://ailleurs.exemple' })).status, 403);
     const avant = source('gestion-salles', 'modules/reservations/domain.json');
+
+    // Le contrôle dit ce que contient le fichier et ce qui changerait, sans rien créer ni prendre la main.
+    await qui.moussa.appeler('POST', `${G}/main`, { action: 'rendre' });
+    const projets = readdirSync(join(banc.donnees, 'projets'));
+    const controle = await qui.moussa.archive('POST', `${G}/controler`, archive);
+    assert.equal(controle.status, 200, JSON.stringify(controle.corps));
+    assert.match(controle.corps.changements.map((c) => c.resume).join('\n'), /Salle de réunion/);
+    assert.ok(!/implémentation/i.test(JSON.stringify(controle.corps.changements)), 'le code du projet reste');
+    assert.deepEqual((await qui.moussa.archive('POST', `${G}/controler`, identique)).corps.changements, []);
+    const { contenu } = (await qui.awa.archive('POST', '/studio/projets/controler', archive)).corps;
+    assert.equal(contenu.libelle, 'Gestion des salles');
+    assert.match(contenu.version.date, /^\d{4}-/);
+    assert.ok(contenu.entites && contenu.ecrans && contenu.roles && contenu.partages.length === 2);
+    assert.equal((await qui.awa.archive('POST', `${G}/controler`, archive)).status, 403);
+    assert.equal((await qui.paul.archive('POST', `${G}/controler`, archive)).status, 404);
+    assert.equal((await qui.moussa.appeler('GET', `${G}/main`)).corps.main, null);
+    assert.equal((await qui.moussa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert, null);
+    assert.deepEqual(readdirSync(join(banc.donnees, 'projets')), projets);
+
     const brouillon = await qui.moussa.archive('POST', `${G}/importer`, archive);
     assert.equal(brouillon.status, 201, JSON.stringify(brouillon.corps));
     assert.match(brouillon.corps.changements.join('\n'), /Salle de réunion/);
     assert.equal(source('gestion-salles', 'modules/reservations/domain.json'), avant);
     assert.ok(existsSync(join(banc.donnees, 'projets/gestion-salles/.defar/brouillon/projet/modules/reservations/implementations')), 'le code du projet reste');
+    assert.equal((await qui.moussa.archive('POST', `${G}/controler`, archive)).corps.code, 'brouillon-ouvert');
     await qui.moussa.appeler('POST', `${P}/api/brouillon/abandonner`);
     await qui.moussa.appeler('POST', `${G}/main`, { action: 'rendre' });
 
@@ -269,9 +289,11 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal(neuf.status, 201, JSON.stringify(neuf.corps));
     assert.deepEqual([neuf.corps.id, neuf.corps.droit], ['salles-importees', 'responsable']);
     const { versions } = (await qui.awa.appeler('GET', '/studio/projets/salles-importees/versions')).corps;
-    assert.deepEqual(versions.map((v) => v.par.nom), ['Awa Exemple']);
-    assert.equal((await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).status, 200);
-    assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(21 * 1024 * 1024))).status, 413);
+    assert.deepEqual(versions, [], 'jamais publié : son contenu est dans un premier brouillon');
+    const projet = (await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).corps;
+    assert.deepEqual([projet.app.nom, projet.app.label, projet.validation.erreurs], ['salles-importees', 'Salles importées', 0]);
+    assert.equal((await qui.awa.appeler('GET', '/studio/projets/salles-importees')).corps.depart, 'importe');
+    assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(51 * 1024 * 1024))).status, 413);
     assert.ok(!existsSync(join(banc.donnees, 'projets/x')));
   });
 
@@ -309,6 +331,42 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.moussa.appeler('GET', '/p/conges-annuels/api/projet')).status, 404);
     for (const libelle of ['', '   ', '2027', 'x'.repeat(81), 12]) assert.equal((await qui.awa.appeler('POST', '/studio/projets', { libelle })).status, 400);
     assert.ok(!readdirSync(join(banc.donnees, 'projets')).some((d) => d.startsWith('.attente')));
+  });
+  test('un projet neuf : jamais publié, un premier brouillon et la main ; puis un modèle de départ, valide, copié sans lien', async () => {
+    const { corps: vide } = await qui.awa.appeler('GET', '/studio/projets/conges-annuels');
+    assert.deepEqual([vide.droit, vide.depart, vide.version, vide.main?.nom], ['responsable', 'vide', null, 'Awa Exemple']);
+    assert.equal((await qui.awa.appeler('GET', '/p/conges-annuels/api/brouillon')).corps.ouvert.nom, 'Premier brouillon');
+    assert.equal((await qui.awa.appeler('GET', '/p/conges-annuels/api/projet')).corps.validation.erreurs, 0, 'un projet vide a déjà un module et un rôle : aucune erreur à corriger');
+    assert.deepEqual((await qui.awa.appeler('GET', '/studio/projets/conges-annuels/versions')).corps.versions, []);
+    assert.equal((await qui.awa.appeler('GET', '/studio/projets/conges-annuels/archive')).status, 404, 'rien à exporter avant une version');
+    for (const [modele, objet] of [['demande-a-valider', 'Demande'], ['registre-a-tenir', 'Element']]) {
+      const r = await qui.awa.appeler('POST', '/studio/projets', { libelle: `Suivi ${modele}`, depart: 'modele', modele });
+      assert.equal(r.status, 201, r.texte);
+      const { corps } = await qui.awa.appeler('GET', `/p/${r.corps.id}/api/projet`);
+      assert.deepEqual([corps.app.label, corps.app.nom, corps.validation.erreurs, corps.brouillon.etapes], [`Suivi ${modele}`, r.corps.id, 0, 1]);
+      assert.match((await qui.awa.appeler('GET', `/p/${r.corps.id}/api/modele/index`)).texte, new RegExp(`"${objet}"`));
+    }
+    const publiee = await qui.awa.appeler('POST', '/p/suivi-demande-a-valider/api/brouillon/publier', { phrase: 'Première version' });
+    assert.equal(publiee.status, 200, publiee.texte);
+    assert.deepEqual((await qui.awa.appeler('GET', '/studio/projets/suivi-demande-a-valider/versions')).corps.versions.map((v) => [v.numero, v.phrase, v.par.nom]), [[1, 'Première version', 'Awa Exemple']]);
+    for (const x of [{ depart: 'autre' }, { depart: 'modele' }, { depart: 'modele', modele: '../..' }, { depart: 'modele', modele: 'constructor' }]) assert.equal((await qui.awa.appeler('POST', '/studio/projets', { libelle: 'Refusé', ...x })).status, 400);
+  });
+  test('l\'accueil : ce que chacun peut voir, et la page où il était', async () => {
+    const page = async (n) => (await qui[n].appeler('GET', '/')).texte;
+    const awa = await page('awa');
+    assert.match(awa, /Premier brouillon<\/span><span class="cap">vous modifiez/);
+    assert.match(awa, /Jamais publié/);
+    assert.match(awa, /par vous<\/span><span class="cap">Première version/, 'une publication se voit aussitôt');
+    assert.doesNotMatch(awa, /Reprendre où vous en étiez/);
+    const position = (n, projet, corps) => qui[n].appeler('POST', `/studio/projets/${projet}/position`, corps);
+    assert.equal((await position('moussa', 'conges-annuels', { ancre: '#/', ou: 'x' })).status, 404, 'pas la page d\'un projet dont on n\'est pas membre');
+    assert.equal((await position('awa', 'conges-annuels', { ancre: '#/besoin"><script>', ou: '<b>Besoin</b>' })).status, 200);
+    const apres = await page('awa');
+    assert.match(apres, /Reprendre où vous en étiez/);
+    assert.match(apres, /&lt;b&gt;Besoin&lt;\/b&gt;/);
+    assert.match(apres, /href="\/p\/conges-annuels\/" aria-label="Reprendre Congés annuels"/, 'une ancre douteuse est oubliée');
+    assert.match(await page('oumar'), /Aucun projet pour l'instant/);
+    assert.doesNotMatch(await page('oumar'), /Congés annuels/);
   });
 
   test('membres : le responsable les gère, le dernier responsable reste, un retrait vaut aussitôt', async () => {
@@ -356,6 +414,10 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.paul.aller(r.corps.url)).status, 403, 'le billet a servi');
     const meta = await qui.fatou.aller(`${banc.config.adresseEssai}/api/meta/public`);
     assert.equal(meta.status, 200, meta.texte);
+    assert.equal(meta.entetes.get('x-frame-options'), 'SAMEORIGIN');
+    const page0 = await qui.fatou.aller(`${banc.config.adresseEssai}/__essai`);
+    assert.equal(page0.entetes.get('x-frame-options'), 'DENY');
+    assert.match(page0.texte, /Essai de .+données fictives/s);
     const [cookiesStudio, cookiesEssai] = [banc.config.adresse, banc.config.adresseEssai].map((a) => qui.fatou.cookies.get(new URL(a).host));
     assert.deepEqual([[...cookiesStudio.keys()], [...cookiesEssai.keys()]], [['defar-studio'], ['defar-essai']]);
 
@@ -364,6 +426,30 @@ describe('Studio Web : projets, membres et travail', () => {
     const page = await qui.fatou.aller(m.corps.url, { suivre: true });
     assert.equal(page.status, 200);
     assert.match(page.texte, /<html/);
+  });
+
+  test('un essai par personne : chacun ses données, les quitter n\'arrête que le sien', async () => {
+    const E = banc.config.adresseEssai;
+    const heure = async (n) => (await n.aller(`${E}/api/essai/horloge`)).corps?.instant;
+    for (const n of [qui.fatou, qui.moussa]) {
+      const r = await n.appeler('POST', `${P}/api/essayer`);
+      assert.equal(r.status, 200, r.texte);
+      assert.equal((await n.aller(r.corps.url, { suivre: true })).status, 200);
+    }
+    const depart = await heure(qui.fatou);
+    assert.equal((await qui.fatou.aller(`${E}/api/essai/horloge`, { methode: 'POST', corps: { advance: 'P1D' } })).status, 200);
+    assert.notEqual(await heure(qui.fatou), depart);
+    assert.equal(await heure(qui.moussa), depart, 'l\'essai de Moussa n\'a pas bougé');
+    // L'en-tête qui nomme la personne ne se pose pas de l'extérieur.
+    assert.notEqual((await qui.fatou.aller(`${E}/api/essai/horloge`, { entetes: { 'x-defar-acteur': Buffer.from(JSON.stringify({ id: banc.idDe('moussa'), nom: 'x' })).toString('base64url') } })).corps.instant, depart);
+    await qui.fatou.aller(`${E}/api/essai/reinitialiser`, { methode: 'POST', corps: {} });
+    assert.equal(await heure(qui.fatou), depart);
+
+    assert.equal((await qui.fatou.aller(`${E}/__essai/quitter`, { methode: 'POST', entetes: { origin: 'https://ailleurs.exemple' } })).status, 403);
+    const fin = await qui.fatou.aller(`${E}/__essai/quitter`, { methode: 'POST', entetes: { origin: E } });
+    assert.deepEqual(fin.corps, { projet: `${banc.config.adresse}${P}/` });
+    assert.equal((await qui.fatou.aller(`${E}/__essai`)).status, 403);
+    assert.equal(await heure(qui.moussa), depart);
   });
 
   test('le journal dit qui a fait quoi, sans contenu saisi', () => {
@@ -469,7 +555,7 @@ test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !
     await page.goto(`${banc.config.adresse}/invitation?jeton=${secret}`);
     for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
     await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
-    await page.getByText('Bonjour Awa').waitFor();
+    await page.getByRole('heading', { name: 'Mes projets' }).waitFor();
     // Sur la page de connexion du studio, avec un autre navigateur : le formulaire part et revient au projet demandé.
     const autre = await (await navigateur.newContext()).newPage();
     await autre.goto(`${banc.config.adresse}${P}/`);
@@ -478,11 +564,134 @@ test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !
     await autre.getByRole('button', { name: 'Se connecter' }).click();
     await autre.waitForURL(`**${P}/`);
     await autre.close();
-    await page.getByRole('link', { name: 'gestion-salles' }).click();
+    await page.getByRole('link', { name: 'Reprendre gestion-salles' }).click();
     await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
     assert.match(page.url(), /\/p\/gestion-salles\/$/);
     await page.goto(`${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`);
     await page.getByText('Salle', { exact: true }).first().waitFor();
+    assert.deepEqual(erreurs, []);
+  } finally { await navigateur.close(); await banc.fermer(); }
+});
+
+test('Studio Web dans un navigateur : session expirée pendant une saisie, et trop d\'essais', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
+  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
+  const banc = await ouvrirBanc({ wf, comptes: true });
+  const navigateur = await chromium.launch();
+  try {
+    banc.admettre('awa');
+    await banc.installer('gestion-salles', { awa: 'responsable' });
+    const contexte = await navigateur.newContext();
+    const page = await contexte.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    const { secret } = creerComptes(banc.config).inviter(banc.idDe('awa'));
+    const phrase = 'trois baobabs au bord';
+    await page.goto(`${banc.config.adresse}/invitation?jeton=${secret}`);
+    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill(phrase);
+    await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
+    const fiche = `${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`;
+    await page.goto(fiche);
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    const champ = page.locator('[data-modele-detail] textarea').first();
+
+    // La session disparaît pendant la saisie : l'enregistrement attend, le texte reste, puis part après la connexion.
+    await contexte.clearCookies();
+    await champ.fill('Salle de réunion du siège, avec écran.');
+    await champ.blur();
+    await page.getByRole('heading', { name: 'Votre session a expiré' }).waitFor();
+    assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
+    await page.getByLabel('Mot de passe de awa@exemple.test').fill('faux');
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.getByText('Mot de passe incorrect.').waitFor();
+    await page.getByLabel('Mot de passe de awa@exemple.test').fill(phrase);
+    const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.getByText('Vous êtes reconnecté.').waitFor();
+    await enregistree;
+    assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+
+    // Page rechargée sans session : la page de connexion dit où l'on revient, et y revient.
+    await contexte.addCookies([{ name: 'defar-studio', value: 'perime', url: banc.config.adresse }]);
+    await page.reload();
+    await page.getByText(/vous reviendrez à .+ › Objets gérés › Salle\./).waitFor();
+    assert.equal(await page.getByLabel('Identifiant').inputValue(), 'awa@exemple.test');
+    await page.getByLabel('Mot de passe').fill(phrase);
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.waitForURL(fiche);
+    await page.locator('[data-titre-fiche]').filter({ hasText: 'Salle' }).waitFor();
+
+    // Trop d'essais : l'heure du prochain, puis les champs rendus à cette heure, sans recharger.
+    const autre = await (await navigateur.newContext()).newPage();
+    await autre.clock.install();
+    await autre.goto(`${banc.config.adresse}/connexion`);
+    await autre.getByLabel('Identifiant').fill('inconnu@exemple.test');
+    for (let i = 0; i < 5; i += 1) { await autre.getByLabel('Mot de passe').fill('faux'); await Promise.all([autre.waitForNavigation(), autre.getByRole('button', { name: 'Se connecter' }).click()]); }
+    await autre.getByText(/Vous pourrez réessayer à \d+ h \d\d, dans 1 minute\./).waitFor();
+    assert.equal(await autre.getByRole('button', { name: 'Se connecter' }).isDisabled(), true);
+    await autre.clock.fastForward(61000);
+    await autre.getByText('Vous pouvez réessayer.').waitFor();
+    assert.deepEqual([await autre.getByRole('button', { name: 'Se connecter' }).isDisabled(), await autre.getByLabel('Mot de passe').isEditable()], [false, true]);
+    assert.deepEqual(erreurs, []);
+  } finally { await navigateur.close(); await banc.fermer(); }
+});
+
+test('Studio Web dans un navigateur : créer un projet, par où commencer, y revenir par l\'accueil', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
+  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
+  const banc = await ouvrirBanc({ wf, comptes: true });
+  const navigateur = await chromium.launch();
+  try {
+    banc.admettre('awa');
+    const page = await navigateur.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|400/.test(m.text())) erreurs.push(m.text()); });
+    const { secret } = creerComptes(banc.config).inviter(banc.idDe('awa'));
+    await page.goto(`${banc.config.adresse}/invitation?jeton=${secret}`);
+    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
+    await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
+
+    // Sans projet, puis sans nom : le message est sous le champ, qui a le curseur.
+    await page.getByRole('link', { name: 'Créer un projet' }).click();
+    assert.equal(await page.getByRole('radio', { name: /Demande à valider/ }).isVisible(), false);
+    await page.getByRole('radio', { name: /À partir d'un modèle de départ/ }).check();
+    await page.getByRole('radio', { name: /Demande à valider/ }).check();
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await page.getByText('Donnez un nom au projet pour continuer.').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'nom');
+    assert.equal(await page.getByRole('radio', { name: /Demande à valider/ }).isChecked(), true, 'le choix est gardé');
+    await page.getByLabel('Nom du projet').fill('Demandes de matériel');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await page.waitForURL('**/p/demandes-de-materiel/');
+    await page.getByRole('heading', { name: 'Par où commencer' }).waitFor();
+    await page.getByRole('link', { name: /Relire les objets gérés/ }).click();
+    await page.getByRole('link', { name: 'Demande', exact: true }).first().click();
+    await page.locator('[data-titre-fiche]').filter({ hasText: 'Demande' }).waitFor();
+
+    // L'accueil : un seul projet, repris à la page quittée ; puis deux, avec la recherche.
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    await page.goto(`${banc.config.adresse}/`);
+    await page.getByRole('heading', { name: 'Votre projet' }).waitFor();
+    for (let i = 0; i < 20 && !await page.getByText('Objets gérés › Demande').count(); i += 1) await page.reload();
+    await page.getByText('Vous avez la main.').waitFor();
+    await page.getByRole('link', { name: 'Reprendre Demandes de matériel' }).click();
+    await page.waitForURL(/demandes-de-materiel\/#\/modele\/objets\//);
+    await page.goto(`${banc.config.adresse}/nouveau`);
+    await page.getByLabel('Nom du projet').fill('Annuaire');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    await page.getByRole('link', { name: /Écrire le besoin/ }).waitFor();
+    await page.goto(`${banc.config.adresse}/`);
+    await page.getByLabel('Rechercher un projet').fill('MATERIEL');
+    await page.getByText('1 projet sur 2').waitFor();
+    assert.equal(await page.getByRole('row').count(), 2);
+    await page.getByLabel('Rechercher un projet').fill('zzz');
+    await page.getByRole('button', { name: 'Tout montrer' }).click();
+    await page.getByText('2 projets').waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'aucun défilement en largeur sur un téléphone');
+    await page.getByLabel('Compte de').click();
+    await page.getByRole('button', { name: 'Se déconnecter' }).click();
+    await page.getByRole('button', { name: 'Se connecter' }).waitFor();
     assert.deepEqual(erreurs, []);
   } finally { await navigateur.close(); await banc.fermer(); }
 });

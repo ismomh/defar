@@ -65,13 +65,13 @@ Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, p
 
 - **Comptes du studio.** L'administrateur admet une personne et lui transmet un lien, valable sept jours et une fois. Elle choisit son mot de passe : 12 caractères au moins, sans son nom. Seule une empreinte scrypt salée est gardée, dans `studio/comptes.json`. Au cinquième essai manqué, l'attente commence à une minute et double jusqu'à quinze ; la réponse ne dit jamais si un compte existe. Mot de passe oublié : un nouveau lien. Changer de mot de passe ferme les autres sessions. Il n'y a pas de second facteur : pour l'exiger, brancher un fournisseur d'identité et poser `DEFAR_STUDIO_COMPTES=non`.
 - **Fournisseur d'identité, en option.** Code OIDC avec PKCE. Une personne admise est liée à son compte à sa première venue ; ensuite, un autre compte au même courriel n'entre pas.
-- **Session.** Le navigateur ne reçoit qu'un cookie illisible par la page. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail.
+- **Session.** Le navigateur ne reçoit qu'un cookie illisible par la page. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail. Expirée pendant un travail, elle se redonne sur place : la page garde la saisie en cours et ne la remet qu'à la même personne. Un lien ou un rechargement ramène à la page interne où l'on était.
 - **Droits.** Lecteur, concepteur, responsable, vérifiés à chaque requête par la table fermée de `src/studio-web/droits.js`. Une route nouvelle du studio fait échouer un test tant qu'elle n'y est pas classée. Un non-membre, administrateur compris, reçoit « introuvable ».
 - **Le projet publié ne change qu'à la publication.** Accepter une proposition, décider d'une hypothèse ou approuver un rendu sans brouillon ouvre d'abord un brouillon.
 - **Une version par publication**, au nom de qui publie, avec une phrase. Repartir d'une version antérieure ouvre un brouillon avec son contenu : on le relit, puis on le publie comme une version de plus. L'historique n'est jamais réécrit. Les parties à implémenter ne reculent pas : leur code se reprend par un développeur.
 - **Qui a fait quoi.** Brouillon, étape, saisie, proposition et décision portent la personne connectée. Son nom vient de la session, jamais de la page.
 - **Une personne à la fois écrit.** La première écriture prend la main ; 30 minutes sans écriture la libèrent. Un responsable peut la reprendre ; le brouillon est gardé.
-- **Essai et maquettes** sur leur adresse, par un lien valable une minute et une fois. L'essai est commun aux membres d'un projet : le relancer repart du jeu d'essai pour tous. Un navigateur n'essaie qu'un projet à la fois.
+- **Essai et maquettes** sur leur adresse, par un lien valable une minute et une fois. Chaque membre a le sien, gardé en mémoire (dix au plus par projet, le plus ancien cède sa place) : il montre le modèle tel qu'il était au clic sur « Essayer », et une publication ne l'interrompt pas. L'en-tête de la page choisit la personne du jeu d'essai, remet les données au départ et ramène à la page du projet d'où l'on venait. Un navigateur n'essaie qu'un projet à la fois.
 - **Isolement.** Un processus par projet, sans aucun secret dans son environnement. Une requête de plus de 60 secondes arrête le processus de ce projet seul ; le brouillon est sur le disque. Ce n'est pas une barrière contre du code hostile (section 6 de la conception).
 - **Arrêt en pleine publication.** Le projet est écrit en entier ou pas du tout. S'il l'est, la version est faite à la relance, avec sa phrase et son auteur.
 - **Journal** `studio/journal.ndjson`, en ajout seul : connexions, projets, membres, main, publications, reprises d'une version, exports, imports, conversations. Jamais le contenu d'une saisie.
@@ -83,21 +83,73 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | Route | Qui |
 |---|---|
 | `GET /studio/moi`, `POST /studio/deconnexion` | toute personne admise |
-| `GET`, `POST /studio/projets` (`{ libelle }`) | toute personne admise ; 20 projets au plus par responsable |
-| `GET`, `POST /studio/projets/<p>/membres` (`{ identifiant, droit, assistant }`), `DELETE …/membres/<personne>` | lire : membre ; changer : responsable ; se retirer : chacun |
+| `GET`, `POST /studio/projets` (`{ libelle, depart, modele }` ; `depart` : `vide` ou `modele`) | toute personne admise ; 20 projets au plus par responsable |
+| `GET /studio/projets/<p>` ; `POST …/position` (`{ ancre, ou }`), la page où l'on était | membre |
+| `GET`, `POST /studio/projets/<p>/membres` (`{ personne, droit, assistant }` : `personne` est l'identifiant interne, ou `identifiant` le nom de connexion ; `droit` ou `assistant` seul change une chose à la fois), `DELETE …/membres/<personne>` | lire : membre ; changer : responsable ; se retirer : chacun |
 | `GET`, `POST /studio/projets/<p>/main` (`{ action }` : `prendre`, `rendre`, `reprendre`) | lire : membre ; prendre : concepteur ; reprendre : responsable |
 | `GET /studio/projets/<p>/versions`, `GET …/versions/<id>/changements[?depuis=<id>]` | membre |
 | `POST /studio/projets/<p>/versions/<id>/repartir` | responsable ; refusé si un brouillon est ouvert |
 | `GET /studio/projets/<p>/assistant` ; `GET /studio/assistant` (dépense de tous les projets) | membre ; administrateur |
 | `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
+| `POST /studio/projets/controler`, `POST /studio/projets/<p>/controler` (corps `application/zip`) | comme l'import ; dit le contenu du fichier et, dans un projet, ce qui changerait, sans rien créer |
 | `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
 | `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
-| `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
-| `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
+| `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, obligatoire, 120 caractères au plus) | responsable |
+| `GET /studio/projets/<p>/publication` | membre |
+| `POST`, `DELETE /studio/projets/<p>/demande` (`{ phrase }`) | demander : concepteur ; retirer : son auteur ou un responsable |
+| `POST /studio/projets/<p>/reglages` (`{ autrePersonne }`) | responsable ; inscrit au journal |
+| `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) ; page `/mot-de-passe` | toute personne admise |
+| `POST /studio/reconnexion` (`{ identifiant, motDePasse }`) : session expirée, sans quitter la page ouverte ; `429` avec `attente` (secondes) après trop d'essais | sans session, depuis une page du studio |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
+| `GET`, `POST /administration/<onglet>` (`personnes`, `projets`, `limites`, `assistant`, `journal`) : page et formulaires | administrateur |
 | `/p/<projet>/api/…` | le studio du projet, selon la table des droits |
 
-La page `/` est une simple liste des projets, en attendant la maquette UX-E.
+## Accueil et création d'un projet
+
+`/` montre à chacun ses seuls projets : son droit, le brouillon, la dernière version, les erreurs à corriger, et la page où il était. Ces résumés sont gardés dans `studio/resumes/`, refaits après chaque écriture et à chaque ouverture ; ceux en retard sont refaits à la visite, qui attend une seconde et demie au plus. La dernière page de chacun est dans `studio/positions/`, lue par lui seul.
+
+`/nouveau` crée un projet vide ou à partir d'un modèle de départ (`src/studio-web/modeles/`, projets complets et fictifs, copiés sans lien ensuite). Un projet vide reçoit un module à son nom et un rôle « Utilisateur », à renommer librement : un modèle sans module ni rôle serait en erreur. Un projet neuf n'est pas publié : il s'ouvre sur « Premier brouillon », avec la main à son auteur, et sa première publication fait la version 1.
+
+## Barre de contexte et prise en main
+
+Dans un projet, la barre du haut (`src/studio/client/contexte.js`) dit quel brouillon ou quelle version on regarde et qui modifie. Elle permet de changer de projet, de prendre, rendre ou reprendre la main, et de choisir le thème. Le studio local garde la sienne.
+
+- Quand la main change, la passerelle ajoute un événement `main` (`{ cause, main, de }`, cause `prise`, `rendue`, `reprise` ou `liberee`) au flux de chaque page ouverte sur le projet. Les champs se ferment ou se rouvrent sans rechargement.
+- Une saisie en cours au moment d'une reprise est gardée dans l'onglet (`sessionStorage`), jamais envoyée. Elle peut être copiée, puis remise d'un clic quand la main est libre, à condition que son champ n'ait pas changé.
+- Un lecteur, ou toute personne qui n'a pas la main, voit les fiches en lecture avec la raison ; publier est réservé au responsable. Ce sont des aides : la passerelle refuse de toute façon (table de `droits.js`).
+- L'assistant n'apparaît que pour une personne autorisée. Le thème choisi (`src/studio-web/client/theme.js`) reste dans le navigateur.
+
+## Publier et versions
+
+Dans le Studio Web, « Publier » est une page (`src/studio/client/publication.js`) : ce qui change depuis la version de référence, l'état du modèle et des scénarios, puis la phrase de la version. Une erreur du modèle bloque ; un scénario en échec ne bloque pas, mais la version en garde la mention.
+
+- **Demander.** Un concepteur demande la publication avec une phrase, et rend la main. Le responsable voit la demande sur l'accueil et dans le projet. Une saisie ou une prise de main l'annule.
+- **Publier** rend aussi la main et clôt la demande.
+- **Faire publier par une autre personne** : réglage du projet, éteint au départ. Allumé, qui a modifié le brouillon ne peut pas le publier, responsable compris ; il demande.
+- **Versions** compare une version à une autre ou au brouillon, l'exporte, ou en repart. Les renommages faits depuis ne sont pas oubliés : leurs inverses s'ajoutent à `renames.json`.
+
+## Membres
+
+La page « Membres » (`src/studio/client/membres.js`) montre à chacun qui voit le projet. Un responsable y ajoute une personne admise, change son droit, l'autorise à utiliser l'assistant, la retire, et règle « Faire publier par une autre personne ». Un changement vaut aussitôt, dans les pages déjà ouvertes aussi. Les membres se voient par leur nom ; l'identifiant n'est montré qu'à un responsable, et seulement pour distinguer deux personnes du même nom.
+
+## Administration
+
+`/administration` (`src/studio-web/administration.js` et `pages-administration.js`) est réservée à l'administrateur, et se trouve dans le menu de son compte. Il règle les accès et les limites. Il ne lit un projet que si un responsable l'y ajoute.
+
+- **Personnes.** Ajouter une personne prépare son lien, montré une seule fois. Retirer un accès ferme la session aussitôt. Si la personne est seule responsable d'un projet, il faut nommer qui prend la suite dans le même geste ; l'administrateur qui agit ne peut pas se choisir lui-même.
+- **Projets.** Nom, responsables, taille (brouillon et fichiers joints, sans l'historique des versions) et état. Archivé, un projet se lit, s'essaie et s'exporte ; toute écriture est refusée (`projet-archive`), son brouillon est gardé, et une conversation en cours s'arrête.
+- **Limites.** Elles valent dès l'enregistrement et restent dans `studio/registre.json`. Au départ : 20 projets ouverts, 10 essais, 50 Mo par projet ou fichier importé (60 au plus), 30 personnes. Quand la place manque, un essai laissé dix minutes sans usage cède la sienne. Un projet à sa taille maximale refuse un nouveau fichier joint, et son modèle reste modifiable. Baisser une limite ne retire rien à personne.
+- **Assistant.** L'autoriser ou le retirer pour tout le studio, voir la dépense du mois par projet, baisser le plafond. Le réglage du serveur (`DEFAR_STUDIO_IA_PLAFOND_MOIS`) reste le maximum.
+- **Journal.** `studio/journal.ndjson` en mots, cent actes par page : « A publié la version 3 », jamais la phrase d'une version ni le contenu d'une saisie. Un acte fait en ligne de commande n'a pas de nom.
+
+## États du studio
+
+- **Attente.** Au-delà de 400 ms, l'accueil envoie d'abord son en-tête et un squelette, et un projet qui démarre montre son nom et « Le projet s'ouvre » ; la page se redemande et attend alors la réponse.
+- **Refus.** Projet introuvable (même page qu'il n'existe pas ou qu'on n'en soit pas membre), trop de projets ouverts, projet qui n'a pas pu s'ouvrir : chaque page dit ce qui est gardé et quoi faire.
+- **Studio arrêté.** Caddy sert `deploiement/studio-web/indisponible.html`, qui réessaie toutes les 10 secondes, à la même adresse.
+- **Panne pendant un travail.** La page d'un projet garde ce qui s'écrit et réessaie toutes les 10 secondes (`/sante`). Au retour, la saisie part d'elle-même, après le mot de passe si le studio a été relancé, puisque les sessions ne survivent pas à une relance. Seules sont refaites les lectures et les saisies, qu'une empreinte empêche de s'appliquer deux fois. Tout autre geste resté sans réponse est signalé, jamais refait.
+- **Taille atteinte.** L'avis nomme le fichier refusé et la limite.
+- **Retrait d'un projet ouvert.** La page passe en lecture et montre la saisie en cours, à recopier.
 
 ## Versions et Git
 
@@ -115,18 +167,19 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 
 ## Exporter et importer
 
-**Exporter** donne un `.zip` de la version publiée, ou d'une autre : modèle, ressources, parties à implémenter, versions des modules (dans `app.json`). Ni brouillon, ni conversation, ni historique, ni fichier caché. Décompressé, il s'ouvre en local par `npm run studio -- <dossier>`.
+**Exporter** donne un `.zip` de la version publiée, ou d'une autre : modèle, ressources, parties à implémenter, versions des modules (dans `app.json`). Ni brouillon, ni conversation, ni historique, ni fichier caché. Le fichier porte la date de la version (`salles-2026-12-19.zip`), et `VERSION.txt` dit sa date et sa phrase, sans nom de personne. Décompressé, il s'ouvre en local par `npm run studio -- <dossier>`.
 
-**Importer** crée un projet neuf, ou un brouillon du projet présent, montré en différences. Rien n'est jamais remplacé sans publication.
+**Importer** (« Nouveau projet », ou « Importer dans ce projet » sur la page Versions) contrôle d'abord le fichier et montre ce qu'il contient, sans rien créer. Avec l'accord de la personne, il crée un projet neuf, jamais publié, dont le contenu est un premier brouillon, ou un brouillon du projet présent, montré en différences. Rien n'est jamais remplacé sans publication.
 
-- 20 Mio au plus, 60 Mio une fois ouvert, 3 000 fichiers ; seulement des fichiers du modèle et des ressources à leur place (`src/ressources.js`), vérifiés par leur contenu. Un chemin qui sort, un fichier caché, un lien ou un fichier de code fait refuser l'archive entière, avec les raisons.
+- La taille permise par les limites du studio (50 Mo au départ), ouvert ou non, et 3 000 fichiers ; seulement des fichiers du modèle et des ressources à leur place (`src/ressources.js`), vérifiés par leur contenu. Un chemin qui sort, un fichier caché, un lien ou un fichier de code fait refuser l'archive entière, avec les raisons.
 - Une archive qui contient des parties à implémenter est refusée, vers un projet neuf comme vers un projet existant : l'exploitant l'installe (`installer`). Dans un projet existant, seul un responsable importe, et le code déjà présent reste.
+- Un module partagé absent du studio, ou à une autre version, fait refuser l'archive en le nommant. Les codes de refus sont `contient-du-code`, `module-absent`, `pas-un-projet` et `archive-refusee`.
 - Les fichiers `.md` et `.txt`, et les versions livrées (`releases/`), sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
 - Le contrôle se fait dans un processus à part, borné en temps et en mémoire.
 
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js` (connexion) et `pages-projets.js` (accueil, création), `administration.js` et `pages-administration.js` (administration), `resumes.js`, `positions.js`, `modeles.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète ces pages, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web-essai.test.js` la page d'essai dans un navigateur (demande `clients/web/dist`) ; `tests/studio-web-main.test.js` les annonces de la main et le parcours à deux navigateurs ; `tests/studio-web-publication.test.js` la demande, la publication, la règle de l'autre personne, les versions et leur parcours à deux navigateurs ; `tests/studio-web-membres.test.js` les membres, de même ; `tests/studio-web-administration.test.js` l'administration, les projets archivés et les limites ; `tests/studio-web-etats.test.js` les attentes, les refus, la panne et le retrait ; `tests/studio-web-import.test.js` l'import dans un navigateur ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement l'accueil, la création et les parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

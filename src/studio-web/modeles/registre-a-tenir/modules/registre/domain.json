@@ -1,0 +1,41 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "entities": {
+    "Element": {
+      "label": {
+        "singular": "Élément",
+        "plural": "Éléments"
+      },
+      "description": "Une ligne du registre.",
+      "display": "nom",
+      "key": "reference",
+      "attributes": {
+        "reference": {
+          "label": "Référence",
+          "type": "text",
+          "required": true,
+          "unique": true,
+          "maxLength": 30
+        },
+        "nom": {
+          "type": "text",
+          "required": true,
+          "maxLength": 150
+        },
+        "description": {
+          "type": "text",
+          "multiline": true,
+          "maxLength": 2000
+        },
+        "actif": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "behaviors": {
+        "audit": true,
+        "optimisticLock": true
+      }
+    }
+  }
+}

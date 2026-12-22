@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "traiter-demandes",
+  "label": "Traiter les demandes",
+  "description": "Faire une demande, la soumettre, la valider ou la refuser.",
+  "menu": [
+    {
+      "id": "demandes",
+      "label": "Demandes",
+      "icon": "inbox",
+      "category": "Demandes",
+      "screen": "demande-list"
+    }
+  ]
+}

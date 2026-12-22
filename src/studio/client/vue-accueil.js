@@ -1,6 +1,6 @@
 // Studio, client : vue d'ensemble (à traiter, ce que décrit le modèle, qui fait quoi, capacités du projet).
 import { cellule, echapper, entete, lienLigne, page, pluriel } from './commun.js';
-import { etat } from './etat.js';
+import { etat, sansAssistant } from './etat.js';
 import { carteBon, reservesOuvertes } from './vue-bon.js';
 import { lienCellule, lienElement } from './modele.js';
 
@@ -14,7 +14,9 @@ export function vueAccueil() {
   const tous = (f) => p.modules.flatMap(f);
   const enAttente = etat.propositions.filter((x) => x.statut === 'en attente');
   const v = p.validation;
+  const demande = etat.projetWeb?.droit === 'responsable' ? etat.projetWeb.demande : null;
   const aTraiter = [
+    ...(demande ? [lienLigne('#/publier', 'inbox', `${demande.par.nom} demande la publication`, `« ${demande.phrase} »`, true)] : []),
     ...enAttente.map((x) => lienLigne(`#/propositions/${x.id}`, 'inbox', `Relire la proposition ${x.id}`, [x.demande, x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à trancher` : 'aucun point à trancher', x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : ''].filter(Boolean).join(' · '), true)),
     ...(v.erreurs ? [lienLigne('#/anomalies', 'warning', `Corriger ${pluriel(v.erreurs, 'erreur')}`, 'Le modèle ne peut pas être publié tant qu\'il en reste.')] : []),
     ...(p.bon?.conforme && !p.bon.perime && !p.bon.enCours && p.bon.lues < p.bon.total ? [lienLigne('#/bon', 'check', `${pluriel(p.bon.total - p.bon.lues, 'réserve')} à lire`, 'La signature du bon de livraison attend cette lecture.')] : []),
@@ -44,10 +46,11 @@ ${m.fonctionnalites.map((f) => `  ${cellule(f.label)} | ${f.ecrans} | ${m.roles.
     ? p.modules.map((m, i) => `<wf-accordion title="${echapper(`Module ${m.label}`)}" subtitle="${echapper(`${pluriel(m.fonctionnalites.length, 'fonctionnalité')}, ${pluriel(m.roles.length, 'rôle')}`)}"${i === 0 ? ' open' : ''} data-qui-module="${echapper(m.nom)}">${tableQui(m)}</wf-accordion>`).join('\n')
     : p.modules.map(tableQui).join('\n');
   const sousTitre = [p.modules.length > 1 ? `Modules ${p.modules.map((m) => m.label).join(', ')}` : `Module ${p.modules[0]?.label ?? '—'}`, p.app.version && `version ${p.app.version}`, p.app.catalogue.length && `catalogue ${p.app.catalogue.join(', ')}`].filter(Boolean).join(' · ');
-  return page(`${entete(p.app.label ?? p.app.nom ?? 'Projet', sousTitre)}
-${carteBon(p)}
-<section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
-${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : '<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. Écrivez une demande à l\'assistant pour faire évoluer l\'application.</p>'}
+  const arrivee = etat.projetWeb && !etat.projetWeb.version && !etat.projetWeb.archive ? parOuCommencer(etat.projetWeb, cycles.length > 0) : '';
+  return page(`${entete(p.app.label ?? p.app.nom ?? 'Projet', arrivee ? 'Nouveau projet, jamais publié' : sousTitre)}
+${etat.projetWeb?.archive ? '<section class="studio-note" aria-labelledby="studio-archive"><h2 id="studio-archive">Ce projet est archivé</h2><p>Vous pouvez le lire, l\'essayer et exporter ses versions. Pour le modifier, demandez à l\'administrateur du studio de le rouvrir.</p></section>\n' : ''}${arrivee || `${carteBon(p)}
+`}<section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
+${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : `<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. ${etat.projetWeb?.archive ? '' : sansAssistant() ? 'Les fiches du groupe « Modèle » se modifient directement.' : 'Écrivez une demande à l\'assistant pour faire évoluer l\'application.'}</p>`}
 </section>
 ${reservesOuvertes(p)}<section class="studio-section" aria-labelledby="studio-modele"><h2 id="studio-modele">Ce que décrit le modèle</h2>
 <div class="studio-tuiles">
@@ -61,6 +64,19 @@ ${reservesOuvertes(p)}<section class="studio-section" aria-labelledby="studio-mo
 ${quiFaitQuoi}
 </section>
 ${carteCapacites(p)}`);
+}
+
+/** Studio Web : un projet jamais publié dit par où commencer, selon son point de départ (maquette UX-E). */
+function parOuCommencer({ depart, droit }, aUnCycle) {
+  const vide = depart === 'vide';
+  const lignes = vide
+    ? [['#/besoin', 'list-check', 'Écrire le besoin', 'Ce que l\'application doit permettre, en quelques phrases.'], ['#/modele/objets', 'box', 'Créer un premier objet géré', 'Ce que l\'on suit : une demande, un matériel, un dossier.'], ['#/modele/ecrans', 'monitor', 'Créer un écran', 'Une liste ou une fiche, à partir de l\'objet.']]
+    : [['#/modele/objets', 'box', 'Relire les objets gérés', 'Renommez-les et ajustez leurs attributs.'], aUnCycle ? ['#/modele/cycles', 'flow', 'Relire le cycle de vie', 'Les états, et qui valide.'] : ['#/modele/ecrans', 'monitor', 'Relire les écrans', 'Ce que chacun voit et saisit.'], ['#/modele/droits', 'shield', 'Relire les droits', 'Qui voit et fait quoi dans l\'application.']];
+  return `<section class="studio-section" aria-labelledby="studio-commencer" data-arrivee><h2 id="studio-commencer">Par où commencer</h2>
+<p>${vide ? 'Le projet est vide. Voici dans quel ordre commencer ; rien n\'est obligatoire.' : `Le contenu ${depart === 'importe' ? 'du fichier importé' : 'du modèle de départ'} est copié dans votre brouillon. Il est à vous : adaptez-le librement.`}</p>
+<div class="studio-liste">${lignes.map((l) => lienLigne(...l)).join('')}</div>
+<p class="studio-petit">Tout s'enregistre dans le brouillon. Quand il vous convient, publiez une première version.${droit === 'responsable' ? ' Vous êtes responsable du projet.' : ''}</p></section>
+`;
 }
 
 const NIVEAUX_CAPACITE = { default: 'par défaut', onDemand: 'au besoin', core: 'cœur' };
