@@ -16,6 +16,7 @@ Les demandes et leurs pièces jointes, les données du personnel, les décisions
 | Mandataire → application | seul le mandataire est publié ; le port de gestion ne l'est pas |
 | Application → base | compte sans droit de superutilisateur ; requêtes paramétrées |
 | Application → fournisseur d'identité | émetteur, audience, signature et dates du jeton vérifiés |
+| Application → serveur d'envoi des courriels | `STARTTLS` exigé et nom du certificat vérifié, sauf réglage contraire de l'exploitant |
 | Application → services | adresses déclarées dans le modèle, `https` exigé, redirections refusées |
 | Entre modules | références vers les seuls éléments exportés |
 | Entre personnes | droits, filtres et portées, appliqués par le serveur |
@@ -33,6 +34,7 @@ Les demandes et leurs pièces jointes, les données du personnel, les décisions
 | Déposer un fichier piégé | type et taille contrôlés, droits de lecture | famille `fichiers` ; **pas d'antivirus** |
 | Piéger un tableur par une formule | cellules neutralisées à l'export | vecteurs `tests/vecteurs/tableau.json`, rejoués par les deux moteurs |
 | Atteindre le réseau interne par un appel sortant | adresse fixée par l'exploitant, jamais par une donnée | `PrimitivesEnProductionTest` |
+| Apprendre une demande par un courriel égaré | courriel à la seule adresse de la fiche, chiffrement exigé jusqu'au serveur d'envoi, lien qui ne sert qu'au destinataire ; mode `notice`, sans rien de la demande | famille `courriels`, `EnvoiSmtpTest` ; **en mode `full`, le texte de la notification sort de l'application** |
 | Lire un secret | variables d'environnement, jamais au journal ni dans l'image | `PrimitivesEnProductionTest.aucunSecretJournalise` |
 | Modifier une version entre son approbation et son installation | empreintes vérifiées avant l'installation | [`livraison.md`](livraison.md) |
 | Code écrit à la main qui contourne les droits | contrat, lecture du texte, relecture | [`code-specifique.md`](code-specifique.md) |
