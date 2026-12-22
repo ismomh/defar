@@ -27,9 +27,15 @@ const VUES = () => [
 const achats = await chargerProjet(chemin('examples/suivi-achats'), { catalogue: CATALOGUE });
 
 const documentDe = (p, id = 'commande-list') => p.modules.get('achats').features.get('traiter-commandes').screens.get(id).document;
+const retirerLesVuesDesScenarios = (p) => {
+  for (const s of p.modules.get('achats').features.get('traiter-commandes').scenarios.document.scenarios) s.steps = s.steps.filter((e) => e.view === undefined);
+};
 const avec = (corps, muter = () => {}) => {
   const projet = structuredClone(achats);
-  Object.assign(documentDe(projet).content[1].table, corps);
+  // L'exemple a ses propres vues : on repart d'un tableau sans vues ni ouverture proposée.
+  const { views, open, ...table } = documentDe(projet).content[1].table;
+  documentDe(projet).content[1].table = { ...table, ...corps };
+  if (corps.views === undefined) retirerLesVuesDesScenarios(projet);
   muter(projet);
   return projet;
 };

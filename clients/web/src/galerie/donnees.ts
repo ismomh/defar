@@ -25,6 +25,10 @@ export const META_DE_GALERIE = {
     'atelier:commande-lente': liste('commande-lente', 'Première lecture'),
     'atelier:commande-panne': liste('commande-panne', 'Lecture en échec'),
     'atelier:commande-refus': liste('commande-refus', 'Accès refusé'),
+    'atelier:commande-vues': liste('commande-vues', 'Commandes par vue', {
+      open: 'split',
+      views: [{ name: 'toutes', label: 'Toutes' }, { name: 'a-valider', label: 'À valider', filter: 'atelier:aValider', sort: ['livraison'] }, { name: 'closes', label: 'Closes', filter: 'atelier:closes' }],
+    }),
     'atelier:commande-detail': ecran('commande-detail', 'Commande', 'form', fiche),
     'atelier:commande-validation': ecran('commande-validation', 'Commandes à valider', 'masterDetail', [
       { heading: { title: 'Commandes à valider' } },
@@ -64,6 +68,7 @@ export function fetchDeGalerie(noter: (appel: string) => void = () => undefined)
     const url = new URL(String(adresse), 'http://galerie');
     const methode = init?.method ?? 'GET';
     noter(`${methode} ${decodeURIComponent(url.pathname + url.search)}`);
+    if (methode === 'GET' && url.pathname === '/api/data/atelier/Commande/aggregate') return Promise.resolve(json({ rows: [{ count: url.searchParams.has('filter') ? 4 : 24 }], columns: [] }));
     const id = /^\/api\/data\/atelier\/Commande\/([^/]+)$/.exec(url.pathname)?.[1];
     if (methode === 'GET' && id) {
       const trouvee = COMMANDES.find((c) => c.id === id);
