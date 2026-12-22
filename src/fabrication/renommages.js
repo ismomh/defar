@@ -28,16 +28,33 @@ const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
  * Renommages d'entités, de membres, de paramètres applicatifs et de documents faits sur le projet par l'outillage, dans
- * l'ordre : propositions d'avant renames.json, puis renames.json.
+ * l'ordre : propositions d'avant renames.json, puis renames.json, lu dans `copie` pour un brouillon ouvert ; suivis de
+ * ceux des modules du catalogue dont se sert `modele` (résolu), quand `catalogue` et `modele` sont donnés.
  * @returns {{ format: string, renommages: { genre, module, entite?, ancien, nouveau, source, date? }[] }}
  */
-export function renommagesDuProjet(dossierProjet) {
-  const fichier = join(dossierProjet, 'renames.json');
+export function renommagesDuProjet(dossierProjet, { copie = dossierProjet, catalogue, modele } = {}) {
+  return { format: FORMAT_RENOMMAGES, renommages: [
+    ...renommagesDesPropositions(dossierProjet), ...lignesDe(join(copie, 'renames.json')), ...renommagesDuCatalogue(catalogue, modele),
+  ] };
+}
+
+function lignesDe(fichier, origine = '') {
   const consignes = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).renames ?? [] : [];
-  return { format: FORMAT_RENOMMAGES, renommages: [...renommagesDesPropositions(dossierProjet), ...consignes.map((r, i) => ({
+  return consignes.map((r, i) => ({
     genre: GENRE_DE[r.kind], module: r.module, ...(r.entity ? { entite: r.entity } : {}), ...(r.enum ? { enumeration: r.enum } : {}), ...(r.circuit ? { circuit: r.circuit } : {}), ancien: r.from, nouveau: r.to,
-    source: `renames.json, ligne ${i + 1}`,
-  }))] };
+    source: `${origine}renames.json, ligne ${i + 1}`,
+  }));
+}
+
+/**
+ * Renommages que tracent les modules du catalogue dont le modèle se sert, dans leur propre renames.json. Une
+ * application monte d'un coup de plusieurs versions d'un module : le fichier les garde donc tous, et chaque version
+ * livrée archive ceux qu'elle connaissait déjà.
+ */
+function renommagesDuCatalogue(catalogue, modele) {
+  if (!catalogue) return [];
+  return Object.entries(modele?.modules ?? {}).filter(([, m]) => m.origin !== 'local')
+    .flatMap(([nom]) => lignesDe(join(catalogue, nom, 'renames.json'), `catalogue, ${nom}/`));
 }
 
 /** Renommages des propositions acceptées avant que l'opération renommer n'écrive renames.json. */
@@ -76,9 +93,9 @@ export function lireRenommages(fichier) {
   return trace;
 }
 
-/** Trace du projet, suivie de celle d'un fichier donné (facultatif). */
-export function traceDesRenommages(dossierProjet, fichier = null) {
-  const duProjet = renommagesDuProjet(dossierProjet);
+/** Trace du projet (options de renommagesDuProjet), suivie de celle d'un fichier donné (facultatif). */
+export function traceDesRenommages(dossierProjet, fichier = null, options = {}) {
+  const duProjet = renommagesDuProjet(dossierProjet, options);
   if (!fichier) return duProjet;
   const lue = lireRenommages(fichier);
   return { format: FORMAT_RENOMMAGES, renommages: [...duProjet.renommages, ...lue.renommages.map((r, i) => ({ source: `${fichier}, ligne ${i + 1}`, ...r }))] };

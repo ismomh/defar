@@ -67,10 +67,11 @@ releases/0.1.0/release.json      version, dates, empreintes, « préparée » ou
 releases/0.1.0/model.json        le modèle résolu livré
 releases/0.1.0/renames.json      les renommages déjà faits à ce moment
 releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
+releases/decisions.json          les réponses données dans le studio, jusqu'à la prochaine préparation
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
-- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. `defar_version` et l'étape de toute version dans l'historique : réalisés le même jour dans `spring-react`. Restent `update.json` (M6) et la migration de la cible.
+- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. `defar_version` et l'étape de toute version dans l'historique : réalisés le même jour dans `spring-react`. `update.json` : réalisé avec M6 dans l'outillage. Reste la migration de la cible.
 - L'outillage écrit ces fichiers, personne ne les retouche à la main. Les empreintes le vérifient.
 - **Une version « préparée » se refait** autant de fois qu'il le faut ; une seule existe à la fois, la suivante la remplace. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
 - Toute version a son étape dans l'historique, même si le schéma ne change pas. Aujourd'hui un changement de circuit seul n'y laisse rien.
@@ -92,7 +93,7 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 - **Une seule source.** Les renommages faits avant ce fichier restent lus dans `.defar/propositions/`, avant lui ; les nouveaux ne sont que dans le fichier. `--renommages` disparaîtra avec le plan (M3).
 - **Jamais deviné.** Si un champ disparaît et qu'un champ de même type apparaît, le plan pose la question : « « Places » remplace-t-il « Capacité » ? ». Un oui ajoute la ligne.
 - **Deux branches Git.** Le fichier peut entrer en conflit. Le plan juge la suite et pose la question quand elle est ambiguë. *Écarté à la réalisation :* un refus du validateur (`renommage-incoherent`). Deux départs du même nom, un cycle ou une arrivée supprimée depuis sont légitimes quand un nom est réutilisé.
-- Un module du catalogue portera son propre `renames.json`, archivé de même avec chaque version livrée. Sans cela, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications.
+- Un module du catalogue porte son propre `renames.json`, à côté de son `module.json`. Réalisé le 22 décembre 2026 : ses lignes suivent celles du projet dans la trace que chaque version livrée archive, et une application qui monte de plusieurs versions d'un coup les rejoue toutes. Sans ce fichier, renommer un champ de `rh-socle` ferait perdre ce champ à toutes les applications. L'auteur du module l'écrit lui-même, puisque l'opération `renommer` ne touche pas au catalogue. Dans chaque projet, les écrans ou règles qui citent l'ancien nom restent à corriger ; le validateur les montre.
 
 ### M3. Un plan, calculé une fois
 
@@ -132,6 +133,15 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 
 ### M6. Des choix, pas du SQL
 
+**Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/decisions.js`, `npm run mettre-a-jour -- <projet> --plan`, puis `--decider`) : chaque question du plan porte ses choix ; la réponse est contrôlée, puis enregistrée dans `update.json`. Précisions prises en réalisant :
+
+- Une réponse vaut pour la question posée. Une nouvelle préparation la garde si la question n'a pas changé et si la valeur retenue convient encore ; sinon la question revient.
+- `declarerEnService` refuse une version à laquelle il manque une réponse (`decisions-manquantes`).
+- Une valeur fixe est contrôlée comme une saisie. Elle n'est offerte ni pour un champ unique, ni pour une relation. La valeur calculée est différée, jusqu'à un cas.
+- Un changement que l'outil ne sait pas traduire offre un seul choix, le confier à un développeur ; un changement de droits ou de document se confirme.
+- L'assistant n'a aucun outil pour décider : rien à lui refuser pour l'instant.
+- **Dans `spring-react`** (`defar.socle.migrations.Decisions`), les réponses deviennent les instructions de la migration, refaite tant que la version n'est pas en service. Une question sans réponse y reste « À DÉCIDER » : la base ne perd rien parce que le plan aurait oublié une ligne.
+
 | Changement | Choix offerts (le premier est proposé) |
 |---|---|
 | Champ retiré | **garder ses valeurs en base** · supprimer |
@@ -155,6 +165,14 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 
 ### M7. Un circuit finit comme il a commencé
 
+**Réalisé le 22 décembre 2026 dans l'outillage et `spring-react`** (`src/mise-a-jour/circuits.js`). Trois précisions à la réalisation :
+
+- la ligne du circuit ne retient une version que si l'analyste l'y laisse finir ; vide, elle suit la version servie. Les définitions gardées se recalculent depuis les archives, de version en version, et suivent les renommages ;
+- les champs qu'une action exige sont ceux de la nouvelle version, puisque c'est son écran qui les demande ;
+- « finir comme prévu » demande aussi que l'action et l'action de refus existent encore : sans elles, aucun écran ne permettrait de viser. Un circuit gardé que la version suivante bloque à son tour pose sa propre question.
+
+Limites : renommer un rôle ou une règle ne laisse pas de trace ; un circuit qui les cite est donc vu comme changé, et ne peut pas finir comme prévu. Une définition gardée n'est pas encore retirée quand plus aucune demande ne la suit : il faut le compte de la répétition (M9).
+
 *Ce qu'on voit.* Lundi, l'analyste ajoute le visa « Sécurité ». Les 12 demandes déjà soumises passent par le chef, le gestionnaire et le directeur, comme prévu à leur soumission. La treizième, soumise mardi, passe aussi par la sécurité.
 
 **Ce qui est gardé** de la version d'ouverture : les étapes, leurs approbateurs, conditions et délais, les personnes écartées, la transition que le circuit franchit et ses effets, la transition de refus. **Ce qui suit la nouvelle version :** les écrans, les champs, les droits, le contenu des règles citées par leur nom et la valeur des paramètres. Le plan le dit quand une règle citée par un circuit ouvert a changé.
@@ -172,6 +190,8 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 | Attendre qu'aucun circuit ne soit ouvert | possible sur une petite application, jamais garanti ; l'exploitant peut toujours le choisir |
 
 ### M8. Un état retiré
+
+**Réalisé le 22 décembre 2026 dans `spring-react`** (`defar.socle.migrations.EtatsDeplaces`, puis `defar.socle.processus.EtatsDeplacesAuDemarrage`). La migration change l'état, écrit l'entrée `migrated` et clôt le circuit ouvert. Le circuit que demande le nouvel état s'ouvre au premier démarrage, parce que ses approbateurs se calculent dans l'application ; redémarrer ne le rouvre pas. Un circuit dont toutes les étapes sont sans objet franchit sa transition à ce moment-là, comme à toute entrée dans l'état. Un enregistrement supprimé change d'état sans entrée.
 
 *Ce qu'on voit.* « 37 demandes sont à l'état « Suspendue », que cette version retire. Où vont-elles ? » L'analyste répond « Annulée ».
 
@@ -198,6 +218,15 @@ La décision 4 du pilote veut que « le document reste vrai ». Une demande soum
 
 ### M9. Répéter sur une copie
 
+**Réalisé le 22 décembre 2026** (`src/mise-a-jour/repetition.js`, `defar.socle.processus.Repetition`, `exploitation/repeter.sh`). Trois précisions :
+
+- La commande est un script livré avec l'application, `exploitation/repeter.sh <sauvegarde> <livraison>`, et non `mettre-a-jour --repeter` : l'exploitant n'a ni le dépôt defar ni les outils PostgreSQL.
+- C'est la nouvelle version elle-même qui migre, compte et relit, sous le profil `repetition`, puis s'arrête. La fabrication lui joint ce qu'il y a à compter (`defar/repetition.json`).
+- Un état sans sortie est rapporté sans faire échouer : il l'était déjà avant, ou l'analyste l'a accepté.
+
+Le compte rendu se dépose dans le studio ou par `mettre-a-jour --repetition <fichier>`. Sa forme est fermée : un texte de plus le fait refuser. Il attend dans `releases/rehearsal.json`, puis suit la version à sa mise en service, qu'il conditionne ; `--sans-repetition "<motif>"` s'en passe, et le motif reste avec la version.
+
+
 `npm run mettre-a-jour -- <projet> --repeter <sauvegarde>`, chez l'exploitant :
 
 1. crée une base neuve et y restaure la sauvegarde. La commande prend un **fichier**, pas une adresse : elle ne peut pas viser la production, et elle éprouve la sauvegarde au passage ;
@@ -219,11 +248,20 @@ Le compte rendu, `defar-repetition/1`, porte l'empreinte du plan, des nombres et
 
 ### M10. Un arrêt court
 
+**Réalisé le 22 décembre 2026** par `exploitation/installer-version.sh` ([`livraison.md`](livraison.md), lot L4), qui sauvegarde, met en service et sait revenir. La répétition donne la durée ; le bon dit ce que coûte un retour.
+
+
 Arrêter, sauvegarder, mettre à jour, vérifier, rouvrir. La répétition donne la durée à annoncer. La migration reste une seule transaction : un échec laisse la base intacte et l'ancienne version redémarre. Une fois la nouvelle version ouverte, revenir en arrière veut dire restaurer la sauvegarde et **perdre les saisies faites depuis** : c'est écrit au bon, pas présenté comme automatique (P-18).
 
 *Écarté :* la mise à jour sans arrêt, avec deux versions sur la même base. Aucune application interne visée ne la demande.
 
 ### M11. Preuves et bon
+
+**Réalisé le 22 décembre 2026** : section du bon (`src/fabrication/bon-mise-a-jour.js`) et scénarios de mise à jour (`src/mise-a-jour/scenarios.js`, [`scenarios.md`](scenarios.md)). Deux écarts avec ce qui suit :
+
+- Les scénarios vivent dans `releases/scenarios.json`, pas à côté des autres. Ils ne valent que pour une mise à jour et leurs premières étapes portent les noms de la version en service, qu'un renommage du projet ne doit pas réécrire ; ils suivent la version à sa mise en service.
+- La version de départ se rejoue avec le jeu d'essai archivé avec elle (`releases/<version>/trial.json`), mais avec les parties à implémenter du projet courant : l'archive ne les garde pas.
+
 
 - **Scénario de mise à jour**, à côté des autres : des étapes jouées sur la version en service, puis `"update": true`, puis des étapes et des constats sur la nouvelle. La chaîne le joue sur la vraie cible, base comprise. Il est obligatoire pour chaque circuit modifié ou état retiré, sinon réserve.
 - La référence n'a pas de migration, et n'en aura pas : son modèle ne change jamais en service. Elle exécute `formerCircuits` pour rester l'oracle des étapes d'après.
@@ -234,6 +272,14 @@ Arrêter, sauvegarder, mettre à jour, vérifier, rouvrir. La répétition donne
 ### M12. « Effet sur les données »
 
 Un onglet de la revue d'un brouillon et de la préparation d'une version : un résumé (« 3 changements automatiques, 1 décision à prendre, aucune perte »), puis les lignes du plan par entité, avec leur choix guidé. Les nombres viennent du dernier compte rendu de répétition ; sans lui, l'onglet le dit et n'invente rien.
+
+**Réalisé le 22 décembre 2026**, selon la maquette UX-D validée ([`design/maquettes/UX-D/`](design/maquettes/UX-D/README.md)) : `src/studio/mise-a-jour.js`, `client/effet-donnees.js`, `client/vue-versions.js`.
+
+- L'onglet « Effet sur les données » paraît dans la relecture d'un brouillon dès qu'une version est en service. La page « Versions livrées » suit la préparation : ce qui change, les décisions, le numéro et la préparation. Sans brouillon ouvert, on décide depuis `#/livrees/effet`.
+- Une réponse donnée dans le studio est gardée dans `releases/decisions.json`, avant toute préparation ; la préparation la range dans `update.json` et retire ce fichier. Une réponse changée ensuite fait dire que la version est à préparer de nouveau.
+- Le studio refuse de préparer tant qu'une question attend. La commande, elle, prépare et liste les questions ; la mise en service reste refusée dans les deux cas.
+- Dans le Studio Web, un concepteur décide et un responsable prépare ; la décision porte le nom de la personne connectée. L'assistant n'a aucun outil pour décider.
+- Restent, avec la répétition (M9) : le nombre d'enregistrements touchés et le dépôt du compte rendu. D'ici là, l'écran dit que ces nombres sont inconnus.
 
 **Une décision en attente bloque la version, pas le brouillon.** L'analyste publie son travail en plusieurs brouillons et tranche une fois, à la préparation. Le brief UX-D ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md), section 6) est corrigé en ce sens. Sa maquette est validée par Ismaël avant tout code d'écran.
 
@@ -249,7 +295,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 | M6, liste des choix | un changement fréquent n'y est pas, ou l'analyste ne comprend pas la question sans aide |
 | M5, sortes renommables | l'analyste renomme surtout des écrans ou des fonctionnalités, pas des états |
 | Plan par entité | le chantier 22 (membres communs à plusieurs formulaires) demande une décision pour dix formulaires à la fois |
-| M9, répétition obligatoire | la personne qui exploite n'a pas les outils PostgreSQL : il faudrait une commande fournie avec l'image |
+| M9, répétition obligatoire | l'exploitant n'a pas la place d'une seconde base sur son serveur, ou répéter lui coûte plus qu'il n'y gagne sur une petite mise à jour |
 
 **Ce que le pilote ne dira pas**, étant fictif (DA-22) : l'état de vraies données (doublons, champs vides), les volumes, la durée d'un arrêt. Ces points passent au L4.
 
@@ -257,24 +303,24 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Restent les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Les renommages d'un module du catalogue aussi (M2). Reste le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
-3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
-4. **Finir comme prévu** (M7), référence puis `spring-react`.
-5. **Répéter et prouver** (M9 à M11).
-6. **Studio** (M12), après la maquette UX-D.
+3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
+4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
+5. **Répéter et prouver** (M9 à M11). Fait le 22 décembre 2026.
+6. **Studio** (M12), après la maquette UX-D. Fait le 22 décembre 2026 ; le compte rendu de répétition s'y dépose et donne les nombres.
 7. **Sur un cas :** gabarits (M13), renommage de `job`, `service` et événements.
 
-**Risque à lever en premier à l'étape 4 :** la table des références (`REFERENCES_NOYAU` et `references` d'un type) sait renommer dans les sources, pas dans la forme résolue d'un ancien circuit. Si elle ne s'y applique pas simplement, `releases/` gardera aussi la source des circuits.
+**Risque levé à l'étape 4 :** la forme résolue d'un ancien circuit suit les renommages sans sa source (`src/mise-a-jour/noms.js`).
 
 ### Preuves attendues
 
 - Vecteurs `tests/vecteurs/mise-a-jour.json` : deux modèles et une trace donnent un plan. Un cas par ligne de M6, un par sorte de M5, une chaîne A → B → C, un nom réutilisé, deux noms échangés.
 - Les quatre cas de la section 2 en tests permanents, sur PostgreSQL. Les deux premiers donnent une demande qui finit avec ses trois visas ; un mutant qui relit le modèle courant doit échouer.
 - Un projet cloné, sans `.defar/`, migre ses renommages sans décision (critère de MIG-01).
-- Une coupure au milieu de la migration, puis un redémarrage : base intacte, seconde tentative réussie.
-- `rh-socle` monté d'une version sur deux projets (MIG-04).
-- `epreuve-documents` et `pilote-formulaires` en deux versions, avec leurs scénarios de mise à jour, en CI.
+- Une coupure au milieu de la migration, puis un redémarrage : base intacte, seconde tentative réussie. **Fait** (`MigrationTest`).
+- `rh-socle` monté d'une version sur deux projets (MIG-04). **Fait**, avec le point suivant (`cibles/spring-react/outils/mise-a-jour-bout-en-bout.mjs`).
+- `epreuve-documents` et `pilote-formulaires` en deux versions, avec leurs scénarios de mise à jour, en CI. **Fait** : une demande en cours finit, et le bon de sortie se produit après la mise à jour.
 
 ## 11. Grille EXT-02, principes et points à revoir
 

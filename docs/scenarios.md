@@ -135,6 +135,8 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `validate: { screen, step }` | `with`, `on` (enregistrement en modification) | `POST /api/screens/{module}/{écran}/validate?step=n` corps `with` (plus `id` de `on`) | l'instance de `on` |
 | `setting: <paramètre>` | `value`, `version` | `GET /api/settings` (pour lire la `_version` courante, sauf si l'étape donne `version`) puis `PUT /api/settings/{module}/{nom}` `{ "value", "_version" }` | aucune |
 | `import: <reprise>` | `file`, `apply` | `POST /api/imports/{module}/{nom}/check` (multipart, champ `file`) ; avec `apply: true`, puis `POST …/runs/{id}/apply` (même fichier, `plan` rendu par le contrôle) | aucune (le lot) |
+| `replace: { by, for?, from, to, modules? }` | — | `POST /api/replacements` ; les personas deviennent des logins | aucune |
+| `replace: { by, for?, stop: true }` | — | `GET /api/replacements` (puis `scope=managed` avec `for`) pour trouver la ligne en cours ou à venir, puis `POST …/{id}/stop` | aucune |
 | `wait: <durée>` | — | `POST /api/essai/horloge` `{ "avancer": durée }` (anonyme) | aucune |
 | `emit: <Événement>` | `with` (charge utile), `on` | `POST /api/essai/evenement` `{ event, payload: with, record }` (anonyme) | aucune |
 
@@ -180,6 +182,15 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
     "expect": { "import": { "created": 4, "rejected": 0 }, "emitted": [], "notified": [] } }
   ```
 
+- `replace` : remplacement d'un approbateur absent ([`contrat-api.md`](contrat-api.md), « Remplacements »). Le persona nomme `by`, du jour `from` au jour `to` compris, pour lui-même ou, s'il gère les remplacements, pour `for` ; avec `stop`, il met fin à ce remplacement. Refus possibles : `forbidden`, `self`, `unique`, `noEffect`, `notInPast`, `after`, `max`.
+
+  ```json
+  { "as": "ibrahima", "replace": { "by": "mariama", "from": "2027-01-04", "to": "2027-01-15" } },
+  { "as": "mariama", "transition": "valider", "on": "demande",
+    "expect": { "history": { "last": [{ "kind": "step", "by": { "persona": "mariama" }, "onBehalfOf": { "persona": "ibrahima" } }] } } },
+  { "as": "ibrahima", "replace": { "by": "mariama", "stop": true } }
+  ```
+
 - `wait` : durée ISO 8601 (`P3D`, `PT2H`, `P1W`, `PT30S` ; années, mois, semaines, jours, heures, minutes, secondes, comme les délais des circuits ; les durées sont fixes : un mois vaut 30 jours, une année 365) ; l'horloge avance et les échéances (relances, escalades) sont traitées.
 
 ## Constats (`expect`)
@@ -189,7 +200,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `refused` | `true` : l'action est refusée (statut 400 à 499). Une chaîne : refusée **et** ce motif figure dans le refus : le `code` du problème (`forbidden`, `not-found`, `transition-not-available`, `in-use`, `conflict`…), le `code` d'une de ses erreurs (`required`, `after`, `unique`, `min`…) ou la règle en cause, avec ou sans module (`pasDeChevauchement`, `reservations:pasDeChevauchement`) |
 | `values` | valeurs de l'instance observée **après** l'action, lues sans contrôle de droits (`POST /api/essai/observer`) |
 | `awaiting` | personas dont une décision d'approbation est attendue sur l'instance observée (ensemble, ordre indifférent ; `[]` : personne) |
-| `history` | historique de l'instance observée (actes du cycle de vie, [`execution.md`](execution.md), « Historique »), lu sans contrôle de droits (`POST /api/essai/observer` avec `history: true`, même pour une instance supprimée) : une liste d'entrées attendues **dans l'ordre et en même nombre**, ou `{ "last": [...] }` pour les dernières seulement (suffixe). Chaque entrée ne compare que les champs qu'elle cite (`kind`, `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `circuit`, `circuitLabel`, `step`, `rank`, `stepLabel`, `openedAt`, `outcome`, `closedBy`, `values`, `at`, `source`) ; `by` s'écrit par persona, `{ "persona": "moussa" }`, ou `{ "system": true }` pour le système ; `values` ne compare que les membres qu'il cite, une relation par sa clé métier ou `{ "ref": nom }` |
+| `history` | historique de l'instance observée (actes du cycle de vie, [`execution.md`](execution.md), « Historique »), lu sans contrôle de droits (`POST /api/essai/observer` avec `history: true`, même pour une instance supprimée) : une liste d'entrées attendues **dans l'ordre et en même nombre**, ou `{ "last": [...] }` pour les dernières seulement (suffixe). Chaque entrée ne compare que les champs qu'elle cite (`kind`, `transition`, `transitionLabel`, `from`, `fromLabel`, `to`, `toLabel`, `circuit`, `circuitLabel`, `step`, `rank`, `stepLabel`, `openedAt`, `outcome`, `closedBy`, `values`, `at`, `source`) ; `by` s'écrit par persona, `{ "persona": "moussa" }`, ou `{ "system": true }` pour le système ; `onBehalfOf` s'écrit par persona, ou `null` pour une décision prise en son nom ; `values` ne compare que les membres qu'il cite, une relation par sa clé métier ou `{ "ref": nom }` |
 | `document` | document de l'instance observée ([`execution.md`](execution.md), « Documents »), lu sans contrôle de droits (`POST /api/essai/observer` avec `document: { name, produced }`) : `{ "name", "produced"?, "fields" }`. `name` est le nom du document (du module de l'entité, ou `module:nom`) ; sans `produced`, les valeurs du document à la demande calculées comme le système ; avec `"produced": true`, celles jointes au dernier document figé (`valeurs.json`), et le constat échoue s'il n'y en a pas. `definitive` est comparé d'office (vrai seulement avec `produced`). Seuls les champs cités sont comparés, sur les **valeurs canoniques**, jamais sur les octets : un texte, un booléen, `null` tels quels ; le `by` d'une étape ou d'une transition par persona, `{ "persona": "moussa" }` (son nom, tel que le sert `/api/meta/session`) ; une signature `{ "image": "<sha256>" \| null, "by": { "persona": … } }` (le login du persona ; `image` comparée si elle est citée) ; un code de vérification `{ "resolves": true }` (la route de vérification le résout vers ce document) |
 | `can`, `cannot` | ce que le persona peut (ne peut pas) faire sur l'instance **dans la réponse** : `update`, `delete` (`_allowed.update/delete`) ou un identifiant de transition (`_allowed.transitions`) |
 | `hidden` | attributs **absents** de la réponse (illisibles pour le persona) |
@@ -263,6 +274,36 @@ Exemple de relance (`valider-reservation`) : `point-projet`, chargé à l'état 
 { "as": "moussa", "transition": "valider", "on": "point-projet", "expect": { "awaiting": ["fatou"] } },
 { "wait": "P5D", "expect": { "notified": [] } }
 ```
+
+## Scénarios de mise à jour
+
+Quand une version est en service, un scénario peut commencer sur elle et finir sur la suivante. Il s'écrit dans `releases/scenarios.json`, à la racine du projet ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M11 ; schéma `update-scenarios`).
+
+```json
+{
+  "from": "0.1.0",
+  "scenarios": [{
+    "id": "demande-en-cours", "module": "reservations",
+    "label": "Une demande soumise avant la mise à jour finit avec les visas de sa version",
+    "covers": ["reservations:reserver-salle/workflow.valider"],
+    "before": [
+      { "as": "awa", "create": "Reservation", "name": "reunion", "with": { "objet": "Réunion", "salle": "Baobab", "debut": "2027-01-11T09:00", "fin": "2027-01-11T10:30", "participants": 8 } },
+      { "as": "awa", "transition": "soumettre", "on": "reunion", "expect": { "awaiting": ["moussa"] } }
+    ],
+    "after": [
+      { "as": "moussa", "transition": "valider", "on": "reunion", "expect": { "awaiting": ["fatou"] } }
+    ]
+  }]
+}
+```
+
+- `before` et `given` portent les noms de la version en service, `after` ceux du projet. Les étapes sont celles de tout scénario, sauf `import`. Un nom donné avant vaut encore après.
+- `covers` cite les changements du plan que le scénario éprouve (leur `element`, `mettre-a-jour --plan --json`) : réussi, il lève la réserve du bon sur ce circuit ou cet état.
+- L'horloge ne bouge pas pendant la mise à jour. Les simulations de services sont ensuite celles du jeu d'essai.
+- La version en service repart de son propre jeu d'essai, gardé avec elle (`releases/<version>/trial.json`, sans scénarios). Une version archivée avant qu'il le soit ne se rejoue pas, et le bon le dit.
+- Seule une cible qui a une vraie base les joue ; la référence n'a pas de migration.
+
+À la mise en service, le fichier suit la version, sous `releases/<version>/scenarios.json`.
 
 ## Résolution
 

@@ -16,7 +16,7 @@ import defar.socle.modele.Modele;
 final class Workflows {
 
     /** Workflow d'une entité. */
-    record Workflow(String id, String entite, String champEtat, String initial, List<Transition> transitions, Map<String, Circuit> circuits) {
+    record Workflow(String id, String module, String entite, String champEtat, String initial, List<Transition> transitions, Map<String, Circuit> circuits) {
     }
 
     /**
@@ -42,9 +42,15 @@ final class Workflows {
      * @param autoApprobation l'auteur de la demande peut l'approuver ({@code allowSelfApproval})
      * @param ecartees    relations vers les personnes écartées des approbateurs ({@code excludeApprovers},
      *                    docs/conception-exclusion-approbateurs.md)
+     * @param remplacants qui peut décider à la place d'un approbateur absent ({@code delegation},
+     *                    docs/conception-remplacements.md), ou {@code null} : personne
      */
     record Circuit(String id, String libelle, boolean parallele, boolean unSuffit, String refus, boolean passerSansApprobateur,
-            boolean autoApprobation, List<String> ecartees, List<Etape> etapes) {
+            boolean autoApprobation, List<String> ecartees, Remplacants remplacants, List<Etape> etapes) {
+    }
+
+    /** Remplaçants admis par un circuit : {@code role}, rôle de module exigé, ou {@code null} pour tout utilisateur. */
+    record Remplacants(String role) {
     }
 
     /**
@@ -68,16 +74,47 @@ final class Workflows {
     private final Map<String, List<Workflow>> parEntite = new LinkedHashMap<>();
     private final Map<String, Map<String, TransitionDe>> transitions = new LinkedHashMap<>();
 
+    /** Circuit gardé d'une version précédente : le circuit, l'action qu'il franchit et son action de refus (ou {@code null}). */
+    private record Garde(Circuit circuit, Transition transition, Transition refus) {
+    }
+
+    /** Circuits gardés (docs/conception-mise-a-jour.md, M7), par version, workflow et transition. */
+    private final Map<List<String>, Garde> gardes = new LinkedHashMap<>();
+
     Workflows(Modele modele) {
+        for (Map<String, Object> g : modele.circuitsGardes()) {
+            Transition t = transition(objet(g.get("transition")));
+            gardes.put(List.of(texte(g.get("version")), texte(g.get("workflow")), t.id()),
+                    new Garde(circuit(objet(g.get("approval"))), t, g.get("reject") instanceof Map<?, ?> r ? transition(objet(r)) : null));
+        }
         for (Map<String, Object> w : modele.workflows()) {
             Map<String, Circuit> circuits = new LinkedHashMap<>();
             objet(w.get("approvals")).forEach((id, c) -> circuits.put(id, circuit(objet(c))));
             List<Transition> liste = liste(w.get("transitions")).stream().map(t -> transition(objet(t))).toList();
-            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("entity")), texte(w.get("stateField")), texte(w.get("initial")), liste, circuits);
+            Workflow workflow = new Workflow(texte(w.get("id")), texte(w.get("module")), texte(w.get("entity")), texte(w.get("stateField")), texte(w.get("initial")), liste, circuits);
             parEntite.computeIfAbsent(workflow.entite(), ref -> new ArrayList<>()).add(workflow);
             Map<String, TransitionDe> deLEntite = transitions.computeIfAbsent(workflow.entite(), ref -> new LinkedHashMap<>());
             liste.forEach(t -> deLEntite.put(t.id(), new TransitionDe(workflow, t)));
         }
+    }
+
+    /**
+     * Circuits qui admettent un remplaçant, gardés d'une version précédente compris : module → rôle exigé par chacun
+     * ({@code null} : tout utilisateur), dans l'ordre du modèle.
+     */
+    Map<String, List<String>> remplacantsAdmis() {
+        Map<String, List<String>> admis = new LinkedHashMap<>();
+        for (Workflow w : parEntite.values().stream().flatMap(List::stream).toList()) {
+            List<Circuit> circuits = new ArrayList<>(w.circuits().values());
+            gardes.forEach((cle, g) -> {
+                if (cle.get(1).equals(w.id())) {
+                    circuits.add(g.circuit());
+                }
+            });
+            circuits.stream().filter(c -> c.remplacants() != null)
+                    .forEach(c -> admis.computeIfAbsent(w.module(), m -> new ArrayList<>()).add(c.remplacants().role()));
+        }
+        return admis;
     }
 
     List<Workflow> de(String entite) {
@@ -87,6 +124,51 @@ final class Workflows {
     /** Transition d'une entité, ou {@code null}. */
     TransitionDe transition(String entite, String id) {
         return transitions.getOrDefault(entite, Map.of()).get(id);
+    }
+
+    /**
+     * Workflows de l'entité pour un enregistrement : un circuit ouvert sous une version précédente et gardé par la mise à
+     * jour y remplace celui d'aujourd'hui, avec l'action qu'il franchit et son action de refus.
+     */
+    List<Workflow> de(String entite, List<Approbation> ouverts) {
+        List<Workflow> courants = de(entite);
+        return ouverts.stream().allMatch(a -> a.definition == null) ? courants : courants.stream().map(w -> pour(w, ouverts)).toList();
+    }
+
+    /** Transition d'un enregistrement, selon ses circuits ouverts ; {@code null} si elle n'existe pas. */
+    TransitionDe transition(String entite, String id, List<Approbation> ouverts) {
+        TransitionDe courante = transition(entite, id);
+        if (courante == null) {
+            return null;
+        }
+        Workflow w = pour(courante.workflow(), ouverts);
+        return w == courante.workflow() ? courante
+                : new TransitionDe(w, w.transitions().stream().filter(t -> t.id().equals(id)).findFirst().orElseThrow());
+    }
+
+    /** Définition que suit un circuit enregistré ; {@code null} si le modèle ne la porte plus. */
+    TransitionDe transitionDe(Approbation a) {
+        return a.definition != null && !gardes.containsKey(cle(a)) ? null : transition(a.entite, a.transition, List.of(a));
+    }
+
+    private static List<String> cle(Approbation a) {
+        return List.of(a.definition, a.workflow, a.transition);
+    }
+
+    private Workflow pour(Workflow w, List<Approbation> ouverts) {
+        Workflow vu = w;
+        for (Approbation a : ouverts) {
+            Garde g = a.definition == null || !a.workflow.equals(w.id()) ? null : gardes.get(cle(a));
+            if (g == null) {
+                continue;
+            }
+            Map<String, Circuit> circuits = new LinkedHashMap<>(vu.circuits());
+            circuits.put(g.circuit().id(), g.circuit());
+            List<Transition> transitions = vu.transitions().stream()
+                    .map(t -> t.id().equals(g.transition().id()) ? g.transition() : g.refus() != null && t.id().equals(g.refus().id()) ? g.refus() : t).toList();
+            vu = new Workflow(w.id(), w.module(), w.entite(), w.champEtat(), w.initial(), transitions, circuits);
+        }
+        return vu;
     }
 
     private static Transition transition(Map<String, Object> t) {
@@ -102,7 +184,7 @@ final class Workflows {
                 .toList();
         return new Circuit(texte(c.get("id")), texte(c.get("label")), "parallel".equals(c.get("mode")), "any".equals(c.get("quorum")),
                 texte(c.get("onReject")), "skip".equals(c.get("onNoApprover")), Boolean.TRUE.equals(c.get("allowSelfApproval")),
-                textes(c.get("excludeApprovers")), etapes);
+                textes(c.get("excludeApprovers")), c.get("delegation") instanceof Map<?, ?> d ? new Remplacants(texte(d.get("role"))) : null, etapes);
     }
 
     /** Expression d'une propriété ; {@code null} si la propriété est absente (l'expression {@code null} reste une expression). */

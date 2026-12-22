@@ -119,9 +119,13 @@ public final class ChargeurModele {
         }
         verifierDocuments((Map<String, Object>) document, capacites, origine);
         verifierExclusions((Map<String, Object>) document, capacites, origine);
+        verifierRemplacements((Map<String, Object>) document, capacites, origine);
         verifierExports((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
+        if (racine.a("formerCircuits") != capacites.contains("formerCircuits/1")) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : la rubrique « formerCircuits » et la capacité formerCircuits/1 vont ensemble");
+        }
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -147,7 +151,7 @@ public final class ChargeurModele {
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
                 avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"),
-                racine.tableBrute("imports"), empreinte(document));
+                racine.tableBrute("imports"), racine.objetsBruts("formerCircuits"), empreinte(document));
     }
 
     /** Empreinte SHA-256 du document lu (ordre des clés du fichier), en hexadécimal minuscule. */
@@ -230,6 +234,47 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : "
+                    + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Remplacement d'un approbateur (docs/conception-remplacements.md, D14) : {@code delegation} d'un circuit, gardé d'une
+     * version précédente compris, et {@code replacements} d'un rôle refusés sans la capacité {@code delegation/1}. Même
+     * message que le moteur de référence.
+     */
+    private static void verifierRemplacements(Map<String, Object> document, List<String> capacites, String origine) {
+        if (capacites.contains("delegation/1")) {
+            return;
+        }
+        List<String> usages = new ArrayList<>();
+        if (document.get("workflows") instanceof List<?> workflows) {
+            for (Object w : workflows) {
+                if (w instanceof Map<?, ?> workflow && workflow.get("approvals") instanceof Map<?, ?> circuits) {
+                    circuits.forEach((id, c) -> {
+                        if (c instanceof Map<?, ?> circuit && circuit.containsKey("delegation")) {
+                            usages.add("circuit " + workflow.get("id") + "/" + id);
+                        }
+                    });
+                }
+            }
+        }
+        if (document.get("formerCircuits") instanceof List<?> gardes) {
+            for (Object g : gardes) {
+                if (g instanceof Map<?, ?> garde && garde.get("approval") instanceof Map<?, ?> circuit && circuit.containsKey("delegation")) {
+                    usages.add("circuit gardé " + garde.get("workflow") + "/" + circuit.get("id"));
+                }
+            }
+        }
+        if (document.get("moduleRoles") instanceof Map<?, ?> roles) {
+            roles.forEach((ref, r) -> {
+                if (r instanceof Map<?, ?> role && role.containsKey("replacements")) {
+                    usages.add("remplacements du rôle " + ref);
+                }
+            });
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : remplacement d'un approbateur (delegation) sans la capacité delegation/1 : "
                     + String.join(", ", usages));
         }
     }
@@ -327,7 +372,7 @@ public final class ChargeurModele {
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports", "formerCircuits");
 
     /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
     private static Organisation organisation(Lecture o) {
@@ -458,7 +503,7 @@ public final class ChargeurModele {
         return new RoleModule(ref, r.texte("module"), r.texte("name"), r.texteOuNull("label"), r.texteOuNull("description"),
                 r.textes("features"), r.table("entities", (entite, d) -> droits(d)), parametresDuRole(r), condition(r.objetOuNull("for")),
                 r.a("scope") ? portee(r) : null, r.a("documents") ? List.copyOf(r.textes("documents")) : List.of(),
-                r.a("imports") ? List.copyOf(r.textes("imports")) : List.of());
+                r.a("imports") ? List.copyOf(r.textes("imports")) : List.of(), "write".equals(r.valeur("replacements")));
     }
 
     /** Chemin de cloisonnement ({@code behaviors.dataScope} : tableau non vide de noms de relations). */

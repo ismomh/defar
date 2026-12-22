@@ -30,8 +30,11 @@ import { agirCreation, changerCreation, choisirForme, montrerEcranCree } from '.
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
+import { choisirReponse, remplirOngletEffet, saisirValeur } from './effet-donnees.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
-import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
+import { chargerApercu, decider, noterDepli, ongletModele, redessinerApercu, remplirOngletModele } from './vue-revue.js';
+import { agirAutomatisme, choisirDateEssai, choisirModuleAutomatisme, montrerReponse } from './vue-automatismes.js';
+import { apercevoirFormat } from './surfaces-automatismes.js';
 
 document.addEventListener('click', (ev) => {
   // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
@@ -56,6 +59,7 @@ document.addEventListener('click', (ev) => {
   ev.preventDefault();
   if (cible.dataset.action.startsWith('creation-')) { agirCreation(cible.dataset.action, cible); return; }
   if (cible.dataset.action.startsWith('plan-')) { agirPlan(cible.dataset.action, cible); return; }
+  if (cible.dataset.action.startsWith('automatisme-')) { agirAutomatisme(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
 for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
@@ -66,11 +70,13 @@ document.addEventListener('wf-change', (ev) => {
   if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
   if (ev.target.closest('wf-segmented[data-conv-mode-ia]')) { changerMode(ev.detail.index); return; }
   if (ev.target.closest('wf-segmented[data-reprise-onglet]')) { filtrerCompteRendu({ indiceOnglet: ev.detail.index }); return; }
+  if (ev.target.closest('wf-segmented[data-reponse-service]')) { montrerReponse(ev.detail.index); return; }
   const onglets = ev.target.closest('wf-tabs[data-onglets]');
   if (onglets) {
     etat.onglets[onglets.dataset.onglets] = ev.detail.index;
     // L'onglet « Modèle » de la revue se dessine quand on l'ouvre.
-    if (onglets.dataset.onglets === 'revue' && ev.detail.index === 1) remplirOngletModele();
+    if (onglets.dataset.onglets === 'revue' && ev.detail.index === ongletModele()) remplirOngletModele();
+    if (onglets.dataset.onglets === 'revue' && ev.detail.index === 2) remplirOngletEffet();
   }
 });
 // Revue : un écran touché indirectement se rend quand on le déplie (« toggle » ne remonte pas : capture).
@@ -135,6 +141,8 @@ document.addEventListener('change', (ev) => {
   if (ev.target.matches('[data-creation-forme]')) { choisirForme(ev.target.value); return; }
   const creation = ev.target.closest('[data-creation-ecran] [data-cle-champ]');
   if (creation) { changerCreation(creation); return; }
+  if (ev.target.closest('wf-select[data-module-automatisme]')) { choisirModuleAutomatisme(ev.target.selectedIndex); return; }
+  if (ev.target.closest('[data-date-essai]')) { choisirDateEssai(ev.target.value); return; }
   // Surfaces de saisie (chantier 13) : un champ simple s'enregistre à sa sortie ; la sorte d'une contrainte à ajouter
   // montre ses champs.
   const sorteContrainte = ev.target.closest('[data-formulaire-contrainte] [data-nom="regle"]');
@@ -150,6 +158,8 @@ document.addEventListener('change', (ev) => {
   if (recharge) { rechargerFormulaire(recharge); return; }
   const champSaisi = ev.target.closest('[data-saisie][data-cle-champ]');
   if (champSaisi) { saisirChamp(champSaisi); return; }
+  if (ev.target.matches('[data-maj-choix]')) { choisirReponse(ev.target.dataset.majChoix, ev.target.value); return; }
+  if (ev.target.matches('select[data-maj-valeur]')) { saisirValeur(ev.target.dataset.majValeur, ev.target.value); return; }
   const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
   if (filtreAnomalies) {
     const r = route();
@@ -213,15 +223,12 @@ document.addEventListener('change', (ev) => {
   // Bon de livraison : une réserve marquée lue, ou de nouveau à lire.
   const reserve = ev.target.closest('wf-checkbox[data-reserve-lue]');
   if (reserve) { marquerReserve(reserve.dataset.reserveLue, ev.target.checked); return; }
-  const hote = ev.target.closest('wf-checkbox[data-indice]');
-  if (!hote) return;
-  const i = Number(hote.dataset.indice);
-  if (ev.target.checked) etat.selection.add(i); else etat.selection.delete(i);
-  if (!suivreLiens(i, ev.target.checked)) majSelection();
 });
 document.addEventListener('input', (ev) => {
   const creation = ev.target.closest('[data-creation-ecran] wf-input[data-cle-champ]');
   if (creation) { changerCreation(creation, { frappe: true }); return; }
+  const format = ev.target.closest('.studio-champ-format [data-nom="format"]');
+  if (format) apercevoirFormat(format);
   const hote = ev.target.closest('[data-champ]');
   if (hote) etat.formulaire[hote.dataset.champ] = ev.target.value;
   const conv = ev.target.closest('wf-input[data-conv]');
@@ -232,6 +239,8 @@ document.addEventListener('input', (ev) => {
   if (signataire) retenirSignataire(signataire.dataset.signataire, ev.target.value);
   const parDocument = ev.target.closest('wf-input[data-document-par]');
   if (parDocument) retenirNom(ev.target.value);
+  if (ev.target.matches('input[data-maj-valeur]')) saisirValeur(ev.target.dataset.majValeur, ev.target.value);
+  if (ev.target.closest('wf-input[data-maj-version]')) etat.majVersion = ev.target.value;
   const cherchePersona = ev.target.closest('wf-input[data-cherche-persona]');
   if (cherchePersona) filtrerPersonas(cherchePersona, ev.target.value);
   const filtre = ev.target.closest('wf-input[data-filtre-colonne]');
@@ -253,6 +262,7 @@ window.addEventListener('hashchange', () => {
   etat.panneau = null;
   etat.confirmation = null;
   etat.regleContrainte = null;
+  Object.assign(etat, { majSaisies: {}, majErreur: null, majVersion: null });
   // … sauf la ligne d'état qu'une saisie porte vers la page qu'elle ouvre (suppression, création).
   const suivant = etat.statutSuivant;
   etat.statutSuivant = null;

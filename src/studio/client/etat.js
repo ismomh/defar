@@ -1,6 +1,6 @@
 // Studio, client : état de la page (projet, propositions, vue ouverte, saisies en cours…), racine du dessin et route
 // tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/bon (bon de livraison), #/assistant, #/brouillon,
-// #/brouillon/revue (relecture du brouillon entier), #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
+// #/brouillon/revue (relecture du brouillon entier), #/livrees, #/livrees/effet, #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
 // L'adresse d'un élément du modèle se lit par ../adresses.js, partagé avec le serveur (décision 3).
 import { elementDeLAdresse } from '../adresses.js';
 
@@ -15,8 +15,11 @@ export const etat = {
   // La proposition relue par le flux peut être rangée dans `proposition` avant d'être dessinée (redessin reporté sous
   // une saisie, vues en cours de lecture) : seule cette version est envoyée avec l'acceptation.
   versionMontree: null,
-  selection: new Set(), // lignes du périmètre cochées
-  decisions: {}, // ligne à trancher → 'garder' | 'ecarter' (aucune décision d'office)
+  decisions: {}, // ligne d'une proposition → 'garder' | 'ecarter' (aucun choix d'avance)
+  entraines: [], // lignes écartées avec une autre, dont elles dépendent : { indice, par, message }
+  rejeu: null, // scénarios rejoués sur les choix faits (GET /api/propositions/<id>/scenarios)
+  rejeuCle: null,
+  effets: null, // effet des lignes sensibles sur le jeu d'essai, par proposition : { cle, effets }
   message: null, // { variant, titre, texte, liens: [{ libelle, href }] }
   occupe: false,
   formulaire: { demande: '', perimetre: '', operations: '' },
@@ -78,6 +81,12 @@ export const etat = {
   statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
+  // Mise à jour de l'application en service (GET /api/mise-a-jour) : l'état lu, les réponses en cours par question
+  // ({ choix, valeur, perte, ouverte }), le dernier refus, le numéro saisi pour la version.
+  miseAJour: null,
+  majSaisies: {},
+  majErreur: null,
+  majVersion: null,
   composantChoisi: null, // composant choisi dans le plan d'un écran : { ecran (clé de sa fiche), pointeur }
   creation: null, // écran en cours de création (vue-creation-ecran.js) : choix faits et dernière préparation du serveur
 };
@@ -100,7 +109,7 @@ export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.ass
  * portent sur tout le projet ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
 export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
-const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin', '/bon': 'bon' };
+const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/livrees': 'livrees', '/livrees/effet': 'effet', '/besoin': 'besoin', '/bon': 'bon' };
 /** Pages du Studio Web seulement (publication.js, membres.js) : dans le studio local, leur adresse ouvre la vue d'ensemble. */
 const PAGES_WEB = { '/publier': 'publier', '/versions': 'versions', '/membres': 'membres' };
 

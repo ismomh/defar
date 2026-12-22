@@ -41,6 +41,8 @@ import java.util.Map;
  *                        qualifiée → définition telle que l'écrit le modèle résolu, dans l'ordre du modèle ; vide sinon)
  * @param imports         reprises de données ({@code imports}, /2, capacité {@code import/1} : référence qualifiée →
  *                        définition telle que l'écrit le modèle résolu, dans l'ordre du modèle ; vide sinon)
+ * @param circuitsGardes  circuits d'une version précédente que des demandes en cours suivent encore ({@code formerCircuits}, /2,
+ *                        capacité {@code formerCircuits/1} : docs/conception-mise-a-jour.md, M7 ; vide sinon)
  * @param empreinte       empreinte SHA-256 (hexadécimal) du modèle résolu tel que lu : un lot de reprise contrôlé sur un
  *                        autre modèle ne s'applique pas ({@code import-stale})
  */
@@ -53,14 +55,14 @@ public record Modele(Application app, Map<String, Map<String, Object>> modules, 
         List<JeuDeDonnees> donneesDeReference, List<PartieAImplementer> aImplementer,
         String format, List<String> capacites, List<Map<String, Object>> minuteurs, Map<String, Map<String, Object>> services,
         Map<String, Map<String, Object>> parametres, Organisation organisation, Map<String, Map<String, Object>> documents,
-        Map<String, Map<String, Object>> imports, String empreinte) {
+        Map<String, Map<String, Object>> imports, List<Map<String, Object>> circuitsGardes, String empreinte) {
 
     /** Format du modèle résolu sans capacité requise. */
     public static final String FORMAT = "defar-modele/1";
     /** Format du modèle résolu qui requiert des capacités (docs/conception-primitives.md, section 5.2). */
     public static final String FORMAT_2 = "defar-modele/2";
     /** Capacités que sait exécuter ce socle. */
-    public static final List<String> CAPACITES = List.of("dataScope/1", "documents/1", "excludedApprovers/1", "exports/1", "import/1", "organization/1", "sequences/1", "services/1", "settings/1",
+    public static final List<String> CAPACITES = List.of("dataScope/1", "delegation/1", "documents/1", "excludedApprovers/1", "exports/1", "formerCircuits/1", "import/1", "organization/1", "sequences/1", "services/1", "settings/1",
             "systemTransitions/1", "timers/1");
 
     /** Documents d'une entité (référence qualifiée du document → définition), dans l'ordre du modèle. */

@@ -1021,6 +1021,14 @@ public final class Magasin {
         SchemaSql.instructions(modele).forEach(jdbc::execute);
     }
 
+    /** Refuse une base dont le schéma n'est pas celui du modèle (mode essai, base gardée après une mise à jour). */
+    public void exigerConforme() {
+        List<String> ecarts = defar.socle.migrations.VerificationDeLaBase.verifier(jdbc, Schema.de(modele)).ecarts();
+        if (!ecarts.isEmpty()) {
+            throw new IllegalStateException("La base mise à jour ne correspond pas au modèle :\n  - " + String.join("\n  - ", ecarts));
+        }
+    }
+
     /**
      * Avance le compteur d'une référence séquentielle (attribut « module:Entité.attribut », période) et rend son
      * nouveau rang : {@code INSERT … ON CONFLICT DO UPDATE … RETURNING}, dans la transaction de l'acte. La ligne reste

@@ -131,11 +131,21 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-20. **Lot :** L2.
 
 ### DA-05 — Journal probant des mutations
-- **Statut :** validée le 15 déc. 2026 : niveau de preuve écrit (ajout seul applicatif, pas d'inviolabilité face à un administrateur de base), mutualisé avec le lot de reprise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
+- **Statut :** validée le 15 déc. 2026 : niveau de preuve écrit (ajout seul applicatif, pas d'inviolabilité face à un administrateur de base), mutualisé avec le lot de reprise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)). Conçu le 22 déc. 2026 : DA-33.
 - **Contexte :** SEC-04 ; aujourd'hui `_audit` (dernier auteur), historique du cycle de vie, journal des paramètres.
 - **Options :** (a) une table en ajout seul écrite dans la transaction de la mutation, attributs journalisés choisis par le modèle, refus journalisés hors transaction ; (b) déléguer à la base (journalisation PostgreSQL) ; (c) événements vers un système externe.
 - **Recommandation :** concevoir (a) au L4 pour les opérations critiques du pilote, avec la conservation du chantier 23. Ne pas confondre avec la télémétrie.
 - **Principes :** P-15, P-13.
+
+### DA-33 — Journal des modifications et rôle exercé
+- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)), sans code. Ismaël peut revenir sur chacune (section 9 de la conception).
+- **Contexte :** suite de DA-05 et de D-H4 (DA-17). L'historique dit les actes, pas les valeurs changées ni le rôle exercé.
+- **Options :** (a) un journal par objet, activé par `behaviors.history`, déjà au schéma ; (b) tout suivre d'office ; (c) la journalisation de PostgreSQL.
+- **Recommandation et raison :** (a). (b) garderait des données personnelles sans raison ; (c) ne connaît ni la personne ni son rôle.
+- **Autres choix :** valeurs avant et après des seuls attributs changés ; certaines valeurs jamais copiées ; lecture par un droit à part ; rôles exercés en liste, dans l'historique et le journal ; refus au journal technique ; export inscrit en base.
+- **Conséquences :** capacité `changes/1`, une table du système, deux routes, une propriété et un droit facultatifs ; aucun modèle existant ne change.
+- **Principes :** P-13, P-14, P-15, P-18, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** section 7 de la conception ; maquette validée avant les écrans.
 
 ### DA-06 — Chemin vers le Studio Web
 - **Statut :** validée le 15 déc. 2026, amendée : stratégie de migration, pas obligation de garder la pile ; serveur local jamais exposé tel quel ; un seul écrivain par projet au départ ; pas d'édition simultanée promise ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
@@ -172,7 +182,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Suite (22 déc. 2026), par délégation d'Ismaël :** la page est écrite, [`usage-ia.md`](../usage-ia.md). Anthropic est le seul fournisseur activé ; le modèle réel d'un projet demande un compte commercial et l'accord écrit de la structure propriétaire ; aucune donnée de production, personne réelle ni secret, quel que soit le compte ; l'analyste et le porteur nommés au journal lancent l'assistant. Options écartées : un compte personnel pour un projet réel (entraînement selon un réglage, conditions grand public) ; attendre un second fournisseur qualifié (le pilote n'en a pas besoin). Limite : règles d'usage, defar ne détecte pas une donnée interdite. Le temps 2 reste bloqué tant que la liste de la section 5 n'est pas cochée pour le projet.
 
 ### DA-11 — Livraison des événements
-- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
+- **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)). **Tests de panne réalisés le 22 déc. 2026** : la garantie de `docs/execution.md`, « Événements », est qualifiée pour `spring-react`.
 - **Recommandation :** constater que `defar_evenement` est une boîte d'envoi transactionnelle et l'écrire (au moins une fois, ordre par enregistrement, profondeur bornée) ; aucun broker.
 - **Principes :** P-11, P-20.
 
@@ -265,7 +275,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
 ### DA-29 — Vues d'une liste et mode d'ouverture d'une fiche
-- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)). **Réalisée le même jour dans le modèle et les applications**, reste la saisie dans le studio. Ismaël peut y revenir.
+- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)). **Réalisée le même jour** dans le modèle, les applications et le studio. Ismaël peut y revenir.
 - **Contexte :** suite de DT-4 (DA-18), qui renvoyait `views` et `open` au lot L5-2 et à une fiche EXT-02. L'analyste écrit aujourd'hui un écran par usage d'une même liste, et ne peut pas proposer où s'ouvre une fiche.
 - **Options :** (a) deux attributs facultatifs sur `table` et `list` ; (b) un écran par usage, comme aujourd'hui ; (c) attendre les vues enregistrées par l'utilisateur (L5-3).
 - **Recommandation et raison :** (a). (b) répète colonnes, droits et boutons, et perd la recherche en changeant d'écran ; (c) répond à un autre besoin, celui d'une personne et non du métier.
@@ -361,8 +371,8 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 sexies. Exploitation
 
-### DA-27 — Installer, sauvegarder et restaurer une application
-- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration et la supervision ; la livraison suit dans le même lot L4.
+### DA-27 — Installer, sauvegarder, superviser et livrer une application
+- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration, la supervision et la livraison d'une version.
 - **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
 - **Choix :**
   - HTTPS par un mandataire fourni (Caddy), facultatif : certificat de l'organisation par défaut, ACME ou interne sinon ; l'application n'est plus publiée que sur l'hôte lui-même ;
@@ -370,10 +380,12 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
   - restauration à côté puis échange, l'ancienne base gardée ; l'exercice suit le même chemin que la vraie restauration ;
   - fournisseur d'identité arrêté : l'application démarre et répond `503`, sans jamais accepter un jeton non vérifié.
   - supervision minimale (DA-09) par une commande qui rend un code de sortie, `etat.sh`, lisible par cron comme par tout outil ; chaque requête a une référence, de l'écran de la personne à la ligne de journal ; les journaux des requêtes ne disent ni la personne, ni ce qu'elle cherche, ni une valeur métier ;
-- **Options écartées :** Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
+  - livraison (DA-03) : un dossier qui se suffit, lié par un manifeste détaché `defar-livraison/1` ; la version publiée du socle et du client est leur version suivie du commit, sans dépôt Maven à tenir ; le bon `defar-bon/1` ne change pas ;
+  - promotion manuelle : même livraison en recette et en production, approuvée sur son empreinte, installée après sauvegarde, avec retour en une commande ;
+- **Options écartées :** publier le socle dans un registre Maven (un service et des accès de plus, pour un seul consommateur) ; signer par une clé (à décider avec l'organisation, L8) ; Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
 - **Conséquences :** `.env` et `local/` appartiennent à l'exploitant et survivent à une fabrication ; effacer un fichier déposé demanderait de revoir l'ordre de la sauvegarde ; un code d'erreur de plus au contrat (`identity-unavailable`). Aucun modèle ne change.
 - **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
-- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer ».
+- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer » ; [livraison.md](../livraison.md).
 
 ### DA-31 — Tenue en charge : cible, seuils et réglages de la base
 - **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).

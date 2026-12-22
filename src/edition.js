@@ -225,6 +225,107 @@ function verifierObjet(valeur, quoi, code = undefined) {
   if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) echec(`${quoi} doit être un objet`, code);
 }
 
+/** Charge utile d'un événement : { champ: { type, from?, required? } } ; `e` : l'entité de l'événement, ou null. */
+function verifierCharge(e, nomEntite, charge) {
+  if (!charge || typeof charge !== 'object' || Array.isArray(charge)) echec('la charge utile est un objet { champ: { type, from?, required? } }', 'charge-invalide');
+  for (const [champ, def] of Object.entries(charge)) {
+    if (!/^[a-z][A-Za-z0-9]*$/.test(champ)) echec(`le champ « ${champ} » de la charge utile s'écrit en camelCase`, 'charge-invalide');
+    if (!def || typeof def !== 'object' || typeof def.type !== 'string') echec(`le champ « ${champ} » de la charge utile a un type (text, date, enum…)`, 'charge-invalide');
+    if (def.from !== undefined) {
+      if (!e) echec(`le champ « ${champ} » est tiré de l'enregistrement (from) : l'événement doit être rattaché à une entité`, 'charge-invalide');
+      if (!estMembre(e, def.from)) echec(`le champ « ${champ} » est tiré de « ${def.from} », qui n'est ni un attribut ni une relation de « ${nomEntite} »`, 'charge-invalide');
+    }
+  }
+}
+
+/** Événement écouté et réaction d'un abonnement, contrôlés à l'ajout comme à la modification. */
+function verifierReaction(espace, module, evenement, reaction) {
+  // Événement écouté : du module (events.json), ou d'un module local dont il dépend (préfixé).
+  if (typeof evenement !== 'string' || !/^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$/.test(evenement)) echec(`l'événement écouté « ${evenement} » s'écrit Nom ou module:Nom`, 'evenement-inconnu');
+  const [source, nomEvt] = evenement.includes(':') ? evenement.split(':') : [module, evenement];
+  const evenementsSource = espace.fichiers.get(`modules/${source}/events.json`)?.events;
+  const sourceLocale = espace.fichiers.has(`modules/${source}/module.json`);
+  if (sourceLocale && !evenementsSource?.[nomEvt]) echec(`le module « ${source} » ne déclare pas l'événement « ${nomEvt} » (ajoutez-le d'abord : ajouterEvenement)`, 'evenement-inconnu');
+  if (!sourceLocale && source === module) echec(`le module « ${module} » ne déclare pas l'événement « ${nomEvt} »`, 'evenement-inconnu');
+  const sortes = ['notify', 'create', 'callApi', 'transition', 'callService', 'toImplement'];
+  const cles = reaction && typeof reaction === 'object' && !Array.isArray(reaction) ? Object.keys(reaction) : [];
+  if (cles.length !== 1 || !sortes.includes(cles[0])) echec(`la réaction est un objet à une seule clé parmi ${sortes.join(', ')}`, 'reaction-invalide');
+  const [sorte] = cles;
+  const valeur = reaction[sorte];
+  if (sorte === 'callService') {
+    if (!valeur || typeof valeur !== 'object' || typeof valeur.service !== 'string' || typeof valeur.operation !== 'string') echec('callService précise le service (élément de type service du module) et l\'opération de son contrat', 'reaction-invalide');
+    const trouve = elementDuModule(espace, module, valeur.service);
+    if (!trouve || trouve[2]?.type !== 'service') echec(`le module « ${module} » n'a pas de service « ${valeur.service} » (déclarez-le d'abord : service.declarerService)`, 'service-inconnu');
+  }
+  if (sorte === 'transition') {
+    const entiteEvt = sourceLocale ? evenementsSource[nomEvt].entity : undefined;
+    if (!entiteEvt || source !== module) echec('une réaction transition exige un événement du module rattaché à une entité', 'reaction-invalide');
+    const transitions = fichiersDesFonctionnalites(espace, module, /\.json$/).filter(([, , d]) => d?.type === 'workflow' && d.entity === entiteEvt).flatMap(([, , d]) => d.transitions ?? []);
+    const t = transitions.find((x) => x.id === valeur);
+    if (!t) echec(`le workflow de « ${entiteEvt} » n'a pas de transition « ${valeur} »`, 'transition-inconnue');
+    if (t.system !== true) echec(`la transition « ${valeur} » n'est pas réservée au système (system: true) : seul le système franchit une transition sur un événement`, 'transition-inconnue');
+  }
+  if (sorte === 'callApi') {
+    const apis = fichiersDesFonctionnalites(espace, module, /^feature\.json$/).flatMap(([, , d]) => (d.api ?? []).map((a) => a.id));
+    if (!apis.includes(valeur)) echec(`le module « ${module} » ne déclare pas d'API « ${valeur} » (ajoutez-la d'abord : ajouterApi)`, 'api-inconnue');
+  }
+  if (sorte === 'notify') {
+    const modeles = espace.fichiers.get(`modules/${module}/notifications.json`)?.notifications ?? {};
+    if (!valeur?.template || !modeles[valeur.template]) echec(`le module « ${module} » n'a pas de modèle de notification « ${valeur?.template} » (ajoutez-le d'abord : ajouterNotification)`, 'reaction-invalide');
+  }
+}
+
+/** Abonnement d'une fonctionnalité : [document, indice], ou échec. */
+function abonnementDe(espace, module, fonctionnalite, abonnement) {
+  const doc = espace.fichiers.get(`${dossierFonctionnalite(espace, module, fonctionnalite)}/subscriptions.json`);
+  const i = (doc?.subscriptions ?? []).findIndex((s) => s.id === abonnement);
+  if (i < 0) echec(`la fonctionnalité « ${fonctionnalite} » n'a pas d'abonnement « ${abonnement} »`, 'abonnement-inconnu');
+  return [doc, i];
+}
+
+function evenementDe(espace, module, evenement) {
+  const doc = espace.fichiers.get(fichierModule(espace, module, 'events.json'));
+  if (!doc?.events?.[evenement]) echec(`le module « ${module} » ne déclare pas l'événement « ${evenement} »`, 'evenement-inconnu');
+  return doc;
+}
+
+const enTexte = (d, defaut) => `« ${typeof d?.label === 'string' ? d.label : defaut} »`;
+
+/**
+ * Ce qui émet ou écoute un événement, en phrases : transitions, traitements et abonnements des modules locaux, export.
+ * Les scénarios n'y sont pas : une étape qui le cite devient une anomalie du brouillon, comme pour tout élément retiré.
+ */
+function usagesDeLEvenement(espace, module, evenement) {
+  const usages = [];
+  for (const [fichier, doc] of espace.fichiers) {
+    const [racine, m, ...reste] = fichier.split('/');
+    if (racine !== 'modules' || !doc) continue;
+    const vise = (x) => (m === module && x === evenement) || x === `${module}:${evenement}`;
+    if (reste[0] === 'module.json') {
+      if ((doc.exports?.events ?? []).includes?.(evenement) && m === module) usages.push('les éléments que le module exporte');
+      if ((doc.dependsOn ?? []).some((d) => d?.module === module && (d.uses ?? []).includes?.(`events.${evenement}`))) usages.push(`le module ${enTexte(doc, m)}`);
+    }
+    if (reste[0] === 'notifications.json') for (const [n, d] of Object.entries(doc.notifications ?? {})) if (vise(d?.event)) usages.push(`le message ${enTexte(d, n)}`);
+    if (reste[0] !== 'features') continue;
+    if (reste[2] === 'subscriptions.json') {
+      for (const s of doc.subscriptions ?? []) {
+        const appel = s.reaction?.callService;
+        if ([s.event, appel?.onSuccess?.emit, appel?.onFailure?.emit].some(vise)) usages.push(`la réaction ${enTexte(s, s.id)}`);
+      }
+    } else if (doc.type === 'workflow') {
+      for (const t of doc.transitions ?? []) if ((t.onComplete ?? []).some((a) => vise(a?.emit))) usages.push(`la transition ${enTexte(t, t.id)}`);
+    } else if (typeof doc.type === 'string' && vise(doc.emit)) usages.push(`le traitement ${enTexte(doc, reste[2])}`);
+  }
+  return usages;
+}
+
+/** Modèle de message du module : son document, ou échec. */
+function notificationDe(espace, module, notification) {
+  const doc = espace.fichiers.get(fichierModule(espace, module, 'notifications.json'));
+  if (!doc?.notifications?.[notification]) echec(`le module « ${module} » n'a pas de modèle de notification « ${notification} »`, 'notification-inconnue');
+  return doc;
+}
+
 /** Hypothèse du besoin (requirements.json) : [liste des hypothèses, hypothèse]. */
 function hypotheseDe(espace, id) {
   const besoin = espace.fichiers.get('requirements.json');
@@ -823,14 +924,14 @@ function verifierSource(source) {
     value: () => typeof source.value === 'string' && /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(source.value),
     'options,value': () => typeof source.value === 'string' && source.options && typeof source.options === 'object' && !Array.isArray(source.options)
       && Object.keys(source.options).length > 0 && Object.values(source.options).every((x) => typeof x === 'string' && x),
-    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'at', 'outcome', 'signature'].includes(source.show),
-    'show,transition': () => typeof source.transition === 'string' && ['by', 'at', 'signature'].includes(source.show),
+    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'onBehalfOf', 'at', 'outcome', 'signature'].includes(source.show),
+    'show,transition': () => typeof source.transition === 'string' && ['by', 'onBehalfOf', 'at', 'signature'].includes(source.show),
     status: () => source.status === true,
     verification: () => source.verification === true,
   }[cles];
   if (!forme || !forme()) {
-    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, '
-      + '{ transition: "id", show: by|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
+    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, '
+      + '{ transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
   }
 }
 
@@ -1830,17 +1931,7 @@ const OPERATIONS = {
       e = domaine(espace, module).entities[nomEntite];
       if (!e) echec(`l'entité « ${nomEntite} » n'existe pas dans le module « ${module} »`, 'entite-inconnue');
     }
-    if (charge !== undefined) {
-      if (!charge || typeof charge !== 'object' || Array.isArray(charge)) echec('la charge utile est un objet { champ: { type, from?, required? } }', 'charge-invalide');
-      for (const [champ, def] of Object.entries(charge)) {
-        if (!/^[a-z][A-Za-z0-9]*$/.test(champ)) echec(`le champ « ${champ} » de la charge utile s'écrit en camelCase`, 'charge-invalide');
-        if (!def || typeof def !== 'object' || typeof def.type !== 'string') echec(`le champ « ${champ} » de la charge utile a un type (text, date, enum…)`, 'charge-invalide');
-        if (def.from !== undefined) {
-          if (!e) echec(`le champ « ${champ} » est tiré de l'enregistrement (from) : l'événement doit être rattaché à une entité`, 'charge-invalide');
-          if (!estMembre(e, def.from)) echec(`le champ « ${champ} » est tiré de « ${def.from} », qui n'est ni un attribut ni une relation de « ${nomEntite} »`, 'charge-invalide');
-        }
-      }
-    }
+    if (charge !== undefined) verifierCharge(e, nomEntite, charge);
     if (!Number.isInteger(version) || version < 1) echec('la version d\'un événement est un entier à partir de 1', 'charge-invalide');
     (doc.events ??= {})[evenement] = {
       ...(label ? { label } : {}), ...(description ? { description } : {}), version,
@@ -1853,43 +1944,77 @@ const OPERATIONS = {
     if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(abonnement ?? '')) echec(`l'identifiant de l'abonnement « ${abonnement} » s'écrit en minuscules et tirets (ex. declarer-absence-sirh)`, 'nom-invalide');
     const pris = fichiersDesFonctionnalites(espace, module, /^subscriptions\.json$/).flatMap(([, , d]) => (d.subscriptions ?? []).map((s) => s.id));
     if (pris.includes(abonnement)) echec(`l'abonnement « ${abonnement} » existe déjà dans le module « ${module} »`, 'abonnement-existant');
-    // Événement écouté : du module (events.json), ou d'un module local dont il dépend (préfixé).
-    if (typeof evenement !== 'string' || !/^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$/.test(evenement)) echec(`l'événement écouté « ${evenement} » s'écrit Nom ou module:Nom`, 'evenement-inconnu');
-    const [source, nomEvt] = evenement.includes(':') ? evenement.split(':') : [module, evenement];
-    const evenementsSource = espace.fichiers.get(`modules/${source}/events.json`)?.events;
-    const sourceLocale = espace.fichiers.has(`modules/${source}/module.json`);
-    if (sourceLocale && !evenementsSource?.[nomEvt]) echec(`le module « ${source} » ne déclare pas l'événement « ${nomEvt} » (ajoutez-le d'abord : ajouterEvenement)`, 'evenement-inconnu');
-    if (!sourceLocale && source === module) echec(`le module « ${module} » ne déclare pas l'événement « ${nomEvt} »`, 'evenement-inconnu');
-    const sortes = ['notify', 'create', 'callApi', 'transition', 'callService', 'toImplement'];
-    const cles = reaction && typeof reaction === 'object' && !Array.isArray(reaction) ? Object.keys(reaction) : [];
-    if (cles.length !== 1 || !sortes.includes(cles[0])) echec(`la réaction est un objet à une seule clé parmi ${sortes.join(', ')}`, 'reaction-invalide');
-    const [sorte] = cles;
-    const valeur = reaction[sorte];
-    if (sorte === 'callService') {
-      if (!valeur || typeof valeur !== 'object' || typeof valeur.service !== 'string' || typeof valeur.operation !== 'string') echec('callService précise le service (élément de type service du module) et l\'opération de son contrat', 'reaction-invalide');
-      const trouve = elementDuModule(espace, module, valeur.service);
-      if (!trouve || trouve[2]?.type !== 'service') echec(`le module « ${module} » n'a pas de service « ${valeur.service} » (déclarez-le d'abord : service.declarerService)`, 'service-inconnu');
-    }
-    if (sorte === 'transition') {
-      const entiteEvt = sourceLocale ? evenementsSource[nomEvt].entity : undefined;
-      if (!entiteEvt || source !== module) echec('une réaction transition exige un événement du module rattaché à une entité', 'reaction-invalide');
-      const transitions = fichiersDesFonctionnalites(espace, module, /\.json$/).filter(([, , d]) => d?.type === 'workflow' && d.entity === entiteEvt).flatMap(([, , d]) => d.transitions ?? []);
-      const t = transitions.find((x) => x.id === valeur);
-      if (!t) echec(`le workflow de « ${entiteEvt} » n'a pas de transition « ${valeur} »`, 'transition-inconnue');
-      if (t.system !== true) echec(`la transition « ${valeur} » n'est pas réservée au système (system: true) : seul le système franchit une transition sur un événement`, 'transition-inconnue');
-    }
-    if (sorte === 'callApi') {
-      const apis = fichiersDesFonctionnalites(espace, module, /^feature\.json$/).flatMap(([, , d]) => (d.api ?? []).map((a) => a.id));
-      if (!apis.includes(valeur)) echec(`le module « ${module} » ne déclare pas d'API « ${valeur} » (ajoutez-la d'abord : ajouterApi)`, 'api-inconnue');
-    }
-    if (sorte === 'notify') {
-      const modeles = espace.fichiers.get(`modules/${module}/notifications.json`)?.notifications ?? {};
-      if (!valeur?.template || !modeles[valeur.template]) echec(`le module « ${module} » n'a pas de modèle de notification « ${valeur?.template} » (ajoutez-le d'abord : ajouterNotification)`, 'reaction-invalide');
-    }
+    verifierReaction(espace, module, evenement, reaction);
     const chemin = `${dossier}/subscriptions.json`;
     if (!espace.fichiers.has(chemin)) espace.fichiers.set(chemin, { $schema: SCHEMAS.subscriptions, subscriptions: [] });
     const abo = { id: abonnement, ...(label ? { label } : {}), event: evenement, ...(quand !== undefined ? { when: structuredClone(quand) } : {}), reaction: structuredClone(reaction) };
     inserer((espace.fichiers.get(chemin).subscriptions ??= []), abo, position);
+  },
+  // Modifier et retirer (maquette UX-L5) : ce que les surfaces « Automatismes » du studio envoient, comme l'assistant.
+  modifierEvenement(espace, { module, evenement, changements }) {
+    const e = evenementDe(espace, module, evenement).events[evenement];
+    verifierChangements(changements, ['label', 'description', 'version', 'payload'], 'd\'un événement', {
+      entity: 'l\'entité d\'un événement ne change pas : créez-en un autre',
+    });
+    if (changements.payload) verifierCharge(e.entity ? domaine(espace, module).entities[e.entity] : null, e.entity, changements.payload);
+    if (changements.version !== undefined && (!Number.isInteger(changements.version) || changements.version < 1)) echec('la version d\'un événement est un entier à partir de 1', 'charge-invalide');
+    fusionner(e, structuredClone(changements));
+  },
+  supprimerEvenement(espace, { module, evenement }) {
+    const doc = evenementDe(espace, module, evenement);
+    const usages = usagesDeLEvenement(espace, module, evenement);
+    if (usages.length) echec(`l'événement ${enTexte(doc.events[evenement], evenement)} sert encore à ${usages.join(', ')} : retirez-le d'abord`, 'evenement-utilise');
+    delete doc.events[evenement];
+    if (!Object.keys(doc.events).length) espace.fichiers.delete(`modules/${module}/events.json`);
+  },
+  modifierAbonnement(espace, { module, fonctionnalite, abonnement, changements }) {
+    const [doc, i] = abonnementDe(espace, module, fonctionnalite, abonnement);
+    const s = doc.subscriptions[i];
+    verifierChangements(changements, ['label', 'event', 'when', 'reaction'], 'd\'un abonnement');
+    if (changements.event === null || changements.reaction === null) echec('l\'événement écouté et la réaction d\'un abonnement sont obligatoires', 'parametres-invalides');
+    if (changements.event !== undefined || changements.reaction !== undefined) verifierReaction(espace, module, changements.event ?? s.event, changements.reaction ?? s.reaction);
+    fusionner(s, structuredClone(changements));
+  },
+  supprimerAbonnement(espace, { module, fonctionnalite, abonnement }) {
+    const [doc, i] = abonnementDe(espace, module, fonctionnalite, abonnement);
+    doc.subscriptions.splice(i, 1);
+    if (!doc.subscriptions.length) espace.fichiers.delete(`modules/${module}/features/${fonctionnalite}/subscriptions.json`);
+  },
+  modifierNotification(espace, { module, notification, changements }) {
+    const n = notificationDe(espace, module, notification).notifications[notification];
+    verifierChangements(changements, ['label', 'description', 'channels', 'subject', 'body', 'screen'], 'd\'un message', {
+      entity: 'ce dont parle un message ne change pas : créez-en un autre', event: 'ce dont parle un message ne change pas : créez-en un autre',
+    });
+    if (changements.subject === null) echec('l\'objet d\'un message est obligatoire', 'parametres-invalides');
+    fusionner(n, structuredClone(changements));
+  },
+  supprimerNotification(espace, { module, notification }) {
+    const doc = notificationDe(espace, module, notification);
+    const usages = fichiersDesFonctionnalites(espace, module, /^[^/]+\.json$/).flatMap(([, , d]) => [
+      ...(Array.isArray(d?.subscriptions) ? d.subscriptions.filter((s) => s.reaction?.notify?.template === notification).map((s) => `la réaction ${enTexte(s, s.id)}`) : []),
+      ...(d?.type === 'workflow' ? (d.transitions ?? []).filter((t) => (t.onComplete ?? []).some((a) => a?.notify?.template === notification)).map((t) => `la transition ${enTexte(t, t.id)}`) : []),
+    ]);
+    if (usages.length) echec(`le message ${enTexte(doc.notifications[notification], notification)} est encore envoyé par ${usages.join(', ')} : retirez l'envoi d'abord`, 'notification-utilisee');
+    delete doc.notifications[notification];
+    if (!Object.keys(doc.notifications).length) espace.fichiers.delete(`modules/${module}/notifications.json`);
+  },
+  // Un traitement planifié, un service externe… : l'élément, et les fichiers que lui seul cite (le contrat d'un service).
+  supprimerAutomatisme(espace, { module, fonctionnalite, element }) {
+    const chemin = `${dossierFonctionnalite(espace, module, fonctionnalite)}/${element}.json`;
+    const doc = espace.fichiers.get(chemin);
+    if (typeof doc?.type !== 'string' || doc.type === 'workflow') echec(`la fonctionnalité « ${fonctionnalite} » n'a pas de traitement ni de service « ${element} »`, 'element-inconnu');
+    if (doc.type === 'service') {
+      const appels = fichiersDesFonctionnalites(espace, module, /^subscriptions\.json$/).flatMap(([, , d]) => (d.subscriptions ?? []).filter((s) => s.reaction?.callService?.service === element));
+      if (appels.length) echec(`le service ${enTexte(doc, element)} est appelé par ${appels.map((s) => `la réaction ${enTexte(s, s.id)}`).join(', ')} : retirez-la d'abord`, 'service-utilise');
+      const contrat = `modules/${module}/${doc.contract}`;
+      if (![...espace.fichiers].some(([f, d]) => f !== chemin && f.startsWith(`modules/${module}/features/`) && d?.type === 'service' && d.contract === doc.contract)) espace.fichiers.delete(contrat);
+      const essais = espace.fichiers.get('trial.json');
+      if (essais?.services) {
+        delete essais.services[`${module}:${element}`];
+        if (!Object.keys(essais.services).length) delete essais.services;
+      }
+    }
+    espace.fichiers.delete(chemin);
   },
   ajouterApi(espace, { module, fonctionnalite, api, position }) {
     const dossier = dossierFonctionnalite(espace, module, fonctionnalite);
@@ -2099,6 +2224,7 @@ const OPERATIONS = {
       settings: 'le droit sur un paramètre s\'accorde et se retire par accorderParametre et retirerParametre',
       scope: 'la portée se définit par definirPortee',
       for: 'la condition de rattachement se pose par conditionnerRole',
+      replacements: 'la gestion des remplacements se confie et se retire par confierRemplacements et retirerRemplacements',
     });
     if (changements.label === null) echec('le libellé d\'un rôle est obligatoire', 'parametres-invalides');
     fusionner(r, structuredClone(changements));
@@ -2596,6 +2722,20 @@ const OPERATIONS = {
     if (!(r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » ne lance pas « ${nom} »`, 'autorisation-inconnue');
     r.imports = r.imports.filter((x) => x !== nom);
     if (!r.imports.length) delete r.imports;
+  },
+  // Remplacements d'approbateurs qu'un rôle gère (rubrique replacements, docs/conception-remplacements.md, D5).
+  confierRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (r.replacements) echec(`le rôle « ${role} » gère déjà les remplacements`, 'deja-autorise');
+    if (r.for || (r.scope !== undefined && r.scope !== 'all')) echec(`le rôle « ${role} » ne vaut que pour une partie des structures : la gestion des remplacements ne se confie qu'à un rôle sans condition, de portée « toutes »`, 'role-restreint');
+    r.replacements = 'write';
+  },
+  retirerRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!r.replacements) echec(`le rôle « ${role} » ne gère pas les remplacements`, 'autorisation-inconnue');
+    delete r.replacements;
   },
   deposerFichierDImport(espace, { module, depot, nom }) {
     mettreEnPlace(espace, { depot, sorte: 'fichier-d-import', nom, module });

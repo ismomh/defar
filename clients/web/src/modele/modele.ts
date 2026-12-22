@@ -115,6 +115,16 @@ export function tableauPrincipal(ecran: Ecran, entite: Reference, contenu?: Noeu
 }
 
 /**
+ * La liste principale d'un écran, une seule par écran : celle de son entité, à défaut la première hors
+ * tableaux d'une relation. Elle donne le compte du titre et garde son état dans l'adresse ; une autre
+ * liste du même écran, même d'une autre entité, garde le sien pour elle.
+ */
+export function listePrincipale(ecran: Ecran, contenu?: Noeud[]): Composant | null {
+  return (ecran.entity ? tableauPrincipal(ecran, ecran.entity, contenu) : null)
+    ?? tableauxDe(ecran, contenu).find((t) => t.entite !== null && !texteDe(t.composant.attributs.relation))?.composant ?? null;
+}
+
+/**
  * Le tableau qu'exporte un bouton « export » : celui que son attribut target désigne, sinon la première
  * liste, à défaut la première synthèse, hors tableaux d'une relation. C'est la règle du serveur
  * (docs/contrat-api.md, « Export d'un tableau »).

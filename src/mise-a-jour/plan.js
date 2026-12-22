@@ -11,6 +11,8 @@
 // Ce qui n'est pas reconnu demande une décision (« changement-non-reconnu ») : un oubli de ce fichier se voit, il ne
 // passe pas pour un changement sans effet.
 import { isDeepStrictEqual as egal } from 'node:util';
+import { circuitsHerites, elementGarde, obstacles, reglesChangees } from './circuits.js';
+import { traducteur } from './noms.js';
 
 export const FORMAT_PLAN = 'defar-mise-a-jour/1';
 export const EFFETS = ['decision', 'loss', 'automatic', 'none'];
@@ -33,114 +35,6 @@ export function renommagesDepuis(avant, apres) {
   });
 }
 
-/**
- * Suit chaque élément du modèle de départ à travers les renommages, dans l'ordre : une chaîne (A → B → C), un nom
- * réutilisé et deux noms échangés donnent le bon élément. Un nom d'arrivée déjà porté par un autre élément veut dire
- * que celui-ci avait été supprimé.
- * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map, codes: Map }} ancienne clé → clé dans le nouveau modèle
- */
-function suivre(avant, renommages) {
-  const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
-  const membres = new Map(Object.entries(avant.entities).map(([k, e]) => [k, new Map(Object.keys(e.members).map((m) => [m, m]))]));
-  const parametres = new Map(Object.keys(avant.settings ?? {}).map((k) => [k, k]));
-  const documents = new Map(Object.keys(avant.documents ?? {}).map((k) => [k, k]));
-  const codes = new Map(Object.entries(avant.enums).map(([k, e]) => [k, new Map(e.values.map((v) => [v.code, v.code]))]));
-  const appliquer = (table, de, vers) => {
-    const suivi = [...table].find(([, courant]) => courant === de)?.[0];
-    for (const [k, courant] of table) if (courant === vers) table.set(k, null);
-    if (suivi !== undefined) table.set(suivi, vers);
-  };
-  for (const r of renommages) {
-    const [de, vers] = [`${r.module}:${r.ancien}`, `${r.module}:${r.nouveau}`];
-    if (r.genre === 'entite') appliquer(entites, de, vers);
-    else if (r.genre === 'parametre') appliquer(parametres, de, vers);
-    else if (r.genre === 'document') appliquer(documents, de, vers);
-    else if (r.genre === 'code') { const table = codes.get(`${r.module}:${r.enumeration}`); if (table) appliquer(table, r.ancien, r.nouveau); } else if (r.genre === 'membre') {
-      const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
-      if (entite) appliquer(membres.get(entite), r.ancien, r.nouveau);
-    }
-  }
-  return { entites, membres, parametres, documents, codes };
-}
-
-/**
- * Modèle de départ dont les cycles de vie et les automatismes portent l'identifiant d'aujourd'hui, qui contient le nom
- * de leur fonctionnalité, et les fonctionnalités renommées qui en portent un (la base ne garde le nom que de celles-là).
- */
-function suivreLesFonctionnalites(livre, renommages) {
-  const faits = renommages.filter((r) => r.genre === 'fonctionnalite');
-  if (!faits.length) return { avant: livre, renommees: [] };
-  const suivi = (feature) => faits.reduce((f, r) => (f === `${r.module}:${r.ancien}` ? `${r.module}:${r.nouveau}` : f), feature);
-  const suivre = (x, id) => `${suivi(x.feature)}${id.slice(x.feature.length)}`;
-  const traduire = (x) => ({ ...x, feature: suivi(x.feature), ...(x.origin ? { origin: { ...x.origin, element: suivre(x, x.origin.element) } } : {}) });
-  const parIdentifiant = (x) => ({ ...traduire(x), id: suivre(x, x.id) });
-  return {
-    avant: {
-      ...livre,
-      workflows: livre.workflows.map(parIdentifiant),
-      ...(livre.timers ? { timers: livre.timers.map(parIdentifiant) } : {}),
-      ...(livre.services ? { services: Object.fromEntries(Object.entries(livre.services).map(([k, s]) => [k, traduire(s)])) } : {}),
-    },
-    renommees: [...new Set([...livre.workflows, ...(livre.timers ?? [])].map((x) => x.feature))].map((f) => ({ ancien: f, nouveau: suivi(f), label: livre.features?.[f]?.label ?? f })).filter((f) => f.ancien !== f.nouveau),
-  };
-}
-
-/**
- * Modèle de départ dont les transitions, circuits et étapes portent leurs noms d'aujourd'hui : la comparaison ne voit
- * plus que les vrais changements. Une ligne par nom changé, avec son premier et son dernier nom.
- */
-function suivreLesCycles(livre, renommages) {
-  if (!renommages.some((r) => ['transition', 'circuit', 'etape'].includes(r.genre))) return { avant: livre, renommes: [] };
-  const avant = structuredClone(livre);
-  const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
-  const renommes = [];
-  const EXISTE = {
-    transition: (r) => (w) => w.transitions.some((t) => t.id === r.nouveau),
-    circuit: (r) => (w) => Boolean(w.approvals?.[r.nouveau]),
-    etape: (r) => (w) => Boolean(w.approvals?.[r.circuit]?.steps.some((s) => s.name === r.nouveau)),
-  };
-  const garder = (r, entite, label) => {
-    const deja = renommes.find((x) => x.genre === r.genre && x.entite === entite && x.nouveau === r.ancien && x.circuit === r.circuit);
-    if (deja) deja.nouveau = r.nouveau;
-    else renommes.push({ genre: r.genre, entite, ...(r.circuit ? { circuit: r.circuit } : {}), ancien: r.ancien, nouveau: r.nouveau, label: label ?? r.ancien });
-  };
-  for (const r of renommages) {
-    if (r.genre === 'entite') {
-      for (const [k, courant] of entites) if (courant === `${r.module}:${r.ancien}`) entites.set(k, `${r.module}:${r.nouveau}`);
-      continue;
-    }
-    if (!EXISTE[r.genre]) continue;
-    const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
-    for (const w of avant.workflows.filter((x) => x.entity === entite)) {
-      const champs = Object.values(avant.documents ?? {}).filter((d) => d.entity === entite).flatMap((d) => Object.values(d.fields ?? {}));
-      if (r.genre === 'transition') {
-        const t = w.transitions.find((x) => x.id === r.ancien);
-        if (!t) continue;
-        t.id = r.nouveau;
-        for (const c of Object.values(w.approvals ?? {})) if (c.onReject === r.ancien) c.onReject = r.nouveau;
-        for (const s of champs) if (s.transition === r.ancien) s.transition = r.nouveau;
-        garder(r, entite, t.label);
-      } else if (r.genre === 'circuit') {
-        const c = w.approvals?.[r.ancien];
-        if (!c) continue;
-        w.approvals = Object.fromEntries(Object.entries(w.approvals).map(([k, v]) => [k === r.ancien ? r.nouveau : k, v]));
-        if (c.id === r.ancien) c.id = r.nouveau;
-        for (const t of w.transitions) if (t.approval === r.ancien) t.approval = r.nouveau;
-        for (const s of champs) if (s.step?.startsWith?.(`${r.ancien}.`)) s.step = `${r.nouveau}${s.step.slice(r.ancien.length)}`;
-        for (const x of renommes) if (x.genre === 'etape' && x.entite === entite && x.circuit === r.ancien) x.circuit = r.nouveau;
-        garder(r, entite, c.label);
-      } else {
-        const s = w.approvals?.[r.circuit]?.steps.find((x) => x.name === r.ancien);
-        if (!s) continue;
-        s.name = r.nouveau;
-        for (const x of champs) if (x.step === `${r.circuit}.${r.ancien}`) x.step = `${r.circuit}.${r.nouveau}`;
-        garder(r, entite, s.label);
-      }
-    }
-  }
-  return { avant, renommes: renommes.filter((r) => r.ancien !== r.nouveau).map((r) => ({ ...r, existe: EXISTE[r.genre](r) })) };
-}
-
 /** Propriétés d'un membre qui ne touchent pas les valeurs déjà saisies : présentation, ou contrôle à la prochaine modification. */
 const PRESENTATION = ['label', 'help', 'description', 'multiline', 'readOnly', 'hidden', 'unit'];
 const CONTROLES = ['maxLength', 'minLength', 'min', 'max', 'pattern', 'accept', 'maxSize', 'notInPast', 'notInFuture'];
@@ -148,17 +42,16 @@ const TRAITEES = ['kind', 'name', 'type', 'enum', 'state', 'required', 'unique',
 
 /**
  * Plan de mise à jour.
- * @param {{ avant: object, apres: object, renommages?: object[] }} entree modèles résolus de départ et d'arrivée, et
+ * @param {{ avant: object, apres: object, renommages?: object[], gardes?: object[] }} entree gardes : circuits que la version
+ *   de départ garde d'une version d'avant (./circuits.js) ; modèles résolus de départ et d'arrivée, et
  *   renommages faits entre les deux (format « defar-renommages/1 », dans l'ordre)
  * @returns {{ format, application, from, to, summary, lines: { code, kind, element, effect, text, module?, from? }[] }}
  */
-export function calculerPlan({ avant: livre, apres, renommages = [] }) {
-  const { avant: suiviDesFonctionnalites, renommees } = suivreLesFonctionnalites(livre, renommages);
-  const { avant, renommes } = suivreLesCycles(suiviDesFonctionnalites, renommages);
+export function calculerPlan({ avant: livre, apres, renommages = [], gardes = [] }) {
+  const noms = traducteur(livre, renommages);
+  const { avant, renommees, renommes, suivi, entiteDe, suivreChemin, traduire, etatDe, circuitTraduit } = noms;
   const lignes = [];
   const ligne = (code, kind, element, effect, text, plus = {}) => lignes.push({ code, kind, element, effect, text, ...plus });
-  const suivi = suivre(avant, renommages);
-  const entiteDe = (k) => suivi.entites.get(k) ?? k;
 
   // ---- Modules du catalogue ----
   for (const [nom, m] of Object.entries(apres.modules)) {
@@ -242,34 +135,13 @@ export function calculerPlan({ avant: livre, apres, renommages = [] }) {
     if (JSON.stringify(autres(ancienne)) !== JSON.stringify(autres(nouvelle)) || !egal(ancienne.validations, nouvelle.validations)) ligne('controles-changes', 'constraint', courante, 'none', `Les contrôles de ${nom} changent : un enregistrement existant n'est rejugé que lorsqu'on le modifie.`);
   }
 
-  /** Chemin de relations de l'ancien modèle, avec les noms d'aujourd'hui. */
-  function suivreChemin(entite, chemin) {
-    let ici = entite;
-    return chemin.map((m) => {
-      const courant = suivi.membres.get(ici)?.get(m) ?? m;
-      ici = avant.entities[ici]?.members[m]?.target;
-      return courant;
-    });
-  }
-
-  /** Expression de l'ancien modèle avec les noms d'aujourd'hui : un renommage n'est pas un changement de règle. */
-  function traduire(valeur, entite) {
-    if (Array.isArray(valeur)) return valeur.map((v) => traduire(v, entite));
-    if (!valeur || typeof valeur !== 'object') return valeur;
-    return Object.fromEntries(Object.entries(valeur).map(([cle, v]) => {
-      if (cle === 'var' && typeof v === 'string') return [cle, suivreChemin(entite, v.split('.')).join('.')];
-      if (cle === 'setting' && typeof v === 'string') return [cle, suivi.parametres.get(v) ?? v];
-      return [cle, traduire(v, entite)];
-    }));
-  }
-
   function comparerMembre({ ancien, nouveau, nom, element }) {
     const champ = `Le champ ${dit(lib(nouveau))} de ${nom}`;
     const dire = (code, effect, text) => ligne(code, 'member', element, effect, `${champ} ${text}`);
     if (ancien.computed && !nouveau.computed) dire('calcul-retire', 'decision', 'n\'est plus calculé : quelle valeur pour les enregistrements existants ?');
     else if (!ancien.computed && nouveau.computed) dire('calcul-ajoute', 'decision', 'est désormais calculé : ses valeurs saisies ne servent plus.');
     else if (!egal(ancien.computed, nouveau.computed)) dire('calcul-change', 'none', 'se calcule autrement, à la prochaine lecture.');
-    if (ancien.kind !== nouveau.kind || ancien.type !== nouveau.type) { dire('type-change', 'decision', `change de type (${ancien.type ?? 'relation'} devient ${nouveau.type ?? 'relation'}) : comment convertir ses valeurs ?`); return; }
+    if (ancien.kind !== nouveau.kind || ancien.type !== nouveau.type) { ligne('type-change', 'member', element, 'decision', `${champ} change de type (${ancien.type ?? 'relation'} devient ${nouveau.type ?? 'relation'}) : comment convertir ses valeurs ?`, { type: ancien.type }); return; }
     if (ancien.enum !== nouveau.enum) dire('liste-changee', 'decision', 'prend ses valeurs dans une autre liste : comment remplacer les anciennes ?');
     if (ancien.relation !== nouveau.relation || Boolean(ancien.composition) !== Boolean(nouveau.composition)) dire('relation-changee', 'decision', 'relie les enregistrements autrement : que deviennent les liens existants ?');
     else if (nouveau.target && entiteDe(ancien.target) !== nouveau.target) dire('cible-changee', 'decision', `désigne maintenant ${dit(singulier(apres.entities[nouveau.target]))} : que deviennent les liens existants ?`);
@@ -312,21 +184,30 @@ export function calculerPlan({ avant: livre, apres, renommages = [] }) {
       const nom = dit(ancien.approvals[t.approval].label ?? t.label ?? t.id);
       const change = !suivante ? `l'action ${dit(t.label ?? t.id)} n'existe plus`
         : suivante.approval !== t.approval || !nouveau.approvals?.[t.approval] ? 'l\'action suit un autre circuit, ou n\'en suit plus'
-          : t.from.some((e) => !suivante.from.includes(e)) ? `l'action ne part plus de ${liste(t.from.filter((e) => !suivante.from.includes(e)).map((e) => libelleEtat(avant, ancien, e)))}`
+          : t.from.some((e) => !suivante.from.includes(etatDe(ancien, e))) ? `l'action ne part plus de ${liste(t.from.filter((e) => !suivante.from.includes(etatDe(ancien, e))).map((e) => libelleEtat(avant, ancien, e)))}`
             : differenceDeCircuit(circuitTraduit(ancien, t.approval), nouveau.approvals[t.approval]);
-      if (change) ligne('circuit-change', 'approval', element, 'decision', `Le circuit ${nom} change (${change}) : les demandes en cours finissent-elles comme prévu, ou recommencent-elles ?`);
+      if (!change) {
+        const regles = reglesChangees(noms, ancien, t, apres);
+        if (regles.length) ligne('regle-de-circuit-changee', 'approval', element, 'none', `Le circuit ${nom} s'appuie sur ${liste(regles)}, qui change : les demandes en cours suivent la nouvelle règle.`);
+        continue;
+      }
+      const empeche = obstacles(noms, ancien, t, apres);
+      ligne('circuit-change', 'approval', element, 'decision', `Le circuit ${nom} change (${change}) : ${empeche.length
+        ? `les demandes en cours ne peuvent pas finir comme prévu, car ${empeche.join(' ; ')}. Recommencent-elles ?`
+        : 'les demandes en cours finissent-elles comme prévu, ou recommencent-elles ?'}`, {
+        ...(empeche.length ? { cannotFinish: true } : {}), ...(suivante?.approval ? {} : { noCircuit: true }) });
     }
     for (const t of nouveau.transitions.filter((x) => x.approval && !circuits.some((y) => y.id === x.id))) ligne('circuit-ajoute', 'approval', `${nouveau.id}.${t.id}`, 'automatic', `L'action ${dit(t.label ?? t.id)} passe désormais par un circuit, pour les prochaines demandes.`);
     const reste = (w, m) => JSON.stringify([w.initial, w.final, w.editableStates, w.transitions.map(({ label, ...t }) => t), m]);
     if (reste(ancien) !== reste(nouveau)) ligne('cycle-change', 'workflow', nouveau.id, 'none', `Le cycle de vie ${dit(nouveau.label ?? nouveau.id)} change : les actions possibles suivent la nouvelle version, l'état de chaque enregistrement reste.`);
     const sansSortie = (w) => new Set(Object.keys(etatsDe(w === nouveau ? apres : avant, w)).filter((e) => !w.final.includes(e) && !w.transitions.some((t) => t.from.includes(e))));
     // Seuls les états qui existaient déjà peuvent porter des enregistrements.
-    const [avantBloques, connus] = [sansSortie(ancien), etatsDe(avant, ancien)];
-    for (const e of sansSortie(nouveau)) if (e in connus && !avantBloques.has(e)) ligne('etat-sans-sortie', 'state', `${nouveau.id}.${e}`, 'decision', `Plus aucune action ne part de l'état ${dit(libelleEtat(apres, nouveau, e))} : que deviennent les enregistrements qui y sont ?`);
+    const [avantBloques, connus] = [sansSortie(ancien), etatsDe(avant, ancien)].map((xs) => new Set([...(xs instanceof Set ? xs : Object.keys(xs))].map((e) => etatDe(ancien, e))));
+    for (const e of sansSortie(nouveau)) if (connus.has(e) && !avantBloques.has(e)) ligne('etat-sans-sortie', 'state', `${nouveau.id}.${e}`, 'decision', `Plus aucune action ne part de l'état ${dit(libelleEtat(apres, nouveau, e))} : que deviennent les enregistrements qui y sont ?`);
   }
-  function circuitTraduit(w, id) {
-    const c = traduire(w.approvals[id], w.entity);
-    return { ...c, ...(c.excludeApprovers ? { excludeApprovers: c.excludeApprovers.map((m) => suivreChemin(w.entity, [m])[0]) } : {}) };
+  // Demandes plus anciennes encore, que la version de départ laissait finir : leur circuit reste, sauf si le modèle ne le permet plus.
+  for (const h of circuitsHerites({ avant: livre, apres, renommages, gardes })) {
+    if (h.empeche.length) ligne('circuit-garde-bloque', 'approval', elementGarde(h), 'decision', `Les demandes déposées sous la version ${h.version} suivent encore l'ancien circuit ${dit(h.label)}, mais ${h.empeche.join(' ; ')}. Recommencent-elles ?`);
   }
   for (const w of apres.workflows) if (!avant.workflows.some((x) => x.id === w.id)) ligne('cycle-ajoute', 'workflow', w.id, 'automatic', `Le cycle de vie ${dit(w.label ?? w.id)} s'ajoute.`);
 

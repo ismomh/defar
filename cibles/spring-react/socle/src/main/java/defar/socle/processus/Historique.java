@@ -62,8 +62,12 @@ final class Historique {
     static final String TRANSITION = "transition";
     static final String ETAPE = "step";
     static final String CLOTURE = "closed";
+    /** Déplacement d'un état retiré par une mise à jour ; écrit par la migration ({@code EtatsDeplaces}), jamais par le moteur. */
+    static final String DEPLACEMENT = "migrated";
     /** Sortes admises par le paramètre {@code kind} de la lecture, dans l'ordre du contrat. */
-    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE);
+    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE, DEPLACEMENT);
+    /** Personne remplacée : clé servie, et clé gardée dans {@code libelles}. */
+    private static final String POUR = "onBehalfOf";
     /** Ce qui a clos les circuits d'un enregistrement supprimé. */
     static final String SUPPRESSION = "deleted";
 
@@ -167,7 +171,7 @@ final class Historique {
     }
 
     /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
-    void transition(Session session, Entite e, Workflow w, Transition t, String depart, Map<String, Object> apres) {
+    void transition(Session session, Entite e, Workflow w, Transition t, String depart, Map<String, Object> apres, String pour) {
         Entree entree = new Entree(TRANSITION);
         entree.transition = t.id();
         entree.depart = depart;
@@ -175,6 +179,7 @@ final class Historique {
         entree.libelles.put("transitionLabel", t.libelle());
         entree.libelles.put("fromLabel", libelleEtat(e, w, depart));
         entree.libelles.put("toLabel", libelleEtat(e, w, t.vers()));
+        remplacee(entree, pour);
         entree.valeurs = valeursExigees(t, apres);
         consigner(e.ref(), (String) apres.get(Magasin.ID), session, entree);
     }
@@ -182,10 +187,11 @@ final class Historique {
     /**
      * Décision d'une étape (rang {@code i} du circuit {@code a}) : {@code approved}, {@code rejected} ou {@code skipped}.
      * {@code ouverteLe} : instant où l'étape est devenue attendue. Une étape passée l'est par le système ; un accord
-     * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement.
+     * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement. {@code pour} : la personne
+     * remplacée par qui décide, ou {@code null}.
      */
-    void etape(Session session, Approbation a, int i, String issue, String ouverteLe) {
-        TransitionDe td = workflows.transition(a.entite, a.transition);
+    void etape(Session session, Approbation a, int i, String issue, String ouverteLe, String pour) {
+        TransitionDe td = workflows.transitionDe(a);
         Circuit circuit = td.workflow().circuits().get(a.circuit);
         Workflows.Etape def = circuit.etapes().get(i);
         Entree entree = new Entree(ETAPE);
@@ -199,6 +205,7 @@ final class Historique {
         entree.ouverteLe = ouverteLe;
         entree.libelles.put("circuitLabel", circuit.libelle());
         entree.libelles.put("stepLabel", def.libelle());
+        remplacee(entree, pour);
         if (Approbation.Etape.APPROUVEE.equals(issue)) {
             Map<String, Object> enr = moteur.magasin().lire(moteur.modele().entite(a.entite), a.enregistrement);
             entree.valeurs = enr == null ? null : valeursExigees(td.transition(), enr);
@@ -206,9 +213,25 @@ final class Historique {
         consigner(a.entite, a.enregistrement, Approbation.Etape.PASSEE.equals(issue) ? Session.SYSTEME : session, entree);
     }
 
+    /** Personne remplacée par l'auteur d'une décision (docs/conception-remplacements.md, D11), figée avec son nom comme l'auteur. */
+    private void remplacee(Entree entree, String login) {
+        if (login != null) {
+            Map<String, Object> personne = new LinkedHashMap<>();
+            personne.put("login", login);
+            personne.put("label", moteur.nomDe(login));
+            entree.libelles.put(POUR, personne);
+        }
+    }
+
+    private static void servirLaPersonneRemplacee(Map<String, Object> sortie, Ligne l) {
+        if (l.libelles().get(POUR) != null) {
+            sortie.put(POUR, l.libelles().get(POUR));
+        }
+    }
+
     /** Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}. */
     void cloture(Session session, Approbation a, String issue, String closePar) {
-        Circuit circuit = workflows.transition(a.entite, a.transition).workflow().circuits().get(a.circuit);
+        Circuit circuit = workflows.transitionDe(a).workflow().circuits().get(a.circuit);
         Entree entree = new Entree(CLOTURE);
         entree.circuit = circuit.id();
         entree.run = a.id;
@@ -266,9 +289,10 @@ final class Historique {
      * @param instant    instant ISO
      * @param par        identifiant de connexion, ou {@code null} pour le système
      * @param parLibelle nom affiché de la personne au moment de l'acte
+     * @param pourLibelle nom affiché de la personne remplacée, ou {@code null} si la décision a été prise en son propre nom
      * @param issue      issue d'une étape ({@code approved}, {@code rejected}, {@code skipped}), ou {@code null}
      */
-    record Acte(String instant, String par, String parLibelle, String issue) {
+    record Acte(String instant, String par, String parLibelle, String pourLibelle, String issue) {
     }
 
     /** Dernière entrée d'étape {@code etape} du tour {@code run} d'un circuit, ou {@code null} si l'étape n'y est pas décidée. */
@@ -295,7 +319,8 @@ final class Historique {
             return null;
         }
         Ligne l = lignes.get(0);
-        return new Acte(l.instant(), l.par(), l.parLibelle(), l.issue());
+        String pour = l.libelles().get(POUR) instanceof Map<?, ?> personne && personne.get("label") instanceof String nom ? nom : null;
+        return new Acte(l.instant(), l.par(), l.parLibelle(), pour, l.issue());
     }
 
     /**
@@ -449,6 +474,13 @@ final class Historique {
                 sortie.put("fromLabel", l.libelles().get("fromLabel"));
                 sortie.put("to", l.arrivee());
                 sortie.put("toLabel", l.libelles().get("toLabel"));
+                servirLaPersonneRemplacee(sortie, l);
+            }
+            case DEPLACEMENT -> {
+                sortie.put("from", l.depart());
+                sortie.put("fromLabel", l.libelles().get("fromLabel"));
+                sortie.put("to", l.arrivee());
+                sortie.put("toLabel", l.libelles().get("toLabel"));
             }
             case ETAPE -> {
                 sortie.put("circuit", l.circuit());
@@ -464,6 +496,7 @@ final class Historique {
                 sortie.put("stepLabel", l.libelles().get("stepLabel"));
                 sortie.put("openedAt", l.ouverteLe());
                 sortie.put("outcome", l.issue());
+                servirLaPersonneRemplacee(sortie, l);
             }
             case CLOTURE -> {
                 sortie.put("circuit", l.circuit());

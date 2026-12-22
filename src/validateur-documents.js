@@ -6,6 +6,7 @@
 // ne le lit pas (document-revele-membre), spécimen lu hors du rendu (specimen-lu-hors-rendu).
 import { pointeur } from './anomalies.js';
 import { controlerRessource } from './ressources.js';
+import { typeAdmis } from './fichiers-admis.js';
 import { cheminDuGabarit, inventaireDe } from './documents.js';
 import { entitesCloisonnees } from './validateur-organisation.js';
 import { indexDesUtilisations } from './utilisations.js';
@@ -106,6 +107,27 @@ function inventaireDuDocument(v, m, nom, d, fichier) {
   if (controlerRessource(rel, r.octets).length) return null; // ressource-invalide, signalée sur la ressource
   const inventaire = inventaireDe(r.octets, r.empreinte);
   return inventaire.problemes.length ? null : inventaire;
+}
+
+/**
+ * Décision que le document montre (nom ou signature) alors qu'un remplaçant a pu la prendre, sans champ qui dise pour
+ * qui (docs/conception-remplacements.md, section « Documents ») : un avertissement par étape ou transition.
+ */
+function signalerLesRemplacementsTus(v, fichier, base, d, workflows) {
+  const admetUnRemplacant = (source) => workflows.some((w) => {
+    const circuit = source.step !== undefined ? source.step.split('.')[0] : (w.transitions ?? []).find((t) => t.id === source.transition)?.approval;
+    return Boolean(circuit && w.approvals?.[circuit]?.delegation);
+  });
+  const acte = (source) => (source.step !== undefined ? `step ${source.step}` : source.transition !== undefined ? `transition ${source.transition}` : null);
+  const champs = Object.entries(d.fields ?? {}).filter(([, s]) => acte(s));
+  const dits = new Set(champs.filter(([, s]) => s.show === 'onBehalfOf').map(([, s]) => acte(s)));
+  for (const [nom, source] of champs) {
+    if (!['by', 'signature'].includes(source.show) || dits.has(acte(source)) || !admetUnRemplacant(source)) continue;
+    dits.add(acte(source));
+    const quoi = source.step !== undefined ? `l'étape « ${source.step} »` : `la transition « ${source.transition} »`;
+    v.avertissement('remplacement-non-mentionne', fichier, pointeur(...base, 'fields', nom),
+      `le circuit admet un remplaçant, mais le document ne dit pas pour qui ${quoi} a été décidée : liez un champ de texte à la personne remplacée (show : onBehalfOf)`);
+  }
 }
 
 /** Sortes de champ admises par une source, et ce qu'elle y écrit (pour le message). */
@@ -235,6 +257,7 @@ export function verifierDocuments(v, m) {
         }
       }
     }
+    signalerLesRemplacementsTus(v, fichier, base, d, workflows.filter((w) => w.entity === d.entity));
     if (champs) {
       for (const n of champs.keys()) {
         if (!Object.hasOwn(d.fields ?? {}, n) && !vides.has(n)) {
@@ -270,9 +293,9 @@ export function verifierDocuments(v, m) {
         `« ${p.produce.attachTo} » doit être un attribut de type file en lecture seule (readOnly) de « ${p.entity} » : le document produit y est attaché`);
       continue;
     }
-    // Le PDF produit est attaché sans passer par le dépôt (POST /api/files), qui seul contrôle accept et maxSize : un
+    // Le PDF produit est attaché par le système, sans les contrôles d'accept et de maxSize que subit une personne : un
     // attribut qui n'admet pas le PDF, ou qui borne une taille que le modèle ne borne pas, est refusé.
-    if (Array.isArray(a.accept) && !a.accept.includes('application/pdf')) {
+    if (!typeAdmis(a.accept, { name: 'document.pdf', contentType: 'application/pdf' })) {
       v.erreur('document-attache-invalide', p.fichier, pointeur(...p.chemin, 'attachTo'),
         `« ${p.produce.attachTo} » n'admet pas le PDF (accept : ${a.accept.join(', ')}) : ajoutez application/pdf, ou retirez accept`);
       continue;

@@ -48,12 +48,16 @@ function surveiller(page) {
   page.on('pageerror', (e) => problemes.push(e.message));
   return problemes;
 }
-/** Décide toutes les lignes à trancher de la revue ouverte : celles de `garder` gardées, les autres écartées. */
+/** Décide la revue ouverte : lignes à regarder de près de `garder` gardées, les autres écartées ; puis « Tout garder ». */
 async function trancher(page, garder = []) {
+  const tout = page.locator('wf-button[data-action="revue-tout-garder"]');
+  if (await tout.count()) await tout.click();
   for (const indice of await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point)))) {
     await page.locator(`[data-point="${indice}"] button`, { hasText: garder.includes(indice) ? 'Garder' : 'Écarter' }).click();
   }
 }
+/** Ouvre l'onglet « Ce que verra l'utilisateur » de la colonne de détail. */
+const ongletApercu = (page) => page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Ce que verra' }).click();
 /** Ouvre l'onglet « Modèle » de la colonne de détail (vues métier). */
 const ongletModele = (page) => page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
 
@@ -206,6 +210,7 @@ test('revue : vues « écran » et « droits »', { skip: raison }, async (t) =>
     await page.goto(`${studio.adresse}#/propositions/${p2.id}`);
     await page.locator('[data-vue-ecran]').waitFor({ state: 'detached' });
     await page.locator('[data-ligne]').first().waitFor();
+    await ongletModele(page);
     await trancher(page, [0]); // l'aide du commentaire est une hypothèse : gardée
     await page.locator('[data-vues-metier] wf-card', { hasText: 'Réservation' }).first().waitFor({ state: 'attached' });
     assert.equal(await page.locator('[data-vue-ecran], [data-vue-droits]').count(), 0);
@@ -472,9 +477,9 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await menu.getAttribute('collapsible'), '');
     // Groupes, icônes, compteurs réels (aucune anomalie, une proposition en attente).
     assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Travail']);
-    // Quinze entrées, dont « Bon de livraison », « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
+    // Dix-sept entrées, dont « Versions livrées », « Automatismes » (toujours là depuis la maquette UX-L5), « Bon de livraison », « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
     // « Paramètres » y est toujours depuis la relecture de l'étape 9 (remarque 5).
-    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 15);
+    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 17);
     assert.equal((await menu.locator('.wf-sidebar-link', { hasText: 'Propositions' }).locator('.wf-sidebar-badge.is-alert').textContent()).trim(), '1');
     assert.equal(await menu.locator('.wf-sidebar-link.is-active').getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('nav[aria-label="Fil d\'Ariane"]').count(), 1);
@@ -488,7 +493,7 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await page.evaluate(() => localStorage.getItem('wf-sidebar:studio')), '1');
     assert.equal(await menu.locator('.wf-sidebar-toggle').getAttribute('aria-label'), 'Déplier le panneau');
     const noms = await menu.locator('.wf-sidebar-link').evaluateAll((liens) => liens.map((a) => a.getAttribute('aria-label')));
-    assert.equal(noms.length, 15);
+    assert.equal(noms.length, 17);
     assert.ok(noms.every(Boolean), 'chaque icône a un nom accessible');
     assert.ok(noms.includes('Vue d\'ensemble'));
     assert.ok((await page.locator('.wf-layout-sidebar').boundingBox()).width <= 64, 'rail de 60 px');
@@ -563,8 +568,10 @@ test('revue : « Ce que verra l\'utilisateur », par persona, avec le jeu d\'ess
     const problemes = surveiller(page);
     await page.goto(`${studio.adresse}#/propositions/${id}`);
     const zone = page.locator('[data-apercu]');
+    await page.locator('[data-ligne]').first().waitFor();
+    await ongletApercu(page);
     await zone.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
-    assert.ok(await zone.isVisible(), 'onglet ouvert d\'office pour une proposition qui touche des écrans');
+    assert.ok(await zone.isVisible());
     const refs = await zone.locator('[data-apercu-ecran]').evaluateAll((s) => s.map((x) => x.dataset.apercuEcran));
     assert.equal(refs[0], 'reservations:reservation-validation', 'écran modifié directement, en premier');
     assert.ok(!refs.includes('reservations:reservation-detail'), 'écran touché indirectement : replié, pas rendu d\'office');
@@ -621,7 +628,7 @@ const contrasteDe = (locator) => locator.evaluate((e) => {
   return (a + 0.05) / (b + 0.05);
 });
 
-test('relecture : une proposition qui repasse « en attente » sous les yeux de l\'analyste repart cochée d\'office, points à trancher', { skip: raison }, async (t) => {
+test('relecture : une proposition qui repasse « en attente » sous les yeux de l\'analyste se rouvre sans aucun choix fait', { skip: raison }, async (t) => {
   const dossier = copie('gestion-salles', 'gestion-salles-repasse');
   const studio = await demarrerStudio(dossier, { catalogue: CATALOGUE, wf: WF, moteur: 'simule' });
   const poster = async (chemin, corps) => (await fetch(studio.base + chemin, { method: 'POST', headers: { 'x-defar-jeton': studio.jeton, 'content-type': 'application/json' }, body: JSON.stringify(corps) })).json();
@@ -637,10 +644,9 @@ test('relecture : une proposition qui repasse « en attente » sous les yeux de 
     await page.goto(`${studio.adresse}#/propositions/${p.id}`);
     await page.getByText('Lignes de la proposition').waitFor();
     await poster('/api/brouillon/revenir', { etape: 0 });
-    await page.locator('wf-checkbox[data-indice]').first().waitFor({ timeout: 10000 });
-    const cochees = await page.locator('wf-checkbox[data-indice] input').evaluateAll((l) => l.map((i) => i.checked));
-    assert.deepEqual(cochees, [true, true, true, true], 'lignes du périmètre cochées d\'office');
-    assert.equal(await page.locator('[data-compte-revue]').textContent(), 'Tranchez les 2 points en attente');
+    await page.locator('wf-segmented[data-decision]').first().waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('wf-segmented[data-decision]').count(), 6);
+    assert.equal(await page.locator('[data-compte-revue]').textContent(), 'Il reste 6 choix à faire');
     assert.equal(await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').getAttribute('disabled'), '');
     assert.deepEqual(problemes, []);
   } finally {
@@ -684,6 +690,8 @@ test('relecture : menu (contrastes, erreurs, téléphone) et mise en page des ma
 
     // Revue (Revue.dc.html) : « Après acceptation… » sur la ligne des onglets ; « Vu par » sur la ligne du choix.
     await page.goto(`${studio.adresse}#/propositions/${id}`);
+    await page.locator('[data-ligne]').first().waitFor();
+    await ongletApercu(page);
     await page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
     const onglets = await page.locator('wf-tabs[data-onglets="revue"] > .wf-tabs-head').boundingBox();
     const apres = await page.locator('.studio-detail-tete .studio-petit').boundingBox();

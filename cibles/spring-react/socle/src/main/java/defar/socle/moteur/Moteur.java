@@ -419,6 +419,15 @@ public final class Moteur {
         horlogeFigee = lu.truncatedTo(ChronoUnit.MILLIS);
     }
 
+    /** Mode essai : reprend une base gardée après sa mise à jour, à cet instant ; ni donnée rechargée, ni minuteur passé. */
+    public void reprendreLEssai(Object instant) {
+        figerHorloge(instant);
+        transaction(() -> {
+            processus.reinitialiserProcessus(Map.of());
+            return null;
+        });
+    }
+
     /** L'horloge est-elle figée (mode essai) ? */
     public boolean horlogeFigee() {
         return horlogeFigee != null;
@@ -482,6 +491,32 @@ public final class Moteur {
             throw new Probleme(401, "unauthenticated", "utilisateur inconnu : " + identifiant);
         }
         return sessionDe(personne);
+    }
+
+    /**
+     * Session d'une autre personne que l'utilisateur de la requête, telle que l'annuaire la connaît (son dernier jeton) :
+     * ses droits du moment, sans agir en son nom ; {@code null} si elle est inconnue. Lue une fois par transaction.
+     */
+    public Session sessionConnue(String login) {
+        return magasin.memoriser("session/" + login, () -> {
+            Annuaire.Personne personne = personneDe(login);
+            return personne == null ? null : sessionDe(personne);
+        });
+    }
+
+    /** Nom affiché de chaque personne de l'annuaire ({@link #nomDe}), par identifiant de connexion : les fiches sont lues ensemble. */
+    public Map<String, String> nomsDesPersonnes() {
+        Map<String, String> noms = new LinkedHashMap<>();
+        annuaire.personnes().forEach(p -> noms.put(p.login(), p.libelle() == null ? p.login() : p.libelle()));
+        Application.Utilisateurs utilisateurs = modele.app().utilisateurs();
+        if (utilisateurs != null) {
+            Entite entite = modele.entite(utilisateurs.entite());
+            List<Map<String, Object>> fiches = magasin.enregistrements(new Requete(modele, entite)).stream()
+                    .filter(enr -> noms.containsKey(enr.get(utilisateurs.identifiant()))).toList();
+            prechargerLesLiens(entite, fiches, null);
+            fiches.forEach(enr -> noms.put((String) enr.get(utilisateurs.identifiant()), affichage(entite, enr)));
+        }
+        return noms;
     }
 
     /**

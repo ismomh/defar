@@ -63,6 +63,8 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
 | `excludedApprovers/1` | un circuit d'approbation porte `excludeApprovers` ; pas de rubrique nouvelle ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), décision 11) |
+| `delegation/1` | un circuit d'approbation porte `delegation` ; pas de rubrique nouvelle, mais deux modèles de notification intégrés de plus ([`conception-remplacements.md`](conception-remplacements.md), D14 ; moteur de référence et `spring-react`) ; aussi quand seul un circuit gardé (`formerCircuits`) le porte |
+| `formerCircuits/1` | le modèle est livré par une mise à jour qui laisse finir des demandes en cours ; ajoute la rubrique `formerCircuits` (`spring-react` ; jamais demandée par un projet, ni connue du moteur de référence, qui n'a pas de version précédente) |
 | `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
 | `exports/1` | un bouton `"operation": "export"` désigne son tableau par `target` ; pas de rubrique nouvelle. Un bouton sans `target` ne la demande pas : le modèle reste identique à l'octet ([`conception-rapports.md`](conception-rapports.md), « Modèle, capacité, versions ») |
 
@@ -419,6 +421,7 @@ Valeurs posées par la résolution :
 | circuit `onNoApprover` | `block` (ou `skip`) |
 | circuit `allowSelfApproval` | `false` |
 | circuit `excludeApprovers` | absent s'il n'est pas déclaré ; relations de l'entité vers une personne (`business-lifecycle` 2.6.0, requiert `excludedApprovers/1`) |
+| circuit `delegation` | absent si le circuit n'admet pas de remplaçant ; `{}` : tout utilisateur ; `{ "role": "module:role" }` : un porteur de ce rôle (`business-lifecycle` 2.7.0, requiert `delegation/1`) |
 | étape `name` | absent s'il n'est pas déclaré (`business-lifecycle` 2.3.0) |
 
 - Approbateur d'une étape (et `escalateTo`) : `{ "role": "module:rôle" }`, `{ "user": "login" }` ou `{ "rule": réf, "with": { … } }`.
@@ -526,6 +529,17 @@ Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'
 - `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
 - Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
 
+### `formerCircuits`
+
+Ajoutée à la livraison d'une mise à jour, jamais par `npm run resoudre` ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M7). Une liste : les circuits d'une version précédente que des demandes en cours suivent encore, sous les noms d'aujourd'hui.
+
+| Clé | Contenu |
+|---|---|
+| `version` | version dont le circuit garde la définition, celle que retient chaque circuit ouvert |
+| `workflow` | identifiant du cycle de vie |
+| `transition`, `reject` | l'action que le circuit franchit et son action de refus (`null` sans refus), comme dans `workflows` |
+| `approval` | le circuit, comme dans `approvals` |
+
 ### `imports`
 
 Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données »), rubrique présente seulement si le projet en déclare au moins une (capacité `import/1`), placée après `documents` (ou à sa place sans document). Les valeurs par défaut sont écrites, pour qu'une cible n'ait rien à supposer :
@@ -548,6 +562,7 @@ Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données �
 
 - Clés `module:nom`, dans l'ordre des modules puis de `imports.json` ; `entity` qualifiée ; `match` vaut la clé métier quand il n'est pas déclaré ; `onExisting` vaut `reject` par défaut ; `exempt.rules` sont qualifiées. `description`, `constants`, `states`, `openCircuits`, `exempt`, `unscoped` et `correctClosed` sont absents s'ils ne sont pas déclarés.
 - Le droit de lancer une reprise vit dans `moduleRoles[…].imports` (liste de clés `module:nom`).
+- `moduleRoles[…].replacements` (`"write"`) : le rôle gère les remplacements d'autrui ; présent seulement si un circuit de son module en admet.
 
 ### `events`
 
@@ -604,6 +619,7 @@ Reprises de données ([`metamodele.md`](metamodele.md), « Reprise de données �
 ```
 
 - Deux modèles **intégrés**, fournis par le moteur de workflow et présents dans tout modèle : `approval-requested` et `approval-reminder` (`NOTIFICATIONS_INTEGREES`). Ils utilisent les variables propres au moteur `{{_step}}`, `{{_entity}}`, `{{_since}}`.
+- Si un circuit admet un remplaçant (`delegation/1`), deux de plus : `replacement-started` et `replacement-changed` (`NOTIFICATIONS_DES_REMPLACEMENTS` ; variables `{{_absent}}`, `{{_replacement}}`, `{{_from}}`, `{{_to}}`, `{{_pending}}`, `{{_change}}`, `{{_by}}`). La demande faite à un remplaçant a en plus `{{_onBehalfOf}}`.
 - Modèles des modules : la clé est qualifiée, `id` reste court. `channels` vaut `["inApp"]` par défaut, `body` `""` ; `entity`, `event` et `screen` sont qualifiés ou `null`.
 
 ### `seed`

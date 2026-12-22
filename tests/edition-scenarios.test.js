@@ -123,13 +123,13 @@ describe('ce que lit et propose l\'assistant', () => {
     const avec = (expect) => surEtape('modifierEtape', 0, { etape: { ...etapes[0], expect } });
     const { expect } = etapes[0];
     const { can, ...sansCan } = expect;
-    assert.deepEqual(await signalements(avec({ ...expect, values: { ...expect.values, statut: 'SOUMISE' } })), [['attente modifiée']]);
-    assert.deepEqual(await signalements(avec(sansCan)), [['attente modifiée']]);
-    assert.deepEqual(await signalements(avec({ ...expect, can: can.slice(1) })), [['attente modifiée']]);
-    assert.deepEqual(await signalements(avec({ ...expect, refused: true })), [['attente modifiée']]);
+    assert.deepEqual(await signalements(avec({ ...expect, values: { ...expect.values, statut: 'SOUMISE' } })), [['attente modifiée', 'sensible']]);
+    assert.deepEqual(await signalements(avec(sansCan)), [['attente modifiée', 'sensible']]);
+    assert.deepEqual(await signalements(avec({ ...expect, can: can.slice(1) })), [['attente modifiée', 'sensible']]);
+    assert.deepEqual(await signalements(avec({ ...expect, refused: true })), [['attente modifiée', 'sensible']]);
     assert.deepEqual(await signalements(avec({ ...expect, values: { ...expect.values, participants: 8 }, notified: [] })), [[]]);
     assert.deepEqual(await signalements(surEtape('modifierEtape', 0, { etape: { ...etapes[0], label: 'Autre phrase' } })), [[]]);
-    assert.deepEqual(await signalements(surEtape('retirerEtape', 3), { op: 'supprimerScenario', module: M, scenario: 'annulation' }), [['suppression'], ['suppression']]);
+    assert.deepEqual(await signalements(surEtape('retirerEtape', 3), { op: 'supprimerScenario', module: M, scenario: 'annulation' }), [['suppression', 'sensible'], ['suppression', 'sensible']]);
     const { resumes } = await valide([avec(sansCan)]);
     assert.match(resumes, /ce qu'on attend change à l'étape 1/);
   });

@@ -171,8 +171,12 @@ export function Champ({ c }: { c: Composant }) {
     );
   }
 
+  // Fiche en lecture : libellé discret, et devant sa valeur quand celle-ci tient sur une ligne.
+  const lu = f?.enregistrement !== undefined && f.enregistrement !== null && f.enregistrement._allowed?.update === false && champ.saisie !== 'composition';
+  const classes = `df-champ${champ.lectureSeule ? ' df-champ-lu' : ''}${lu && !membreFinal?.multiline ? ' df-champ-de-front' : ''}`;
+
   return (
-    <div className="df-champ" data-champ={chemin}>
+    <div className={classes} data-champ={chemin}>
       <Form.Item
         label={champ.libelle}
         htmlFor={id}

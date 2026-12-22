@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fabrique.local/schemas/renames/v1.json",
   "title": "Renommages",
-  "description": "Renommages faits sur le projet par l'outillage (fichier renames.json, à la racine du projet, versionné ; docs/conception-mise-a-jour.md, M2). Une cible y lit qu'une entité, un membre, un paramètre applicatif ou un document a changé de nom, pour garder ses données à la mise à jour d'une application en service. Les lignes sont dans l'ordre où les renommages ont été faits ; une ligne ne se retire pas. Le fichier n'est écrit que par l'opération renommer et, dans le Studio Web, par la reprise d'une version antérieure, qui ajoute les renommages inverses.",
+  "description": "Renommages faits sur le projet par l'outillage (fichier renames.json, à la racine du projet, versionné ; docs/conception-mise-a-jour.md, M2). Une cible y lit qu'une entité, un membre, un paramètre applicatif ou un document a changé de nom, pour garder ses données à la mise à jour d'une application en service. Les lignes sont dans l'ordre où les renommages ont été faits ; une ligne ne se retire pas. Le fichier n'est écrit que par l'opération renommer et, dans le Studio Web, par la reprise d'une version antérieure, qui ajoute les renommages inverses. Un module du catalogue porte le sien, à côté de son module.json : son auteur y garde les renommages faits de version en version.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -16,7 +16,7 @@
       "type": "object",
       "properties": {
         "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document", "import", "code", "transition", "circuit", "step", "feature"] },
-        "module": { "description": "Module local de l'élément.", "type": "string", "minLength": 1 },
+        "module": { "description": "Module de l'élément : un module local, ou le module du catalogue qui porte le fichier.", "type": "string", "minLength": 1 },
         "entity": { "description": "Entité du membre, de la transition, du circuit ou de l'étape renommés, sous le nom qu'elle portait à ce moment.", "type": "string", "minLength": 1 },
         "enum": { "description": "Liste de valeurs du code renommé (un état de cycle de vie est un code).", "type": "string", "minLength": 1 },
         "circuit": { "description": "Circuit de l'étape renommée, sous le nom qu'il portait à ce moment.", "type": "string", "minLength": 1 },

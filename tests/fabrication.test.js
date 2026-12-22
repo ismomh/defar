@@ -263,7 +263,7 @@ describe('contrôles dérivés du modèle', () => {
   test('l\'application conforme au modèle passe tous les contrôles', async () => {
     const bilan = await controler(() => {});
     assert.equal(bilan.ok, true, rapportControles(bilan));
-    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'courriels', 'droits', 'exports', 'historique', 'transitions', 'validation']);
+    assert.deepEqual(Object.keys(bilan.familles).sort(), ['agregats', 'anonyme', 'calendriers', 'cloisonnement', 'courriels', 'droits', 'exports', 'fichiers', 'historique', 'personnel', 'transitions', 'validation', 'voies']);
     assert.ok(bilan.total > 300);
   });
 

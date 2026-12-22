@@ -97,6 +97,10 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `reglerCourriels` | `contenu` : `notice` (les courriels ne citent rien de la demande) ou `full` (défaut, `email` retiré d'`app.json`) |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
 | `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
+| `modifierEvenement`, `supprimerEvenement` | `module`, `evenement`, et `changements` (label, description, version, payload) : l'entité d'un événement ne change pas ; un événement émis, écouté, exporté ou cité par un message ne se supprime pas |
+| `modifierAbonnement`, `supprimerAbonnement` | `module`, `fonctionnalite`, `abonnement`, et `changements` (label, event, when, reaction ; `when: null` retire la condition), contrôlés comme à l'ajout |
+| `modifierNotification`, `supprimerNotification` | `module`, `notification`, et `changements` (label, description, channels, subject, body, screen) ; un message encore envoyé ne se supprime pas |
+| `supprimerAutomatisme` | `module`, `fonctionnalite`, `element` : un traitement planifié ou un service externe, avec le contrat que lui seul cite et ses réponses simulées de `trial.json` ; un service encore appelé ne se supprime pas |
 | `ajouterApi` | `module`, `fonctionnalite`, `api` (forme de `feature.json` : `id`, `label`, `operation`, `entity`, `fields`…), `position` — membres de `fields` vérifiés |
 | `definirSimulation` | `module`, `service` (élément de type `service`), `operation` (operationId), `reponse` (`{ status, body? }`, `{ timeout: true }` ou une liste) — simulation par défaut du jeu d'essai (`trial.json`, `services`) |
 | `migrerElements` | `module`, `type` — migre les éléments périmés d'un type vers sa version courante (voir « Opérations des types et migrations ») |
@@ -112,13 +116,14 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierCycle` | `module`, `fonctionnalite`, `changements` (`label`, `description`, `initial`, état connu) |
 | `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates`) |
 | `supprimerTransition` | `module`, `fonctionnalite`, `transition` — les boutons et scénarios qui la citent deviennent des anomalies introduites |
-| `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation`, `allowSelfApproval`, `excludeApprovers` : relations vers les personnes à écarter) |
+| `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation` : `true` ou `{ role }`, `allowSelfApproval`, `excludeApprovers` : relations vers les personnes à écarter) |
 | `modifierEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (libellé attendu de l'étape à cette position), `changements` (`label`, `approver`, `when`, `timeout`, `onTimeout`, `escalateTo`) |
 | `retirerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` — refusée pour la dernière étape |
 | `deplacerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle`, `nouvellePosition` |
 | `supprimerCircuit` | `module`, `fonctionnalite`, `circuit` — refusée tant qu'une transition le cite (`approval`) ; `approvals` vide disparaît |
 | `modifierRole` | `module`, `role`, `changements` (`label`, `description`) — accès, droits, paramètres, portée et condition ont leurs opérations |
 | `supprimerRole` | `module`, `role` — les références deviennent des anomalies introduites |
+| `confierRemplacements`, `retirerRemplacements` | `module`, `role` — le rôle nomme, ou ne nomme plus, un remplaçant pour un approbateur absent du module (rubrique `replacements`, [`conception-remplacements.md`](conception-remplacements.md), D5) |
 | `modifierRoleApplication` | `role`, `changements` (`label`, `description`), `inclure` et `retirer` (`module:rôle`) |
 | `supprimerRoleApplication` | `role` — les personas qui le portent deviennent des erreurs `role-applicatif-inconnu` |
 | `modifierFonctionnalite` | `module`, `fonctionnalite`, `changements` (`label`, `description`) |
@@ -154,6 +159,10 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 |---|---|
 | `ajouterEvenement` | `nom-invalide`, `evenement-existant`, `entite-inconnue`, `charge-invalide` |
 | `ajouterAbonnement` | `nom-invalide`, `abonnement-existant`, `evenement-inconnu`, `reaction-invalide` (forme, modèle de notification absent, transition sur un événement sans entité), `service-inconnu`, `transition-inconnue` (absente ou non réservée au système), `api-inconnue`, `position-invalide` |
+| `modifierEvenement`, `supprimerEvenement` | `evenement-inconnu`, `charge-invalide`, `evenement-utilise` |
+| `modifierAbonnement`, `supprimerAbonnement` | `abonnement-inconnu`, et les refus d'`ajouterAbonnement` |
+| `modifierNotification`, `supprimerNotification` | `notification-inconnue`, `notification-utilisee` |
+| `supprimerAutomatisme` | `element-inconnu`, `service-utilise` |
 | `ajouterApi` | `api-invalide` (l'API n'est pas un objet), `nom-invalide`, `api-existante`, `entite-inconnue`, `membre-inconnu`, `position-invalide` |
 | `definirSimulation` | `service-inconnu`, `simulation-invalide` (réponse mal formée, `operation` qui n'est pas un operationId ou qui vaut `__proto__`, `constructor`, `prototype`) |
 | `activerCapacite` | `capacite-inconnue` (ni du noyau ni présente au catalogue avec un bloc `activation` : nom inconnu, module de contenu, catalogue non fourni), `capacite-du-coeur`, `capacite-deja-active`, `capacite-requise-non-active`, `parametres-invalides` (`module` ou `version` pour une capacité du noyau), `version-obligatoire`, `version-non-satisfaite`, `module-homonyme`, `module-inconnu` |
@@ -171,6 +180,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `modifierCircuit`, `supprimerCircuit` | `circuit-inconnu`, `circuit-utilise`, `propriete-reservee` |
 | `modifierEtapeApprobation`, `retirerEtapeApprobation`, `deplacerEtapeApprobation` | `circuit-inconnu`, `position-perimee`, `derniere-etape` (« retirez le circuit de la transition qui le cite (…), puis supprimez le circuit »), `position-invalide` |
 | `modifierRole`, `supprimerRole` | `role-inconnu`, `propriete-reservee` |
+| `confierRemplacements`, `retirerRemplacements` | `role-inconnu`, `role-restreint` (rôle réservé à une structure, ou de portée autre que `all`), `deja-autorise`, `autorisation-inconnue` |
 | `modifierRoleApplication`, `supprimerRoleApplication` | `role-applicatif-inconnu`, `role-inconnu` (rôle de module à inclure), `role-non-inclus` |
 | `modifierFonctionnalite`, `supprimerEcran`, `supprimerRegle` | `fonctionnalite-inconnue`, `ecran-inconnu`, `regle-inconnue`, `propriete-reservee` |
 | `modifierVersionCatalogue` | `module-inconnu` (absent de `modules.catalog`), `version-obligatoire`, `version-non-satisfaite`, `parametres-invalides` (version inchangée) |
@@ -275,7 +285,7 @@ Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte,
 - Un code qui part vers un service en suit le contrat, que l'outil ne change pas : le validateur signale l'écart (`parametre-incompatible`).
 - Vérification (`tests/renommage-codes.test.js`) : chaque code des exemples (sauf `guichet-epreuve`) renommé seul laisse le projet sans anomalie ; tous renommés ensemble, tous les scénarios passent encore.
 
-**Trace versionnée.** Renommer une entité, un membre, un paramètre applicatif, un document ou un code ajoute une ligne à `renames.json`, à la racine du projet ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M2). C'est l'opération qui l'écrit : la ligne suit le modèle dans le brouillon, à sa publication et dans Git, et disparaît avec un brouillon abandonné ou une saisie annulée. Les opérations génériques y sont refusées (`renommages-reserves`). La comparaison ne redit pas une ligne ajoutée par un renommage, mais signale une trace réécrite ou retirée. L'archive des versions livrées (`releases/`, [`fabrication.md`](fabrication.md), « Versions livrées ») n'est pas chargée dans l'espace. Lecture : `renommagesDuProjet` (`src/fabrication/renommages.js`), qui lit d'abord les propositions acceptées avant ce fichier. Tests : `tests/renommages-fabrication.test.js`.
+**Trace versionnée.** Renommer une entité, un membre, un paramètre applicatif, un document ou un code ajoute une ligne à `renames.json`, à la racine du projet ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M2). C'est l'opération qui l'écrit : la ligne suit le modèle dans le brouillon, à sa publication et dans Git, et disparaît avec un brouillon abandonné ou une saisie annulée. Les opérations génériques y sont refusées (`renommages-reserves`). La comparaison ne redit pas une ligne ajoutée par un renommage, mais signale une trace réécrite ou retirée. L'archive des versions livrées (`releases/`, [`fabrication.md`](fabrication.md), « Versions livrées ») n'est pas chargée dans l'espace. Lecture : `renommagesDuProjet` (`src/fabrication/renommages.js`), qui lit d'abord les propositions acceptées avant ce fichier, et finit par le `renames.json` de chaque module du catalogue utilisé, écrit par l'auteur du module. Tests : `tests/renommages-fabrication.test.js`.
 
 Les références sont décrites de façon déclarative dans `REFERENCES_NOYAU` (`src/references.js`), par sorte de fichier :
 

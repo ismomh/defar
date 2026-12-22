@@ -6,7 +6,7 @@ import { avertirTaille } from './avis.js';
 import { amenerEnHaut, pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
-import { telechargerRevue } from './vue-revue.js';
+import { allerALaLigne, garderTout, telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
@@ -15,6 +15,8 @@ import { phraseContrainte } from './surfaces-objets.js';
 import { jouerDepuisLaPage } from './vue-scenarios.js';
 import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
+import { agirSurLEffet } from './effet-donnees.js';
+import { agirSurLaVersion } from './vue-versions.js';
 import { exporterBon, fabriquerBon, signerBon, telechargerBonDetaille } from './vue-bon.js';
 
 /**
@@ -137,6 +139,7 @@ export async function agir(action, element) {
   etat.occupe = true;
   try {
     if (await agirSurSaisie(action, element)) return;
+    if (await agirSurLEffet(action, element) || await agirSurLaVersion(action)) return;
     const p = etat.proposition;
     if (action === 'proposer') {
       // « Proposer un changement » depuis une vue du modèle : l'assistant s'ouvre sur une nouvelle demande
@@ -270,7 +273,7 @@ export async function agir(action, element) {
     }
     if (action === 'scenario-amorce') { amorcer(element.dataset.titre); return; }
     if (action === 'scenario-deplier') {
-      // Les menus « Actions » des étapes sont aussi des <details> : ils restent fermés.
+      // Les étapes repliées seulement : les menus d'actions sont aussi des <details>, et restent fermés.
       for (const d of document.querySelectorAll('[data-etapes-scenario] details:not([data-menu-actions])')) d.open = true;
       return;
     }
@@ -381,8 +384,8 @@ export async function agir(action, element) {
         dessiner();
         return;
       }
-      const etatR = S.etatRevue(p, etat.selection, etat.decisions);
-      if (!etatR.pret) throw new Error(etatR.raison === 'à trancher' ? 'tranchez d\'abord les points en attente (Garder ou Écarter)' : 'aucune ligne retenue');
+      const etatR = S.etatRevue(p, etat.decisions, etat.entraines.map((x) => x.indice));
+      if (!etatR.pret) throw new Error(etatR.raison === 'à trancher' ? 'faites d\'abord un choix pour chaque ligne (Garder ou Écarter)' : 'aucune ligne retenue');
       let r;
       try {
         // Version relue (conception-edition-directe.md, section 12) : celle de la revue dessinée, pas celle que le flux
@@ -408,17 +411,19 @@ export async function agir(action, element) {
       return;
     }
     if (action === 'recalculer') {
-      // Recalcul sans assistant, sous le même numéro (section 12) : les lignes qui changent sont marquées, la sélection
-      // repart des lignes du périmètre.
+      // Recalcul sans assistant, sous le même numéro (section 12) : les lignes qui changent sont marquées, et les
+      // choix faits sur les lignes inchangées sont gardés.
       const r = await appeler('POST', `/api/propositions/${p.id}/recalculer`, {});
       etat.proposition = r.proposition;
-      etat.selection = S.selectionInitiale(r.proposition);
-      etat.decisions = {};
+      for (const l of r.recalcul.lignes) delete etat.decisions[l.indice];
+      Object.assign(etat, { entraines: [], rejeu: null, rejeuCle: null, effets: null });
       const n = r.recalcul.lignes.length;
       etat.message = { variant: n ? 'warning' : 'success', titre: `Proposition ${p.id} recalculée sur l'état actuel`, texte: n ? `${pluriel(n, 'ligne a changé', 'lignes ont changé')} depuis votre relecture : ${n > 1 ? 'elles sont marquées' : 'elle est marquée'}. Relisez-${n > 1 ? 'les' : 'la'} avant d'accepter.` : 'Aucune ligne ne change : vous pouvez l\'accepter.' };
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'revue-tout-garder') { garderTout(); return; }
+    if (action === 'revue-cause') { allerALaLigne(Number(element.dataset.indice)); return; }
     if (action === 'refaire-assistant') {
       // Une ligne ne s'applique plus : la demande et la raison passent à l'assistant, en mode Proposer ; l'analyste
       // relit le texte et l'envoie.

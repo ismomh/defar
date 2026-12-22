@@ -121,9 +121,14 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
      * <li>12 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
      * ligne par notification à envoyer, sans texte ni adresse.</li>
+     * <li>13 : circuits gardés (22 décembre 2026, docs/conception-mise-a-jour.md, M7) : colonne {@code definition} de
+     * {@code defar_approbation}, la version dont le circuit suit encore la définition ({@code formerCircuits} du modèle),
+     * vide pour un circuit de la version servie.</li>
+     * <li>14 : remplacement d'un approbateur absent (22 décembre 2026, docs/conception-remplacements.md) : plus
+     * {@code defar_remplacement}, une ligne par période déclarée, jamais modifiée ni supprimée, seulement arrêtée.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 12;
+    public static final int VERSION_SYSTEME = 14;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -287,6 +292,9 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 // approbateurs comme l'auteur de la demande (docs/conception-reprise.md, décision 6).
                 approbations.add(facultatif("auteur_declare", "text"));
             }
+            if (version >= 13) {
+                approbations.add(facultatif("definition", "text"));
+            }
             List<Index> indexDesApprobations = new java.util.ArrayList<>(List.of(
                     index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")));
             if (version >= 10) {
@@ -415,6 +423,17 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         facultatif("termine_le", "timestamptz")),
                         List.of(Nommage.ID),
                         List.of(new Index("ix_" + Nommage.TABLE_COURRIELS + "_en_attente", "prochaine", false, Nommage.citer("termine_le") + " IS NULL")),
+                        List.of()));
+            }
+            if (version >= 14) {
+                // Remplacements : lus à chaque requête par les personnes en cours ; « annonce » : le remplaçant a été
+                // prévenu du début de sa période.
+                ajouter(new Table(Nommage.TABLE_REMPLACEMENTS, List.of(id, rang,
+                        requis("absent", "text"), requis("remplacant", "text"), requis("du", "date"), requis("au", "date"), facultatif("modules", "jsonb"),
+                        requis("cree_par", "text"), requis("cree_le", "timestamptz"), facultatif("arrete_par", "text"), facultatif("arrete_le", "timestamptz"),
+                        new Colonne("annonce", "boolean", true, "false", null)),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_REMPLACEMENTS, "remplacant", false, ""), index(Nommage.TABLE_REMPLACEMENTS, "absent", false, "")),
                         List.of()));
             }
             if (version >= 9) {

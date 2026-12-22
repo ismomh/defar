@@ -46,12 +46,24 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     const liens = (l) => l.flatMap((n) => (n.row ? liens(n.row.content) : n.field ? [n.field.bind] : []));
     const ligne = (texte) => page.locator('[data-plan-lignes] [data-composant]').filter({ has: page.locator('button', { hasText: new RegExp(`^(Champ |Bouton |Section |Onglet |Alerte |Tableau |En-tête )?${texte}`) }) }).first();
     const choisie = () => page.locator('[data-plan-lignes] .est-choisi button').textContent();
-    const pret = async () => { await page.waitForFunction(() => document.querySelector('[data-modele-apercu] [data-noeud]')); await page.waitForTimeout(150); };
+    // La page a fini de se relire : plus aucune lecture en route depuis 250 ms. Tant qu'une saisie n'est pas finie (réponse,
+    // relecture de l'index, redessin), un clic sur un autre geste est ignoré ; la réponse de la saisie seule ne suffit pas.
+    const lectures = new Set();
+    let derniere = Date.now();
+    page.on('request', (r) => { if (r.url().includes('/api/') && !r.url().includes('/api/flux')) { lectures.add(r); derniere = Date.now(); } });
+    for (const fin of ['requestfinished', 'requestfailed']) page.on(fin, (r) => { if (lectures.delete(r)) derniere = Date.now(); });
+    const calme = async () => {
+      const limite = Date.now() + 8000;
+      while (lectures.size || Date.now() - derniere < 250) {
+        assert.ok(Date.now() < limite, `la page lit encore : ${[...lectures].map((r) => r.url()).join(', ')}`);
+        await page.waitForTimeout(50);
+      }
+    };
+    const pret = async () => { await calme(); await page.waitForFunction(() => document.querySelector('[data-modele-apercu] [data-noeud]')); };
     const saisie = async (f) => {
       const attente = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
       await f();
       const s = (await attente).status();
-      await page.waitForTimeout(250);
       await pret();
       return s;
     };
@@ -153,7 +165,8 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     writeFileSync(fichier, `${JSON.stringify(change, null, 2)}\n`);
     await page.locator('wf-button[data-action="plan-deplacer"][data-sens="descendre"]').click();
     await page.waitForFunction(() => /Non enregistré/.test(document.querySelector('[data-statut-saisie]')?.textContent ?? ''));
-    await page.unroute('**/api/modele/element**');
+    // Une lecture encore retenue finit d'abord : sans cela, elle est poursuivie deux fois.
+    await page.unrouteAll({ behavior: 'wait' });
     assert.deepEqual(statuts, [409]);
     assert.equal(liens(onglets()[0].content)[0], 'objet');
 
@@ -164,10 +177,15 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     }
 
     // Colonnes d'une liste : ordre, filtre, retirer, ajouter.
+    // L'aperçu du nouvel écran, pas celui du précédent encore affiché : un clic pendant le redessin se perdrait.
+    const nouvelApercu = page.waitForResponse((r) => r.url().includes('/api/modele/apercu') && r.url().includes('reservation-list'));
     await page.goto(`${studio.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-list`);
+    await nouvelApercu;
+    await page.waitForTimeout(250);
     await pret();
     const table = () => { const chercher = (l) => l.flatMap((n) => { const [k] = Object.keys(n); return k === 'table' ? [n.table] : chercher([].concat(n[k].content ?? []).filter((x) => typeof x === 'object')); }); return chercher(lire(LISTE).content)[0]; };
     await page.locator('[data-plan-lignes] .est-tableau button').click();
+    await page.locator('[data-plan-colonne]').first().waitFor();
     const bind = [...table().bind];
     assert.equal(await saisie(() => page.locator(`[data-plan-colonne="${bind[1]}"] [data-position="monter"]`).click()), 200);
     assert.deepEqual(table().bind.slice(0, 2), [bind[1], bind[0]]);

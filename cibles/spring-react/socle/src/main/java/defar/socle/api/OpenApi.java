@@ -640,6 +640,76 @@ final class OpenApi {
                 })));
     }
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> proprietesDe(Object schema) {
+        return (Map<String, Object>) ((Map<String, Object>) schema).get("properties");
+    }
+
+    /** Remplacement d'un approbateur absent (docs/contrat-api.md, « Remplacements ») : schémas propres et champs ajoutés. */
+    private static void composantsRemplacements(Map<String, Object> s) {
+        Map<String, Object> chaine = o("type", "string");
+        Map<String, Object> instant = o("type", "string", "format", "date-time");
+        Map<String, Object> date = o("type", "string", "format", "date");
+        Map<String, Object> etape = proprietesDe(table(proprietesDe(s.get("Approbation")).get("steps")).get("items"));
+        etape.put("onBehalfOf", ref("Utilisateur"));
+        etape.put("approvers", o("type", "array", "items", o("type", "object", "required", List.of("login", "label"),
+                "properties", o("login", chaine, "label", chaine, "replacedBy", o("type", "array", "items", ref("Utilisateur"))))));
+        proprietesDe(s.get("EntreeHistorique")).put("onBehalfOf", ref("Utilisateur"));
+        proprietesDe(s.get("Tache")).put("onBehalfOf", ref("Utilisateur"));
+        s.put("Remplacement", o("type", "object",
+                "required", List.of("id", "absent", "replacement", "from", "to", "modules", "status", "replacementAbsent", "createdBy", "createdAt", "canStop"),
+                "properties", o(
+                        "id", chaine, "absent", ref("Utilisateur"), "replacement", ref("Utilisateur"), "from", date, "to", date,
+                        "modules", o("type", List.of("array", "null"), "items", chaine, "description", "Modules concernés ; null : tous"),
+                        "status", o("enum", List.of("upcoming", "active", "ended", "stopped")),
+                        "replacementAbsent", o("type", "boolean", "description", "Le remplaçant est lui-même remplacé sur une partie de la période"),
+                        "createdBy", ref("Utilisateur"), "createdAt", instant, "stoppedBy", ref("Utilisateur"), "stoppedAt", instant,
+                        "canStop", o("type", "boolean"))));
+        s.put("NouveauRemplacement", o("type", "object",
+                "required", List.of("replacement", "from", "to"),
+                "properties", o(
+                        "absent", o("type", "string", "description", "Personne absente ; réservé à qui gère les remplacements, sinon soi-même"),
+                        "replacement", chaine, "from", date, "to", date, "modules", o("type", "array", "items", chaine, "minItems", 1)),
+                "additionalProperties", false));
+    }
+
+    private static void cheminsRemplacements(Map<String, Object> chemins) {
+        List<Object> parametresDeListe = new ArrayList<>(List.of(parametreTexte("scope", "managed : ceux qui touchent les modules dont il gère les remplacements",
+                List.of("managed"))));
+        parametresDeListe.addAll(PAGINATION);
+        chemins.put("/api/replacements", o(
+                "get", operation("remplacements", "Remplacements donnés et reçus par l'utilisateur", "remplacements", op -> {
+                    op.put("parameters", parametresDeListe);
+                    op.put("responses", reponses(200, reponse("Remplacements, le début le plus récent d'abord", page(ref("Remplacement")))));
+                }),
+                "post", operation("declarerRemplacement", "Nomme un remplaçant pour une période", "remplacements", op -> {
+                    op.put("requestBody", o("required", true, "content", json(ref("NouveauRemplacement"))));
+                    op.put("responses", reponses(201, reponse("Remplacement déclaré", ref("Remplacement"))));
+                })));
+        chemins.put("/api/replacements/candidates", o(
+                "get", operation("candidatsAuRemplacement", "Personnes de l'annuaire qu'un circuit admettrait comme remplaçant", "remplacements", op -> {
+                    op.put("parameters", List.of(
+                            parametreTexte("q", "Nom ou identifiant cherché, deux lettres au moins", null),
+                            parametreTexte("modules", "Modules visés, séparés par des virgules ; tous par défaut", null),
+                            parametreTexte("role", "replacement (par défaut), ou absent : la personne à remplacer, réservé à qui gère les remplacements",
+                                    List.of("replacement", "absent"))));
+                    op.put("responses", reponses(200, reponse("Personnes trouvées, vingt au plus", o("type", "object", "required", List.of("items"),
+                            "properties", o("items", o("type", "array", "items", ref("Utilisateur")))))));
+                })));
+        chemins.put("/api/replacements/{id}/stop", o(
+                "parameters", List.of(o("name", "id", "in", "path", "required", true, "schema", o("type", "string"))),
+                "post", operation("arreterRemplacement", "Met fin à un remplacement en cours ou à venir", "remplacements",
+                        op -> op.put("responses", reponses(200, reponse("Remplacement arrêté", ref("Remplacement")))))));
+    }
+
+    private static Map<String, Object> parametreTexte(String nom, String description, List<String> valeurs) {
+        Map<String, Object> schema = o("type", "string");
+        if (valeurs != null) {
+            schema.put("enum", valeurs);
+        }
+        return o("name", nom, "in", "query", "schema", schema, "description", description);
+    }
+
     /** Nombre d'étapes du composant {@code wizard} (le dernier rencontré, en suivant les {@code content}). */
     private static void compterEtapes(Object noeud, int[] etapes) {
         if (noeud instanceof List<?> liste) {
@@ -781,13 +851,13 @@ final class OpenApi {
         s.put("EntreeHistorique", o("type", "object",
                 "required", List.of("kind", "at", "by", "source"),
                 "properties", o(
-                        "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed")),
+                        "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed", "migrated")),
                         "transition", chaine, "transitionLabel", chaine, "from", chaine, "fromLabel", chaine, "to", chaine, "toLabel", chaine,
                         "circuit", chaine, "circuitLabel", chaine, "run", chaine, "round", o("type", "integer", "minimum", 1), "step", chaine, "rank", o("type", "integer", "minimum", 1),
                         "stepLabel", chaine, "openedAt", o("type", List.of("string", "null")),
                         "outcome", o("type", "string", "enum", List.of("approved", "rejected", "skipped", "cancelled")),
                         "closedBy", chaine, "values", o("type", "object"),
-                        "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue")))));
+                        "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue", "import", "update")))));
         s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
         Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));
         s.put("Tache", o("type", "object",
@@ -965,6 +1035,11 @@ final class OpenApi {
         if (meta.containsKey("settings")) {
             composantsParametres(schemas);
             cheminsParametres(chemins);
+        }
+        // Remplacement d'un approbateur : chemins, schémas et champs onBehalfOf et replacedBy, seulement si un circuit en admet.
+        if (meta.containsKey("replacements")) {
+            composantsRemplacements(schemas);
+            cheminsRemplacements(chemins);
         }
         // Reprise de données : la marque _import au schéma de lecture de chaque entité visée servie ; chemins et schémas des
         // lots seulement pour un utilisateur à qui une reprise est permise.

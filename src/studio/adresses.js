@@ -14,6 +14,11 @@ const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'para
 /** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
 export const APPLICATION = '@application';
 
+/** Segments de la vue « Automatismes » : page d'ajout, numéro automatique, réaction à un événement. */
+export const NOUVEAU = '@nouveau';
+const NUMERO = '@numero';
+const REACTION = '@reaction';
+
 /** « Expliquer un droit » (#/modele/droits/@expliquer?personne=…) : les choix de la question, dans l'adresse. */
 export const EXPLIQUER = '@expliquer';
 const CHOIX_EXPLICATION = ['personne', 'role', 'objet', 'action', 'enregistrement', 'structure'];
@@ -59,6 +64,10 @@ export function adresseDe(e) {
     case 'scenario': return fonctionnalite ? `#/modele/scenarios/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     case 'structure': return `#/modele/structures/${seg(nom)}`;
     case 'automatisme': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
+    case 'numero': return `#/modele/automatismes/${seg(module)}/${NUMERO}/${seg(e.entite)}/${seg(nom)}`;
+    // Réaction à un événement (« abonnement » pour l'index des utilisations).
+    case 'reaction': case 'abonnement': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${REACTION}/${seg(nom)}`;
+    case 'nouvelAutomatisme': return `#/modele/automatismes/${NOUVEAU}${module ? `?module=${seg(module)}` : ''}`;
     case 'fonctionnalite': return module ? `#/modele/regles/${seg(module)}/${seg(nom)}` : null;
     case 'regle': return module && fonctionnalite ? `#/modele/regles/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     default: return null;
@@ -78,6 +87,7 @@ export function elementDeLAdresse(adresse) {
     if (p.length === 2) return q.get('membre') ? { sorte: 'membre', module: p[0], entite: p[1], nom: q.get('membre') } : { sorte: 'entite', module: p[0], nom: p[1] };
     if (p.length === 3 && p[1] === 'listes') return { sorte: 'enumeration', module: p[0], nom: p[2] };
   }
+  if (vue === 'automatismes' && p.length === 1 && p[0] === NOUVEAU) return { sorte: 'nouvelAutomatisme', ...(q.get('module') ? { module: q.get('module') } : {}) };
   // Module ouvert dans une autre vue que « Objets gérés » : { sorte: 'module', module, nom, vue }.
   if (p.length === 1 && vue !== 'objets' && VUES_MODULE.has(vue)) return { sorte: 'module', module: p[0], nom: p[0], vue };
   if (vue === 'cycles') {
@@ -97,6 +107,10 @@ export function elementDeLAdresse(adresse) {
   if (vue === 'scenarios' && p.length === 3) return { sorte: 'scenario', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'essai' && p.length === 2) return { sorte: 'donnees', module: p[0], nom: p[1] };
   if (vue === 'structures' && p.length === 1) return { sorte: 'structure', nom: p[0] };
+  if (vue === 'automatismes' && p.length === 4) {
+    if (p[1] === NUMERO) return { sorte: 'numero', module: p[0], entite: p[2], nom: p[3] };
+    if (p[2] === REACTION) return { sorte: 'reaction', module: p[0], fonctionnalite: p[1], nom: p[3] };
+  }
   if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'regles') {
     if (p.length === 2) return { sorte: 'fonctionnalite', module: p[0], nom: p[1] };

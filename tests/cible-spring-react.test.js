@@ -187,3 +187,33 @@ test('inspecter-image : une image conforme passe, un utilisateur root ou un /fic
   assert.deepEqual(verifierImage(lireImage(imageOci({ utilisateur: '10001:10001' }))), ['/fichiers (0:0, 770) non inscriptible par 10001:10001']);
   assert.deepEqual(verifierImage(lireImage(imageOci({ fichiers: false }))), ['dossier /fichiers absent de l\'image (un volume serait créé root, non inscriptible)']);
 });
+
+test('livraison : version publiée du socle, refus de livrer en production, identité d\'une image', async () => {
+  const { versionPubliee, refusDeLivrer, identiteDeLImage } = await import('../cibles/spring-react/livraison.js');
+  const source = { commit: 'a1b2c3d4e5f6a7b8c9d0', modifie: false };
+  assert.equal(versionPubliee('0.1.0-SNAPSHOT', source), '0.1.0-a1b2c3d4e5f6');
+  assert.equal(versionPubliee('0.1.0', { ...source, modifie: true }), '0.1.0-a1b2c3d4e5f6-modifie');
+  const bon = { verdict: 'conforme avec réserves', cible: { nom: 'spring-react' }, modele: { empreinte: 'e' } };
+  const livrable = { source, bon, empreinteModele: 'e', aDecider: [], interfaceWeb: true };
+  assert.deepEqual(refusDeLivrer(livrable), []);
+  const cas = [
+    [{ source: { commit: null, modifie: true } }, /Git/], [{ source: { ...source, modifie: true } }, /modifiés/], [{ interfaceWeb: false }, /interface web/],
+    [{ aDecider: ['x'] }, /À DÉCIDER/], [{ bon: null }, /pas de bon/], [{ bon: { ...bon, verdict: 'non conforme' } }, /non conforme/],
+    [{ bon: { ...bon, verdict: 'incomplet' } }, /incomplet/], [{ bon: { ...bon, cible: { nom: 'reference' } } }, /cible/], [{ empreinteModele: 'autre' }, /autre modèle/],
+  ];
+  for (const [ecart, attendu] of cas) {
+    const refus = refusDeLivrer({ ...livrable, ...ecart });
+    assert.equal(refus.length, 1, String(attendu));
+    assert.match(refus[0], attendu);
+  }
+  // Tout ce que l'interface web embarque est listé, React compris.
+  const { composantsDuVerrou } = await import('../cibles/spring-react/cible.js');
+  const client = new URL('../clients/web/', import.meta.url);
+  const listes = composantsDuVerrou(JSON.parse(readFileSync(new URL('package-lock.json', client), 'utf8'))).components.map((c) => (c.group ? `${c.group}/${c.name}` : c.name));
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(new URL('package.json', client), 'utf8'));
+  assert.deepEqual(Object.keys(dependencies).filter((d) => !listes.includes(d)), []);
+  assert.deepEqual(Object.keys(devDependencies).filter((d) => listes.includes(d)), []);
+  const identite = identiteDeLImage(imageOci());
+  assert.match(identite.digest, /^sha256:[0-9a-f]{64}$/);
+  assert.notEqual(identite.digest, identite.configuration);
+});

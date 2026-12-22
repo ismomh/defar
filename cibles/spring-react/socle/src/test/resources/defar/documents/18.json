@@ -364,11 +364,9 @@
         "attribute": "image"
       },
       "fields": {
-        "texte": {
-          "status": true
-        },
-        "multiligne": {
-          "verification": true
+        "image": {
+          "transition": "soumettre",
+          "show": "signature"
         }
       },
       "blank": []

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { fabriquer, RANGS } from '../src/fabrication/chaine.js';
 import { bonEnMarkdown } from '../src/fabrication/bon.js';
 import { capacitesEnMarkdown, decrireCapacites, ROUTES_GARDEES } from '../src/fabrication/bon-capacites.js';
+import { SANS_VERSION } from '../src/fabrication/bon-mise-a-jour.js';
 import { chargerProjet } from '../src/projet.js';
 import { verifierProjet } from '../src/validateur.js';
 import { CAPACITES_DU_NOYAU, NOTIONS_DIFFEREES } from '../src/capacites.js';
@@ -20,7 +21,7 @@ const racine = fileURLToPath(new URL('..', import.meta.url));
 const CATALOGUE = join(racine, 'examples/catalogue');
 const GESTION_SALLES = join(racine, 'examples/gestion-salles');
 const CONGES = join(racine, 'examples/conges');
-const HORS_CHAMP_FIXE = 6;
+const HORS_CHAMP_FIXE = 5;
 
 let temporaire;
 before(() => { temporaire = mkdtempSync(join(tmpdir(), 'defar-test-fabrication-capacites-')); });
@@ -74,7 +75,7 @@ describe('capacités activables : chaîne et bon', () => {
   });
 
   test('gestion-salles : « Hors du champ » dit designSystem.theme et delivery du manifeste, après les lignes fixes', () => {
-    assert.equal(bon.horsChamp.length, HORS_CHAMP_FIXE + 2);
+    assert.equal(bon.horsChamp.length, HORS_CHAMP_FIXE + 3);
     const [design, livraison] = bon.horsChamp.slice(HORS_CHAMP_FIXE);
     assert.equal(design, 'Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : theme « institutionnel ») : le client générique applique la couleur principale, le logo et la police ; le thème n\'est ni appliqué ni vérifié (thème et design des cibles, chantier 16).');
     assert.match(livraison, /^Livraison décrite par le manifeste \(delivery : cibles compose, helm ; observabilité opentelemetry\) : elle n'est pas recopiée dans le modèle résolu/);
@@ -87,7 +88,7 @@ describe('capacités activables : chaîne et bon', () => {
     for (const attendu of [
       '| Capacité | Niveau | Origine | État | Usages | Capacités d\'exécution |',
       '| **Fichiers** (`files`) | par défaut | noyau | activée par son niveau | 1 : `modules/reservations/domain.json /entities/Salle/attributes/photo` | — |',
-      '| **Cycle de vie et approbations** (`business-lifecycle`) | par défaut | catalogue | activée par modules.catalog d\'app.json | 1 : `modules/reservations/features/reserver-salle/workflow.json` | `excludedApprovers/1` (non requise)<br>`systemTransitions/1` (non requise) |',
+      '| **Cycle de vie et approbations** (`business-lifecycle`) | par défaut | catalogue | activée par modules.catalog d\'app.json | 1 : `modules/reservations/features/reserver-salle/workflow.json` | `delegation/1` (non requise)<br>`excludedApprovers/1` (non requise)<br>`systemTransitions/1` (non requise) |',
       '… et 1 autre(s)',
       `- **Fichiers** : ${CAPACITES_DU_NOYAU.files.exploitation[0]}`,
       `- **API externes** : ${CAPACITES_DU_NOYAU.externalApi.exploitation[0]}`,
@@ -107,6 +108,7 @@ describe('capacités activables : chaîne et bon', () => {
     assert.deepEqual(agregats.routesGardees, ROUTES_GARDEES.aggregates);
     assert.deepEqual(desactive.horsChamp.slice(HORS_CHAMP_FIXE + 2), [
       'Capacité désactivée « Agrégats » (aggregates) : interdite dans le modèle, elle n\'est pas retirée de l\'application fabriquée, qui garde ses routes (GET /api/data/{module}/{Entité}/aggregate), toujours servies : désactiver interdit la capacité dans le modèle sans la retirer de l\'application (décision 9).',
+      SANS_VERSION,
     ]);
     const markdown = bonEnMarkdown(desactive);
     assert.ok(markdown.includes('| **Agrégats** (`aggregates`) | par défaut | noyau | **désactivée** par activations d\'app.json — interdite dans le modèle ; l\'application garde ses routes | inutilisée | — |'));
@@ -120,7 +122,7 @@ describe('capacités activables : chaîne et bon', () => {
     const agregats = active.capacites.find((c) => c.capacite === 'aggregates');
     assert.deepEqual({ activee: agregats.activee, source: agregats.source, usages: agregats.usages, exploitation: agregats.exploitation }, { activee: true, source: 'activations', usages: [], exploitation: [] });
     assert.ok(!('routesGardees' in agregats));
-    assert.equal(active.horsChamp.length, HORS_CHAMP_FIXE + 2);
+    assert.equal(active.horsChamp.length, HORS_CHAMP_FIXE + 3);
     assert.ok(bonEnMarkdown(active).includes('| **Agrégats** (`aggregates`) | par défaut | noyau | activée par activations d\'app.json | inutilisée | — |'));
   });
 

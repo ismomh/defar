@@ -48,6 +48,8 @@ export function phraseDeLEntree(entree, voisines = []) {
       return 'Création';
     case 'transition':
       return `« ${entree.transitionLabel ?? entree.transition} » : ${entree.fromLabel ?? entree.from} → ${entree.toLabel ?? entree.to}`;
+    case 'migrated':
+      return `Mise à jour de l'application : l'état « ${entree.fromLabel ?? entree.from} » devient « ${entree.toLabel ?? entree.to} »`;
     case 'step': {
       const circuit = entree.circuitLabel ? ` (${entree.circuitLabel})` : '';
       return `Étape « ${entree.stepLabel ?? entree.step ?? `n° ${entree.rank}`} »${circuit} ${ISSUES_D_ETAPE[entree.outcome] ?? entree.outcome ?? ''}`.trim();
@@ -56,6 +58,7 @@ export function phraseDeLEntree(entree, voisines = []) {
       const libelle = entree.circuitLabel ?? voisines.find((e) => e.kind === 'step' && e.run === entree.run && e.circuitLabel)?.circuitLabel;
       const nom = libelle ? `« ${libelle} » ` : '';
       if (entree.closedBy === 'deleted') return `Circuit ${nom}annulé : l'enregistrement est supprimé`;
+      if (entree.closedBy === 'update') return `Circuit ${nom}annulé : l'application a été mise à jour`;
       return `Circuit ${nom}clos : ${ISSUES_DE_CIRCUIT[entree.outcome] ?? entree.outcome ?? ''}`;
     }
     default:

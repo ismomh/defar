@@ -26,6 +26,12 @@
 //                                        chaque voie, et exige qu'elle refuse de démarrer.
 //   assembler({ dossierProjet, catalogue, sortie, essai }) → { dossier }
 //   construire({ dossier }) → { artefact? }
+//   essaiDeMiseAJour({ dossierProjet, catalogue, sortie, depart }) → { avant(), apres(instant) }   facultatif : la
+//                                        version en service (depart : { modele, essai, ressources }) puis la nouvelle, en
+//                                        mode essai sur une même base ; avant() la démarre sur une base neuve, apres()
+//                                        migre cette base et démarre la nouvelle, horloge figée à cet instant ; chacune
+//                                        rend { url, arreter() } et l'on arrête l'une avant de lancer l'autre. Sans elle,
+//                                        les scénarios de mise à jour ne sont pas joués et le bon le dit en réserve
 //   demarrer({ dossier, dossierProjet, catalogue, port, essai, configuration? }) → { url, arreter() }
 //                                        configuration : { <voie>: { VARIABLE: valeur } } ; lève (rejette)
 //                                        quand l'application refuse de démarrer
@@ -51,7 +57,8 @@ compter(entité, filtre)), maintenant (instant ISO), aujourdhui (date AAAA-MM-JJ
 utilisateur (enregistrement de l'utilisateur connecté, ou null) et roles (ses rôles de module). Un enregistrement est un
 objet dont les propriétés sont les attributs et les relations du modèle (une relation vers un enregistrement donne cet
 enregistrement). La fonction est pure : pas d'accès au réseau, au disque ni à l'horloge du système ; pas d'état gardé
-entre deux appels ; aucune dépendance.`,
+entre deux appels ; aucune dépendance ni import, pas de hasard, rien au journal. Un fichier qui emploie l'un d'eux est
+refusé avant d'être chargé (docs/code-specifique.md).`,
   validation: 'Reçoit aussi { enregistrement, params }. Rend true si l\'enregistrement respecte la règle, false sinon.',
   condition: 'Reçoit aussi { enregistrement, params }. Rend true ou false.',
   computation: 'Reçoit aussi { enregistrement, params }. Rend la valeur calculée (du type de l\'attribut), ou null.',

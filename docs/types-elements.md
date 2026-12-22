@@ -149,7 +149,7 @@ Exemple : `examples/catalogue/business-lifecycle/` (schéma et validateur) et `e
 - Machine à états sur une entité : `stateField` (attribut `enum` dont les valeurs sont les états), `initial`, `final`.
 - Transitions : `id`, `from` (un ou plusieurs états), `to`, `roles` (rôles du module), `when` (JSON Logic), `requires` (attributs à renseigner), `approval`, `onComplete` (`notify`, `set`, `emit`), `system` (transition réservée au système : refusée à tout utilisateur, franchie seulement par la réaction `transition` d'un abonnement ; exclut `roles` ; requiert la capacité `systemTransitions/1`).
 - Version du type : 1 (`elementTypes.workflow.version`, `$id` en `v1.json`). Le workflow n'a pas encore de traducteur : sa résolution reste dans le noyau (rubrique `workflows`).
-- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation`, étapes avec approbateur (`role`, `user` ou `rule` de type `approver`), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
+- Circuits d'approbation : `mode` (`sequential`, `parallel`), `quorum` (`all`, `any`), `delegation` (`true` ou `{ role }`), étapes avec approbateur (`role`, `user` ou `rule` de type `approver`), `when`, `timeout` ISO 8601, `onTimeout` (`remind`, `escalate` + `escalateTo`).
 
 Vérifications du validateur du type :
 
@@ -229,6 +229,7 @@ Opérations (`operations/service.js`, import dans `lib/import.js`) :
 
 - `service.declarerService` (crée ; `label`, `description`, `contrat`, `operations`, `delai`, `tentatives`, `auth`) : écrit l'élément et le contrat réduit `contracts/<élément>.openapi.json` ;
 - `service.importerContrat` (`contrat`, `operations`) : remplace le contrat réduit d'un service existant, qui garde son nom et ses réglages ;
+- `service.modifierService` (`changements` : label, description, delai, tentatives ; `null` revient au défaut) : change les réglages d'un service, sans toucher à son contrat ;
 - `service.choisirOperations` (`operations`) : réduit le contrat actuel à certaines de ses opérations.
 
 `contrat` est le texte publié par le fournisseur, tel quel : OpenAPI 3.0 ou 3.1, JSON ou YAML (lecteur restreint : un seul document, mappings et séquences en bloc ou en ligne, scalaires simples et blocs `|` `>`, sans ancres ni étiquettes). L'import garde les seules opérations choisies, retire `x-…`, `example(s)`, `tags`, `servers`, `externalDocs`, convertit `nullable` et les bornes exclusives de 3.0, aplatit `allOf`, élague les composants et schémas de sécurité inutilisés, passe en 3.1, met en `info.description` « Contrat réduit : seule l'opération utilisée par l'application est gardée. » et garde la trace du contrat d'origine dans `x-defar-original` (`empreinte` du texte reçu, version `openapi`). Le résultat est contrôlé par le même sous-ensemble que le validateur. Refus : `contrat-illisible`, `operation-inconnue` (operationId absent du contrat), `contrat-hors-sous-ensemble` (dont `oneOf`/`anyOf`, avec un message métier). Le compte rendu de l'import (ce qui a été retiré ou converti) accompagne le changement. Phrase : « Service externe « SIRH de la direction » : l'application lui demande de déclarer une absence ; un appel qui échoue est retenté 5 fois, environ cinq heures, avant l'échec définitif. »

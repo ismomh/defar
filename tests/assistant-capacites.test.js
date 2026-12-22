@@ -329,7 +329,7 @@ const json = (v) => JSON.parse(JSON.stringify(v));
 
 describe('studio : vues et opérations d\'une capacité non activée masquées', () => {
   const projet = (vues, modules = []) => ({ validation: { erreurs: 0, avertissements: 0 }, modules, vues });
-  const entrees = (p) => json(S.itemsMenu({ projet: p, vue: 'accueil' })).filter((x) => /cycles|automatismes/.test(x));
+  const entrees = (p) => json(S.itemsMenu({ projet: p, vue: 'accueil' })).filter((x) => /cycles/.test(x));
 
   test('menu : « Cycles de vie » masqué sans capacité qui fournit les workflows ni cycle décrit ; gardé s\'il en décrit', () => {
     assert.deepEqual(entrees(projet({ cycles: false, automatismes: false })), []);
@@ -337,10 +337,6 @@ describe('studio : vues et opérations d\'une capacité non activée masquées',
     // Un cycle décrit reste visible (le modèle en parle, une anomalie le dit) ; sans « vues », tout est montré.
     assert.deepEqual(entrees(projet({ cycles: false }, [{ cycles: [{}] }])), ['[flow]Cycles de vie@#/modele/cycles{1}']);
     assert.deepEqual(entrees(projet(undefined)), ['[flow]Cycles de vie@#/modele/cycles{0}']);
-  });
-
-  test('menu : « Automatismes » montré dès qu\'une capacité activée en fournit le type, même sans élément', () => {
-    assert.deepEqual(entrees(projet({ cycles: false, automatismes: true })), ['[clock]Automatismes@#/modele/automatismes{0}']);
   });
 
   test('API : capacités, vues et opérations des seules capacités activées ; puis activées par une proposition', async () => {
@@ -375,7 +371,7 @@ describe('studio : vues et opérations d\'une capacité non activée masquées',
   });
 });
 
-describe('studio : lignes liées cochées ensemble', () => {
+describe('studio : choix liés faits ensemble', () => {
   const P = {
     statut: 'en attente',
     lignes: [{ indice: 0, signalements: ['hors périmètre'] }, { indice: 1, signalements: [] }, { indice: 2, signalements: [] }, { indice: 3, signalements: [] }],
@@ -394,15 +390,15 @@ describe('studio : lignes liées cochées ensemble', () => {
   });
 
   test('etatRevue : une ligne retenue sans son activation empêche d\'accepter, en nommant la capacité', () => {
-    const r = S.etatRevue(P, new Set([1, 2, 3]), { 0: 'ecarter' });
+    const r = S.etatRevue(P, { 0: 'ecarter', 1: 'garder', 2: 'garder', 3: 'garder' });
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'lignes liées');
     assert.deepEqual(json(r.liensRompus), [0]);
     assert.equal(r.libelle, 'Retenez aussi l\'activation de la capacité « Traitements planifiés », dont se servent des lignes retenues');
-    assert.equal(S.etatRevue(P, new Set([1, 2, 3]), { 0: 'garder' }).pret, true);
-    assert.equal(S.etatRevue(P, new Set([1, 3]), { 0: 'ecarter' }).pret, true);
+    assert.equal(S.etatRevue(P, { 0: 'garder', 1: 'garder', 2: 'garder', 3: 'garder' }).pret, true);
+    assert.equal(S.etatRevue(P, { 0: 'ecarter', 1: 'garder', 2: 'ecarter', 3: 'garder' }).pret, true);
     // Sans liens (proposition d'avant l'étape 6) : rien ne change.
-    assert.equal(S.etatRevue({ ...P, liens: undefined }, new Set([1, 2, 3]), { 0: 'ecarter' }).pret, true);
+    assert.equal(S.etatRevue({ ...P, liens: undefined }, { 0: 'ecarter', 1: 'garder', 2: 'garder', 3: 'garder' }).pret, true);
   });
 });
 
@@ -413,7 +409,7 @@ let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* absent */ }
 const sansNavigateur = (playwright && existsSync(join(WF, 'lib', 'wf.js'))) || process.env.DEFAR_NAVIGATEUR === 'obligatoire' ? false : `wf (${WF}) ou Playwright absent`;
 
-test('page : carte des capacités, opérations des seules capacités activées, lignes liées cochées ensemble', { skip: sansNavigateur }, async (t) => {
+test('page : carte des capacités, opérations des seules capacités activées, choix liés faits ensemble', { skip: sansNavigateur }, async (t) => {
   const dossier = copieSalles();
   const session = ouvrirSession(dossier, { catalogue: CATALOGUE, enregistrer: true });
   const p = await session.proposer(PROPOSITION);
@@ -440,19 +436,19 @@ test('page : carte des capacités, opérations des seules capacités activées, 
     await ops.waitFor();
     assert.doesNotMatch(await ops.textContent(), /job\.planifier/);
     assert.match(await ops.textContent(), /Traitements planifiés \(planification\).*activerCapacite/s);
-    // Revue : les trois lignes sont dans le périmètre, cochées ; décocher l'activation décoche le job, et inversement.
+    // Revue : trois lignes dans le périmètre, sans choix ; écarter l'activation écarte le job, le garder la garde.
     await page.goto(`${studio.adresse}#/propositions/${p.id}`);
-    await page.locator('wf-checkbox[data-indice]').first().waitFor({ timeout: 10000 });
-    const cochees = () => page.locator('wf-checkbox[data-indice] input').evaluateAll((l) => l.map((i) => i.checked));
-    assert.deepEqual(await cochees(), [true, true, true]);
+    await page.locator('wf-segmented[data-decision]').first().waitFor({ timeout: 10000 });
+    const choix = () => page.locator('wf-segmented[data-decision]').evaluateAll((l) => l.map((e) => e.querySelector('.is-active, [aria-checked="true"], [aria-pressed="true"]')?.textContent.trim() ?? null));
+    const choisir = (indice, texte) => page.locator(`wf-segmented[data-decision="${indice}"] button`, { hasText: texte }).click();
+    const attendreChoix = async (attendus) => { for (let i = 0; i < 100 && JSON.stringify(await choix()) !== JSON.stringify(attendus); i += 1) await page.waitForTimeout(50); assert.deepEqual(await choix(), attendus); };
+    assert.deepEqual(await choix(), [null, null, null], 'aucun choix fait d\'avance');
     assert.match(await page.locator('[data-lien="0"]').textContent(), /Active la capacité « Traitements planifiés », dont se sert une ligne/);
     assert.match(await page.locator('[data-lien="2"]').textContent(), /Se sert de la capacité « Traitements planifiés »/);
-    await page.locator('wf-checkbox[data-indice="0"] input').click();
-    await page.waitForFunction(() => !document.querySelector('wf-checkbox[data-indice="2"] input')?.checked);
-    assert.deepEqual(await cochees(), [false, true, false]);
-    await page.locator('wf-checkbox[data-indice="2"] input').click();
-    await page.waitForFunction(() => document.querySelector('wf-checkbox[data-indice="0"] input')?.checked);
-    assert.deepEqual(await cochees(), [true, true, true]);
+    await choisir(0, 'Écarter');
+    await attendreChoix(['Écarter', null, 'Écarter']);
+    await choisir(2, 'Garder');
+    await attendreChoix(['Garder', null, 'Garder']);
     assert.deepEqual(problemes, []);
   } finally {
     await nav.close();

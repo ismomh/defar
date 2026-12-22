@@ -25,10 +25,18 @@ import defar.socle.expressions.Expression;
  *                       références qualifiées), vide s'il n'en cite pas
  * @param imports        reprises de données que le rôle peut lancer ({@code imports}, capacité {@code import/1} :
  *                       références qualifiées), vide s'il n'en cite pas
+ * @param remplacements  le rôle déclare et arrête les remplacements d'autrui dans son module ({@code replacements},
+ *                       capacité {@code delegation/1})
  */
 public record RoleModule(String ref, String module, String nom, String libelle, String description,
         List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee,
-        List<String> documents, List<String> imports) {
+        List<String> documents, List<String> imports, boolean remplacements) {
+
+    public RoleModule(String ref, String module, String nom, String libelle, String description,
+            List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee,
+            List<String> documents, List<String> imports) {
+        this(ref, module, nom, libelle, description, fonctionnalites, entites, parametres, pour, portee, documents, imports, false);
+    }
 
     public RoleModule(String ref, String module, String nom, String libelle, String description,
             List<String> fonctionnalites, Map<String, Droits> entites, Map<String, String> parametres, Condition pour, Portee portee,

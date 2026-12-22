@@ -23,6 +23,7 @@ import { inventaireDe } from '../documents.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { releverSensibles } from '../sensibles.js';
 import { etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { controlerSelection, liensDActivation, refusApplication } from './liens-capacites.js';
@@ -32,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 
 const texte = (description) => ({ type: 'string', description });
 const objet = (description) => ({ type: 'object', description });
+// Le module d'une opération est un module local : dit une fois lui aussi, dans DESCRIPTION_OPERATIONS.
+const MODULE = { type: 'string' };
 // pourquoi et hypothese, communs à toutes les opérations : expliqués une seule fois, dans la description de la
 // liste des opérations de l'outil proposer (DESCRIPTION_OPERATIONS), et non dans chacune (chantier 13, étape 4 :
 // la liste fermée aurait porté le contexte d'une demande ciblée au-delà de sa cible).
@@ -39,110 +42,117 @@ const COMMUN = {
   pourquoi: { type: 'string' },
   hypothese: { type: 'boolean' },
 };
-export const DESCRIPTION_OPERATIONS = 'Chaque opération porte pourquoi : ce qui, dans la demande de l\'analyste, la justifie (une phrase) ; '
+export const DESCRIPTION_OPERATIONS = 'Chaque opération porte pourquoi : ce qui, dans la demande de l\'analyste, la justifie (une phrase) ; module, sans autre précision, est un module local ; '
   + 'et hypothese: true si la demande ne dit pas explicitement de faire cela (une supposition à faire confirmer).';
 
 /** Paramètres propres de chaque opération (docs/edition.md). */
 const PARAMETRES = {
-  ajouterEntite: { module: texte('Module local'), entite: texte('Nom de l\'entité (PascalCase)'), definition: objet('Définition de l\'entité, forme de domain.json (label, attributes, relations, key…)') },
-  supprimerEntite: { module: texte('Module local'), entite: texte('Entité') },
-  ajouterAttribut: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Nom de l\'attribut (camelCase)'), definition: objet('Définition, forme de domain.json (type, label, required…)') },
-  modifierAttribut: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut'), changements: objet('Propriétés à changer ; une valeur null retire la propriété') },
-  supprimerAttribut: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut') },
-  ajouterRelation: { module: texte('Module local'), entite: texte('Entité'), relation: texte('Nom de la relation'), definition: objet('Définition, forme de domain.json (kind, target, inverse…)') },
-  supprimerRelation: { module: texte('Module local'), entite: texte('Entité'), relation: texte('Relation') },
-  ajouterEnumeration: { module: texte('Module local'), enumeration: texte('Nom de l\'énumération (PascalCase)'), label: texte('Libellé'), valeurs: { type: 'array', minItems: 1, items: { type: 'object', properties: { code: texte('Code (MAJUSCULES)'), label: texte('Libellé') }, required: ['code', 'label'] } } },
-  ajouterValeurEnumeration: { module: texte('Module local'), enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
-  accorderFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  retirerFonctionnalite: { module: texte('Module local'), role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
-  renommer: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise', 'code', 'transition', 'circuit', 'etape', 'fonctionnalite'], description: 'code : valeur d’une liste ou état d’un cycle de vie (avec enumeration). transition, circuit, etape : du cycle de vie de entite (etape : avec circuit). parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (membre, transition, circuit, etape)'), circuit: texte('Circuit (pour une etape)'), enumeration: texte('Liste (pour un code)') },
+  ajouterEntite: { module: MODULE, entite: texte('Nom de l\'entité (PascalCase)'), definition: objet('Définition de l\'entité, forme de domain.json (label, attributes, relations, key…)') },
+  supprimerEntite: { module: MODULE, entite: texte('Entité') },
+  ajouterAttribut: { module: MODULE, entite: texte('Entité'), attribut: texte('Nom de l\'attribut (camelCase)'), definition: objet('Définition, forme de domain.json (type, label, required…)') },
+  modifierAttribut: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut'), changements: objet('Propriétés à changer ; une valeur null retire la propriété') },
+  supprimerAttribut: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut') },
+  ajouterRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Nom de la relation'), definition: objet('Définition, forme de domain.json (kind, target, inverse…)') },
+  supprimerRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation') },
+  ajouterEnumeration: { module: MODULE, enumeration: texte('Nom de l\'énumération (PascalCase)'), label: texte('Libellé'), valeurs: { type: 'array', minItems: 1, items: { type: 'object', properties: { code: texte('Code (MAJUSCULES)'), label: texte('Libellé') }, required: ['code', 'label'] } } },
+  ajouterValeurEnumeration: { module: MODULE, enumeration: texte('Énumération'), code: texte('Code (MAJUSCULES)'), label: texte('Libellé') },
+  accorderFonctionnalite: { module: MODULE, role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
+  retirerFonctionnalite: { module: MODULE, role: texte('Rôle du module'), fonctionnalite: texte('Fonctionnalité du module') },
+  renommer: { module: MODULE, genre: { type: 'string', enum: ['entite', 'membre', 'role', 'regle', 'parametre', 'document', 'reprise', 'code', 'transition', 'circuit', 'etape', 'fonctionnalite'], description: 'code : valeur d’une liste ou état d’un cycle de vie (avec enumeration). transition, circuit, etape : du cycle de vie de entite (etape : avec circuit). parametre : paramètre applicatif (settings.json) ; sa valeur en service est gardée. document : clé de documents.json ; les rôles, produce, signoffs.json, les constats des scénarios et le besoin suivent. reprise : clé de imports.json ; la rubrique imports des rôles, les étapes import des scénarios et le besoin suivent' }, ancien: texte('Nom actuel'), nouveau: texte('Nouveau nom'), entite: texte('Entité (membre, transition, circuit, etape)'), circuit: texte('Circuit (pour une etape)'), enumeration: texte('Liste (pour un code)') },
   creerApplication: { nom: texte('Nom technique de l\'application (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)'), cible: texte('Cible de fabrication (défaut spring-react)'), langue: texte('Langue (défaut fr)'), fuseau: texte('Fuseau horaire IANA (ex. Africa/Dakar)'), devise: texte('Devise (ex. XOF)') },
   ajouterModule: { module: texte('Nom du module local (kebab-case)'), label: texte('Libellé'), description: texte('Description'), version: texte('Version (défaut 0.1.0)') },
-  ajouterDependance: { module: texte('Module local'), dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
+  ajouterDependance: { module: MODULE, dependance: texte('Module dont il dépend (local ou du catalogue)'), version: texte('Contrainte de version, obligatoire pour un module du catalogue (ex. ^1.4)'), utilise: { type: 'array', items: { type: 'string' }, description: 'Éléments exportés utilisés (ex. entities.Agent, rules.managerOf, elementTypes.workflow)' } },
   activerCapacite: { capacite: texte('Capacité à activer : du noyau (notifications, aggregates, files, externalApi, settings, organization, documents, sequences, import) ou module du catalogue qui porte un bloc activation (planification, integrations, business-lifecycle…)'), module: texte('Capacité du catalogue : module local qui s\'en sert (dépendance et types fournis ajoutés)'), version: texte('Capacité du catalogue : contrainte de version, obligatoire (ex. ^1.1)') },
   desactiverCapacite: { capacite: texte('Capacité à désactiver : du noyau (écrit false dans activations) ou module du catalogue (retiré du manifeste, avec les dépendances qui le visent)') },
-  ajouterFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
-  ajouterRole: { module: texte('Module local'), role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
-  exporter: { module: texte('Module local'), genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement', 'parametre'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
-  ajouterParametre: { module: texte('Module local'), parametre: texte('Nom du paramètre applicatif (camelCase, ex. seuilValidationDrh)'), definition: objet('Forme de settings.json : label, description, type (integer, decimal, amount, boolean, date, enum), default, min et max (obligatoires pour un nombre), enum (énumération du module), unit') },
-  modifierParametre: { module: texte('Module local'), parametre: texte('Paramètre applicatif'), changements: objet('Propriétés à changer (label, description, default, min, max, unit…) ; null retire') },
-  supprimerParametre: { module: texte('Module local'), parametre: texte('Paramètre applicatif ; refusé tant qu\'une expression le lit. Ses droits write et son export sont retirés avec lui : déclarez au périmètre les rôles qui avaient ce droit') },
-  accorderParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif du module que ce rôle pourra modifier en service (droit write ; la lecture est ouverte à tous)') },
-  retirerParametre: { module: texte('Module local'), role: texte('Rôle du module'), parametre: texte('Paramètre applicatif') },
-  cloisonnerEntite: { module: texte('Module local'), entite: texte('Entité dont les enregistrements sont cloisonnés par structure'), chemin: texte('Relation vers-un vers la structure (ex. structure : figée, prise par défaut à la création) ou chemin de relations vers-un qui y aboutit (ex. demandeur.structure : suit la personne réaffectée). Demande la capacité organization ; chaque rôle qui lit, écrit ou est désigné sur l\'entité doit ensuite recevoir sa portée (definirPortee)') },
-  decloisonnerEntite: { module: texte('Module local'), entite: texte('Entité qui cesse d\'être cloisonnée : chaque rôle la voit selon ses seuls droits et filtres') },
-  definirPortee: { module: texte('Module local'), role: texte('Rôle du module'), portee: { description: 'Portée du rôle sur les entités cloisonnées : « structure » (sa seule structure de rattachement), « descendants » (elle et celles qui en dépendent), { "level": "SITE" } (tout son niveau : la structure de ce niveau à laquelle la personne est rattachée, ou la première au-dessus), « all » (toutes, rôle transverse) ; null la retire. Demande la capacité organization' } },
-  conditionnerRole: { module: texte('Module local'), role: texte('Rôle du module'), structure: { type: ['string', 'null'], description: 'Clé de la structure (donnée du jeu d\'essai, ex. SITE-NORD) : le rôle ne vaut que pour les personnes qui y sont rattachées ; null retire la condition. Demande la capacité organization' }, includeDescendants: { type: 'boolean', description: 'true : les personnes rattachées aux structures qui en dépendent comptent aussi ; false (défaut, toujours écrit) : seulement celles rattachées à la structure même' } },
+  ajouterFonctionnalite: { module: MODULE, fonctionnalite: texte('Nom de la fonctionnalité (kebab-case)'), label: texte('Libellé'), description: texte('Description') },
+  ajouterRole: { module: MODULE, role: texte('Nom du rôle du module'), label: texte('Libellé'), description: texte('Description'), fonctionnalites: { type: 'array', items: { type: 'string' }, description: 'Fonctionnalités du module accessibles' }, entites: objet('Droits sur les entités, forme de roles.json (entities)') },
+  exporter: { module: MODULE, genre: { type: 'string', enum: ['entite', 'role', 'regle', 'evenement', 'parametre'] }, element: texte('Nom de l\'élément exporté'), acces: { type: 'string', enum: ['read', 'write'], description: 'Pour une entité : accès accordé aux autres modules (défaut read)' } },
+  ajouterParametre: { module: MODULE, parametre: texte('Nom du paramètre applicatif (camelCase, ex. seuilValidationDrh)'), definition: objet('Forme de settings.json : label, description, type (integer, decimal, amount, boolean, date, enum), default, min et max (obligatoires pour un nombre), enum (énumération du module), unit') },
+  modifierParametre: { module: MODULE, parametre: texte('Paramètre applicatif'), changements: objet('Propriétés à changer (label, description, default, min, max, unit…) ; null retire') },
+  supprimerParametre: { module: MODULE, parametre: texte('Paramètre applicatif ; refusé tant qu\'une expression le lit. Ses droits write et son export sont retirés avec lui : déclarez au périmètre les rôles qui avaient ce droit') },
+  accorderParametre: { module: MODULE, role: texte('Rôle du module'), parametre: texte('Paramètre applicatif du module que ce rôle pourra modifier en service (droit write ; la lecture est ouverte à tous)') },
+  retirerParametre: { module: MODULE, role: texte('Rôle du module'), parametre: texte('Paramètre applicatif') },
+  cloisonnerEntite: { module: MODULE, entite: texte('Entité dont les enregistrements sont cloisonnés par structure'), chemin: texte('Relation vers-un vers la structure (ex. structure : figée, prise par défaut à la création) ou chemin de relations vers-un qui y aboutit (ex. demandeur.structure : suit la personne réaffectée). Demande la capacité organization ; chaque rôle qui lit, écrit ou est désigné sur l\'entité doit ensuite recevoir sa portée (definirPortee)') },
+  decloisonnerEntite: { module: MODULE, entite: texte('Entité qui cesse d\'être cloisonnée : chaque rôle la voit selon ses seuls droits et filtres') },
+  definirPortee: { module: MODULE, role: texte('Rôle du module'), portee: { description: 'Portée du rôle sur les entités cloisonnées : « structure » (sa seule structure de rattachement), « descendants » (elle et celles qui en dépendent), { "level": "SITE" } (tout son niveau : la structure de ce niveau à laquelle la personne est rattachée, ou la première au-dessus), « all » (toutes, rôle transverse) ; null la retire. Demande la capacité organization' } },
+  conditionnerRole: { module: MODULE, role: texte('Rôle du module'), structure: { type: ['string', 'null'], description: 'Clé de la structure (donnée du jeu d\'essai, ex. SITE-NORD) : le rôle ne vaut que pour les personnes qui y sont rattachées ; null retire la condition. Demande la capacité organization' }, includeDescendants: { type: 'boolean', description: 'true : les personnes rattachées aux structures qui en dépendent comptent aussi ; false (défaut, toujours écrit) : seulement celles rattachées à la structure même' } },
   ajouterRoleApplication: { role: texte('Nom du rôle applicatif (kebab-case)'), label: texte('Libellé'), description: texte('Description'), inclut: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Rôles de module inclus (module:rôle)' } },
-  modifierDroits: { module: texte('Module local'), role: texte('Rôle existant du module'), entite: texte('Entité du module'), acces: { type: 'string', enum: ['read', 'write', 'none'], description: 'Accès à l\'entité : read (consultation), write (consultation, création, modification, suppression), none' }, attributs: objet('Exceptions par attribut ou relation : { nom: read | write | none } ; null retire l\'exception'), filtre: { type: ['object', 'null'], description: 'Filtre des données visibles, forme de roles.json ({ rule, … }) ; null le retire' }, creation: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de créer ; null rétablit' }, modification: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de modifier ; null rétablit' }, suppression: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de supprimer ; null rétablit' } },
-  retirerDroits: { module: texte('Module local'), role: texte('Rôle du module'), entite: texte('Entité') },
-  ajouterEcran: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte l\'écran'), ecran: texte('Identifiant de l\'écran (kebab-case, nom du fichier)'), titre: texte('Titre'), gabarit: texte('Gabarit wf (form, list, dashboard…), défaut form'), entite: texte('Entité affichée'), description: texte('Description'), contenu: { type: 'array', description: 'Composants, au format JSON de wf (nœud = objet à une clé), plus field, bind, transition, operation, roles' } },
-  modifierEcran: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), changements: objet('title, description, template ou entity ; null retire') },
-  ajouterComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), parent: texte('Pointeur JSON du composant parent dans l\'écran (ex. /content/2/tabs/content/0) ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent (ex. footer), sinon son contenu'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les enfants (défaut : à la fin)' }, composant: { description: 'Le composant, objet à une clé : { "field": { "bind": "motif" } }' }, parentAttendu: { description: 'Facultatif : le composant parent tel qu\'il est au pointeur parent (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
-  retirerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant (ex. /content/3)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
-  deplacerComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant à déplacer'), parent: texte('Pointeur JSON du nouveau parent ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent'), position: { type: 'integer', minimum: 0, description: 'Rang dans la liste de destination, le composant une fois retiré (défaut : à la fin)' }, attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' }, parentAttendu: { description: 'Facultatif : le nouveau parent tel qu\'il est (ses enfants exceptés)' } },
-  modifierComposant: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant'), changements: objet('Attributs à changer ; null retire l\'attribut'), type: texte('Nouveau type de composant (facultatif)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
-  ajouterWorkflow: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entite: texte('Entité du module'), attributEtat: texte('Attribut d\'état (énumération)'), initial: texte('État initial'), label: texte('Libellé'), final: { type: 'array', items: { type: 'string' }, description: 'États finaux' }, modifiables: { type: 'array', items: { type: 'string' }, description: 'États où l\'enregistrement reste modifiable' }, fichier: texte('Nom du fichier (défaut workflow.json)') },
-  ajouterEtat: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), code: texte('Code de l\'état (MAJUSCULES), ajouté à l\'énumération de l\'attribut d\'état'), label: texte('Libellé'), final: { type: 'boolean', description: 'État final' }, modifiable: { type: 'boolean', description: 'L\'enregistrement reste modifiable dans cet état' } },
-  ajouterTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: objet('Transition, forme du workflow (id, label, from, to, roles, when, requires, approval, onComplete…)'), position: { type: 'integer', minimum: 0 } },
-  modifierTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: texte('Identifiant de la transition'), changements: objet('Propriétés à changer (label, from, to, roles, when, requires, approval, onComplete…) ; null retire') },
-  ajouterEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le workflow'), circuit: texte('Nom du circuit d\'approbation (approvals)'), etape: objet('Étape : label, approver ({ role } ou { rule }), when, timeout…'), position: { type: 'integer', minimum: 0 }, nouveauCircuit: objet('Pour créer le circuit : label, mode, onReject, onNoApprover…') },
-  ajouterRegle: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), regle: texte('Nom de la règle (camelCase)'), definition: objet('Définition, forme de rules.json (usage, entity, expr | toImplement, message, params…)') },
-  modifierRegle: { module: texte('Module local'), regle: texte('Nom de la règle'), changements: objet('Propriétés à changer ; null retire') },
-  ajouterScenario: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), scenario: objet('Scénario, forme de scenarios.json (id, label, covers, given, steps)'), position: { type: 'integer', minimum: 0 } },
-  ajouterEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), etape: objet('Étape, forme de scenarios.json (as, create | update | transition | read | list…, expect)'), position: { type: 'integer', minimum: 0 } },
-  modifierScenario: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), changements: objet('label, description, covers (éléments couverts) ; null retire. L\'identifiant ne change pas') },
-  supprimerScenario: { module: texte('Module local'), scenario: texte('Identifiant du scénario ; retirez aussi les liens d\'exigence qui le citent (delierExigence)') },
-  modifierEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), etape: objet('L\'étape entière qui la remplace ; un name changé est suivi par les étapes suivantes. Une attente (expect) changée ou retirée est signalée à l\'analyste') },
-  deplacerEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang ; une étape reste après celle qui crée l\'enregistrement qu\'elle cite' } },
-  retirerEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)') },
+  modifierDroits: { module: MODULE, role: texte('Rôle existant du module'), entite: texte('Entité du module'), acces: { type: 'string', enum: ['read', 'write', 'none'], description: 'Accès à l\'entité : read (consultation), write (consultation, création, modification, suppression), none' }, attributs: objet('Exceptions par attribut ou relation : { nom: read | write | none } ; null retire l\'exception'), filtre: { type: ['object', 'null'], description: 'Filtre des données visibles, forme de roles.json ({ rule, … }) ; null le retire' }, creation: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de créer ; null rétablit' }, modification: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de modifier ; null rétablit' }, suppression: { type: ['boolean', 'null'], description: 'Avec write : false retire le droit de supprimer ; null rétablit' } },
+  retirerDroits: { module: MODULE, role: texte('Rôle du module'), entite: texte('Entité') },
+  ajouterEcran: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte l\'écran'), ecran: texte('Identifiant de l\'écran (kebab-case, nom du fichier)'), titre: texte('Titre'), gabarit: texte('Gabarit wf (form, list, dashboard…), défaut form'), entite: texte('Entité affichée'), description: texte('Description'), contenu: { type: 'array', description: 'Composants, au format JSON de wf (nœud = objet à une clé), plus field, bind, transition, operation, roles' } },
+  modifierEcran: { module: MODULE, ecran: texte('Identifiant de l\'écran'), changements: objet('title, description, template ou entity ; null retire') },
+  ajouterComposant: { module: MODULE, ecran: texte('Identifiant de l\'écran'), parent: texte('Pointeur JSON du composant parent dans l\'écran (ex. /content/2/tabs/content/0) ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent (ex. footer), sinon son contenu'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les enfants (défaut : à la fin)' }, composant: { description: 'Le composant, objet à une clé : { "field": { "bind": "motif" } }' }, parentAttendu: { description: 'Facultatif : le composant parent tel qu\'il est au pointeur parent (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
+  retirerComposant: { module: MODULE, ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant (ex. /content/3)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
+  deplacerComposant: { module: MODULE, ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant à déplacer'), parent: texte('Pointeur JSON du nouveau parent ; vide = racine de l\'écran'), slot: texte('Emplacement nommé du parent'), position: { type: 'integer', minimum: 0, description: 'Rang dans la liste de destination, le composant une fois retiré (défaut : à la fin)' }, attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' }, parentAttendu: { description: 'Facultatif : le nouveau parent tel qu\'il est (ses enfants exceptés)' } },
+  modifierComposant: { module: MODULE, ecran: texte('Identifiant de l\'écran'), composant: texte('Pointeur JSON du composant'), changements: objet('Attributs à changer ; null retire l\'attribut'), type: texte('Nouveau type de composant (facultatif)'), attendu: { description: 'Facultatif : le composant tel qu\'il est à ce pointeur (ses enfants exceptés) ; s\'il a changé, refus position-perimee' } },
+  ajouterWorkflow: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entite: texte('Entité du module'), attributEtat: texte('Attribut d\'état (énumération)'), initial: texte('État initial'), label: texte('Libellé'), final: { type: 'array', items: { type: 'string' }, description: 'États finaux' }, modifiables: { type: 'array', items: { type: 'string' }, description: 'États où l\'enregistrement reste modifiable' }, fichier: texte('Nom du fichier (défaut workflow.json)') },
+  ajouterEtat: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le workflow'), code: texte('Code de l\'état (MAJUSCULES), ajouté à l\'énumération de l\'attribut d\'état'), label: texte('Libellé'), final: { type: 'boolean', description: 'État final' }, modifiable: { type: 'boolean', description: 'L\'enregistrement reste modifiable dans cet état' } },
+  ajouterTransition: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: objet('Transition, forme du workflow (id, label, from, to, roles, when, requires, approval, onComplete…)'), position: { type: 'integer', minimum: 0 } },
+  modifierTransition: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le workflow'), transition: texte('Identifiant de la transition'), changements: objet('Propriétés à changer (label, from, to, roles, when, requires, approval, onComplete…) ; null retire') },
+  ajouterEtapeApprobation: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le workflow'), circuit: texte('Nom du circuit d\'approbation (approvals)'), etape: objet('Étape : label, approver ({ role } ou { rule }), when, timeout…'), position: { type: 'integer', minimum: 0 }, nouveauCircuit: objet('Pour créer le circuit : label, mode, onReject, onNoApprover…') },
+  ajouterRegle: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), regle: texte('Nom de la règle (camelCase)'), definition: objet('Définition, forme de rules.json (usage, entity, expr | toImplement, message, params…)') },
+  modifierRegle: { module: MODULE, regle: texte('Nom de la règle'), changements: objet('Propriétés à changer ; null retire') },
+  ajouterScenario: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), scenario: objet('Scénario, forme de scenarios.json (id, label, covers, given, steps)'), position: { type: 'integer', minimum: 0 } },
+  ajouterEtape: { module: MODULE, scenario: texte('Identifiant du scénario'), etape: objet('Étape, forme de scenarios.json (as, create | update | transition | read | list…, expect)'), position: { type: 'integer', minimum: 0 } },
+  modifierScenario: { module: MODULE, scenario: texte('Identifiant du scénario'), changements: objet('label, description, covers (éléments couverts) ; null retire. L\'identifiant ne change pas') },
+  supprimerScenario: { module: MODULE, scenario: texte('Identifiant du scénario ; retirez aussi les liens d\'exigence qui le citent (delierExigence)') },
+  modifierEtape: { module: MODULE, scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), etape: objet('L\'étape entière qui la remplace ; un name changé est suivi par les étapes suivantes. Une attente (expect) changée ou retirée est signalée à l\'analyste') },
+  deplacerEtape: { module: MODULE, scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang ; une étape reste après celle qui crée l\'enregistrement qu\'elle cite' } },
+  retirerEtape: { module: MODULE, scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)') },
   ajouterEnregistrement: { module: texte('Module local du jeu de données ; absent : données propres du jeu d\'essai (trial.json)'), jeu: texte('Nom du jeu de données (fichier data/<jeu>.json)'), entite: texte('Entité (obligatoire pour créer le jeu ; qualifiée, ex. rh-socle:Agent, sans module)'), sorte: { type: 'string', enum: ['sample', 'seed'], description: 'sample : données d\'essai (défaut) ; seed : données de référence livrées' }, valeurs: objet('Valeurs de la ligne (relations par clé métier ou { ref }, _ref pour la nommer)') },
   ajouterPersona: { persona: texte('Identifiant du persona (kebab-case)'), label: texte('Qui est cette personne'), login: texte('Identifiant de connexion (clé de l\'entité des utilisateurs)'), roles: { type: 'array', items: { type: 'string' }, description: 'Rôles applicatifs' } },
   modifierPersona: { persona: texte('Identifiant du persona'), changements: objet('label, login ou roles') },
   supprimerPersona: { persona: texte('Persona') },
   modifierEnregistrement: { module: texte('Module du jeu ; absent : trial.json'), jeu: texte('Jeu de données du module'), entite: texte('Sans module : entité qualifiée'), position: { type: 'integer', minimum: 0 }, attendu: objet('Enregistrement lu à ce rang'), changements: objet('Valeurs ; null retire') },
   supprimerEnregistrement: { module: texte('Module du jeu ; absent : trial.json'), jeu: texte('Jeu de données du module'), entite: texte('Sans module : entité qualifiée'), position: { type: 'integer', minimum: 0 }, attendu: objet('Enregistrement lu à ce rang') },
-  modifierEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée'), changements: objet('label, icon, category, screen') },
-  supprimerEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée, retirée aussi des groupes') },
+  modifierEntreeMenu: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée'), changements: objet('label, icon, category, screen') },
+  supprimerEntreeMenu: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée, retirée aussi des groupes') },
   modifierGroupeMenu: { groupe: texte('Groupe'), changements: objet('group, icon, items') },
   supprimerGroupeMenu: { groupe: texte('Groupe') },
   definirHorloge: { horloge: texte('Date et heure du jeu d\'essai (ex. 2027-01-04T08:00)') },
-  ajouterNotification: { module: texte('Module local'), notification: texte('Nom du modèle (kebab-case)'), definition: objet('Forme de notifications.json (label, entity, channels, subject, body, screen)') },
-  ajouterEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
+  ajouterNotification: { module: MODULE, notification: texte('Nom du modèle (kebab-case)'), definition: objet('Forme de notifications.json (label, entity, channels, subject, body, screen)') },
+  ajouterEntreeMenu: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
   ajouterGroupeMenu: { groupe: texte('Nom du groupe du menu de l\'application (ajoute des entrées s\'il existe)'), icone: texte('Icône wf'), depuis: texte('Module dont reprendre toutes les entrées'), entrees: { type: 'array', items: { type: 'string' }, description: 'Entrées choisies (module:entrée)' }, position: { type: 'integer', minimum: 0 } },
   definirAuthentification: { fournisseur: { type: 'string', enum: ['keycloak', 'oidc', 'ldap', 'database'] }, entite: texte('Entité des utilisateurs, qualifiée (ex. rh-socle:Agent)'), login: texte('Attribut de connexion'), email: texte('Attribut d\'adresse e-mail'), parametres: objet('Paramètres du fournisseur') },
-  ajouterEvenement: { module: texte('Module local'), evenement: texte('Nom de l\'événement, au passé (PascalCase, ex. DemandeValidee)'), label: texte('Libellé'), description: texte('Description'), entite: texte('Entité du module concernée ; sans entité pour un événement de minuteur sans pourChaque'), charge: objet('Charge utile : { champ: { type, from?, required?, description? } } ; from = attribut de l\'entité recopié'), version: { type: 'integer', minimum: 1, description: 'Version de la charge utile (défaut 1)' }, externe: { type: 'boolean', description: 'Publié hors de l\'application' }, livraison: objet('Options de livraison (delivery)') },
-  ajouterAbonnement: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte l\'abonnement (subscriptions.json)'), abonnement: texte('Identifiant (kebab-case, ex. declarer-absence-sirh)'), label: texte('Ce que fait l\'abonnement, à l\'infinitif (ex. Déclarer l\'absence au SIRH) : il compose la phrase lue par l\'analyste'), evenement: texte('Événement écouté : Nom, ou module:Nom pour celui d\'une dépendance'), quand: objet('Condition sur la charge utile (JSON Logic)'), reaction: objet('Une seule réaction : { notify: { to, template } }, { create: { entity, set } }, { callApi: "<api>" }, { transition: "<transition system>" }, { callService: { service, operation, with, onSuccess: { emit, payload }, onFailure: { emit } } } ou { toImplement: "…" }'), position: { type: 'integer', minimum: 0 } },
-  ajouterApi: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui déclare l\'API (feature.json)'), api: objet('API, forme de feature.json (id, label, operation, entity, fields, transition…)'), position: { type: 'integer', minimum: 0 } },
+  ajouterEvenement: { module: MODULE, evenement: texte('Nom de l\'événement, au passé (PascalCase, ex. DemandeValidee)'), label: texte('Libellé'), description: texte('Description'), entite: texte('Entité du module concernée ; sans entité pour un événement de minuteur sans pourChaque'), charge: objet('Charge utile : { champ: { type, from?, required?, description? } } ; from = attribut de l\'entité recopié'), version: { type: 'integer', minimum: 1, description: 'Version de la charge utile (défaut 1)' }, externe: { type: 'boolean', description: 'Publié hors de l\'application' }, livraison: objet('Options de livraison (delivery)') },
+  ajouterAbonnement: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte l\'abonnement (subscriptions.json)'), abonnement: texte('Identifiant (kebab-case, ex. declarer-absence-sirh)'), label: texte('Ce que fait l\'abonnement, à l\'infinitif (ex. Déclarer l\'absence au SIRH) : il compose la phrase lue par l\'analyste'), evenement: texte('Événement écouté : Nom, ou module:Nom pour celui d\'une dépendance'), quand: objet('Condition sur la charge utile (JSON Logic)'), reaction: objet('Une seule réaction : { notify: { to, template } }, { create: { entity, set } }, { callApi: "<api>" }, { transition: "<transition system>" }, { callService: { service, operation, with, onSuccess: { emit, payload }, onFailure: { emit } } } ou { toImplement: "…" }'), position: { type: 'integer', minimum: 0 } },
+  modifierEvenement: { module: MODULE, evenement: texte('Événement'), changements: objet('label, description, version, payload ; null retire') },
+  supprimerEvenement: { module: MODULE, evenement: texte('Événement que rien n\'émet ni n\'écoute plus') },
+  modifierAbonnement: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), abonnement: texte('Abonnement'), changements: objet('label, event, when, reaction (entière) ; null retire') },
+  supprimerAbonnement: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), abonnement: texte('Abonnement') },
+  modifierNotification: { module: MODULE, notification: texte('Modèle de message'), changements: objet('label, description, channels, subject, body, screen ; null retire') },
+  supprimerNotification: { module: MODULE, notification: texte('Modèle que rien n\'envoie plus') },
+  supprimerAutomatisme: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), element: texte('Traitement planifié, ou service qu\'aucun abonnement n\'appelle plus') },
+  ajouterApi: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui déclare l\'API (feature.json)'), api: objet('API, forme de feature.json (id, label, operation, entity, fields, transition…)'), position: { type: 'integer', minimum: 0 } },
   definirSimulation: { module: texte('Module local du service'), service: texte('Service (nom de l\'élément de type service)'), operation: texte('Opération du contrat (operationId)'), reponse: { description: 'Réponse simulée en essai : { status, body? }, { timeout: true } ou une liste de ces réponses (tentatives successives)' } },
-  migrerElements: { module: texte('Module local'), type: texte('Type d\'élément dont migrer les éléments vers la version courante (ex. job)') },
+  migrerElements: { module: MODULE, type: texte('Type d\'élément dont migrer les éléments vers la version courante (ex. job)') },
   confirmerHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin (requirements.json, ex. H3)') },
   rejeterHypothese: { identifiant: texte('Identifiant de l\'hypothèse du besoin'), motif: texte('Pourquoi l\'analyste la rejette') },
   // Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8) : opérations aussi envoyées par
   // les surfaces de saisie du studio. Un élément désigné par sa position porte le contenu attendu (position-perimee).
-  modifierEntite: { module: texte('Module local'), entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
-  modifierRelation: { module: texte('Module local'), entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, readOnly…) ; null retire') },
-  ajouterContrainte: { module: texte('Module local'), entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
-  modifierContrainte: { module: texte('Module local'), entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
-  retirerContrainte: { module: texte('Module local'), entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)') },
-  modifierEnumeration: { module: texte('Module local'), enumeration: texte('Liste (énumération)'), changements: objet('label ou description de la liste ; null retire') },
-  modifierValeurEnumeration: { module: texte('Module local'), enumeration: texte('Liste (énumération)'), code: texte('Code de la valeur (il ne change pas)'), label: texte('Nouveau libellé') },
-  supprimerEnumeration: { module: texte('Module local'), enumeration: texte('Liste ; refusée tant qu\'un attribut ou un paramètre s\'en sert (enumeration-utilisee)') },
-  modifierCycle: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), changements: objet('label, description, initial (code d\'un état de la liste d\'états)') },
-  modifierEtat: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), code: texte('Code de l\'état (il ne change pas)'), changements: objet('label (libellé de la valeur de la liste d\'états), final (true ou false), modifiable (true ou false : l\'enregistrement reste modifiable dans cet état)') },
-  supprimerTransition: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Identifiant de la transition ; les boutons qui la citent deviennent des anomalies') },
-  modifierCircuit: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Nom du circuit d\'approbation'), changements: objet('label, mode (sequential, parallel), quorum (all, any), onReject (transition), onNoApprover (block, skip), delegation, allowSelfApproval, excludeApprovers (relations vers les personnes à écarter, ex. le bénéficiaire) ; null retire') },
-  modifierEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, libelle: texte('Libellé de l\'étape à cette position (s\'il a changé : refus position-perimee)'), changements: objet('label, approver ({ role } ou { rule }), when, timeout, onTimeout, escalateTo ; null retire') },
-  retirerEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position ; la dernière étape ne se retire pas (supprimerCircuit)') },
-  deplacerEtapeApprobation: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang actuel de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang' } },
-  supprimerCircuit: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation ; refusé tant qu\'une transition le cite (approval)') },
-  modifierRole: { module: texte('Module local'), role: texte('Rôle du module'), changements: objet('label, description ; null retire la description') },
-  supprimerRole: { module: texte('Module local'), role: texte('Rôle du module ; ses références (transitions, écrans, rôles applicatifs, approbateurs) deviennent des anomalies') },
+  modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
+  modifierRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, readOnly…) ; null retire') },
+  ajouterContrainte: { module: MODULE, entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
+  modifierContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
+  retirerContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)') },
+  modifierEnumeration: { module: MODULE, enumeration: texte('Liste (énumération)'), changements: objet('label ou description de la liste ; null retire') },
+  modifierValeurEnumeration: { module: MODULE, enumeration: texte('Liste (énumération)'), code: texte('Code de la valeur (il ne change pas)'), label: texte('Nouveau libellé') },
+  supprimerEnumeration: { module: MODULE, enumeration: texte('Liste ; refusée tant qu\'un attribut ou un paramètre s\'en sert (enumeration-utilisee)') },
+  modifierCycle: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), changements: objet('label, description, initial (code d\'un état de la liste d\'états)') },
+  modifierEtat: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), code: texte('Code de l\'état (il ne change pas)'), changements: objet('label (libellé de la valeur de la liste d\'états), final (true ou false), modifiable (true ou false : l\'enregistrement reste modifiable dans cet état)') },
+  supprimerTransition: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Identifiant de la transition ; les boutons qui la citent deviennent des anomalies') },
+  modifierCircuit: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Nom du circuit d\'approbation'), changements: objet('label, mode (sequential, parallel), quorum (all, any), onReject (transition), onNoApprover (block, skip), delegation (true : un approbateur absent peut être remplacé par tout utilisateur ; { role } : par un porteur de ce rôle), allowSelfApproval, excludeApprovers (relations vers les personnes à écarter, ex. le bénéficiaire) ; null retire') },
+  modifierEtapeApprobation: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, libelle: texte('Libellé de l\'étape à cette position (s\'il a changé : refus position-perimee)'), changements: objet('label, approver ({ role } ou { rule }), when, timeout, onTimeout, escalateTo ; null retire') },
+  retirerEtapeApprobation: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position ; la dernière étape ne se retire pas (supprimerCircuit)') },
+  deplacerEtapeApprobation: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang actuel de l\'étape' }, libelle: texte('Libellé de l\'étape à cette position'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang' } },
+  supprimerCircuit: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation ; refusé tant qu\'une transition le cite (approval)') },
+  modifierRole: { module: MODULE, role: texte('Rôle du module'), changements: objet('label, description ; null retire la description') },
+  supprimerRole: { module: MODULE, role: texte('Rôle du module ; ses références (transitions, écrans, rôles applicatifs, approbateurs) deviennent des anomalies') },
   modifierRoleApplication: { role: texte('Rôle applicatif'), changements: objet('label, description'), inclure: { type: 'array', items: { type: 'string' }, description: 'Rôles de module à inclure (module:rôle)' }, retirer: { type: 'array', items: { type: 'string' }, description: 'Rôles de module à ne plus inclure (module:rôle)' } },
   supprimerRoleApplication: { role: texte('Rôle applicatif ; les personas du jeu d\'essai qui le portent deviennent des erreurs (role-applicatif-inconnu)') },
-  modifierFonctionnalite: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), changements: objet('label, description ; null retire la description') },
-  supprimerEcran: { module: texte('Module local'), ecran: texte('Identifiant de l\'écran (son fichier est retiré)') },
-  supprimerRegle: { module: texte('Module local'), regle: texte('Nom de la règle ; ses appels deviennent des anomalies') },
+  modifierFonctionnalite: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), changements: objet('label, description ; null retire la description') },
+  supprimerEcran: { module: MODULE, ecran: texte('Identifiant de l\'écran (son fichier est retiré)') },
+  supprimerRegle: { module: MODULE, regle: texte('Nom de la règle ; ses appels deviennent des anomalies') },
   modifierVersionCatalogue: { dependance: texte('Module du catalogue déclaré par le projet (ex. rh-socle)'), version: texte('Nouvelle contrainte de version (ex. ^1.5), écrite dans app.json et le dependsOn de chaque module local qui la porte') },
   ajouterExigence: { identifiant: texte('Numéro de l\'exigence (ex. E12), libre parmi les exigences et hypothèses'), texte: texte('La phrase du besoin'), note: texte('Précision de l\'analyste'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les exigences (défaut : à la fin)' } },
   modifierExigence: { identifiant: texte('Numéro de l\'exigence'), changements: objet('text, note ; null retire la note') },
@@ -150,46 +160,48 @@ const PARAMETRES = {
   delierExigence: { identifiant: texte('Numéro de l\'exigence'), element: texte('Élément à délier'), scenario: texte('Ou scénario à délier') },
   ajouterHypothese: { identifiant: texte('Numéro de l\'hypothèse (ex. H4), libre parmi les exigences et hypothèses'), texte: texte('L\'hypothèse, en une phrase ; elle naît « à confirmer »'), origine: { type: 'string', enum: ['assistant', 'analyst'], description: 'Qui la prend : l\'assistant écrit toujours assistant' } },
   // Documents, ressources, jetons et approbation (docs/conception-documents.md, section 11).
-  nommerEtape: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
-  ajouterDocument: { module: texte('Module local'), document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: texte('Description'), entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
-  modifierDocument: { module: texte('Module local'), document: texte('Document'), changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
-  supprimerDocument: { module: texte('Module local'), document: texte('Document ; ses autorisations et son approbation partent avec lui') },
-  lierChampDeDocument: { module: texte('Module local'), document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, { transition: "id", show: by|at|signature }, { status: true } ou { verification: true }') },
-  delierChampDeDocument: { module: texte('Module local'), document: texte('Document'), champ: texte('Champ du gabarit') },
-  laisserChampVide: { module: texte('Module local'), document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
-  produireALaCloture: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
-  retirerProductionALaCloture: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: texte('Document') },
-  autoriserDocument: { module: texte('Module local'), role: texte('Rôle du module qui obtient le document à la demande'), document: texte('Document') },
-  retirerAutorisationDeDocument: { module: texte('Module local'), role: texte('Rôle'), document: texte('Document') },
-  reserverAuRendu: { module: texte('Module local'), entite: texte('Entité du registre des spécimens'), attribut: texte('Attribut image réservé au rendu (spécimen de signature)'), titulaire: texte('Relation vers le titulaire du spécimen') },
-  leverReserveAuRendu: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut image') },
-  definirReferenceSequentielle: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut texte numéroté par le moteur (ni clé, ni obligatoire, ni défaut, ni calcul, écrit par aucun rôle)'), format: texte('Format : texte littéral, {year}, {month} (avec {year}) et une fois {n} ou {n:k} (k chiffres, 1 à 12) ; ex. « DS-{year}-{n:4} ». Le compteur repart à 1 à chaque période (année, mois, ou jamais)') },
-  retirerReferenceSequentielle: { module: texte('Module local'), entite: texte('Entité'), attribut: texte('Attribut numéroté, qu\'aucune transition n\'attribue plus') },
-  attribuerReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition dont la clôture attribue le numéro (s\'il est vide) ; sans attribution, il est attribué à la création'), attribut: texte('Attribut numéroté de l\'entité du cycle de vie') },
-  retirerAttributionDeReference: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), attribut: texte('Attribut numéroté') },
+  nommerEtape: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), circuit: texte('Circuit d\'approbation'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape dans le circuit (0 = première)' }, libelle: texte('Libellé attendu de l\'étape à ce rang (désignation gardée)'), nom: { type: ['string', 'null'], description: 'Nom de l\'étape (minuscules, tirets), cité par un document « circuit.nom » ; null le retire' } },
+  ajouterDocument: { module: MODULE, document: texte('Nom du document (minuscules, tirets)'), label: texte('Libellé du document'), description: texte('Description'), entite: texte('Entité dont un enregistrement remplit le document'), gabarit: texte('Gabarit PDF à champs du module, « templates/<nom>.pdf », déjà déposé par l\'analyste'), specimens: texte('Registre des spécimens de signature, « Entité.attribut » (attribut image réservé au rendu)') },
+  modifierDocument: { module: MODULE, document: texte('Document'), changements: objet('label, description, template (gabarit déposé) ou specimens ; null retire description ou specimens') },
+  supprimerDocument: { module: MODULE, document: texte('Document ; ses autorisations et son approbation partent avec lui') },
+  lierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, { transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }') },
+  delierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit') },
+  laisserChampVide: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
+  produireALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
+  retirerProductionALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: texte('Document') },
+  autoriserDocument: { module: MODULE, role: texte('Rôle du module qui obtient le document à la demande'), document: texte('Document') },
+  retirerAutorisationDeDocument: { module: MODULE, role: texte('Rôle'), document: texte('Document') },
+  reserverAuRendu: { module: MODULE, entite: texte('Entité du registre des spécimens'), attribut: texte('Attribut image réservé au rendu (spécimen de signature)'), titulaire: texte('Relation vers le titulaire du spécimen') },
+  leverReserveAuRendu: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut image') },
+  definirReferenceSequentielle: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut texte numéroté par le moteur (ni clé, ni obligatoire, ni défaut, ni calcul, écrit par aucun rôle)'), format: texte('Format : texte littéral, {year}, {month} (avec {year}) et une fois {n} ou {n:k} (k chiffres, 1 à 12) ; ex. « DS-{year}-{n:4} ». Le compteur repart à 1 à chaque période (année, mois, ou jamais)') },
+  retirerReferenceSequentielle: { module: MODULE, entite: texte('Entité'), attribut: texte('Attribut numéroté, qu\'aucune transition n\'attribue plus') },
+  attribuerReference: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition dont la clôture attribue le numéro (s\'il est vide) ; sans attribution, il est attribué à la création'), attribut: texte('Attribut numéroté de l\'entité du cycle de vie') },
+  retirerAttributionDeReference: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), attribut: texte('Attribut numéroté') },
   // Reprise de données (docs/conception-reprise.md, section 13) : CSV seul en V1. L'en-tête d'une colonne et les textes de
   // la table des valeurs viennent de l'inventaire du fichier d'import d'essai (projet_fichiers), jamais d'un fichier réel.
-  ajouterReprise: { module: texte('Module local'), reprise: texte('Nom de la reprise (minuscules, tirets)'), label: texte('Libellé de la reprise'), description: texte('Description'), entite: texte('Entité que la reprise remplit : du module, ou « dependance:Entite » exportée en write'), source: objet('Forme du fichier CSV : encoding (utf-8 ou windows-1252), separator (« ; », « , » ou tabulation), headerRow (1 par défaut)') },
-  modifierReprise: { module: texte('Module local'), reprise: texte('Reprise'), changements: objet('label, description, source, match (membres qui reconnaissent une ligne), onExisting (reject ou update), unscoped (« allow »), correctClosed ({ reason }) ; null retire') },
-  supprimerReprise: { module: texte('Module local'), reprise: texte('Reprise ; ses autorisations partent avec elle') },
-  lierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête exact de la colonne du fichier, tel que l\'inventaire le lit'), membre: texte('Attribut ou relation de l\'entité visée que la colonne remplit'), formats: objet('Conversion selon le type du membre : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal (« . » ou « , »), thousands, true et false (textes du booléen), split (relation vers plusieurs)') },
-  delierColonne: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête de la colonne') },
-  definirCorrespondanceDeValeurs: { module: texte('Module local'), reprise: texte('Reprise'), colonne: texte('En-tête d\'une colonne liée à une énumération ou à un membre d\'état'), valeurs: objet('Texte de l\'ancien outil → code ; null ou {} retire la table') },
-  fixerValeur: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre non repris en colonne'), valeur: { description: 'Valeur reçue par toutes les lignes (code d\'énumération, texte, nombre, booléen)' } },
-  retirerValeurFixe: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre') },
-  admettreEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état repris'), etat: texte('Code de l\'état admis, écrit sans transition') },
-  retirerEtat: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre d\'état'), etat: texte('Code de l\'état') },
-  ouvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise'), auteur: texte('Relation reprise vers l\'utilisateur, auteur d\'origine déclaré, écarté des approbateurs') },
-  nePasOuvrirCircuitsALaReprise: { module: texte('Module local'), reprise: texte('Reprise') },
-  exempterDeControle: { module: texte('Module local'), reprise: texte('Reprise sur une entité du module'), membre: texte('Membre repris exempté de notInPast'), regle: texte('Ou règle validation nommée de l\'entité, non appliquée pendant la reprise') },
-  leverExemption: { module: texte('Module local'), reprise: texte('Reprise'), membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
-  autoriserReprise: { module: texte('Module local'), role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: texte('Reprise') },
-  retirerAutorisationDeReprise: { module: texte('Module local'), role: texte('Rôle'), reprise: texte('Reprise') },
-  deposerFichierDImport: { module: texte('Module local'), depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier CSV fictif sous imports/') },
-  deposerGabarit: { module: texte('Module local'), depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous templates/') },
+  ajouterReprise: { module: MODULE, reprise: texte('Nom de la reprise (minuscules, tirets)'), label: texte('Libellé de la reprise'), description: texte('Description'), entite: texte('Entité que la reprise remplit : du module, ou « dependance:Entite » exportée en write'), source: objet('Forme du fichier CSV : encoding (utf-8 ou windows-1252), separator (« ; », « , » ou tabulation), headerRow (1 par défaut)') },
+  modifierReprise: { module: MODULE, reprise: texte('Reprise'), changements: objet('label, description, source, match (membres qui reconnaissent une ligne), onExisting (reject ou update), unscoped (« allow »), correctClosed ({ reason }) ; null retire') },
+  supprimerReprise: { module: MODULE, reprise: texte('Reprise ; ses autorisations partent avec elle') },
+  lierColonne: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête exact de la colonne du fichier, tel que l\'inventaire le lit'), membre: texte('Attribut ou relation de l\'entité visée que la colonne remplit'), formats: objet('Conversion selon le type du membre : dateFormat (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, MM/DD/YYYY), decimal (« . » ou « , »), thousands, true et false (textes du booléen), split (relation vers plusieurs)') },
+  delierColonne: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête de la colonne') },
+  definirCorrespondanceDeValeurs: { module: MODULE, reprise: texte('Reprise'), colonne: texte('En-tête d\'une colonne liée à une énumération ou à un membre d\'état'), valeurs: objet('Texte de l\'ancien outil → code ; null ou {} retire la table') },
+  fixerValeur: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre non repris en colonne'), valeur: { description: 'Valeur reçue par toutes les lignes (code d\'énumération, texte, nombre, booléen)' } },
+  retirerValeurFixe: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre') },
+  admettreEtat: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre d\'état repris'), etat: texte('Code de l\'état admis, écrit sans transition') },
+  retirerEtat: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre d\'état'), etat: texte('Code de l\'état') },
+  ouvrirCircuitsALaReprise: { module: MODULE, reprise: texte('Reprise'), auteur: texte('Relation reprise vers l\'utilisateur, auteur d\'origine déclaré, écarté des approbateurs') },
+  nePasOuvrirCircuitsALaReprise: { module: MODULE, reprise: texte('Reprise') },
+  exempterDeControle: { module: MODULE, reprise: texte('Reprise sur une entité du module'), membre: texte('Membre repris exempté de notInPast'), regle: texte('Ou règle validation nommée de l\'entité, non appliquée pendant la reprise') },
+  leverExemption: { module: MODULE, reprise: texte('Reprise'), membre: texte('Membre exempté de notInPast'), regle: texte('Ou règle exemptée') },
+  autoriserReprise: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui lance la reprise'), reprise: texte('Reprise') },
+  retirerAutorisationDeReprise: { module: MODULE, role: texte('Rôle'), reprise: texte('Reprise') },
+  confierRemplacements: { module: MODULE, role: texte('Rôle du module (sans for, de portée all) qui nomme un remplaçant pour un approbateur absent') },
+  retirerRemplacements: { module: MODULE, role: texte('Rôle') },
+  deposerFichierDImport: { module: MODULE, depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier CSV fictif sous imports/') },
+  deposerGabarit: { module: MODULE, depot: texte('Empreinte du dépôt (déposé par l\'analyste)'), nom: texte('Nom du fichier sous templates/') },
   deposerLogo: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/') },
   deposerPolice: { depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous assets/polices/') },
-  deposerFichierDEssai: { module: texte('Module local'), depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous data/files/') },
+  deposerFichierDEssai: { module: MODULE, depot: texte('Empreinte du dépôt'), nom: texte('Nom du fichier sous data/files/') },
   retirerRessource: { chemin: texte('Emplacement de la ressource (ex. modules/materiel/templates/ancien.pdf), qu\'aucun élément ne cite plus') },
   modifierSystemeDeDesign: { changements: objet('primaryColor, secondaryColor (#RRGGBB) ; null retire. logo: null retire le logo, font: null revient à la police par défaut (le fichier reste, à retirer par retirerRessource) ; un logo ou une police se déposent par deposerLogo, deposerPolice') },
   reglerCourriels: { contenu: { enum: ['full', 'notice'], description: 'full : le courriel reprend le texte de la notification (défaut) ; notice : il ne cite rien de la demande' } },
@@ -220,6 +232,9 @@ const OBLIGATOIRES = {
   ajouterEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'etape'],
   ajouterRegle: ['module', 'fonctionnalite', 'regle', 'definition'], modifierRegle: ['module', 'regle', 'changements'],
   ajouterScenario: ['module', 'fonctionnalite', 'scenario'], ajouterEtape: ['module', 'scenario', 'etape'],
+  modifierEvenement: ['module', 'evenement', 'changements'], supprimerEvenement: ['module', 'evenement'],
+  modifierNotification: ['module', 'notification', 'changements'], supprimerNotification: ['module', 'notification'],
+  modifierAbonnement: ['module', 'fonctionnalite', 'abonnement', 'changements'], supprimerAbonnement: ['module', 'fonctionnalite', 'abonnement'], supprimerAutomatisme: ['module', 'fonctionnalite', 'element'],
   modifierScenario: ['module', 'scenario', 'changements'], supprimerScenario: ['module', 'scenario'], modifierEtape: ['module', 'scenario', 'position', 'attendue', 'etape'],
   deplacerEtape: ['module', 'scenario', 'position', 'attendue', 'nouvellePosition'], retirerEtape: ['module', 'scenario', 'position', 'attendue'],
   ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
@@ -256,7 +271,7 @@ const OBLIGATOIRES = {
   admettreEtat: ['module', 'reprise', 'membre', 'etat'], retirerEtat: ['module', 'reprise', 'membre', 'etat'],
   ouvrirCircuitsALaReprise: ['module', 'reprise', 'auteur'], nePasOuvrirCircuitsALaReprise: ['module', 'reprise'],
   exempterDeControle: ['module', 'reprise'], leverExemption: ['module', 'reprise'],
-  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], deposerFichierDImport: ['module', 'depot', 'nom'],
+  autoriserReprise: ['module', 'role', 'reprise'], retirerAutorisationDeReprise: ['module', 'role', 'reprise'], confierRemplacements: ['module', 'role'], retirerRemplacements: ['module', 'role'], deposerFichierDImport: ['module', 'depot', 'nom'],
   deposerGabarit: ['module', 'depot', 'nom'], deposerLogo: ['depot', 'nom'], deposerPolice: ['depot', 'nom'], deposerFichierDEssai: ['module', 'depot', 'nom'], retirerRessource: ['chemin'],
   modifierSystemeDeDesign: ['changements'], reglerCourriels: ['contenu'],
   approuverDocument: ['document', 'scenario', 'enregistrement', 'persona', 'valeurs', 'empreintes', 'par', 'instant'],
@@ -361,7 +376,7 @@ export function cibleDe(op, espace = null) {
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
   if (op.op === 'modifierRegle' || op.op === 'supprimerRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
   if (OPERATIONS_SCENARIO.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
-  if (op.op === 'ajouterNotification') return { module: op.module, fichier: 'notifications.json' };
+  if (['ajouterNotification', 'modifierNotification', 'supprimerNotification'].includes(op.op)) return { module: op.module, fichier: 'notifications.json' };
   if (OPERATIONS_ENREGISTREMENT.has(op.op) && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
   if (op.op === 'ajouterRegle') return { module: op.module, fonctionnalite: op.fonctionnalite, regle: op.regle };
   if (op.fichier) {
@@ -380,7 +395,7 @@ export function cibleDe(op, espace = null) {
   if (OPERATIONS_DOCUMENTS_FICHIER.has(op.op)) return { module: op.module, fichier: 'documents.json' };
   // Reprises (imports.json du module) ; une autorisation touche roles.json ; le dépôt d'un fichier d'import, imports/.
   if (OPERATIONS_REPRISE.has(op.op)) return { module: op.module, fichier: 'imports.json' };
-  if (op.op === 'autoriserReprise' || op.op === 'retirerAutorisationDeReprise') return { module: op.module, role: op.role };
+  if (['autoriserReprise', 'retirerAutorisationDeReprise', 'confierRemplacements', 'retirerRemplacements'].includes(op.op)) return { module: op.module, role: op.role };
   if (op.op === 'deposerFichierDImport') return { module: op.module, fichier: 'imports' };
   if (op.op === 'deposerGabarit' || op.op === 'deposerFichierDEssai') return { module: op.module, fichier: op.op === 'deposerGabarit' ? 'templates' : 'data/files' };
   if (['deposerLogo', 'deposerPolice', 'modifierSystemeDeDesign', 'reglerCourriels'].includes(op.op)) return { module: null, fichier: 'app.json' };
@@ -390,7 +405,7 @@ export function cibleDe(op, espace = null) {
   }
   // L'approbation d'un document : signoffs.json, hors de tout périmètre (l'analyste seul, depuis le studio).
   if (op.op === 'approuverDocument') return { module: null, fichier: 'signoffs.json' };
-  if (op.op === 'ajouterEvenement') return { module: op.module, fichier: 'events.json' };
+  if (['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement'].includes(op.op)) return { module: op.module, fichier: 'events.json' };
   // Paramètres applicatifs : leur fichier ; un droit write touche aussi le rôle (toucher aux droits est un changement à part).
   if (['ajouterParametre', 'modifierParametre', 'supprimerParametre'].includes(op.op)) return { module: op.module, fichier: 'settings.json' };
   if (op.op === 'accorderParametre' || op.op === 'retirerParametre') return { module: op.module, role: op.role };
@@ -459,12 +474,14 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
   // Documents et ressources (docs/conception-documents.md, section 11).
   'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
+  // Gestion des remplacements retirée à un rôle.
+  'retirerRemplacements',
   // Références séquentielles (étape 8).
   'retirerReferenceSequentielle', 'retirerAttributionDeReference',
   // Menu et jeu d'essai.
   'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerPersona', 'supprimerEnregistrement',
   // Scénarios (docs/conception-ecrans-scenarios.md, section 3.2).
-  'supprimerScenario', 'retirerEtape']);
+  'supprimerScenario', 'retirerEtape', 'supprimerEvenement', 'supprimerAbonnement', 'supprimerNotification', 'supprimerAutomatisme']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
 const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
   // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
@@ -477,6 +494,8 @@ const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPor
 export async function preparerProposition(espace, { demande, perimetre = [], operations }) {
   const etapes = [];
   let courant = espace;
+  // État de départ où retrouver ce qui existait avant la proposition, sous son nom du moment (changements sensibles).
+  let depart = espace;
   for (const [indice, operation] of operations.entries()) {
     let suivant;
     let journal;
@@ -486,7 +505,10 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
       if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code });
       throw e;
     }
-    etapes.push({ indice, operation, avant: courant, apres: suivant, journal });
+    if (/^(renommer|migrerElements)$/.test(operation.op)) {
+      try { ({ espace: depart } = appliquerOperations(depart, [operation])); } catch { /* élément né de la proposition */ }
+    }
+    etapes.push({ indice, operation, avant: courant, apres: suivant, journal, depart });
     courant = suivant;
   }
   const bilan = await proposer(espace, operations.map(({ pourquoi, hypothese, ...op }) => op));
@@ -498,14 +520,17 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
   // Résumés ligne à ligne : avant et après chaque ligne ; les phrases des abonnements et des éléments typés
   // (chaîne événement → réactions, section 9.4) sont dites sur l'état final de la proposition, dont les lignes
   // suivantes peuvent ajouter un abonné.
-  const lignes = etapes.map(({ indice, operation, avant, apres, journal }) => {
+  const lignes = etapes.map(({ indice, operation, avant, apres, journal, depart: origine }) => {
     const signalements = [];
     if (!dansPerimetre(operation, perimetre, avant)) signalements.push('hors périmètre');
     if (operation.hypothese) signalements.push('ajouté par hypothèse');
     if (estSuppression(operation)) signalements.push('suppression');
     // Un scénario passerait au vert en changeant ce qu'on en attendait : l'analyste tranche.
     if (operation.op === 'modifierEtape' && attenteChangee(operation.attendue, operation.etape)) signalements.push('attente modifiée');
-    return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
+    // Changement sensible (liste fermée de src/sensibles.js) ; un renommage ou une migration ne change le sens de rien.
+    const sensibles = /^(renommer|migrerElements)$/.test(operation.op) ? [] : releverSensibles(avant, apres, { depart: origine });
+    if (sensibles.length) signalements.push('sensible');
+    return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements, ...(sensibles.length ? { sensibles } : {}) };
   });
   // Lignes d'activation et lignes qui s'en servent (conception-capacites.md, section 9) : le studio les coche
   // ensemble, accepter refuse les secondes sans la première.
@@ -852,6 +877,7 @@ export function elementDeLaFiche(element) {
 }
 
 const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification']);
+const OPERATIONS_REACTION = new Set(['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement', 'ajouterAbonnement', 'modifierAbonnement', 'supprimerAbonnement', 'ajouterNotification', 'modifierNotification', 'supprimerNotification']);
 const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
 /**
  * L'opération d'une saisie porte-t-elle sur l'élément gardé (section 5 : la garde If-Match ne vaut que pour lui) ?
@@ -871,6 +897,8 @@ export function operationDansElement(op, element, espace = null) {
   if (s === 'droitsApplication') return OPERATIONS_ROLES_APPLICATIFS.has(op.op);
   if (s === 'roleApplicatif') return OPERATIONS_ROLES_APPLICATIFS.has(op.op) && (op.op === 'ajouterRoleApplication' || op.role === element.nom);
   if (s === 'module' && op.op === 'modifierVersionCatalogue') return true;
+  // Page « Ajouter un automatisme » : la capacité qui manque s'active depuis le module qui va s'en servir.
+  if (s === 'module' && op.op === 'activerCapacite') return op.module === undefined || op.module === element.module;
   // Page « Application » : ses modules, ses capacités, son menu et sa connexion (tout ce qui s'écrit dans app.json, avec
   // le module créé ou celui qui prend une dépendance). Jeu d'essai : les personas et l'horloge ; les données d'un objet,
   // ses seuls enregistrements.
@@ -906,7 +934,10 @@ export function operationDansElement(op, element, espace = null) {
     case 'enumeration': return c.enumeration === element.nom;
     // La fonctionnalité range aussi ses propres entrées dans un groupe du menu de l'application (avant ce contrôle).
     case 'fonctionnalite': return c.fonctionnalite === element.nom || regleCreee;
-    case 'cycle': case 'automatisme': return c.fonctionnalite === element.fonctionnalite || regleCreee;
+    // Un automatisme se règle avec ce qu'il déclenche : son événement, ses réactions et leur message, où qu'ils soient dans le module.
+    case 'automatisme': case 'reaction': return c.fonctionnalite === element.fonctionnalite || regleCreee || OPERATIONS_REACTION.has(op.op);
+    case 'numero': return op.attribut === element.nom && (c.entite === undefined || c.entite === element.entite);
+    case 'cycle': return c.fonctionnalite === element.fonctionnalite || regleCreee;
     case 'transition': return (c.fonctionnalite === element.fonctionnalite && (typeof op.transition !== 'string' || op.transition === element.nom)) || regleCreee;
     case 'ecran': return c.fonctionnalite === element.fonctionnalite && (!OPERATIONS_ECRAN.has(op.op) || op.ecran === element.nom);
     // Le filtre d'un accès se crée depuis la fiche du rôle (étape 8) : la règle, puis le droit qui l'appelle.

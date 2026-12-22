@@ -7,6 +7,7 @@
 // lus, et le jeu d'essai ne l'est que par ses propres fiches (`jeuEssai`, `donnees`, fiche-application.js).
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
+import { complementsDeLAutomatisme, ficheDeLaReaction, ficheDuNumero, numerosDuModule } from './fiche-automatisme.js';
 import { lecturesDuParametre, resoudre } from '../references.js';
 import { contenuElement, empreinteDocument } from '../empreintes.js';
 import { lecteurAvecCatalogue, libellesDesStructures, organisationDuProjet, texteChemin, texteCourtCondition, texteCourtPortee } from '../phrases-cloisonnement.js';
@@ -25,11 +26,11 @@ import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcr
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees', 'numero', 'reaction'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
 const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication', 'application', 'jeuEssai']);
-const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario']);
+const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario', 'reaction']);
 
 /** Élément désigné par la requête (sorte, module, nom, fonctionnalite, cycle), contrôlé. */
 export function elementDemande(q) {
@@ -48,6 +49,7 @@ export function elementDemande(q) {
   if (sorte === 'module') e.nom = e.module;
   if (AVEC_FONCTIONNALITE.has(sorte)) exiger('fonctionnalite');
   if (sorte === 'transition') exiger('cycle');
+  if (sorte === 'numero') exiger('entite');
   if (sorte === 'regle' && get('fonctionnalite')) exiger('fonctionnalite');
   return e;
 }
@@ -175,12 +177,12 @@ export function ficheElement(espace, element, { index, modele = null }) {
 const moduleLocal = (espace, module) => espace.fichiers.has(`modules/${module}/module.json`) || [...espace.fichiers.keys()].some((f) => f.startsWith(`modules/${module}/`));
 
 function calculerFiche(espace, element, { index, modele = null }) {
-  const { sorte, module, nom, fonctionnalite, cycle } = element;
+  const { sorte, module, nom, fonctionnalite, cycle, entite } = element;
   const lire = lecteurEspace(espace);
   const L = libelles(lire);
   const local = moduleLocal(espace, module);
   const contenu = contenuElement(espace, element);
-  const entete = (label, extra = {}) => ({ sorte, ...(module ? { module } : {}), ...(fonctionnalite ? { fonctionnalite } : {}), ...(cycle ? { cycle } : {}), nom: element.nom ?? module, label, adresse: adresseDe(element), ...extra });
+  const entete = (label, extra = {}) => ({ sorte, ...(module ? { module } : {}), ...(fonctionnalite ? { fonctionnalite } : {}), ...(cycle ? { cycle } : {}), ...(entite ? { entite } : {}), nom: element.nom ?? module, label, adresse: adresseDe(element), ...extra });
   // Une règle citée est indexée par son nom dans le module : sa fonctionnalité ne sert qu'à la lire.
   const cite = sorte === 'regle' ? { sorte, module, nom } : element;
   const utilisePar = (options) => lignesUtilisePar(espace, index, cite, options);
@@ -317,7 +319,8 @@ function calculerFiche(espace, element, { index, modele = null }) {
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
       const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
-      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants, proprietes, ...reste } = e;
+      const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants: _c, proprietes, ...reste } = e;
+      const composants = composantsDeLEcran(espace, module, contenu);
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
       // module, et de quoi créer une règle depuis la condition d'un composant.
@@ -326,11 +329,13 @@ function calculerFiche(espace, element, { index, modele = null }) {
         ...entete(titre), ...reste, html: apres,
         titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
         description: typeof contenu.description === 'string' ? contenu.description : null,
-        composants: composantsDeLEcran(espace, module, contenu),
+        composants,
         ajouts: ajoutsDeLEcran(espace, module, contenu),
         chemins: cheminsDeLEcran(espace, module, contenu.entity),
         rolesModule: rolesDuModule(espace, module),
         reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),
+        // Vues d'une liste : les règles de filtre qu'un onglet peut appliquer.
+        ...(composants.some((c) => c.liste) ? { reglesFiltre: reglesDuModule(espace, module).filter((r) => r.usage === 'filter') } : {}),
         // Créer une règle depuis la condition d'un composant : ses choix se lisent sur la fiche de la fonctionnalité.
         ...(ent && ent.module === module ? { entiteLocale: ent.nom } : {}),
         utilisePar: utilisePar(),
@@ -418,7 +423,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
       const fichier = `modules/${module}/features/${fonctionnalite}/${nom}.json`;
       const { elements } = automatismes(espace, espace, [], { tout: true, filtre: (f) => f === fichier });
       const { fichier: _f, module: _m, fonctionnalite: _fct, nom: _n, label, nature, details, ...reste } = elements[0];
-      return { ...entete(label), ...reste, utilisePar: utilisePar() };
+      return { ...entete(label), ...reste, definition: contenu, ...complementsDeLAutomatisme(espace, element, contenu), utilisePar: utilisePar() };
+    }
+    case 'numero': case 'reaction': {
+      const f = sorte === 'numero' ? ficheDuNumero(espace, element) : ficheDeLaReaction(espace, element);
+      const { label, ...reste } = f;
+      // Un numéro est un champ de l'objet, une réaction un abonnement : c'est ce que l'index connaît d'eux.
+      const connu = sorte === 'numero' ? { sorte: 'membre', module, entite, nom } : { ...element, sorte: 'abonnement' };
+      return { ...entete(label), ...reste, utilisePar: lignesUtilisePar(espace, index, connu) };
     }
     case 'parametre': {
       const roles = Object.entries(lire(`modules/${module}/roles.json`)?.roles ?? {}).filter(([, d]) => d?.settings?.[nom] !== undefined).map(([r, d]) => ({ role: r, label: d?.label ?? r }));
@@ -515,6 +527,7 @@ function automatismesDuModule(espace, module) {
   const r = reactions.filter((x) => x.module === module);
   return {
     ...(elements.length ? { automatismes: elements.map(({ fonctionnalite, nom, label, typeLabel, phrase }) => ({ fonctionnalite, nom, label, typeLabel, phrase })) } : {}),
+    ...(numerosDuModule(espace, module).length ? { numeros: numerosDuModule(espace, module) } : {}),
     ...(r.length ? { reactions: r.map(({ fonctionnalite, id, label, phrase }) => ({ fonctionnalite, id, label, phrase })) } : {}),
   };
 }
@@ -713,6 +726,10 @@ function organisationPourSaisie(espace) {
 
 const parametresDuModule = (lire, module) => Object.entries(lire(`modules/${module}/settings.json`)?.settings ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
 
+/** Un circuit d'approbation du module admet-il qu'un approbateur absent soit remplacé (delegation) ? */
+const remplacementsAdmis = (espace, module) => [...espace.fichiers].some(([f, d]) => f.startsWith(`modules/${module}/features/`)
+  && d?.type === 'workflow' && Object.values(d.approvals ?? {}).some((c) => c?.delegation));
+
 /** Choix des surfaces des droits d'un module : fonctionnalités, paramètres, objets et leurs champs, filtres, organisation. */
 function choixDesDroits(espace, module) {
   const lire = lecteurEspace(espace);
@@ -721,6 +738,7 @@ function choixDesDroits(espace, module) {
   return {
     fonctionnalitesModule: (lire(`modules/${module}/module.json`)?.features ?? []).map((f) => ({ nom: f, label: L.fonctionnalite(module, f) })),
     parametresModule: parametresDuModule(lire, module),
+    remplacementsAdmis: remplacementsAdmis(espace, module),
     entitesModule: Object.entries(domaine?.entities ?? {}).map(([nom, d]) => ({
       nom, label: d?.label?.singular ?? nom,
       membres: [...Object.entries(d?.attributes ?? {}), ...Object.entries(d?.relations ?? {})].map(([m, x]) => ({ nom: m, label: x?.label ?? libelleParDefaut(m) })),

@@ -368,9 +368,13 @@
           "transition": "soumettre",
           "show": "by"
         },
-        "image": {
+        "nom_ŋ": {
           "transition": "soumettre",
-          "show": "signature"
+          "show": "at"
+        },
+        "multiligne": {
+          "transition": "reprendre",
+          "show": "by"
         }
       },
       "blank": []

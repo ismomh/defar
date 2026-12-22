@@ -29,6 +29,11 @@ final class Approbation {
      * approbateurs comme l'auteur de la demande ; {@code null} hors d'une reprise (docs/conception-reprise.md, décision 6).
      */
     String auteurDeclare;
+    /**
+     * Version dont le circuit suit encore la définition ({@code formerCircuits} du modèle), ou {@code null} pour celle de
+     * la version servie (docs/conception-mise-a-jour.md, M7). Écrite par la migration seule.
+     */
+    String definition;
     String statut;
     String closePar;
     String closeLe;
@@ -48,6 +53,8 @@ final class Approbation {
         List<String> approbateurs = new ArrayList<>();
         String ouverteLe;
         String par;
+        /** Personne à la place de laquelle {@link #par} a décidé, ou {@code null} : en son nom. */
+        String pour;
         String le;
         int relances;
         boolean escaladee;
@@ -73,6 +80,9 @@ final class Approbation {
             json.put("approvers", approbateurs);
             json.put("openedAt", ouverteLe);
             json.put("by", par);
+            if (pour != null) {
+                json.put("onBehalfOf", pour);
+            }
             json.put("at", le);
             json.put("reminders", relances);
             json.put("escalated", escaladee);
@@ -85,6 +95,7 @@ final class Approbation {
             etape.approbateurs = new ArrayList<>(Workflows.textes(json.get("approvers")));
             etape.ouverteLe = (String) json.get("openedAt");
             etape.par = (String) json.get("by");
+            etape.pour = (String) json.get("onBehalfOf");
             etape.le = (String) json.get("at");
             etape.relances = json.get("reminders") instanceof Number n ? n.intValue() : 0;
             etape.escaladee = Boolean.TRUE.equals(json.get("escalated"));
@@ -106,10 +117,5 @@ final class Approbation {
         this.closePar = closePar;
         this.closeLe = closeLe;
         this.etapes = etapes;
-    }
-
-    /** Une étape attend-elle une décision de cet utilisateur ? */
-    boolean attend(String login) {
-        return etapes.stream().anyMatch(e -> e.attend(login));
     }
 }

@@ -41,7 +41,7 @@ function useLien(): (lien: string | null) => { interne?: string; externe?: strin
 // ---------------------------------------------------------------- structure
 
 export function Titre({ c }: { c: Composant }) {
-  const { compte, ecran, entite, panneau } = useEcran();
+  const { compte, ecran, entite, formulaire, panneau } = useEcran();
   const { meta } = useApplication();
   const niveau = Math.min(Math.max(nombre(c, 'level', 1) ?? 1, 1), 4);
   // Fiche à côté de sa liste : la page a déjà son titre de premier niveau.
@@ -52,17 +52,28 @@ export function Titre({ c }: { c: Composant }) {
   // Liste : une seule action secondaire reste visible ; au-delà, elles se rangent dans un menu.
   const secondaires = ecran.template === 'list' ? c.contenu.filter((n) => estComposant(n, 'button') && !booleen(n, 'primary') && texte(n, 'operation') !== 'create') : [];
   const rangees = secondaires.length > 1 ? secondaires : [];
-  const visibles = rangees.length ? c.contenu.filter((n) => !rangees.includes(n)) : c.contenu;
+  // Fiche d'un enregistrement : elle porte son nom, sous sa nature et son état.
+  const designation = niveau === 1 && ecran.template !== 'masterDetail' && ecran.template !== 'wizard' ? formulaire?.enregistrement?._display : undefined;
+  const titre = texte(c, 'title') ?? '';
+  const surtitre = designation && designation !== titre ? titre : null;
+  const reperes: Noeud[] = surtitre !== null ? c.contenu.filter((n) => estComposant(n, 'field')) : [];
+  const visibles = c.contenu.filter((n) => !(rangees as Noeud[]).includes(n) && !reperes.includes(n));
   return (
     <div className={`df-titre df-titre-${niveau}`}>
       <div className="df-titre-textes">
+        {surtitre !== null ? (
+          <div className="df-surtitre">
+            <span>{surtitre}</span>
+            {reperes.length ? <ContexteEmplacement.Provider value="titre"><Contenu noeuds={reperes} /></ContexteEmplacement.Provider> : null}
+          </div>
+        ) : null}
         <div className="df-titre-ligne">
-          <Balise>{texte(c, 'title') ?? ''}</Balise>
+          <Balise>{surtitre !== null ? designation : titre}</Balise>
           {niveau === 1 && deListe && compte !== null && noms ? <span className="df-compte">{compte} {minuscule(compte > 1 ? noms.plural : noms.singular)}</span> : null}
         </div>
         {sousTitre ? <p className="df-sous-titre">{sousTitre}</p> : null}
       </div>
-      {c.contenu.length ? (
+      {visibles.length || rangees.length ? (
         <div className="df-titre-actions">
           <ContexteEmplacement.Provider value="titre">
             {rangees.length ? (
@@ -84,7 +95,10 @@ const minuscule = (nom: string): string => (/^\p{Lu}{2}/u.test(nom) ? nom : nom.
 const ALIGNEMENTS: Record<string, CSSProperties['justifyContent']> = { start: 'flex-start', left: 'flex-start', center: 'center', end: 'flex-end', right: 'flex-end', between: 'space-between', 'space-between': 'space-between' };
 
 export function Ligne({ c }: { c: Composant }) {
-  return <div className={texte(c, 'align') && texte(c, 'align') !== 'start' ? 'df-ligne df-ligne-serree' : 'df-ligne'} style={{ justifyContent: ALIGNEMENTS[texte(c, 'align') ?? 'start'] ?? 'flex-start' }}><Contenu noeuds={c.contenu} /></div>;
+  const serree = texte(c, 'align') && texte(c, 'align') !== 'start';
+  // Rangée de boutons au bas d'une fiche : elle reste en vue (styles.css, « barre d'actions »).
+  const actions = serree && c.contenu.length > 0 && c.contenu.every((n) => estComposant(n, 'button') || estComposant(n, 'dropdown'));
+  return <div className={`df-ligne${serree ? ' df-ligne-serree' : ''}${actions ? ' df-barre-d-actions' : ''}`} style={{ justifyContent: ALIGNEMENTS[texte(c, 'align') ?? 'start'] ?? 'flex-start' }}><Contenu noeuds={c.contenu} /></div>;
 }
 
 export function Colonnes({ c }: { c: Composant }) {
@@ -564,6 +578,8 @@ export function Icone({ c }: { c: Composant }) {
 export function Message({ c }: { c: Composant }) {
   const titre = texte(c, 'title');
   const corps = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
+  // Un message flottant de la maquette (« Commande passée ») annonce un acte : sans condition, il serait toujours là, et faux.
+  if (booleen(c, 'floating') && texte(c, 'when') === undefined) return null;
   return <Alert className="df-alerte" type={TYPES_D_ALERTE[texte(c, 'variant') ?? 'info'] ?? 'info'} showIcon title={titre ?? corps} description={titre ? corps : undefined} action={c.slots.actions?.length ? <Contenu noeuds={c.slots.actions} /> : undefined} />;
 }
 

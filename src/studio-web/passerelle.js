@@ -282,6 +282,7 @@ export function creerPasserelle(config) {
     prendreLaMain(projet, personne, { garderLaDemande: regle.acte === 'publier' });
     return ecrireDans(projet, personne, regle.acte, async () => {
       const cible = await processus.ouvrir(projet);
+      if (regle.version) return livrer(res, { cible, projet, personne, chemin, corps: await lireJson(req), phrase: regle.version[chemin.split('/').at(-1)] });
       if (regle.acte === 'assistant') { relais.noterLanceur(projet, personne.id); registre.journaliser('conversation', { par: personne, projet }); }
       if (regle.acte === 'publier') { const r = await publications.publier(projet, personne, phrase, cible); return json(res, r.status, r.corps); }
       if (regle.brouillon) {
@@ -316,6 +317,16 @@ export function creerPasserelle(config) {
     await revisions.terminer(projet);
     try { return await f(); } finally { resumes.prevoir(projet); }
   });
+
+  /** Version livrée préparée ou rouverte : son archive entre dans l'historique du projet, comme une publication. */
+  async function livrer(res, { cible, projet, personne, chemin, corps, phrase }) {
+    const liberer = processus.occuper(cible.projet);
+    try {
+      let r = null;
+      await revisions.publier(projet, { par: personne, phrase }, async () => { r = await appeler(cible, 'POST', chemin, corps, personne); });
+      return json(res, r.status, r.corps);
+    } finally { liberer(); }
+  }
 
   /** Réponse de « Essayer » ou des maquettes : l'adresse locale devient un billet à usage unique vers l'adresse d'essai. */
   function adresseDEssai(corps, { sorte, personne, projet, cible, version }) {

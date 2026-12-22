@@ -17,10 +17,14 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { chargerProjet } from '../../src/projet.js';
 import { verifierProjet } from '../../src/validateur.js';
 import { resoudreProjet } from '../../src/resolution.js';
 import { traceDesRenommages } from '../../src/fabrication/renommages.js';
+import { controlerIlot } from '../../src/ilots-admis.js';
+import { FORMAT_DECISIONS } from '../../src/mise-a-jour/decisions.js';
+import { livraisonArchivee } from '../../src/mise-a-jour/versions.js';
 import { ecrireRessourcesDuTransport } from '../../src/ressources.js';
 import { royaume } from './outils/royaume-keycloak.mjs';
 
@@ -36,8 +40,10 @@ const DOSSIER_ILOTS = 'spring-react';
 const GARDES_A_LA_REFABRICATION = ['migrations', 'target', '.env', 'local'];
 /** Fichiers de déploiement rendus depuis le gabarit, tels quels dans la sortie ; ceux de SCRIPTS sont exécutables. */
 export const FICHIERS_DE_DEPLOIEMENT = ['Dockerfile', 'compose.yaml', 'integration.env', 'production.env.exemple', 'README.md', 'mandataire/Caddyfile',
-  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/etat.sh',
-  'exploitation/admettre-autorite.sh'];
+  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/repeter.sh', 'exploitation/etat.sh',
+  'exploitation/installer-version.sh', 'exploitation/admettre-autorite.sh'];
+/** Ce qu'un serveur reçoit d'une livraison (livraison.js), hors image : ni sources, ni construction, ni essai d'intégration. */
+export const FICHIERS_D_INSTALLATION = [...FICHIERS_DE_DEPLOIEMENT.filter((f) => !['Dockerfile', 'integration.env'].includes(f)), 'base/initdb/10-compte-application.sh'];
 const SCRIPTS = FICHIERS_DE_DEPLOIEMENT.filter((f) => /^exploitation\/(?!commun)/.test(f));
 const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
 const DELAI_DE_DEMARRAGE = 180_000;
@@ -65,7 +71,8 @@ celles d'un autre module par « module:Entite »), maintenant (instant ISO), auj
 l'application), utilisateur (enregistrement de l'utilisateur connecté, ou null) et roles (ses rôles de module). Un
 enregistrement est une Map dont les clés sont les attributs et les relations du modèle (une relation vers un enregistrement
 donne cet enregistrement) ; les nombres sont des BigDecimal, les dates et instants des textes ISO. La classe est sans état et
-sans effet de bord : pas de réseau, de disque ni d'horloge du système ; aucune dépendance autre que le socle. Elle reprend
+sans effet de bord : pas de réseau, de disque ni d'horloge du système ; aucune dépendance autre que le socle, ni hasard, ni réflexion,
+ni écriture au journal : un fichier qui en emploie est refusé (docs/code-specifique.md). Elle reprend
 exactement le comportement de l'implémentation de référence (implementations/reference/*.js) quand elle existe.`,
   validation: 'Implémente IlotValidation : boolean valider(ContexteIlot contexte) — contexte.enregistrement(), contexte.params(). Vrai si l\'enregistrement respecte la règle.',
   condition: 'Implémente IlotCondition : boolean estVraie(ContexteIlot contexte).',
@@ -120,6 +127,62 @@ export function preparerSocle() {
     maven(['-q', '-f', join(SOCLE, 'pom.xml'), 'dependency:build-classpath', '-Dmdep.includeScope=runtime', `-Dmdep.outputFile=${fichierDuChemin}`]);
   }
   return `${jar}${delimiter}${readFileSync(fichierDuChemin, 'utf8').trim()}`;
+}
+
+/**
+ * Installe le socle dans le dépôt Maven local sous une version publiée, qui ne change plus (livraison.js : version et commit),
+ * au lieu de la version de développement « -SNAPSHOT », dont le contenu change d'une construction à l'autre.
+ */
+export function publierSocle(version) {
+  if (/-SNAPSHOT$/.test(version)) throw new Error(`${version} n'est pas une version publiée`);
+  const depotMaven = process.env.DEFAR_MAVEN_DEPOT ?? join(homedir(), '.m2', 'repository');
+  // « -modifie » : des fichiers non enregistrés dans Git, donc un contenu qui peut changer sous la même version (profil essai).
+  if (!version.endsWith('-modifie') && existsSync(join(depotMaven, 'defar', 'defar-socle', version, `defar-socle-${version}.jar`))) return;
+  const copie = mkdtempSync(join(tmpdir(), 'defar-socle-'));
+  try {
+    // Même disposition que le dépôt : le socle y prend la police des documents par un chemin relatif.
+    const racine = join(copie, 'cibles', 'spring-react');
+    cpSync(join(DEPOT, 'src', 'pdf', 'polices'), join(copie, 'src', 'pdf', 'polices'), { recursive: true });
+    cpSync(join(SOCLE, 'src', 'main'), join(racine, 'socle', 'src', 'main'), { recursive: true });
+    for (const pom of ['pom.xml', 'socle/pom.xml']) {
+      const texte = readFileSync(join(ICI, pom), 'utf8').replace(`<version>${VERSION_SOCLE}</version>`, `<version>${version}</version>`)
+        .replace(/\s*<module>applications\/[^<]+<\/module>/g, '');
+      writeFileSync(join(racine, pom), texte);
+    }
+    maven(['-q', '-f', join(racine, 'pom.xml'), 'install', '-DskipTests']);
+  } finally {
+    rmSync(copie, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Listes des composants tiers d'une application assemblée, au format CycloneDX : bibliothèques Java de l'image, et
+ * bibliothèques de l'interface web. L'image de base (système, JRE) n'y est pas : elle a la sienne.
+ * @returns {Record<string, string>} nom de fichier → contenu
+ */
+export function listerComposants({ dossier, client }) {
+  const sortie = join(dossier, 'target', 'composants');
+  maven(['-q', '-f', join(dossier, 'pom.xml'), 'org.cyclonedx:cyclonedx-maven-plugin:makeBom', '-DoutputFormat=json', `-DoutputDirectory=${sortie}`, '-DoutputName=serveur']);
+  return {
+    'composants-serveur.cdx.json': readFileSync(join(sortie, 'serveur.json'), 'utf8'),
+    'composants-client.cdx.json': `${JSON.stringify(composantsDuVerrou(JSON.parse(readFileSync(join(client, 'package-lock.json'), 'utf8'))), null, 2)}\n`,
+  };
+}
+
+/** Composants CycloneDX d'un package-lock.json, outils de développement exclus. « npm sbom --omit=dev » n'est pas employé : il oublie React. */
+export function composantsDuVerrou({ name: nom, version, packages }) {
+  const components = Object.entries(packages).filter(([chemin, p]) => chemin && !p.dev && !p.devOptional && !p.link).map(([chemin, p]) => {
+    const complet = chemin.slice(chemin.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    const [, espace, court] = /^(?:(@[^/]+)\/)?(.+)$/.exec(complet);
+    const purl = `pkg:npm/${espace ? `${encodeURIComponent(espace)}/` : ''}${court}@${p.version}`;
+    const [algorithme, base64] = (p.integrity ?? '').split(' ')[0].split('-');
+    return {
+      type: 'library', 'bom-ref': `${purl}#${chemin}`, ...(espace ? { group: espace } : {}), name: court, version: p.version, purl,
+      ...(algorithme === 'sha512' ? { hashes: [{ alg: 'SHA-512', content: Buffer.from(base64, 'base64').toString('hex') }] } : {}),
+      ...(p.license ? { licenses: [/ (?:OR|AND|WITH) /.test(p.license) ? { expression: p.license } : { license: { name: p.license } }] } : {}),
+    };
+  });
+  return { bomFormat: 'CycloneDX', specVersion: '1.5', version: 1, metadata: { component: { type: 'application', name: nom, version } }, components };
 }
 
 function outilMigrations(chemin, args) {
@@ -179,6 +242,31 @@ export function renommagesNonConsommes(historique, trace) {
   };
 }
 
+const empreinte = (octets) => createHash('sha256').update(octets).digest('hex');
+
+/**
+ * Retire de l'historique la migration de la version préparée quand le modèle ou les décisions ont changé depuis : elle est
+ * réécrite, au lieu d'être suivie d'une autre qui partirait d'un état que personne n'a servi. Une migration complétée à
+ * la main n'est jamais effacée. V<n>.livraison.json garde de quoi le savoir : l'empreinte du SQL écrit et les décisions.
+ */
+function retirerLaMigrationAReprendre({ historique, livraison, modele, numeros, sqlDe }) {
+  const [precedente, derniere] = numeros.slice(-2);
+  const temoin = join(historique, `V${derniere}.livraison.json`);
+  if (livraison?.statut !== 'prepared' || derniere === undefined || !existsSync(temoin)) return;
+  const servi = (n) => JSON.parse(readFileSync(join(historique, `V${n}.modele.json`), 'utf8'));
+  const ecrite = servi(derniere);
+  if (ecrite.app.version !== modele.app.version || servi(precedente).app.version !== livraison.depuis) return;
+  const garde = JSON.parse(readFileSync(temoin, 'utf8'));
+  if (isDeepStrictEqual(ecrite, modele) && isDeepStrictEqual(garde.decisions, livraison.decisions)) return;
+  const sql = join(historique, sqlDe(derniere));
+  if (empreinte(readFileSync(sql)) !== garde.sql) {
+    throw new Error(`${sql} a été complétée à la main, et le modèle ou les décisions de la version ${modele.app.version} ont changé depuis : `
+      + 'mettez ce fichier de côté, refabriquez, puis reportez-y ce qui reste nécessaire');
+  }
+  for (const f of readdirSync(historique).filter((n) => n.startsWith(`V${derniere}.`) || n.startsWith(`V${derniere}__`))) rmSync(join(historique, f));
+  numeros.pop();
+}
+
 /**
  * Historique des migrations (V<n>__….sql et V<n>.modele.json, le modèle résolu que chacune sert) : la
  * migration initiale, puis une nouvelle à chaque modèle qui change le schéma, ou quand le socle a ajouté
@@ -186,39 +274,52 @@ export function renommagesNonConsommes(historique, trace) {
  * renommages du projet (src/fabrication/renommages.js) est passée au socle, sans les lignes déjà consommées par
  * une migration précédente : une entité ou un attribut renommé dans le studio devient un ALTER … RENAME. Chaque
  * migration écrite garde la trace entière connue à ce moment (V<n>.renommages.json), désormais consommée.
+ * Les décisions de la mise à jour préparée (releases/<version>/update.json) y sont traduites, si c'est elle qu'on livre
+ * depuis la version que sert l'historique ; tant qu'elle n'est pas en service, sa migration se refait comme elle.
  * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], renommages: string[], aSavoir: string[], versions: string[] }}
  */
-function ecrireMigrations({ historique, modeleResolu, chemin, trace }) {
+function ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace }) {
   mkdirSync(historique, { recursive: true });
   const numeros = readdirSync(historique).map((f) => /^V(\d+)\.modele\.json$/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+  const modele = JSON.parse(readFileSync(modeleResolu, 'utf8'));
+  const { version } = modele.app;
+  const versionsSql = () => readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
+  const sqlDe = (n) => versionsSql().find((f) => f.startsWith(`V${n}__`));
+  retirerLaMigrationAReprendre({ historique, livraison, modele, numeros, sqlDe });
   const derniere = numeros.at(-1);
-  const version = JSON.parse(readFileSync(modeleResolu, 'utf8')).app.version;
   const numero = (derniere ?? 0) + 1;
   const fichier = join(historique, derniere === undefined ? `V1__initiale.sql` : `V${numero}__version_${version.replace(/[^A-Za-z0-9]+/g, '_')}.sql`);
-  const versionsSql = () => readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
   let bilan;
+  let suitLaLivraison = false;
   const aRejouer = renommagesNonConsommes(historique, trace);
   if (derniere === undefined) {
     bilan = outilMigrations(chemin, ['initiale', modeleResolu, fichier]);
   } else {
-    const derniereSql = versionsSql().find((f) => Number(/^V(\d+)/.exec(f)[1]) === derniere);
+    const derniereSql = sqlDe(derniere);
     const systeme = derniereSql ? versionSystemeDe(readFileSync(join(historique, derniereSql), 'utf8')) : 1;
     const args = ['suivante', join(historique, `V${derniere}.modele.json`), modeleResolu, fichier, String(systeme)];
-    const fichierTrace = join(mkdtempSync(join(tmpdir(), 'defar-renommages-')), 'renommages.json');
+    suitLaLivraison = livraison?.depuis === JSON.parse(readFileSync(args[1], 'utf8')).app.version;
+    const echanges = mkdtempSync(join(tmpdir(), 'defar-migration-'));
     try {
       if (aRejouer.renommages.length) {
-        writeFileSync(fichierTrace, `${JSON.stringify(aRejouer, null, 2)}\n`);
-        args.push('--renommages', fichierTrace);
+        writeFileSync(join(echanges, 'renommages.json'), `${JSON.stringify(aRejouer, null, 2)}\n`);
+        args.push('--renommages', join(echanges, 'renommages.json'));
+      }
+      const reponses = suitLaLivraison ? [...livraison.decisions, ...livraison.enAttente] : [];
+      if (reponses.length) {
+        writeFileSync(join(echanges, 'update.json'), `${JSON.stringify({ format: FORMAT_DECISIONS, decisions: reponses }, null, 2)}\n`);
+        args.push('--decisions', join(echanges, 'update.json'));
       }
       bilan = outilMigrations(chemin, args);
     } finally {
-      rmSync(dirname(fichierTrace), { recursive: true, force: true });
+      rmSync(echanges, { recursive: true, force: true });
     }
   }
   if (bilan.ecrite) {
     copyFileSync(modeleResolu, join(historique, `V${numero}.modele.json`));
     // Trace connue quand cette migration est écrite : son modèle porte ces renommages, ils sont consommés.
     if (trace?.renommages?.length) writeFileSync(join(historique, `V${numero}.renommages.json`), `${JSON.stringify(trace, null, 2)}\n`);
+    if (suitLaLivraison) writeFileSync(join(historique, `V${numero}.livraison.json`), `${JSON.stringify({ sql: empreinte(readFileSync(fichier)), decisions: livraison.decisions }, null, 2)}\n`);
   }
   return {
     fichier: bilan.ecrite ? fichier : null, automatiques: bilan.automatiques, aDecider: decisionsEnAttente(historique),
@@ -236,6 +337,7 @@ function ilotsDuModule(dossierModule) {
       const source = join(f.parentPath ?? f.path, f.name);
       const paquetage = /^\s*package\s+([\w.]+)\s*;/m.exec(readFileSync(source, 'utf8'))?.[1];
       if (!paquetage?.startsWith('defar.ilots')) throw new Error(`${source} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)`);
+      controlerIlot(source, readFileSync(source, 'utf8'));
       return { source, cible: join(...paquetage.split('.'), f.name) };
     });
 }
@@ -262,7 +364,7 @@ function nomJava(texte) {
  * @param {{ modele: object }} resolu
  * @param {{ essai?: boolean, packaging?: 'jar'|'war' }} [options]
  */
-export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
+export function valeursDuGabarit(resolu, { essai = false, packaging, versionSocle = VERSION_SOCLE } = {}) {
   const app = resolu.modele.app;
   const options = app.target?.options ?? {};
   const conditionnement = packaging ?? options.packaging ?? 'jar';
@@ -281,7 +383,7 @@ export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
     essai,
     paquetage,
     cheminPaquetage: paquetage.replaceAll('.', '/'),
-    versionSocle: VERSION_SOCLE,
+    versionSocle,
     // Même calcul que le bon de livraison (modele.empreinte, src/fabrication/chaine.js) : l'application en service dit quel
     // bon la décrit.
     empreinteModele: createHash('sha256').update(JSON.stringify(resolu.modele)).digest('hex'),
@@ -316,6 +418,7 @@ export function royaumeDIntegration(resolu) {
 
 const cible = {
   nom: 'spring-react',
+  versionSocle: VERSION_SOCLE,
   description: 'Spring Boot 4.2, Java 21, PostgreSQL 16 : le socle defar exécute le modèle résolu ; interface web générique',
   ilots: { dossier: DOSSIER_ILOTS, extensions: ['java'] },
   contratIlot: (usage) => `${CONTRAT_JAVA.commun}\n\n${CONTRAT_JAVA[usage] ?? ''}`.trim(),
@@ -341,8 +444,10 @@ const cible = {
    * par DEFAR_REPRISE_DE_DONNEES_MOTIF.
    * Personnes écartées des approbateurs d'un circuit (docs/conception-exclusion-approbateurs.md) : à l'ouverture, à
    * l'escalade et à chaque décision.
+   * Remplacement d'un approbateur absent (docs/conception-remplacements.md) : defar_remplacement, tables du système
+   * version 14.
    */
-  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de
@@ -369,6 +474,11 @@ const cible = {
     if (!existsSync(fichier)) return { ok: false, sortie: `${fichier} n'existe pas` };
     const source = readFileSync(fichier, 'utf8');
     if (!/^\s*package\s+defar\.ilots(\.[\w.]+)?\s*;/m.test(source)) return { ok: false, sortie: `${fichier} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)` };
+    try {
+      controlerIlot(fichier, source);
+    } catch (e) {
+      return { ok: false, sortie: e.message };
+    }
     const chemin = preparerSocle();
     const classes = mkdtempSync(join(tmpdir(), 'defar-ilot-'));
     try {
@@ -384,17 +494,20 @@ const cible = {
   /**
    * Écrit le projet Maven de l'application dans `sortie` : tout y est réécrit sauf `migrations/`
    * (l'historique), `target/`, et ce qui appartient à l'exploitant (`.env`, `local/`).
-   * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string, renommages?: string }} options
+   * @param {{ dossierProjet: string, catalogue?: string, sortie: string, essai?: boolean, packaging?: 'jar'|'war', migrations?: string, renommages?: string, versionSocle?: string }} options
    *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`) ;
+   *   versionSocle : version publiée du socle (publierSocle), pour une livraison ; par défaut, celle de développement ;
    *   renommages : fichier de trace des renommages (defar-renommages/1) à ajouter à celle du projet (propositions acceptées)
+   *   resolu : { modele, essai, ressources } à livrer à la place du projet, une version archivée (essaiDeMiseAJour) ; les
+   *   parties à implémenter restent celles du projet
    */
-  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations, renommages }) {
+  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations, renommages, versionSocle, resolu: donne = null }) {
     if (!sortie) throw new Error('la cible spring-react assemble dans un dossier de sortie');
     const projet = await chargerProjet(dossierProjet, { catalogue });
     const { valide } = verifierProjet(projet);
     if (!valide) throw new Error('le projet est invalide : rien à assembler (npm run valider)');
-    const resolu = resoudreProjet(projet);
-    const valeurs = valeursDuGabarit(resolu, { essai, packaging });
+    const resolu = donne ?? resoudreProjet(projet);
+    const valeurs = valeursDuGabarit(resolu, { essai, packaging, versionSocle });
     const { paquetage, packaging: conditionnement } = valeurs;
     const app = resolu.modele.app;
 
@@ -430,8 +543,14 @@ const cible = {
 
     // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
     // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).
+    // Livré par une mise à jour préparée, le modèle porte aussi les circuits que ses demandes en cours suivent encore.
+    const livraison = donne ? null : livraisonArchivee(dossierProjet, resolu.modele);
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
-    ecrire(relative(sortie, modeleResolu), `${JSON.stringify(resolu.modele, null, 2)}\n`);
+    ecrire(relative(sortie, modeleResolu), `${JSON.stringify(livraison?.modele ?? resolu.modele, null, 2)}\n`);
+    // Ce que la répétition de cette mise à jour doit compter (exploitation/repeter.sh) ; absent d'une première version.
+    const feuille = join('src', 'main', 'resources', 'defar', 'repetition.json');
+    if (livraison) ecrire(feuille, `${JSON.stringify(livraison.feuille, null, 2)}\n`);
+    else rmSync(join(sortie, feuille), { force: true });
     if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
     // Ressources du modèle (gabarits, logos, polices ; fichiers d'essai seulement avec le jeu d'essai), sous
     // <empreinte>.<extension> : le socle les vérifie au démarrage (docs/modele-resolu.md, « Ressources »).
@@ -457,14 +576,14 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ historique, modeleResolu, chemin, trace: traceDesRenommages(dossierProjet, renommages) });
+    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages, { catalogue, modele: resolu.modele }) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }
 
     const fiche = {
       cible: cible.nom, application: app.name, version: valeurs.version, artifactId: valeurs.artifactId, packaging: conditionnement,
-      socle: VERSION_SOCLE, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb, ressources: ressources.length,
+      socle: valeurs.versionSocle, springBoot: VERSION_SPRING_BOOT, essai, baseEssai: valeurs.baseEssai, ilots, interfaceWeb, ressources: ressources.length,
       image: conditionnement === 'jar' ? { nom: valeurs.imageNom, base: valeurs.imageBase } : null,
       migrations: migration.versions, aDecider: migration.aDecider, renommages: migration.renommages, aSavoir: migration.aSavoir,
     };
@@ -490,7 +609,8 @@ const cible = {
     const buts = ['package'];
     const reglages = [];
     if (image) {
-      buts.push('jib:buildTar');
+      // Nom complet : le préfixe « jib » ferait chercher le plugin dans tous les groupes, et cacherait un téléchargement échoué.
+      buts.push('com.google.cloud.tools:jib-maven-plugin:buildTar');
       if (image.base) reglages.push(`-Ddefar.image.base=${image.base}`);
       if (image.nom) reglages.push(`-Ddefar.image.nom=${image.nom}`);
     }
@@ -500,6 +620,38 @@ const cible = {
     const archive = join(dossier, 'target', `${fiche.artifactId}-image.tar`);
     if (!existsSync(archive)) throw new Error(`Jib n'a pas écrit ${archive}`);
     return { artefact, image: archive, imageNom: image.nom ?? fiche.image.nom, imageBase: image.base ?? fiche.image.base };
+  },
+
+  /**
+   * Version en service et nouvelle version, en mode essai sur une même base (scénarios de mise à jour, contrat dans
+   * src/fabrication/cibles.js). La base passe de l'une à l'autre par les migrations de la nouvelle version, telles
+   * qu'elles seront livrées.
+   */
+  async essaiDeMiseAJour({ dossierProjet, catalogue, sortie, depart }) {
+    const [ancien, nouveau] = ['depart', 'arrivee'].map((nom) => resolve(sortie, nom));
+    for (const dossier of [ancien, nouveau]) rmSync(dossier, { recursive: true, force: true });
+    const avant = await cible.assembler({ dossierProjet, catalogue, sortie: ancien, essai: true, resolu: depart });
+    // Traces déjà consommées par la version en service : seuls les renommages faits depuis sont à rejouer.
+    writeFileSync(join(ancien, 'migrations', 'V1.renommages.json'), `${JSON.stringify({ renommages: depart.renommages })}\n`);
+    cpSync(join(ancien, 'migrations'), join(nouveau, 'migrations'), { recursive: true });
+    const { migration } = await cible.assembler({ dossierProjet, catalogue, sortie: nouveau, essai: true });
+    if (migration.aDecider.length) throw new Error(`la migration attend encore une décision : ${migration.aDecider.join(' ; ')}`);
+    for (const dossier of [ancien, nouveau]) await cible.construire({ dossier });
+    const { baseEssai } = JSON.parse(readFileSync(join(nouveau, FICHE), 'utf8'));
+    const base = `${baseEssai}_mise_a_jour`;
+    const adresse = baseEssaiLocale(base);
+    const aJouer = migration.versions.filter((f) => !avant.migration.versions.includes(f)).map((f) => join(nouveau, 'migrations', f));
+    const lancer = (dossier, environnement) => cible.demarrer({ dossier, essai: true, environnement: { ...environnement, DEFAR_ESSAI_JDBC_URL: adresse } });
+    return {
+      avant: () => {
+        psqlLocal(base, ['-c', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public']);
+        return lancer(ancien, {});
+      },
+      apres: (instant) => {
+        for (const fichier of aJouer) psqlLocal(base, ['-1', '-f', fichier]);
+        return lancer(nouveau, { DEFAR_ESSAI_REPRENDRE: instant });
+      },
+    };
   },
 
   /**
@@ -578,12 +730,25 @@ function portLibre() {
   });
 }
 
-/** Base d'essai sur la grappe locale (outils/postgres-local.sh), créée si elle n'existe pas. */
-function baseEssaiLocale(base) {
-  const bin = process.env.DEFAR_PG_BIN ?? '/usr/lib/postgresql/16/bin';
+function grappeLocale() {
   const portPg = process.env.DEFAR_PG_PORT ?? '55432';
   const utilisateur = process.env.DEFAR_PG_UTILISATEUR ?? 'defar';
-  const connexion = ['-h', '127.0.0.1', '-p', portPg, '-U', utilisateur];
+  return { bin: process.env.DEFAR_PG_BIN ?? '/usr/lib/postgresql/16/bin', portPg, utilisateur, connexion: ['-h', '127.0.0.1', '-p', portPg, '-U', utilisateur] };
+}
+
+/** Commande psql sur une base de la grappe locale ; la première erreur l'arrête. */
+function psqlLocal(base, args) {
+  const { bin, connexion } = grappeLocale();
+  try {
+    execFileSync(join(bin, 'psql'), [...connexion, '-d', base, '-X', '-q', '-v', 'ON_ERROR_STOP=1', ...args], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+  } catch (e) {
+    throw new Error(`la base d'essai n'a pas pu être mise à jour : ${String(e.stderr ?? e.message).trim()}`, { cause: e });
+  }
+}
+
+/** Base d'essai sur la grappe locale (outils/postgres-local.sh), créée si elle n'existe pas. */
+function baseEssaiLocale(base) {
+  const { bin, portPg, utilisateur, connexion } = grappeLocale();
   const existe = execFileSync(join(bin, 'psql'), [...connexion, '-d', 'postgres', '-tAc', `SELECT 1 FROM pg_database WHERE datname = '${base}'`], { encoding: 'utf8' }).trim();
   if (existe !== '1') execFileSync(join(bin, 'createdb'), [...connexion, '-E', 'UTF8', '--locale=C.UTF-8', '-T', 'template0', base]);
   return `jdbc:postgresql://127.0.0.1:${portPg}/${base}?user=${utilisateur}`;

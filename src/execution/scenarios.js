@@ -111,6 +111,9 @@ function memesElements(a, b) {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
+/** Persona de chaque identifiant de connexion du jeu d'essai. */
+const personasDe = (essai) => new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+
 /**
  * Joue des scénarios.
  * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[], historique?: boolean, courriels?: boolean }} options
@@ -126,16 +129,19 @@ function memesElements(a, b) {
  *   detail : chaque étape jouée rend aussi ses attentes une à une (attentes), son refus (refus) et ce que l'application
  *   a constaté (constats) : voir docs/scenarios.md, « Compte rendu détaillé ». Le verdict et les messages sont les mêmes ;
  *   seules des lectures s'ajoutent.
+ *   mettreAJour : (instant) → { modele, essai, transport, entiteDe }, joue l'étape { update: true } d'un scénario de mise à
+ *   jour (src/mise-a-jour/scenarios.js) : la suite se joue sur la nouvelle version, dont entiteDe rend le nom d'une
+ *   entité. Un seul scénario par appel, puisque l'application change en route.
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number, courrielsNonRejoues: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, courriels = true, apres = null, ressources = null, detail = false }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, courriels = true, apres = null, ressources = null, detail = false, mettreAJour = null }) {
   let historiqueNonRejoue = 0;
   let courrielsNonRejoues = 0;
-  const fuseau = modele.app.locale?.timezone ?? 'UTC';
-  const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+  let fuseau = modele.app.locale?.timezone ?? 'UTC';
+  let personaDe = personasDe(essai);
   // Le journal des appels n'est lu que pour un modèle qui déclare des services : une cible sans appels
   // sortants n'a pas à servir /api/essai/appels.
-  const avecAppels = Object.keys(modele.services ?? {}).length > 0;
+  let avecAppels = Object.keys(modele.services ?? {}).length > 0;
 
   // Le journal des courriels n'est lu que pour un scénario qui en constate : les autres jouent contre toute cible.
   const constateDesCourriels = (scenario) => courriels && scenario.steps.some((e) => e.expect?.emailed !== undefined);
@@ -230,6 +236,10 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
             const persona = o.by?.login === null || o.by?.login === undefined ? null : personaDe.get(o.by.login) ?? o.by.login;
             egal = v.system === true ? o.by?.login === null : persona === v.persona;
             montre = persona === null ? { system: true } : { persona };
+          } else if (champ === 'onBehalfOf') {
+            const persona = o.onBehalfOf ? personaDe.get(o.onBehalfOf.login) ?? o.onBehalfOf.login : null;
+            egal = persona === (v?.persona ?? null);
+            montre = persona === null ? null : { persona };
           } else if (champ === 'values') {
             egal = estObjet(o.values) && Object.entries(v).every(([nom, x]) => Object.hasOwn(o.values, nom) && conforme(x, o.values[nom]));
           } else egal = conforme(v, o[champ]);
@@ -491,7 +501,24 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       };
       const avant = detail ? await etatAvant(etape) : null;
 
-      if (etape.create) {
+      if (etape.update === true) {
+        action = 'mise à jour';
+        const { instant } = await exiger('GET', '/api/essai/horloge', {}, 'lecture de l\'horloge');
+        const suite = await mettreAJour(instant);
+        ({ modele, essai, transport } = suite);
+        fuseau = modele.app.locale?.timezone ?? 'UTC';
+        avecAppels = Object.keys(modele.services ?? {}).length > 0;
+        personaDe = personasDe(essai);
+        for (const [nom, c] of noms) noms.set(nom, { ...c, entity: suite.entiteDe(c.entity) });
+        // Les journaux de l'essai repartent avec la nouvelle version : rien de son démarrage n'est imputé à l'étape suivante.
+        delete reperes.appels;
+        if (avecAppels) reperes.appels = 0;
+        for (const journal of Object.keys(reperes)) {
+          reperes[journal] = 0;
+          await nouveaux(journal);
+        }
+        return { action, erreurs };
+      } else if (etape.create) {
         action = `create ${etape.create}${etape.transition ? ` puis ${etape.transition}` : ''}`;
         reponse = await appel('POST', cheminDe(etape.create), { persona, corps: await valeursPour(etape.create, etape.with), requete: etape.transition ? { transition: etape.transition } : {} });
         if (reponse.status < 300) {
@@ -617,6 +644,26 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           reponse = await appel('POST', `${chemin}/runs/${reponse.corps.id}/apply`, { persona, corps: { ...depot, plan: reponse.corps.plan?.sha256 }, multipart: true });
         }
         if (reponse.status < 300) lot = { chemin: `${chemin}/runs/${reponse.corps.id}`, corps: reponse.corps };
+      } else if (etape.replace) {
+        // Remplacement d'un approbateur absent (docs/scenarios.md, « Remplacement ») : déclaré ou arrêté par l'API.
+        const r = etape.replace;
+        const loginDuPersona = (id) => essai.personas?.[id]?.login ?? id;
+        const [absent, remplacant] = [loginDuPersona(r.for ?? persona), loginDuPersona(r.by)];
+        action = `replace ${r.for ? `${r.for} ` : ''}par ${r.by}${r.stop ? ' (arrêt)' : ''}`;
+        if (r.stop) {
+          const trouver = async (requete) => {
+            for (let page = 1; ; page++) {
+              const lus = await exiger('GET', '/api/replacements', { persona, requete: { size: 200, page, ...requete } }, 'lecture des remplacements');
+              const x = lus.items.find((y) => y.absent.login === absent && y.replacement.login === remplacant && ['active', 'upcoming'].includes(y.status));
+              if (x || page * lus.size >= lus.total) return x;
+            }
+          };
+          const x = await trouver({}) ?? (r.for && r.for !== persona ? await trouver({ scope: 'managed' }) : undefined);
+          if (!x) throw new Error(`${persona} ne voit aucun remplacement en cours ou à venir de ${r.for ?? persona} par ${r.by}`);
+          reponse = await appel('POST', `/api/replacements/${x.id}/stop`, { persona });
+        } else {
+          reponse = await appel('POST', '/api/replacements', { persona, corps: { ...(r.for ? { absent } : {}), replacement: remplacant, from: r.from, to: r.to, ...(r.modules ? { modules: r.modules } : {}) } });
+        }
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -771,7 +818,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'replace', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs,
         ...(detail ? { attentes: resultat.attentes ?? [], ...(resultat.refus ? { refus: resultat.refus } : {}), ...(resultat.constats ? { constats: resultat.constats } : {}) } : {}) });

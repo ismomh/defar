@@ -6,7 +6,9 @@ import { parametresEnMarkdown } from './bon-parametres.js';
 import { cloisonnementEnMarkdown } from './bon-cloisonnement.js';
 import { courrielsEnMarkdown } from './bon-courriels.js';
 import { historiqueEnMarkdown } from './bon-historique.js';
+import { remplacementsEnMarkdown } from './bon-remplacements.js';
 import { documentsEnMarkdown } from './bon-documents.js';
+import { miseAJourEnMarkdown } from './bon-mise-a-jour.js';
 import { repriseEnMarkdown } from './bon-reprise.js';
 
 const MARQUES = { réussi: '✔', échoué: '✘', 'non exécuté': '—' };
@@ -86,9 +88,11 @@ export function bonEnMarkdown(bon) {
   if (bon.parametres) l.push(...parametresEnMarkdown(bon.parametres));
   if (bon.cloisonnement) l.push(...cloisonnementEnMarkdown(bon.cloisonnement));
   if (bon.historique) l.push(...historiqueEnMarkdown(bon.historique));
+  if (bon.remplacements) l.push(...remplacementsEnMarkdown(bon.remplacements));
   if (bon.courriels) l.push(...courrielsEnMarkdown(bon.courriels));
   if (bon.documents) l.push(...documentsEnMarkdown(bon.documents));
   if (bon.reprise) l.push(...repriseEnMarkdown(bon.reprise));
+  if (bon.miseAJour) l.push(...miseAJourEnMarkdown(bon.miseAJour));
 
   if (bon.exigences) {
     l.push('## Exigences du besoin');

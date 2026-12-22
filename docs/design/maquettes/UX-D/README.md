@@ -4,6 +4,8 @@ Onglet « Effet sur les données » de la revue du studio (M12 de [`conception-m
 
 **Validée par Ismaël le 22 décembre 2026, sans remarque.** Version navigable : <https://claude.ai/artifact/8f4A1e1iJAMA1sc9c1oEYr>.
 
+Réalisée le même jour (`docs/conception-mise-a-jour.md`, M12). Écarts : la liste des changements de la colonne de gauche reste celle de la relecture ; la page « Versions » demande le numéro de la version ; l'essai ne nomme pas la personne qui l'a fait, le compte rendu ne portant aucun nom.
+
 C'est une maquette, pas le produit : les données sont fictives, rien n'est enregistré. `project/` garde les onze planches du canevas, `build.py` les engendre.
 
 | Planche | Ce qu'elle montre |

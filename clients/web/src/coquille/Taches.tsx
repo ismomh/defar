@@ -10,6 +10,7 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { formaterInstant } from '../formats/dates';
 import { ecransDeLEntite } from '../modele/modele';
 import { cles } from '../outils';
+import { anciennete, useAujourdhui } from '../rendu/aujourdhui';
 import { useMedia } from '../theme/apparence';
 
 /** Adresse où traiter une tâche : l'écran indiqué par le serveur, à défaut un formulaire de l'entité. */
@@ -22,6 +23,7 @@ export function PageTaches() {
   const { api, region } = useSocle();
   const { cle, meta } = useApplication();
   const naviguer = useNavigate();
+  const aujourdhui = useAujourdhui();
   const [page, setPage] = useState(1);
   const taille = 20;
   const lecture = useQuery({ queryKey: cles.taches(cle, page), queryFn: ({ signal }) => api.taches({ page, size: taille }, signal) });
@@ -37,6 +39,7 @@ export function PageTaches() {
     return adresse ? <Link className="df-lien-de-ligne" to={adresse}>{t.record._display}</Link> : t.record._display;
   };
   const echeance = (t: Tache) => (t.dueAt ? <>{formaterInstant(t.dueAt, region.fuseau)}{t.late ? <div><Tag color="red">En retard</Tag></div> : null}</> : null);
+  const depuis = (t: Tache) => <span title={formaterInstant(t.since, region.fuseau)}>{formaterInstant(t.since, region.fuseau)}<span className="df-discret"> · {anciennete(t.since, aujourdhui, region.fuseau)}</span></span>;
   document.title = `Mes tâches — ${meta.app.label ?? meta.app.name}`;
   return (
     <div className="df-ecran">
@@ -57,7 +60,7 @@ export function PageTaches() {
                     {t.structure ? <div><dt>Structure</dt><dd>{t.structure._display}</dd></div> : null}
                     <div><dt>Étape qui vous attend</dt><dd>{t.step}</dd></div>
                     <div><dt>Décision attendue</dt><dd>{t.transitionLabel}</dd></div>
-                    <div><dt>En attente depuis</dt><dd>{formaterInstant(t.since, region.fuseau)}</dd></div>
+                    <div><dt>En attente depuis</dt><dd>{depuis(t)}</dd></div>
                     {t.dueAt ? <div><dt>Échéance</dt><dd>{echeance(t)}</dd></div> : null}
                   </dl>
                 </li>
@@ -79,7 +82,7 @@ export function PageTaches() {
               ...(avecStructure ? [{ key: 'structure', title: 'Structure', render: (_: unknown, t: Tache) => t.structure?._display ?? '' }] : []),
               { key: 'etape', title: 'Étape qui vous attend', dataIndex: 'step' },
               { key: 'action', title: 'Décision attendue', render: (_, t) => t.transitionLabel },
-              { key: 'depuis', title: 'En attente depuis', render: (_, t) => formaterInstant(t.since, region.fuseau) },
+              { key: 'depuis', title: 'En attente depuis', render: (_, t) => depuis(t) },
               ...(avecEcheance ? [{ key: 'echeance', title: 'Échéance', render: (_: unknown, t: Tache) => echeance(t) }] : []),
               {
                 key: 'ouvrir',

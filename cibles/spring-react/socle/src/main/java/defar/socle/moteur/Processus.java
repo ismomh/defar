@@ -86,6 +86,13 @@ public interface Processus {
     void ouvrirCircuitsALaReprise(String entite, String id, Session session, String auteurDeclare);
 
     /**
+     * Ouvre, sans notification, les circuits d'un enregistrement qu'une mise à jour a déplacé d'un état retiré, ou dont
+     * elle fait recommencer le circuit (docs/conception-mise-a-jour.md, M7 et M8) ; {@code auteur}, celui de la demande, et
+     * {@code auteurDeclare}, celui d'une reprise de données, sont écartés des approbateurs.
+     */
+    void ouvrirCircuitsDeLaMiseAJour(String entite, String id, String auteur, String auteurDeclare);
+
+    /**
      * Les circuits qu'ouvrirait une reprise sur l'enregistrement s'ouvriraient-ils sans passage automatique ?
      * {@code null}, ou {@code circuit-franchi}, ou {@code circuit-sans-approbateur}.
      */
@@ -166,6 +173,26 @@ public interface Processus {
      * {@code produit} lit celles jointes au document figé.
      */
     Map<String, Object> observerDocument(String entite, String id, String nom, boolean produit);
+
+    // ---------------------------------------------------------------- remplacement d'un approbateur absent
+
+    /** Un circuit du modèle admet-il un remplaçant ({@code delegation/1}) ? */
+    boolean avecRemplacements();
+
+    /** Clé {@code replacements} de {@code /api/meta/app} : modules concernés, et ceux que l'utilisateur gère. */
+    Map<String, Object> metaRemplacements(Session session);
+
+    /** Remplacements donnés et reçus par l'utilisateur, ou ceux des modules qu'il gère ({@code scope=managed}), paginés. */
+    Map<String, Object> remplacements(Session session, Map<String, String> requete);
+
+    /** Personnes de l'annuaire qu'un circuit admettrait comme remplaçant ({@code q}, {@code modules}, {@code role}). */
+    Map<String, Object> candidatsAuRemplacement(Session session, Map<String, String> requete);
+
+    /** Nomme un remplaçant pour une période ; rend le remplacement déclaré. */
+    Map<String, Object> declarerRemplacement(Session session, Object corps);
+
+    /** Met fin à un remplacement en cours ou à venir ; le rend arrêté. */
+    Map<String, Object> arreterRemplacement(Session session, String id);
 
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);

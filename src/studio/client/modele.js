@@ -50,6 +50,9 @@ export function libelleDansIndex(e) {
     case 'cycle': case 'transition': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.cycles?.find((c) => c.nom === (e.sorte === 'cycle' ? e.nom : e.cycle))?.label ?? e.nom;
     case 'ecran': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.ecrans?.find((c) => c.nom === e.nom)?.label ?? e.nom;
     case 'automatisme': return m?.fonctionnalites.find((f) => f.nom === e.fonctionnalite)?.automatismes?.find((c) => c.nom === e.nom)?.label ?? e.nom;
+    case 'numero': return m?.numeros?.find((n) => n.entite === e.entite && n.nom === e.nom)?.label ?? e.nom;
+    case 'reaction': return ficheDe(e)?.label ?? e.nom;
+    case 'nouvelAutomatisme': return 'Ajouter un automatisme';
     case 'role': return m?.roles.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'roleApplicatif': return etat.index?.rolesApplicatifs?.find((r) => r.nom === e.nom)?.label ?? e.nom;
     case 'parametre': return m?.parametres?.find((p) => p.nom === e.nom)?.label ?? e.nom;
@@ -102,7 +105,7 @@ export function lienCellule(e, texte) {
 
 // ---- Fiches (GET /api/modele/element), relues par leur empreinte ----------------------------------------
 
-const PARAMETRES_FICHE = ['sorte', 'module', 'nom', 'fonctionnalite', 'cycle'];
+const PARAMETRES_FICHE = ['sorte', 'module', 'nom', 'fonctionnalite', 'cycle', 'entite'];
 export const cleFiche = (e) => JSON.stringify(PARAMETRES_FICHE.map((k) => e[k] ?? null));
 /** Fiche gardée pour un élément (null tant qu'elle n'est pas lue ; { erreur, status } si refusée). */
 export const ficheDe = (e) => etat.fiches.get(cleFiche(e))?.fiche ?? null;
@@ -150,7 +153,7 @@ export function ligneObjet({ element, titre, detail = '', actif = false, data = 
  * si l'analyste l'a ouvert, ou si le filtre y trouve quelque chose. Le filtre n'agit que sur cette colonne, dans
  * le navigateur. groupes : [{ cle, titre, nombre (texte), lignes: [{ sousTitre?, html }] }].
  */
-export function colonneObjets({ vue, titre, compte, groupes, ouvert, vide }) {
+export function colonneObjets({ vue, titre, compte, groupes, ouvert, vide, ajouter = '' }) {
   const filtre = etat.filtres[vue] ?? '';
   const f = normaliser(filtre);
   const ouverts = etat.groupesOuverts[vue] ?? new Set();
@@ -170,11 +173,12 @@ export function colonneObjets({ vue, titre, compte, groupes, ouvert, vide }) {
       return montrees[i] ? l.html : l.html.replace('<a ', '<a hidden ');
     }).join('');
     trouves += dansGroupe;
-    const estOuvert = (f ? dansGroupe > 0 : (g.cle === ouvert || ouverts.has(g.cle)));
+    // `deplie` : groupe court, ouvert dès l'arrivée (sortes d'automatismes).
+    const estOuvert = (f ? dansGroupe > 0 : g.deplie || (g.cle === ouvert || ouverts.has(g.cle)));
     return `<wf-accordion class="studio-groupe" data-groupe="${echapper(g.cle)}"${g.catalogue ? ' data-groupe-catalogue' : ''} title="${echapper(g.titre)}" subtitle="${echapper(g.nombre)}"${estOuvert ? ' open' : ''}${f && !dansGroupe ? ' hidden' : ''}><div class="studio-liste studio-liste-objets">${corps}</div></wf-accordion>`;
   }).join('\n');
   return `<section class="studio-revue-lignes studio-colonne-objets" aria-label="${echapper(titre)}" data-colonne="${echapper(vue)}">
-  <div class="studio-revue-entete"><h1>${echapper(titre)}</h1><p class="studio-petit">${echapper(`${compte} · ${quelModele()}`)}</p>
+  <div class="studio-revue-entete"><h1>${echapper(titre)}</h1><p class="studio-petit">${echapper(`${compte} · ${quelModele()}`)}</p>${ajouter}
   ${groupes.length ? `<wf-input type="search" class="studio-filtre" data-filtre-colonne="${echapper(vue)}" label="${echapper(`Filtrer : ${titre}`)}" placeholder="Filtrer cette liste" value="${echapper(filtre)}"></wf-input><p class="wf-sr" role="status" aria-live="polite" data-filtre-annonce>${f ? echapper(pluriel(trouves, 'élément correspond', 'éléments correspondent')) : ''}</p>` : ''}</div>
   <div class="studio-revue-corps studio-liste-groupee" data-liste-groupee>${messages()}${groupes.length ? html : vide}${f && !trouves && groupes.length ? '<p class="studio-petit" data-filtre-vide>Aucun élément ne correspond au filtre.</p>' : ''}</div>
 </section>`;
@@ -313,7 +317,7 @@ const COMPTES = [
 export function comptesDuModule(m) {
   const f = m?.fonctionnalites ?? [];
   const somme = (cle) => f.reduce((n, x) => n + (x[cle] ?? []).length, 0);
-  return { entites: (m?.entites ?? []).length, fonctionnalites: f.length, cycles: somme('cycles'), ecrans: somme('ecrans'), roles: (m?.roles ?? []).length, automatismes: somme('automatismes'), parametres: (m?.parametres ?? []).length };
+  return { entites: (m?.entites ?? []).length, fonctionnalites: f.length, cycles: somme('cycles'), ecrans: somme('ecrans'), roles: (m?.roles ?? []).length, automatismes: somme('automatismes') + (m?.numeros ?? []).length, parametres: (m?.parametres ?? []).length };
 }
 
 /**

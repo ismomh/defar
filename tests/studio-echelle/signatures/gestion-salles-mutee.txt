@@ -1,4 +1,4 @@
-== anomalies 8435ff0d202b2cbc (173 éléments)
+== anomalies f3b235e8de811ae7 (182 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -83,6 +83,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -104,6 +109,10 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/livrees"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -172,7 +181,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi 2d0939e574bb0ed6 (347 éléments)
+== ecran-choisi 98c8dcaadf72bdd6 (356 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -259,6 +268,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -280,6 +294,10 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/livrees"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -520,7 +538,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente 515cbb21f5e3e479 (143 éléments)
+== propositions-en-attente 3751dd39fea071db (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -605,6 +623,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -627,6 +650,10 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/livrees"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -664,7 +691,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 0e18fa87bc4116e3 (179 éléments)
+== revue fc5efcb020aca445 (207 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -754,6 +781,11 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
         li
+         a [aria-label="Automatismes (0)" class="wf-sidebar-link" href="#/modele/automatismes"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Automatismes »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
          a [aria-label="Scénarios (23)" class="wf-sidebar-link" href="#/modele/scenarios"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Scénarios »
@@ -776,6 +808,10 @@ body [class="studio-app"]
          a [class="wf-sidebar-link" href="#/brouillon"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
+        li
+         a [class="wf-sidebar-link" href="#/livrees"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -794,13 +830,14 @@ body [class="studio-app"]
          p
        div [class="studio-revue-corps"]
         div [class="studio-messages" role="status"]
-        div [class="studio-sous-titre"] « Dans le périmètre de la demande »
+        div [class="studio-sous-titre"]
+         h2 « Changements »
+         wf-button [data-action="revue-tout-garder"]
+          button [class="wf-btn"]
+           span « Tout garder »
         div [class="studio-ligne" data-ligne="0"]
          div [class="studio-ligne-tete"]
-          wf-checkbox [data-indice="0"]
-           label [class="wf-check"]
-            input
-            span « Ajout de l'attribut « Note de signature » à « Type de salle » : texte. »
+          span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Type de salle » : texte. »
           span [class="studio-sorte"] « Objets »
          div [class="studio-ligne-detail"]
           p « signature du DOM »
@@ -810,37 +847,55 @@ body [class="studio-app"]
            ul
             li
              code
+         div [class="studio-choix"]
+          wf-segmented [data-decision="0"]
+           div [aria-label="Choix pour : Ajout de l'attribut « Note de signature » à « Type de salle » : texte." class="wf-seg" role="radiogroup"]
+            button [aria-checked="false" class="wf-seg-btn" role="radio"]
+             span « Garder »
+            button [aria-checked="false" class="wf-seg-btn" role="radio"]
+             span « Écarter »
         p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant. »
        div [class="studio-pied" data-actions-revue=""]
-        span [class="studio-compte" data-compte-revue=""] « 1 ligne retenue sur 1 »
+        span [class="studio-compte" data-compte-revue=""] « Il reste 1 choix à faire »
         wf-button [data-action="refuser"]
          button [class="wf-btn"]
-          span « Refuser »
+          span « Écarter la proposition »
         span [class="studio-pied-accepter"]
-         wf-button [data-action="accepter-brouillon"]
-          button [class="wf-btn wf-btn-primary"]
+         wf-button [data-action="accepter-brouillon" disabled=""]
+          button [class="wf-btn wf-btn-primary" disabled=""]
            svg [aria-hidden="true" class="wf-ico"]
-           span « Accepter dans un brouillon »
-         wf-button [data-action="accepter"]
-          button [class="wf-btn wf-btn-secondary"]
-           span « Accepter dans le projet »
+           span « Ajouter au brouillon »
+         wf-button [data-action="accepter" disabled=""]
+          button [class="wf-btn wf-btn-secondary" disabled=""]
+           span « Écrire dans le projet »
       section [aria-label="Ce que donne le changement" class="studio-revue-detail" data-colonne-detail=""]
        div [class="studio-detail-tete"]
-        span [class="studio-petit"] « Après acceptation des lignes retenues »
+        span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-22-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-22-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-22-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-22-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-22-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
          wf-tab [aria-labelledby="wf-22-t0" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [class="studio-rejeu" data-rejeu-zone=""]
+            p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
+            div [class="studio-rejeu-bilan est-erreur" data-rejeu-bilan="" role="status"]
+             strong « Le projet a déjà des erreurs »
+             span « Les scénarios se joueront quand elles seront corrigées. »
+             ul
+              li « l'entité « SalleInexistante » n'existe pas dans le module « reservations » »
+              li « la fonctionnalité « fonctionnalite-absente » n'est pas déclarée dans module.json »
+         wf-tab [aria-labelledby="wf-22-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             wf-alert
              div [class="wf-alert wf-alert-info" role="alert"]
               svg [aria-hidden="true" class="wf-ico"]
-              div « le modèle, après les lignes retenues, a 2 erreurs : il ne peut pas être exécuté. Les vues du modèle restent consultables dans l'onglet « Modèle ». »
-               strong « Aperçu indisponible »
-         wf-tab [aria-labelledby="wf-22-t1" class="wf-is-hidden" role="tabpanel"]
+              div
+               strong
+         wf-tab [aria-labelledby="wf-22-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

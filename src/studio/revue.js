@@ -67,12 +67,14 @@ const ligne = (l) => `<article class="r-ligne">
 </article>`;
 
 function point(l) {
-  const etiquettes = l.signalements.map((s) => `<span class="r-etiquette ${S.SIGNALEMENTS[s]?.classe ?? ''}">${echapper(S.SIGNALEMENTS[s]?.texte ?? s)}</span>`).join(' ');
-  const raisons = l.signalements.map((s) => S.SIGNALEMENTS[s]?.aide).filter(Boolean);
+  const signalees = S.etiquettesLigne(l);
+  const etiquettes = signalees.map((e) => `<span class="r-etiquette ${e.classe}">${echapper(e.texte)}</span>`).join(' ');
+  const raisons = [...(l.sensibles ?? []).map((x) => x.pourquoi.replace(/\.$/, '')), ...signalees.map((e) => e.aide).filter(Boolean)];
+  const avantApres = (l.sensibles ?? []).map((x) => `<p>${l.sensibles.length > 1 ? `<strong>${echapper(x.titre)}</strong><br>` : ''}<strong>Avant :</strong> ${echapper(x.avant)}<br><strong>Après :</strong> ${echapper(x.apres)}</p>`).join('');
   return `<article class="r-point">
   <div class="r-point-tete">${etiquettes} <strong>${echapper(S.titreLigne(l))}</strong></div>
   <p class="r-raison"><strong>Raison :</strong> ${echapper(raisons.join(' ; ') || 'signalée par la plateforme')}${l.pourquoi ? `. <strong>Pourquoi (assistant) :</strong> ${echapper(l.pourquoi)}` : ''}</p>
-  ${detailLigne(l, { pourquoi: false })}
+  ${avantApres}${detailLigne(l, { pourquoi: false })}
 </article>`;
 }
 
@@ -191,11 +193,12 @@ function droits(d) {
     : `<strong>${echapper(l.parametres.apres ?? 'aucun')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.parametres.avant ?? 'aucun')}</span>`);
   const reprises = (l) => (!l.reprises?.marque ? echapper(l.reprises?.apres ?? l.reprises?.avant ?? '—')
     : `<strong>${echapper(l.reprises.apres ?? 'aucune')}</strong> ${pastille('warning', 'modifié')} <span class="r-petit">avant : ${echapper(l.reprises.avant ?? 'aucune')}</span>`);
-  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
+  const matrice = m ? `<p class="w-carte-titre">Rôles et fonctionnalités</p>${tableau(['Rôle', ...(m.avecPortee ? ['Portée'] : []), ...(m.avecParametres ? ['Paramètres'] : []), ...(m.avecReprises ? ['Reprises'] : []), ...(m.avecRemplacements ? ['Remplacements'] : []), ...m.colonnes.map((c) => `${c.label}${c.marque === 'ajout' ? ' (nouvelle)' : c.marque === 'suppression' ? ' (retirée)' : ''}`)], m.lignes.map((l) => [
     `${roleLigne(l, true)}${m.avecPortee ? reserve(l) : ''}`,
     ...(m.avecPortee ? [portee(l)] : []),
     ...(m.avecParametres ? [parametres(l)] : []),
     ...(m.avecReprises ? [reprises(l)] : []),
+    ...(m.avecRemplacements ? [`${echapper(l.remplacements?.apres ?? (l.remplacements?.marque ? 'Non' : l.remplacements?.avant) ?? '—')}${l.remplacements?.marque ? ` ${pastille('warning', 'modifié')}` : ''}`] : []),
     ...l.cases.map((c) => (c.marque ? `<strong>${c.apres ? 'Oui' : 'Non'}</strong> ${pastille(c.marque === 'accorde' ? 'success' : 'error', c.marque === 'accorde' ? 'accordé' : 'retiré')}` : c.apres ? 'Oui' : '—')),
   ]))}` : '';
   const entites = (d.entites ?? []).map((e) => `<p class="w-carte-titre">${echapper(`Droits sur ${e.label}`)}</p>${tableau(['Rôle', ...COLONNES_DROITS.map(([, t]) => t)], e.lignes.map((l) => [
@@ -291,7 +294,7 @@ ${CSS_WF_STATIQUE}
   ${perimetre.length ? perimetre.map(ligne).join('\n') : '<p class="r-petit">Aucune ligne.</p>'}
 </section>
 <section aria-labelledby="r-points">
-  <h2 id="r-points">${echapper(`À trancher (${points.length})`)}</h2>
+  <h2 id="r-points">${echapper(`À regarder de près (${points.length})`)}</h2>
   ${points.length ? `<p class="r-petit">Ces lignes ne sont ni gardées ni écartées d'office : l'analyste décide de chacune, après votre avis.</p>${points.map(point).join('\n')}` : '<p class="r-petit">Aucun point à trancher.</p>'}
 </section>
 <section aria-labelledby="r-apercu">
