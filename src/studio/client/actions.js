@@ -1,7 +1,7 @@
 // Studio, client : actions de la page (boutons data-action) : conversation, brouillon, hypothèses, revue d'une
 // proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
 import * as S from '../interface.js';
-import { JETON, appeler, ecrireSaisie } from './api.js';
+import { JETON, adresseApi, appeler, ecrireSaisie } from './api.js';
 import { pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
@@ -326,7 +326,7 @@ export async function agir(action, element) {
       corps.append('fichier', fichier);
       corps.append('sorte', 'gabarit');
       corps.append('module', module);
-      const reponse = await fetch('/api/ressources', { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const reponse = await fetch(adresseApi('/api/ressources'), { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
       const depot = await reponse.json().catch(() => ({}));
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Gabarit refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
@@ -346,7 +346,7 @@ export async function agir(action, element) {
       corps.append('fichier', fichier);
       corps.append('sorte', 'fichier-d-import');
       corps.append('module', module);
-      const reponse = await fetch('/api/ressources', { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
+      const reponse = await fetch(adresseApi('/api/ressources'), { method: 'POST', headers: { 'x-defar-jeton': JETON }, body: corps });
       const depot = await reponse.json().catch(() => ({}));
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Fichier refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };

@@ -662,10 +662,10 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 
 ### Scénarios : écrire (DA-28, seconde livraison)
 
-**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étape 8). Rien ne demande un nom technique ni du JSON.
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étape 8). Captures `28-scenario-rouge.png` et `29-ecrire-une-etape.png`. Rien ne demande un nom technique ni du JSON.
 
 - **Écrire un scénario** depuis une fonctionnalité (`#/modele/scenarios?nouveau=<module>/<fonctionnalité>`) : un titre et une première étape suffisent.
-- **Une étape** se dit dans l'ordre d'une phrase : qui agit, ce qu'il fait (créer, modifier, faire une action, supprimer, avancer l'horloge…), sur quel enregistrement, avec quelles valeurs, puis ce qu'on attend. Les listes viennent du modèle et du jeu d'essai ; un enregistrement créé par une étape précédente se choisit par le nom qu'elle lui a donné. Les gestes rares déjà écrits (reprise, export, constats particuliers) se lisent et se déplacent, sans se modifier ici : ce que le formulaire ne montre pas est gardé tel quel.
+- **Une étape** se dit dans l'ordre d'une phrase : qui agit, ce qu'il fait (déclencher une action, créer, modifier, supprimer, ouvrir, consulter une liste, laisser passer du temps), sur quel enregistrement, avec quelles valeurs, puis ce qu'on attend. Les listes viennent du modèle et du jeu d'essai ; un enregistrement créé par une étape précédente se choisit par le nom qu'elle lui a donné. Les gestes rares déjà écrits (reprise, export, constats particuliers) se lisent et se déplacent, sans se modifier ici : ce que le formulaire ne montre pas est gardé tel quel.
 - **Après un passage** : une étape rouge propose « Corriger l'étape » et « Corriger ce qu'on attend » ; une étape verte propose de cocher, parmi ce qui a été obtenu, ce qui devient une attente. Rien n'est coché d'office.
 - **Le scénario** se renomme, se duplique, se tient à l'écart de l'assistant et se supprime ; supprimer retire dans la même saisie ses liens avec les exigences. Chaque geste est une saisie directe du brouillon, donc annulable.
 - **Code** : `src/studio/client/etape-scenario.js` (calcul pur : une étape lue en champs, et l'inverse), `client/surfaces-scenarios.js` (formulaires), `src/studio/vocabulaire-scenario.js` (personas, objets, champs, transitions et enregistrements d'un module, `GET /api/scenarios/vocabulaire?module=`).

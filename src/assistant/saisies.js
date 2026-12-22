@@ -16,6 +16,7 @@
 // <projet>/.defar/brouillon/saisies/<numéro>.json, le contenu d'avant et d'après des fichiers touchés, qui sert à
 // annuler et à refaire. Le journal vit et s'archive avec la fiche du brouillon (sans les contenus) ; il s'écrit
 // dans la même intention que les fichiers et la fiche (src/ecriture.js).
+import { champActeur } from '../acteur.js';
 import { join } from 'node:path';
 import { copierSansCaches, existe, lireOctets, lireTexte } from '../ecriture.js';
 import { ouvrirEspace } from '../espace.js';
@@ -312,13 +313,14 @@ export function enregistrerSaisie(tx, dossierProjet, { fiche, avant, apres, empr
     fiche.etapes = [...(fiche.etapes ?? []), etape];
   }
   const changements = changementsDeLEtape(dossierProjet, fiche, etape.precedente, apres, catalogue);
-  Object.assign(etape, { date, changements: changements ?? [], empreinte: empreinteApres, ...(changements ? {} : { changementsInconnus: true }) });
+  // Plusieurs personnes ont pu se relayer dans l'étape : elle porte la dernière, chaque ligne la sienne.
+  Object.assign(etape, { date, ...champActeur(), changements: changements ?? [], empreinte: empreinteApres, ...(changements ? {} : { changementsInconnus: true }) });
   // Toute nouvelle saisie vide la pile de refaire (section 10).
   for (const l of journal.lignes) if (l.refaisable) delete l.refaisable;
   const numero = journal.lignes.reduce((n, l) => Math.max(n, l.numero), 0) + 1;
   const rang = avancer(journal);
   const ligne = {
-    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ...(resumesAssistant ? { resumesAssistant } : {}), ecriture,
+    numero, rang, rangActif: rang, date, etape: etape.numero, element, libelle, operation, ...(suite?.length ? { suite } : {}), resumes, ...(resumesAssistant ? { resumesAssistant } : {}), ecriture, ...champActeur(),
     fichiers: [
       ...touches.map((rel) => ({ fichier: rel, avant: empreinteFichier(avant, rel), apres: empreinteFichier(apres, rel) })),
       ...ressources.map((rel) => ({ fichier: rel, ressource: true, avant: empreinteRessource(avant, rel), apres: empreinteRessource(apres, rel) })),

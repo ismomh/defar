@@ -38,7 +38,7 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 7 | **UX-L5** Automatismes et numérotation | L5 | Studio | restes des chantiers 13 et 2 |
 | 7 bis | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | studio utilisable sans IA (DA-24) ; **maquette validée** le 22 décembre 2026 ; brief : [`../design/ux-s/`](../design/ux-s/README.md) |
 | 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
-| 9 | **UX-E** Accueil multi-projets, membres, versions (Studio Web) | L7 | Studio | DA-25 ; **brief prêt** : [`../design/studio-web/`](../design/studio-web/README.md) |
+| 9 | **UX-E** Accueil multi-projets, membres, versions (Studio Web) | L7 | Studio | DA-25 ; **maquette validée par Ismaël le 22 décembre 2026** : [`../design/maquettes/UX-E/`](../design/maquettes/UX-E/README.md) ; [écarts avec la passerelle](../design/studio-web/ecarts-UX-E.md) |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
 | hors rang | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | ajouté le 22 décembre 2026 ; [maquette](../design/maquettes/UX-S/README.md) faite, disposition de la création retenue (DA-28) ; [conception](../conception-ecrans-scenarios.md) validée le même jour |
 
