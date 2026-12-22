@@ -806,6 +806,8 @@ export const RETOURS_MAX = 50;
 const POURQUOI_SAISIE = 'saisie directe de l\'analyste';
 /** Opérations génériques : jamais envoyées par une surface de saisie (décision 14). */
 export const OPERATIONS_GENERIQUES = new Set(['ajouter', 'remplacer', 'supprimer', 'migrerElements']);
+/** Opérations qui suivent la première dans une même saisie, au plus. */
+const SUITE_MAX = 40;
 const cleDAnomalie = (a) => `${a.gravite}|${a.code}|${a.fichier}|${a.chemin}|${a.message}`;
 
 /**
@@ -1168,10 +1170,11 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     if (!registre) throw new ErreurEdition('les saisies directes demandent une session avec registre');
     garde?.();
     const op = operationDeSaisie(operation);
-    // `suite` : la seconde opération d'un même geste (ex. l'attribut qui prend la liste qu'on vient de créer), écrite
-    // dans la même ligne du journal, si bien qu'annuler et refaire défont et refont le geste entier (relecture de
+    // `suite` : la ou les opérations qui suivent dans un même geste (ex. l'attribut qui prend la liste qu'on vient de
+    // créer ; l'écran, son entrée de menu et ses accès après la fiche qu'il ouvre), écrites dans la même ligne du journal, si bien qu'annuler et refaire défont et refont le geste entier (relecture de
     // l'étape 9, remarque 12).
-    const suites = suite == null ? [] : [operationDeSaisie(suite)];
+    const suites = suite == null ? [] : [suite].flat().map(operationDeSaisie);
+    if (suites.length > SUITE_MAX) throw new ErreurEdition(`cette saisie porte trop d'opérations (${SUITE_MAX + 1} au plus) : elle n'est pas faite`, { code: 'parametres-invalides' });
     const ops = [op, ...suites];
     verifierEntree({ operations: ops.map((o) => ({ ...o, pourquoi: POURQUOI_SAISIE })) }, table);
     const inconnus = ops.flatMap((o) => parametresInconnus(o, table));

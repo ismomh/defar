@@ -69,6 +69,7 @@ export const etat = {
   statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
+  creation: null, // écran en cours de création (vue-creation-ecran.js) : choix faits et dernière préparation du serveur
 };
 
 /**
@@ -130,6 +131,9 @@ export const route = () => {
   }
   const v = /^\/modele\/([a-z]+)(\/.*|\?.*)?$/.exec(h);
   if (v && VUES_MODELE.includes(v[1])) {
+    // Page « Créer un écran » : la fonctionnalité qui le reçoit est dans l'adresse.
+    const c = v[1] === 'ecrans' ? /^\?nouveau=([^/&]+)\/([^/&]+)$/.exec(v[2] ?? '') : null;
+    if (c) { try { return { vue: 'ecrans', element: null, creation: { module: decodeURIComponent(c[1]), fonctionnalite: decodeURIComponent(c[2]) } }; } catch { /* adresse illisible */ } }
     if (!v[2] || v[2] === '/') return { vue: v[1], element: null };
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };

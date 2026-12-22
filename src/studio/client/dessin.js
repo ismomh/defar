@@ -17,6 +17,7 @@ import { vueBrouillon } from './vue-brouillon.js';
 import { fichesCycles, vueCycles } from './vue-cycles.js';
 import { fichesDroitsALire, vueDroits } from './vue-droits.js';
 import { chargerApercuModele, fichesEcrans, vueEcrans } from './vue-ecrans.js';
+import { chargerCreation } from './vue-creation-ecran.js';
 import { fichesObjets, vueObjets } from './vue-objets.js';
 import { fichesParametres, vueParametres } from './vue-parametres.js';
 import { chargerApercuDocument, fichesDocuments, vueDocuments } from './vue-documents.js';
@@ -325,6 +326,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   dessiner();
   chargerApercu();
   chargerApercuModele();
+  chargerCreation();
   chargerApercuDocument();
   chargerEssaiReprise();
 }

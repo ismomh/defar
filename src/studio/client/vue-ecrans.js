@@ -14,10 +14,13 @@ import * as S from '../interface.js';
 import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
 import { moduleCourant } from './vue-objets.js';
 import { surfacesEcran } from './surfaces-ecrans.js';
+import { lienCreation, vueCreationEcran } from './vue-creation-ecran.js';
 
 const aDesEcrans = (m) => fonctionnalitesAvec(m, 'ecrans').length > 0;
+const aDesFonctionnalites = (m) => (m?.fonctionnalites ?? []).length > 0;
 
 export function fichesEcrans(r) {
+  if (r.creation) return [{ sorte: 'fonctionnalite', module: r.creation.module, nom: r.creation.fonctionnalite }];
   const e = r.element;
   if (e?.sorte === 'ecran') return [{ sorte: 'ecran', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom }];
   const m = moduleCourant(r, aDesEcrans);
@@ -26,19 +29,22 @@ export function fichesEcrans(r) {
 
 export function vueEcrans() {
   const r = route();
+  if (r.creation) return vueCreationEcran(r);
   const [ouvert] = fichesEcrans(r);
-  const groupes = modulesIndex().filter(aDesEcrans).map((m) => {
+  // Un module dont aucune fonctionnalité n'a d'écran est montré aussi : c'est là qu'on en crée un.
+  const groupes = modulesIndex().filter(aDesFonctionnalites).map((m) => {
     const fcts = fonctionnalitesAvec(m, 'ecrans');
     const lignes = fcts.flatMap((f) => [
       { sousTitre: f.label },
       ...f.ecrans.map((x) => ({ html: ligneObjet({ element: { sorte: 'ecran', module: m.nom, fonctionnalite: f.nom, nom: x.nom }, titre: x.label, actif: ouvert?.sorte === 'ecran' && ouvert.module === m.nom && ouvert.fonctionnalite === f.nom && ouvert.nom === x.nom, data: ` data-modele-ecran="${echapper(`${m.nom}:${x.nom}`)}"` }) })),
     ]);
+    if (!fcts.length) lignes.push({ html: ligneObjet({ element: { sorte: 'module', module: m.nom, nom: m.nom, vue: 'ecrans' }, titre: 'Aucun écran', detail: 'Créer le premier', actif: ouvert?.sorte === 'module' && ouvert.module === m.nom }) });
     return { cle: m.nom, titre: m.label, nombre: String(fcts.reduce((n, f) => n + f.ecrans.length, 0)), lignes };
   });
   const total = groupes.reduce((n, g) => n + Number(g.nombre), 0);
   const colonne = colonneObjets({
     vue: 'ecrans', titre: 'Écrans', compte: pluriel(total, 'écran'), groupes, ouvert: moduleCourant(r, aDesEcrans),
-    vide: '<wf-empty title="Aucun écran" icon="monitor">Aucune fonctionnalité ne décrit d\'écran.</wf-empty>',
+    vide: '<wf-empty title="Aucun écran" icon="monitor">Un écran appartient à une fonctionnalité : <a href="#/modele/regles">créez-en une</a> d\'abord.</wf-empty>',
   });
   return listeEtFiche('ecrans', colonne, detailEcrans(r, ouvert), 'Écran choisi');
 }
@@ -48,8 +54,8 @@ function detailEcrans(r, f) {
   if (!f) return '<wf-empty title="Aucun module" icon="monitor">Le modèle ne décrit encore aucun module.</wf-empty>';
   if (f.sorte === 'ecran') return selonFiche(f, (fiche) => detailEcranModele(f, fiche));
   const m = moduleIndex(f.module);
-  const fcts = fonctionnalitesAvec(m, 'ecrans');
-  const contenu = fcts.length ? `<h3>Écrans du module, par fonctionnalité</h3><ul class="studio-liens" data-ecrans-module>${fcts.map((x) => `<li><strong>${echapper(x.label)}</strong> <span class="studio-petit">${echapper(pluriel(x.ecrans.length, 'écran'))}</span> : ${x.ecrans.map((y) => lienElement({ sorte: 'ecran', module: f.module, fonctionnalite: x.nom, nom: y.nom }, y.label)).join(', ')}</li>`).join('')}</ul>` : '<p class="studio-petit">Ce module ne décrit aucun écran.</p>';
+  const toutes = m?.fonctionnalites ?? [];
+  const contenu = toutes.length ? `<h3>Écrans du module, par fonctionnalité</h3><ul class="studio-liens" data-ecrans-module>${toutes.map((x) => { const e = x.ecrans ?? []; return `<li><strong>${echapper(x.label)}</strong> <span class="studio-petit">${echapper(e.length ? pluriel(e.length, 'écran') : 'aucun écran')}</span>${e.length ? ` : ${e.map((y) => lienElement({ sorte: 'ecran', module: f.module, fonctionnalite: x.nom, nom: y.nom }, y.label)).join(', ')}` : ''} ${lienCreation(f.module, x.nom, 'Créer un écran', `dans ${x.label}`)}</li>`; }).join('')}</ul>` : '<p class="studio-petit">Ce module n\'a pas encore de fonctionnalité : <a href="#/modele/regles">créez-en une</a>, puis ses écrans.</p>';
   return resumeModule(f.module, ficheDe(f), contenu);
 }
 
@@ -60,7 +66,7 @@ function detailEcranModele(el, e) {
   // Saisies (chantier 13, étape 8, section 7) : titre et description, composants sous le rendu, supprimer l'écran.
   const s = surfacesEcran(e);
   return `<div class="studio-fiche" data-modele-ecran-fiche="${echapper(`${e.module}:${e.fonctionnalite}:${e.nom}`)}">
-<div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-fiche data-titre-ecran>${echapper(`Écran « ${e.label} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele].filter(Boolean).join(' · '))}${objet}</p></div><div class="studio-actions-fiche">${s?.menu ?? ''}${boutonProposer(element)}</div></div>
+<div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-fiche data-titre-ecran>${echapper(`Écran « ${e.label} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele].filter(Boolean).join(' · '))}${objet}</p></div><div class="studio-actions-fiche">${lienCreation(e.module, e.fonctionnalite)}${s?.menu ?? ''}${boutonProposer(element)}</div></div>
 ${s ? `${s.tete}${s.proprietes}` : ''}
 <div data-modele-apercu aria-live="polite">${zoneApercuModele(el, e)}</div>
 ${s?.composants ?? ''}

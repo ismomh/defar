@@ -18,6 +18,7 @@ import { elementDeLaFiche, ouvrirSession, SaisieDepassee } from '../assistant/ou
 import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
+import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
 import { empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { masquerProposition } from '../assistant/scenarios.js';
 import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
@@ -616,6 +617,22 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * POST /api/ecrans/preparer (docs/conception-ecrans-scenarios.md, section 4) : ce que donneraient les choix de la page
+   * « Créer un écran », sans rien écrire (src/studio/creation-ecran.js), avec l'empreinte de la fonctionnalité qui
+   * gardera la saisie.
+   */
+  async function preparerUnEcran(corps) {
+    const espace = session.actualiser();
+    try {
+      const r = await preparerEcran(espace, corps, { catalogue });
+      return { ...r, empreinteElement: empreinteElement(espace, { sorte: 'fonctionnalite', module: r.module, nom: r.fonctionnalite }) };
+    } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
+  /**
    * « Demander une revue » d'une proposition en attente : une page HTML autonome, en lecture seule (revue.js),
    * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
    * revue » dans le registre (attribut `revue`, elle reste acceptable ou refusable). La page reprend la
@@ -996,7 +1013,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
-   * POST /api/saisies { operation, suite?, element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5) ;
+   * POST /api/saisies { operation, suite? (une opération, ou une liste), element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5) ;
    * `suite`, seconde opération du même geste, écrite dans la même ligne du journal.
    * L'élément est celui de la fiche ouverte, gardé par son empreinte (sinon 409 avec la fiche à jour). Avec `aBlanc`
    * (confirmation d'une suppression, décision 6), rien n'est écrit : la réponse chiffre « Utilisé par » de `cible`
@@ -1129,6 +1146,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
+    if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
     if (methode === 'GET' && chemin === '/api/reprises/essai') return essaiDeReprise(req);

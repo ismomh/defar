@@ -306,7 +306,7 @@ function enFile(f) {
 }
 
 /** La ligne d'état de la saisie suit la page vers `adresse` (lue par le changement d'adresse, studio.js). */
-function porterStatut(adresse) {
+export function porterStatut(adresse) {
   etat.statutSuivant = etat.statutSaisie ? { adresse, statut: etat.statutSaisie } : null;
 }
 
