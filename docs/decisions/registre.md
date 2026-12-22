@@ -199,6 +199,23 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** modèle indépendant de la cible et de l'exploitation ; accessibilité (WCAG 2.2 AA, état jamais à la couleur seule) ; grille EXT-02 : mécanisme existant examiné (jetons du thème, décision 10), insuffisant pour un niveau organisation.
 - **Preuves attendues :** maquette UX-RT étape 7 (comparaison à composition identique, 21 captures) ; au lot, contrôle des contrastes en CI sur les deux thèmes.
 
+### DA-17 — Habilitations contextualisées et expérience multi-rôles
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, décisions D-H1 à D-H7 ([analyse-habilitations-multi-roles.md](../design/ux-rt/analyse-habilitations-multi-roles.md), section 9) :
+  - D-H1 : pas de changement de profil ; les rôles d'une personne restent actifs ensemble, chacun dans sa portée ;
+  - D-H2 : le contexte de travail est un filtre de navigation, jamais une frontière de sécurité ; réalisation après le temps 1 du pilote ;
+  - D-H3 : « Mes tâches » montre la structure du dossier et l'échéance **quand l'étape en déclare une** ; l'échéance reste facultative (précision d'Ismaël) ; libellé « Étape qui vous attend », jamais « Vous intervenez comme » ;
+  - D-H4 : le rôle exercé entre dans l'historique, conçu avec le journal probant (DA-05, L4) ; plusieurs rôles pouvant permettre un même acte, on note une liste ;
+  - D-H5 : une option de circuit qui écarte des approbateurs la personne désignée par un champ (le bénéficiaire) est à concevoir maintenant ; le cumul de deux étapes par une même personne attend le pilote ;
+  - D-H6 : DA-04 maintenue, ni rattachements multiples ni affectations rôle × structure sans cas réel du pilote ;
+  - D-H7 : délégation et intérim restent au chantier 20 (rang 12) ; la place de « pour le compte de » est réservée dans les maquettes seulement, sans champ au contrat.
+- **Contexte :** une même personne exerce plusieurs responsabilités dans des périmètres différents ; il fallait dire ce que defar couvre déjà, et comment le montrer.
+- **Options :** (a) un profil actif à choisir ; (b) les rôles actifs ensemble et un contexte de travail qui filtre l'affichage ; (c) des affectations rôle × structure.
+- **Recommandation et raison :** (b). Le serveur calcule déjà les droits fiche par fiche ; un profil doublerait `scope` et `for` ; (c) n'est demandée par aucun cas réel.
+- **Conséquences :** aucun changement du modèle ni du code par cette décision. À venir, chacun avec sa conception : la structure d'une tâche (ajout additif au contrat) et l'option de circuit de D-H5 (`business-lifecycle`), sans effet sur les circuits existants. « Mes tâches » étant paginée par le serveur, le filtre de contexte de D-H2 y demandera un paramètre du serveur.
+- **Limite constatée :** un filtre de rôle `currentUser` sur une relation plusieurs-plusieurs (comité saisi comme liste de membres) est accepté par le validateur mais ne montre rien dans la référence. Un comité s'exprime aujourd'hui par un rôle applicatif. Le refus par le validateur n'est pas décidé.
+- **Principes :** P-13, P-14, P-15, P-20 ; grille EXT-02 : mécanismes existants suffisants pour D-H1, D-H2 et D-H6 (question 1).
+- **Preuves :** essais du 22 déc. 2026 sur le moteur de référence (section 10 de l'analyse) ; attendues : vecteurs ou scénarios et famille de contrôles pour chaque ajout.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

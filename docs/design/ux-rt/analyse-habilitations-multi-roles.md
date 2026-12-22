@@ -1,6 +1,6 @@
 # Habilitations contextualisées et expérience multi-rôles : état des lieux
 
-> **Statut :** analyse du 21 décembre 2026, **à valider par Ismaël**. Ce document ne modifie ni le code ni le registre des décisions. Les décisions proposées (section 9) ne seront inscrites au registre qu'après validation.
+> **Statut :** analyse du 21 décembre 2026, **décisions D-H1 à D-H7 validées par Ismaël le 22 décembre 2026** et inscrites au registre ([DA-17](../../decisions/registre.md)). Corrigée le même jour après essais (section 10). Ce document ne modifie pas le code.
 > **Question posée :** un même utilisateur exerce plusieurs responsabilités dans des périmètres différents (agent du service A, chef de projet du service B, responsable du projet BAOBAB, membre d'un comité, administrateur d'une application). Defar le permet-il déjà, avec une seule identité, sans qu'un rôle déborde de son périmètre ? Et comment le montrer à l'écran ?
 > **Sources lues :** `docs/metamodele.md` (« Sécurité », « Workflows », « Organisation ») ; `docs/execution.md` (« Utilisateurs et sessions », « Droits et cloisonnement », « Portée d'un rôle », « Rôles réservés à une structure », « Cloisonnement par structure », circuits, « Tâches », « Historique ») ; `docs/contrat-api.md` (`_allowed`, `_approval`, tâches, historique, `/api/meta/session`) ; `docs/conception-cloisonnement.md` (décisions 1 à 14, section 13) ; `docs/analyse-pilote-formulaires.md` (décisions 7, 12, 13) ; `docs/decisions/registre.md` (DA-04, DA-05, DA-15) ; `docs/consolidation/B-matrice-recommandations.md` (SEC-04, SEC-05, SEC-06, BUS-02) ; `ARCHITECTURE-PRINCIPLES.md` (P-13, P-14) ; `docs/design/ux-rt/conception-suivi-approbations.md` ; `docs/design/runtime-ux-recommandations.md` ; `src/execution/workflow.js` ; client `clients/web/src/coquille/`.
 
@@ -9,7 +9,7 @@
 Defar couvre déjà l'essentiel du **RBAC contextualisé**, mais sur **un seul axe** : la structure de rattachement de la personne.
 
 - **Ce qui est couvert.** Une personne cumule des rôles. Chaque rôle ne vaut que dans sa portée, calculée à chaque requête. Les droits sont additionnés rôle par rôle, enregistrement par enregistrement, et le serveur dit ce qui est permis sur chaque fiche (`_allowed`, `canDecide`). Il n'y a donc **pas de profil à choisir** : c'est déjà le comportement voulu par le point « Activation simultanée ».
-- **Ce qui est couvert autrement.** La responsabilité sur un objet (responsable du projet BAOBAB, membre d'un comité) passe par les **données** : une relation de l'objet vers la personne, un filtre de rôle et des approbateurs désignés par règle. C'est du ReBAC, sans le nom.
+- **Ce qui est couvert autrement.** La responsabilité sur un objet (responsable du projet BAOBAB) passe par les **données** : une relation de l'objet vers la personne, un filtre de rôle et des approbateurs désignés par règle. C'est du ReBAC, sans le nom. Limite : la relation doit mener à **une seule** personne ; un comité saisi comme liste de membres n'est pas couvert, un comité défini comme rôle applicatif l'est.
 - **Ce qui manque.**
   - **Plusieurs rattachements**, c'est-à-dire « tel rôle sur telle structure » pour une même personne. C'est **hors champ par décision** : décision 2 et section 13 de la conception du cloisonnement, DA-04.
   - **Délégation et intérim** (chantier 20).
@@ -46,7 +46,7 @@ Légende : **Oui** = prévu et implémenté (référence et `spring-react`) ; **
 |---|---|---|
 | **RBAC contextualisé** (scoped RBAC) | Oui, sur un seul axe : la portée du rôle est calculée depuis le rattachement de la personne ; les rôles s'additionnent, chacun dans sa portée | `scope`, `for`, `dataScope` |
 | **ABAC** | Partiel et volontairement fermé : attributs de l'objet (état, montant, catégorie) dans les gardes `when`, les filtres de rôle et les conditions d'étape ; attributs de la personne par `currentUser`. Pas de politique ABAC générale ; DA-04 a écarté les portées par attribut | règles `filter`, `condition`, JSON Logic ; DA-04 |
-| **ReBAC** | Partiel, par les données : relation de l'objet vers la personne (`responsable`, `demandeur`), règle `currentUser({ field })`, approbateur par règle sur un chemin | filtres de rôle ; `analyse-pilote-formulaires.md`:130 (E1) |
+| **ReBAC** | Partiel, par les données : relation de l'objet vers une seule personne (`responsable`, `demandeur`), règle `currentUser({ field })`, approbateur par règle sur un chemin | filtres de rôle ; `analyse-pilote-formulaires.md`:130 (E1) |
 
 ## 3. Fonctionnement actuel
 
@@ -72,7 +72,7 @@ Légende : **Oui** = prévu et implémenté (référence et `spring-react`) ; **
 | Création quand plusieurs périmètres sont possibles | **Partiel** | Relation directe de cloisonnement : la structure du rattachement est le défaut, et un autre choix dans la portée est admis (périmètre contrôlé à l'écriture) ; la liste de choix ne montre que les cibles visibles (9a). L'UX ne dit pas « au titre de quel périmètre » ; pour un projet, le choix se fait parmi les projets visibles |
 | Tâche ouverte depuis l'espace transversal | **Oui, à enrichir** | La tâche ouvre son écran (`screen`). Sans périmètre ni responsabilité affichés hors du libellé d'étape |
 | Conflit entre responsabilités | **Partiel** | Auteur écarté. Rien pour : deux étapes d'un même circuit par la même personne ; bénéficiaire ≠ soumetteur ; rôles incompatibles |
-| Interdiction d'approuver sa propre demande | **Oui, sur l'auteur** | `openedBy` écarté (`workflow.js`:325), sauf `allowSelfApproval`. Pas sur le bénéficiaire désigné par un champ (`demandeur`) quand un autre a soumis |
+| Interdiction d'approuver sa propre demande | **Oui, sur l'auteur** | `openedBy` écarté (`workflow.js`:325), sauf `allowSelfApproval`. Pas (confirmé par essai) sur le bénéficiaire désigné par un champ (`demandeur`) quand un autre a soumis |
 | Historique après modification des habilitations | **Oui** | Personnes et libellés figés ; lecture selon les droits du moment (un ancien approbateur lit toujours) ; le rôle exercé n'est pas gardé |
 
 ## 5. Capacités disponibles et réutilisables
@@ -138,10 +138,10 @@ Aucune **contradiction** avec une décision existante n'a été relevée dans le
    - **le périmètre** (structure de l'enregistrement, ou projet) ;
    - **la responsabilité** (libellé de l'étape, et plus tard « pour le compte de » avec la délégation) ;
    - **l'action attendue** (`transitionLabel`) ;
-   - **l'échéance** (`dueAt`, `late`).
+   - **l'échéance** (`dueAt`, `late`), seulement si l'étape déclare un délai (`timeout`, facultatif).
    
    Regrouper par périmètre quand il y en a plusieurs, et ne pas grouper sinon. « Traiter à la suite » (UX-RT étape 7) suit l'ordre affiché.
-4. **Actions contextualisées sur la fiche.** Lire `_allowed` et `canDecide` tels quels, sans les déduire du rôle. Quand une action est indisponible, afficher son motif (`unavailable`). Sous la situation du dossier (DA-15), ajouter une ligne discrète « Vous intervenez ici comme : Chef de service (étape 1) », à partir de l'étape qui attend la personne ; rien d'autre n'est inféré.
+4. **Actions contextualisées sur la fiche.** Lire `_allowed` et `canDecide` tels quels, sans les déduire du rôle. Quand une action est indisponible, afficher son motif (`unavailable`). Sous la situation du dossier (DA-15), ajouter une ligne discrète « Étape qui vous attend : Visa du contrôle », à partir de l'étape qui attend la personne ; rien d'autre n'est inféré. Le libellé d'une étape n'est pas toujours une fonction : ne pas écrire « Vous intervenez comme ».
 5. **Création quand plusieurs périmètres sont possibles.** Préremplir la structure du rattachement, comme aujourd'hui. Si le contexte de travail en désigne une autre que la portée admet, la proposer ; le serveur reste juge. Ne jamais proposer une valeur hors de la liste servie.
 6. **Historique.** Montrer « par Moussa Ndiaye, Chef de service » pour une étape, à partir de `stepLabel`, déjà servi. Ne rien inventer pour les transitions ordinaires tant que T1 n'est pas tranché.
 7. **Distinguer à l'écran.** Le contexte de travail est un **filtre** ; ses puces suivent la même forme que les filtres de liste, avec « Effacer » (étape 7 de la maquette). La séparation des responsabilités, elle, est une **règle du serveur**, dont le motif apparaît sur l'action refusée.
@@ -152,29 +152,31 @@ Classées de la moins coûteuse à la plus coûteuse. Aucune n'est engagée par 
 
 | # | Adaptation | Nature | Coût | Mécanisme réutilisé |
 |---|---|---|---|---|
-| A1 | Afficher dans « Mes tâches » le libellé d'étape comme responsabilité ; dans la fiche, « vous intervenez comme » depuis l'étape qui vous attend | UX, client seul | faible | `step`, `_approval.steps`, `canDecide` |
+| A1 | Afficher dans « Mes tâches » l'échéance quand elle existe (l'étape et le retard y sont déjà) ; dans la fiche, « Étape qui vous attend » | UX, client seul | faible | `step`, `_approval.steps`, `canDecide` |
 | A2 | Ajouter à chaque tâche le **périmètre** de l'enregistrement (`scope: { key, label }` : la structure au bout de `dataScope`, si l'entité est cloisonnée), lu avec les droits de la personne | contrat, additif | faible | `dataScope`, chemin déjà calculé (9c) |
 | A3 | Servir dans `/api/meta/session` les **périmètres de travail** : `workContexts: [{ key, label, level }]`, calculés par le serveur depuis le rattachement et la portée de chaque rôle restreint ; absent sans organisation | contrat, additif | moyen | `ensembleDePortee`, `src/portee.js`, `WITH RECURSIVE` |
-| A4 | Sélecteur de contexte dans la coquille du client, appliqué comme filtre de liste (`filter` sur le chemin de cloisonnement) | UX, client | moyen | filtres de liste, qui ne font que restreindre |
-| A5 | Enregistrer dans l'historique d'une **transition ordinaire** le rôle de module qui l'a permise (`as: { role, label }`) | contrat et stockage, additif | moyen | `roles` de la transition, calcul de `autorise` |
+| A4 | Sélecteur de contexte dans la coquille du client, appliqué comme filtre de liste (`filter` sur le chemin de cloisonnement) ; `GET /api/tasks`, paginé et sans filtre, demande un paramètre du serveur | UX, client | moyen | filtres de liste, qui ne font que restreindre |
+| A5 | Enregistrer dans l'historique d'une **transition ordinaire** les rôles de module qui l'ont permise (une liste : plusieurs rôles peuvent permettre le même acte) | contrat et stockage, additif | moyen | `roles` de la transition, calcul de `autorise` |
 | A6 | Séparation des tâches : option de circuit « une personne ne décide qu'une étape », et écart du bénéficiaire désigné par un champ | métamodèle (`business-lifecycle`), sécurité | moyen | `ecarte` (`workflow.js`:325) |
 | A7 | Délégation et intérim | chantier 20 | élevé | `delegation` déjà au schéma |
 | A8 | Rattachements multiples, ou affectation rôle × structure | conception dédiée (DA-04) | élevé | `for`, portée, vecteurs `portee.json` |
 
 A1 à A4 répondent à toute l'orientation UX demandée **sans** rien changer aux droits. A5 et A6 renforcent la traçabilité et la séparation des tâches. A7 et A8 sont des chantiers.
 
-## 9. Décisions à soumettre
+## 9. Décisions validées le 22 décembre 2026
 
-- **D-H1.** **Pas de changement de profil par défaut.** Le runtime garde l'activation simultanée des rôles, déjà en place. *Recommandation : oui.*
-- **D-H2.** **Le contexte de travail est un filtre de navigation**, jamais une frontière de sécurité. Il est calculé par le serveur (A3), appliqué comme un filtre de liste (A4), masqué s'il n'y a qu'un périmètre. *Recommandation : oui, au lot UX, après A3.*
-- **D-H3.** **« Mes tâches » montre le périmètre et la responsabilité** (A1, A2). *Recommandation : oui ; A1 tout de suite au lot UX, A2 comme ajout additif au contrat, sur le modèle d'E3, E5 et E6.*
-- **D-H4.** **Responsabilité exercée dans l'historique** (A5). *Recommandation : concevoir avec DA-05 (journal probant, L4), pour ne pas créer deux traces.*
-- **D-H5.** **Séparation des tâches au-delà de l'auteur** (A6). *Recommandation : à confronter au pilote ; si un formulaire l'exige, une option de circuit plutôt qu'une notion générale d'incompatibilité de rôles.*
-- **D-H6.** **Rattachements multiples et affectations rôle × structure** (A8). *Recommandation : maintenir DA-04 ; rouvrir sur un cas réel du pilote. Les projets et comités restent portés par les données (ReBAC par relation), sans nouveau concept.*
-- **D-H7.** **Délégation et intérim** (A7). *Recommandation : garder le chantier 20 au rang 12, mais prévoir dès A1 et A3 la place de « pour le compte de » dans la tâche et la fiche, pour ne pas les redessiner.*
+- **D-H1.** **Pas de changement de profil.** Le runtime garde l'activation simultanée des rôles, déjà en place.
+- **D-H2.** **Le contexte de travail est un filtre de navigation**, jamais une frontière de sécurité. Il est calculé par le serveur (A3), appliqué comme un filtre (A4), masqué s'il n'y a qu'un périmètre. Réalisation **après le temps 1 du pilote** : avec un seul rattachement par personne, il ne sert qu'à ceux qui couvrent plusieurs structures.
+- **D-H3.** **« Mes tâches » montre la structure du dossier et l'échéance** (A1, A2), A2 comme ajout additif au contrat. **L'échéance est facultative** : une étape sans délai n'en affiche aucune et n'est jamais en retard. Libellé « Étape qui vous attend ».
+- **D-H4.** **Rôle exercé dans l'historique** (A5), conçu avec DA-05 (journal probant, L4) pour ne pas créer deux traces. Les actes enregistrés d'ici là ne l'auront pas.
+- **D-H5.** **Séparation des tâches au-delà de l'auteur** (A6), en deux cas. Bénéficiaire : concevoir maintenant une option de circuit qui écarte la personne désignée par un champ. Cumul de deux étapes par la même personne : attendre le pilote. Pas de notion générale d'incompatibilité de rôles.
+- **D-H6.** **Ni rattachements multiples ni affectations rôle × structure** (A8) : DA-04 maintenue, à rouvrir sur un cas réel du pilote. Un projet à responsable unique est porté par les données, un comité par un rôle applicatif.
+- **D-H7.** **Délégation et intérim** (A7) : chantier 20, rang 12. La place de « pour le compte de » est réservée dans les maquettes seulement, sans champ au contrat.
 
-## 10. Points à vérifier
+## 10. Points vérifiés le 22 décembre 2026
 
-- **Comité dont les membres sont une relation plusieurs-plusieurs.** Un filtre de rôle `currentUser` sur une plusieurs-plusieurs, traduisible en SQL dans `spring-react`, n'a pas été vérifié ici. À éprouver sur un cas avant de dire « couvert ».
-- **Cumul de deux étapes par la même personne dans un circuit séquentiel.** Rien ne l'écarte dans `ecarte` (`workflow.js`:325). Un scénario le confirmerait.
-- **Bénéficiaire et auteur.** Le cas « une assistante soumet pour Moussa, Moussa est aussi chef » est à confirmer par un scénario. Le moteur n'écarte que `openedBy`.
+Essais sur une copie jetable de `gestion-salles` modifiée, avec le moteur de référence. Ils ne sont pas encore des scénarios du dépôt.
+
+- **Comité en relation plusieurs-plusieurs : non couvert.** Un filtre de rôle `currentUser` sur une telle relation est accepté par le validateur sans remarque, mais un membre de la liste ne voit pas l'enregistrement dans la référence. D'après le code, `spring-react` refuse ce filtre (`TraducteurFiltres`, « désigne plusieurs enregistrements ») ; ce n'est pas exécuté. Faire refuser ce filtre par le validateur reste à décider.
+- **Cumul de deux étapes d'un circuit séquentiel : confirmé.** La même personne, approbatrice des deux premières étapes, les a approuvées l'une après l'autre.
+- **Bénéficiaire et auteur : confirmé.** Awa soumet une réservation dont Fatou est le demandeur ; après l'accord du chef, Fatou l'approuve comme gestionnaire. Seul `openedBy` est écarté. Une étape désignée par `managerOf` n'a pas ce défaut dans l'essai : le chef désigné était le supérieur du bénéficiaire.
