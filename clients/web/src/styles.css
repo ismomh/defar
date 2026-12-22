@@ -230,6 +230,9 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-filtre-lecture > span:first-child, .df-filtre-phrase > span:first-child { color: var(--df-texte-discret); }
 .df-filtre-phrase { margin: 0; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--df-bordure); }
 .df-ligne-de-groupe > td { background: var(--df-survol) !important; }
+/* Le tableau peut défiler en largeur : l'en-tête d'un groupe garde la largeur visible, total compris. */
+.df-lignes { container-type: inline-size; }
+.df-ligne-de-groupe .df-groupe { position: sticky; left: 12px; width: calc(100cqw - 24px); }
 .df-groupe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .df-groupe-bascule { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
 .df-groupe-bascule > .anticon { font-size: 11px; color: var(--df-texte-discret); }
