@@ -4,6 +4,7 @@
 // Fonctions appelées par la classe Verification de validateur.js (v), sur les modules examinables.
 import { pointeur } from './anomalies.js';
 import { conformeAuSchema } from './primitives.js';
+import { problemeEnBase } from './validateur-filtres.js';
 
 const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const nomLocal = (ref) => ref.slice(ref.indexOf(':') + 1);
@@ -34,6 +35,9 @@ export function noterPrimitives(v, m, sortie, fichier) {
       } else {
         entite = nomEntite;
         v.verifierAppelRegle(m, timer.forEach.filter, fichier, '', { usages: new Set(['filter']), entite });
+        // Exécuté en base, sans repli en mémoire : un attribut calculé y est refusé (src/validateur-filtres.js).
+        const probleme = problemeEnBase(v, m, timer.forEach.filter);
+        if (probleme) v.erreur('filtre-non-traduisible', fichier, '', `le minuteur « ${timer.id} » : ${probleme}`);
       }
     }
     if (!v.verifierEmission(m, nom, fichier, '')) continue;

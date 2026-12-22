@@ -1,6 +1,6 @@
 # Écarter le bénéficiaire des approbateurs, et refuser les filtres qu'une base ne sait pas exécuter
 
-> **Statut :** proposée le 22 décembre 2026, **à valider par Ismaël**. Aucun code n'est écrit avant sa validation (questions en section 8).
+> **Statut :** proposée le 22 décembre 2026, **validée par Ismaël le 22 décembre 2026** (questions Q1 à Q4 de la section 8 tranchées comme recommandé). Réalisation : section 9.
 > **Origine :** décision D-H5 (DA-17, [`docs/decisions/registre.md`](decisions/registre.md)), pour la partie A ; limite constatée sous D-H6, pour la partie B. Essais du 22 décembre 2026 sur une copie jetable, avec le moteur de référence.
 > **Périmètre :** partie A, une option de circuit dans `business-lifecycle` ; partie B, un contrôle du validateur. Les deux sont indépendantes et peuvent être validées séparément. Le cumul de deux étapes par une même personne reste hors champ (D-H5 : attendre le pilote), comme la délégation (chantier 20).
 
@@ -117,3 +117,7 @@ Prototype de la partie A dans la référence, sur une copie jetable de `gestion-
 2. **Q2.** Une étape vidée par l'exclusion attend, même avec `skip` (décision 5). Le même risque existe déjà pour l'auteur : avec `skip`, une étape dont il est le seul approbateur est passée. *Recommandation : oui pour l'option, et ne pas changer le cas de l'auteur ici, car des circuits existants peuvent s'y appuyer.*
 3. **Q3.** Le validateur refuse tous les filtres non traduisibles, comme le dit déjà la documentation, et pas seulement ceux sur une liste (partie B, décision 1). *Recommandation : oui.*
 4. **Q4.** Refuser aussi `currentUser` sur un champ qui ne mène pas à une personne ? *Recommandation : oui, en erreur. Un attribut texte qui porte l'identifiant de connexion ne retient rien (essayé) ; aucun projet d'exemple n'emploie cette forme.*
+
+## 9. Réalisation
+
+1. **Partie B (22 décembre 2026)** : `src/validateur-filtres.js` (codes `filtre-non-traduisible` et `champ-sans-personne`), appelé après les paramètres ; refus à l'API de la référence d'une relation vers plusieurs désignée par `currentUser` ou lue par une règle du filtre (`controlerReglesDuFiltre`). Précision trouvée en réalisant : `spring-react` évalue en mémoire le filtre d'une **liste** qui lit un attribut calculé, et `suivi-achats` s'en sert (`enDepassement`). Cette forme reste admise ; elle est refusée dans le filtre d'un rôle et d'un minuteur, qui n'ont pas ce repli. Tests `tests/validateur-filtres.test.js`.

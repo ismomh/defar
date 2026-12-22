@@ -672,6 +672,7 @@ export class Moteur {
       const r = this.modele.rules[ref];
       if (!r) mauvaiseRequete(`filtre : la règle « ${ref} » a échoué : règle inconnue : ${ref}`);
       if (ref === 'currentUser' && typeof params?.field !== 'string') mauvaiseRequete('filtre : la règle « currentUser » attend le nom d\'un attribut dans son paramètre « field »');
+      if (ref === 'currentUser' && refListee) this.refuserCheminsVersPlusieurs(refListee, [params.field], 'filtre');
       if (vues.has(ref)) return;
       vues.add(ref);
       if (r.kind === 'toImplement' && r.usage !== 'filter') {
@@ -681,6 +682,8 @@ export class Moteur {
         // Cloisonnement (décision 9b) : une règle dont l'expression traverse une relation vers une entité cloisonnée.
         const traverse = refListee ? [...cheminsDe(r.expr)].find((c) => this.traverseCloisonnement(refListee, c)) : undefined;
         if (traverse) mauvaiseRequete(`filtre : la règle « ${ref} » lit « ${traverse} », au-delà d'une relation vers une entité cloisonnée`);
+        // Une relation vers plusieurs ne se suit pas plus à travers une règle qu'écrite dans le filtre.
+        if (refListee) this.refuserCheminsVersPlusieurs(refListee, [...cheminsDe(r.expr)].filter((c) => !Object.hasOwn(r.params ?? {}, c.split('.')[0])), 'filtre');
         visiter(r.expr, profondeur + 1);
       }
       if (r.kind === 'call') regle(r.rule, profondeur + 1, r.with);

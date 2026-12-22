@@ -333,6 +333,8 @@ describe('cloisonnement : canal 9d, plusieurs-plusieurs', () => {
       { in: [equipement('Groupe électrogène').id, { var: 'equipementsConcernes' }] },
       { '==': [{ var: 'equipementsConcernes.1.libelle' }, 'Groupe électrogène'] },
       { '==': [{ var: 'equipementsConcernes.1.structure.code' }, 'SITE-SUD'] },
+      // Désignée par le paramètre de la règle currentUser, la relation n'est pas plus suivie.
+      { rule: ['currentUser', { field: 'equipementsConcernes' }] },
     ];
     for (const filtre of filtres) {
       const liste = appeler('marc', 'GET', D, null, { filter: JSON.stringify(filtre) });

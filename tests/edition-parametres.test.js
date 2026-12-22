@@ -42,7 +42,7 @@ function achatsAvecParametre() {
     { op: 'accorderParametre', module: 'achats', role: 'administrateur', parametre: 'margeDepassement' },
     { op: 'exporter', module: 'achats', genre: 'parametre', element: 'margeDepassement' },
     { op: 'ajouterDependance', module: 'budget', dependance: 'achats', utilise: ['settings.margeDepassement'] },
-    { op: 'modifierRegle', module: 'budget', regle: 'enDepassement', changements: { expr: { '<': [{ var: 'disponible' }, { '-': [0, { setting: 'achats:margeDepassement' }] }] } } },
+    { op: 'modifierRegle', module: 'budget', regle: 'enDepassement', changements: { expr: { '<': [{ var: 'disponible' }, { setting: 'achats:margeDepassement' }] } } },
   ]);
   return espace;
 }
@@ -82,7 +82,7 @@ describe('renommage d\'un paramètre applicatif', () => {
       'modules/achats/module.json /exports/settings/0 margeDepassement → margeTolere',
       'modules/achats/roles.json /roles/administrateur/settings/margeDepassement margeDepassement → margeTolere',
       'modules/achats/settings.json /settings/margeDepassement margeDepassement → margeTolere',
-      'modules/budget/features/suivre-budget/rules.json /rules/enDepassement/expr/</1/-/1/setting achats:margeDepassement → achats:margeTolere',
+      'modules/budget/features/suivre-budget/rules.json /rules/enDepassement/expr/</1/setting achats:margeDepassement → achats:margeTolere',
       'modules/budget/module.json /dependsOn/0/uses/3 settings.margeDepassement → settings.margeTolere',
     ]);
     assert.deepEqual(await erreurs(espace), []);

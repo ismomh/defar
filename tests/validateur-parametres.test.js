@@ -76,6 +76,9 @@ test('gestion-salles avec un paramètre déclaré, lu, accordé et joué : aucun
   assert.deepEqual(verifierProjet(reference).anomalies, [], formaterAnomalies(verifierProjet(reference).anomalies));
 });
 
+/** Codes des anomalies d'une mutation. */
+const codes = (mutation) => verifier(mutation).anomalies.map((a) => a.code);
+
 describe('mutations : une anomalie par cas', () => {
   const cas = [
     ['défaut hors bornes', (p) => { mod(p).settings.settings.seuilGrandeReunion.default = 600; },
@@ -199,11 +202,11 @@ describe('mutations : une anomalie par cas', () => {
     assert.match(message, /à travers la règle « reservations:grandes », puis l'attribut calculé « Salle\.grande »/);
   });
 
-  test('attribut calculé sans paramètre dans un filtre de rôle : aucune anomalie', () => {
-    assert.deepEqual(verifier((p) => {
+  test('attribut calculé sans paramètre dans un filtre de rôle : pas de refus au titre des droits, seulement un filtre que la base ne sait pas exécuter', () => {
+    assert.deepEqual(codes((p) => {
       mod(p).domain.entities.Reservation.attributes.longue = { type: 'boolean', computed: { description: 'Longue', expr: { '>': [{ var: 'duree' }, 4] } } };
       mod(p).roles.roles.directeur.entities.Reservation = { access: 'read', filter: { rule: 'expr', expr: { '==': [{ var: 'longue' }, true] } } };
-    }).anomalies, []);
+    }), ['filtre-non-traduisible']);
   });
 
   test('attribut calculé lu sur les éléments d\'une liste (some) : refusé dans les droits', () => {
@@ -213,11 +216,11 @@ describe('mutations : une anomalie par cas', () => {
     }), { code: 'parametre-applicatif-dans-les-droits', fichier: ROLES, chemin: '/roles/directeur/entities/Salle/filter' });
   });
 
-  test('variable d\'un élément de liste homonyme d\'un attribut calculé de l\'entité filtrée : pas suivie à tort', () => {
-    assert.deepEqual(verifier((p) => {
+  test('variable d\'un élément de liste homonyme d\'un attribut calculé de l\'entité filtrée : pas suivie à tort (le filtre reste refusé pour some)', () => {
+    assert.deepEqual(codes((p) => {
       mod(p).domain.entities.Salle.attributes.participants = { type: 'boolean', computed: { description: 'Homonyme', expr: { '<=': [{ var: 'capacite' }, { setting: 'seuilGrandeReunion' }] } } };
       mod(p).roles.roles.directeur.entities.Salle = { access: 'read', filter: { rule: 'expr', expr: { some: [{ var: 'reservations' }, { '>': [{ var: 'participants' }, 10] }] } } };
-    }).anomalies, []);
+    }), ['filtre-non-traduisible']);
   });
 
   test('étape refused: range acceptée, même hors bornes', () => {
