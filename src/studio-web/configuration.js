@@ -15,6 +15,7 @@ export const LIMITES = {
   mainInactive: 30 * MINUTE,
   /** Requête d'un projet : au-delà, son processus est tué puis relancé à la demande suivante. */
   requete: 60 * 1000,
+  patience: 400, // au-delà, une page dit qu'elle attend : chargement de l'accueil, projet qui s'ouvre
   /** Nouveau contrôle des droits d'un flux ouvert. */
   controleDesFlux: 10 * 1000,
   /** Réglables par l'administrateur (registre.js, BORNES) ; la taille d'un projet est en Mo. */

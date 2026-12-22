@@ -3,7 +3,8 @@
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
 // Playwright. Étapes 1 à 5 du travail P7 : connexion et mots de passe, accueil et création, barre de
-// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5), administration (6). `--etape 3` : cette
+// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5), administration (6),
+// états (7). `--etape 3` : cette
 // étape seule.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { creerComptes } from '../src/studio-web/comptes.js';
+import { Refus } from '../src/studio-web/registre.js';
 import { ouvrirBanc } from '../tests/studio-web/banc.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -338,6 +340,79 @@ try {
       await moussa.getByRole('heading', { name: 'Ce projet est archivé' }).waitFor();
       await moussa.screenshot({ path: join(sortie, `47-projet-archive-${theme}.jpg`), type: 'jpeg', quality: 80 });
       await Promise.all([contexte.close(), c2.close()]);
+    }
+  }
+
+  // Étape 7 : états. Un projet par thème pour ceux qui se voient dans un projet.
+  if (themes('7').length) {
+    if (!banc.registre.personnes().some((p) => p.identifiant.startsWith('moussa'))) banc.registre.admettre({ identifiant: 'moussa@exemple.test', nom: 'Moussa Exemple' });
+    banc.config.limites.patience = 0;
+    const { processus, resumes } = banc.passerelle;
+    for (const [theme, colorScheme] of themes('7')) {
+      const id = await banc.installer('epreuve-documents', { moussa: 'responsable', awa: 'concepteur' }, theme === 'clair' ? 'Sorties de matériel' : 'Sorties de matériel, agence');
+      const { page, contexte } = await session('awa', { colorScheme });
+      const prendre = (n, options = {}) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, ...options });
+      await page.setViewportSize({ width: 1440, height: 620 });
+      await resumes.aJour([id]);
+      const { aJour } = resumes;
+      resumes.aJour = () => new Promise((ok) => { setTimeout(ok, 2500); });
+      await page.goto(adresse, { waitUntil: 'commit' });
+      await page.getByText('Chargement de vos projets').waitFor({ state: 'attached' });
+      await prendre('48-chargement');
+      resumes.aJour = aJour;
+      await page.waitForLoadState();
+      // Sans script, la page du projet qui s'ouvre reste affichée.
+      const fige = await navigateur.newContext({ colorScheme, javaScriptEnabled: false, deviceScaleFactor: 2, viewport: { width: 1440, height: 620 }, storageState: await contexte.storageState() });
+      const ouverture = await fige.newPage();
+      const o = processus.ouvert(id);
+      if (o) { processus.tuer(o); await o.fini; }
+      await ouverture.goto(`${adresse}/p/${id}/`);
+      await ouverture.screenshot({ path: join(sortie, `49-ouverture-${theme}.jpg`), type: 'jpeg', quality: 80 });
+      await fige.close();
+      await page.goto(`${adresse}/p/projet-d-un-autre/`);
+      await prendre('50-introuvable');
+      await page.goto(`file://${join(racine, 'deploiement/studio-web/indisponible.html')}`);
+      await prendre('51-indisponible');
+      const { ouvrir } = processus;
+      processus.ouvrir = async () => { throw new Refus(503, 'trop de projets sont ouverts', 'trop-de-projets-ouverts'); };
+      await page.goto(`${adresse}/p/${id}/`);
+      await prendre('52-trop-de-projets');
+      processus.ouvrir = ouvrir;
+      await page.goto(adresse); // la suite ne diffère que par son ancre
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${adresse}/p/${id}/#/modele/documents`);
+      const depot = page.locator('[data-depot-gabarit]').first();
+      await depot.waitFor();
+      const limites = banc.registre.limites();
+      banc.registre.definirLimites({ ...limites, tailleProjet: 1 });
+      await depot.locator('input[type="file"]').setInputFiles({ name: 'plan-du-site.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(1024 * 1024, '%PDF-1.7 ') });
+      await depot.locator('[data-action="deposer-gabarit"]').click();
+      await page.getByRole('heading', { name: 'Ce projet a atteint sa taille maximale' }).waitFor();
+      await prendre('54-taille-atteinte');
+      banc.registre.definirLimites(limites);
+      await page.goto(`${adresse}/p/${id}/#/modele/objets`);
+      await page.locator('a[href^="#/modele/objets/"]').first().click();
+      const champ = page.locator('[data-modele-detail] textarea').first();
+      await page.getByRole('button', { name: 'Fermer' }).click();
+      await contexte.setOffline(true);
+      await champ.fill('Matériel sorti du magasin pour une mission.');
+      await champ.blur();
+      await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
+      await prendre('53-panne');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await prendre('56-panne-telephone');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await contexte.setOffline(false);
+      const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.ok());
+      await page.getByRole('button', { name: 'Réessayer maintenant' }).click();
+      await enregistree;
+      await page.getByText('Le studio répond de nouveau.').waitFor({ state: 'detached' });
+      await champ.fill('Matériel sorti du magasin pour une mission ou un prêt.');
+      banc.registre.retirerMembre(id, banc.idDe('awa'), banc.registre.personne(banc.idDe('moussa')));
+      await page.getByRole('heading', { name: 'Vous n\'êtes plus membre' }).waitFor();
+      await prendre('55-retrait');
+      await contexte.close();
     }
   }
 } finally { await navigateur.close(); await banc.fermer(); }

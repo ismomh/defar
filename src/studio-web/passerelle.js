@@ -19,7 +19,7 @@ import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerAdministration } from './administration.js';
 import { creerMains } from './main.js';
-import { pageAccueil, pageNouveau } from './pages-projets.js';
+import { accueilEnDeux, pageAccueil, pageEtat, pageNouveau } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
 import { pageEssai, POLITIQUE_ESSAI } from './page-essai.js';
 import { copierModele, MODELES } from './modeles.js';
@@ -239,9 +239,15 @@ export function creerPasserelle(config) {
   /** Requête d'un projet, une fois la personne et son appartenance établies. */
   async function servirProjet(req, res, { personne, projet, chemin, recherche, session }) {
     const droit = registre.droit(projet, personne.id);
-    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     if (chemin === '/') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refus(405, 'méthode non permise');
+      // Un navigateur attend devant une page qui le dit, et la redemande : il patiente alors jusqu'à la réponse.
+      if (req.headers['sec-fetch-dest'] === 'document' && !processus.ouvert(projet)?.annonce && !await processus.pretSous(projet, limites.patience)) {
+        const o = processus.ouvert(projet);
+        if (o) o.annonce = true;
+        return html(res, 200, pageEtat({ ...req.connecte, titre: registre.projet(projet).libelle, texte: 'Le projet s\'ouvre.', ouverture: true }));
+      }
       const cible = await processus.ouvrir(projet);
       resumes.prevoir(projet);
       // Le thème choisi dans le menu du compte s'applique avant le dessin.
@@ -300,7 +306,7 @@ export function creerPasserelle(config) {
 
   /** Écriture d'une personne, à son tour : le droit et la main sont revus, une publication interrompue est terminée. */
   const ecrireDans = (projet, personne, acte, f) => enFile(projet, async () => {
-    if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), acte)) throw new Refus(404, 'projet introuvable');
+    if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), acte)) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     registre.exigerOuvert(projet);
     mains.prendre(projet, personne);
     await revisions.terminer(projet);
@@ -365,7 +371,7 @@ export function creerPasserelle(config) {
 
   /** Archive de la version publiée, ou d'une autre : tout membre peut repartir avec le projet. */
   async function exporter(projet, personne, id) {
-    if (!registre.droit(projet, personne.id)) throw new Refus(404, 'projet introuvable');
+    if (!registre.droit(projet, personne.id)) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     await enFile(projet, async () => { await revisions.terminer(projet); await revisions.preparer(projet); });
     const versions = await revisions.lister(projet, { limite: 10000 });
     const version = id ? versions.find((v) => v.id === id) : versions[0];
@@ -387,7 +393,7 @@ export function creerPasserelle(config) {
       });
     }
     const droit = registre.droit(projet, personne.id);
-    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     if (!permet(droit, 'importer')) throw new Refus(403, 'seul un responsable peut importer dans ce projet', 'droit-insuffisant');
     prendreLaMain(projet, personne);
     return avecArchive(req, (source, { fichiers, ignores, anomalies }) => ecrireDans(projet, personne, 'importer', async () => {
@@ -402,7 +408,7 @@ export function creerPasserelle(config) {
   /** Versions d'un projet : liste, changements depuis une autre (la précédente à défaut), et brouillon qui en repart. */
   async function servirVersions(req, [, projet, id, quoi], { personne, recherche }) {
     const droit = registre.droit(projet, personne.id);
-    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     if (!id && req.method === 'GET') {
       await enFile(projet, async () => { await revisions.terminer(projet); await revisions.preparer(projet); });
       return { corps: { versions: await revisions.lister(projet) } };
@@ -458,7 +464,7 @@ export function creerPasserelle(config) {
   /** Page « Publier », demande de publication, et règle « une autre personne publie ». */
   async function servirPublication(req, [, projet, quoi], personne) {
     const droit = registre.droit(projet, personne.id);
-    if (!droit) throw new Refus(404, 'projet introuvable');
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     const exiger = (acte, message) => { if (!permet(droit, acte)) throw new Refus(403, message, 'droit-insuffisant'); };
     const geste = `${req.method} ${quoi}`;
     if (geste === 'GET publication') return { corps: await publications.etat(projet, personne) };
@@ -527,7 +533,11 @@ export function creerPasserelle(config) {
     const { tailleProjet } = registre.limites();
     const annonce = Number(req.headers['content-length']);
     if (!Number.isFinite(annonce)) throw new Refus(411, 'taille du fichier attendue');
-    if (tailleDuDossier(registre.dossierDuProjet(projet)) + annonce > tailleProjet * MO) throw new Refus(413, `ce projet a atteint sa taille maximale (${tailleProjet} Mo) : le fichier n'a pas été ajouté, et le reste du brouillon est intact`, 'projet-trop-grand');
+    if (tailleDuDossier(registre.dossierDuProjet(projet)) + annonce > tailleProjet * MO) {
+      const e = new Refus(413, `ce projet a atteint sa taille maximale (${tailleProjet} Mo) : le fichier n'a pas été ajouté, et le reste du brouillon est intact`, 'projet-trop-grand');
+      e.details = { tailleMo: tailleProjet };
+      throw e;
+    }
   }
 
   /** Ferme la session et rend la main ; rend l'adresse où aller ensuite. */
@@ -555,14 +565,14 @@ export function creerPasserelle(config) {
     }
     let m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/assistant$/.exec(chemin);
     if (m && lire) {
-      if (!registre.droit(m[1], personne.id)) throw new Refus(404, 'projet introuvable');
+      if (!registre.droit(m[1], personne.id)) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
       const empeche = assistantEmpeche(m[1], personne);
       return { corps: { actif: assistantActif(), permis: !empeche, ...(empeche ? { raison: empeche } : {}), ...(relais ? { depenseMois: relais.depense(m[1]), plafondProjet: config.ia.plafondProjet } : {}) } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})(\/position)?$/.exec(chemin);
     if (m && (m[2] ? req.method === 'POST' : lire)) {
       const droit = registre.droit(m[1], personne.id);
-      if (!droit) throw new Refus(404, 'projet introuvable');
+      if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
       if (m[2]) { positions.noter(personne.id, m[1], await lireJson(req)); return { corps: { note: true } }; }
       const [version] = await revisions.lister(m[1], { limite: 1 });
       const { autrePersonne } = registre.reglages(m[1]);
@@ -577,7 +587,7 @@ export function creerPasserelle(config) {
     if (m) {
       const [, projet, quoi] = m;
       const droit = registre.droit(projet, personne.id);
-      if (!droit) throw new Refus(404, 'projet introuvable');
+      if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
       if (lire) return { corps: quoi === 'membres' ? await membresVus(projet, registre.projet(projet).archive ? 'lecteur' : droit) : { main: mains.lire(projet) } };
       if (req.method !== 'POST') throw new Refus(405, 'méthode non permise');
       const corps = await lireJson(req);
@@ -607,7 +617,7 @@ export function creerPasserelle(config) {
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/membres\/(u[0-9a-f]{12})$/.exec(chemin);
     if (m && req.method === 'DELETE') {
       const droit = registre.droit(m[1], personne.id);
-      if (!droit) throw new Refus(404, 'projet introuvable');
+      if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
       // Chacun peut se retirer d'un projet ; retirer un autre revient au responsable.
       if (m[2] !== personne.id && !permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
       if (m[2] !== personne.id) registre.exigerOuvert(m[1]);
@@ -822,10 +832,38 @@ export function creerPasserelle(config) {
       const status = e instanceof Refus ? e.status : refus ? 409 : 500;
       const message = refus ? e.message : 'erreur inattendue du studio';
       if (res.headersSent) return res.destroy();
+      if (page() && req.connecte) return html(res, status, pageEtat({ ...req.connecte, ...etatDe(e, status, phraseDe(message), url) }));
       if (page()) return html(res, status, pageMessage(status === 404 ? 'Introuvable' : 'Action impossible', phraseDe(message), { adresse: `${config.adresse}/`, libelle: 'Mes projets' }));
       return json(res, status, { erreur: message, ...(e.code && refus ? { code: e.code } : {}), ...(e.details ? { details: e.details } : {}) });
     }
   };
+
+  /** Ce que dit la page d'un refus, à une personne connectée. */
+  function etatDe(e, status, phrase, url) {
+    const projet = /^\/p\/([a-z0-9-]{1,60})\//.exec(url?.pathname ?? '')?.[1];
+    const accueil = (libelle) => ({ adresse: '/', libelle });
+    if (e.code === 'projet-introuvable') return { titre: 'Projet introuvable', texte: 'Ce projet n\'existe pas, ou vous n\'en êtes pas membre.', detail: 'Si on vous a envoyé ce lien, demandez à la personne de vous ajouter au projet.', lien: accueil('Aller à mes projets') };
+    if (e.code === 'trop-de-projets-ouverts' && projet) {
+      const max = registre.limites().projetsOuverts;
+      // Un projet au repos cède sa place de lui-même : la limite n'est atteinte que par des projets que quelqu'un regarde.
+      return { titre: 'Trop de projets sont ouverts en ce moment', texte: `Le studio garde ${max} projet${max > 1 ? 's' : ''} ouvert${max > 1 ? 's' : ''} à la fois, et cette limite est atteinte. ${registre.projet(projet).libelle} et son brouillon sont intacts.`, detail: 'Une place se libère dès qu\'un projet n\'est plus ouvert chez personne. Réessayez dans quelques minutes.', lien: accueil('Retourner à mes projets') };
+    }
+    if (e.code === 'projet-indisponible' && projet) return { titre: 'Le projet n\'a pas pu s\'ouvrir', texte: 'Vos saisies enregistrées sont gardées.', detail: 'Réessayez ; si cela se répète, prévenez l\'administrateur du studio.', lien: { adresse: url.pathname, libelle: 'Réessayer' } };
+    return { titre: status === 404 ? 'Introuvable' : 'Action impossible', texte: status === 404 ? 'Cette page n\'existe pas, ou elle ne vous est pas ouverte.' : phrase, lien: accueil('Aller à mes projets') };
+  }
+
+  /** « Mes projets » : si les résumés se font attendre, l'en-tête et un squelette partent d'abord. */
+  async function servirAccueil(res, personne) {
+    const motDePasse = aUnMotDePasse(personne);
+    const lecture = projetsVus(personne).then((projets) => pageAccueil({ personne, motDePasse, projets, position: positions.lire(personne.id) }));
+    let t;
+    const vite = await Promise.race([lecture, new Promise((ok) => { t = setTimeout(ok, limites.patience, null); })]).finally(() => clearTimeout(t));
+    if (vite) return html(res, 200, vite);
+    const { debut, suite } = accueilEnDeux(personne, motDePasse);
+    res.writeHead(200, { 'content-type': TYPES.html, 'cache-control': 'no-store', ...SURS, 'referrer-policy': 'same-origin', 'content-security-policy': POLITIQUE_PAGES });
+    res.write(debut);
+    return res.end(suite(await lecture));
+  }
 
   const studio = createServer(garder(async (req, res, url) => {
     const chemin = url.pathname;
@@ -841,8 +879,9 @@ export function creerPasserelle(config) {
       if (req.method === 'GET' && (chemin === '/' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
+    req.connecte = { personne, motDePasse: aUnMotDePasse(personne) };
     if (chemin === '/' && req.method === 'GET') {
-      return html(res, 200, pageAccueil({ personne, motDePasse: aUnMotDePasse(personne), projets: await projetsVus(personne), position: positions.lire(personne.id) }));
+      return servirAccueil(res, personne);
     }
     if (/^\/administration(\/|$)/.test(chemin) && (req.method === 'GET' || req.method === 'POST')) return administration.servir(req, res, url, personne);
     if (chemin === '/nouveau' && (req.method === 'GET' || req.method === 'POST')) return servirNouveau(req, res, personne);

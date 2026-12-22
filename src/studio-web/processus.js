@@ -83,6 +83,11 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, plafon
       o.vu = Date.now();
       return o.pret;
     },
+    /** Le projet répond-il dans ce délai ? Lancé au besoin ; un refus est jeté, comme par `ouvrir`. */
+    async pretSous(projet, ms) {
+      let t;
+      try { return await Promise.race([this.ouvrir(projet).then(() => true), new Promise((ok) => { t = setTimeout(ok, ms, false); })]); } finally { clearTimeout(t); }
+    },
     /** Compte une requête en cours : un projet qui travaille n'est jamais arrêté pour inactivité. */
     occuper,
     demander,

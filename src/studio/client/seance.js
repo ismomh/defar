@@ -1,11 +1,12 @@
 // Studio, client : session du Studio Web (src/studio-web/), sans effet dans le studio local, qui n'en a pas.
 // Une session expirée pendant le travail ne fait pas quitter la page : un bandeau demande le mot de passe, la saisie en
 // cours reste dans son champ, et les requêtes refusées repartent d'elles-mêmes après la connexion (api.js, demander).
+// Un studio qui ne répond plus se signale de même : la page réessaie toutes les 10 secondes, puis la saisie repart.
 // Maquette : docs/design/maquettes/UX-E/ (écran « Session expirée pendant un travail »).
 import { JETON, appelerStudio, seance } from './api.js';
 import { montrerAvis, retirerAvis } from './avis.js';
 import { echapper, pluriel } from './commun.js';
-import { poserContexte } from './contexte.js';
+import { poserContexte, surRetrait } from './contexte.js';
 import { etat, racine } from './etat.js';
 
 const ADRESSE_PROJET = /^\/p\/[a-z0-9-]+\/$/;
@@ -32,6 +33,8 @@ function retenirOuLOnEst() {
 export async function demarrerSeance() {
   if (!ADRESSE_PROJET.test(location.pathname)) return;
   seance.reprendre = reprendre;
+  seance.attendre = attendreLeRetour;
+  seance.retirer = surRetrait;
   window.addEventListener('pagehide', retenirOuLOnEst);
   // Sur un téléphone, une page mise de côté peut être fermée sans « pagehide ».
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') retenirOuLOnEst(); });
@@ -56,6 +59,57 @@ function reprendre() {
   }
   return attente.promesse;
 }
+
+// ---- Panne : le studio ne répond plus ----------------------------------------------------------------------------
+
+const ESSAI = 10000;
+let panne = null; // { promesse, tenir, horloge, montree }
+
+function attendreLeRetour() {
+  if (!panne) {
+    let tenir;
+    seance.enCours = true;
+    panne = { promesse: new Promise((ok) => { tenir = ok; }), tenir, horloge: null, montree: false };
+    essayer();
+  }
+  return panne.promesse;
+}
+
+/** Le studio répond-il ? Sinon, le dire et réessayer plus tard. Une coupure d'un instant ne montre rien. */
+async function essayer() {
+  const p = panne;
+  clearTimeout(p.horloge);
+  const la = await fetch('/sante', { cache: 'no-store', signal: AbortSignal.timeout(ESSAI) }).then((r) => r.ok, () => false);
+  if (panne !== p) return;
+  if (la) { finDePanne(); return; }
+  clearTimeout(p.horloge);
+  p.horloge = setTimeout(essayer, ESSAI);
+  if (p.montree) return;
+  p.montree = true;
+  const e = montrerAvis('panne', `<div class="studio-avis-texte" role="alert"><h2>Le studio ne répond plus</h2><p>Vos saisies enregistrées sont gardées${etat.projet?.brouillon ? ' dans le brouillon' : ''}. Ce que vous êtes en train d'écrire reste sur cette page : ne la fermez pas.</p><p class="studio-petit">Nouvel essai automatique toutes les 10 secondes. La saisie partira d'elle-même au retour du service.</p><div class="studio-bulle-gestes"><button type="button" class="studio-bouton">Réessayer maintenant</button></div></div>`, 'est-attente est-panne');
+  const bouton = e.querySelector('button');
+  bouton.addEventListener('click', async () => {
+    if (bouton.getAttribute('aria-disabled')) return;
+    bouton.setAttribute('aria-disabled', 'true');
+    bouton.textContent = 'Essai en cours…';
+    await essayer();
+    bouton.removeAttribute('aria-disabled');
+    bouton.textContent = 'Réessayer maintenant';
+  });
+}
+
+function finDePanne() {
+  const { tenir, montree } = panne;
+  panne = null;
+  seance.enCours = Boolean(attente);
+  if (montree) {
+    const e = montrerAvis('panne', '<p role="status">Le studio répond de nouveau. Votre saisie reprend là où vous l\'aviez laissée.</p>', 'studio-seance est-reprise');
+    setTimeout(() => { if (e.isConnected && !panne?.montree) retirerAvis('panne'); }, 8000);
+  }
+  tenir();
+}
+
+// ---- Session expirée ---------------------------------------------------------------------------------------------
 
 const placer = (contenu, classe) => { bandeau = montrerAvis('seance', contenu, `studio-seance ${classe}`); };
 
@@ -122,7 +176,7 @@ function reconnecte() {
   const { tenir } = attente;
   const avaitLeFocus = bandeau?.contains(document.activeElement);
   attente = null;
-  seance.enCours = false;
+  seance.enCours = Boolean(panne);
   placer('<p role="status">Vous êtes reconnecté. Votre saisie est là où vous l\'aviez laissée.</p>', 'est-reprise');
   const montre = bandeau;
   setTimeout(() => { if (bandeau === montre) retirerAvis('seance'); }, 8000);

@@ -92,6 +92,8 @@
 
 ### États
 
+> **Étape faite le 22 décembre 2026** (captures 48 à 56). Différences avec la maquette : une place se libère dès qu'un projet n'est plus ouvert chez personne, et non après 30 minutes, parce qu'un projet au repos cède déjà sa place ; l'avis de taille atteinte se ferme ; une page de plus, « Vous n'êtes plus membre de ce projet », quand on est retiré pendant qu'on y travaille, avec la saisie en cours à recopier. Quand le studio est arrêté, c'est le mandataire (Caddy) qui sert la page d'attente.
+
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
 | Introuvable, service indisponible, trop de projets ouverts | Déjà là | — |

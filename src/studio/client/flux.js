@@ -93,7 +93,7 @@ function surveillerSilence() {
 
 function demarrerRepli() {
   if (liaison.repli) return;
-  liaison.repli = setInterval(() => { if (seance.enCours) return; charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
+  liaison.repli = setInterval(() => { if (seance.enCours || etat.projetWeb?.retire) return; charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
 }
 function arreterRepli() { clearInterval(liaison.repli); liaison.repli = null; }
 
@@ -159,6 +159,7 @@ export async function ouvrirFlux() {
 function fluxTombe(definitif = false) {
   clearTimeout(liaison.silence);
   liaison.source = null;
+  if (etat.projetWeb?.retire) { arreterRepli(); marquerFlux('fermé'); return; }
   if (definitif) {
     // Le jeton n'est plus reconnu : le studio a été relancé (nouveau jeton). Inutile d'insister.
     arreterRepli();

@@ -160,6 +160,27 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
   .essai-vide .boite { padding: 20px 16px; }
 }
 
+/* États : projet introuvable, trop de projets ouverts, projet qui s'ouvre, chargement de l'accueil. */
+.studio { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.studio > main, .studio > .attente { width: 100%; }
+.tete { flex-shrink: 0; }
+.etat { flex: 1; max-width: 568px; margin: 0 auto; padding: 48px 24px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow-wrap: anywhere; }
+.etat h1 { overflow-wrap: normal; }
+.etat .gestes { margin-top: 14px; }
+.os { display: block; height: 12px; border-radius: 6px; background: var(--surface-control); animation: os 1.4s ease-in-out infinite; }
+.os.est-accent { height: 4px; margin-top: 12px; background: var(--accent); }
+.attente .h1 { font-size: 26px; line-height: 31px; font-weight: 600; letter-spacing: -0.02em; }
+.attente:has(~ main) { display: none; }
+.os-carte { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.os-carte .os:first-child { width: 240px; max-width: 70%; height: 18px; }
+.os-carte .os { width: 320px; max-width: 100%; }
+.os-ligne { display: flex; gap: 40px; padding: 18px 16px; }
+.os-ligne + .os-ligne { border-top: 1px solid var(--hairline); }
+.os-ligne .os { flex: 0 1 20%; }
+.os-ligne .os:first-child { flex-basis: 26%; }
+@keyframes os { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .os { animation: none; } }
+
 /* Administration du studio. */
 .administration { gap: 24px; padding-top: 36px; }
 .administration h1 { margin-bottom: 4px; }

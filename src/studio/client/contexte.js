@@ -119,6 +119,7 @@ export const noteDeDemande = () => { const d = etat.projetWeb?.demande; return d
 /** Raison de la lecture, en tête d'une fiche. */
 export function raisonLecture() {
   const { main, droit } = etat.projetWeb;
+  if (lectureWeb() === 'retire') return '<p class="studio-raison" data-raison><strong>Vous n\'êtes plus membre de ce projet.</strong></p>';
   if (lectureWeb() === 'archive') return '<p class="studio-raison" data-raison><strong>Ce projet est archivé.</strong> Vous pouvez le lire, l\'essayer et exporter ses versions.</p>';
   if (lectureWeb() === 'lecteur') return `<p class="studio-raison" data-raison><strong>${etat.projet.brouillon ? 'Vous lisez le brouillon.' : 'Vous lisez la version de référence.'}</strong> Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.</p>`;
   if (avisReprise) return `<p class="studio-raison" data-raison><strong>Lecture.</strong> ${echapper(main.nom)} modifie ce projet depuis ${heure(main.depuis)}.</p>`;
@@ -139,7 +140,7 @@ export function apresDessin() {
     if (ferme && !b.hasAttribute('disabled')) {
       b.setAttribute('disabled', '');
       b.setAttribute('data-verrou', '');
-      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : lecture === 'archive' ? 'Ce projet est archivé' : 'Votre droit sur ce projet est Lecteur';
+      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : lecture === 'retire' ? 'Vous n\'êtes plus membre de ce projet' : lecture === 'archive' ? 'Ce projet est archivé' : 'Votre droit sur ce projet est Lecteur';
     } else if (!ferme && b.hasAttribute('data-verrou')) for (const x of ['disabled', 'data-verrou', 'title']) b.removeAttribute(x);
   }
   remettreAvis();
@@ -156,12 +157,24 @@ export async function lireContexte() {
   if (JSON.stringify(etat.projetWeb) !== avant) { avertir(); redessiner(); }
 }
 
+/** La personne vient d'être retirée du projet : ce qui est à l'écran reste, sa saisie en cours se recopie. */
+export function surRetrait() {
+  if (!etat.projetWeb || etat.projetWeb.retire) return;
+  garderSaisie();
+  etat.projetWeb = { ...etat.projetWeb, retire: true, main: null };
+  for (const nom of ['main', 'taille']) retirerAvis(nom);
+  montrerAvis('retire', `<div class="studio-avis-texte" role="alert"><h2>Vous n'êtes plus membre de ce projet</h2><p>Un responsable vous en a retiré. Ce que vous avez enregistré est gardé dans le projet.</p>${gardee ? `<p>La saisie que vous étiez en train de faire n'y est pas : recopiez-la si vous en avez besoin.</p>${extrait()}` : ''}<p class="studio-petit">Pour y revenir, demandez à un responsable du projet de vous y ajouter.</p><div class="studio-bulle-gestes"><a class="studio-bouton" href="/">Aller à mes projets</a>${gardee ? '<button type="button" class="studio-bouton est-nu" data-web="copier">Copier le texte</button>' : ''}</div></div>`, 'est-attente');
+  contenuPerime();
+  dessiner();
+}
+
 // ---- Avis : la main reprise, la main libre -----------------------------------------------------------------------
 
 const extrait = () => `<div class="studio-extrait"><p class="studio-petit">${echapper(gardee.libelle)}</p><p>${echapper(gardee.valeur)}</p></div>`;
 const champGarde = () => (gardee?.cle ? racine.querySelector(`[data-cle-champ="${CSS.escape(gardee.cle)}"]`) : null);
 
 function avertir() {
+  if (etat.projetWeb.retire) return;
   const { main, moi, droit } = etat.projetWeb;
   const aMoi = main?.id === moi.id;
   const n = etat.projet?.brouillon?.etapes ?? 0;

@@ -79,6 +79,19 @@ try {
   await application.getByRole('heading', { name: 'Essai de Prêt de matériel' }).waitFor();
   await application.close();
 
+  dire('studio arrêté : la page le dit, puis revient d\'elle-même');
+  const visiteur = await (await navigateur.newContext({ ignoreHTTPSErrors: true })).newPage();
+  composer('stop', 'studio');
+  assert.equal((await visiteur.goto(`${STUDIO}/connexion`)).status(), 502);
+  await visiteur.getByRole('heading', { name: 'Le studio est indisponible' }).waitFor();
+  await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
+  composer('up', '-d', '--wait', '--wait-timeout', '120');
+  await visiteur.getByLabel('Mot de passe').waitFor({ timeout: 30000 });
+  await visiteur.close();
+  await page.getByLabel(/^Mot de passe de/).fill(PHRASE, { timeout: 30000 });
+  await page.getByRole('button', { name: 'Se reconnecter' }).click();
+  await page.getByText('Vous êtes reconnecté.').waitFor();
+
   dire('export');
   const archive = Buffer.from((await reussi('GET', `/studio/projets/${projet.id}/archive`)).octets);
   assert.ok(ouvrirZip(archive).noms.includes(`${projet.id}/modules/prets/module.json`));

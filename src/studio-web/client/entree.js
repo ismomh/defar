@@ -4,6 +4,8 @@
 // - « Mes projets » : la recherche, les filtres et les heures ; se déconnecter oublie où l'on était.
 // - Trop d'essais : l'heure du prochain essai, à l'heure de la personne, et les champs rendus à cette heure.
 (() => {
+  // Le projet s'ouvre : redemandé une fois cette page dessinée ; le navigateur la garde jusqu'à la réponse, et l'ancre avec.
+  if (document.querySelector('[data-ouverture]')) { requestAnimationFrame(() => setTimeout(() => location.reload(), 0)); return; }
   for (const t of document.querySelectorAll('time[datetime]')) {
     const d = new Date(t.dateTime);
     const h = `${String(d.getHours()).padStart(2, '0')} h ${String(d.getMinutes()).padStart(2, '0')}`;

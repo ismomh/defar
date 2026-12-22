@@ -63,7 +63,7 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
   const vue = (id, p) => (p ? { id, identifiant: p.identifiant, nom: p.nom, administrateur: p.administrateur === true } : null);
   const projetOuRefus = (r, id) => {
     const p = Object.hasOwn(r.projets, id) ? r.projets[id] : null;
-    if (!p) throw new Refus(404, 'projet introuvable');
+    if (!p) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
     return p;
   };
   const responsables = (p) => Object.values(p.membres).filter((m) => m.droit === 'responsable').length;

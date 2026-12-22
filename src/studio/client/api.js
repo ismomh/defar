@@ -12,19 +12,37 @@ export const adresseApi = (chemin) => `${location.pathname.replace(/\/[^/]*$/, '
 /**
  * Studio Web seulement (seance.js) : session expirée pendant le travail. `reprendre` rend une promesse, tenue quand la
  * personne s'est reconnectée sur place ; `enCours` jusque-là. En local, aucune session : la réponse 401 est rendue telle quelle.
+ * `attendre` : le studio ne répond plus ; promesse tenue à son retour. `retirer` : la personne n'est plus membre du projet.
  */
-export const seance = { reprendre: null, enCours: false };
+export const seance = { reprendre: null, attendre: null, retirer: null, enCours: false };
 
 /** Requête à l'API du studio, avec le jeton de la page. Refusée faute de session, elle n'a rien fait : elle repart après la reconnexion. */
 export const demander = (chemin, options) => demanderA(adresseApi(chemin), options);
 async function demanderA(adresse, options = {}) {
-  for (;;) {
-    const r = await fetch(adresse, { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } });
-    if (r.status !== 401 || !seance.reprendre) return r;
+  for (let pannes = 0; ;) {
+    let r = null;
+    try { r = await fetch(adresse, { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } }); } catch (e) { if (!seance.attendre) throw e; }
+    // Aucune réponse, ou celle du mandataire à la place du studio, qui répond toujours en JSON à cette page.
+    if (!r || (seance.attendre && [502, 503, 504].includes(r.status) && !/json/.test(r.headers.get('content-type') ?? ''))) {
+      const retour = seance.attendre();
+      pannes += 1;
+      if (!sansRisque(adresse, options) || pannes > 3) throw new Error('le studio n\'a pas répondu : vérifiez si l\'action a eu lieu avant de la refaire');
+      await retour;
+      continue;
+    }
+    if ((r.status !== 401 && r.status !== 404) || !seance.reprendre) return r;
     const { code } = await r.clone().json().catch(() => ({}));
+    if (code === 'projet-introuvable') seance.retirer();
     if (code !== 'session-terminee') return r;
     await seance.reprendre();
   }
+}
+/**
+ * Requête que l'on peut refaire sans savoir si le studio l'avait reçue : une lecture, un ticket de flux, et une saisie,
+ * que l'empreinte de la fiche empêche de s'appliquer deux fois.
+ */
+function sansRisque(adresse, { method = 'GET', body }) {
+  return method === 'GET' || adresse.endsWith('/api/flux/ticket') || (adresse.endsWith('/api/saisies') && Boolean(JSON.parse(body).empreinteElement));
 }
 
 /** Route propre au Studio Web (/studio/…), hors du projet : jamais appelée en local. */

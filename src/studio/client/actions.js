@@ -2,6 +2,7 @@
 // proposition, saisie, maquettes, aperçu de l'application. Chaque action finit par un redessin ou un rechargement.
 import * as S from '../interface.js';
 import { appeler, demander, ecrireSaisie } from './api.js';
+import { avertirTaille } from './avis.js';
 import { pluriel } from './commun.js';
 import { charger, dessiner, fichesDeLaRoute } from './dessin.js';
 import { etat, route } from './etat.js';
@@ -317,6 +318,7 @@ export async function agir(action, element) {
       corps.append('module', module);
       const reponse = await demander('/api/ressources', { method: 'POST', body: corps });
       const depot = await reponse.json().catch(() => ({}));
+      if (depot.code === 'projet-trop-grand') { avertirTaille(fichier.name, depot.details.tailleMo); return; }
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Gabarit refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
         dessiner();
@@ -337,6 +339,7 @@ export async function agir(action, element) {
       corps.append('module', module);
       const reponse = await demander('/api/ressources', { method: 'POST', body: corps });
       const depot = await reponse.json().catch(() => ({}));
+      if (depot.code === 'projet-trop-grand') { avertirTaille(fichier.name, depot.details.tailleMo); return; }
       if (!reponse.ok) {
         etat.message = { variant: 'error', titre: 'Fichier refusé', texte: depot.erreur ?? `erreur ${reponse.status}` };
         dessiner();

@@ -82,6 +82,25 @@ ${grande ? `<div class="seg" role="group" aria-label="Montrer" hidden>${[['tous'
 </section>`;
 }
 
+/** « Mes projets », le temps de lire les projets : envoyé d'abord quand la lecture se prolonge, puis caché par la page. */
+const os = (n) => '<span class="os"></span>'.repeat(n);
+const pageAttente = (personne, motDePasse) => pageConnectee({ titre: 'Mes projets', personne, motDePasse, accueil: true, corps: `<div class="large attente" aria-busy="true"><p class="h1">Mes projets</p><p class="vh" role="status">Chargement de vos projets</p>
+<div class="boite os-carte" aria-hidden="true">${os(2)}</div><div class="boite" aria-hidden="true">${`<div class="os-ligne">${os(4)}</div>`.repeat(3)}</div></div>
+` });
+/** La même page en deux envois : [en-tête et squelette, suite], sans script. */
+export function accueilEnDeux(personne, motDePasse) {
+  const attente = pageAttente(personne, motDePasse);
+  return { debut: attente.slice(0, attente.lastIndexOf('</body>')), suite: (page) => page.slice(page.indexOf('</header>') + '</header>'.length) };
+}
+
+/**
+ * Page d'un état du studio (projet introuvable, trop de projets ouverts, projet qui s'ouvre…). `ouverture` : la page se
+ * redemande aussitôt affichée, et le navigateur la garde jusqu'à ce que le projet réponde (client/entree.js).
+ */
+export function pageEtat({ personne, motDePasse, titre, texte, detail = null, lien = null, ouverture = false }) {
+  return pageConnectee({ titre, personne, motDePasse, corps: `<main class="etat"${ouverture ? ' data-ouverture aria-busy="true"' : ''}><h1>${echapper(titre)}</h1><p${ouverture ? ' role="status"' : ''}>${echapper(texte)}</p>${detail ? `<p class="det">${echapper(detail)}</p>` : ''}${ouverture ? '<span class="os est-accent" aria-hidden="true"></span>' : ''}${lien ? `<p class="gestes"><a class="b est-accent" href="${echapper(lien.adresse)}">${echapper(lien.libelle)}</a></p>` : ''}</main>` });
+}
+
 /** « Mes projets ». `position` : dernier projet et dernière page de la personne, montrés si elle en est encore membre. */
 export function pageAccueil({ personne, motDePasse, projets: siens, position }) {
   const projets = siens.filter((p) => !p.archive);
