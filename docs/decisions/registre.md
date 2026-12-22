@@ -330,6 +330,18 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
+## 4 sexies. Processus
+
+### DA-31 — Remplacer un approbateur absent
+- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception) ; la maquette UX-I attend sa validation avant tout écran : [UX-I](../design/maquettes/UX-I/README.md).
+- **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
+- **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
+- **Recommandation et raison :** (c). (a) donne bien plus que ce qui attend une décision ; (b) oblige à corriger les circuits ouverts au début, à la fin et à chaque arrêt.
+- **Autres choix :** le remplaçant s'ajoute, il n'y a pas de chaîne ; une personne qui décide en remplacement ne décide qu'une étape par tour ; `by` reste la personne qui a décidé, `onBehalfOf` dit pour qui ; dates obligatoires, aucun motif enregistré ; un intérim long se fait en changeant le titulaire, pas par un remplacement.
+- **Conséquences :** `business-lifecycle` 2.7.0, capacité `delegation/1`, une table du système, quatre routes, ajouts additifs au contrat ; aucun modèle existant ne change. `dotnet-react`, en pause, refusera ces modèles.
+- **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
+- **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
