@@ -1,0 +1,119 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesSituationFamille": {
+      "label": "Mes demandes : situation de famille",
+      "usage": "filter",
+      "entity": "SituationFamille",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "transmisesSituationFamille": {
+      "label": "Transmises au Service du personnel",
+      "usage": "filter",
+      "entity": "SituationFamille",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "SOUMISE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "declarationComplete": {
+      "label": "Déclaration certifiée et justifiée",
+      "usage": "condition",
+      "entity": "SituationFamille",
+      "description": "L'agent certifie sa déclaration, et chaque enfant déclaré à charge porte son justificatif.",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "certifie"
+              },
+              true
+            ]
+          },
+          {
+            "==": [
+              {
+                "reduce": [
+                  {
+                    "filter": [
+                      {
+                        "var": "membres"
+                      },
+                      {
+                        "and": [
+                          {
+                            "==": [
+                              {
+                                "var": "lienParente"
+                              },
+                              "ENFANT"
+                            ]
+                          },
+                          {
+                            "var": "aCharge"
+                          },
+                          {
+                            "!": [
+                              {
+                                "var": "justificatif"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "+": [
+                      {
+                        "var": "accumulator"
+                      },
+                      1
+                    ]
+                  },
+                  0
+                ]
+              },
+              0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

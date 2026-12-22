@@ -1,0 +1,222 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "niveau-acces-detail",
+  "title": "Demande de niveau d'accès",
+  "template": "form",
+  "entity": "NiveauAcces",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Formulaires",
+          "Niveau d'accès",
+          "Demande de niveau d'accès"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demande de niveau d'accès",
+        "content": [
+          {
+            "field": {
+              "bind": "statut"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Demande",
+              "active": true,
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "demandeur"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "beneficiaire"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "beneficiaire.structure"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "niveauDemande"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateDebut"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateFin"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "table": {
+                    "relation": "zones",
+                    "bind": [
+                      "zone",
+                      "plage"
+                    ],
+                    "empty": "Aucune zone demandée"
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motif",
+                    "rows": 2
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "piece"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "Suivi",
+              "content": [
+                {
+                  "row": {
+                    "content": [
+                      {
+                        "field": {
+                          "bind": "dateSoumission"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "agentTraitant"
+                        }
+                      },
+                      {
+                        "field": {
+                          "bind": "dateTraitement"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "observations",
+                    "rows": 3
+                  }
+                },
+                {
+                  "field": {
+                    "bind": "motifRefus",
+                    "rows": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "operation": "delete",
+              "content": "Supprimer"
+            }
+          },
+          {
+            "button": {
+              "operation": "save",
+              "content": "Enregistrer"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "soumettre",
+              "content": "Soumettre"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "reprendre",
+              "content": "Corriger"
+            }
+          },
+          {
+            "button": {
+              "ghost": true,
+              "transition": "annuler",
+              "content": "Annuler"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "valider",
+              "content": "Valider"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "refuser",
+              "content": "Refuser"
+            }
+          },
+          {
+            "button": {
+              "transition": "prendre-en-charge",
+              "content": "Prendre en charge"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "transition": "traiter",
+              "content": "Clore le traitement"
+            }
+          },
+          {
+            "button": {
+              "danger": true,
+              "transition": "rejeter",
+              "content": "Rejeter"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

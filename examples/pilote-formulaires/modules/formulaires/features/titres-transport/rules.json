@@ -1,0 +1,116 @@
+{
+  "$schema": "https://fabrique.local/schemas/rules/v1.json",
+  "rules": {
+    "mesDemandeTitresTransport": {
+      "label": "Mes demandes : titres de transport",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "rule": "currentUser",
+      "with": {
+        "field": "demandeur"
+      }
+    },
+    "aValiderDemandeTitresTransport": {
+      "label": "En attente de ma décision",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "rule": "business-lifecycle:awaitingDecision"
+    },
+    "transmisesDemandeTitresTransport": {
+      "label": "Transmises au Service du personnel",
+      "usage": "filter",
+      "entity": "DemandeTitresTransport",
+      "expr": {
+        "or": [
+          {
+            "in": [
+              {
+                "var": "statut"
+              },
+              [
+                "VALIDEE",
+                "EN_COURS",
+                "TRAITEE"
+              ]
+            ]
+          },
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "var": "statut"
+                  },
+                  "REFUSEE"
+                ]
+              },
+              {
+                "!!": [
+                  {
+                    "var": "agentTraitant"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chefDemandeTitresTransport": {
+      "label": "Responsable du demandeur",
+      "usage": "approver",
+      "entity": "DemandeTitresTransport",
+      "rule": "rh-socle:managerOf",
+      "with": {
+        "of": {
+          "var": "demandeur"
+        }
+      }
+    },
+    "demandeComplete": {
+      "label": "Voyageur désigné et fiche complète",
+      "usage": "condition",
+      "entity": "DemandeTitresTransport",
+      "description": "Au moins un voyageur est désigné, et la fiche de l'agent porte sa fonction et sa date d'embauche.",
+      "expr": {
+        "and": [
+          {
+            ">": [
+              {
+                "reduce": [
+                  {
+                    "var": "voyageurs"
+                  },
+                  {
+                    "+": [
+                      {
+                        "var": "accumulator"
+                      },
+                      1
+                    ]
+                  },
+                  0
+                ]
+              },
+              0
+            ]
+          },
+          {
+            "!!": [
+              {
+                "var": "demandeur.fonction"
+              }
+            ]
+          },
+          {
+            "!!": [
+              {
+                "var": "demandeur.dateEmbauche"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

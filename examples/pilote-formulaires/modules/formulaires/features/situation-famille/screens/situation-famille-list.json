@@ -1,0 +1,106 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "situation-famille-list",
+  "title": "Situation de famille",
+  "template": "list",
+  "entity": "SituationFamille",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Formulaires",
+          "Situation de famille"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Déclarations de situation de famille",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "situation-famille-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle déclaration"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "intitule",
+                      "natureEvenement",
+                      "dateEvenement",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "filter": "mesSituationFamille",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant-personnel"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "natureEvenement",
+                      "dateEvenement",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesSituationFamille",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "situation-famille-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

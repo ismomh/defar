@@ -1,0 +1,135 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "titres-transport-list",
+  "title": "Titres de transport",
+  "template": "list",
+  "entity": "DemandeTitresTransport",
+  "content": [
+    {
+      "breadcrumb": {
+        "items": [
+          "Formulaires",
+          "Titres de transport"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "title": "Demandes de titres de transport",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "operation": "create",
+              "screen": "titres-transport-detail",
+              "roles": [
+                "demandeur"
+              ],
+              "content": "Nouvelle demande"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tabs": {
+        "content": [
+          {
+            "tab": {
+              "label": "Mes demandes",
+              "active": true,
+              "roles": [
+                "demandeur"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "intitule",
+                      "lieuDestination",
+                      "dateDepart",
+                      "dateSoumission",
+                      "statut"
+                    ],
+                    "filter": "mesDemandeTitresTransport",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "titres-transport-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À valider",
+              "roles": [
+                "valideur",
+                "budget"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "demandeur.structure.libelle",
+                      "lieuDestination",
+                      "dateDepart",
+                      "dateSoumission"
+                    ],
+                    "filter": "aValiderDemandeTitresTransport",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "titres-transport-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tab": {
+              "label": "À traiter",
+              "roles": [
+                "traitant-personnel"
+              ],
+              "content": [
+                {
+                  "table": {
+                    "filters": [
+                      "statut"
+                    ],
+                    "bind": [
+                      "demandeur.nomComplet",
+                      "lieuDestination",
+                      "dateDepart",
+                      "dateSoumission",
+                      "statut",
+                      "agentTraitant.nomComplet"
+                    ],
+                    "filter": "transmisesDemandeTitresTransport",
+                    "sort": [
+                      "-dateSoumission"
+                    ],
+                    "screen": "titres-transport-detail",
+                    "paged": true,
+                    "empty": "Aucune demande"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

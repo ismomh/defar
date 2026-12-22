@@ -1,0 +1,6 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "annuaire",
+  "label": "Annuaire à la mise en service",
+  "description": "Reprise de l'organigramme et des fiches des agents, en trois passages : structures, agents, puis structures avec leur responsable."
+}

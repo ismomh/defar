@@ -1,0 +1,277 @@
+{
+  "$schema": "https://fabrique.local/schemas/trial/v1.json",
+  "clock": "2027-01-04T08:00",
+  "personas": {
+    "gestionnaire-personnel": {
+      "label": "Gestionnaire du personnel",
+      "login": "P-PERS",
+      "roles": [
+        "agent",
+        "gestionnaire-personnel"
+      ]
+    },
+    "budget": {
+      "label": "Responsable du budget",
+      "login": "P-BUDG",
+      "roles": [
+        "agent",
+        "responsable",
+        "budget"
+      ]
+    },
+    "responsable-nord": {
+      "label": "Responsable du Site Nord",
+      "login": "P-NORD",
+      "roles": [
+        "agent",
+        "responsable",
+        "responsable-site"
+      ]
+    },
+    "responsable-antenne": {
+      "label": "Responsable de l'antenne logistique",
+      "login": "P-LOG",
+      "roles": [
+        "agent",
+        "responsable"
+      ]
+    },
+    "securite-nord": {
+      "label": "Responsable sécurité Nord",
+      "login": "P-SEC",
+      "roles": [
+        "agent",
+        "responsable",
+        "securite"
+      ]
+    },
+    "agent-securite": {
+      "label": "Agent de sécurité Nord",
+      "login": "P-SEC-2",
+      "roles": [
+        "agent",
+        "agent-securite"
+      ]
+    },
+    "agent-nord-1": {
+      "label": "Agent Nord 1",
+      "login": "P-N1",
+      "roles": [
+        "agent"
+      ]
+    },
+    "agent-nord-2": {
+      "label": "Agent Nord 2",
+      "login": "P-N2",
+      "roles": [
+        "agent"
+      ]
+    },
+    "responsable-sud": {
+      "label": "Responsable du Site Sud",
+      "login": "P-SUD",
+      "roles": [
+        "agent",
+        "responsable",
+        "responsable-site",
+        "securite"
+      ]
+    },
+    "agent-securite-sud": {
+      "label": "Agent de sécurité Sud",
+      "login": "P-S3",
+      "roles": [
+        "agent",
+        "agent-securite"
+      ]
+    },
+    "agent-sud-1": {
+      "label": "Agent Sud 1",
+      "login": "P-S1",
+      "roles": [
+        "agent"
+      ]
+    },
+    "agent-sud-2": {
+      "label": "Agent Sud 2 (fiche incomplète)",
+      "login": "P-S2",
+      "roles": [
+        "agent"
+      ]
+    },
+    "administrateur": {
+      "label": "Administrateur de l'annuaire",
+      "login": "P-ADM",
+      "roles": [
+        "administrateur"
+      ]
+    }
+  },
+  "data": [
+    {
+      "entity": "rh-socle:Structure",
+      "rows": [
+        {
+          "code": "PERS",
+          "libelle": "Service du personnel",
+          "niveau": "SERVICE",
+          "parent": "DG",
+          "responsable": "P-PERS"
+        },
+        {
+          "code": "BUDG",
+          "libelle": "Service budget",
+          "niveau": "SERVICE",
+          "parent": "DG",
+          "responsable": "P-BUDG"
+        },
+        {
+          "code": "SITE-NORD",
+          "libelle": "Site Nord",
+          "niveau": "SITE",
+          "parent": "DG",
+          "responsable": "P-NORD"
+        },
+        {
+          "code": "ANT-LOG-NORD",
+          "libelle": "Antenne logistique Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD",
+          "responsable": "P-LOG"
+        },
+        {
+          "code": "ANT-SEC-NORD",
+          "libelle": "Antenne sécurité Nord",
+          "niveau": "ANTENNE",
+          "parent": "SITE-NORD",
+          "responsable": "P-SEC"
+        },
+        {
+          "code": "SITE-SUD",
+          "libelle": "Site Sud",
+          "niveau": "SITE",
+          "parent": "DG",
+          "responsable": "P-SUD"
+        }
+      ]
+    },
+    {
+      "entity": "rh-socle:Agent",
+      "rows": [
+        {
+          "matricule": "P-PERS",
+          "nomComplet": "Gestionnaire du personnel",
+          "structure": "PERS",
+          "fonction": "Gestionnaire du personnel",
+          "poste": "Poste P-PERS",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-BUDG",
+          "nomComplet": "Responsable du budget",
+          "structure": "BUDG",
+          "fonction": "Responsable du budget",
+          "poste": "Poste P-BUDG",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-NORD",
+          "nomComplet": "Responsable du Site Nord",
+          "structure": "SITE-NORD",
+          "fonction": "Responsable du Site Nord",
+          "poste": "Poste P-NORD",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-LOG",
+          "nomComplet": "Responsable de l'antenne logistique",
+          "structure": "ANT-LOG-NORD",
+          "fonction": "Responsable de l'antenne logistique",
+          "poste": "Poste P-LOG",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-SEC",
+          "nomComplet": "Responsable sécurité Nord",
+          "structure": "ANT-SEC-NORD",
+          "fonction": "Responsable sécurité Nord",
+          "poste": "Poste P-SEC",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-SEC-2",
+          "nomComplet": "Agent de sécurité Nord",
+          "structure": "ANT-SEC-NORD",
+          "fonction": "Agent de sécurité Nord",
+          "poste": "Poste P-SEC-2",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-N1",
+          "nomComplet": "Agent Nord 1",
+          "structure": "ANT-LOG-NORD",
+          "fonction": "Agent Nord",
+          "poste": "Poste P-N1",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-N2",
+          "nomComplet": "Agent Nord 2",
+          "structure": "ANT-LOG-NORD",
+          "fonction": "Agent Nord",
+          "poste": "Poste P-N2",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-SUD",
+          "nomComplet": "Responsable du Site Sud",
+          "structure": "SITE-SUD",
+          "fonction": "Responsable du Site Sud",
+          "poste": "Poste P-SUD",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-S3",
+          "nomComplet": "Agent de sécurité Sud",
+          "structure": "SITE-SUD",
+          "fonction": "Agent de sécurité Sud",
+          "poste": "Poste P-S3",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-S1",
+          "nomComplet": "Agent Sud 1",
+          "structure": "SITE-SUD",
+          "fonction": "Agent Sud",
+          "poste": "Poste P-S1",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        },
+        {
+          "matricule": "P-S2",
+          "nomComplet": "Agent Sud 2 (fiche incomplète)",
+          "structure": "SITE-SUD"
+        },
+        {
+          "matricule": "P-ADM",
+          "nomComplet": "Administrateur de l'annuaire",
+          "structure": "DG",
+          "fonction": "Administrateur de l'annuaire",
+          "poste": "Poste P-ADM",
+          "dateEmbauche": "2015-03-02",
+          "datePriseService": "2020-01-06"
+        }
+      ]
+    }
+  ]
+}

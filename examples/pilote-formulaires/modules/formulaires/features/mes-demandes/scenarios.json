@@ -1,0 +1,68 @@
+{
+  "$schema": "https://fabrique.local/schemas/scenarios/v1.json",
+  "scenarios": [
+    {
+      "id": "mes-demandes-seulement",
+      "label": "Un agent du Site Nord retrouve ses demandes des trois formulaires, et aucune de celles des autres",
+      "covers": [
+        "features.mes-demandes",
+        "screens.mes-demandes"
+      ],
+      "steps": [
+        {
+          "as": "agent-nord-1",
+          "list": "SituationFamille",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "list": "DemandeTitresTransport",
+          "expect": {
+            "count": 0
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "create": "DemandeTitresTransport",
+          "name": "d",
+          "with": {
+            "motifVoyage": "CONGE_ANNUEL",
+            "lieuDepart": "Ville Nord",
+            "lieuDestination": "Ville Sud",
+            "dateDepart": "2027-02-01",
+            "dateRetour": "2027-02-20",
+            "voyageurs": [
+              {
+                "nomComplet": "Agent Nord 1",
+                "qualite": "AGENT"
+              }
+            ]
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "list": "DemandeTitresTransport",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "as": "agent-nord-1",
+          "list": "NiveauAcces",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "as": "agent-nord-2",
+          "list": "NiveauAcces",
+          "expect": {
+            "count": 0
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "$schema": "https://fabrique.local/schemas/roles/v1.json",
+  "roles": {
+    "demandeur": {
+      "label": "Demandeur",
+      "description": "Tout agent : saisit et suit ses demandes.",
+      "features": [
+        "mes-demandes",
+        "situation-famille",
+        "titres-transport"
+      ],
+      "entities": {
+        "SituationFamille": {
+          "access": "write",
+          "filter": {
+            "rule": "mesSituationFamille"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        },
+        "DemandeTitresTransport": {
+          "access": "write",
+          "filter": {
+            "rule": "mesDemandeTitresTransport"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "demandeur-nord": {
+      "label": "Demandeur du Site Nord",
+      "description": "Agent du Site Nord ou de l'une de ses antennes : demande un accès pour lui ou un collègue.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": true
+      },
+      "features": [
+        "mes-demandes",
+        "niveau-acces"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "write",
+          "filter": {
+            "rule": "mesNiveauAcces"
+          },
+          "attributes": {
+            "motifRefus": "read",
+            "observations": "read"
+          }
+        }
+      }
+    },
+    "valideur": {
+      "label": "Responsable valideur",
+      "description": "Responsable de structure : décide des demandes qui attendent son visa.",
+      "features": [
+        "titres-transport",
+        "niveau-acces"
+      ],
+      "entities": {
+        "DemandeTitresTransport": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandeTitresTransport"
+          }
+        },
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderNiveauAcces"
+          }
+        }
+      }
+    },
+    "budget": {
+      "label": "Service budget",
+      "description": "Vise les titres de transport après le responsable.",
+      "features": [
+        "titres-transport"
+      ],
+      "entities": {
+        "DemandeTitresTransport": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderDemandeTitresTransport"
+          }
+        }
+      }
+    },
+    "securite-nord": {
+      "label": "Sécurité du Site Nord",
+      "description": "Vise les demandes d'accès du site.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": true
+      },
+      "features": [
+        "niveau-acces"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderNiveauAcces"
+          }
+        }
+      }
+    },
+    "responsable-nord": {
+      "label": "Responsable du Site Nord",
+      "description": "Vise les accès aux zones protégées ; rattaché au site même, pas à une antenne.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": false
+      },
+      "features": [
+        "niveau-acces"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "aValiderNiveauAcces"
+          }
+        }
+      }
+    },
+    "traitant-personnel": {
+      "label": "Agent traitant du personnel",
+      "description": "Service du personnel : enregistre les déclarations et émet les titres de transport.",
+      "features": [
+        "situation-famille",
+        "titres-transport"
+      ],
+      "entities": {
+        "SituationFamille": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesSituationFamille"
+          }
+        },
+        "DemandeTitresTransport": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesDemandeTitresTransport"
+          }
+        }
+      }
+    },
+    "traitant-acces-nord": {
+      "label": "Agent traitant des accès du Site Nord",
+      "description": "Ouvre les accès validés.",
+      "for": {
+        "structure": "SITE-NORD",
+        "includeDescendants": true
+      },
+      "features": [
+        "niveau-acces"
+      ],
+      "entities": {
+        "NiveauAcces": {
+          "access": "read",
+          "filter": {
+            "rule": "transmisesNiveauAcces"
+          }
+        }
+      }
+    },
+    "repreneur-annuaire": {
+      "label": "Reprise de l'annuaire",
+      "description": "Reprend l'organigramme et les fiches ; le droit d'écrire vient de l'administrateur de rh-socle.",
+      "features": [
+        "annuaire"
+      ],
+      "imports": [
+        "structures",
+        "agents"
+      ]
+    }
+  }
+}

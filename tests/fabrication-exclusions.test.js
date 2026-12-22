@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chargerProjet } from '../src/projet.js';
 import { resoudreProjet } from '../src/resolution.js';
+import { chargerImplementations } from '../src/execution/implementations.js';
 import { creerMoteur } from '../src/execution/moteur.js';
 import { creerApi } from '../src/execution/api.js';
 import { transportLocal } from '../src/execution/scenarios.js';
@@ -15,11 +16,14 @@ import { jouerControles, rapportControles, FAMILLES } from '../src/fabrication/c
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const resoudre = async (projet) => resoudreProjet(await chargerProjet(join(racine, 'examples', projet), { catalogue: join(racine, 'examples/catalogue') }));
 const sorties = await resoudre('epreuve-documents');
+const projetFormulaires = await chargerProjet(join(racine, 'examples/pilote-formulaires'), { catalogue: join(racine, 'examples/catalogue') });
+const formulaires = resoudreProjet(projetFormulaires);
+const { implementations } = await chargerImplementations(projetFormulaires, formulaires.modele);
 const salles = await resoudre('gestion-salles');
 
 /** Contrôles d'un modèle joués sur une cible qui exécute, elle, le modèle « fautif » (le même par défaut). */
-function controler({ modele, essai, ressources }, { fautif = modele, alterer = () => {} } = {}) {
-  const moteur = creerMoteur(fautif, { essai, ressources });
+function controler({ modele, essai, ressources, implementations: ilots }, { fautif = modele, alterer = () => {} } = {}) {
+  const moteur = creerMoteur(fautif, { essai, ressources, implementations: ilots });
   const api = creerApi(moteur);
   alterer(moteur, api);
   return jouerControles({ modele, essai, transport: transportLocal(api), familles: ['exclusions'], ressources });
@@ -40,6 +44,20 @@ describe('famille « exclusions »', () => {
     const bilan = await controler({ ...sorties, modele });
     assert.deepEqual(echecs(bilan), [], rapportControles(bilan));
     assert.equal(bilan.total, 8);
+  });
+
+  test('un approbateur qui ne lit que les demandes en attente de sa décision : le refus est un 404', async () => {
+    const bilan = await controler({ ...formulaires, implementations });
+    assert.deepEqual(echecs(bilan), [], rapportControles(bilan));
+    assert.ok(bilan.controles.some((c) => /est refusé \(404\)/.test(c.description)));
+    // La règle managerOf ne rend jamais la personne elle-même : le mutant se prend sur l'étape désignée par un rôle.
+    const modele = structuredClone(formulaires.modele);
+    for (const w of modele.workflows) for (const a of Object.values(w.approvals ?? {})) if (a.excludeApprovers) a.steps.shift();
+    const fautif = structuredClone(modele);
+    for (const w of fautif.workflows) for (const a of Object.values(w.approvals ?? {})) delete a.excludeApprovers;
+    const vus = echecs(await controler({ ...formulaires, modele, implementations }, { fautif }));
+    assert.ok(vus.some((d) => /n'est pas attendu/.test(d)), vus.join('\n'));
+    assert.ok(vus.some((d) => /est refusé/.test(d)), vus.join('\n'));
   });
 
   test('un circuit sans personne écartée n\'a aucun contrôle', async () => {

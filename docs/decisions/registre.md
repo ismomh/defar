@@ -268,6 +268,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-09, P-13, P-19 ; grille EXT-02 : aucun concept nouveau, mécanismes existants suffisants (question 1).
 - **Preuves :** [conception-rh-socle-1-6.md](../conception-rh-socle-1-6.md), section 5.
 
+### DA-21 — Temps 1 du pilote : répétition fictive et contrôle local de l'organigramme
+- **Statut :** par délégation (22 déc. 2026) ; le périmètre du pilote est validé depuis le 8 déc. 2026.
+- **Contexte :** le temps 1 commence par vérifier l'organigramme réel, que seul Ismaël détient et qu'aucune IA ne doit lire (DA-10, niveau 3). Le dépôt privé, l'analyste et la structure qui valide ne sont pas encore désignés.
+- **Options :** (a) attendre ; (b) recevoir un organigramme anonymisé ; (c) une commande jouée sur le poste d'Ismaël, qui ne rend que des nombres et des numéros de ligne, et une répétition fictive des trois formulaires.
+- **Recommandation et raison :** (c) : la vérification se fait sans qu'aucune donnée sorte, et les défauts de la chaîne se découvrent avant l'arrivée de l'analyste.
+- **Conséquences :** `scripts/verifier-annuaire.mjs`, `examples/pilote-formulaires` fabriqué en CI sur les deux cibles ; l'analyste part d'un projet vide, pour que la mesure du troisième formulaire garde son sens ; ni schéma, ni contrat, ni moteur modifiés. La famille de contrôles `exclusions` attend `404`, et non `403`, quand l'enregistrement n'est pas visible de la personne écartée.
+- **Principes :** P-13, P-20 ; aucun concept nouveau (question 1 de la grille).
+- **Preuves :** [pilote-temps-1.md](../pilote-temps-1.md), `tests/pilote-formulaires.test.js`, `tests/fabrication-exclusions.test.js`.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

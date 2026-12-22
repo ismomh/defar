@@ -1,0 +1,15 @@
+{
+  "$schema": "https://fabrique.local/schemas/feature/v1.json",
+  "name": "mes-demandes",
+  "label": "Mes demandes",
+  "description": "Vue d'ensemble de mes demandes, un tableau par formulaire.",
+  "menu": [
+    {
+      "id": "mes-demandes",
+      "label": "Mes demandes",
+      "icon": "home",
+      "category": "Formulaires",
+      "screen": "mes-demandes"
+    }
+  ]
+}

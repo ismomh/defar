@@ -1,0 +1,127 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "pilote-formulaires",
+  "label": "Formulaires internes",
+  "description": "Répétition fictive du temps 1 du second pilote : trois formulaires internes, sans document. Organisation, personnes et formulaires sont inventés ; le projet réel vit dans un dépôt privé.",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "UTC"
+  },
+  "activations": {
+    "organization": true,
+    "import": true
+  },
+  "modules": {
+    "local": [
+      "formulaires"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.6"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.6"
+      }
+    ]
+  },
+  "customizations": {
+    "rh-socle": {
+      "hide": [
+        "screens.agent-carriere"
+      ]
+    }
+  },
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "description": "Tout agent. La demande de niveau d'accès n'apparaît qu'aux agents du Site Nord.",
+      "includes": [
+        "formulaires:demandeur",
+        "formulaires:demandeur-nord",
+        "rh-socle:lecteur"
+      ]
+    },
+    "responsable": {
+      "label": "Responsable de structure",
+      "description": "Vise les demandes de ses agents.",
+      "includes": [
+        "formulaires:valideur"
+      ]
+    },
+    "budget": {
+      "label": "Service budget",
+      "description": "Vise les titres de transport.",
+      "includes": [
+        "formulaires:budget"
+      ]
+    },
+    "gestionnaire-personnel": {
+      "label": "Gestionnaire du personnel",
+      "description": "Traite les déclarations et les titres de transport.",
+      "includes": [
+        "formulaires:traitant-personnel"
+      ]
+    },
+    "securite": {
+      "label": "Responsable sécurité",
+      "description": "Vise les demandes d'accès de son site.",
+      "includes": [
+        "formulaires:securite-nord"
+      ]
+    },
+    "responsable-site": {
+      "label": "Responsable de site",
+      "description": "Vise les accès aux zones protégées.",
+      "includes": [
+        "formulaires:responsable-nord"
+      ]
+    },
+    "agent-securite": {
+      "label": "Agent de sécurité",
+      "description": "Ouvre les accès validés de son site.",
+      "includes": [
+        "formulaires:traitant-acces-nord"
+      ]
+    },
+    "administrateur": {
+      "label": "Administrateur de l'annuaire",
+      "description": "Reprend l'annuaire à la mise en service, puis tient les fiches à la main.",
+      "includes": [
+        "formulaires:repreneur-annuaire",
+        "rh-socle:administrateur"
+      ]
+    }
+  },
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  },
+  "menu": [
+    {
+      "group": "Formulaires",
+      "items": [
+        "formulaires:mes-demandes",
+        "formulaires:situation-famille",
+        "formulaires:titres-transport",
+        "formulaires:niveau-acces"
+      ]
+    },
+    {
+      "group": "Annuaire",
+      "items": [
+        "rh-socle:agents",
+        "rh-socle:structures"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "$schema": "https://fabrique.local/schemas/requirements/v1.json",
+  "requirements": [
+    {
+      "id": "E1",
+      "text": "L'agent déclare un changement de situation de famille, le certifie et joint un justificatif par enfant à charge ; le Service du personnel l'enregistre.",
+      "realizedBy": [
+        "formulaires:entities.SituationFamille",
+        "formulaires:rules.declarationComplete",
+        "formulaires:roles.traitant-personnel",
+        "formulaires:screens.situation-famille-detail"
+      ],
+      "verifiedBy": [
+        "formulaires:f1-nominal",
+        "formulaires:f1-non-certifiee",
+        "formulaires:f1-enfant-sans-justificatif",
+        "formulaires:f1-autre-a-preciser",
+        "formulaires:f1-confidentielle"
+      ]
+    },
+    {
+      "id": "E2",
+      "text": "L'agent demande des titres de transport ; sa fonction, son poste, sa structure et sa date d'embauche viennent de sa fiche ; son responsable puis le budget visent.",
+      "realizedBy": [
+        "formulaires:entities.DemandeTitresTransport",
+        "formulaires:rules.demandeComplete",
+        "formulaires:roles.budget",
+        "formulaires:screens.titres-transport-detail"
+      ],
+      "verifiedBy": [
+        "formulaires:f2-nominal",
+        "formulaires:f2-fiche-figee",
+        "formulaires:f2-fiche-incomplete",
+        "formulaires:f2-sans-voyageur",
+        "formulaires:f2-demande-d-un-responsable",
+        "formulaires:f2-responsable-absent"
+      ]
+    },
+    {
+      "id": "E3",
+      "text": "Un agent du Site Nord, et lui seul, demande un niveau d'accès pour lui ou un collègue du site ; les zones protégées demandent un visa de plus ; le bénéficiaire ne vise jamais sa demande.",
+      "realizedBy": [
+        "formulaires:entities.NiveauAcces",
+        "formulaires:roles.demandeur-nord",
+        "formulaires:roles.responsable-nord",
+        "formulaires:rules.beneficiaireDuSiteNord"
+      ],
+      "verifiedBy": [
+        "formulaires:f3-nominal",
+        "formulaires:f3-zones-protegees",
+        "formulaires:f3-pour-un-collegue",
+        "formulaires:f3-beneficiaire-jamais-juge",
+        "formulaires:f3-reserve-au-site",
+        "formulaires:f3-sans-zone"
+      ]
+    },
+    {
+      "id": "E4",
+      "text": "Un refus est motivé ; l'agent corrige et soumet de nouveau, ou retire sa demande.",
+      "realizedBy": [
+        "formulaires:screens.titres-transport-detail"
+      ],
+      "verifiedBy": [
+        "formulaires:f1-rejet-et-correction",
+        "formulaires:f2-refus-du-budget",
+        "formulaires:f2-retrait"
+      ]
+    },
+    {
+      "id": "E5",
+      "text": "L'annuaire entre par fichiers à la mise en service.",
+      "realizedBy": [
+        "formulaires:features.annuaire",
+        "formulaires:roles.repreneur-annuaire"
+      ],
+      "verifiedBy": [
+        "formulaires:annuaire-en-trois-passages",
+        "formulaires:annuaire-reserve"
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "H1",
+      "text": "La déclaration de situation de famille ne demande aucune validation hiérarchique.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E1"
+      ]
+    },
+    {
+      "id": "H2",
+      "text": "Le Service du personnel traite les demandes de tous les sites ; il n'y a pas d'antenne du personnel.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "H3",
+      "text": "Les antennes dépendent de leur site, à un seul niveau sous lui. À vérifier sur l'organigramme réel.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E3"
+      ]
+    },
+    {
+      "id": "H4",
+      "text": "Le responsable du bénéficiaire vise la demande d'accès, pas celui du demandeur. Le bénéficiaire ne voit pas la demande faite pour lui par un collègue.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E3"
+      ]
+    },
+    {
+      "id": "H6",
+      "text": "Un gestionnaire du personnel ou un agent de sécurité peut traiter sa propre demande, une fois celle-ci visée.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E1",
+        "E2",
+        "E3"
+      ]
+    },
+    {
+      "id": "H5",
+      "text": "Un visa sans réponse est relancé après trois jours, sans escalade.",
+      "origin": "assistant",
+      "status": "toConfirm",
+      "requirements": [
+        "E2",
+        "E3"
+      ]
+    }
+  ]
+}

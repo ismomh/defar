@@ -1,0 +1,21 @@
+{
+  "$schema": "https://fabrique.local/schemas/data/v1.json",
+  "entity": "NiveauAcces",
+  "kind": "sample",
+  "rows": [
+    {
+      "_ref": "acces-en-preparation",
+      "demandeur": "P-N1",
+      "beneficiaire": "P-N2",
+      "motif": "Relève du collègue absent",
+      "niveauDemande": "N1",
+      "dateDebut": "2027-01-18",
+      "zones": [
+        {
+          "zone": "Hall logistique",
+          "plage": "JOUR"
+        }
+      ]
+    }
+  ]
+}
