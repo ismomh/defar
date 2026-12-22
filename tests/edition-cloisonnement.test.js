@@ -108,7 +108,10 @@ describe('opérations typées (section 9 « Opérations typées »)', () => {
     // Décision 7 : chaque rôle qui touche l'entité doit recevoir sa portée ; l'opération ne l'invente pas.
     assert.deepEqual([...new Set(r.introduites.map((a) => a.code))], ['portee-non-declaree']);
     const { espace: e2 } = appliquerOperations(epreuve, [{ op: 'decloisonnerEntite', module: 'acces', entite: 'Equipement' }]);
-    assert.equal(doc(e2, DOMAINE).entities.Equipement.behaviors, undefined, 'behaviors vide retiré');
+    assert.deepEqual(doc(e2, DOMAINE).entities.Equipement.behaviors, { history: true }, 'le reste des comportements est gardé');
+    delete doc(e2, DOMAINE).entities.Equipement.behaviors;
+    const { espace: e3 } = appliquerOperations(e2, [{ op: 'cloisonnerEntite', module: 'acces', entite: 'Equipement', chemin: 'structure' }, { op: 'decloisonnerEntite', module: 'acces', entite: 'Equipement' }]);
+    assert.equal(doc(e3, DOMAINE).entities.Equipement.behaviors, undefined, 'behaviors vide retiré');
     assert.throws(() => appliquerOperations(epreuve, [{ op: 'decloisonnerEntite', module: 'acces', entite: 'DemandeAcces' }]), refus(undefined, /n'est pas cloisonnée/));
     assert.throws(() => appliquerOperations(epreuve, [{ op: 'cloisonnerEntite', module: 'acces', entite: 'Equipement', chemin: 'structure' }]), refus(undefined, /déjà cloisonnée/));
   });

@@ -112,6 +112,11 @@ export function renommerDansLesCycles(espace, cible) {
             siNom(f, etape.transition, [...ici, 'transition']);
             for (const cle of ['can', 'cannot']) (etape.expect?.[cle] ?? []).forEach((v, k) => siNom(f, v, [...ici, 'expect', cle, String(k)]));
           }
+          if (genre === 'transition') {
+            const modifications = etape.expect?.changes;
+            const [lues, ou] = Array.isArray(modifications) ? [modifications, [...ici, 'expect', 'changes']] : [modifications?.last ?? [], [...ici, 'expect', 'changes', 'last']];
+            lues.forEach((c, k) => { if (c.entity === undefined) siNom(f, c.transition, [...ou, String(k), 'transition']); });
+          }
           const historique = etape.expect?.history;
           const [entrees, chemin] = Array.isArray(historique) ? [historique, [...ici, 'expect', 'history']] : [historique?.last ?? [], [...ici, 'expect', 'history', 'last']];
           entrees.forEach((h, k) => {

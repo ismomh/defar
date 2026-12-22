@@ -16,7 +16,7 @@ import { verifierAppelSortant, verifierAbonnementsProduits, verifierCyclesDAppel
 import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
 import {
   verifierIdentite, verifierOperateursDeSession, verifierDomaineExecution, verifierAppelNotification, noterNotificationUtilisee, verifierNotifications,
-  indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
+  indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude, entitesSuivies,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
 import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
@@ -652,6 +652,11 @@ class Verification {
             this.erreur('droit-attribut-incoherent', fichier, chemin,
               `l'accès « ${acces} » sur « ${membre} » dépasse celui de l'entité (« ${droits.access} »)`);
           }
+        }
+        if (droits.history && (droits.access === 'none' || !entitesSuivies(m.domain).has(nomEntite))) {
+          this.avertissement('journal-sans-effet', fichier, pointeur(...base, 'history'), droits.access === 'none'
+            ? `le rôle « ${nomRole} » lit les modifications de « ${nomEntite} » sans avoir accès à ses enregistrements : il n'en verra aucune`
+            : `les modifications de « ${nomEntite} » ne sont pas suivies (behaviors.history) : le rôle « ${nomRole} » n'aura rien à lire`);
         }
         const filtre = droits.filter;
         if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr'], { filtreDeRole: true });

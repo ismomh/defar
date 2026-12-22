@@ -7,6 +7,7 @@ import { ENTITE, estObjet, dureeEnMs, auChemin, entierLu } from './commun.js';
 import * as flux from './workflow.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as journal from './journal.js';
 import * as documents from './documents.js';
 import { metaPublique, metaSession, metaApplication, ressourcesDuTheme } from './meta.js';
 import { openApiPour } from './openapi.js';
@@ -172,6 +173,9 @@ export function creerApi(moteur) {
       if (!historique.aUnCycleDeVie(moteur, ref)) introuvable(`« ${p.entite} » n'a pas de cycle de vie, donc pas d'historique`);
       return ok(historique.lire(moteur, session, ref, p.id, requete));
     }],
+    // Journal des modifications (docs/contrat-api.md, « Journal des modifications ») : droit history de roles.json.
+    ['GET', 'data/:module/:entite/:id/_changes', ({ p, session, requete }) => ok(journal.lire(moteur, session, entiteDe(p), p.id, requete))],
+    ['GET', 'data/:module/:entite/_changes', ({ p, session, requete }) => ok(journal.lireDeLEntite(moteur, session, entiteDe(p), requete))],
     // Document à la demande (docs/contrat-api.md, « Documents ») : le PDF marqué « Document non définitif », ou ses
     // valeurs canoniques avec format=values. Le segment _documents ne peut pas être un nom de membre.
     ['GET', 'data/:module/:entite/:id/_documents/:nom', ({ p, session, requete }) => {
@@ -300,22 +304,24 @@ export function creerApi(moteur) {
       return ok({ id: ev.id }, 202);
     }), { anonyme: true }],
     ['POST', 'essai/observer', essai(({ corps }) => {
-      const { entity, id, paths = [], history = false, document = null } = objet(corps);
+      const { entity, id, paths = [], history = false, changes = false, document = null } = objet(corps);
       if (!modele.entities[entity]) introuvable(`entité inconnue : ${entity}`);
       // history : le journal de l'enregistrement, sans contrôle de droits, même supprimé (constat history d'un scénario).
-      const journal = history ? { history: historique.observer(moteur, entity, id) } : {};
+      const observes = history ? { history: historique.observer(moteur, entity, id) } : {};
+      // changes : le journal des modifications de l'enregistrement et de ceux qu'il contient (constat changes).
+      if (changes) observes.changes = journal.observer(moteur, entity, id);
       // document : { name, produced } : valeurs canoniques du document (figé : celles jointes au fichier produit), sans
       // contrôle de droits (constat document d'un scénario).
       if (document !== null) {
         if (!estObjet(document) || typeof document.name !== 'string') mauvaiseRequete('document : { name, produced }');
         const lu = documents.observer(moteur, entity, id, document.name, { produced: document.produced === true });
         if (lu.erreur) mauvaiseRequete(lu.erreur);
-        journal.document = lu.valeurs;
+        observes.document = lu.valeurs;
       }
       const enr = moteur.magasin.lire(entity, id);
-      if (!enr || enr._deleted) return ok({ exists: false, values: {}, awaiting: [], ...journal });
+      if (!enr || enr._deleted) return ok({ exists: false, values: {}, awaiting: [], ...observes });
       const vue = moteur.vue(entity, enr);
-      return ok({ exists: true, values: Object.fromEntries(paths.map((c) => [c, observer(moteur, auChemin(vue, c))])), awaiting: flux.attendus(moteur, id), ...journal });
+      return ok({ exists: true, values: Object.fromEntries(paths.map((c) => [c, observer(moteur, auChemin(vue, c))])), awaiting: flux.attendus(moteur, id), ...observes });
     }), { anonyme: true }],
     ['GET', 'essai/evenements', essai(({ requete }) => depuis('_events', requete, ({ id, event, version, entity, record, payload, at }) => ({ id, event, version, entity, record, payload, at }))), { anonyme: true }],
     ['GET', 'essai/notifications', essai(({ requete }) => depuis('_notifications', requete, ({ _seq, read, ...n }) => n)), { anonyme: true }],

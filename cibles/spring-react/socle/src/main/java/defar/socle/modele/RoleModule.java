@@ -86,9 +86,14 @@ public record RoleModule(String ref, String module, String nom, String libelle, 
      * @param supprimer peut supprimer
      * @param attributs niveaux propres à certains attributs (les autres suivent {@code acces})
      * @param filtre    enregistrements que le rôle montre, ou {@code null} s'il les montre tous
+     * @param modifications peut lire le journal des modifications ({@code history}, capacité {@code changes/1})
      */
     public record Droits(NiveauAcces acces, boolean creer, boolean modifier, boolean supprimer,
-            Map<String, NiveauAcces> attributs, FiltreDeRole filtre) {
+            Map<String, NiveauAcces> attributs, FiltreDeRole filtre, boolean modifications) {
+
+        public Droits(NiveauAcces acces, boolean creer, boolean modifier, boolean supprimer, Map<String, NiveauAcces> attributs, FiltreDeRole filtre) {
+            this(acces, creer, modifier, supprimer, attributs, filtre, false);
+        }
     }
 
     /**

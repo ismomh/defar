@@ -133,9 +133,12 @@ function livrerEvenements(moteur) {
 function reagir(moteur, abonnement, ev) {
   const profondeur = moteur.profondeur;
   moteur.profondeur = (ev.depth ?? 0) + 1; // ce qu'émet la réaction
+  const origine = moteur.origineDuSysteme;
+  moteur.origineDuSysteme = { source: 'reaction', subscription: abonnement.id }; // journal des modifications
   try {
     reagirSansProfondeur(moteur, abonnement, ev);
   } finally {
+    moteur.origineDuSysteme = origine;
     moteur.profondeur = profondeur;
   }
 }

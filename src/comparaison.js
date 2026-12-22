@@ -66,7 +66,7 @@ const PROPRIETES_REGLE = {
 const PROPRIETES_EVENEMENT = { ...COMMUNES, entity: ['entité', 'f'], payload: ['charge utile', 'f'], delivery: ['livraison', 'f'] };
 const PROPRIETES_DROITS = {
   access: ['accès', 'm'], filter: ['filtre', 'm'], attributes: ['droits par attribut', 'mp'], operations: ['opérations permises', 'fp'],
-  create: ['droit de créer', 'm'], update: ['droit de modifier', 'm'], delete: ['droit de supprimer', 'm'],
+  history: ['lecture des modifications', 'f'], create: ['droit de créer', 'm'], update: ['droit de modifier', 'm'], delete: ['droit de supprimer', 'm'],
 };
 const PROPRIETES_ENTITE = {
   ...COMMUNES, display: ['attribut d\'affichage', 'm'], key: ['clé', 'f'], referenceList: ['liste de référence', 'f'],
@@ -141,6 +141,7 @@ export function decrireDroits(L, module, entite, d) {
   const exceptions = Object.entries(d.attributes ?? {}).map(([a, n]) => `${L.membre(module, entite, a)} : ${ACCES[n] ?? n}`);
   if (exceptions.length) texte += `, sauf ${exceptions.join(', ')}`;
   if (d.filter) texte += `, ${filtreEnClair(L, module, d.filter)}`;
+  if (d.history) texte += ', avec la lecture des modifications (anciennes valeurs comprises)';
   return texte;
 }
 
@@ -379,7 +380,7 @@ function phrasesRoleCloisonne(lire, nom, libelle, a, b, emettre) {
 
 const COMPORTEMENTS = {
   audit: ['journal des modifications', true], softDelete: ['suppression logique', true],
-  optimisticLock: ['verrou optimiste', true], history: ['historique des versions', false],
+  optimisticLock: ['verrou optimiste', true], history: ['trace des modifications', false],
 };
 
 /** Comportements d'une entité changés, un par un : « suppression logique : oui (par défaut) → non ». */

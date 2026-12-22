@@ -126,9 +126,11 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * vide pour un circuit de la version servie.</li>
      * <li>14 : remplacement d'un approbateur absent (22 décembre 2026, docs/conception-remplacements.md) : plus
      * {@code defar_remplacement}, une ligne par période déclarée, jamais modifiée ni supprimée, seulement arrêtée.</li>
+     * <li>15 : journal des modifications (22 décembre 2026, docs/conception-journal-probant.md) : plus
+     * {@code defar_modification}, une ligne par écriture d'une entité suivie et par export, en ajout seul, jamais purgée.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 14;
+    public static final int VERSION_SYSTEME = 15;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -434,6 +436,21 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                         new Colonne("annonce", "boolean", true, "false", null)),
                         List.of(Nommage.ID),
                         List.of(index(Nommage.TABLE_REMPLACEMENTS, "remplacant", false, ""), index(Nommage.TABLE_REMPLACEMENTS, "absent", false, "")),
+                        List.of()));
+            }
+            if (version >= 15) {
+                // Journal des modifications (docs/execution.md, « Journal des modifications ») : un enregistrement se lit avec
+                // ceux qu'il contient (GIN sur « contenants ») ; suppressions et exports se lisent par entité, page à page.
+                ajouter(new Table(Nommage.TABLE_MODIFICATIONS, List.of(id, rang,
+                        requis("entite", "text"), facultatif("enregistrement", "uuid"), requis("sorte", "text"), requis("instant", "timestamptz"),
+                        facultatif("par", "text"), requis("par_libelle", "text"), requis("contenants", "jsonb"), facultatif("transition", "text"),
+                        facultatif("valeurs", "jsonb"), requis("contenu", "jsonb"), requis("source", "text"), facultatif("requete", "text")),
+                        List.of(Nommage.ID),
+                        List.of(index(Nommage.TABLE_MODIFICATIONS, "enregistrement", false, ""),
+                                new Index("ix_" + Nommage.TABLE_MODIFICATIONS + "_contenants", "contenants", false, "",
+                                        "USING gin (" + Nommage.citer("contenants") + " jsonb_path_ops)"),
+                                new Index("ix_" + Nommage.TABLE_MODIFICATIONS + "_sorte", "entite", false, "",
+                                        "(" + Nommage.citer("entite") + ", " + Nommage.citer("sorte") + ", " + Nommage.citer("rang") + ")")),
                         List.of()));
             }
             if (version >= 9) {

@@ -43,7 +43,7 @@ export function parametresDeLecture(requete = {}) {
 export const aUnCycleDeVie = (moteur, ref) => (moteur.workflowsDe.get(ref) ?? []).length > 0;
 
 /** Personne de l'acte, figée : { login, label } ; le système : { login: null, label: « Système » }. */
-const personne = (moteur, session) => (session.systeme || !session.login ? { login: null, label: 'Système' } : { login: session.login, label: moteur.nomDe(session.login) });
+export const personne = (moteur, session) => (session.systeme || !session.login ? { login: null, label: 'Système' } : { login: session.login, label: moteur.nomDe(session.login) });
 
 /** Libellé d'un état (code d'énumération de l'attribut d'état), le code faute de libellé. */
 function libelleEtat(moteur, ref, w, code) {
@@ -79,13 +79,13 @@ function consigner(moteur, ref, id, session, entree, source = 'engine') {
 }
 
 /** Personne remplacée par l'auteur d'une décision (docs/conception-remplacements.md, D11), figée comme by ; undefined sinon. */
-const remplacee = (moteur, login) => (login ? { login, label: moteur.nomDe(login) } : undefined);
+export const remplacee = (moteur, login) => (login ? { login, label: moteur.nomDe(login) } : undefined);
 
 /**
  * Rôles au titre desquels la personne a agi (docs/conception-journal-probant.md, J7), figés avec leur libellé et rangés
  * par nom ; undefined pour le système, ou si aucun rôle n'a permis l'acte (désignation par nom ou par règle).
  */
-function rolesFiges(moteur, session, roles) {
+export function rolesFiges(moteur, session, roles) {
   if (session.systeme || !roles?.length) return undefined;
   return [...new Set(roles)].sort().map((name) => ({ name, label: moteur.modele.moduleRoles[name]?.label ?? name }));
 }

@@ -7,9 +7,10 @@ import { heureLocale, lireDate, lireInstant } from '../operateurs.js';
 import { entiteDeLaSource } from '../delais.js';
 import { tableauAExporter } from '../tableaux-exportes.js';
 import { ecrireCsv, ecrireXlsx, nombreEnClair } from '../tableur/ecrire-xlsx.js';
-import { estObjet } from './commun.js';
+import { cheminsDe, estObjet } from './commun.js';
 import { calculable } from './agregats.js';
 import { filtrerContenu } from './meta.js';
+import * as journal from './journal.js';
 import { interdit, introuvable, mauvaiseRequete, refuser } from './probleme.js';
 
 export const FORMAT_TABLEAU = 'defar-tableau/1';
@@ -229,7 +230,7 @@ function tableauDeSynthese(moteur, session, ref, corps, params, bornes) {
 
 /**
  * Tableau canonique defar-tableau/1 d'un écran pour une session : { format, screen, title, table, columns, rows,
- * total, limit?, filters }. params : { table, filter, q, sort }.
+ * total, limit?, filters }, et l'entité du tableau (entite), que la réponse ne sert pas. params : { table, filter, q, sort }.
  */
 export function tableauExporte(moteur, session, refEcran, params, bornes = { lignes: LIGNES_MAX, colonnes: COLONNES_MAX }) {
   const ecran = moteur.modele.screens[refEcran];
@@ -248,7 +249,18 @@ export function tableauExporte(moteur, session, refEcran, params, bornes = { lig
     table: corps.id === undefined ? null : String(corps.id),
     ...tableau,
     filters: filtresEnClair(moteur, session, ref, corps, params),
+    entite: ref,
+    source: corps.source,
   };
+}
+
+/** Attributs que cite le filtre d'une personne, sans leurs valeurs (journal des modifications, J9). */
+function filtresCites(moteur, ref, filter, source) {
+  if (!estObjet(filter)) return [];
+  return [...cheminsDe(filter)].sort().flatMap((chemin) => {
+    const resolu = resoudreChemin(moteur.modele, ref, chemin, source);
+    return resolu ? [{ name: chemin, label: resolu.label }] : [];
+  });
 }
 
 // ---------------------------------------------------------------- fichier
@@ -277,7 +289,11 @@ function aPropos(moteur, session, tableau, instant) {
 
 /** Réponse de GET /api/screens/{module}/{écran}/export : valeurs canoniques, ou fichier. requete : paramètres déjà lus. */
 export function exporter(moteur, session, refEcran, { format, ...params }) {
-  const tableau = tableauExporte(moteur, session, refEcran, params, moteur.bornesDExport);
+  const { entite, source, ...tableau } = tableauExporte(moteur, session, refEcran, params, moteur.bornesDExport);
+  // Un export fait sortir les données : il s'inscrit au journal de l'entité suivie, avant que rien ne soit rendu (J9).
+  journal.exportation(moteur, entite, session, {
+    screen: refEcran, screenLabel: tableau.title, format, lines: tableau.rows.length, filters: filtresCites(moteur, entite, params.filter, source), search: Boolean(params.q),
+  });
   if (format === 'values') return { status: 200, corps: tableau };
   const instant = dateHeureLocale(moteur.maintenant(), moteur.fuseau);
   const octets = format === 'csv' ? ecrireCsv(tableau) : ecrireXlsx(tableau, aPropos(moteur, session, tableau, instant));

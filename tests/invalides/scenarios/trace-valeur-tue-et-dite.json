@@ -1,0 +1,27 @@
+{
+  "scenarios": [
+    {
+      "id": "s",
+      "label": "Trace",
+      "steps": [
+        {
+          "as": "awa",
+          "read": "reunion",
+          "expect": {
+            "changes": [
+              {
+                "kind": "updated",
+                "values": {
+                  "objet": {
+                    "concealed": true,
+                    "before": "x"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

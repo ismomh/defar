@@ -701,9 +701,14 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     }
                 });
             }
+            if (ancien.tables().containsKey(Nommage.TABLE_MODIFICATIONS)) {
+                instructions.addAll(JournalEnMigration.noms(c));
+            }
             instructions.addAll(codes.historique());
+            instructions.addAll(codes.modifications());
             c.cycles().forEach((ref, cycle) -> instructions.addAll(
-                    cycle.instructions(c.entites().getOrDefault(ref, ref), ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE))));
+                    cycle.instructions(c.entites().getOrDefault(ref, ref), ancien.tables().containsKey(Nommage.TABLE_HISTORIQUE),
+                            ancien.tables().containsKey(Nommage.TABLE_MODIFICATIONS))));
             // La base garde des identifiants qui contiennent le nom d'une fonctionnalité (« module:fonctionnalité/fichier ») :
             // sous l'ancien nom, un circuit rouvert recommencerait au premier tour, et un minuteur perdrait sa dernière échéance.
             c.fonctionnalites().forEach((avant, apres) -> {

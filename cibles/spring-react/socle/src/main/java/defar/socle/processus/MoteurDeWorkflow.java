@@ -27,6 +27,7 @@ import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.Regle;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Lecture;
+import defar.socle.moteur.Journal;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.Probleme;
 import defar.socle.moteur.Session;
@@ -1057,6 +1058,8 @@ final class MoteurDeWorkflow {
         approbations.enregistrer(a);
         if (!valeurs.isEmpty()) {
             Map<String, Object> courant = moteur.ecriture().ecrireParLeProcessus(session, e, enr, valeurs);
+            moteur.journal().modification(e, enr, courant, session, Journal.Acte.transition(t.id(), t.libelle(), null, remplaceDans(decidees),
+                    roles.values().stream().flatMap(List::stream).toList()));
             evenements.cycleDeVie(e.ref(), "updated", enr, courant);
         }
         // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
@@ -1187,6 +1190,8 @@ final class MoteurDeWorkflow {
                 throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
             }
         }
+        // Journal des modifications : les valeurs saisies ou posées par la transition ; l'historique dit déjà l'état.
+        moteur.journal().modification(e, enr, courant, session, Journal.Acte.transition(t.id(), t.libelle(), w.champEtat(), enRemplacement, roles));
         evenements.cycleDeVie(e.ref(), "updated", enr, courant);
         // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
         // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde

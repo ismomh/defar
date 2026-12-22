@@ -69,7 +69,7 @@ const ajoutEnumeration = { op: 'ajouterEnumeration', module: M, enumeration: 'Et
 
 const CAS = {
   modifierEntite: { operations: [{ op: 'modifierEntite', module: M, entite: 'Reservation', changements: { description: 'Demande d\'une salle', behaviors: { softDelete: false, history: true } } }],
-    resume: 'Modification de l\'entité « Réservation » : description « Demande d\'une salle » ajoutée ; suppression logique : oui → non ; historique des versions : non (par défaut) → oui.' },
+    resume: 'Modification de l\'entité « Réservation » : description « Demande d\'une salle » ajoutée ; suppression logique : oui → non ; trace des modifications : non (par défaut) → oui.' },
   modifierRelation: { operations: [{ op: 'modifierRelation', module: M, entite: 'Salle', relation: 'reservations', changements: { label: 'Réservations de la salle' } }],
     resume: 'Modification de la relation « Réservations de la salle » de « Salle » : libellé « Réservations de la salle » ajouté.' },
   ajouterContrainte: { operations: [{ op: 'ajouterContrainte', module: M, entite: 'Salle', contrainte: { rule: 'between', field: 'capacite', min: 1, max: 500, message: 'Capacité entre 1 et 500' } }],

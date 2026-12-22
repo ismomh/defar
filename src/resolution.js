@@ -175,6 +175,7 @@ export function resoudreProjet(projet) {
         const { type, label, description, help, required, readOnly, default: _d, computed, reference, enum: enumeration, ...options } = a;
         const membre = { kind: 'attribute', type, ...commun, ...options };
         if (a.unique) membre.unique = true;
+        if (a.historyValues !== false) delete membre.historyValues; // valeurs gardées par défaut
         // Référence séquentielle (docs/modele-resolu.md) : unique et en lecture seule d'office.
         if (a.sequence) { membre.readOnly = true; membre.unique = true; }
         if (enumeration) membre.enum = qualifier(M, enumeration);
@@ -202,6 +203,7 @@ export function resoudreProjet(projet) {
           composition: r.composition || undefined,
           inverse: r.inverse,
           default: r.default ? { expr: expression(M, r.default.expr) } : undefined,
+          historyValues: r.historyValues === false ? false : undefined,
         });
       }
       modele.entities[ref] = sansVide({
@@ -294,6 +296,7 @@ export function resoudreProjet(projet) {
           delete: ecriture && d.delete !== false,
           attributes: d.attributes ?? {},
           filter: filtre,
+          ...(d.history ? { history: true } : {}),
         };
       }
       modele.moduleRoles[`${M}:${nom}`] = sansVide({
@@ -526,6 +529,20 @@ export function resoudreProjet(projet) {
         const enfant = modele.entities[membre.target];
         if (!enfant || enfant.behaviors.dataScope) continue;
         enfant.behaviors.dataScope = [membre.inverse, ...chemin];
+        change = true;
+      }
+    }
+  }
+
+  // Enfant d'une composition d'une entité suivie : suivi avec elle, de proche en proche (docs/conception-journal-probant.md, J2).
+  for (let change = true; change;) {
+    change = false;
+    for (const entite of Object.values(modele.entities)) {
+      if (!entite.behaviors.history) continue;
+      for (const membre of Object.values(entite.members)) {
+        const enfant = membre.kind === 'relation' && membre.composition ? modele.entities[membre.target] : null;
+        if (!enfant || enfant.behaviors.history) continue;
+        enfant.behaviors.history = true;
         change = true;
       }
     }
