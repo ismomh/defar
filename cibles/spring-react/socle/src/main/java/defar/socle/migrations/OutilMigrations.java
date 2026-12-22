@@ -36,6 +36,9 @@ import defar.socle.modele.Modele;
  * Avec {@code --renommages}, la trace des renommages faits par l'outillage depuis l'ancien modèle
  * ({@link Renommages}) : les tables et colonnes renommées le sont par {@code ALTER … RENAME}, données gardées.
  *
+ * Avec {@code --decisions}, les réponses de l'analyste ({@link Decisions}) : ce qu'il a tranché est écrit dans la
+ * migration, le reste attend.
+ *
  * Écrit sur la sortie standard un objet JSON :
  * {@code { "ecrite", "automatiques", "aDecider": [...], "renommages": [...], "aSavoir": [...], "systeme" }}.
  * La migration inscrit la version servie dans {@code defar_version}. Sans changement de schéma ni de version,
@@ -57,6 +60,12 @@ public final class OutilMigrations {
             renommages = Renommages.lire(Path.of(args.get(option + 1)));
             args.subList(option, option + 2).clear();
         }
+        List<Decisions.Reponse> decisions = List.of();
+        option = args.indexOf("--decisions");
+        if (option >= 0 && option + 1 < args.size()) {
+            decisions = Decisions.lire(Path.of(args.get(option + 1)));
+            args.subList(option, option + 2).clear();
+        }
         Migration migration;
         Path sortie;
         if (args.size() == 3 && args.get(0).equals("initiale")) {
@@ -75,12 +84,12 @@ public final class OutilMigrations {
                     + ".\nÉcrite par comparaison des deux modèles résolus ; les ajouts sont appliqués, le reste attend une décision.\n"
                     + (systemeAncien == Schema.VERSION_SYSTEME ? "" : "Tables du système mises à jour depuis la version " + systemeAncien + ".\n")
                     + enteteSysteme();
-            migration = Migration.suivante(ancien, systemeAncien, nouveau, renommages, entete).avecVersion(nouveau.app().nom(), nouveau.app().version(),
+            migration = Migration.suivante(ancien, systemeAncien, nouveau, renommages, decisions, entete).avecVersion(nouveau.app().nom(), nouveau.app().version(),
                     empreinte(Path.of(args.get(2))), !nouveau.app().version().equals(ancien.app().version()), entete);
             sortie = Path.of(args.get(3));
         } else {
             System.err.println("Usage : initiale <modele.json> <migration.sql> | suivante <ancien-modele.json> <modele.json> <migration.sql> "
-                    + "[<version système ancienne>] [--renommages <renommages.json>]");
+                    + "[<version système ancienne>] [--renommages <renommages.json>] [--decisions <update.json>]");
             System.exit(2);
             return;
         }

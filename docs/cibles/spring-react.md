@@ -843,6 +843,29 @@ La base de production est menée par **Flyway** (`classpath:db/migration`). Les 
   préfixées par le fichier (`V3__version_0_3_0.sql : la colonne …`), les renommages appliqués et les
   remarques « À SAVOIR ».
 
+**Décisions de l'analyste.** Si le projet a une mise à jour préparée (`npm run mettre-a-jour`, `releases/<version>/`) et
+que l'historique sert bien sa version de départ, ses réponses sont traduites (`defar.socle.migrations.Decisions`) : la
+migration les écrit en `-- DÉCIDÉ : …`, suivies de leurs instructions, au lieu d'attendre.
+
+| Réponse | Migration |
+|---|---|
+| garder, supprimer (champ, entité) | rien, ou `DROP COLUMN` et `DROP TABLE` |
+| une même valeur | `UPDATE … WHERE … IS NULL` |
+| remplacer ou vider une valeur de liste | contrainte levée, `UPDATE`, contrainte refaite |
+| déplacer les enregistrements d'un état retiré | entrée `migrated` à l'historique, circuit ouvert clos (`closedBy: "update"`), puis l'état ; le circuit du nouvel état s'ouvre au démarrage |
+| finir comme prévu | le circuit ouvert retient la version dont il suit la définition (`defar_approbation.definition`) |
+| recommencer | circuit ouvert clos (`closedBy: "update"`) ; celui de la nouvelle version s'ouvre au démarrage, avec le même auteur |
+| convertir | contrôle, puis `ALTER COLUMN … TYPE … USING` ; une seule valeur qui ne se convertit pas arrête tout |
+| doublons corrigés avant | contrôle, puis index unique |
+| suppression logique retirée | `DELETE` des enregistrements supprimés ou rien, puis `DROP COLUMN` |
+| structure d'une entité cloisonnée | `UPDATE` par le chemin choisi, ou par le code de la structure |
+
+Ce qui est confié à un développeur reste « À DÉCIDER », comme un circuit modifié sans réponse et comme toute question
+que la comparaison des schémas pose sans qu'une réponse la couvre. Tant que la version n'est pas en service, sa migration est
+refaite si le modèle ou les réponses changent (`V<n>.livraison.json` garde de quoi le savoir) ; une migration complétée à
+la main n'est jamais effacée, la fabrication s'arrête et le dit. Tests : `MigrationDecideeTest`, et la seconde partie de
+`outils/renommages-bout-en-bout.mjs`.
+
 ### Cas d'évolution
 
 Chaque cas est éprouvé sur PostgreSQL, base en version N avec des données puis migrée en N+1, et suivi de
@@ -940,7 +963,7 @@ sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
   ignore : tant qu'une migration ne les a pas consommés, fabriquer sur le poste qui les a, ou les passer par
   `--renommages`. Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
 - L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
-  `V<n>.modele.json` et `V<n>.renommages.json`.
+  `V<n>.modele.json`, `V<n>.renommages.json` et `V<n>.livraison.json`.
 
 ### Codes, états et cycles de vie renommés
 
@@ -1034,8 +1057,9 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
 
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **12** depuis le 22 décembre 2026 :
-  table `defar_courriel` de la file des courriels, voir « Courriels » ; 11 le même jour : table `defar_version`, voir
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **13** depuis le 22 décembre 2026 :
+  colonne `definition` de `defar_approbation`, voir « Demandes en cours et mise à jour » ; 12 le même jour : table
+  `defar_courriel` de la file des courriels, voir « Courriels » ; 11 le même jour : table `defar_version`, voir
   « Version servie » ; 10 le même jour : index de la
   [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
   `defar_reprise_ligne`, colonne `auteur_declare` de `defar_approbation` ; 8 depuis le 15 décembre 2026 :
@@ -1052,7 +1076,7 @@ de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et b
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 12.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 13.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1388,6 +1412,11 @@ Sinon l'application **refuse de démarrer** et donne le nombre de demandes par �
   contrôle passe après Flyway : si une migration a changé la base, il faut d'abord restaurer la sauvegarde. Mieux
   vaut donc compter les circuits ouverts avant de livrer
   (`SELECT "workflow", "circuit", count(*) FROM "defar_approbation" WHERE "statut" = 'open' GROUP BY 1, 2`).
+- **Avec une mise à jour préparée** (`npm run mettre-a-jour`), l'analyste choisit plutôt de laisser finir ces demandes ou
+  de les faire recommencer. Pour celles qui finissent, le modèle livré porte leur ancien circuit sous `formerCircuits`
+  (capacité `formerCircuits/1`) : ses étapes, l'action qu'il franchit et son action de refus. Le moteur le lit pour les
+  seuls circuits qui retiennent cette version (`Workflows.transitionDe`), et le contrôle les compare à lui. Celles qui
+  recommencent gardent leur auteur, toujours écarté des approbateurs.
 - Corriger le seul libellé d'une étape suffit au refus : rien ne distingue, dans la base, un libellé corrigé d'une
   étape remplacée.
 - **Ce qu'il ne voit pas :** un approbateur, une condition ou un délai changés à libellés égaux. La demande suit alors
@@ -1395,7 +1424,8 @@ Sinon l'application **refuse de démarrer** et donne le nombre de demandes par �
 - `defar.base.verifier=false` ne lève pas ce refus. Les enregistrements supprimés ne comptent pas. Le mode essai,
   qui recrée ses données, n'est pas concerné.
 
-`DemarrageApresMigrationTest.unCircuitOuvertQuiNeRetrouvePasSaDefinitionEmpecheDeDemarrer` l'éprouve sur PostgreSQL.
+`DemarrageApresMigrationTest.unCircuitOuvertQuiNeRetrouvePasSaDefinitionEmpecheDeDemarrer` l'éprouve sur PostgreSQL, avec
+`uneDemandeEnCoursFinitCommePrevu` et `uneDemandeEnCoursRecommence`.
 
 ### Revenir en arrière
 
@@ -1510,10 +1540,10 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 
 ## Limites connues
 
-- **Circuits ouverts et mise à jour.** Une version qui modifie les étapes d'un circuit ne démarre pas tant que des
-  demandes l'attendent (« Demandes en cours et mise à jour ») : il faut les laisser finir sous la version précédente.
-  Les laisser finir sous la nouvelle est conçu, pas encore réalisé
-  ([`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M7).
+- **Circuits ouverts et mise à jour.** Hors d'une mise à jour préparée, une version qui modifie les étapes d'un circuit ne
+  démarre pas tant que des demandes l'attendent (« Demandes en cours et mise à jour »). Un circuit gardé reste dans le
+  modèle livré même quand plus aucune demande ne le suit
+  ([`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M7 et M9).
 - Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats (et de la
   recherche simple quand un de ses chemins ne se traduit pas en SQL, voir « Recherche simple »).
 - Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou
