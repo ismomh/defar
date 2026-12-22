@@ -16,6 +16,9 @@
 //                                                                  une seule décision, sur remarque, dans V5 ;
 //                                                                  --strict sort 3
 //
+// Puis, sur un projet neuf, une mise à jour décidée par l'analyste (npm run mettre-a-jour, docs/conception-mise-a-jour.md, M6) :
+// ses réponses sont traduites dans la migration de la version préparée, refaite tant qu'elle n'est pas en service.
+//
 // La base (défaut : grappe locale, outils/postgres-local.sh) reçoit V1 à V4 par psql, une transaction par fichier
 // (psql -1). Avant d'appliquer un fichier, le script vérifie qu'il ne porte plus de marque « À DÉCIDER » (la règle
 // du callback Flyway DecisionsEnAttente, même expression que decisionsEnAttente de cible.js) : V4 n'est appliquée
@@ -34,6 +37,7 @@ const OUTILS = dirname(fileURLToPath(import.meta.url));
 const RACINE = resolve(OUTILS, '../../..');
 const CATALOGUE = join(RACINE, 'examples/catalogue');
 const FABRIQUER = join(RACINE, 'cibles/spring-react/fabriquer.js');
+const METTRE_A_JOUR = join(RACINE, 'bin/mettre-a-jour.js');
 const { decisionsEnAttente } = await import(join(RACINE, 'cibles/spring-react/cible.js'));
 
 const { values } = parseArgs({
@@ -118,14 +122,19 @@ function supprimerBase() {
   pg('dropdb', ['--if-exists', BASE]);
 }
 
-async function parcours() {
+function projetNeuf() {
   etape(`Projet copié dans ${projet}`);
+  for (const d of [projet, sortie]) rmSync(d, { recursive: true, force: true });
   cpSync(join(RACINE, 'examples/gestion-salles'), projet, { recursive: true, filter: (s) => !/[\\/]\.defar($|[\\/])/.test(s) });
   if (avecBase) {
     supprimerBase();
     pg('createdb', ['-E', 'UTF8', '--locale=C.UTF-8', '-T', 'template0', BASE]);
     console.log(`  base neuve « ${BASE} » (127.0.0.1:${PG_PORT})`);
   }
+}
+
+async function parcours() {
+  projetNeuf();
 
   etape('V1 : modèle de départ');
   const v1 = fabriquerVersion(1);
@@ -194,10 +203,65 @@ async function parcours() {
   '--strict : le refus nomme V5 et compte une décision', v5.texte);
 }
 
+const mettreAJour = (...options) => execFileSync(process.execPath, [METTRE_A_JOUR, projet, ...options], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const passerEn = (version) => {
+  const fichier = join(projet, 'app.json');
+  writeFileSync(fichier, JSON.stringify({ ...JSON.parse(readFileSync(fichier, 'utf8')), version }, null, 2));
+};
+
+function parcoursDecide() {
+  projetNeuf();
+  etape('Version en service, avec un champ « étage » en texte et un plan');
+  modifierSalle((a) => { a.etage = { type: 'text', label: 'Étage' }; a.plan = { type: 'text', label: 'Plan' }; });
+  passerEn('1.0.0');
+  mettreAJour('--preparer', '-c', CATALOGUE);
+  appliquer(fabriquerVersion(1));
+  mettreAJour('--en-service', '1.0.0');
+  if (avecBase) {
+    requete("INSERT INTO reservations_salle (id, nom, etage, plan) VALUES (gen_random_uuid(), 'Salle témoin', '2', 'croquis')");
+    requete("INSERT INTO defar_approbation (id, entite, enregistrement, workflow, transition, circuit, statut, ouverte_le, etapes) VALUES (gen_random_uuid(), 'reservations:Reservation', "
+      + "gen_random_uuid(), 'reservations:reserver-salle/workflow', 'valider', 'circuit-validation', 'open', now(), '[]')");
+  }
+
+  etape('Version suivante : étage devient un nombre, plan est retiré, un visa s\'ajoute ; aucune réponse');
+  const cycle = join(projet, 'modules', 'reservations', 'features', 'reserver-salle', 'workflow.json');
+  const w = JSON.parse(readFileSync(cycle, 'utf8'));
+  Object.values(w.approvals)[0].steps.unshift({ label: 'Sécurité', approver: { role: 'gestionnaire' } });
+  writeFileSync(cycle, `${JSON.stringify(w, null, 2)}\n`);
+  modifierSalle((a) => { a.etage = { type: 'integer', label: 'Étage' }; delete a.plan; });
+  passerEn('1.1.0');
+  const plan = mettreAJour('--preparer', '-c', CATALOGUE);
+  verifier(/À décider \(3 sans réponse sur 3\)/.test(plan), 'trois questions posées', plan);
+  verifier(fabriquerVersion(2, '--strict').code === 3 && enAttente().length === 3, 'sans réponse, la migration attend trois décisions', enAttente());
+
+  etape('L\'analyste répond : la même migration est refaite');
+  const numero = (motif) => Number(new RegExp(`^ +(\\d+)\\. .*${motif}`, 'm').exec(plan)[1]);
+  mettreAJour('--decider', `${numero('Étage')}=convert`, '--par', 'Awa Exemple');
+  mettreAJour('--decider', `${numero('Plan')}=delete`, '--par', 'Awa Exemple', '--perte-confirmee');
+  mettreAJour('--decider', `${numero('Le circuit')}=finish`, '--par', 'Awa Exemple');
+  const v2 = fabriquerVersion(2, '--strict');
+  verifier(v2.code === 0 && enAttente().length === 0, 'V2 refaite, plus rien à décider', enAttente());
+  verifier(migration(3) === null, 'aucune V3 : la version préparée n\'a qu\'une migration');
+  appliquer(v2);
+  if (avecBase) {
+    verifier(requete("SELECT etage + 1 FROM reservations_salle WHERE nom = 'Salle témoin'") === '3', 'base : « 2 » est devenu un nombre');
+    verifier(!colonnesSalle().includes('plan'), 'base : la colonne « plan » est supprimée', colonnesSalle());
+    verifier(requete('SELECT definition FROM defar_approbation') === '1.0.0', 'base : la demande en cours suit le circuit de la 1.0.0');
+  }
+
+  etape('Une migration complétée à la main n\'est jamais effacée');
+  writeFileSync(v2.chemin, `${v2.sql}-- ajout d'un développeur\n`);
+  mettreAJour('--decider', `${numero('Plan')}=keep`, '--par', 'Awa Exemple');
+  const refus = fabriquer();
+  verifier(refus.code === 1 && /complétée à la main/.test(refus.texte), 'la fabrication s\'arrête et le dit', refus.texte);
+  verifier(readFileSync(v2.chemin, 'utf8').endsWith("-- ajout d'un développeur\n"), 'le fichier est intact');
+}
+
 let code = 0;
 const debut = performance.now();
 try {
   await parcours();
+  parcoursDecide();
   console.log(`\n✔ Migrations de bout en bout réussies : ${controles} contrôles en ${((performance.now() - debut) / 1000).toFixed(1)} s.`);
 } catch (erreur) {
   code = 1;

@@ -27,6 +27,9 @@ import defar.socle.processus.Workflows.TransitionDe;
  * autre, sans aucun signe. Sont comparés : l'entité, la transition, le circuit de la transition, le nombre et les
  * libellés des étapes, dans l'ordre, et l'état de l'enregistrement, d'où la transition doit encore partir.
  *
+ * <p>Un circuit que la mise à jour laisse finir comme prévu se compare à la définition gardée de sa version
+ * ({@code formerCircuits}, docs/conception-mise-a-jour.md, M7).
+ *
  * <p>Un approbateur, une condition ou un délai changés à libellés égaux ne se voient pas ici : le circuit enregistré
  * ne les garde pas. Un enregistrement supprimé ne compte pas : plus personne ne peut le viser.
  *
@@ -78,7 +81,7 @@ public final class CircuitsAuDemarrage implements SmartInitializingSingleton {
             Map<String, Map<String, Object>> vivants = vivants(jdbc, e, workflows);
             for (Approbation a : circuits) {
                 Map<String, Object> etats = vivants.get(a.enregistrement);
-                String ecart = etats == null ? null : ecart(a, workflows.transition(ref, a.transition), etats);
+                String ecart = etats == null ? null : ecart(a, workflows.transitionDe(a), etats);
                 if (ecart != null) {
                     ecarts.merge("« " + ref + " », transition « " + a.transition + " », circuit « " + a.circuit + " » : " + ecart, 1, Integer::sum);
                 }
@@ -88,6 +91,9 @@ public final class CircuitsAuDemarrage implements SmartInitializingSingleton {
     }
 
     private static String ecart(Approbation a, TransitionDe td, Map<String, Object> etats) {
+        if (td == null && a.definition != null) {
+            return "le circuit de la version " + a.definition + ", que ces demandes suivent encore, n'est pas dans le modèle";
+        }
         if (td == null) {
             return "la transition n'est plus dans le modèle";
         }

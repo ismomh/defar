@@ -34,6 +34,8 @@ import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
 import { chargerScenarios, fichesScenarios, vueScenarios } from './vue-scenarios.js';
 import { vueStructures } from './vue-structures.js';
+import { effetDeLaVue } from './effet-donnees.js';
+import { vueEffet, vueLivrees } from './vue-versions.js';
 // Après les autres vues : leurs surfaces s'inscrivent dans saisie.js (derivations, constructeurs), qui doit être évalué.
 import { fichesApplication, vueApplication } from './vue-application.js';
 import { fichesEssai, vueEssai } from './vue-essai.js';
@@ -41,7 +43,7 @@ import { fichesEssai, vueEssai } from './vue-essai.js';
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
-  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon, publier: vuePublier, versions: vueVersions, membres: vueMembres,
+  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, livrees: vueLivrees, effet: vueEffet, besoin: vueBesoin, bon: vueBon, publier: vuePublier, versions: vueVersions, membres: vueMembres,
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai, scenarios: vueScenarios,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
@@ -324,16 +326,17 @@ export async function charger({ garderMessage = false, siChange = false, differe
       vuesCle = cle;
     }
   }
+  const miseAJour = await effetDeLaVue(r, Boolean(reduit.brouillon));
   if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
   const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
   const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
   const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.element?.sorte === 'nouvelAutomatisme' ? etat.creationAutomatisme : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, miseAJour, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.element?.sorte === 'nouvelAutomatisme' ? etat.creationAutomatisme : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
-  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
+  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, miseAJour, signatureProjet });
   if (siChange && signature === etat.signature) { majConversation(); return; }
   etat.signature = signature;
   if (!garderMessage) etat.message = null;

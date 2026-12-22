@@ -162,7 +162,7 @@ class MigrationTest {
                 + " VALUES (gen_random_uuid(), 'm:a', 'm:E', gen_random_uuid(), now(), 'internal', '[]')");
         assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
                 "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
-                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_evenement.profondeur » absente (integer)", "colonne « defar_approbation.auteur_declare » absente (text)",
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_evenement.profondeur » absente (integer)", "colonne « defar_approbation.auteur_declare » absente (text)", "colonne « defar_approbation.definition » absente (text)",
                 "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent",
                 "colonne « defar_echec.abonnement » NOT NULL dans la base, facultative dans le modèle",
                 "colonne « defar_echec.evenement » NOT NULL dans la base, facultative dans le modèle",
@@ -198,7 +198,7 @@ class MigrationTest {
                 + " VALUES (gen_random_uuid(), 'piece.png', 'image/png', 3, 'abc'::bytea, 'awa', now())");
         assertEquals(List.of("colonne « defar_fichier.produit_document » absente (text)", "colonne « defar_fichier.produit_enregistrement » absente (text)",
                 "colonne « defar_fichier.produit_sha256 » absente (text)", "colonne « defar_fichier.produit_code » absente (text)",
-                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_approbation.auteur_declare » absente (text)",
+                "colonne « defar_fichier.specimen » absente (boolean)", "index « ix_defar_fichier_produit_code » absent", "colonne « defar_approbation.auteur_declare » absente (text)", "colonne « defar_approbation.definition » absente (text)",
                 "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent",
                 "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"), verifier(v1).ecarts());
         Migration suivante = Migration.suivante(Schema.de(v1, 6), Schema.de(v1), "v1, socle des documents");
@@ -223,7 +223,7 @@ class MigrationTest {
         jdbc.execute(Migration.initiale(Schema.de(v1, 9), "v1, socle de la reprise").sql());
         jdbc.update("INSERT INTO \"defar_notification\" (\"id\", \"destinataire\", \"modele\", \"canaux\", \"sujet\", \"corps\", \"emise_le\", \"lue\")"
                 + " VALUES (gen_random_uuid(), 'awa', 'reservations:x', '[\"inApp\"]', 'Objet', 'Corps', now(), false)");
-        assertEquals(List.of("index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent",
+        assertEquals(List.of("colonne « defar_approbation.definition » absente (text)", "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent",
                 "index « ix_defar_notification_non_lues » absent", "table « defar_courriel » absente", "table « defar_version » absente"), verifier(v1).ecarts());
         Migration suivante = Migration.suivante(v1, 9, v1, Renommages.AUCUN, "v1, socle de la tenue en charge");
         assertEquals(List.of(), suivante.aDecider());

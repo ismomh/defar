@@ -30,7 +30,7 @@ final class Approbations {
 
     private static final String TABLE = citer(Nommage.TABLE_APPROBATIONS);
     private static final String COLONNES = "\"id\", \"entite\", \"enregistrement\", \"workflow\", \"transition\", \"circuit\", \"statut\", "
-            + "\"ouverte_par\", \"ouverte_le\", \"close_par\", \"close_le\", \"etapes\", \"auteur_declare\"";
+            + "\"ouverte_par\", \"ouverte_le\", \"close_par\", \"close_le\", \"etapes\", \"auteur_declare\", \"definition\"";
     private static final String OUVERTE = "\"statut\" = '" + Approbation.OUVERTE + "'";
 
     private final JdbcTemplate jdbc;
@@ -40,9 +40,9 @@ final class Approbations {
     }
 
     void inserer(Approbation a) {
-        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?)",
+        jdbc.update("INSERT INTO " + TABLE + " (" + COLONNES + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?)",
                 Identifiants.uuid(a.id), a.entite, Identifiants.uuid(a.enregistrement), a.workflow, a.transition, a.circuit, a.statut,
-                a.ouvertePar, instant(a.ouverteLe), a.closePar, instant(a.closeLe), etapes(a), a.auteurDeclare);
+                a.ouvertePar, instant(a.ouverteLe), a.closePar, instant(a.closeLe), etapes(a), a.auteurDeclare, a.definition);
     }
 
     /** Enregistre l'état du circuit et de ses étapes. */
@@ -196,6 +196,7 @@ final class Approbations {
                 ligne.getString("transition"), ligne.getString("circuit"), ligne.getString("statut"), ligne.getString("ouverte_par"),
                 iso(ligne, "ouverte_le"), ligne.getString("close_par"), iso(ligne, "close_le"), etapes);
         a.auteurDeclare = ligne.getString("auteur_declare");
+        a.definition = ligne.getString("definition");
         return a;
     }
 }

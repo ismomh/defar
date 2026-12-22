@@ -14,7 +14,8 @@ export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXI
 /**
  * Routes de l'API d'un projet : [méthode, chemin, acte, options]. « lire » n'écrit ni le modèle ni le brouillon, même
  * en POST (jouer les scénarios, essayer). `brouillon` : l'acte écrirait dans le projet publié s'il n'y avait pas de
- * brouillon ; la passerelle en ouvre donc un d'abord, et seule la publication change le projet.
+ * brouillon ; la passerelle en ouvre donc un d'abord, et seule la publication change le projet. `version` : l'acte
+ * écrit l'archive d'une version livrée, gardée comme une publication, sous cette phrase.
  */
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
@@ -44,6 +45,9 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
   ['POST', /^\/api\/bon\/(fabriquer|reserves|signer)$/, 'modifier'],
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
+  ['GET', /^\/api\/mise-a-jour$/, 'lire'],
+  ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
+  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte' } }],
   ['POST', /^\/api\/conversation$/, 'assistant'],
   ['POST', /^\/api\/conversation\/arreter$/, 'modifier'],
 ];
