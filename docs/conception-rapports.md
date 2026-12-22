@@ -221,4 +221,4 @@ Précisions prises en route :
 - **Synthèse vérifiée sur `conges`** et non sur `suivi-achats`, qui n'a pas de bouton d'export sur une synthèse. Le bouton de `tableau-absences` cite désormais son tableau par `target`.
 - **Onglets par rôle.** La famille `exports` a révélé un défaut plus ancien des listes, corrigé dans les deux moteurs : le paramètre `screen` prenait le premier tableau du modèle, même réservé à un autre rôle. Dans un écran à onglets par rôle (« Mes demandes », « À valider »), une personne qui ne recevait pas le premier onglet voyait donc sa liste filtrée par la règle de cet onglet, le plus souvent vide.
 
-Restent à faire : l'ouverture d'un classeur dans Excel lui-même (faite dans LibreOffice seulement), et la confirmation de la borne de 20 000 lignes au rang de charge (L4).
+Restent à faire : l'ouverture d'un classeur dans Excel lui-même (faite dans LibreOffice seulement). La borne de 20 000 lignes est confirmée le 22 décembre 2026 sur trois ans de demandes ([`tenue-en-charge.md`](tenue-en-charge.md), section 5).

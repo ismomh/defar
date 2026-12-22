@@ -739,6 +739,34 @@ public final class Moteur {
         return vue;
     }
 
+    /**
+     * Lit ensemble les enregistrements que désignent ces enregistrements, avant de les présenter ou d'évaluer leurs
+     * règles : une requête par relation, quel que soit leur nombre. Ce n'est qu'une lecture d'avance : les droits sont
+     * jugés ensuite, enregistrement par enregistrement, comme sans elle.
+     *
+     * @param chemins membres et chemins voulus ({@code demandeur.structure.libelle}), suivis jusqu'au bout, ou {@code null} :
+     *                toutes les relations vers un enregistrement
+     */
+    public void prechargerLesLiens(Entite entite, List<Map<String, Object>> enrs, List<String> chemins) {
+        if (enrs.size() < 2) {
+            return;
+        }
+        for (Membre membre : entite.membres().values()) {
+            String nom = membre.nom();
+            if (!membre.estRelation() || !membre.versUn() || !modele.porteLaRelation(entite, membre)
+                    || chemins != null && chemins.stream().noneMatch(c -> c.equals(nom) || c.startsWith(nom + "."))) {
+                continue;
+            }
+            Entite cible = modele.entite(membre.cible());
+            List<Object> ids = enrs.stream().map(enr -> enr.get(nom)).filter(java.util.Objects::nonNull).distinct().toList();
+            magasin.precharger(cible, ids);
+            List<String> suites = chemins == null ? List.of() : chemins.stream().filter(c -> c.startsWith(nom + ".")).map(c -> c.substring(nom.length() + 1)).toList();
+            if (suites.stream().anyMatch(suite -> suite.contains(".") || cible.membre(suite) != null && cible.membre(suite).estRelation())) {
+                prechargerLesLiens(cible, ids.stream().map(id -> magasin.lire(cible, id)).filter(java.util.Objects::nonNull).toList(), suites);
+            }
+        }
+    }
+
     private Map<String, Object> premierLie(Entite entite, Map<String, Object> enr, Membre membre) {
         List<Map<String, Object>> trouves = lies(entite, enr, membre);
         return trouves.isEmpty() ? null : trouves.get(0);

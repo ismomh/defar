@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import defar.socle.donnees.Fragment;
 import defar.socle.donnees.Identifiants;
@@ -100,7 +101,12 @@ final class MoteurDeWorkflow {
         if (login == null || !approbations.estApprobateurSur(login, requete.entite().ref())) {
             return null;
         }
-        return approbations.conditionApprobateur(login, requete);
+        return approbations.conditionApprobateur(login, requete, false);
+    }
+
+    /** Voir {@link defar.socle.moteur.Processus#conditionApprobateurLigneALigne}. */
+    Fragment conditionApprobateurLigneALigne(Session session, Requete requete) {
+        return approbations.conditionApprobateur(login(session), requete, true);
     }
 
     /** Identifiants de connexion dont une décision est attendue sur l'enregistrement, dans l'ordre alphabétique. */
@@ -230,6 +236,34 @@ final class MoteurDeWorkflow {
         return autreDesignation;
     }
 
+    /** Circuits lus d'avance par {@link #prechargerLesCircuits} : enregistrement → circuits ouverts, et circuit → tour. */
+    private record CircuitsPrecharges(Map<String, List<Approbation>> tous, Map<String, Integer> tours) {
+    }
+
+    private static final String CIRCUITS_PRECHARGES = "circuits-precharges";
+
+    /** Voir {@link defar.socle.moteur.Processus#prechargerLesCircuits}. */
+    void prechargerLesCircuits(List<String> ids) {
+        Map<String, List<Approbation>> ouverts = approbations.ouvertesDe(ids);
+        List<String> enCours = ids.stream().filter(id -> !ouverts.get(id).isEmpty()).toList();
+        CircuitsPrecharges precharges = circuitsPrecharges();
+        precharges.tous().putAll(ouverts);
+        if (!enCours.isEmpty()) {
+            precharges.tours().putAll(approbations.toursDe(enCours));
+        }
+    }
+
+    /** Gardés dans la mémoire de la transaction, qu'une écriture du magasin vide ; hors transaction, rien n'est gardé. */
+    private CircuitsPrecharges circuitsPrecharges() {
+        return moteur.magasin().memoriser(CIRCUITS_PRECHARGES, () -> new CircuitsPrecharges(new java.util.HashMap<>(), new java.util.HashMap<>()));
+    }
+
+    /** Circuits ouverts sur un enregistrement, pour le présenter. */
+    private List<Approbation> enCoursSur(String id) {
+        List<Approbation> precharges = circuitsPrecharges().tous().get(id);
+        return precharges != null ? precharges : approbations.ouvertes(id, false);
+    }
+
     /**
      * Transitions de l'enregistrement pour l'utilisateur : celles qu'il peut déclencher maintenant
      * ({@code transitions}) et, pour chacune des autres, le motif ({@code unavailable}).
@@ -240,7 +274,7 @@ final class MoteurDeWorkflow {
         List<Workflow> deLEntite = workflows.de(ref);
         if (!deLEntite.isEmpty()) {
             Entite e = moteur.modele().entite(ref);
-            List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes((String) enr.get(Magasin.ID), false);
+            List<Approbation> enCours = session.systeme() ? List.of() : enCoursSur((String) enr.get(Magasin.ID));
             for (Workflow w : deLEntite) {
                 for (Transition t : w.transitions()) {
                     if (t.systeme() && !session.systeme()) {
@@ -319,7 +353,7 @@ final class MoteurDeWorkflow {
 
     /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
     Map<String, Object> approbationEnCours(Session session, String id) {
-        List<Approbation> ouvertes = approbations.ouvertes(id, false);
+        List<Approbation> ouvertes = enCoursSur(id);
         if (ouvertes.isEmpty()) {
             return null;
         }
@@ -351,7 +385,8 @@ final class MoteurDeWorkflow {
         approbation.put("circuit", a.circuit);
         approbation.put("label", d.circuit().libelle());
         approbation.put("run", a.id);
-        Integer tour = approbations.tours(a.entite, a.enregistrement).get(a.id);
+        Integer precharge = circuitsPrecharges().tours().get(a.id);
+        Integer tour = precharge != null ? precharge : approbations.tours(a.entite, a.enregistrement).get(a.id);
         if (tour != null) {
             approbation.put("round", tour);
         }
@@ -396,19 +431,41 @@ final class MoteurDeWorkflow {
         };
     }
 
+    /**
+     * Circuits qui attendent une décision de l'utilisateur, dans l'ordre d'ouverture. La base retient ceux dont une étape
+     * ouverte le compte parmi ses approbateurs, leurs enregistrements sont lus ensemble, puis {@link #attend} juge.
+     */
+    private List<Approbation> attendentUneDecisionDe(Session session) {
+        String login = login(session);
+        if (login == null) {
+            return List.of();
+        }
+        List<Approbation> candidats = approbations.ouvertesPour(login);
+        candidats.stream().collect(Collectors.groupingBy(a -> a.entite))
+                .forEach((ref, circuits) -> moteur.magasin().precharger(moteur.modele().entite(ref), circuits.stream().map(a -> a.enregistrement).toList()));
+        return candidats.stream().filter(a -> {
+            Map<String, Object> enr = moteur.magasin().lire(moteur.modele().entite(a.entite), a.enregistrement);
+            return enr != null && !Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) && attend(session, a);
+        }).toList();
+    }
+
+    /** Nombre d'étapes d'approbation qui attendent une décision de l'utilisateur ({@code GET /api/tasks/count}). */
+    int nombreDeTaches(Session session) {
+        return attendentUneDecisionDe(session).stream()
+                .mapToInt(a -> (int) java.util.stream.IntStream.range(0, a.etapes.size()).filter(i -> attend(session, a, i)).count()).sum();
+    }
+
     /** Étapes d'approbation qui attendent une décision de l'utilisateur ({@code GET /api/tasks}), les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session) {
-        String login = login(session);
         List<Map<String, Object>> liste = new ArrayList<>();
-        if (login == null) {
-            return liste;
-        }
-        for (Approbation a : approbations.toutesOuvertes()) {
+        List<Approbation> attendus = attendentUneDecisionDe(session);
+        attendus.stream().collect(Collectors.groupingBy(a -> a.entite)).forEach((ref, circuits) -> {
+            Entite e = moteur.modele().entite(ref);
+            moteur.prechargerLesLiens(e, circuits.stream().map(a -> moteur.magasin().lire(e, a.enregistrement)).toList(), null);
+        });
+        for (Approbation a : attendus) {
             Entite e = moteur.modele().entite(a.entite);
             Map<String, Object> enr = moteur.magasin().lire(e, a.enregistrement);
-            if (enr == null || Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) || !attend(session, a)) {
-                continue;
-            }
             Definition d = definition(a);
             for (int i = 0; i < a.etapes.size(); i++) {
                 Approbation.Etape s = a.etapes.get(i);
