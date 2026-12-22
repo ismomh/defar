@@ -8,6 +8,7 @@ import { date, echapper, messages, page, pluriel } from './commun.js';
 import { boutonPublier } from './contexte.js';
 import { etat } from './etat.js';
 import { tableAnomalies, lieuAnomalie } from './vue-anomalies.js';
+import { decisionsAPrendre } from './effet-donnees.js';
 import { colonneDetail, detailLigne } from './vue-revue.js';
 
 /** Un changement de la différence finale : résumé, sorte, marque « hors des étapes », détails et détail technique repliés. */
@@ -137,7 +138,8 @@ export function vueRelecture() {
     <p class="studio-petit studio-mention">Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA.</p>
   </div>
   <div class="studio-pied" data-actions-relecture>
-    <span class="studio-compte">${echapper(erreurs ? `Le brouillon a ${pluriel(erreurs, 'erreur')} : à corriger avant de publier` : pluriel(r.changements.length, 'changement à publier', 'changements à publier'))}</span>
+    <span class="studio-compte">${echapper(erreurs ? `Le brouillon a ${pluriel(erreurs, 'erreur')} : à corriger avant de publier` : pluriel(r.changements.length, 'changement à publier', 'changements à publier'))}</span>${etat.miseAJour?.enAttente ? `
+    <span class="studio-petit" data-maj-attente>${echapper(`${decisionsAPrendre(etat.miseAJour.enAttente)} sur les données : vous pouvez publier maintenant et décider plus tard, seule la version attendra.`)}</span>` : ''}
     <wf-button ghost icon="arrow-left" href="#/brouillon">Revenir au brouillon</wf-button>
     <span class="studio-pied-accepter">${boutonPublier(erreurs)}</span>
   </div>

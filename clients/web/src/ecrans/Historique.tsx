@@ -29,6 +29,8 @@ export function phraseDeLEntree(entree: EntreeDHistorique, voisines: readonly En
       return 'Création';
     case 'transition':
       return `« ${entree.transitionLabel ?? entree.transition} » : ${entree.fromLabel ?? entree.from} → ${entree.toLabel ?? entree.to}`;
+    case 'migrated':
+      return `Mise à jour de l'application : l'état « ${entree.fromLabel ?? entree.from} » devient « ${entree.toLabel ?? entree.to} »`;
     case 'step': {
       const circuit = entree.circuitLabel ? ` (${entree.circuitLabel})` : '';
       return `Étape « ${entree.stepLabel ?? entree.step ?? `n° ${entree.rank}`} »${circuit} ${ISSUES_D_ETAPE[entree.outcome ?? ''] ?? entree.outcome ?? ''}`.trim();
@@ -38,6 +40,7 @@ export function phraseDeLEntree(entree: EntreeDHistorique, voisines: readonly En
       const nom = libelle ? `« ${libelle} »` : '';
       const issue = ISSUES_DE_CIRCUIT[entree.outcome ?? ''] ?? entree.outcome ?? '';
       if (entree.closedBy === 'deleted') return `Circuit ${nom} annulé : l'enregistrement est supprimé`.replace('  ', ' ');
+      if (entree.closedBy === 'update') return `Circuit ${nom} annulé : l'application a été mise à jour`.replace('  ', ' ');
       return `Circuit ${nom} clos : ${issue}`.replace('  ', ' ');
     }
     default:
@@ -57,8 +60,8 @@ export function valeursDeLEntree(meta: MetaApplication, entite: Reference, entre
     .filter((x): x is string => x !== null);
 }
 
-export function PanneauDHistorique({ entite, id, version }: { entite: Reference; id: string; version?: number }) {
-  const [ouvert, setOuvert] = useState(false);
+export function PanneauDHistorique({ entite, id, version, ouvertDOffice = false }: { entite: Reference; id: string; version?: number; ouvertDOffice?: boolean }) {
+  const [ouvert, setOuvert] = useState(ouvertDOffice);
   return (
     <Collapse
       className="df-historique"

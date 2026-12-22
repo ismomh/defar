@@ -21,6 +21,7 @@ export const MODULES_CLIENT = [
   'commun',
   'contexte',
   'dessin',
+  'effet-donnees',
   'etat',
   'flux',
   'historique-apercu',
@@ -65,8 +66,10 @@ export const MODULES_CLIENT = [
   'vue-scenarios',
   'etape-scenario',
   'surfaces-scenarios',
+  'surfaces-vues',
   'vue-saisie',
   'vue-structures',
+  'vue-versions',
   'vues-metier',
 ];
 /** Fichiers servis tels quels par le studio, à la racine (feuille de style, modules partagés avec le serveur). */

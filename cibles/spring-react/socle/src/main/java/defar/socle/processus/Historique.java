@@ -62,8 +62,10 @@ final class Historique {
     static final String TRANSITION = "transition";
     static final String ETAPE = "step";
     static final String CLOTURE = "closed";
+    /** Déplacement d'un état retiré par une mise à jour ; écrit par la migration ({@code EtatsDeplaces}), jamais par le moteur. */
+    static final String DEPLACEMENT = "migrated";
     /** Sortes admises par le paramètre {@code kind} de la lecture, dans l'ordre du contrat. */
-    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE);
+    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE, DEPLACEMENT);
     /** Ce qui a clos les circuits d'un enregistrement supprimé. */
     static final String SUPPRESSION = "deleted";
 
@@ -185,7 +187,7 @@ final class Historique {
      * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement.
      */
     void etape(Session session, Approbation a, int i, String issue, String ouverteLe) {
-        TransitionDe td = workflows.transition(a.entite, a.transition);
+        TransitionDe td = workflows.transitionDe(a);
         Circuit circuit = td.workflow().circuits().get(a.circuit);
         Workflows.Etape def = circuit.etapes().get(i);
         Entree entree = new Entree(ETAPE);
@@ -208,7 +210,7 @@ final class Historique {
 
     /** Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}. */
     void cloture(Session session, Approbation a, String issue, String closePar) {
-        Circuit circuit = workflows.transition(a.entite, a.transition).workflow().circuits().get(a.circuit);
+        Circuit circuit = workflows.transitionDe(a).workflow().circuits().get(a.circuit);
         Entree entree = new Entree(CLOTURE);
         entree.circuit = circuit.id();
         entree.run = a.id;
@@ -445,6 +447,12 @@ final class Historique {
             case TRANSITION -> {
                 sortie.put("transition", l.transition());
                 sortie.put("transitionLabel", l.libelles().get("transitionLabel"));
+                sortie.put("from", l.depart());
+                sortie.put("fromLabel", l.libelles().get("fromLabel"));
+                sortie.put("to", l.arrivee());
+                sortie.put("toLabel", l.libelles().get("toLabel"));
+            }
+            case DEPLACEMENT -> {
                 sortie.put("from", l.depart());
                 sortie.put("fromLabel", l.libelles().get("fromLabel"));
                 sortie.put("to", l.arrivee());

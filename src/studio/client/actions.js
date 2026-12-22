@@ -15,6 +15,8 @@ import { phraseContrainte } from './surfaces-objets.js';
 import { jouerDepuisLaPage } from './vue-scenarios.js';
 import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
+import { agirSurLEffet } from './effet-donnees.js';
+import { agirSurLaVersion } from './vue-versions.js';
 import { exporterBon, fabriquerBon, signerBon, telechargerBonDetaille } from './vue-bon.js';
 
 /**
@@ -137,6 +139,7 @@ export async function agir(action, element) {
   etat.occupe = true;
   try {
     if (await agirSurSaisie(action, element)) return;
+    if (await agirSurLEffet(action, element) || await agirSurLaVersion(action)) return;
     const p = etat.proposition;
     if (action === 'proposer') {
       // « Proposer un changement » depuis une vue du modèle : l'assistant s'ouvre sur une nouvelle demande
@@ -270,7 +273,8 @@ export async function agir(action, element) {
     }
     if (action === 'scenario-amorce') { amorcer(element.dataset.titre); return; }
     if (action === 'scenario-deplier') {
-      for (const d of document.querySelectorAll('[data-etapes-scenario] details')) d.open = true;
+      // Les étapes repliées seulement : les menus d'actions sont aussi des <details>, et restent fermés.
+      for (const d of document.querySelectorAll('[data-etapes-scenario] details:not([data-menu-actions])')) d.open = true;
       return;
     }
     if (action === 'scenarios-jouer' || action === 'scenario-jouer') {
