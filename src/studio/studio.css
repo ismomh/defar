@@ -767,6 +767,44 @@ a.studio-bouton { text-decoration: none; color: var(--atelier-ink); }
 .studio-comparer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--atelier-space-2) var(--atelier-space-3); font: var(--atelier-body); }
 .studio-comparer h3 { flex: 1 1 120px; }
 .studio-comparer label { color: var(--atelier-ink-secondary); }
+.studio-membres { display: flex; flex-direction: column; gap: 24px; }
+.studio-membres > [role=status]:empty { display: none; }
+.studio-membres .studio-entete { margin-bottom: 0; }
+.studio-membres h2 { margin: 0; font: var(--atelier-heading); letter-spacing: 0; }
+.studio-membres table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); font: var(--atelier-body); }
+.studio-membres :is(th, td) { padding: 12px 14px; text-align: left; vertical-align: middle; font-weight: 400; }
+.studio-membres thead th { padding: 10px 14px; font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); }
+.studio-membres thead :is(th:nth-child(2), th:nth-child(3)) { width: 26%; }
+.studio-membres tbody :is(th, td) { border-top: 1px solid var(--atelier-hairline); }
+.studio-membres strong { font-weight: 500; overflow-wrap: anywhere; }
+.studio-membres #membres-seul { margin: -12px 0 0; }
+.studio-membre { display: flex; align-items: center; gap: 10px; }
+.studio-membre .studio-petit, .studio-coche :is(strong, .studio-petit) { display: block; }
+.studio-membres select { height: var(--atelier-size-control); box-sizing: border-box; max-width: 100%; padding: 6px 10px; border: 1px solid var(--atelier-field-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink); font: var(--atelier-body); }
+.studio-membres select:disabled { opacity: 1; border-color: var(--atelier-hairline); background: var(--atelier-surface-muted); color: var(--atelier-ink-secondary); }
+.studio-membres select[aria-invalid] { border-color: var(--atelier-removed); }
+.studio-membres .est-faute { color: var(--atelier-removed); font-weight: 500; }
+.studio-membres .studio-carte-confirmation { max-width: 620px; box-sizing: border-box; }
+.studio-coche { display: flex; align-items: flex-start; gap: 10px; }
+.studio-coche input { width: 16px; height: 16px; flex: none; margin: 2px 0 0; accent-color: var(--atelier-accent); }
+.studio-ajout { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.studio-ajout > div { display: flex; flex-direction: column; gap: 6px; font: var(--atelier-body); }
+.studio-ajout label { font-weight: 500; }
+.studio-ajout #ajout-personne { min-width: 220px; }
+.studio-membres dl { margin: 0; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 16px; max-width: 720px; font: var(--atelier-body); }
+.studio-membres dt { font-weight: 500; }
+.studio-membres dd { margin: 0; }
+.studio-hors-vue { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 720px) {
+  .studio-membres thead { display: none; }
+  .studio-membres tr { display: grid; gap: 10px; padding: 14px; }
+  .studio-membres tr + tr { border-top: 1px solid var(--atelier-hairline); }
+  .studio-membres tbody :is(th, td) { display: block; padding: 0; border: 0; }
+  .studio-membres table, .studio-membres tbody { display: block; }
+  .studio-membres td[data-titre]::before { content: attr(data-titre); display: block; font: var(--atelier-caption); color: var(--atelier-ink-secondary); }
+  .studio-membres dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .studio-membres dd { margin-bottom: 10px; }
+}
 @media (max-width: 1216px) { .studio-versions { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Écran étroit (téléphone) : le menu reste un rail d'icônes à gauche, replié par défaut ---------------- */

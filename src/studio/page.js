@@ -26,7 +26,7 @@ export const MODULES_CLIENT = [
   'historique-apercu',
   'modele',
   'personne',
-  'publication',
+  'membres', 'publication',
   'recherche',
   'saisie',
   'seance',

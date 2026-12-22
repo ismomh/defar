@@ -2,8 +2,8 @@
 // Captures du Studio Web pour la documentation et la comparaison à la maquette UX-E, en thème clair et sombre :
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
-// Playwright. Étapes 1 à 4 du travail P7 : connexion et mots de passe, accueil et création, barre de
-// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4). `--etape 3` : cette
+// Playwright. Étapes 1 à 5 du travail P7 : connexion et mots de passe, accueil et création, barre de
+// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5). `--etape 3` : cette
 // étape seule.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,7 +21,7 @@ mkdirSync(sortie, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PHRASE = 'trois baobabs au bord';
 
-const banc = await ouvrirBanc({ wf, comptes: true, organisation: false });
+const banc = await ouvrirBanc({ wf, comptes: true, organisation: false, ia: { cle: 'sans-objet', modele: 'modele-d-essai', plafondMois: 20, plafondProjet: 10, fournisseur: 'http://127.0.0.1:9' } }); // aucun appel n'est fait
 const navigateur = await chromium.launch();
 try {
   banc.registre.admettre({ identifiant: 'awa@exemple.test', nom: 'Awa Exemple' });
@@ -254,6 +254,40 @@ try {
       await moussa.getByText('un autre responsable publiera').waitFor();
       await moussa.setViewportSize({ width: 390, height: 844 });
       await prendre('33-autre-personne-telephone', moussa, { fullPage: true });
+      await Promise.all([c1.close(), c2.close()]);
+    }
+  }
+
+  // Étape 5 : membres ; un projet par thème.
+  if (themes('5').length) {
+    for (const [n, nom] of [['moussa', 'Moussa Exemple'], ['fatou', 'Fatou Exemple'], ['khady', 'Khady Exemple']]) if (!banc.registre.personnes().some((p) => p.identifiant.startsWith(n))) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom });
+    for (const [theme, colorScheme] of themes('5')) {
+      const id = await banc.installer('conges', { moussa: 'responsable', awa: 'concepteur', fatou: 'lecteur' }, theme === 'clair' ? 'Absences de la direction' : 'Absences de l\'agence');
+      banc.registre.definirMembre(id, { personne: banc.idDe('awa'), assistant: true });
+      const [{ page: awa, contexte: c1 }, { page: moussa, contexte: c2 }] = [await session('awa', { colorScheme }), await session('moussa', { colorScheme })];
+      const prendre = (n, page, options = {}) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, ...options });
+      const ouvrir = async (page, ancre) => { await page.goto(`${adresse}/p/${id}/${ancre}`); await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert'); };
+      await ouvrir(awa, '#/modele/objets/conges/DemandeConge');
+      const champ = awa.locator('[data-modele-detail] textarea').first();
+      await champ.fill('Absence demandée par un agent.');
+      const enregistree = awa.waitForResponse((r) => r.url().endsWith('/api/saisies'));
+      await champ.blur();
+      await enregistree;
+      await ouvrir(moussa, '#/membres');
+      await moussa.locator('.studio-membres table').waitFor();
+      await moussa.setViewportSize({ width: 1440, height: 1080 });
+      await prendre('34-membres', moussa);
+      await moussa.getByRole('button', { name: 'Retirer Awa Exemple' }).click();
+      await moussa.setViewportSize({ width: 1440, height: 1240 });
+      await prendre('35-membres-retrait', moussa);
+      await moussa.keyboard.press('Escape');
+      await ouvrir(awa, '#/membres');
+      await awa.locator('.studio-membres table').waitFor();
+      await prendre('36-membres-lecture', awa);
+      await moussa.setViewportSize({ width: 1024, height: 1080 });
+      await prendre('37-membres-tablette', moussa);
+      await moussa.setViewportSize({ width: 390, height: 844 });
+      await prendre('38-membres-telephone', moussa, { fullPage: true });
       await Promise.all([c1.close(), c2.close()]);
     }
   }

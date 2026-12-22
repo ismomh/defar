@@ -104,7 +104,7 @@ export function creerPasserelle(config) {
   // Premier lancement : l'administrateur nommé par l'exploitant est admis.
   if (config.administrateur && !registre.personnes().length) registre.admettre({ identifiant: config.administrateur, administrateur: true });
 
-  const controlerFlux = () => { for (const f of flux) if (!f.valide()) f.couper(); };
+  const controlerFlux = () => { for (const f of flux) if (!f.valide()) { flux.delete(f); f.couper(); } };
   const horloge = setInterval(controlerFlux, limites.controleDesFlux);
   horloge.unref();
 
@@ -418,6 +418,24 @@ export function creerPasserelle(config) {
     throw new Refus(404, 'introuvable');
   }
 
+  /**
+   * Membres d'un projet, par leur nom ; pour un responsable, les personnes admises qu'il peut ajouter et celles qui ont
+   * modifié le brouillon. L'identifiant ne sert qu'à lui, et qu'à distinguer deux personnes du même nom.
+   */
+  async function membresVus(projet, droit) {
+    const gere = permet(droit, 'gerer');
+    const admises = registre.personnes();
+    const homonyme = (nom) => admises.filter((p) => p.nom === nom).length > 1;
+    const nommer = ({ id, nom, identifiant }) => ({ id, nom, ...(gere && homonyme(nom) ? { identifiant } : {}) });
+    const membres = registre.membres(projet);
+    const parNom = (a, b) => a.nom.localeCompare(b.nom, 'fr');
+    return {
+      membres: membres.map((m) => ({ ...nommer(m), droit: m.droit, assistant: m.assistant })),
+      assistantActif: Boolean(relais),
+      ...(gere ? { admissibles: admises.filter((p) => !membres.some((m) => m.id === p.id)).map(nommer).sort(parNom), auteurs: await publications.auteurs(projet).catch(() => []) } : {}),
+    };
+  }
+
   /** Page « Publier », demande de publication, et règle « une autre personne publie ». */
   async function servirPublication(req, [, projet, quoi], personne) {
     const droit = registre.droit(projet, personne.id);
@@ -502,7 +520,7 @@ export function creerPasserelle(config) {
       const [, projet, quoi] = m;
       const droit = registre.droit(projet, personne.id);
       if (!droit) throw new Refus(404, 'projet introuvable');
-      if (lire) return { corps: quoi === 'membres' ? { membres: registre.membres(projet) } : { main: mains.lire(projet) } };
+      if (lire) return { corps: quoi === 'membres' ? await membresVus(projet, droit) : { main: mains.lire(projet) } };
       if (req.method !== 'POST') throw new Refus(405, 'méthode non permise');
       const corps = await lireJson(req);
       if (quoi === 'membres') {
@@ -511,7 +529,8 @@ export function creerPasserelle(config) {
         // Devenue lectrice, une personne ne garde pas la main.
         const main = mains.lire(projet);
         if (main && !permet(registre.droit(projet, main.id), 'modifier')) mains.rendre(projet, main.id);
-        return { corps: { membres: registre.membres(projet) } };
+        pousser(projet, 'contexte', {});
+        return { corps: await membresVus(projet, registre.droit(projet, personne.id)) };
       }
       if (corps.action === 'rendre') mains.rendre(projet, personne.id);
       else if (corps.action === 'prendre' || corps.action === 'reprendre') {
@@ -535,6 +554,7 @@ export function creerPasserelle(config) {
       registre.retirerMembre(m[1], m[2], personne);
       mains.rendre(m[1], m[2]);
       controlerFlux();
+      pousser(m[1], 'contexte', {});
       return { corps: { retire: true } };
     }
     if (chemin === '/studio/personnes') {

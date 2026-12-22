@@ -12,7 +12,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
   accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock',
-  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', nouvelle: 'plus',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'clock', membres: 'users', nouvelle: 'plus',
 };
 
 /**
@@ -86,6 +86,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
     entree('accueil', 'Vue d\'ensemble', '#/'),
     entree('besoin', 'Besoin', '#/besoin', b?.aConfirmer ? `${b.aConfirmer} à confirmer` : ''),
     entree('anomalies', 'Anomalies', '#/anomalies', v.erreurs ? `!${v.erreurs}` : String(v.avertissements ?? 0)),
+    ...(web ? [entree('membres', 'Membres', '#/membres')] : []),
     '# Modèle',
     entree('objets', 'Objets gérés', '#/modele/objets', String(k.objets)),
     ...(montrer('cycles', k.cycles) ? [entree('cycles', 'Cycles de vie', '#/modele/cycles', String(k.cycles))] : []),

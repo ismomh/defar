@@ -19,7 +19,7 @@ const trace = (nom, taille = 18) => `<svg width="${taille}" height="${taille}" v
 export const heure = (iso) => { const d = new Date(iso); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
 export const jour = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const prenom = (nom) => nom.split(' ')[0];
-const initiales = (nom) => nom.split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+export const initiales = (nom) => nom.split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
 const adresse = () => `/studio/projets/${etat.projetWeb.id}`;
 
 /** Redessine sans toucher au champ où l'on écrit. */

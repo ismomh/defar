@@ -52,7 +52,7 @@
 
 ### Publication et versions
 
-> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; le fichier exporté porte le numéro de la version (`<projet>-v3.zip`) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » viendra avec l'écran « Membres » : sa route et son refus sont faits. « Importer dans ce projet » viendra avec l'import.
+> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; le fichier exporté porte le numéro de la version (`<projet>-v3.zip`) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » est dans l'écran « Membres ». « Importer dans ce projet » viendra avec l'import.
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
@@ -66,6 +66,8 @@
 | Comparer au brouillon en cours | Absent | la comparaison ne connaît que des versions |
 
 ### Membres
+
+> **Étape faite le 22 décembre 2026** (captures 34 à 38). Différences avec la maquette : la case de l'assistant est fermée pour un lecteur (« Pas pour un lecteur »), qui ne pourrait pas s'en servir ; deux personnes du même nom se distinguent par leur identifiant, montré au seul responsable ; quand la règle « Faire publier par une autre personne » est cochée dans un projet à un seul responsable, la page prévient qu'il pourrait ne plus pouvoir publier. Sur un téléphone, le tableau se lit personne par personne.
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|

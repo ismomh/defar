@@ -57,6 +57,12 @@ export function creerPublications({ registre, revisions, mains, processus, appel
       };
     },
 
+    /** Personnes qui ont modifié le brouillon ouvert : leurs identifiants. */
+    async auteurs(projet) {
+      const { corps } = await appeler(await processus.ouvrir(projet), 'GET', '/api/brouillon');
+      return corps.ouvert ? [...auteursDuBrouillon(corps)] : [];
+    },
+
     /** Demande la publication à un responsable, avec la phrase proposée, et rend la main. */
     async demander(projet, personne, phrase) {
       const cible = await processus.ouvrir(projet);
