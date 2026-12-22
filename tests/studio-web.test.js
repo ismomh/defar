@@ -88,7 +88,7 @@ describe('Studio Web : connexion', () => {
     const fin = await n.aller('/connexion?suite=https%3A%2F%2Failleurs.exemple%2Fp%2Fx%2F', { suivre: true });
     assert.equal(fin.status, 200, 'une adresse d\'ailleurs est ignorée');
     assert.match(fin.texte, /Bonjour Awa Exemple/);
-    assert.deepEqual(Object.keys((await n.appeler('GET', '/studio/moi')).corps), ['id', 'identifiant', 'nom', 'administrateur']);
+    assert.deepEqual(Object.keys((await n.appeler('GET', '/studio/moi')).corps), ['id', 'identifiant', 'nom', 'administrateur', 'motDePasse', 'organisation']);
   });
 
   test('le cookie est illisible par la page et ne porte aucun jeton', async () => {
@@ -471,6 +471,69 @@ test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !
     assert.match(page.url(), /\/p\/gestion-salles\/$/);
     await page.goto(`${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`);
     await page.getByText('Salle', { exact: true }).first().waitFor();
+    assert.deepEqual(erreurs, []);
+  } finally { await navigateur.close(); await banc.fermer(); }
+});
+
+test('Studio Web dans un navigateur : session expirée pendant une saisie, et trop d\'essais', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
+  assert.ok(wf && chromium, 'wf et Playwright sont exigés');
+  const banc = await ouvrirBanc({ wf, comptes: true });
+  const navigateur = await chromium.launch();
+  try {
+    banc.admettre('awa');
+    await banc.installer('gestion-salles', { awa: 'responsable' });
+    const contexte = await navigateur.newContext();
+    const page = await contexte.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    const { secret } = creerComptes(banc.config).inviter(banc.idDe('awa'));
+    const phrase = 'trois baobabs au bord';
+    await page.goto(`${banc.config.adresse}/invitation?jeton=${secret}`);
+    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill(phrase);
+    await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
+    const fiche = `${banc.config.adresse}${P}/#/modele/objets/reservations/Salle`;
+    await page.goto(fiche);
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+    const champ = page.locator('[data-modele-detail] textarea').first();
+
+    // La session disparaît pendant la saisie : l'enregistrement attend, le texte reste, puis part après la connexion.
+    await contexte.clearCookies();
+    await champ.fill('Salle de réunion du siège, avec écran.');
+    await champ.blur();
+    await page.getByRole('heading', { name: 'Votre session a expiré' }).waitFor();
+    assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
+    await page.getByLabel('Mot de passe de awa@exemple.test').fill('faux');
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.getByText('Mot de passe incorrect.').waitFor();
+    await page.getByLabel('Mot de passe de awa@exemple.test').fill(phrase);
+    const enregistree = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.getByText('Vous êtes reconnecté.').waitFor();
+    await enregistree;
+    assert.equal(await champ.inputValue(), 'Salle de réunion du siège, avec écran.');
+    await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
+
+    // Page rechargée sans session : la page de connexion dit où l'on revient, et y revient.
+    await contexte.addCookies([{ name: 'defar-studio', value: 'perime', url: banc.config.adresse }]);
+    await page.reload();
+    await page.getByText(/vous reviendrez à .+ › Objets gérés › Salle\./).waitFor();
+    assert.equal(await page.getByLabel('Identifiant').inputValue(), 'awa@exemple.test');
+    await page.getByLabel('Mot de passe').fill(phrase);
+    await page.getByRole('button', { name: 'Se reconnecter' }).click();
+    await page.waitForURL(fiche);
+    await page.locator('[data-titre-fiche]').filter({ hasText: 'Salle' }).waitFor();
+
+    // Trop d'essais : l'heure du prochain, puis les champs rendus à cette heure, sans recharger.
+    const autre = await (await navigateur.newContext()).newPage();
+    await autre.clock.install();
+    await autre.goto(`${banc.config.adresse}/connexion`);
+    await autre.getByLabel('Identifiant').fill('inconnu@exemple.test');
+    for (let i = 0; i < 5; i += 1) { await autre.getByLabel('Mot de passe').fill('faux'); await Promise.all([autre.waitForNavigation(), autre.getByRole('button', { name: 'Se connecter' }).click()]); }
+    await autre.getByText(/Vous pourrez réessayer à \d+ h \d\d, dans 1 minute\./).waitFor();
+    assert.equal(await autre.getByRole('button', { name: 'Se connecter' }).isDisabled(), true);
+    await autre.clock.fastForward(61000);
+    await autre.getByText('Vous pouvez réessayer.').waitFor();
+    assert.deepEqual([await autre.getByRole('button', { name: 'Se connecter' }).isDisabled(), await autre.getByLabel('Mot de passe').isEditable()], [false, true]);
     assert.deepEqual(erreurs, []);
   } finally { await navigateur.close(); await banc.fermer(); }
 });

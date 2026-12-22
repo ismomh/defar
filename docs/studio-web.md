@@ -65,7 +65,7 @@ Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, p
 
 - **Comptes du studio.** L'administrateur admet une personne et lui transmet un lien, valable sept jours et une fois. Elle choisit son mot de passe : 12 caractères au moins, sans son nom. Seule une empreinte scrypt salée est gardée, dans `studio/comptes.json`. Au cinquième essai manqué, l'attente commence à une minute et double jusqu'à quinze ; la réponse ne dit jamais si un compte existe. Mot de passe oublié : un nouveau lien. Changer de mot de passe ferme les autres sessions. Il n'y a pas de second facteur : pour l'exiger, brancher un fournisseur d'identité et poser `DEFAR_STUDIO_COMPTES=non`.
 - **Fournisseur d'identité, en option.** Code OIDC avec PKCE. Une personne admise est liée à son compte à sa première venue ; ensuite, un autre compte au même courriel n'entre pas.
-- **Session.** Le navigateur ne reçoit qu'un cookie illisible par la page. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail.
+- **Session.** Le navigateur ne reçoit qu'un cookie illisible par la page. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail. Expirée pendant un travail, elle se redonne sur place : la page garde la saisie en cours et ne la remet qu'à la même personne. Un lien ou un rechargement ramène à la page interne où l'on était.
 - **Droits.** Lecteur, concepteur, responsable, vérifiés à chaque requête par la table fermée de `src/studio-web/droits.js`. Une route nouvelle du studio fait échouer un test tant qu'elle n'y est pas classée. Un non-membre, administrateur compris, reçoit « introuvable ».
 - **Le projet publié ne change qu'à la publication.** Accepter une proposition, décider d'une hypothèse ou approuver un rendu sans brouillon ouvre d'abord un brouillon.
 - **Une version par publication**, au nom de qui publie, avec une phrase. Repartir d'une version antérieure ouvre un brouillon avec son contenu : on le relit, puis on le publie comme une version de plus. L'historique n'est jamais réécrit. Les parties à implémenter ne reculent pas : leur code se reprend par un développeur.
@@ -93,7 +93,8 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
 | `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
 | `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
-| `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
+| `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) ; page `/mot-de-passe` | toute personne admise |
+| `POST /studio/reconnexion` (`{ identifiant, motDePasse }`) : session expirée, sans quitter la page ouverte ; `429` avec `attente` (secondes) après trop d'essais | sans session, depuis une page du studio |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
 | `/p/<projet>/api/…` | le studio du projet, selon la table des droits |
 
@@ -126,7 +127,7 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici. La reconnexion sur place est dans `src/studio/client/seance.js`, sans effet en local ; `src/studio-web/client/entree.js` complète les pages de connexion, qui marchent sans lui.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
 `tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

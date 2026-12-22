@@ -626,6 +626,24 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
   .studio-document-trois { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ---- Session du Studio Web (client/seance.js) : bandeau au-dessus du contenu, jamais dans le studio local ---- */
+.studio-app .wf-layout.is-full-header:has(> .studio-seance) { grid-template-areas: "head head" "side seance" "side main" "side foot"; grid-template-rows: auto auto 1fr auto; }
+.studio-seance { grid-area: seance; min-width: 0; position: sticky; top: calc(var(--atelier-size-header) + var(--atelier-space-3)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 24px 40px; padding: 16px 20px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); background: var(--atelier-changed-soft); font: var(--atelier-body); }
+.studio-seance.est-reprise { padding: 12px 16px; background: var(--atelier-added-soft); }
+.studio-seance h2 { margin: 0; font: var(--atelier-heading); letter-spacing: 0; }
+.studio-seance p { margin: 0; }
+.studio-seance-texte { flex: 1 1 320px; }
+.studio-seance form { flex: 1 1 340px; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.studio-seance label { font-weight: 500; }
+.studio-seance-champ { display: flex; gap: var(--atelier-space-2); }
+.studio-seance input { flex: 1; min-width: 0; height: var(--atelier-size-control); box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--atelier-field-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink); font: inherit; }
+.studio-seance input[readonly] { background: var(--atelier-surface-muted); border-color: var(--atelier-control-border); color: var(--atelier-ink-tertiary); }
+.studio-seance button { height: var(--atelier-size-control); padding: 0 14px; border: 1px solid transparent; border-radius: var(--atelier-radius-md); background: var(--atelier-accent); color: var(--atelier-on-accent); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.studio-seance button:disabled { background: var(--atelier-surface-control); color: var(--atelier-ink-secondary); cursor: not-allowed; }
+.studio-seance #seance-aide { color: var(--atelier-ink-secondary); }
+.studio-seance #seance-aide.est-faute { color: var(--atelier-removed); font-weight: 500; }
+@media (max-width: 720px) { .studio-seance { top: var(--atelier-space-3); margin: 16px; } }
+
 /* ---- Écran étroit (téléphone) : le menu reste un rail d'icônes à gauche, replié par défaut ---------------- */
 @media (max-width: 900px) {
   .studio-deux-colonnes { grid-template-columns: minmax(0, 1fr); }

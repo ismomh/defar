@@ -17,7 +17,9 @@
 
 ### Connexion et mots de passe
 
-| Sujet | État | Ce qui manque côté serveur |
+> **Étape faite le 22 décembre 2026** (captures `docs/captures/studio-web/`, `node scripts/capturer-studio-web.mjs`). L'heure du prochain essai est écrite par le navigateur, à l'heure de la personne. La session expirée ne retire plus la page : les requêtes refusées repartent après la reconnexion (`src/studio/client/seance.js`). Le menu du compte, qui mène à « Changer mon mot de passe », vient avec la barre ; d'ici là le lien est sur « Mes projets ».
+
+| Sujet | État avant P7 | Ce qui manquait côté serveur |
 |---|---|---|
 | Connexion, message unique, lien d'invitation, lien expiré, compte non admis | Déjà là | — |
 | Trop d'essais | À compléter | l'heure du prochain essai ; la page rend les champs inactifs jusque-là |

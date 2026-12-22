@@ -26,6 +26,7 @@ export const MODULES_CLIENT = [
   'personne',
   'recherche',
   'saisie',
+  'seance',
   'studio',
   'surfaces-besoin',
   'surfaces-cycles',

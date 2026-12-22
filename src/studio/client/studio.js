@@ -14,6 +14,7 @@ import { ouvrirFlux, saisieEnCours } from './flux.js';
 import { filtrerColonne } from './modele.js';
 import { choisirPremierePersona, filtrerPersonas } from './personne.js';
 import { fermerRecherche } from './recherche.js';
+import { demarrerSeance } from './seance.js';
 import { filtrerChoix, lireChamp, rechargerFormulaire, saisirChamp } from './saisie.js';
 import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
@@ -244,4 +245,5 @@ function afficherErreur(e) {
   etat.signature = null;
   racine.innerHTML = `<wf-alert variant="error" title="Studio indisponible" data-studio-indisponible>${echapper(`Le studio n'a pas pu lire l'état du modèle (${e.message}). La page se rétablira d'elle-même dès qu'il sera de nouveau lisible.`)}</wf-alert>`;
 }
+demarrerSeance();
 charger().then(ouvrirFlux, (e) => { afficherErreur(e); ouvrirFlux(); });

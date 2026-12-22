@@ -9,10 +9,27 @@ export const JETON = new URLSearchParams(location.search).get('jeton') ?? '';
  */
 export const adresseApi = (chemin) => `${location.pathname.replace(/\/[^/]*$/, '')}${chemin}`;
 
+/**
+ * Studio Web seulement (seance.js) : session expirée pendant le travail. `reprendre` rend une promesse, tenue quand la
+ * personne s'est reconnectée sur place ; `enCours` jusque-là. En local, aucune session : la réponse 401 est rendue telle quelle.
+ */
+export const seance = { reprendre: null, enCours: false };
+
+/** Requête à l'API du studio, avec le jeton de la page. Refusée faute de session, elle n'a rien fait : elle repart après la reconnexion. */
+export async function demander(chemin, options = {}) {
+  for (;;) {
+    const r = await fetch(adresseApi(chemin), { ...options, headers: { 'x-defar-jeton': JETON, ...options.headers } });
+    if (r.status !== 401 || !seance.reprendre) return r;
+    const { code } = await r.clone().json().catch(() => ({}));
+    if (code !== 'session-terminee') return r;
+    await seance.reprendre();
+  }
+}
+
 export async function appeler(methode, chemin, corps) {
-  const r = await fetch(adresseApi(chemin), {
+  const r = await demander(chemin, {
     method: methode,
-    headers: { 'x-defar-jeton': JETON, ...(corps !== undefined ? { 'content-type': 'application/json' } : {}) },
+    headers: corps !== undefined ? { 'content-type': 'application/json' } : {},
     body: corps !== undefined ? JSON.stringify(corps) : undefined,
   });
   const donnees = await r.json().catch(() => ({}));
@@ -58,7 +75,7 @@ export async function ecrireSaisie(chemin, corps, ecritures) {
  * (ETag), le serveur répond 304 sans corps si elle n'a pas changé. Rend { inchangee: true } ou { fiche }.
  */
 export async function appelerFiche(chemin, etag) {
-  const r = await fetch(adresseApi(chemin), { headers: { 'x-defar-jeton': JETON, ...(etag ? { 'if-none-match': etag } : {}) }, cache: 'no-store' });
+  const r = await demander(chemin, { headers: etag ? { 'if-none-match': etag } : {}, cache: 'no-store' });
   if (r.status === 304) return { inchangee: true };
   const donnees = await r.json().catch(() => ({}));
   if (!r.ok) {

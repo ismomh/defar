@@ -2,7 +2,7 @@
 // unique (EventSource n'envoie pas d'en-tête), ouvre le flux et se met à jour sur événement. Si le flux tombe, elle se
 // reconnecte d'elle-même (attente croissante, un nouveau ticket à chaque fois) et, en attendant, interroge lentement
 // le serveur (repli). Aucun redessin sous une saisie en cours.
-import { adresseApi, appeler, ecrituresEnVol } from './api.js';
+import { adresseApi, appeler, ecrituresEnVol, seance } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
 import { etat, racine } from './etat.js';
 import { zoneConversation } from './vue-assistant.js';
@@ -91,7 +91,7 @@ function surveillerSilence() {
 
 function demarrerRepli() {
   if (liaison.repli) return;
-  liaison.repli = setInterval(() => { charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
+  liaison.repli = setInterval(() => { if (seance.enCours) return; charger({ garderMessage: true, siChange: true }).catch(() => {}); }, REPLI);
 }
 function arreterRepli() { clearInterval(liaison.repli); liaison.repli = null; }
 

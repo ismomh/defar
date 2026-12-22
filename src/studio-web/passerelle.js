@@ -18,7 +18,7 @@ import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerMains } from './main.js';
-import { pageConnexion, pageMessage, pageMotDePasse, pageProjets, POLITIQUE_PAGES } from './pages.js';
+import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, pageProjets, POLITIQUE_PAGES } from './pages.js';
 import { creerProcessus, environnementDUnProjet } from './processus.js';
 import { creerRelais } from './relais-ia.js';
 import { creerRevisions } from './revisions.js';
@@ -45,6 +45,7 @@ const envoyer = (res, status, corps, type, entetes = {}) => {
 const json = (res, status, corps, entetes) => envoyer(res, status, JSON.stringify(corps), TYPES.json, entetes);
 // « same-origin » : sans lui, l'envoi d'un formulaire de ces pages annoncerait une origine nulle.
 const html = (res, status, corps, entetes) => envoyer(res, status, corps, TYPES.html, { 'referrer-policy': 'same-origin', 'content-security-policy': POLITIQUE_PAGES, ...entetes });
+const phraseDe = (message) => `${message[0].toUpperCase()}${message.slice(1)}.`;
 const renvoyer = (res, adresse, entetes = {}) => { res.writeHead(302, { location: adresse, 'cache-control': 'no-store', ...SURS, ...entetes }); res.end(); };
 
 async function lireOctets(req, max = CORPS_MAX) {
@@ -257,6 +258,7 @@ export function creerPasserelle(config) {
     let fichier = null;
     if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
+    if (chemin === '/entree.js') fichier = new URL('./client/entree.js', import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
@@ -376,7 +378,7 @@ export function creerPasserelle(config) {
     const lire = req.method === 'GET';
     if (!lire) verifierOrigine(req);
     const administrer = () => { if (!personne.administrateur) throw new Refus(404, 'introuvable'); };
-    if (chemin === '/studio/moi' && lire) return { corps: personne };
+    if (chemin === '/studio/moi' && lire) return { corps: { ...personne, motDePasse: aUnMotDePasse(personne), organisation: Boolean(connexion) } };
     if (chemin === '/studio/deconnexion' && req.method === 'POST') {
       const s = sessions.lire(session);
       sessions.retirer(session);
@@ -459,12 +461,7 @@ export function creerPasserelle(config) {
     }
     if (chemin === '/studio/mot-de-passe' && req.method === 'POST' && comptes) {
       const { actuel, nouveau } = await lireJson(req);
-      if (!await comptes.verifier(personne.identifiant, personne.id, typeof actuel === 'string' ? actuel : '')) throw new Refus(403, 'le mot de passe actuel n\'est pas le bon', 'mot-de-passe-refuse');
-      const defaut = defautDuMotDePasse(nouveau, personne);
-      if (defaut) throw new Refus(400, `nouveau mot de passe : ${defaut}`, 'mot-de-passe-faible');
-      await comptes.changer(personne.id, nouveau);
-      registre.journaliser('mot-de-passe-change', { par: personne });
-      fermerSessions(personne.id, session);
+      await changerMotDePasse(personne, session, typeof actuel === 'string' ? actuel : '', nouveau);
       return { corps: { change: true } };
     }
     m = /^\/studio\/personnes\/(u[0-9a-f]{12})$/.exec(chemin);
@@ -480,11 +477,23 @@ export function creerPasserelle(config) {
     throw new Refus(404, 'introuvable');
   }
 
-  /** Page demandée avant la connexion : une adresse du studio, jamais d'ailleurs. */
+  const aUnMotDePasse = (personne) => Boolean(comptes?.aUnMotDePasse(personne.id));
+
+  /** Change le mot de passe de la personne connectée ; ses autres sessions se ferment. */
+  async function changerMotDePasse(personne, session, actuel, nouveau) {
+    if (!await comptes.verifier(personne.identifiant, personne.id, actuel)) throw new Refus(403, 'le mot de passe actuel n\'est pas le bon', 'mot-de-passe-refuse');
+    const defaut = defautDuMotDePasse(nouveau, personne);
+    if (defaut) throw new Refus(400, `nouveau mot de passe : ${defaut}`, 'mot-de-passe-faible');
+    await comptes.changer(personne.id, nouveau);
+    registre.journaliser('mot-de-passe-change', { par: personne });
+    fermerSessions(personne.id, session);
+  }
+
+  /** Page demandée avant la connexion, avec son ancre : une adresse du studio, jamais d'ailleurs. */
   const suiteSure = (v) => {
     try {
       const u = new URL(v ?? '/', config.adresse);
-      return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? u.pathname : '/';
+      return u.origin === config.adresse && /^\/p\/[a-z0-9-]{1,60}\/$/.test(u.pathname) ? `${u.pathname}${/^#\/[\w%./?=&~:-]{0,500}$/.test(u.hash) ? u.hash : ''}` : '/';
     } catch { return '/'; }
   };
 
@@ -504,42 +513,91 @@ export function creerPasserelle(config) {
   }
 
   /** Comptes du studio : page de connexion, et choix du mot de passe par un lien d'invitation. */
-  async function servirCompte(req, res, url) {
+  async function servirCompte(req, res, url, secret) {
     const formulaire = req.method === 'POST' ? await lireFormulaire(req) : null;
     if (url.pathname === '/connexion') {
       const suite = suiteSure((formulaire ?? url.searchParams).get('suite'));
-      const afficher = (status, reste = {}) => html(res, status, pageConnexion({ suite, organisation: Boolean(connexion), ...reste }));
+      // Une session d'avant, qui ne vaut plus : la page le dit. Se déconnecter retire le cookie, et ne passe pas par là.
+      const expiree = formulaire ? formulaire.get('expiree') === '1' : Boolean(secret) && !sessions.valable(secret);
+      const afficher = (status, reste = {}) => html(res, status, pageConnexion({ suite, expiree, organisation: Boolean(connexion), ...reste }));
       if (!formulaire) return afficher(200);
       const identifiant = (formulaire.get('identifiant') ?? '').trim().slice(0, 200);
+      const refuser = (status, erreur) => { const attente = Math.ceil(comptes.attente(identifiant) / 1000); return afficher(attente ? 429 : status, { identifiant, erreur, attente }); };
+      if (!identifiant || !formulaire.get('motDePasse')) return refuser(400, 'Écrivez votre identifiant et votre mot de passe.');
       const personne = registre.parIdentifiant(identifiant);
       try {
         if (!await comptes.verifier(identifiant, personne?.id ?? null, formulaire.get('motDePasse') ?? '')) {
           registre.journaliser('connexion-refusee', personne ? { personne: personne.id } : {});
-          return afficher(401, { identifiant, erreur: 'Identifiant ou mot de passe incorrect.' });
+          return refuser(401, 'Identifiant ou mot de passe incorrect.');
         }
       } catch (e) {
         if (!(e instanceof Refus)) throw e;
-        return afficher(e.status, { identifiant, erreur: `${e.message[0].toUpperCase()}${e.message.slice(1)}.` });
+        return refuser(e.status, phraseDe(e.message));
       }
       // Écartée pendant le calcul : elle n'entre pas.
-      if (!registre.personne(personne.id)) return afficher(401, { identifiant, erreur: 'Identifiant ou mot de passe incorrect.' });
+      if (!registre.personne(personne.id)) return refuser(401, 'Identifiant ou mot de passe incorrect.');
+      sessions.retirer(secret);
       return entrer(res, personne, suite);
     }
     const jeton = (formulaire ?? url.searchParams).get('jeton');
     const invitee = comptes.invitee(jeton);
     const personne = invitee ? registre.personne(invitee) : null;
-    const perime = () => html(res, 410, pageMessage('Lien expiré', 'Ce lien a déjà servi, a été remplacé ou date de plus de sept jours. Demandez-en un nouveau à l\'administrateur du studio.', { adresse: '/connexion', libelle: 'Se connecter' }));
+    const perime = () => html(res, 410, pageMessage('Ce lien ne sert plus', 'Il a déjà servi, a été remplacé, ou date de plus de sept jours.', { adresse: '/connexion', libelle: 'Se connecter' }, 'Si vous avez déjà choisi votre mot de passe, connectez-vous. Sinon, demandez un nouveau lien à l\'administrateur du studio.'));
     if (!personne) return perime();
-    const afficher = (status, erreur = null) => html(res, status, pageMotDePasse({ personne, jeton, longueur: LONGUEUR_MIN, erreur }));
+    const afficher = (status, erreur = null, vises = []) => html(res, status, pageMotDePasse({ personne, jeton, longueur: LONGUEUR_MIN, erreur, vises }));
     if (!formulaire) return afficher(200);
     const motDePasse = formulaire.get('motDePasse') ?? '';
     const defaut = defautDuMotDePasse(motDePasse, personne);
-    if (defaut) return afficher(400, `Mot de passe refusé : ${defaut}.`);
-    if (motDePasse !== formulaire.get('confirmation')) return afficher(400, 'Les deux saisies sont différentes.');
+    if (defaut) return afficher(400, `Mot de passe refusé : ${defaut}.`, ['motDePasse']);
+    if (motDePasse !== formulaire.get('confirmation')) return afficher(400, 'Les deux saisies sont différentes.', ['confirmation']);
     if (!await comptes.accepter(jeton, motDePasse)) return perime();
     registre.journaliser('mot-de-passe-choisi', { par: personne });
     fermerSessions(personne.id);
     return entrer(res, personne, '/');
+  }
+
+  /** Page « Changer mon mot de passe » : formulaire, puis confirmation. */
+  async function servirMotDePasse(req, res, url, { personne, session }) {
+    const formulaire = req.method === 'POST' ? await lireFormulaire(req) : null;
+    if (!aUnMotDePasse(personne)) throw new Refus(404, 'votre compte n\'a pas de mot de passe dans ce studio : il vient de votre organisation');
+    const retour = suiteSure((formulaire ?? url.searchParams).get('retour'));
+    const afficher = (status, erreur = null, vises = []) => { const attente = Math.ceil(comptes.attente(personne.identifiant) / 1000); return html(res, attente ? 429 : status, pageChanger({ longueur: LONGUEUR_MIN, retour, erreur, vises, attente })); };
+    if (!formulaire) return afficher(200);
+    const [actuel, nouveau] = [formulaire.get('actuel') ?? '', formulaire.get('motDePasse') ?? ''];
+    // Le nouveau d'abord : une faute de frappe n'y compte pas comme un essai manqué de l'actuel.
+    if (!actuel) return afficher(400, 'Écrivez votre mot de passe actuel.', ['actuel']);
+    const defaut = defautDuMotDePasse(nouveau, personne);
+    if (defaut) return afficher(400, `Mot de passe refusé : ${defaut}.`, ['motDePasse']);
+    if (nouveau !== formulaire.get('confirmation')) return afficher(400, 'Les deux saisies sont différentes.', ['confirmation']);
+    try { await changerMotDePasse(personne, session, actuel, nouveau); } catch (e) {
+      if (!(e instanceof Refus)) throw e;
+      return afficher(e.status, phraseDe(e.message), ['actuel']);
+    }
+    return html(res, 200, pageChange(retour));
+  }
+
+  /**
+   * Reconnexion sur place : la page du studio, restée ouverte avec une saisie, redonne le mot de passe de la personne
+   * qui l'a ouverte. Réponse lisible par la page, et mêmes essais comptés qu'à la page de connexion.
+   */
+  async function reconnecter(req, res, secret) {
+    verifierOrigine(req);
+    const { identifiant, motDePasse } = await lireJson(req);
+    if (typeof identifiant !== 'string' || typeof motDePasse !== 'string' || !motDePasse) throw new Refus(400, 'mot de passe attendu');
+    const personne = registre.parIdentifiant(identifiant.trim().slice(0, 200));
+    const refuser = (status, erreur, code) => { const attente = Math.ceil(comptes.attente(identifiant) / 1000); return json(res, attente ? 429 : status, { erreur, code: attente ? 'trop-d-essais' : code, ...(attente ? { attente } : {}) }); };
+    let bon = false;
+    try { bon = await comptes.verifier(identifiant, personne?.id ?? null, motDePasse); } catch (e) {
+      if (e.code !== 'trop-d-essais') throw e;
+      return refuser(429, e.message);
+    }
+    if (!bon || !registre.personne(personne.id)) {
+      registre.journaliser('connexion-refusee', personne ? { personne: personne.id } : {});
+      return refuser(401, 'mot de passe incorrect', 'mot-de-passe-refuse');
+    }
+    registre.journaliser('connexion', { par: personne });
+    sessions.retirer(secret);
+    return json(res, 200, { id: personne.id }, { 'set-cookie': ecrireCookie(COOKIE, sessions.creer({ personne: personne.id, jetonIdentite: null }), { adresse: config.adresse }) });
   }
 
   /** Connexion par le fournisseur d'identité : départ, puis retour. */
@@ -560,7 +618,7 @@ export function creerPasserelle(config) {
     const personne = registre.reconnaitre(r.identite);
     if (!personne) {
       registre.journaliser('connexion-refusee');
-      return html(res, 403, pageMessage('Compte non admis', 'Vous êtes bien connecté, mais votre compte n\'est pas admis dans ce studio. Demandez à l\'administrateur du studio de vous ajouter.'), { 'set-cookie': vider });
+      return html(res, 403, pageMessage('Votre compte n\'est pas encore admis', `Votre organisation vous a bien reconnu${r.identite.nom ? `, sous le nom ${r.identite.nom.slice(0, 200)}` : ''}, mais le studio ne vous est pas ouvert.`, { adresse: '/connexion', libelle: 'Revenir à la connexion' }, 'Demandez l\'accès à l\'administrateur du studio, puis revenez ici.'), { 'set-cookie': vider });
     }
     return entrer(res, personne, r.suite, { jetonIdentite: r.jetonIdentite, vider: [vider] });
   }
@@ -579,7 +637,7 @@ export function creerPasserelle(config) {
       const status = e instanceof Refus ? e.status : refus ? 409 : 500;
       const message = refus ? e.message : 'erreur inattendue du studio';
       if (res.headersSent) return res.destroy();
-      if (page()) return html(res, status, pageMessage(status === 404 ? 'Introuvable' : 'Action impossible', `${message[0].toUpperCase()}${message.slice(1)}.`, { adresse: `${config.adresse}/`, libelle: 'Mes projets' }));
+      if (page()) return html(res, status, pageMessage(status === 404 ? 'Introuvable' : 'Action impossible', phraseDe(message), { adresse: `${config.adresse}/`, libelle: 'Mes projets' }));
       return json(res, status, { erreur: message, ...(e.code && refus ? { code: e.code } : {}), ...(e.details ? { details: e.details } : {}) });
     }
   };
@@ -588,19 +646,21 @@ export function creerPasserelle(config) {
     const chemin = url.pathname;
     if ((req.method === 'GET' || req.method === 'HEAD') && servirFichier(res, chemin)) return undefined;
     const cookies = lireCookies(req.headers.cookie);
-    if (comptes && (req.method === 'GET' || req.method === 'POST') && (chemin === '/connexion' || chemin === '/invitation')) return servirCompte(req, res, url);
+    if (comptes && (req.method === 'GET' || req.method === 'POST') && (chemin === '/connexion' || chemin === '/invitation')) return servirCompte(req, res, url, cookies.get(nomDuCookie(COOKIE, config.adresse)));
     if (connexion && req.method === 'GET' && ['/connexion', '/connexion/organisation', '/connexion/retour'].includes(chemin)) return servirConnexion(req, res, url, cookies);
     const secret = cookies.get(nomDuCookie(COOKIE, config.adresse));
+    if (comptes && req.method === 'POST' && chemin === '/studio/reconnexion') return reconnecter(req, res, secret);
     const session = sessions.lire(secret);
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
-      if (req.method === 'GET' && (chemin === '/' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin === '/mot-de-passe' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     if (chemin === '/' && req.method === 'GET') {
       const projets = registre.projetsDe(personne.id);
-      return html(res, 200, pageProjets(personne, projets, LIBELLES_DROITS));
+      return html(res, 200, pageProjets(personne, projets, LIBELLES_DROITS, { motDePasse: aUnMotDePasse(personne) }));
     }
+    if (chemin === '/mot-de-passe' && (req.method === 'GET' || req.method === 'POST')) return servirMotDePasse(req, res, url, { personne, session: secret });
     if (chemin.startsWith('/studio/')) {
       const r = await servirPasserelle(req, chemin, { personne, session: secret, recherche: url.searchParams });
       if (r.octets) return envoyer(res, 200, r.octets, 'application/zip', r.entetes);
