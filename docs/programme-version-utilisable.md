@@ -173,6 +173,8 @@ Réalisé du 15 au 17 décembre 2026 ([`conception-reprise.md`](conception-repri
 
 ### 9. Contrôles dérivés plus larges
 
+Réalisé le 22 décembre 2026 ([`fabrication.md`](fabrication.md), familles `validation`, `voies`, `fichiers` et `personnel` ; [`matrice-acces.md`](matrice-acces.md)) : formes de texte, bornes de dates, décimales, passé, doublons, contraintes entre attributs et règles exprimées, à la création et à la modification ; chaque famille nouvelle est vérifiée par mutation. Restent aux scénarios les contraintes qui lisent un calcul, un enregistrement lié ou une règle à implémenter. Le constat ci-dessous date d'avant.
+
 | Constat | Verdict | Preuve |
 |---|---|---|
 | `validation` exerce chaque contrainte d'attribut | PF | `pattern`, `unique`, `notInPast`, bornes de dates, `precision`/`scale`, `accept`/`maxSize` ne sont pas exercés (`controles.js`:415-455) |
