@@ -19,8 +19,8 @@ import { join } from 'node:path';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre', 'parametre', 'document']);
-const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document' };
+const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'code']);
+const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', code: 'code' };
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**
@@ -32,7 +32,7 @@ export function renommagesDuProjet(dossierProjet) {
   const fichier = join(dossierProjet, 'renames.json');
   const consignes = existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')).renames ?? [] : [];
   return { format: FORMAT_RENOMMAGES, renommages: [...renommagesDesPropositions(dossierProjet), ...consignes.map((r, i) => ({
-    genre: GENRE_DE[r.kind], module: r.module, ...(r.kind === 'member' ? { entite: r.entity } : {}), ancien: r.from, nouveau: r.to,
+    genre: GENRE_DE[r.kind], module: r.module, ...(r.kind === 'member' ? { entite: r.entity } : {}), ...(r.kind === 'code' ? { enumeration: r.enum } : {}), ancien: r.from, nouveau: r.to,
     source: `renames.json, ligne ${i + 1}`,
   }))] };
 }
@@ -66,8 +66,8 @@ export function lireRenommages(fichier) {
   }
   for (const r of trace.renommages) {
     if (!GENRES.has(r?.genre) && !['role', 'regle'].includes(r?.genre)) throw new Error(`${fichier} : genre de renommage inconnu : ${JSON.stringify(r)}`);
-    if (!r.module || !r.ancien || !r.nouveau || (r.genre === 'membre' && !r.entite)) {
-      throw new Error(`${fichier} : renommage incomplet (module, ancien, nouveau, et entite pour un membre) : ${JSON.stringify(r)}`);
+    if (!r.module || !r.ancien || !r.nouveau || (r.genre === 'membre' && !r.entite) || (r.genre === 'code' && !r.enumeration)) {
+      throw new Error(`${fichier} : renommage incomplet (module, ancien, nouveau, entite pour un membre, enumeration pour un code) : ${JSON.stringify(r)}`);
     }
   }
   return trace;

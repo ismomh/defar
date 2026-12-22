@@ -84,7 +84,7 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 ```json
 { "renames": [
   { "kind": "member", "module": "reservations", "entity": "Salle", "from": "capacite", "to": "places" },
-  { "kind": "state", "module": "reservations", "workflow": "reserver-salle", "from": "SOUMISE", "to": "DEPOSEE" }
+  { "kind": "code", "module": "reservations", "enum": "StatutReservation", "from": "SOUMISE", "to": "DEPOSEE" }
 ] }
 ```
 

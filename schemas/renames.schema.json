@@ -15,17 +15,27 @@
     "renommage": {
       "type": "object",
       "properties": {
-        "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document"] },
+        "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document", "code"] },
         "module": { "description": "Module local de l'élément.", "type": "string", "minLength": 1 },
         "entity": { "description": "Entité du membre renommé, sous le nom qu'elle portait à ce moment.", "type": "string", "minLength": 1 },
+        "enum": { "description": "Liste de valeurs du code renommé (un état de cycle de vie est un code).", "type": "string", "minLength": 1 },
         "from": { "description": "Ancien nom.", "type": "string", "minLength": 1 },
         "to": { "description": "Nouveau nom.", "type": "string", "minLength": 1 }
       },
       "required": ["kind", "module", "from", "to"],
       "additionalProperties": false,
-      "if": { "properties": { "kind": { "const": "member" } }, "required": ["kind"] },
-      "then": { "required": ["entity"] },
-      "else": { "properties": { "entity": false } }
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "member" } }, "required": ["kind"] },
+          "then": { "required": ["entity"] },
+          "else": { "properties": { "entity": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "code" } }, "required": ["kind"] },
+          "then": { "required": ["enum"] },
+          "else": { "properties": { "enum": false } }
+        }
+      ]
     }
   }
 }

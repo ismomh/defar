@@ -1,6 +1,7 @@
 // Opérations d'édition typées sur un espace de travail (voir docs/edition.md). Les opérations sont des
 // objets JSON sérialisables : ce sont elles que produisent les vues du studio, les correctifs rapides
 // et l'assistant IA (sous forme d'appels d'outils). Elles ne s'appliquent qu'aux modules locaux.
+import { renommerCodeDansEspace } from './codes.js';
 import { cheminDeProjetValide, clonerEspace, validerEspace } from './espace.js';
 import { lecturesDuParametre, renommerDansEspace } from './references.js';
 import { segments, lire as lirePointeur, ajouter, remplacer, supprimer } from './pointeurs.js';
@@ -716,17 +717,17 @@ const FICHIER_SIGNOFFS = 'signoffs.json';
 const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
 const FICHIER_RENOMMAGES = 'renames.json';
 /** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
-const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document' };
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', code: 'code' };
 
 /**
  * Ajoute un renommage à renames.json : la ligne voyage avec le modèle qu'elle décrit, donc un brouillon abandonné ou
  * une ligne refusée n'y laisse rien.
  */
-function consignerRenommage(espace, { genre, module, entite, ancien, nouveau }) {
+function consignerRenommage(espace, { genre, module, entite, enumeration, ancien, nouveau }) {
   const kind = SORTES_DE_RENOMMAGE[genre];
   if (!kind) return;
   if (!espace.fichiers.has(FICHIER_RENOMMAGES)) espace.fichiers.set(FICHIER_RENOMMAGES, { $schema: SCHEMA_RENOMMAGES, renames: [] });
-  (espace.fichiers.get(FICHIER_RENOMMAGES).renames ??= []).push({ kind, module, ...(genre === 'membre' ? { entity: entite } : {}), from: ancien, to: nouveau });
+  (espace.fichiers.get(FICHIER_RENOMMAGES).renames ??= []).push({ kind, module, ...(genre === 'membre' ? { entity: entite } : {}), ...(genre === 'code' ? { enum: enumeration } : {}), from: ancien, to: nouveau });
 }
 
 /** documents.json d'un module (créé à la demande) : [chemin, document]. */
@@ -1043,6 +1044,20 @@ const OPERATIONS = {
       repriseDe(espace, module, ancien);
       verifierNom(nouveau, 'reprise');
       if (reprisesDuModule(espace, module)[1].imports[nouveau]) echec(`la reprise « ${nouveau} » existe déjà dans le module « ${module} »`);
+    } else if (genre === 'code') {
+      // Code d'une liste de valeurs ou état d'un cycle de vie : une valeur, suivie par le type de ce qui la porte (codes.js).
+      const def = domaine(espace, module).enums?.[cible.enumeration];
+      if (!def) echec(`l'énumération « ${cible.enumeration} » n'existe pas dans le module « ${module} »`);
+      const codes = Array.isArray(def) ? def : def.values.map((v) => v.code);
+      if (!codes.includes(ancien)) echec(`l'énumération « ${cible.enumeration} » n'a pas la valeur « ${ancien} »`);
+      if (codes.includes(nouveau)) echec(`l'énumération « ${cible.enumeration} » a déjà la valeur « ${nouveau} »`);
+      if (!/^[A-Z][A-Z0-9_]*$/.test(nouveau)) echec(`« ${nouveau} » n'est pas un code : majuscules, chiffres et tirets bas, une lettre d'abord`);
+      const { modifications, incertains } = renommerCodeDansEspace(espace, cible);
+      if (incertains.length) {
+        echec(`« ${ancien} » est écrit là où l'outil ne peut pas savoir s'il s'agit de cette liste : ${incertains.slice(0, 5).map((i) => `${i.fichier} /${i.chemin.join('/')}`).join(' ; ')}${incertains.length > 5 ? ` et ${incertains.length - 5} autre(s)` : ''}. Comparez-y directement le champ au code, puis renommez`, 'code-incertain');
+      }
+      consignerRenommage(espace, cible);
+      return { modifications };
     } else {
       echec(`on ne sait pas encore renommer un élément de genre « ${genre} »`);
     }

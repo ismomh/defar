@@ -9,6 +9,7 @@
 //   details? : phrases qui complètent le résumé sans le répéter (ex. lieux d'un renommage),
 //   technique? : différences brutes « /pointeur ajouté | retiré | modifié », pour le détail technique,
 // }.
+import { partiesQuiCitent, renommerCodeDansEspace } from './codes.js';
 import { clonerEspace } from './espace.js';
 import { renommerDansEspace, sorteDeFichier } from './references.js';
 import { pointeur } from './anomalies.js';
@@ -1645,7 +1646,8 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     reference = clonerEspace(avant);
     const lireApres = lecteurEspace(apres);
     for (const { operation, modifications } of renommages) {
-      renommerDansEspace(reference, operation);
+      if (operation.genre === 'code') renommerCodeDansEspace(reference, operation);
+      else renommerDansEspace(reference, operation);
       const L = libelles(lecteurEspace(avant));
       let quoi = `${GENRES[operation.genre]} ${guillemets(operation.ancien)}`;
       if (operation.genre === 'membre') {
@@ -1660,7 +1662,13 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
         const libelle = libelleDocument(avant, operation.module, operation.ancien);
         quoi = `du document ${guillemets(libelle)}${libelle === operation.ancien ? '' : ` (${operation.ancien})`}`;
       }
-      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents' }[operation.genre], fichier: '', chemin: '',
+      if (operation.genre === 'code') {
+        lieux.push(...partiesQuiCitent(avant.dossier, operation.ancien).map((f) => `À reprendre à la main : ${f}`));
+        const def = avant.fichiers.get(`modules/${operation.module}/domain.json`)?.enums?.[operation.enumeration];
+        const libelle = def?.values?.find((v) => v.code === operation.ancien)?.label;
+        quoi = `du code ${guillemets(operation.ancien)}${libelle ? ` (${libelle})` : ''} de la liste ${guillemets(def?.label ?? operation.enumeration)}`;
+      }
+      sortie({ nature: 'renommage', bloc: { entite: 'domaine', membre: 'domaine', role: 'roles', regle: 'regles', parametre: 'parametres', document: 'documents', code: 'domaine' }[operation.genre], fichier: '', chemin: '',
         resume: `Renommage ${quoi} en ${guillemets(operation.nouveau)} (${pluriel(liste.length, 'référence mise à jour', 'références mises à jour')}).`,
         ...(lieux.length ? { details: lieux } : {}),
         ...(liste.length ? { technique: liste.map((m) => `${m.fichier} ${pointeur(...m.chemin)} : ${m.avant} → ${m.apres}`) } : {}) });

@@ -20,7 +20,7 @@ const singulier = (e) => e.label?.singular ?? e.name;
 const lib = (m) => m.label ?? m.name;
 const liste = (xs) => xs.map(dit).join(', ');
 const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
-const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau]);
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? r.enumeration ?? null, r.ancien, r.nouveau]);
 
 /** Renommages faits depuis une version : ceux de la trace courante que la sienne ne contenait pas (ils se comptent). */
 export function renommagesDepuis(avant, apres) {
@@ -37,13 +37,14 @@ export function renommagesDepuis(avant, apres) {
  * Suit chaque élément du modèle de départ à travers les renommages, dans l'ordre : une chaîne (A → B → C), un nom
  * réutilisé et deux noms échangés donnent le bon élément. Un nom d'arrivée déjà porté par un autre élément veut dire
  * que celui-ci avait été supprimé.
- * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map }} ancienne clé → clé dans le nouveau modèle
+ * @returns {{ entites: Map, membres: Map, parametres: Map, documents: Map, codes: Map }} ancienne clé → clé dans le nouveau modèle
  */
 function suivre(avant, renommages) {
   const entites = new Map(Object.keys(avant.entities).map((k) => [k, k]));
   const membres = new Map(Object.entries(avant.entities).map(([k, e]) => [k, new Map(Object.keys(e.members).map((m) => [m, m]))]));
   const parametres = new Map(Object.keys(avant.settings ?? {}).map((k) => [k, k]));
   const documents = new Map(Object.keys(avant.documents ?? {}).map((k) => [k, k]));
+  const codes = new Map(Object.entries(avant.enums).map(([k, e]) => [k, new Map(e.values.map((v) => [v.code, v.code]))]));
   const appliquer = (table, de, vers) => {
     const suivi = [...table].find(([, courant]) => courant === de)?.[0];
     for (const [k, courant] of table) if (courant === vers) table.set(k, null);
@@ -54,12 +55,12 @@ function suivre(avant, renommages) {
     if (r.genre === 'entite') appliquer(entites, de, vers);
     else if (r.genre === 'parametre') appliquer(parametres, de, vers);
     else if (r.genre === 'document') appliquer(documents, de, vers);
-    else if (r.genre === 'membre') {
+    else if (r.genre === 'code') { const table = codes.get(`${r.module}:${r.enumeration}`); if (table) appliquer(table, r.ancien, r.nouveau); } else if (r.genre === 'membre') {
       const entite = [...entites].find(([, courant]) => courant === `${r.module}:${r.entite}`)?.[0];
       if (entite) appliquer(membres.get(entite), r.ancien, r.nouveau);
     }
   }
-  return { entites, membres, parametres, documents };
+  return { entites, membres, parametres, documents, codes };
 }
 
 /** Propriétés d'un membre qui ne touchent pas les valeurs déjà saisies : présentation, ou contrôle à la prochaine modification. */
@@ -94,10 +95,14 @@ export function calculerPlan({ avant, apres, renommages = [] }) {
     const mot = etats.has(cle) ? 'L\'état' : 'La valeur';
     const codes = (e) => new Map(e.values.map((v) => [v.code, v.label ?? v.code]));
     const [a, b] = [codes(ancienne), codes(nouvelle)];
+    const vus = new Set();
     for (const [code, label] of a) {
-      if (!b.has(code)) ligne(etats.has(cle) ? 'etat-retire' : 'code-retire', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'decision', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} est ${etats.has(cle) ? 'retiré' : 'retirée'} : où vont les enregistrements qui l'ont ?`);
+      const courant = suivi.codes.get(cle).get(code);
+      if (courant) vus.add(courant);
+      if (courant && courant !== code && b.has(courant)) ligne('code-renomme', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${courant}`, 'automatic', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} change de code (${code} devient ${courant}) : les enregistrements suivent.`, { from: `${cle}.${code}` });
+      else if (!courant || !b.has(courant)) ligne(etats.has(cle) ? 'etat-retire' : 'code-retire', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'decision', `${mot} ${dit(label)} de ${dit(ancienne.label ?? cle)} est ${etats.has(cle) ? 'retiré' : 'retirée'} : où vont les enregistrements qui l'ont ?`);
     }
-    for (const [code, label] of b) if (!a.has(code)) ligne('code-ajoute', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'automatic', `${mot} ${dit(label)} s'ajoute à ${dit(nouvelle.label ?? cle)}.`);
+    for (const [code, label] of b) if (!vus.has(code)) ligne('code-ajoute', etats.has(cle) ? 'state' : 'enumValue', `${cle}.${code}`, 'automatic', `${mot} ${dit(label)} s'ajoute à ${dit(nouvelle.label ?? cle)}.`);
   }
 
   // ---- Entités et membres ----
