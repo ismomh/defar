@@ -34,6 +34,7 @@ dayjs.locale('fr');
 const PageEcran = lazy(() => import('./ecrans/PageEcran').then((m) => ({ default: m.PageEcran })));
 const PageTaches = lazy(() => import('./coquille/Taches').then((m) => ({ default: m.PageTaches })));
 const PageParametres = lazy(() => import('./coquille/Parametres').then((m) => ({ default: m.PageParametres })));
+const PageRemplacements = lazy(() => import('./coquille/Remplacements').then((m) => ({ default: m.PageRemplacements })));
 const PageDesReprises = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDesReprises })));
 const PageDUneReprise = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDUneReprise })));
 const PageDuLot = lazy(() => import('./coquille/Reprise').then((m) => ({ default: m.PageDuLot })));
@@ -181,6 +182,8 @@ function ApplicationDe({ cle }: { cle: string }) {
         { path: 'taches', element: differee(<PageTaches />) },
         // Paramètres applicatifs : lisibles par tout utilisateur connecté ; l'entrée de menu suit meta.settings.
         { path: 'parametres', element: differee(<PageParametres />) },
+        // Remplacements d'un approbateur absent : ouverts depuis le menu de la personne, si un circuit les admet.
+        { path: 'remplacements', element: differee(<PageRemplacements />) },
         // Reprise de données : réservée aux rôles qui citent une reprise ; l'entrée de menu suit session.imports.
         { path: 'reprise', element: differee(<PageDesReprises />) },
         { path: 'reprise/:module/:nom', element: differee(<PageDUneReprise />) },

@@ -443,9 +443,10 @@ function juger(moteur, session, reprise, octets, lot) {
       if (reprise.unscoped === 'allow') ligne.warnings.push(erreurDeLigne('hors-de-toute-portee'));
       else { ligne.errors.push(erreurDeLigne('hors-de-toute-portee')); return; }
     }
-    if (!moteur.acces(session, ref, enr).roles.some((r) => r.droits.create)) { ligne.errors.push(erreurDeLigne('forbidden')); return; }
+    const roles = moteur.acces(session, ref, enr).roles.filter((r) => r.droits.create).map((r) => r.role);
+    if (!roles.length) { ligne.errors.push(erreurDeLigne('forbidden')); return; }
     porterCompteurs(enr);
-    historique.creationParReprise(moteur, ref, enr, session, { reprise, lot });
+    historique.creationParReprise(moteur, ref, enr, session, { reprise, lot, roles });
     if (reprise.openCircuits) {
       const declaredAuthor = moteur.loginDe(enr[reprise.openCircuits.author] ?? null);
       const refus = flux.previsionDesCircuits(moteur, ref, enr, { openedBy: session.login, declaredAuthor });

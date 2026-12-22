@@ -208,7 +208,7 @@
           "as": "ines", "transition": "accorder", "on": "dm-gants",
           "expect": {
             "values": { "statut": "ACCORDEE" },
-            "history": { "last": [{ "kind": "step", "outcome": "approved", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" } }, { "kind": "transition", "transition": "accorder", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" } }, { "kind": "closed", "outcome": "approved" }] }
+            "history": { "last": [{ "kind": "step", "outcome": "approved", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" }, "roles": ["acces:gestionnaire-materiel"] }, { "kind": "transition", "transition": "accorder", "by": { "persona": "ines" }, "onBehalfOf": { "persona": "yann" } }, { "kind": "closed", "outcome": "approved" }] }
           }
         }
       ]

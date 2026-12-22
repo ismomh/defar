@@ -1246,3 +1246,7 @@ ol.studio-version { display: flex; flex-direction: column; max-width: 860px; mar
 .studio-rejeu-attente i:nth-child(3) { width: 83%; }
 @container (max-width: 400px) { .studio-avant-apres { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1300px) { .studio-revue:not(.studio-modele-liste) > .studio-revue-lignes:has([data-actions-revue]) { flex-basis: 480px; } }
+
+/* Clic fait pendant qu'une action recharge la page (clics.js) : gardé, ou à refaire. Rien tant qu'il n'y a rien à dire. */
+.studio-avis-clic { position: fixed; pointer-events: none; left: 50%; bottom: 20px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); background: var(--atelier-changed-soft); color: var(--atelier-ink); font: var(--atelier-body); box-shadow: var(--atelier-shadow-window); }
+.studio-avis-clic:empty { visibility: hidden; padding: 0; border: 0; box-shadow: none; }

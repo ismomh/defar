@@ -1890,7 +1890,10 @@
                   },
                   "onBehalfOf": {
                     "persona": "yann"
-                  }
+                  },
+                  "roles": [
+                    "acces:gestionnaire-materiel"
+                  ]
                 },
                 {
                   "kind": "transition",

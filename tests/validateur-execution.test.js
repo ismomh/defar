@@ -309,6 +309,8 @@ describe('scénarios', () => {
       'persona-inconnu', G, '/scenarios/2/steps/3/expect/notified/1/to'],
     ['historique : persona inconnu', (p) => { etapes(p, 'gerer-salles', 2)[1].expect.history = [{ kind: 'created', by: { persona: 'aminata' } }]; },
       'persona-inconnu', G, '/scenarios/2/steps/1/expect/history/0/by/persona'],
+    ['historique : rôle inconnu du module', (p) => { etapes(p, 'gerer-salles', 2)[1].expect.history = [{ kind: 'created', roles: ['reservations:inconnu'] }]; },
+      'reference-inconnue', G, '/scenarios/2/steps/1/expect/history/0/roles/0'],
     ['historique : transition inconnue de l\'entité observée', (p) => { etapes(p, 'gerer-salles', 2)[1].expect.history = { last: [{ kind: 'transition', transition: 'envoyer' }] }; },
       'transition-inconnue', G, '/scenarios/2/steps/1/expect/history/last/0/transition'],
     ['historique : valeur sur un membre inconnu', (p) => { etapes(p, 'gerer-salles', 2)[1].expect.history = [{ kind: 'transition', values: { motif: 'x' } }]; },

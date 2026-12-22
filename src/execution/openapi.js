@@ -370,6 +370,7 @@ const COMPOSANTS = {
       openedAt: { type: ['string', 'null'] },
       outcome: { type: 'string', enum: ['approved', 'rejected', 'skipped', 'cancelled'] },
       closedBy: { type: 'string' },
+      roles: { type: 'array', items: { type: 'object', required: ['name', 'label'], properties: { name: { type: 'string' }, label: { type: 'string' } } } },
       values: { type: 'object' },
       at: { type: 'string' }, by: REF('Utilisateur'), source: { type: 'string', enum: ['engine', 'reconstitue', 'import', 'update'] },
     },

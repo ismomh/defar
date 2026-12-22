@@ -138,7 +138,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-15, P-13.
 
 ### DA-33 — Journal des modifications et rôle exercé
-- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)), sans code. Ismaël peut revenir sur chacune (section 9 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)). Étape 1 réalisée le même jour : rôle exercé dans l'historique. Ismaël peut revenir sur chacune (section 9 de la conception).
 - **Contexte :** suite de DA-05 et de D-H4 (DA-17). L'historique dit les actes, pas les valeurs changées ni le rôle exercé.
 - **Options :** (a) un journal par objet, activé par `behaviors.history`, déjà au schéma ; (b) tout suivre d'office ; (c) la journalisation de PostgreSQL.
 - **Recommandation et raison :** (a). (b) garderait des données personnelles sans raison ; (c) ne connaît ni la personne ni son rôle.
@@ -413,7 +413,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 ## 4 octies. Processus
 
 ### DA-32 — Remplacer un approbateur absent
-- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.
+- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), réalisée le même jour (étapes 1 à 5). Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.
 - **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
 - **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
 - **Recommandation et raison :** (c). (a) donne bien plus que ce qui attend une décision ; (b) oblige à corriger les circuits ouverts au début, à la fin et à chaque arrêt.

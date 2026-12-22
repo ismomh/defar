@@ -132,6 +132,14 @@ describe('famille « historique »', () => {
     assert.ok(echoue(bilan, /les valeurs exigées \(commentaire\) sont copiées/), echecs(bilan).join('\n'));
   });
 
+  test('mutants « rôle non noté » et « rôle qui n\'a pas permis l\'acte »', async () => {
+    const motif = /après « soumettre » par awa .*, l'entrée note au titre de quels rôles il a agi/;
+    const muet = await controler(salles, { alterer: (moteur) => journal(moteur, { ecrire: ({ roles: _r, ...x }) => x }) });
+    assert.ok(echoue(muet, motif), echecs(muet).join('\n'));
+    const autre = await controler(salles, { alterer: (moteur) => journal(moteur, { ecrire: (x) => (x.roles ? { ...x, roles: [...x.roles, { name: 'reservations:directeur', label: 'Directeur' }] } : x) }) });
+    assert.ok(echoue(autre, motif), echecs(autre).join('\n'));
+  });
+
   test('mutant « acte sans entrée » : une transition franchie n\'écrit rien au journal', async () => {
     const bilan = await controler(salles, { alterer: (moteur) => journal(moteur, { ecrire: (x) => (x.kind === 'transition' ? null : x) }) });
     assert.ok(echoue(bilan, /après « soumettre » par awa .*, une entrée d'historique à son nom/), echecs(bilan).join('\n'));
