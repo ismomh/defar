@@ -623,6 +623,19 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Mesure** : saisies de la fiche sur `epreuve-reprise` en médiane 21 ms, la plus lente 49 ms (cible de 300 ms de l'édition directe) ; jugée par `tests/studio-reprises.test.js` quand `DEFAR_MESURES` est posé.
 - **Tests** : `tests/studio-reprises.test.js` (quatre tests du serveur et un parcours dans le navigateur à 1 360 et 390 px : menu, fiche, fichier tenu à l'écart proposé et marqué, compte rendu filtré par onglet et par colonne, saisie d'un rôle, création d'une reprise), joué par le job « Studio dans un navigateur ».
 
+### Bon de livraison (maquette UX-A)
+
+L'analyste fabrique, lit et signe le bon sans quitter le studio (`src/studio/bon.js`, `client/vue-bon.js`, adresse `#/bon`, entrée « Bon de livraison » du groupe « Projet »). Maquette validée le 22 décembre 2026 : `docs/design/maquettes/UX-A-B-C-L5/`.
+
+- **Fabriquer** : l'état montré par le studio (le brouillon s'il est ouvert) est copié sous `.defar/bon/`, puis vérifié par la chaîne de fabrication, sur l'exécution de référence, dans un processus à part (`bon-travailleur.js`) : on continue à travailler pendant ce temps, l'avancement arrive par le flux. Une seule fabrication à la fois. La fabrication pour une cible de production reste la commande `npm run fabriquer`.
+- **Lire** : verdict et frise des six vérifications, ce qui a échoué, réserves, ce que chaque vérification prouve, qui voit quelles structures, règles à développer, ce que le bon ne couvre pas. Chaque réserve a une phrase simple, sa conséquence et un lien vers l'endroit à regarder (`reserves.js`) ; le texte exact de la chaîne reste sous « Détail technique ». Une réserve que le studio ne sait pas dire garde ce texte, dans le groupe « Autres réserves ». **Toute phrase de réserve ajoutée à la chaîne demande donc son cas dans `reserves.js`.**
+- **Marquer « Lue »** : chaque réserve, une par une. Lue veut dire comprise, pas résolue.
+- **Signer** : l'analyste, puis le responsable applicatif, chacun par son nom. Le studio refuse tant qu'une réserve n'est pas lue, si le bon n'est pas conforme, s'il est périmé ou fait sur un brouillon ; le responsable ne signe pas un bon de l'aperçu, qui ne va pas en production. La signature garde le nom, la date et l'empreinte du modèle ; ce n'est pas une signature électronique, et le nom est déclaré, pas vérifié.
+- **Périmer** : dès que le modèle change, le bon dit ce qui a changé et ne se signe plus. Un bon signé que remplace une nouvelle fabrication est gardé dans `.defar/bons/<id>.json`.
+- **Exporter** : une page HTML autonome, sans les scénarios tenus à l'écart ; « Bon détaillé » donne le Markdown de la chaîne, qui les cite et reste donc à l'analyste.
+
+La vue d'ensemble montre le dernier bon, ses réserves à lire dans « À traiter » et ses réserves ouvertes. API : `GET /api/bon`, `POST /api/bon/fabriquer`, `/api/bon/reserves` et `/api/bon/signer`, `GET /api/bon/page` et `/api/bon/detail` ; résumé `bon` de `GET /api/projet`, absent sans bon. Tests : `tests/studio-bon.test.js` (job « Studio dans un navigateur »).
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

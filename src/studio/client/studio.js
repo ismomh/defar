@@ -19,6 +19,7 @@ import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
+import { marquerReserve, retenirSignataire } from './vue-bon.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
@@ -189,6 +190,9 @@ document.addEventListener('change', (ev) => {
     if (texte) texte.textContent = `La page de revue montre chaque écran touché une fois${n ? ` · ${n > 1 ? `${n} personas ajoutés` : '1 persona ajouté'} à la page de revue` : ''}.`;
     return;
   }
+  // Bon de livraison : une réserve marquée lue, ou de nouveau à lire.
+  const reserve = ev.target.closest('wf-checkbox[data-reserve-lue]');
+  if (reserve) { marquerReserve(reserve.dataset.reserveLue, ev.target.checked); return; }
   const hote = ev.target.closest('wf-checkbox[data-indice]');
   if (!hote) return;
   const i = Number(hote.dataset.indice);
@@ -202,6 +206,8 @@ document.addEventListener('input', (ev) => {
   if (conv) etat.conv[conv.dataset.conv] = ev.target.value;
   const motif = ev.target.closest('[data-motif]');
   if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
+  const signataire = ev.target.closest('wf-input[data-signataire]');
+  if (signataire) retenirSignataire(signataire.dataset.signataire, ev.target.value);
   const parDocument = ev.target.closest('wf-input[data-document-par]');
   if (parDocument) retenirNom(ev.target.value);
   const cherchePersona = ev.target.closest('wf-input[data-cherche-persona]');

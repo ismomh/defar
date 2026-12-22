@@ -141,6 +141,7 @@ export async function ouvrirFlux() {
   };
   ecouter('brouillon', surEcriture);
   ecouter('projet', surEcriture);
+  ecouter('bon', () => actualiser(0));
   ecouter('fin', () => { source.close(); fluxTombe(); });
   source.onerror = () => {
     // Le ticket ne vaut qu'une fois : la reconnexion automatique d'EventSource échouerait. On la fait nous-mêmes.

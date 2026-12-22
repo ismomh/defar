@@ -19,7 +19,6 @@ import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
-import { masquerProposition } from '../assistant/scenarios.js';
 import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
@@ -41,6 +40,10 @@ import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
+import { creerBons, RefusBon } from './bon.js';
+import { nomFichierBon, pageDuBon } from './bon-page.js';
+import { bonEnMarkdown } from '../fabrication/bon.js';
+import { idsTenusAEcart, masquerProposition } from '../assistant/scenarios.js';
 import { creerDiffuseur, creerTickets, creerVeille } from './flux.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
 import { capaciteActive, etatDesCapacites } from '../capacites.js';
@@ -227,7 +230,7 @@ async function analyser(espace) {
  * d'erreurs et d'avertissements) et empreinte de l'espace. Les listes d'éléments sont dans l'index du modèle
  * (GET /api/modele/index), les anomalies sur leur route (GET /api/anomalies).
  */
-function resumerPourLaPage(espace, session, analyse, empreinte) {
+function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
   const app = espace.fichiers.get('app.json') ?? {};
   const exigences = espace.fichiers.get('requirements.json');
   const brouillon = session.brouillon();
@@ -244,6 +247,8 @@ function resumerPourLaPage(espace, session, analyse, empreinte) {
     } : null,
     app: { nom: app.name ?? null, label: app.label ?? app.name ?? null, version: app.version ?? null, catalogue: (app.modules?.catalog ?? []).map((c) => c.name) },
     empreinte,
+    // Dernier bon de livraison (bon.js) : présent seulement si le projet en a un, ou si une fabrication est en cours.
+    ...(bon ? { bon } : {}),
     compteurs: analyse.compteurs,
     // Capacités sans leurs champs nuls (version et contrainte d'une capacité du noyau, description absente) ni leur
     // description (lue par l'assistant, projet_resume, jamais par la page) : la carte ne les lit pas, et la taille de la
@@ -281,6 +286,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (type === 'propositions' || type === 'fin') veille.verifier();
   };
   const conversations = creerConversations({ session, catalogue, moteur: creerMoteurIA(moteur, optionsMoteur), limites, signaler });
+  // Bon de livraison (bon.js) : fabriqué sur l'état que montre le studio, le brouillon ouvert sinon le projet.
+  const bons = creerBons({
+    racine: session.dossier, catalogue, section: session.section, publier: () => diffuseur.publier('bon', {}),
+    etat: () => { const espace = session.actualiser(); return { espace, empreinte: empreinteEspace(espace), cible: session.cible(), brouillon: session.brouillon()?.id ?? null }; },
+  });
   let jeu = null; // derniers scénarios joués : { empreinte, date, resultats, … }
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
@@ -991,7 +1001,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       pile: r.pile,
       touches: modulesTouches(r.fichiers),
       // L'état réduit du projet (celui de GET /api/projet) : la page se redessine depuis la réponse (décision 16).
-      projet: resumerPourLaPage(r.apres, session, a, r.empreinte),
+      projet: resumerPourLaPage(r.apres, session, a, r.empreinte, bons.resumer()),
     };
   }
 
@@ -1066,7 +1076,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   async function api(methode, chemin, req) {
     if (methode === 'GET' && chemin === '/api/projet') {
       const { espace, empreinte, analyse: a } = etatCourant();
-      return resumerPourLaPage(espace, session, await a, empreinte);
+      return resumerPourLaPage(espace, session, await a, empreinte, bons.resumer());
     }
     if (methode === 'GET' && chemin === '/api/anomalies') return anomaliesFiltrees(req);
     if (methode === 'GET' && chemin === '/api/propositions') return session.propositions();
@@ -1237,6 +1247,27 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       const corps = await lireCorps(req);
       return deciderHypothese(m[1], m[2], typeof corps.motif === 'string' && corps.motif.trim() ? corps.motif.trim() : null);
     }
+    // ---- Bon de livraison
+    if (methode === 'GET' && chemin === '/api/bon') return bons.lire();
+    if (methode === 'POST' && chemin === '/api/bon/fabriquer') {
+      await lireCorps(req);
+      return { status: 202, corps: { enCours: await bons.fabriquer() } };
+    }
+    if (methode === 'POST' && chemin === '/api/bon/reserves') {
+      const { bon, reserve, lue } = await lireCorps(req);
+      return bons.marquer({ bon, reserve, lue: lue === true });
+    }
+    if (methode === 'POST' && chemin === '/api/bon/signer') return bons.signer(await lireCorps(req));
+    if (methode === 'GET' && chemin === '/api/bon/page') {
+      const { fiche, espace } = bons.courant();
+      const { bon } = bons.lire();
+      return { status: 200, corps: Buffer.from(pageDuBon({ bon, ecartes: idsTenusAEcart(espace), date: new Date().toISOString() })), fichier: nomFichierBon(fiche.bon.application?.version) };
+    }
+    if (methode === 'GET' && chemin === '/api/bon/detail') {
+      // Le bon de la chaîne de fabrication, tel quel : références techniques et scénarios tenus à l'écart compris.
+      const { fiche } = bons.courant();
+      return { markdown: bonEnMarkdown(fiche.bon), fichier: nomFichierBon(fiche.bon.application?.version, 'md') };
+    }
     if (methode === 'POST' && chemin === '/api/flux/ticket') {
       await lireCorps(req);
       return tickets.emettre();
@@ -1309,6 +1340,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     } catch (e) {
       if (e instanceof ErreurHttp) return envoyer(res, e.status, { erreur: e.message, ...(e.anomalies ? { anomalies: e.anomalies } : {}), ...(e.details ?? {}) });
       if (e instanceof RefusSaisie) return envoyer(res, 409, { erreur: e.message, code: e.code, ...(e.pile ? { pile: e.pile } : {}) });
+      if (e instanceof RefusBon) return envoyer(res, e.code === 'aucun-bon' ? 404 : 409, { erreur: e.message, code: e.code });
       if (e instanceof ErreurEcriture) return envoyer(res, 409, { erreur: e.message, code: e.code ?? null });
       if (e instanceof ErreurEdition) return envoyer(res, 400, { erreur: e.message, indice: e.indice ?? null, ...(e.code ? { code: e.code } : {}), ...(e.champ ? { champ: e.champ } : {}) });
       if (e?.name === 'ProjetInvalide') return envoyer(res, 409, { erreur: e.message, anomalies: e.anomalies });
@@ -1321,6 +1353,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     jeton,
     session,
     conversations,
+    bons,
     flux: diffuseur,
     veille,
     /** Nombre d'analyses (validations) faites depuis le lancement : la validation n'est relancée que si l'état change. */
@@ -1328,6 +1361,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     async fermer() {
       conversations.arreter();
       await conversations.attendre().catch(() => {});
+      await bons.fermer();
       // Les pages abonnées reçoivent « fin », puis leur flux est terminé : rien ne reste ouvert.
       diffuseur.fermer();
       veille.arreter();
