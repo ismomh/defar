@@ -32,6 +32,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import defar.socle.api.Authentification;
+import defar.socle.api.SuiviDesRequetes;
 import defar.socle.configuration.SocleMoteurAutoConfiguration;
 import defar.socle.modele.Modele;
 import defar.socle.moteur.Moteur;
@@ -91,6 +92,12 @@ public class SecuriteAutoConfiguration {
                         + "(l'API reste servie aux porteurs de jetons).");
             }
             return DecodeurDeJetons.de(reglages);
+        }
+
+        /** Bean nommé « identite » : le nom du contributeur dans {@code /actuator/health}. */
+        @Bean
+        SanteIdentite identite(ReglagesOidc reglages) {
+            return new SanteIdentite(reglages);
         }
 
         @Bean
@@ -157,7 +164,7 @@ public class SecuriteAutoConfiguration {
             configuration.setAllowedOrigins(reglages.originesAutorisees());
             configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
             configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-            configuration.setExposedHeaders(List.of("Location", "Content-Disposition", "WWW-Authenticate"));
+            configuration.setExposedHeaders(List.of("Location", "Content-Disposition", "WWW-Authenticate", SuiviDesRequetes.ENTETE));
             configuration.setAllowCredentials(false);
             sources.registerCorsConfiguration("/api/**", configuration);
             JOURNAL.info("CORS ouvert aux origines {}", reglages.originesAutorisees());

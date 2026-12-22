@@ -1,6 +1,6 @@
 // Seconde application d'exemple (suivi des achats) : le même client, sans une ligne qui lui soit propre.
 // Composition, indicateurs, conditions d'affichage, composants de saisie wf liés, circuit à plusieurs étapes.
-import { champ, connecter, expect, lignes, menu, message, test } from './outils';
+import { champ, connecter, expect, lignes, menu, message, test, verifierAccessibilite } from './outils';
 
 test('tableau de bord : indicateurs comptés, liste liée, zone réservée', async ({ page }) => {
   await connecter(page, 'ibrahima');
@@ -122,4 +122,41 @@ test('maître-détail : liste et fiche côte à côte, circuit avec la fiche, la
   await page.setViewportSize({ width: 800, height: 900 });
   await expect(bord).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
+});
+
+test('vue partagée : lignes serrées, et le dossier suivant s\'ouvre quand une action fait sortir la ligne', async ({ page }) => {
+  await connecter(page, 'fatou', '/e/achats/commande-list');
+  await page.getByRole('button', { name: /^Actions sur Fauteuils/ }).click();
+  await page.getByRole('menuitem', { name: 'Ouvrir en vue partagée' }).click();
+  const serrees = page.locator('.df-serrees > li');
+  await expect(serrees).toHaveCount(2);
+  const fiche = page.getByRole('complementary', { name: /^Fiche/ });
+  await expect(fiche.getByRole('button', { name: 'Solder' })).toBeVisible();
+  await verifierAccessibilite(page);
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
+  await fiche.getByRole('button', { name: 'Solder' }).click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: 'Solder' }).click();
+  await expect(message(page, 'Élément suivant ouvert')).toBeVisible();
+  await expect(serrees).toHaveCount(1);
+  await expect(page.getByRole('complementary', { name: /^Fiche Renouvellement/ })).toBeVisible();
+  // La fenêtre de confirmation a fini de se fermer : le clavier est sur la ligne ouverte, pas perdu avec le bouton.
+  await expect(page.locator('.ant-modal-confirm')).toHaveCount(0);
+  await expect(serrees.getByRole('link')).toBeFocused();
+  // La liste reprend sa forme de tableau quand la fiche se ferme.
+  await page.keyboard.press('Escape');
+  await expect(fiche).toHaveCount(0);
+  await expect(page.locator('.df-serrees')).toHaveCount(0);
+  await expect(page.locator('.df-tableau table').first()).toBeVisible();
+});
+
+test('vue partagée : le dernier dossier traité ferme la fiche', async ({ page }) => {
+  await connecter(page, 'fatou', '/e/achats/commande-list?f.statut=est:COMMANDEE');
+  await page.getByRole('button', { name: /^Actions sur Fauteuils/ }).click();
+  await page.getByRole('menuitem', { name: 'Ouvrir en vue partagée' }).click();
+  await expect(page.locator('.df-serrees > li')).toHaveCount(1);
+  const fiche = page.getByRole('complementary', { name: /^Fiche/ });
+  await fiche.getByRole('button', { name: 'Solder' }).click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: 'Solder' }).click();
+  await expect(message(page, 'Plus rien à traiter dans cette liste')).toBeVisible();
+  await expect(fiche).toHaveCount(0);
 });

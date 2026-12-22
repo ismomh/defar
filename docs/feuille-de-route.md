@@ -126,7 +126,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** remplir les critères de passage de la revue (section 12) qui concernent une application seule, sans Workspace ni Analytics.
 - **Contenu :**
-  - charge : profil par couche, N+1, plans de la portée, banc reproductible, seuils fixés avant exécution pour **10 personnes en même temps et 100 000 demandes par an et par application** (cible donnée par Ismaël le 22 décembre 2026 ; chantier 10) ;
+  - charge (**réalisé le 22 décembre 2026**, [`tenue-en-charge.md`](tenue-en-charge.md), DA-31) : profil par couche, N+1, plans de la portée, banc reproductible, seuils fixés avant exécution pour **10 personnes en même temps et 100 000 demandes par an et par application** (cible donnée par Ismaël le 22 décembre 2026 ; chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
   - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;

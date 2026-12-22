@@ -154,10 +154,12 @@ Points ouverts :
 - Première partie : la même fiche à côté de la liste (posée dessus, largeur réglable), au centre ou en pleine page, avec sa saisie. Description : `docs/client-web.md`.
 - Aucun changement du modèle, du contrat ni des serveurs.
 - Deuxième partie : vue partagée, où la liste se rétrécit, et maître-détail à bord réglable, circuit et historique avec la fiche.
+- Troisième partie : colonnes visibles, ordre et largeur, gardés dans le navigateur (`rendu/ReglageDesColonnes.tsx`).
+- Quatrième partie : liste serrée et ouverture du dossier suivant en vue partagée (`LignesSerrees` et `noterTraitee` de `rendu/Tableau.tsx`).
 
 ## En cours
 
-- L5-2, suite : colonnes, ordre et largeur ; liste compacte et dossier suivant en vue partagée ; fiche EXT-02 de `views` et `open`.
+- L5-2, suite : fiche EXT-02 de `views` et `open`.
 
 ## Reste à faire
 

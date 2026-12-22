@@ -8,6 +8,7 @@ import { sansSelection } from '../ecrans/PageEcran';
 import { META_DE_GALERIE } from '../galerie/donnees';
 import { tableauPrincipal } from '../modele/modele';
 import { affichage, relireAffichage } from '../theme/affichage';
+import { ordonner } from './ReglageDesColonnes';
 import { normaliserEcran } from './noeuds';
 
 const [premiere, deuxieme] = COMMANDES as [typeof COMMANDES[0], typeof COMMANDES[0]];
@@ -159,6 +160,54 @@ describe('conteneurs de la fiche', () => {
   it('ignore des préférences illisibles ou inconnues', () => {
     expect(relireAffichage('{')).toEqual({ largeurDuPanneau: null, largeurPartagee: null, ecrans: {} });
     expect(relireAffichage('{"largeurDuPanneau":12,"ecrans":{"a:b":{"conteneur":"lune"},"a:c":{"conteneur":"centre"}}}')).toEqual({ largeurDuPanneau: null, largeurPartagee: null, ecrans: { 'a:c': { conteneur: 'centre' } } });
+  });
+});
+
+describe('colonnes réglées', () => {
+  const titres = () => screen.getAllByRole('columnheader').map((t) => t.getAttribute('aria-label') ?? '').filter(Boolean);
+  const reglages = () => affichage.lire().ecrans['atelier:commande-list']?.colonnes;
+
+  it("ordonne sans toucher la première, ignore un chemin disparu et place à la suite une colonne nouvelle", () => {
+    const c = (chemin: string) => ({ chemin, libelle: chemin });
+    const ecran = [c('a'), c('b'), c('c'), c('nouvelle')];
+    expect(ordonner(ecran, ['c', 'disparue', 'a', 'b']).map((x) => x.chemin)).toEqual(['a', 'c', 'b', 'nouvelle']);
+    expect(ordonner([], ['a'])).toEqual([]);
+  });
+
+  it('masque, déplace et rétablit les colonnes, et le retient pour cet écran', async () => {
+    ouvrir('/e/atelier/commande-list');
+    await screen.findAllByRole('columnheader');
+    const depart = titres();
+    fireEvent.click(screen.getByRole('button', { name: 'Affichage' }));
+    const menu = within(await screen.findByRole('group', { name: 'Colonnes' }));
+    expect(menu.queryByRole('checkbox', { name: depart[0] })).toBeNull();
+    fireEvent.click(menu.getByRole('button', { name: `Reculer ${depart[1]}` }));
+    expect(titres()).toEqual([depart[0], depart[2], depart[1], ...depart.slice(3)]);
+    fireEvent.click(menu.getByRole('checkbox', { name: depart[2] }));
+    expect(titres()).toEqual([depart[0], depart[1], ...depart.slice(3)]);
+    expect(reglages()?.masquees).toHaveLength(1);
+    fireEvent.click(menu.getByRole('button', { name: 'Rétablir les colonnes' }));
+    expect(titres()).toEqual(depart);
+    expect(reglages()).toBeUndefined();
+  });
+
+  it('règle une largeur au clavier sans trier la colonne', async () => {
+    const { lieu } = ouvrir('/e/atelier/commande-list');
+    await screen.findAllByRole('columnheader');
+    const bord = screen.getByRole('separator', { name: `Largeur de la colonne ${titres()[0]}` });
+    fireEvent.keyDown(bord, { key: 'ArrowRight' });
+    fireEvent.click(bord);
+    expect(Object.values(reglages()?.largeurs ?? {})).toEqual([72]);
+    fireEvent.keyDown(bord, { key: 'ArrowRight' });
+    expect(Object.values(reglages()?.largeurs ?? {})).toEqual([96]);
+    expect(lieu()).not.toContain('tri=');
+    fireEvent.doubleClick(bord);
+    expect(reglages()?.largeurs).toEqual({});
+  });
+
+  it('relit des colonnes gardées et écarte ce qui est mal formé', () => {
+    const lu = relireAffichage('{"ecrans":{"a:b":{"colonnes":{"ordre":["x",3,"x"],"masquees":"y","largeurs":{"x":120,"y":4}}}}}');
+    expect(lu.ecrans['a:b']).toEqual({ conteneur: 'cote', colonnes: { ordre: ['x'], masquees: [], largeurs: { x: 120 } } });
   });
 });
 

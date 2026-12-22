@@ -11,6 +11,7 @@
 // Le gabarit du projet est dans gabarit/ ; les migrations sont écrites par le socle lui-même
 // (defar.socle.migrations.OutilMigrations), pour que le schéma n'ait qu'une définition.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
@@ -35,7 +36,8 @@ const DOSSIER_ILOTS = 'spring-react';
 const GARDES_A_LA_REFABRICATION = ['migrations', 'target', '.env', 'local'];
 /** Fichiers de déploiement rendus depuis le gabarit, tels quels dans la sortie ; ceux de SCRIPTS sont exécutables. */
 export const FICHIERS_DE_DEPLOIEMENT = ['Dockerfile', 'compose.yaml', 'integration.env', 'production.env.exemple', 'README.md', 'mandataire/Caddyfile',
-  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/admettre-autorite.sh'];
+  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/etat.sh',
+  'exploitation/admettre-autorite.sh'];
 const SCRIPTS = FICHIERS_DE_DEPLOIEMENT.filter((f) => /^exploitation\/(?!commun)/.test(f));
 const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
 const DELAI_DE_DEMARRAGE = 180_000;
@@ -280,6 +282,9 @@ export function valeursDuGabarit(resolu, { essai = false, packaging } = {}) {
     paquetage,
     cheminPaquetage: paquetage.replaceAll('.', '/'),
     versionSocle: VERSION_SOCLE,
+    // Même calcul que le bon de livraison (modele.empreinte, src/fabrication/chaine.js) : l'application en service dit quel
+    // bon la décrit.
+    empreinteModele: createHash('sha256').update(JSON.stringify(resolu.modele)).digest('hex'),
     versionSpringBoot: VERSION_SPRING_BOOT,
     nomBase,
     baseEssai: `defar_${nomBase}`,

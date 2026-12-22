@@ -70,6 +70,18 @@ final class Approbations {
                 + (verrouiller ? " FOR UPDATE" : ""), (ligne, n) -> approbation(ligne), Identifiants.uuid(enregistrement));
     }
 
+    /** Circuits ouverts de plusieurs enregistrements, sans verrou : enregistrement → circuits dans l'ordre d'ouverture (liste vide sans circuit). */
+    Map<String, List<Approbation>> ouvertesDe(List<String> enregistrements) {
+        Map<String, List<Approbation>> parEnregistrement = new java.util.HashMap<>();
+        enregistrements.forEach(id -> parEnregistrement.put(id, new ArrayList<>()));
+        jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"enregistrement\" = ANY (CAST(? AS uuid[])) AND " + OUVERTE + " ORDER BY \"rang\"",
+                (org.springframework.jdbc.core.RowCallbackHandler) ligne -> {
+                    Approbation a = approbation(ligne);
+                    parEnregistrement.get(a.enregistrement).add(a);
+                }, Identifiants.tableau(enregistrements));
+        return parEnregistrement;
+    }
+
     /** Identifiants des circuits ouverts, dans l'ordre d'ouverture, sans verrou. */
     List<String> identifiantsOuverts() {
         return jdbc.query("SELECT \"id\" FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> ligne.getString(1));
@@ -103,6 +115,15 @@ final class Approbations {
         return tours;
     }
 
+    /** Tours ({@link #tours}) des circuits de plusieurs enregistrements, en une requête : identifiant du circuit → tour. */
+    Map<String, Integer> toursDe(List<String> enregistrements) {
+        Map<String, Integer> tours = new java.util.HashMap<>();
+        jdbc.query("SELECT CAST(\"id\" AS text), row_number() OVER (PARTITION BY \"entite\", \"enregistrement\", \"workflow\", \"circuit\" ORDER BY \"rang\") FROM "
+                + TABLE + " WHERE \"enregistrement\" = ANY (CAST(? AS uuid[]))",
+                (org.springframework.jdbc.core.RowCallbackHandler) ligne -> tours.put(ligne.getString(1), ligne.getInt(2)), Identifiants.tableau(enregistrements));
+        return tours;
+    }
+
     /** Tous les circuits ouverts, dans l'ordre d'ouverture, sans verrou (lecture). */
     List<Approbation> toutesOuvertes() {
         return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> approbation(ligne));
@@ -124,17 +145,30 @@ final class Approbations {
                 Boolean.class, entite, designe(login)));
     }
 
-    /** Condition SQL « l'utilisateur est approbateur désigné d'un circuit de cette ligne ». */
-    Fragment conditionApprobateur(String login, Requete requete) {
+    /**
+     * Condition SQL « l'utilisateur est approbateur désigné d'un circuit de cette ligne ». {@code ligneALigne} : la base
+     * l'évalue sur chaque ligne parcourue ({@code OFFSET 0} l'empêche de lire d'avance tous les circuits de l'utilisateur).
+     */
+    Fragment conditionApprobateur(String login, Requete requete, boolean ligneALigne) {
         return new Fragment("EXISTS (SELECT 1 FROM " + TABLE + " a WHERE a.\"entite\" = ? AND a.\"enregistrement\" = " + requete.colonne(Nommage.ID)
-                + " AND a.\"etapes\" @> CAST(? AS jsonb))", List.of(requete.entite().ref(), designe(login)));
+                + " AND a.\"etapes\" @> CAST(? AS jsonb)" + (ligneALigne ? " OFFSET 0)" : ")"), List.of(requete.entite().ref(), designe(login)));
+    }
+
+    /** Circuits ouverts dont une étape ouverte compte l'utilisateur parmi ses approbateurs, dans l'ordre d'ouverture, sans verrou. */
+    List<Approbation> ouvertesPour(String login) {
+        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " AND \"etapes\" @> CAST(? AS jsonb) ORDER BY \"rang\"",
+                (ligne, n) -> approbation(ligne), attendue(login));
     }
 
     /** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
     List<String> enAttenteDe(String login) {
-        String attendue = Json.ecrire(List.of(Map.of("status", Approbation.Etape.OUVERTE, "approvers", List.of(login))));
         return jdbc.queryForList("SELECT CAST(\"enregistrement\" AS text) FROM " + TABLE + " WHERE " + OUVERTE
-                + " AND \"etapes\" @> CAST(? AS jsonb) GROUP BY \"enregistrement\" ORDER BY min(\"rang\")", String.class, attendue);
+                + " AND \"etapes\" @> CAST(? AS jsonb) GROUP BY \"enregistrement\" ORDER BY min(\"rang\")", String.class, attendue(login));
+    }
+
+    /** Motif d'inclusion : une étape ouverte dont les approbateurs comprennent l'utilisateur. */
+    private static String attendue(String login) {
+        return Json.ecrire(List.of(Map.of("status", Approbation.Etape.OUVERTE, "approvers", List.of(login))));
     }
 
     /** Motif d'inclusion : une étape dont les approbateurs comprennent l'utilisateur. */
