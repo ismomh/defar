@@ -1,0 +1,38 @@
+{
+  "$schema": "https://fabrique.local/schemas/domain/v1.json",
+  "entities": {
+    "Demande": {
+      "label": {
+        "singular": "Demande",
+        "plural": "Demandes"
+      },
+      "attributes": {
+        "reference": {
+          "label": "Référence",
+          "type": "text"
+        }
+      },
+      "relations": {
+        "lignes": {
+          "label": "Lignes",
+          "kind": "oneToMany",
+          "target": "Ligne",
+          "composition": true,
+          "maxItems": 0
+        }
+      }
+    },
+    "Ligne": {
+      "label": {
+        "singular": "Ligne",
+        "plural": "Lignes"
+      },
+      "attributes": {
+        "quantite": {
+          "label": "Quantité",
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

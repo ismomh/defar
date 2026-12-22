@@ -5,6 +5,7 @@
 import { CANAL_COURRIEL } from './courriels.js';
 import { NOTIFICATIONS_DES_REMPLACEMENTS, NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
+import { champsDesRangees } from './documents.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesDeLaSource, accesProjet, composantParId, verifierSource } from './validateur-agregats.js';
 import { tableauAExporter } from './tableaux-exportes.js';
@@ -41,7 +42,7 @@ const qualifier = (m, ref) => (ref.includes(':') ? ref : `${m.nom}:${ref}`);
 /** Entité visée par un membre (relation, ou attribut de type reference) : « module:Entité », sinon null. */
 function cibleDuMembre(m, entite, nom) {
   const relation = entite.relations?.[nom];
-  if (relation) return { ref: qualifier(m, relation.target), kind: relation.kind, composition: Boolean(relation.composition) };
+  if (relation) return { ref: qualifier(m, relation.target), kind: relation.kind, composition: Boolean(relation.composition), maxItems: relation.maxItems };
   const attribut = entite.attributes?.[nom];
   if (attribut?.type === 'reference') return { ref: qualifier(m, attribut.reference), kind: 'manyToOne', composition: false, reference: true };
   return null;
@@ -389,6 +390,11 @@ function verifierValeurLiee(v, m, cible, valeur, fichier, base, { kind, noms, do
   if (plusieurs !== Array.isArray(valeur)) {
     v.erreur('valeur-invalide', fichier, chemin, plusieurs ? 'une relation vers plusieurs éléments attend une liste' : 'une relation vers un seul élément attend une clé ou { "ref": nom }');
     return;
+  }
+  // Une liste plus longue que sa borne (maxItems), dans un jeu de données. Un scénario peut l'écrire : pour voir la
+  // saisie refusée (with), ou pour partir d'une liste d'avant la borne (given).
+  if (!noms && cible.maxItems !== undefined && valeur.length > cible.maxItems) {
+    v.erreur('valeur-invalide', fichier, chemin, `${valeur.length} lignes : ${cible.maxItems} au plus (maxItems)`);
   }
   const resolue = entiteQualifiee(v, cible.ref);
   const verifierUne = (une, cheminUne) => {
@@ -749,8 +755,9 @@ function verifierConstatDocument(v, constat, visee, { fichier, personas, cheminA
     v.erreur('reference-inconnue', fichier, pointeur(...base, 'name'), `« ${constat.name} » n'est pas un document de « ${visee.nom} »`);
     return;
   }
+  const desRangees = new Set(champsDesRangees(d).map((c) => c.nom)); // « lignes.1.designation » (rows)
   for (const [champ, valeur] of Object.entries(constat.fields ?? {})) {
-    if (!Object.hasOwn(d.fields ?? {}, champ) && !(d.blank ?? []).includes(champ)) {
+    if (!Object.hasOwn(d.fields ?? {}, champ) && !desRangees.has(champ) && !(d.blank ?? []).includes(champ)) {
       v.erreur('reference-inconnue', fichier, pointeur(...base, 'fields', champ), `« ${champ} » n'est ni un champ lié ni un champ laissé vide du document « ${nom} »`);
       continue;
     }

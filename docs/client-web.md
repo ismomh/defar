@@ -360,7 +360,8 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
   réserve alors le remplacement à un rôle qui a cet écran (`delegation: { role }`).
 - Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, ni de regroupement (lot L5-3 et chantier 21). L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
-  nombreuses font défiler le tableau horizontalement.
+  nombreuses font défiler le tableau horizontalement. Une liste bornée (`maxItems`) dit « 10 lignes au plus. »
+  quand elle est pleine, et « Ajouter une ligne » est alors inactif.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.
 - Calendrier : pas de vue jour ni de glisser-déposer ; plus de 200 éléments sur la période ne sont pas tous dessinés (bandeau). Assistant : pas de brouillon automatique entre deux visites (« Enregistrer en brouillon » enregistre, comme un formulaire) ; un attribut calculé (total, jours ouvrés) reste « — » jusqu'à l'enregistrement, comme sur un formulaire neuf (la validation d'une étape ne rend pas les valeurs calculées).
 - `placeholder` de type graphique : zone réservée (les graphiques s'écrivent avec `chart`).

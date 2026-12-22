@@ -149,6 +149,9 @@ final class OpenApi {
             String relation = texte(m.get("relation"), "");
             if (Boolean.TRUE.equals(m.get("composition"))) {
                 s = o("type", "array", "items", ref(nomDe((String) m.get("target")) + (ecriture ? ".ecriture" : "")));
+                if (ecriture && m.get("maxItems") instanceof Number maximum) {
+                    s.put("maxItems", maximum);
+                }
             } else if (relation.equals("manyToOne") || relation.equals("oneToOne")) {
                 s = nullable(lien);
             } else if (relation.equals("manyToMany")) {

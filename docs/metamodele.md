@@ -136,6 +136,7 @@ Options communes à tous les types : obligatoire, unique, valeur par défaut, le
 
 - Cardinalités : `manyToOne`, `oneToMany`, `manyToMany`, `oneToOne`.
 - Indicateur de **composition** : les éléments liés sont créés, modifiés et supprimés avec le parent (ex. une commande et ses lignes).
+- **Nombre de lignes au plus** d'une composition : `maxItems` (1 à 1 000), contrôlé à chaque écriture de la liste, et quand une ligne s'écrit pour elle-même. Une liste plus longue écrite avant la borne se lit toujours ; elle ne s'enregistre plus sans en retirer. Capacité d'exécution : `maxItems/1`. Exigé pour montrer la liste dans un document (« Documents d'un enregistrement »).
 - Relation inverse optionnelle, nommée.
 
 ### Énumérations et listes de référence
@@ -602,6 +603,14 @@ Retenu par délégation le 14 décembre 2026, réalisé dans la référence le 1
   - `status: true` : « Document définitif » ou « Document non définitif » ;
   - `verification: true` : le code de vérification d'un document figé, vide à la demande.
 - `blank` déclare les champs du gabarit laissés vides ; un champ ni lié ni déclaré vide est signalé (`champ-de-gabarit-libre`, avertissement). Les sortes de champ admises dépendent de la source (`source-incompatible`) ; le validateur lit l'inventaire du gabarit ([`validateur.md`](validateur.md), « Documents »).
+- **Lignes répétées** (`rows`, [`conception-rapports.md`](conception-rapports.md), R7) : le gabarit porte des rangées de champs numérotés, `complements.1.quantite`, `complements.2.quantite`… Le document les déclare une fois, sous leur préfixe :
+
+  ```json
+  "rows": { "complements": { "relation": "complements", "count": 10,
+    "fields": { "equipement": { "value": "equipement.libelle" }, "quantite": { "value": "quantite" } } } }
+  ```
+
+  La clé est le préfixe des champs du gabarit : comme eux, elle ne se renomme pas. `relation` est une composition de l'entité, `count` le nombre de rangées, et chaque colonne de `fields` une source `value` lue **depuis la ligne**. Une ligne par rangée, dans l'ordre de l'écran ; une rangée sans ligne reste vide. La composition porte un `maxItems` qui ne dépasse pas `count` (`composition-non-bornee`). Un enregistrement qui a tout de même plus de lignes que de rangées n'a pas de document : il est refusé avec le nombre de lignes, rien n'est omis. Capacité d'exécution : `documentRows/1`.
 - **Spécimens de signature** : un attribut `image` déclaré `"renderOnly": { "holder": "<relation>" }` (relation `oneToOne`, ou `manyToOne` couverte par une contrainte unique sur elle seule, vers l'entité des utilisateurs) forme un registre de spécimens. Une fois attaché, le spécimen n'est servi à personne, déposant et titulaire compris ; seul le rendu d'un document le lit, d'après la personne consignée à l'historique (`specimens` du document : `<Entité>.<attribut>`). Il ne se cite ni dans une règle, ni dans une étape de scénario, ni dans un écran (`specimen-lu-hors-rendu`), sauf le seul `field` lié à l'attribut dans un écran `form` de l'entité du registre, qui sert à déposer son spécimen sans le montrer (décision 8 amendée le 15 décembre 2026, retenue par délégation, à revoir par Ismaël). **Ce n'est ni une signature électronique ni une preuve** : c'est le rendu d'une image.
 - **À la demande** : la rubrique `documents` d'un rôle de `roles.json` du même module cite les documents qu'il obtient (`"documents": ["bon-de-sortie"]`) ; il faut en plus que ce rôle voie lui-même l'enregistrement, par son filtre et sa portée. Le PDF porte la mention « Document non définitif » sur chaque page, sans code de vérification.
 - **Figé** : l'action `{ "produce": { "document": "bon-de-sortie", "attachTo": "bonSigne" } }` d'une transition (`onComplete`, `business-lifecycle` 2.4.0, déclaré en `^2.4`) produit le document dans la transaction, l'attache à un attribut `file` en lecture seule de l'entité et lui donne un **code de vérification** ; un échec de rendu fait échouer la transition. Le document figé se lit ensuite comme le fichier de son attribut, avec les droits de cet attribut.
@@ -924,7 +933,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
 | `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |
 | `organization` (`for` et `scope` d'un rôle, `behaviors.dataScope` d'une entité) | noyau | au besoin | `organization/1`, `dataScope/1` |
-| `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1` |
+| `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1`, et `documentRows/1` pour des lignes répétées |
 | `sequences` (propriété `sequence` d'un attribut, action `assign`) | noyau | par défaut | `sequences/1` |
 | `changes` (`behaviors.history` d'une entité) | noyau | par défaut | `changes/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1`, `excludedApprovers/1`, `delegation/1` |

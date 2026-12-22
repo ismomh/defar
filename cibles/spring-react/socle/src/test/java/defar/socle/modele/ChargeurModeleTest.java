@@ -208,6 +208,17 @@ class ChargeurModeleTest {
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"dataScope/1\",\"settings/1\"]}")).getMessage());
     }
 
+    /** Nombre de lignes au plus et lignes répétées d'un document (docs/conception-rapports.md, R7) : refusés sans leur capacité. */
+    @Test
+    void listesBorneesSansLaCapacite() {
+        String entite = "\"entities\":{\"m:Demande\":{\"module\":\"m\",\"name\":\"Demande\",\"members\":{\"lignes\":{\"kind\":\"relation\",\"maxItems\":3}}}}";
+        assertEquals("modèle résolu (flux) : nombre de lignes au plus (maxItems) sans la capacité maxItems/1 : m:Demande.lignes",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/1\"," + entite + "}")).getMessage());
+        assertEquals("modèle résolu (flux) : lignes répétées d'un document (rows) sans la capacité documentRows/1 : m:bon",
+                assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"documents/1\"],"
+                        + "\"documents\":{\"m:bon\":{\"rows\":{}}}}")).getMessage());
+    }
+
     /** Portées des rôles et chemins de cloisonnement lus du projet d'épreuve (étape 5) ; un modèle sans cloisonnement n'en porte aucun. */
     @Test
     void porteesEtCheminsDeCloisonnement() {

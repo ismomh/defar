@@ -87,6 +87,36 @@
     },
     "piece": {
      "type": "image"
+    },
+    "lignes": {
+     "relation": "oneToMany",
+     "target": "Ligne",
+     "inverse": "demande",
+     "composition": true,
+     "maxItems": 3,
+     "label": "Lignes"
+    }
+   }
+  },
+  "Ligne": {
+   "display": "designation",
+   "membres": {
+    "designation": {
+     "type": "text"
+    },
+    "quantite": {
+     "type": "integer"
+    },
+    "fragile": {
+     "type": "boolean"
+    },
+    "service": {
+     "relation": "manyToOne",
+     "target": "Service"
+    },
+    "demande": {
+     "relation": "manyToOne",
+     "target": "Demande"
     }
    }
   }
@@ -1956,6 +1986,374 @@
    "attendu": {
     "texte": "Document définitif",
     "multiligne": "ABCD-EFGH-JKMN"
+   }
+  },
+  {
+   "nom": "lignes répétées : une rangée par ligne, dans l'ordre de la liste ; chemin depuis la ligne ; rangée sans ligne vide ; la ligne d'un autre enregistrement ignorée",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     },
+     {
+      "id": "d2",
+      "reference": "VEC-0002",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "designation": "Vidéoprojecteur",
+      "quantite": 1200,
+      "fragile": true,
+      "service": "sv1",
+      "demande": "d1"
+     },
+     {
+      "id": "lx",
+      "designation": "D'une autre demande",
+      "quantite": 9,
+      "fragile": true,
+      "service": "sv1",
+      "demande": "d2"
+     },
+     {
+      "id": "l2",
+      "designation": "Écran",
+      "quantite": 1,
+      "fragile": false,
+      "service": null,
+      "demande": "d1"
+     }
+    ]
+   },
+   "rows": {
+    "lignes": {
+     "relation": "lignes",
+     "count": 3
+    }
+   },
+   "fields": {
+    "texte": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "designation"
+    },
+    "multiligne": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "service.libelle"
+    },
+    "case": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "fragile"
+    },
+    "liste": {
+     "row": {
+      "relation": "lignes",
+      "index": 2
+     },
+     "value": "designation"
+    },
+    "nom_ŋ": {
+     "row": {
+      "relation": "lignes",
+      "index": 2
+     },
+     "value": "quantite"
+    },
+    "deroulante": {
+     "row": {
+      "relation": "lignes",
+      "index": 3
+     },
+     "value": "designation"
+    },
+    "radio": {
+     "value": "reference"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": "Vidéoprojecteur",
+    "multiligne": "Service fictif",
+    "case": true,
+    "liste": "Écran",
+    "nom_ŋ": "1",
+    "deroulante": null,
+    "radio": "VEC-0001"
+   }
+  },
+  {
+   "nom": "lignes répétées : aucune ligne, toutes les rangées vides",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     },
+     {
+      "id": "d2",
+      "reference": "VEC-0002",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ],
+    "Ligne": []
+   },
+   "rows": {
+    "lignes": {
+     "relation": "lignes",
+     "count": 2
+    }
+   },
+   "fields": {
+    "texte": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "designation"
+    },
+    "case": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "fragile"
+    },
+    "nom_ŋ": {
+     "row": {
+      "relation": "lignes",
+      "index": 2
+     },
+     "value": "quantite"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "attendu": {
+    "texte": null,
+    "case": null,
+    "nom_ŋ": null
+   }
+  },
+  {
+   "nom": "lignes répétées : plus de lignes que de rangées, le document est refusé",
+   "enregistrement": "d1",
+   "donnees": {
+    "Agent": [
+     {
+      "id": "ag1",
+      "matricule": "V001",
+      "nom": "Agent Un"
+     },
+     {
+      "id": "ag2",
+      "matricule": "V002",
+      "nom": "Agent Deux"
+     },
+     {
+      "id": "ag3",
+      "matricule": "V003",
+      "nom": "Agent Trois"
+     }
+    ],
+    "Service": [
+     {
+      "id": "sv1",
+      "libelle": "Service fictif"
+     }
+    ],
+    "Specimen": [
+     {
+      "id": "sp1",
+      "titulaire": "ag1",
+      "image": "trait"
+     }
+    ],
+    "Demande": [
+     {
+      "id": "d1",
+      "reference": "VEC-0001",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     },
+     {
+      "id": "d2",
+      "reference": "VEC-0002",
+      "motif": "Première ligne\r\nSeconde ligne é",
+      "urgent": true,
+      "priorite": null,
+      "quantite": null,
+      "jour": "2027-01-15",
+      "instant": null,
+      "demandeur": null,
+      "service": null,
+      "piece": null
+     }
+    ],
+    "Ligne": [
+     {
+      "id": "l1",
+      "designation": "Vidéoprojecteur",
+      "quantite": 1,
+      "fragile": true,
+      "service": null,
+      "demande": "d1"
+     },
+     {
+      "id": "l2",
+      "designation": "Écran",
+      "quantite": 1,
+      "fragile": false,
+      "service": null,
+      "demande": "d1"
+     }
+    ]
+   },
+   "rows": {
+    "lignes": {
+     "relation": "lignes",
+     "count": 1
+    }
+   },
+   "fields": {
+    "texte": {
+     "row": {
+      "relation": "lignes",
+      "index": 1
+     },
+     "value": "designation"
+    }
+   },
+   "options": {
+    "definitive": false,
+    "code": null,
+    "producedAt": "2027-01-15T10:00:00Z"
+   },
+   "refus": {
+    "path": "lignes",
+    "code": "document",
+    "message": "« Fiche des vecteurs » ne peut pas être produit : « Lignes » compte 2 lignes, le gabarit en contient 1 au plus"
    }
   }
  ],

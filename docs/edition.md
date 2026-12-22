@@ -389,11 +389,14 @@ appliquerOperations(espace, [
 |---|---|---|
 | `nommerEtape` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (étape attendue), `nom` (`null` le retire) | `etape-en-double` ; `etape-nommee` si l'étape a déjà un nom et qu'on lui en donne un autre (les étapes ne se renomment pas avant le chantier 8 : l'historique garde le nom écrit au moment de chaque décision, et la source `step` d'un document le retrouve par égalité) ; `etape-citee` si on retire un nom cité par un document. Restent : nommer une étape sans nom, retirer un nom que rien ne cite |
 | `ajouterDocument` | `module`, `document`, `label`, `description`, `entite`, `gabarit` (`templates/<nom>.pdf`, déjà posé), `specimens` (`Entité.attribut`) | `document-existant`, `gabarit-introuvable` |
-| `modifierDocument` | `module`, `document`, `changements` (`label`, `description`, `template`, `specimens`) | `propriete-reservee` (entité, champs) |
+| `modifierDocument` | `module`, `document`, `changements` (`label`, `description`, `template`, `specimens`) | `propriete-reservee` (entité, champs, lignes répétées) |
 | `supprimerDocument` | `module`, `document` | `document-utilise` (production à la clôture, constat d'un scénario, besoin) ; emporte les autorisations des rôles et l'approbation |
 | `lierChampDeDocument` | `module`, `document`, `champ` (nom lu par l'inventaire), `source` (forme fermée : `value` et `options`, `step` et `show`, `transition` et `show`, `status`, `verification`) | `parametres-invalides` (source hors de la liste fermée) |
 | `delierChampDeDocument` | `module`, `document`, `champ` | `champ-non-lie` |
 | `laisserChampVide` | `module`, `document`, `champ` | `deja-vide` ; `capacite-non-activee` (il écrit le document) |
+| `repeterLignes` | `module`, `document`, `prefixe` (celui des champs numérotés du gabarit), `relation` (composition de l'entité), `rangees` | `relation-inconnue`, `relation-incompatible` (pas une composition), `capacite-non-activee`. Même composition : les colonnes liées restent ; une autre : elles sont vidées |
+| `lierColonneDeLignes` | `module`, `document`, `prefixe`, `colonne`, `source` (`value` et `options`, lu depuis la ligne ; `null` délie) | `lignes-inconnues`, `champ-non-lie`, `parametres-invalides` (autre source) |
+| `retirerLignesRepetees` | `module`, `document`, `prefixe` | `lignes-inconnues` |
 | `produireALaCloture` | `module`, `fonctionnalite`, `transition`, `document`, `attribut` (fichier de l'entité) | `attribut-incompatible`, `deja-produit` |
 | `retirerProductionALaCloture` | `module`, `fonctionnalite`, `transition`, `document` | `production-inconnue` |
 | `autoriserDocument` | `module`, `role`, `document` | `deja-autorise` |

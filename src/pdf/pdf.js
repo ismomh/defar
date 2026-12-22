@@ -299,7 +299,8 @@ export async function champsRemplis(octets) {
 
 /**
  * Crée un gabarit fictif (tests, projet d'épreuve, vecteurs : scripts/gabarits-d-essai.mjs). description : { titre,
- * pages: [{ lignes: [{ libelle, champ: { name, type, options?, multiline?, maxLength?, largeur?, hauteur? } }] }] } ;
+ * pages: [{ lignes: [{ libelle, champ | champs: { name, type, options?, multiline?, maxLength?, largeur?, hauteur?, x? } }] }] } ; champs met
+ * plusieurs champs côte à côte sur une ligne (x : place de chacun), pour les lignes répétées ;
  * rend les octets, déterministes (dates fixes, aucun aléa).
  */
 export async function creerGabarit(description) {
@@ -310,33 +311,37 @@ export async function creerGabarit(description) {
     const doc = await L.PDFDocument.create({ updateMetadata: false });
     const helvetica = await doc.embedFont(L.StandardFonts.Helvetica);
     const form = doc.getForm();
+    const poser = (page, champ, { gauche, y, hauteur }) => {
+      const cadre = { x: gauche, y, width: champ.largeur ?? (champ.type === 'checkbox' ? 14 : 300), height: champ.type === 'checkbox' ? 14 : hauteur };
+      if (champ.type === 'text') {
+        const f = form.createTextField(champ.name);
+        if (champ.multiline) f.enableMultiline();
+        if (champ.maxLength) f.setMaxLength(champ.maxLength);
+        f.addToPage(page, cadre);
+      } else if (champ.type === 'checkbox') form.createCheckBox(champ.name).addToPage(page, cadre);
+      else if (champ.type === 'dropdown') {
+        const f = form.createDropdown(champ.name);
+        f.addOptions(champ.options);
+        f.addToPage(page, cadre);
+      } else if (champ.type === 'list') {
+        const f = form.createOptionList(champ.name);
+        f.addOptions(champ.options);
+        f.addToPage(page, { ...cadre, height: 40 });
+      } else if (champ.type === 'radio') {
+        const f = form.createRadioGroup(champ.name);
+        champ.options.forEach((o, i) => f.addOptionToPage(o, page, { x: gauche + i * 70, y, width: 14, height: 14 }));
+      } else if (champ.type === 'button') form.createButton(champ.name).addToPage('', page, cadre);
+    };
     for (const [p, contenu] of (description.pages ?? []).entries()) {
       const page = doc.addPage([595, 842]);
       if (p === 0 && description.titre) page.drawText(description.titre, { x: 50, y: 800, size: 14, font: helvetica });
       let y = 760;
-      for (const { libelle, champ } of contenu.lignes ?? []) {
-        const hauteur = champ.hauteur ?? (champ.multiline ? 50 : champ.type === 'button' ? 40 : 18);
-        y -= hauteur;
-        if (libelle) page.drawText(libelle, { x: 50, y: y + hauteur - 12, size: 9, font: helvetica });
-        const cadre = { x: 210, y, width: champ.largeur ?? (champ.type === 'checkbox' ? 14 : 300), height: champ.type === 'checkbox' ? 14 : hauteur };
-        if (champ.type === 'text') {
-          const f = form.createTextField(champ.name);
-          if (champ.multiline) f.enableMultiline();
-          if (champ.maxLength) f.setMaxLength(champ.maxLength);
-          f.addToPage(page, cadre);
-        } else if (champ.type === 'checkbox') form.createCheckBox(champ.name).addToPage(page, cadre);
-        else if (champ.type === 'dropdown') {
-          const f = form.createDropdown(champ.name);
-          f.addOptions(champ.options);
-          f.addToPage(page, cadre);
-        } else if (champ.type === 'list') {
-          const f = form.createOptionList(champ.name);
-          f.addOptions(champ.options);
-          f.addToPage(page, { ...cadre, height: 40 });
-        } else if (champ.type === 'radio') {
-          const f = form.createRadioGroup(champ.name);
-          champ.options.forEach((o, i) => f.addOptionToPage(o, page, { x: 210 + i * 70, y, width: 14, height: 14 }));
-        } else if (champ.type === 'button') form.createButton(champ.name).addToPage('', page, cadre);
+      for (const { libelle, champ: seul, champs = [seul] } of contenu.lignes ?? []) {
+        const hauteurDe = (champ) => champ.hauteur ?? (champ.multiline ? 50 : champ.type === 'button' ? 40 : 18);
+        const hauteurDeLigne = Math.max(...champs.map(hauteurDe));
+        y -= hauteurDeLigne;
+        if (libelle) page.drawText(libelle, { x: 50, y: y + hauteurDeLigne - 12, size: 9, font: helvetica });
+        for (const champ of champs) poser(page, champ, { gauche: champ.x ?? 210, y, hauteur: hauteurDe(champ) });
         y -= 10;
       }
     }

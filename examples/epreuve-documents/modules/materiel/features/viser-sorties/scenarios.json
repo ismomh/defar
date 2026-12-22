@@ -200,6 +200,60 @@
         { "label": "Mariama remplace aussi Fatou, mais elle a déjà visé cette demande", "as": "mariama", "transition": "valider", "on": "sortie", "expect": { "refused": "transition-forbidden" } },
         { "as": "fatou", "transition": "valider", "on": "sortie", "expect": { "values": { "statut": "VALIDEE" } } }
       ]
+    },
+    {
+      "id": "equipements-complementaires-dans-le-bon-produit",
+      "label": "Le bon produit au visa du magasin porte les équipements complémentaires de la demande, une rangée chacun",
+      "covers": ["features.viser-sorties", "roles.chef", "roles.magasinier"],
+      "steps": [
+        {
+          "as": "awa", "create": "DemandeSortie", "transition": "soumettre", "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0033", "equipement": "ECH-03", "dateSortie": "2027-02-11", "motif": "Chantier fictif",
+            "complements": [{ "equipement": "PER-02", "quantite": 2, "fragile": true }, { "equipement": "VID-01" }]
+          }
+        },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        {
+          "as": "fatou", "transition": "valider", "on": "sortie",
+          "expect": {
+            "values": { "statut": "VALIDEE" },
+            "document": {
+              "name": "bon-de-sortie", "produced": true,
+              "fields": {
+                "complements.1.equipement": "Perceuse à percussion", "complements.1.quantite": "2", "complements.1.fragile": true,
+                "complements.2.equipement": "Vidéoprojecteur portable", "complements.2.quantite": "1", "complements.2.fragile": false,
+                "complements.3.equipement": null, "statut_document": "Document définitif"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bon-refuse-a-une-demande-trop-longue",
+      "label": "Une demande enregistrée avant la limite, avec onze équipements : le bon n'est pas produit, plutôt que d'en oublier un",
+      "covers": ["features.viser-sorties", "roles.magasinier"],
+      "given": [
+        {
+          "entity": "DemandeSortie",
+          "rows": [
+            {
+              "_ref": "sortie", "reference": "DS-2026-0901", "equipement": "VID-01", "dateSortie": "2027-02-12", "motif": "Demande ancienne (fictive)", "demandeur": "A001", "statut": "BROUILLON",
+              "complements": [{ "equipement": "VID-01" }, { "equipement": "PER-02" }, { "equipement": "ECH-03" }, { "equipement": "VID-01" }, { "equipement": "PER-02" }, { "equipement": "ECH-03" }, { "equipement": "VID-01" }, { "equipement": "PER-02" }, { "equipement": "ECH-03" }, { "equipement": "VID-01" }, { "equipement": "PER-02" }]
+            }
+          ]
+        }
+      ],
+      "steps": [
+        { "as": "awa", "transition": "soumettre", "on": "sortie" },
+        { "as": "moussa", "transition": "valider", "on": "sortie" },
+        { "as": "fatou", "transition": "valider", "on": "sortie", "expect": { "refused": "document" } },
+        {
+          "label": "La demande reste soumise : elle attend toujours le visa du magasin",
+          "as": "fatou", "read": "sortie", "expect": { "values": { "statut": "SOUMISE" } }
+        }
+      ]
     }
   ]
 }

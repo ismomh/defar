@@ -1,0 +1,31 @@
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "fiche": {
+      "label": "Fiche",
+      "entity": "Demande",
+      "template": "templates/fiche.pdf",
+      "fields": {
+        "reference": {
+          "value": "reference"
+        }
+      },
+      "rows": {
+        "lignes": {
+          "relation": "lignes",
+          "fields": {
+            "designation": {
+              "value": "article.libelle"
+            },
+            "nature": {
+              "value": "nature",
+              "options": {
+                "NEUF": "Neuf"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

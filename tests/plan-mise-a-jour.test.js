@@ -107,6 +107,10 @@ describe('un changement, ses lignes', () => {
     assert.deepEqual(codes(calculerPlan({ avant: sans, apres }).lines), ['none document-change']);
   });
 
+  test('nombre de lignes au plus changé : un contrôle, rien à décider ; les données gardent leurs lignes', () => {
+    const borne = (n) => (m) => { m.entities['materiel:DemandeSortie'].members.complements.maxItems = n; };
+    assert.deepEqual(codes(plan('epreuve-documents', borne(5))), ['none controle-change']);
+  });
   test('un changement venu d\'un module du catalogue dit d\'où il vient', () => {
     const lignes = plan('gestion-salles', (m) => { m.modules['rh-socle'].version = '9.0.0'; m.entities['rh-socle:Agent'].members.grade2 = { kind: 'attribute', type: 'text', name: 'grade2', label: 'Grade' }; });
     assert.deepEqual(codes(lignes), ['automatic membre-ajoute', 'none module-du-catalogue']);
@@ -136,6 +140,8 @@ describe('renommages', () => {
   test('par l\'opération renommer, un renommage ne donne que sa ligne : ni circuit changé, ni document changé', async () => {
     const CAS = [
       ['epreuve-documents', { genre: 'membre', module: 'materiel', entite: 'DemandeSortie', ancien: 'beneficiaire', nouveau: 'pourQui' }],
+      ['epreuve-documents', { genre: 'membre', module: 'materiel', entite: 'DemandeSortie', ancien: 'complements', nouveau: 'annexes' }],
+      ['epreuve-documents', { genre: 'membre', module: 'materiel', entite: 'LigneComplement', ancien: 'quantite', nouveau: 'nombre' }],
       ['epreuve-documents', { genre: 'membre', module: 'materiel', entite: 'Specimen', ancien: 'image', nouveau: 'visuel' }],
       ['epreuve-documents', { genre: 'document', module: 'materiel', ancien: 'bon-de-sortie', nouveau: 'bon-sortie' }],
       ['conges', { genre: 'parametre', module: 'conges', ancien: 'seuilValidationDrh', nouveau: 'seuilDrh' }],

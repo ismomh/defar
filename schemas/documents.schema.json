@@ -46,6 +46,13 @@
           "propertyNames": { "$ref": "#/$defs/fieldName" },
           "additionalProperties": { "$ref": "#/$defs/source" }
         },
+        "rows": {
+          "description": "Lignes répétées (docs/conception-rapports.md, décision R7) : pour chaque préfixe de champs numérotés du gabarit (« lignes » pour lignes.1.designation, lignes.2.designation…), la composition qui remplit les rangées, une ligne par rangée, dans l'ordre de l'écran. Une rangée sans ligne reste vide.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/fieldName" },
+          "additionalProperties": { "$ref": "#/$defs/rows" },
+          "minProperties": 1
+        },
         "blank": {
           "description": "Champs du gabarit laissés vides, déclarés comme tels (un champ ni lié ni déclaré est signalé).",
           "type": "array",
@@ -56,24 +63,40 @@
       "required": ["label", "entity", "template"],
       "additionalProperties": false
     },
+    "rows": {
+      "type": "object",
+      "properties": {
+        "relation": { "description": "Composition de l'entité du document. Son maxItems ne dépasse pas count : une demande acceptée tient toujours dans le gabarit.", "$ref": "../domain/v1.json#/$defs/memberName" },
+        "count": { "description": "Nombre de rangées numérotées du gabarit, à partir de 1.", "type": "integer", "minimum": 1, "maximum": 1000 },
+        "fields": {
+          "description": "Pour chaque colonne (dernier segment du nom des champs : <préfixe>.<rang>.<colonne>), un chemin d'attribut depuis la ligne.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/fieldName" },
+          "additionalProperties": { "$ref": "#/$defs/valueSource" }
+        }
+      },
+      "required": ["relation", "count", "fields"],
+      "additionalProperties": false
+    },
+    "valueSource": {
+      "type": "object",
+      "properties": {
+        "value": { "description": "Chemin d'attribut, à travers des relations vers-un (ex. demandeur.structure) : depuis l'entité du document, ou depuis la ligne dans rows.", "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
+        "options": {
+          "description": "Pour une énumération placée dans une liste ou des boutons radio : code → valeur d'export du gabarit (sinon le code).",
+          "type": "object",
+          "propertyNames": { "$ref": "../domain/v1.json#/$defs/enumCode" },
+          "additionalProperties": { "type": "string", "minLength": 1 },
+          "minProperties": 1
+        }
+      },
+      "required": ["value"],
+      "additionalProperties": false
+    },
     "source": {
       "description": "Source d'un champ, dans une liste fermée : value (chemin d'attribut), step (étape nommée d'un circuit), transition (dernière fois qu'elle a été franchie), status (mention définitif ou non), verification (code de vérification).",
       "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "value": { "description": "Chemin d'attribut de l'entité, à travers des relations vers-un (ex. demandeur.structure).", "type": "string", "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" },
-            "options": {
-              "description": "Pour une énumération placée dans une liste ou des boutons radio : code → valeur d'export du gabarit (sinon le code).",
-              "type": "object",
-              "propertyNames": { "$ref": "../domain/v1.json#/$defs/enumCode" },
-              "additionalProperties": { "type": "string", "minLength": 1 },
-              "minProperties": 1
-            }
-          },
-          "required": ["value"],
-          "additionalProperties": false
-        },
+        { "$ref": "#/$defs/valueSource" },
         {
           "type": "object",
           "properties": {

@@ -39,7 +39,8 @@ export async function decrireDocuments({ modele, lecteur, execution = null }) {
   const reserves = [];
   const documents = refs.map((ref) => {
     const d = modele.documents[ref];
-    const lies = Object.keys(d.fields ?? {}).length;
+    const lies = Object.values(d.fields ?? {}).filter((x) => !x?.row).length;
+    const rangees = Object.values(d.rows ?? {}).map((r) => ({ liste: modele.entities?.[d.entity]?.members?.[r.relation]?.label ?? r.relation, nombre: r.count }));
     const vides = (d.blank ?? []).length;
     const roles = Object.entries(modele.moduleRoles ?? {}).filter(([, r]) => (r.documents ?? []).includes(ref)).map(([k, r]) => ({ role: k, libelle: r.label ?? k }));
     const productions = [];
@@ -58,7 +59,7 @@ export async function decrireDocuments({ modele, lecteur, execution = null }) {
     if (e.etat === 'autre-rendu') reserves.push(`Document « ${d.label} » (${ref}) approuvé sur un autre rendu : ${e.raison} (scénario « ${e.approbation.scenario} », enregistrement « ${e.approbation.record} », persona « ${e.approbation.persona} »).`);
     return {
       document: ref, libelle: d.label, entite: d.entity, libelleEntite: libelleEntite(modele, d.entity),
-      gabarit: { nom: d.template?.name ?? null, empreinte: abreger(d.template?.resource), lies, vides },
+      gabarit: { nom: d.template?.name ?? null, empreinte: abreger(d.template?.resource), lies, vides, ...(rangees.length ? { rangees } : {}) },
       roles, productions, signatures, approbation,
     };
   });
@@ -87,7 +88,7 @@ export function documentsEnMarkdown(section) {
   l.push('|---|---|---|---|---|---|---|');
   const cellule = (s) => String(s).replaceAll('|', '\\|').replaceAll('\n', ' ');
   for (const d of section.documents) {
-    const gabarit = `${d.gabarit.nom ?? '—'} (\`${d.gabarit.empreinte ?? '—'}\`), ${d.gabarit.lies} champ(s) lié(s), ${d.gabarit.vides} laissé(s) vide(s)`;
+    const gabarit = `${d.gabarit.nom ?? '—'} (\`${d.gabarit.empreinte ?? '—'}\`), ${d.gabarit.lies} champ(s) lié(s), ${d.gabarit.vides} laissé(s) vide(s)${(d.gabarit.rangees ?? []).map((r) => `, ${r.nombre} ligne(s) prévue(s) pour « ${r.liste} »`).join('')}`;
     const roles = d.roles.length ? d.roles.map((r) => r.libelle).join(', ') : '—';
     const productions = d.productions.length ? d.productions.map((p) => `${p.libelle} (joint à \`${p.attribut}\`)`).join(', ') : '—';
     const signatures = d.signatures.length ? d.signatures.map((s) => `\`${s}\``).join(', ') : '—';

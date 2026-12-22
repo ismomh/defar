@@ -284,7 +284,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves attendues :** exemples valides et invalides, renommage d'une règle citée par une vue, scénario qui désigne une vue, parcours du client.
 
 ### DA-19 — Rapports : le tableau d'un écran est le rapport
-- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étapes 1 (export, R1 à R5) et 2 (délais par étape, R6) réalisées le 22 déc. 2026** (sections 11 et 12 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
+- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étapes 1 (export, R1 à R5), 2 (délais par étape, R6) et 3 (lignes répétées, R7) réalisées le 22 déc. 2026** (sections 11 à 13 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
   - R1 à R5 : export Excel ou CSV fait par le serveur, depuis une liste ou une synthèse déjà dessinée, avec les droits et les filtres de l'écran ; 20 000 lignes au plus, refus au-delà, jamais un fichier coupé ; aucune formule ; écrivain fait maison, moteurs comparés sur les valeurs ;
   - R6 : délais par étape par un tableau agrégé sur les étapes décidées, jamais par personne en première version ;
   - R7 : lignes répétées d'un gabarit en nombre fixe, composition bornée à la saisie par `maxItems` ;

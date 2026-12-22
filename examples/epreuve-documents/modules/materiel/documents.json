@@ -30,6 +30,17 @@
         "statut_document": { "status": true },
         "code": { "verification": true }
       },
+      "rows": {
+        "complements": {
+          "relation": "complements",
+          "count": 10,
+          "fields": {
+            "equipement": { "value": "equipement.libelle" },
+            "quantite": { "value": "quantite" },
+            "fragile": { "value": "fragile" }
+          }
+        }
+      },
       "blank": ["cadre_reserve_magasin"]
     }
   }
