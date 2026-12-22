@@ -31,7 +31,7 @@ function carteEtapes(b) {
       ? `<span class="${annulee ? 'studio-annulee' : ''}" data-etape-hors>${texteEtape(S.titreEtape(e))} (${texteEtape(S.libelleOrigine(e.source))})${depuis}</span>${marque}`
       : `<span class="${annulee ? 'studio-annulee' : ''}">Étape ${texteEtape(e.numero)} · proposition <a href="#/propositions/${texteEtape(e.proposition)}">${texteEtape(e.proposition)}</a>${e.source ? ` (${texteEtape(S.libelleOrigine(e.source))})` : ''}${depuis}</span>${marque}`;
     const resumes = e.changements?.length ? `<div class="studio-resumes-etape">${e.changements.map((c) => `<div>${texteEtape(c)}</div>`).join('')}</div>` : '<span class="studio-petit">Aucun changement des métadonnées.</span>';
-    const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.horsOutillage ? texteEtape('Ces changements ne viennent ni d\'une proposition ni d\'une saisie : relisez-les avant de publier.') : e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
+    const detail = `<div class="${annulee ? 'studio-annulee' : ''}">${e.horsOutillage && !e.reprise ? texteEtape('Ces changements ne viennent ni d\'une proposition ni d\'une saisie : relisez-les avant de publier.') : e.demande ? `« ${texteEtape(e.demande)} »` : ''}${resumes}</div>${!annulee && !actuelle ? bouton(e.numero) : ''}`;
     evenements.push({ date: e.date, ligne: `${actuelle ? '*' : ''}${texteEtape(date(e.date))} | ${titre} | ${detail}` });
   }
   for (const r of f.retours ?? []) {

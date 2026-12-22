@@ -153,6 +153,7 @@ export async function relectureDuBrouillon(dossierProjet, { fiche, projet, copie
       // Étape « Saisies directes » : le nombre de ses saisies, et sa clôture.
       ...(e.saisies ? { saisies: true, lignes: e.lignes ?? 0, ...(e.close ? { close: e.close } : {}) } : {}),
       ...(e.horsOutillage ? { horsOutillage: true } : {}),
+      ...(e.reprise ? { reprise: true } : {}),
     };
   });
   const erreurs = verifCopie.anomalies.filter((a) => a.gravite === 'erreur').length;

@@ -157,10 +157,12 @@ test('le panneau se tire, recouvre la liste sans la rétrécir, et garde sa larg
   await page.mouse.down();
   await page.mouse.move(x - 96, y + height / 2, { steps: 4 });
   await page.mouse.up();
-  const largeur = (await panneau(page).boundingBox())!.width;
+  // Au pixel près : le navigateur rend parfois 637,9999 pour 638.
+  const largeurDuPanneau = async () => Math.round((await panneau(page).boundingBox())?.width ?? 0);
+  const largeur = await largeurDuPanneau();
   expect(largeur).toBeGreaterThan(600);
   await page.reload();
-  await expect.poll(async () => (await panneau(page).boundingBox())?.width).toBe(largeur);
+  await expect.poll(largeurDuPanneau).toBe(largeur);
   // Un bouton que le panneau recouvrait vient en vue quand il prend le focus.
   const actions = page.getByRole('button', { name: 'Actions sur Teranga' });
   await actions.focus();

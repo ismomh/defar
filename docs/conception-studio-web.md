@@ -1,8 +1,8 @@
 # Studio Web centralisé : conception (lot L7)
 
-> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)), **sans code**. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
+> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1 et P2 réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
-> **Maquettes :** briefs [UX-E](design/studio-web/brief-UX-E-studio-multi-projets.txt) (accueil, membres, versions) et UX-S (`docs/design/ux-s/`, PR #18 : écrans et scénarios sans IA), à passer dans Claude Design.
+> **Maquettes :** [UX-E](design/maquettes/UX-E/README.md) (connexion, accueil, membres, versions, administration) **validée par Ismaël le 22 décembre 2026** ; ce qui manque à la passerelle : [écarts](design/studio-web/ecarts-UX-E.md). UX-S (écrans et scénarios sans IA) : `docs/design/ux-s/`.
 
 ## 1. Ce que l'analyste pourra faire
 
@@ -59,7 +59,7 @@ Navigateur ──HTTPS──► mandataire (certificat)
         studio.exemple  │  essai-studio.exemple
                         ▼
                   PASSERELLE (src/studio-web/)
-     connexion OIDC · membres et droits · registre des projets
+     connexion · membres et droits · registre des projets
      prise en main · révisions Git · relais IA · journal
           │                 │                  │
    processus projet A  processus projet B   applications à l'essai
@@ -73,7 +73,7 @@ Un seul conteneur, un volume de données, un mandataire. Ni Kubernetes, ni broke
 | N° | Décision | Raison |
 |---|---|---|
 | **W1** | Une **passerelle** neuve devant le serveur actuel, un processus par projet ouvert, arrêté après 30 minutes sans activité | évite la réécriture (DA-06) ; un projet lent ou en panne n'arrête pas les autres |
-| **W2** | Connexion **OIDC** par la passerelle (code avec PKCE), session dans un cookie illisible par la page ; aucun jeton dans le navigateur. Bibliothèque `openid-client` | mécanisme déjà exigé des applications ; ne pas écrire un protocole de sécurité soi-même |
+| **W2** | **Page de connexion du studio**, avec ses propres comptes : mot de passe choisi sur un lien d'invitation. **Keycloak ou un autre fournisseur OIDC en option** (code avec PKCE, `openid-client`), en plus ou à la place. Session dans un cookie illisible par la page | demandé par Ismaël le 22 décembre 2026 ; le studio s'installe sans autre service, et l'organisation garde sa connexion unique si elle la veut |
 | **W3** | Les droits se vérifient dans la passerelle, par une **table fermée des routes** ; une route absente de la table est refusée | un oubli ferme un accès au lieu d'en ouvrir un (P-13) |
 | **W4** | Le modèle reste en fichiers. Membres, projets et journal sont des fichiers à part, hors du projet | une seule source de vérité ; une base viendra si plusieurs machines servent le studio |
 | **W5** | **Une personne à la fois** écrit dans un projet ; les autres lisent et essaient | DA-06 ; un seul brouillon existe aujourd'hui |
@@ -181,7 +181,7 @@ Les opérations manquantes sont typées et s'ajoutent à la liste fermée, avec 
 
 | Étape | Livré | Preuve de sortie |
 |---|---|---|
-| **1. Un projet à distance** | connexion, un projet, conception, essai, publication en révision, export ; image et Compose avec Keycloak | un parcours complet dans un navigateur, joué en CI contre le conteneur ; projet exporté, rouvert en local, même résultat de scénarios |
+| **1. Un projet à distance** | connexion, un projet, conception, essai, publication en révision, export ; image et Compose, sans autre service | un parcours complet dans un navigateur, joué en CI contre le conteneur ; projet exporté, rouvert en local, même résultat de scénarios |
 | **2. Plusieurs projets** | accueil, création, import, membres et droits, prise en main, versions, sauvegarde restaurée | deux personnes et deux projets : aucune fuite sur aucune route ; reprise sur un autre poste ; arrêt brutal sans perte |
 | **Fin du produit** : pilote possible ici, avec le studio sans IA | | |
 | **3. Travailler à plusieurs** | un brouillon par personne, revue par un collègue, retours en ligne, demande de fabrication | deux brouillons concurrents réunis sans écrasement silencieux |
@@ -196,12 +196,12 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 | Travail | Dossiers | Attend |
 |---|---|---|
 | **P1. Passerelle** : connexion, table des routes, processus, session, journal | `src/studio-web/` (neuf), `bin/studio-web.js` | rien |
-| **P2. Révisions et auteurs** : Git, qui a fait quoi, reprise après arrêt | `src/revisions.js` (neuf), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` | rien |
+| **P2. Révisions et auteurs** : Git, qui a fait quoi, reprise après arrêt | `src/studio-web/revisions.js` et `src/acteur.js` (neufs), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` | rien |
 | **P3. Studio sans IA, première moitié** : module, rôle, menu, personnes, données, capacités | `src/edition.js`, `src/assistant/outils.js`, `src/studio/client/` | rien ; **en cours** depuis le 22 décembre 2026 (« Rendre le studio utilisable sans IA ») |
 | **P4. Archive** : export et import contrôlés | `src/archive.js` (neuf) | rien ; l'écriture du zip de l'export Excel (DA-19) est à reprendre si elle convient |
 | **P5. Image, Compose, sauvegarde, CI** | `deploiement/studio-web/` (neuf), `.github/workflows/` | P1 pour le parcours complet |
 | **P6. Client sous un préfixe, essai séparé** | `src/studio/client/api.js`, `flux.js`, `src/studio/serveur.js` | P1 ; à faire quand P3 ne touche pas ces fichiers |
-| **P7. Accueil, membres, versions, prise en main** | `src/studio-web/client/` (neuf) | **maquette UX-E**, P1, P2 |
+| **P7. Accueil, membres, versions, prise en main** | `src/studio-web/client/` (neuf) | maquette UX-E **validée le 22 décembre 2026** ; accord d'Ismaël sur les [écarts](design/studio-web/ecarts-UX-E.md) |
 | **P8. Studio sans IA, seconde moitié** : écrans, scénarios | `src/studio/client/`, `src/edition.js` | **maquette UX-S**, P3 |
 | **P9. Assistant partagé** | `src/studio-web/relais-ia.js` (neuf) | **accord et compte**, P1 |
 
@@ -209,22 +209,22 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 
 Rien ici ne touche L3, l'export Excel ni `clients/web/`.
 
-**Avant l'accueil définitif :** l'étape 1 se contente de la page de connexion du fournisseur d'identité et du studio actuel. Aucun écran provisoire n'est dessiné sans maquette.
+**Avant l'accueil définitif :** l'étape 1 se contente de la page de connexion et du studio actuel. La page de connexion, demandée par Ismaël, est faite avec les jetons du système « Atelier » et reprise dans la maquette UX-E. Aucun autre écran n'est dessiné sans maquette ; une simple liste de liens mène aux projets.
 
 ## 10. Ce que seul Ismaël peut décider ou fournir
 
 | N° | Sujet | Recommandation | Coût | Bloque |
 |---|---|---|---|---|
 | **1** | **Maquettes** UX-S et UX-E dans Claude Design | UX-S d'abord : utile aussi au studio local, et condition d'un studio sans IA | aucun | P7 et P8 |
-| **2** | **Hébergement** | construire et vérifier sans serveur (CI et Docker) ; demander dès maintenant un serveur à l'organisation, seule cible pour du réel ; ne louer que pour montrer le studio avant | rien, puis environ 9 € hors taxes par mois en location | la mise en ligne seulement |
-| **3** | **Connexion unique** | Keycloak fourni avec le studio pour l'essai ; le fournisseur de l'organisation ensuite | aucun | la mise en ligne réelle |
+| **2** | **Hébergement** (Ismaël cherche une offre peu chère, 22 décembre 2026 ; contenu fictif seulement hors de l'organisation) | construire et vérifier sans serveur (CI et Docker) ; demander dès maintenant un serveur à l'organisation, seule cible pour du réel ; ne louer que pour montrer le studio avant | rien, puis environ 9 € hors taxes par mois en location | la mise en ligne seulement |
+| **3** | **Connexion** | **tranché le 22 décembre 2026** : page et comptes du studio ; Keycloak ou le fournisseur de l'organisation en option | aucun | rien |
 | **4** | **Assistant partagé** | attendre : ouvrir le studio sans IA, décider après | clé d'un compte commercial, à l'usage ; plafond mensuel à fixer | P9 seulement |
 
 **À demander à l'organisation (points 2 et 3)**, en une fois :
 
 - une machine Linux avec Docker : 4 processeurs, 8 Go de mémoire, 50 Go de disque ;
 - deux noms d'adresse, par exemple `studio.…` et `essai-studio.…`, et leurs certificats ;
-- la déclaration d'un client OIDC : adresse de l'émetteur, identifiant, secret ; en retour, l'adresse `https://studio.…/connexion/retour` ;
+- facultatif, pour la connexion unique, la déclaration d'un client OIDC : adresse de l'émetteur, identifiant, secret ; en retour, l'adresse `https://studio.…/connexion/retour` ;
 - un groupe ou une liste de personnes admises ;
 - la sauvegarde quotidienne d'un dossier et le nom de qui la restaure ;
 - facultatif : un espace privé sur la forge Git interne.

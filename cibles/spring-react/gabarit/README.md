@@ -4,7 +4,8 @@ Application **{{nom}}** version {{version}}, fabriquée par defar pour la cible 
 defar (Spring Boot {{versionSpringBoot}}, Java 21, PostgreSQL 16) **exécute** le modèle résolu de
 l'application ; il n'y a pas de code par entité ni par écran. Ce dossier est écrit par la fabrication
 (`node cibles/spring-react/fabriquer.js`) : on le refabrique, on ne le modifie pas, sauf le dossier
-`migrations/` (voir plus bas).
+`migrations/` (voir plus bas), et ce qui appartient à l'exploitant, `.env` et `local/` (certificats, sites du
+mandataire, sauvegardes), que la fabrication ne touche jamais.
 
 | Contenu | Où |
 |---|---|
@@ -25,7 +26,7 @@ Le socle (`defar:defar-socle:{{versionSocle}}`) doit être dans le dépôt Maven
 ```sh
 mvn package                     # target/{{artifactId}}.{{packaging}}
 {{^war}}mvn package jib:buildTar        # + target/{{artifactId}}-image.tar : image OCI, sans démon Docker
-{{/war}}docker build -t {{artifactId}}:{{version}} .   # ou image par le Dockerfile, avec un démon Docker
+{{/war}}docker build -t {{imageNom}} .   # ou image par le Dockerfile, avec un démon Docker
 ```
 {{^war}}
 
@@ -51,10 +52,7 @@ Lancez toujours une **copie** de l'artefact (ou l'image), jamais `target/` d'un 
 fabrication réécrit `target/{{artifactId}}.{{packaging}}` sous l'instance en marche, dont l'arrêt en douceur échoue
 alors (`EOFException` du chargeur de Spring Boot, « Graceful shutdown » jamais atteint).
 
-Ou, avec la base fournie (`compose.yaml`, variables documentées en tête du fichier) :
-`DEFAR_BASE_MOT_DE_PASSE=… DEFAR_BASE_MOT_DE_PASSE_ADMIN=… DEFAR_OIDC_ISSUER=… DEFAR_OIDC_CLIENT_ID=… docker compose up -d`.
-L'application s'y connecte avec un compte propriétaire du schéma, sans droit de superutilisateur ni de création
-de rôles (`base/initdb/10-compte-application.sh`, joué à la première initialisation du volume).
+Ou en conteneurs, avec la base et le mandataire HTTPS fournis : voir « Installer ».
 
 Essai d'intégration avec Keycloak en mode dev (royaume `keycloak/{{nom}}.json` : un utilisateur par persona,
 mot de passe `defar-essai` ; **jamais sur un serveur réel**) :
@@ -69,7 +67,94 @@ DEFAR_ESSAI_JDBC_URL='jdbc:postgresql://127.0.0.1:55432/{{baseEssai}}?user=defar
   java -jar target/{{artifactId}}.{{packaging}} --spring.profiles.active=essai
 ```
 
-{{/essai}}## Configuration
+{{/essai}}## Installer
+
+Sur un serveur Linux avec Docker et compose, `flock` et `sha256sum`. Il faut dans un même dossier `compose.yaml`,
+`production.env.exemple`, `base/`, `mandataire/`, `exploitation/` et l'image de l'application.
+
+1. `docker load -i {{artifactId}}-image.tar` (ou `DEFAR_IMAGE` vers votre registre).
+2. `cp production.env.exemple .env && chmod 600 .env`, puis le remplir : nom public, deux mots de passe de base tirés au
+   hasard (`openssl rand -hex 24`), fournisseur d'identité.
+3. Le certificat : `local/certificats/serveur.crt` (chaîne complète) et `serveur.key`. Ou `DEFAR_CERTIFICAT=acme` pour
+   un nom public (Let's Encrypt), `interne` pour un essai.
+4. Autorité interne : si le fournisseur d'identité, ou un service appelé, a un certificat signé par l'autorité de
+   l'organisation, `exploitation/admettre-autorite.sh autorite.crt`, puis décommenter `DEFAR_JAVA_OPTIONS` dans `.env`.
+5. `docker compose up -d --wait` : rend la main quand la base, l'application et le mandataire sont en bonne santé.
+6. Programmer la sauvegarde (ci-dessous) et jouer une fois l'exercice de restauration, avant d'ouvrir aux utilisateurs.
+
+Seul le mandataire est joignable de l'extérieur (443, et 80 qui y renvoie). L'application n'est publiée que sur
+`127.0.0.1` (`DEFAR_ADRESSE_ECOUTE`) : elle croit les en-têtes du mandataire, on ne doit donc pas pouvoir le contourner.
+Avec votre propre mandataire sur le même serveur, retirer `COMPOSE_PROFILES=https` et le diriger vers `127.0.0.1:8080` ;
+il doit poser `X-Forwarded-For`, `-Proto` et `-Host` en écrasant ceux du client. L'application se connecte à la base
+avec un compte sans droit de superutilisateur ni de création de rôles.
+
+L'application démarre même si le fournisseur d'identité est arrêté : personne ne peut se connecter (`503`, le journal
+dit pourquoi), et elle le retrouve seule.
+
+## Sauvegarder et restaurer
+
+| Commande | Effet |
+|---|---|
+| `exploitation/sauvegarder.sh` | Sauvegarde la base et les fichiers déposés dans `local/sauvegardes/`, sans arrêter l'application, et garde les 14 dernières |
+| `exploitation/restaurer.sh <dossier> --essai` | Exercice : reconstruit la base à côté, contrôle empreintes et fichiers, efface sa copie ; l'application n'est pas touchée |
+| `exploitation/restaurer.sh <dossier> --confirmer` | Remplace les données en service ; l'ancienne base reste sous un autre nom |
+
+Chaque nuit, et un exercice chaque semaine sur la dernière sauvegarde (`crontab -e`, dossier à adapter) :
+
+```cron
+15 2 * * *  cd /srv/{{nom}} && exploitation/sauvegarder.sh >>local/sauvegardes.log 2>&1
+45 3 * * 0  cd /srv/{{nom}} && exploitation/restaurer.sh "$(ls -d local/sauvegardes/{{nom}}-*Z | tail -1)" --essai >>local/sauvegardes.log 2>&1
+```
+
+- **Copier les sauvegardes ailleurs** : sur le serveur, elles se perdent avec lui. Elles contiennent toutes les données
+  en clair ; le lieu de copie doit être chiffré et d'accès restreint. Garder `.env` et les certificats à part.
+- Ce qui est saisi après une sauvegarde n'y est pas : une par nuit admet jusqu'à une journée perdue. En faire plus
+  souvent si ce n'est pas acceptable.
+- `--a-garder` soustrait une sauvegarde au ménage ; `DEFAR_SAUVEGARDES_GARDEES` et `DEFAR_SAUVEGARDES` règlent leur
+  nombre et leur dossier.
+- **Serveur perdu** : installer sur un serveur neuf avec la même version, le même `.env`, puis `--confirmer`.
+- Après une restauration, les événements, échéances et appels sortants qui attendaient au moment de la sauvegarde
+  repartent : un service appelé peut recevoir une seconde fois un appel (même clé `Idempotency-Key`).
+- Effacer l'ancienne base (`…_avant_<instant>`) une fois la restauration vérifiée : elle contient encore les données.
+
+Ces scripts servent l'installation par compose. Avec une base gérée ailleurs, sauvegarder la base d'abord, le dossier
+des fichiers ensuite, dans cet ordre.
+
+## Superviser
+
+`exploitation/etat.sh` dit en une fois ce qui tourne et ce qui demande une intervention : conteneurs, version et modèle en
+service, connexion des utilisateurs, certificat, dernière sauvegarde, place sur les disques, traitements et appels sortants
+en échec. Il ne lit aucune donnée de l'application et ne modifie rien. Sortie `0` : tout va bien ; `1` : à surveiller (⚠) ;
+`2` : à traiter maintenant (✘).
+
+Toutes les quinze minutes, avec un courriel seulement s'il y a quelque chose à faire (le serveur doit savoir en envoyer) :
+
+```cron
+MAILTO=exploitation@exemple.org
+*/15 * * * *  cd /srv/{{nom}} && exploitation/etat.sh --silencieux
+```
+
+Un outil de supervision peut appeler la même commande et lire son code de sortie. Un serveur éteint n'envoie rien : faire
+aussi surveiller l'adresse publique (`/sante`) depuis une autre machine.
+
+| Variable | Défaut | Seuil |
+|---|---|---|
+| `DEFAR_ALERTE_CERTIFICAT` | `21` | Jours avant l'expiration du certificat |
+| `DEFAR_ALERTE_SAUVEGARDE` | `26` | Âge de la dernière sauvegarde, en heures |
+| `DEFAR_ALERTE_DISQUE` | `80` | Occupation d'un disque, en % (✘ à 95) |
+
+**Une personne signale une panne.** Le message d'erreur porte une « référence à communiquer ». Elle mène aux lignes de
+journal de sa requête :
+
+```bash
+docker compose logs --no-log-prefix application | grep 9f3c51d2a07be846
+```
+
+Les réponses en erreur du serveur (`5xx`) et les requêtes de plus de deux secondes (`DEFAR_REQUETE_LENTE`) sont
+journalisées, sans la personne, ni ce qu'elle a cherché, ni valeur métier. Chaque ligne porte la version de l'application et
+le nom de l'installation (`DEFAR_ENVIRONNEMENT`).
+
+## Configuration
 
 Tout se règle par variables d'environnement (`src/main/resources/application.properties`).
 
@@ -102,6 +187,8 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_GESTION_PORT` | `8081` | Port de gestion (santé, métriques) ; à ne pas exposer publiquement |
 | `DEFAR_GESTION_DETAILS` | `never` | Détail de la santé (`always` sur un réseau d'exploitation) |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs` | Journaux JSON (`ecs`, `logstash`, `gelf`) |
+| `DEFAR_ENVIRONNEMENT` | `production` | Nom de l'installation dans chaque ligne de journal |
+| `DEFAR_REQUETE_LENTE` | `2s` | Durée au-delà de laquelle une requête est journalisée (`0` : jamais) |
 | `DEFAR_DELAI_ARRET` | `30s` | Délai laissé aux requêtes en cours à l'arrêt |
 | `DEFAR_EN_TETES_MANDATAIRE` | `none` | `native` derrière un mandataire inverse qui pose `X-Forwarded-*` |
 
@@ -139,15 +226,15 @@ Au démarrage, Flyway applique les migrations, puis le socle vérifie que la bas
 **refuse de démarrer** sinon, en disant ce qui manque. Ne modifiez jamais une migration déjà appliquée : écrivez
 la suivante.
 
-Revenir en arrière : sauvegardez la base avant de déployer une version qui la migre. L'ancienne version démarre
+Revenir en arrière : sauvegardez (`exploitation/sauvegarder.sh --a-garder`) avant de déployer une version qui la migre. L'ancienne version démarre
 encore sur une base migrée si la nouvelle n'a fait qu'ajouter (avertissement « la base est en version … ») ;
 après un renommage, une suppression ou un changement de type, elle refuse de démarrer et le dit : redéployez la
 version récente, ou restaurez la sauvegarde.
 
 ## Exploitation
 
-- Santé : `http://hôte:8081/actuator/health` (`/liveness`, `/readiness`) ; métriques :
-  `/actuator/metrics` ; informations : `/actuator/info`. Sonde simple sur le port public : `/sante`.
+- Santé : `http://hôte:8081/actuator/health` (`/liveness`, `/readiness`, et `/connexion` : le fournisseur
+  d'identité répond) ; métriques : `/actuator/metrics` ; versions et empreinte du modèle : `/actuator/info`. Sonde simple sur le port public : `/sante`.
 - Journaux : JSON sur la sortie standard (un objet par ligne).
 - Arrêt propre (`SIGTERM`) : les requêtes en cours se terminent, puis le traitement périodique.
 - Plusieurs instances : possible derrière un répartiteur, sans session collante (l'API est sans état).

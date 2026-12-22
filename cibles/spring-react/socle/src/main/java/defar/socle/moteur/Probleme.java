@@ -4,6 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.MDC;
+
 import defar.socle.expressions.ErreurCodee;
 
 /**
@@ -13,6 +15,9 @@ import defar.socle.expressions.ErreurCodee;
 public final class Probleme extends RuntimeException implements ErreurCodee {
 
     public static final String VALIDATION = "validation";
+
+    /** Référence de la requête dans le contexte des journaux (champ ECS), posée par {@code SuiviDesRequetes}. */
+    public static final String CLE_DE_REQUETE = "http.request.id";
 
     private static final long serialVersionUID = 1L;
 
@@ -30,7 +35,8 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
             Map.entry(VALIDATION, "Données invalides"),
             Map.entry("export-too-large", "Export trop volumineux"),
             Map.entry("not-implemented", "Partie à implémenter absente"),
-            Map.entry("internal", "Erreur inattendue"));
+            Map.entry("internal", "Erreur inattendue"),
+            Map.entry("identity-unavailable", "Connexion momentanément indisponible"));
 
     private final int statut;
     private final String code;
@@ -78,6 +84,10 @@ public final class Probleme extends RuntimeException implements ErreurCodee {
         json.put("detail", getMessage());
         json.put("errors", erreurs);
         json.putAll(plus);
+        String reference = statut >= 500 ? MDC.get(CLE_DE_REQUETE) : null;
+        if (reference != null) {
+            json.put("requestId", reference);
+        }
         return json;
     }
 

@@ -1,5 +1,5 @@
 # Image de l'application {{nom}} avec un démon Docker : construire d'abord avec « mvn package » (le socle
-# defar doit être dans le dépôt Maven local), puis « docker build -t {{artifactId}}:{{version}} . ».
+# defar doit être dans le dépôt Maven local), puis « docker build -t {{imageNom}} . ».
 {{^war}}# Sans démon Docker, l'image OCI est produite par Jib (« mvn package jib:buildTar », voir pom.xml et README.md) :
 # même base, même utilisateur (10001, groupe 0), mêmes ports ; les couches sont rangées autrement (/app/libs…).
 {{/war}}{{^war}}

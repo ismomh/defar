@@ -1,13 +1,16 @@
 # Intégration continue de la fabrique.
 name: CI
 
+# Une branche est vérifiée par sa pull request, une seule fois (« push » sur toutes les branches doublait chaque exécution).
 on:
   push:
+    branches: [main]
   pull_request:
 
+# Un nouveau commit d'une pull request annule la vérification du précédent ; sur main, toutes vont au bout.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   fabrique:
@@ -73,7 +76,7 @@ jobs:
           node --test tests/studio.test.js tests/studio-pages.test.js tests/studio-modele.test.js tests/studio-revue.test.js tests/studio-revue-brouillon.test.js
           tests/studio-interface.test.js tests/studio-droits.test.js tests/studio-navigation.test.js tests/primitives-outillage.test.js
           tests/assistant-capacites.test.js tests/studio-relecture-9.test.js tests/studio-saisie.test.js tests/studio-surfaces.test.js tests/studio-surfaces-droits.test.js tests/studio-surfaces-ecrans.test.js
-          tests/studio-documents.test.js tests/studio-historique-apercu.test.js tests/studio-reprises.test.js
+          tests/studio-documents.test.js tests/studio-historique-apercu.test.js tests/studio-reprises.test.js tests/studio-web.test.js
         env:
           DEFAR_WF: ${{ github.workspace }}/wf-clone
           DEFAR_NAVIGATEUR: obligatoire
@@ -248,6 +251,38 @@ jobs:
             ~/.cache/defar/keycloak/journal
             build/keycloak/*/target/application.log
           if-no-files-found: ignore
+
+  exploitation:
+    # Ce que le README d'une application fabriquée demande à l'exploitant, joué sur un vrai moteur de conteneurs : image
+    # OCI, compose, HTTPS derrière le mandataire avec une autorité interne, Keycloak en HTTPS, connexion dans un navigateur,
+    # sauvegarde et restauration, serveur perdu et reconstruit.
+    name: Exploitation (conteneurs, HTTPS, sauvegarde et restauration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            clients/web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: npm ci
+      - name: Client web (clients/web/dist, servi par l'application)
+        run: npm ci && npm run build
+        working-directory: clients/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: clients/web
+      - name: Essai d'exploitation
+        run: node cibles/spring-react/outils/essai-exploitation.mjs
+        env:
+          DEFAR_NAVIGATEUR: obligatoire
 
   migrations:
     # Migrations d'une version du modèle à l'autre, de bout en bout : gestion-salles fabriquée cinq fois avec un

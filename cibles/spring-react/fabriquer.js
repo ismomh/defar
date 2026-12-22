@@ -14,7 +14,7 @@
 // --image : construit aussi l'image OCI de l'application, en archive (target/<application>-image.tar), par Jib,
 //   sans démon Docker (conditionnement jar) ; --image-base : image de base (défaut eclipse-temurin:21-jre ; une
 //   référence de registre, ou une archive locale tar:///chemin/base.tar) ; --image-nom : nom et étiquette de
-//   l'image (défaut <application>:<version>) ;
+//   l'image (défaut localhost/<application>:<version>) ;
 // --strict : sortie 3, sans construire, s'il reste une décision « À DÉCIDER » dans l'historique des migrations (le
 //   livrable refuserait de démarrer) ; à mettre dans toute chaîne de livraison ;
 // --hors-ligne : Maven hors ligne (-o) pour la construction (dépendances déjà dans le dépôt local ; avec --image, une base
