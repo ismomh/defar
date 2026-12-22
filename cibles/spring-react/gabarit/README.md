@@ -179,6 +179,7 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_APPELS_PARALLELES` | `4` | Appels sortants envoyés en même temps par une instance (fils de l'expéditeur) |
 | `DEFAR_APPELS_CONSERVATION` | `P30D` | Durée de conservation des appels sortants réussis (les appels en échec restent jusqu'à leur traitement) |
 | `DEFAR_SERVICE__<MODULE>__<SERVICE>__…` | — | Adresse (`__URL`) et secrets de chaque service appelé par l'application : la liste est dans le bon de livraison (« Services et traitements planifiés ») ; une variable obligatoire absente arrête le démarrage en la nommant. `__HTTP_ADMIS=oui` admet une adresse `http:` |
+| `DEFAR_COURRIEL_…` | — (aucun envoi) | Serveur de messagerie des notifications : voir « Courriels », ci-dessous |
 | `DEFAR_REPRISE_DE_DONNEES_JUSQUA` | — (fermée) | Si l'application déclare une reprise de données : instant jusqu'auquel elle est ouverte, date-heure ISO 8601 avec fuseau (`2027-03-31T18:00:00+00:00`) ; absente, sans fuseau ou passée, la reprise est fermée (les lots restent lisibles). Lue au démarrage et journalisée : l'ouvrir ou la fermer demande un redémarrage |
 | `DEFAR_REPRISE_DE_DONNEES_MOTIF` | — | Motif de la fenêtre de reprise, servi tel quel à la page de reprise (`window.reason`) ; texte libre de l'exploitant, sans donnée de personne |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
@@ -191,6 +192,28 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_REQUETE_LENTE` | `2s` | Durée au-delà de laquelle une requête est journalisée (`0` : jamais) |
 | `DEFAR_DELAI_ARRET` | `30s` | Délai laissé aux requêtes en cours à l'arrêt |
 | `DEFAR_EN_TETES_MANDATAIRE` | `none` | `native` derrière un mandataire inverse qui pose `X-Forwarded-*` |
+
+### Courriels
+
+Une notification qui porte le canal courriel part aussi à l'adresse inscrite sur la fiche de la personne, avec un lien
+vers l'application. Rien ne part tant que `DEFAR_COURRIEL_SERVEUR` est vide, et les notifications émises avant
+l'activation ne sont pas envoyées après coup.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DEFAR_COURRIEL_SERVEUR` | — (aucun envoi) | Nom du serveur SMTP |
+| `DEFAR_COURRIEL_PORT` | `587` | Port |
+| `DEFAR_COURRIEL_CHIFFREMENT` | `starttls` | `starttls` (exigé du serveur), `tls`, ou `aucun` (relais interne, refusé avec un mot de passe) ; le nom du certificat est vérifié |
+| `DEFAR_COURRIEL_UTILISATEUR`, `DEFAR_COURRIEL_MOT_DE_PASSE` | — | Compte d'envoi, s'il en faut un |
+| `DEFAR_COURRIEL_EXPEDITEUR` | — (obligatoire avec un serveur) | Adresse d'envoi ; quelqu'un doit relever les retours d'erreur qui y arrivent |
+| `DEFAR_COURRIEL_DEBIT` | `30` | Messages par minute et par instance |
+| `DEFAR_COURRIEL_DETOURNER_VERS` | — | Envoie tout à cette seule adresse : en recette, ou sur une copie de la production, dont les adresses sont réelles |
+
+`DEFAR_ADRESSE_PUBLIQUE` devient obligatoire : c'est la base des liens. Un réglage fautif arrête le démarrage en le
+nommant. Un message que le serveur ne prend pas est retenté pendant 24 heures, puis abandonné ; une adresse refusée ne
+l'est pas. Le suivi est sur le port de gestion : `/actuator/metrics/defar.courriels` (nombre par état : `envoye`,
+`a_reprendre`, `echec`, `expire`, `sans-adresse`…) et `/actuator/metrics/defar.courriels.attente` (âge, en secondes, du
+plus ancien message en attente). Les journaux nomment la personne par son identifiant de connexion, jamais son adresse.
 
 Identité : l'identifiant de connexion est lu dans la revendication {{revendicationLogin}} du jeton, les
 rôles applicatifs dans {{revendicationRoles}}. Rôles applicatifs du modèle : {{rolesApplicatifs}}.

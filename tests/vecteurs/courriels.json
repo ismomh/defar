@@ -1,0 +1,348 @@
+{
+  "adresses": [
+    {
+      "nom": "adresse : simple",
+      "valeur": "awa.diop@exemple.org",
+      "valable": true
+    },
+    {
+      "nom": "adresse : sous-domaine, tiret et signe plus",
+      "valeur": "a+defar@mail.exemple-1.org",
+      "valable": true
+    },
+    {
+      "nom": "adresse : absente",
+      "valeur": null,
+      "valable": false
+    },
+    {
+      "nom": "adresse : vide",
+      "valeur": "",
+      "valable": false
+    },
+    {
+      "nom": "adresse : deux adresses",
+      "valeur": "a@exemple.org, b@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : deux adresses collées",
+      "valeur": "a@exemple.org;b@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : nom affiché",
+      "valeur": "Awa <a@exemple.org>",
+      "valable": false
+    },
+    {
+      "nom": "adresse : sans domaine complet",
+      "valeur": "a@exemple",
+      "valable": false
+    },
+    {
+      "nom": "adresse : sans arobase",
+      "valeur": "exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : deux arobases",
+      "valeur": "a@b@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : points consécutifs",
+      "valeur": "a..b@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : saut de ligne final",
+      "valeur": "a@exemple.org\n",
+      "valable": false
+    },
+    {
+      "nom": "adresse : en-tête ajouté",
+      "valeur": "a@exemple.org\r\nBcc: b@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : caractère accentué",
+      "valeur": "édith@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : domaine qui commence par un tiret",
+      "valeur": "a@-exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : trop longue",
+      "valeur": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@exemple.org",
+      "valable": false
+    },
+    {
+      "nom": "adresse : 254 caractères",
+      "valeur": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@exemple.org",
+      "valable": true
+    }
+  ],
+  "messages": [
+    {
+      "nom": "message : objet et texte de la notification",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : adresse publique avec un chemin et une barre finale",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org/salles/",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/salles/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : application sans libellé",
+      "app": {
+        "name": "gestion-salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de gestion-salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : saut de ligne et Bcc dans l'objet",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Validée : réunion\r\nBcc: b@exemple.org",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Validée : réunion Bcc: b@exemple.org",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : séparateurs de ligne Unicode et tabulation dans l'objet",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "a bc\td",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "a b c d",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : l'espace insécable de l'objet est gardée",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Réservation « Comité » validée",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Réservation « Comité » validée",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : objet de 200 caractères",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : objet trop long, coupé sans couper un caractère",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé😀bc",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé😀…",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : objet vide, le libellé le remplace",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": " ",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Demande d'approbation",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : ni objet ni libellé",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": null,
+        "subject": "",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Une notification vous attend",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : texte vide",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": ""
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Ouvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : texte sur plusieurs lignes, blancs retirés aux extrémités",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles"
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "\r\nMotif :\r\nSalle\u0007fermée\r\rMerci \n"
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Motif :\nSalle fermée\n\nMerci\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : contenu entier demandé (full)",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles",
+        "email": {
+          "content": "full"
+        }
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "text": "Étape « Chef de service » — Réservation « Comité de pilotage ».\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    },
+    {
+      "nom": "message : contenu tu (notice)",
+      "app": {
+        "name": "gestion-salles",
+        "label": "Gestion des salles",
+        "email": {
+          "content": "notice"
+        }
+      },
+      "adressePublique": "https://salles.exemple.org",
+      "notification": {
+        "id": "n1",
+        "label": "Demande d'approbation",
+        "subject": "Votre décision est attendue : Comité de pilotage",
+        "body": "Étape « Chef de service » — Réservation « Comité de pilotage »."
+      },
+      "attendu": {
+        "subject": "Une notification vous attend",
+        "text": "Une notification vous attend dans Gestion des salles.\n\nOuvrir dans l'application :\nhttps://salles.exemple.org/notifications/n1\n\nMessage automatique de Gestion des salles. Merci de ne pas y répondre.\n"
+      }
+    }
+  ]
+}

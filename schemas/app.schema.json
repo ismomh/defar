@@ -143,6 +143,15 @@
       "required": ["provider"],
       "additionalProperties": false
     },
+    "email": {
+      "description": "Courriels de l'application : copie, hors de l'application, des notifications qui portent le canal email (docs/conception-courriels.md).",
+      "type": "object",
+      "properties": {
+        "content": { "description": "Ce que dit un courriel : full (par défaut), l'objet et le texte de la notification ; notice, seulement qu'une notification attend, avec le lien, sans aucune donnée.", "enum": ["full", "notice"] }
+      },
+      "required": ["content"],
+      "additionalProperties": false
+    },
     "delivery": {
       "type": "object",
       "properties": {

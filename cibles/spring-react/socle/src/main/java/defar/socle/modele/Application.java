@@ -18,10 +18,11 @@ import java.util.Map;
  * @param fournisseurIdentite nom du fournisseur d'identité, ou {@code null}
  * @param utilisateurs entité des utilisateurs, ou {@code null} si l'application n'en déclare pas
  * @param revendicationRoles revendication du jeton qui porte les rôles applicatifs, ou {@code null}
+ * @param courrielsSansContenu {@code email.content} vaut {@code notice} : un courriel ne cite rien de la notification
  */
 public record Application(String nom, String libelle, String description, String version, String langue, ZoneId fuseau,
         String devise, Map<String, Object> designSystem, Map<String, Object> cible, String fournisseurIdentite,
-        Utilisateurs utilisateurs, String revendicationRoles) {
+        Utilisateurs utilisateurs, String revendicationRoles, boolean courrielsSansContenu) {
 
     /**
      * Entité des utilisateurs ({@code auth.user} du manifeste).
