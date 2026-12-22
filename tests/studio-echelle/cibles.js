@@ -75,6 +75,9 @@ const CIBLES_14 = [
   // « Ce qui tient déjà, et doit tenir » (section 4), gardé depuis la relecture des étapes 2 et 3.
   { cle: 'vue.besoin.ms', libelle: 'Entrée dans la vue Besoin', unite: 'ms', cible: 210, plafond: 630, bloqueDes: 1, invariant: true },
   { cle: 'scenarios.jouer.ms', libelle: 'Scénarios joués depuis le studio (POST /api/scenarios/jouer, tous)', unite: 'ms', cible: 1400, plafond: 4200, bloqueDes: 1, invariant: true },
+  // Écrans et scénarios sans l'assistant (docs/conception-ecrans-scenarios.md, section 11).
+  { cle: 'scenarios.un.ms', libelle: 'Un scénario joué depuis sa fiche, avec son compte rendu (médiane de 3)', unite: 'ms', cible: 400, plafond: 1200, bloqueDes: 1, invariant: true },
+  { cle: 'ecrans.preparer.ms', libelle: 'Écran préparé après un choix de « Créer un écran » (médiane de 3)', unite: 'ms', cible: 400, plafond: 1200, bloqueDes: 1, invariant: true },
   { cle: 'page.tas.octets', libelle: 'Tas JavaScript de la page après le tour des vues (ramasse-miettes forcé)', unite: 'octets', cible: 10 * KO * KO, bloqueDes: 1, invariant: true },
 ];
 

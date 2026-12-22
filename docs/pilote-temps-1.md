@@ -17,7 +17,7 @@ Un analyste du métier construit trois formulaires internes inventés, **sans do
 | La structure qui valide | jouée par Ismaël, avec les réponses de `POUR-LE-PORTEUR.md` |
 | L'organigramme réel, le dépôt privé, un compte commercial | **inutiles** pour cette version |
 
-L'assistant est nécessaire : le studio n'a pas de formulaire de saisie pour créer un écran, le menu, un scénario, une personne d'essai, un module ou une capacité ([`conception-edition-directe.md`](conception-edition-directe.md), « Surfaces absentes »). De plus, sur un module sans rôle, la page « Droits » n'offre pas d'en créer un : le projet de départ en porte donc un premier.
+L'assistant reste nécessaire pour une chose : écrire un scénario ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), seconde livraison). Depuis le 22 décembre 2026, un écran se crée et s'organise dans le studio, et le menu, les personnes et les données d'essai, un module, une capacité et le premier rôle d'un module s'y saisissent aussi ([`studio.md`](studio.md), « Studio sans l'assistant, première moitié » et « Écrans sans l'assistant »).
 
 ## 2. Déroulé
 

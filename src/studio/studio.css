@@ -431,7 +431,7 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-groupe-cases { display: flex; flex-direction: column; gap: var(--atelier-space-2); margin: 0; padding: var(--atelier-space-2) var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
 .studio-groupe-cases legend { padding: 0 var(--atelier-space-1); font: var(--atelier-caption); font-weight: 500; color: var(--atelier-ink-secondary); }
 .studio-formulaire { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-surface-muted); min-width: 0; }
-.studio-formulaire h4 { margin: 0; font: var(--atelier-body); font-weight: 600; }
+.studio-formulaire > :is(h3, h4) { margin: 0; font: var(--atelier-body); font-weight: 600; }
 .studio-formulaire-statut:empty { display: none; }
 .studio-proprietes > summary { cursor: pointer; font-weight: 600; padding: var(--atelier-space-1) 0; }
 .studio-proprietes[open] > summary { margin-bottom: var(--atelier-space-3); }
@@ -478,12 +478,13 @@ wf-table .studio-proposer { padding: 0 6px; }
 .studio-modele-ecrans .studio-revue-corps { padding: var(--atelier-space-2) var(--atelier-space-4) var(--atelier-space-5); gap: 0; }
 .studio-modele-ecrans .studio-revue-entete p { margin: 0; }
 .studio-modele-ecrans .studio-liste + .studio-sous-titre { margin-top: var(--atelier-space-2); }
-.studio-lien-ligne.est-actif { background: var(--atelier-surface-active); }
-/* Sur surface-active, ink-secondary n'atteint pas 4,5:1 (3,97 en clair, 4,41 en sombre) : ink-tertiary, testé sur ce fond. */
+/* Ligne choisie d'une liste : surface-control (DA-28), sur lequel vert et rouge gardent 4,5:1 dans les deux thèmes ; le menu
+   principal garde surface-active. ink-secondary n'y atteint pas 4,5:1 en clair (4,27) : ink-tertiary. */
+.studio-lien-ligne.est-actif { background: var(--atelier-surface-control); }
 .studio-lien-ligne.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
 /* Diagrammes et tableaux larges (matrice des droits, transitions) : ils défilent dans leur carte, pas la page. */
 .studio-vues > wf-card, .studio-droits-entite { display: block; min-width: 0; }
-.studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions] { position: relative; display: block; max-width: 100%; overflow-x: auto; }
+.studio-vues wf-flow, .studio-droits-entite wf-table, [data-matrice-modele], [data-transitions], [data-table-capacites] { position: relative; display: block; max-width: 100%; overflow-x: auto; }
 
 /* ---- Modèle en liste et fiche (docs/conception-studio-echelle.md, décisions 2 à 4) ------------------------
    Colonne d'objet groupée par module (composant « Liste groupée ») qui défile dans son cadre, fiche dans un détail
@@ -506,7 +507,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-ligne-objet { display: flex; flex-direction: column; gap: 1px; padding: 7px var(--atelier-space-3) 7px var(--atelier-space-5); border-radius: var(--atelier-radius-md); color: var(--atelier-ink) !important; text-decoration: none; }
 .studio-ligne-objet:hover { background: var(--atelier-surface-muted); }
 .studio-ligne-objet strong { font-weight: 500; overflow-wrap: anywhere; }
-.studio-ligne-objet.est-actif { background: var(--atelier-surface-active); }
+.studio-ligne-objet.est-actif { background: var(--atelier-surface-control); }
 .studio-ligne-objet.est-actif .studio-petit { color: var(--atelier-ink-tertiary); }
 .studio-ligne-objet[hidden], .studio-sous-titre[hidden], wf-accordion.studio-groupe[hidden], .studio-recherche-resultats[hidden] { display: none !important; }
 .studio-fiche-modele h3 { margin: var(--atelier-space-5) 0 var(--atelier-space-2); font: var(--atelier-label); }
@@ -654,14 +655,9 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 }
 
 /* ---- Édition directe, étape 8 (chantier 13) : écrans, règles, fonctionnalités, besoin ---------------------------- */
-/* Composants d'un écran, en arbre sous le rendu figé : chacun son menu d'actions, son panneau ouvert sous lui. */
-.studio-arbre-composants { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.studio-composant { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-1) 0 var(--atelier-space-1) min(calc(var(--profondeur, 0) * 16px), 40%); border-bottom: 1px solid var(--atelier-hairline-soft); min-width: 0; }
-.studio-composant-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); min-width: 0; }
-.studio-composant-nom { min-width: 0; overflow-wrap: anywhere; }
 .studio-marque-composant { display: inline-block; margin-left: var(--atelier-space-1); padding: 0 6px; border-radius: var(--atelier-radius-md); background: var(--atelier-surface-control); color: var(--atelier-ink-tertiary); font: var(--atelier-caption); }
-.studio-panneau-composant, .studio-panneau-exigence, .studio-regle-imbriquee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline-soft); border-radius: var(--atelier-radius-md); min-width: 0; }
-.studio-panneau-composant .studio-actions, .studio-panneau-exigence .studio-actions { margin: 0; }
+.studio-panneau-exigence, .studio-regle-imbriquee { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline-soft); border-radius: var(--atelier-radius-md); min-width: 0; }
+.studio-panneau-exigence .studio-actions { margin: 0; }
 .studio-menu-geste[data-sens="monter"] wf-icon { transform: rotate(180deg); }
 .studio-creer-regle { margin: 0; }
 /* Phrase guidée « le champ est (ou n'est pas) une valeur » : trois champs côte à côte, l'un sous l'autre au téléphone. */
@@ -690,3 +686,151 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-lignes-compte-rendu { list-style: none; padding: 0; }
 .studio-lignes-compte-rendu > li { padding: var(--atelier-space-2) 0; border-bottom: 1px solid var(--atelier-hairline); }
 .studio-lignes-compte-rendu ul { margin: var(--atelier-space-1) 0 0; }
+
+/* Page « Application » : un formulaire ouvert ne colle pas au titre de la section suivante. */
+[data-section-application] + [data-section-application] { margin-top: 28px; }
+
+/* ---- Créer un écran (docs/conception-ecrans-scenarios.md, étape 3) : les choix, et l'écran rendu à côté ------ */
+.studio-bouton-lien { display: inline-flex; align-items: center; gap: var(--atelier-space-1); min-height: 28px; padding: 0 var(--atelier-space-2); border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: var(--atelier-ink) !important; font: var(--atelier-caption); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.studio-bouton-lien:hover { background: var(--atelier-surface-muted); }
+.studio-creation { display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr); align-items: start; min-height: calc(100vh - var(--atelier-size-header)); }
+.studio-creation-choix { min-width: 0; border-right: 1px solid var(--atelier-hairline); }
+.studio-creation-champs { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding: 22px var(--atelier-space-5) var(--atelier-space-5); min-width: 0; }
+.studio-creation-champs > *, .studio-creation-paire > * { min-width: 0; margin: 0; }
+.studio-creation h1 { margin: 0; font: var(--atelier-title-item); letter-spacing: var(--atelier-title-item-tracking); }
+.studio-creation h2 { margin: var(--atelier-space-3) 0 0; font: var(--atelier-body); font-weight: 600; }
+.studio-creation-sous-titre { font-weight: 600; }
+.studio-creation-paire { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--atelier-space-3); align-items: start; }
+.studio-creation-formes { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--atelier-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.studio-creation-formes legend { padding: 0 0 var(--atelier-space-2); font: var(--atelier-body); font-weight: 600; }
+.studio-creation-forme { position: relative; display: flex; flex-direction: column; gap: 2px; padding: var(--atelier-space-2); border: 1px solid var(--atelier-control-border); border-radius: var(--atelier-radius-lg); cursor: pointer; min-width: 0; }
+.studio-creation-forme input { position: absolute; top: var(--atelier-space-2); right: var(--atelier-space-2); margin: 0; accent-color: var(--atelier-accent); }
+.studio-creation-forme strong { font-weight: 500; }
+.studio-creation-forme svg { color: var(--atelier-ink-secondary); margin-bottom: var(--atelier-space-1); }
+.studio-creation-forme:hover:not(.est-impossible, .est-choisie) { background: var(--atelier-surface-muted); }
+.studio-creation-forme.est-choisie { border-color: var(--atelier-accent); box-shadow: 0 0 0 1px var(--atelier-accent); background: var(--atelier-accent-soft); }
+.studio-creation-forme.est-choisie svg { color: var(--atelier-accent-ink); }
+.studio-creation-forme.est-choisie .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-creation-forme.est-impossible { cursor: not-allowed; border-style: dashed; }
+.studio-creation-forme:focus-within { outline: 2px solid var(--atelier-accent); outline-offset: 2px; }
+.studio-creation-technique > summary { cursor: pointer; color: var(--atelier-ink-secondary); font: var(--atelier-caption); }
+.studio-creation-technique > summary + * { margin-top: var(--atelier-space-2); }
+.studio-creation-table { border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); overflow: hidden; }
+.studio-creation-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 44px 60px; align-items: center; gap: var(--atelier-space-2); min-height: 32px; padding: 2px var(--atelier-space-3); }
+.studio-creation-ligne.est-champ { grid-template-columns: minmax(0, 1fr) minmax(96px, 132px) 60px; }
+.studio-creation-ligne.sans-filtre { grid-template-columns: minmax(0, 1fr) 60px; }
+.studio-creation-ligne + .studio-creation-ligne { border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-creation-ligne.est-tete { background: var(--atelier-surface-muted); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-creation-ligne wf-checkbox, .studio-creation-ligne wf-select { margin: 0; min-width: 0; }
+.studio-creation-ligne .studio-champ-cache .wf-control { min-width: 0; }
+.studio-creation-ordre { display: flex; gap: 2px; }
+.studio-bouton-ordre { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--atelier-radius-md); background: none; color: var(--atelier-ink); cursor: pointer; }
+.studio-bouton-ordre:hover:not([aria-disabled]) { background: var(--atelier-surface-control); }
+.studio-bouton-ordre:focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: -2px; }
+.studio-bouton-ordre[aria-disabled] { opacity: .35; cursor: default; }
+.studio-bouton-ordre[data-position="monter"] wf-icon { transform: rotate(180deg); }
+.studio-creation-rangements { display: flex; flex-direction: column; gap: var(--atelier-space-2); }
+.studio-creation-rangement { display: flex; align-items: flex-end; gap: var(--atelier-space-1); }
+.studio-creation-rangement wf-input { flex: 1 1 auto; margin: 0; min-width: 0; }
+.studio-creation-indicateur { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); }
+.studio-creation-pied { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3) var(--atelier-space-5); border-top: 1px solid var(--atelier-hairline); background: var(--atelier-bg); }
+.studio-creation-pied p { margin: 0; }
+.studio-creation-refus { color: var(--atelier-removed) !important; }
+.studio-creation-refus:empty, .studio-creation-pied .studio-statut-saisie:empty { display: none; }
+.studio-creation-rendu { position: sticky; top: var(--atelier-size-header); max-height: calc(100vh - var(--atelier-size-header)); box-sizing: border-box; overflow-y: auto; padding: 22px var(--atelier-space-6, 28px) 40px; min-width: 0; }
+.studio-creation-rendu [aria-busy="true"] { opacity: .6; }
+.studio-creation-rendu ul { margin: 0 0 var(--atelier-space-2); padding-left: 1.2em; }
+@media (max-width: 900px) {
+  .studio-creation { grid-template-columns: minmax(0, 1fr); }
+  .studio-creation-choix { border-right: 0; }
+  .studio-creation-rendu { position: static; max-height: none; overflow: visible; border-top: 1px solid var(--atelier-hairline); }
+}
+@media (max-width: 480px) {
+  .studio-creation-ligne.est-champ:not(.est-tete) { grid-template-columns: minmax(0, 1fr) 60px; padding-block: var(--atelier-space-1); }
+  .studio-creation-ligne.est-champ:not(.est-tete) > :first-child { grid-column: 1 / -1; }
+  .studio-creation-ligne.est-champ.est-tete { display: none; }
+}
+
+/* ---- Organiser un écran par blocs (docs/conception-ecrans-scenarios.md, section 5) ------------------------------- */
+/* Le rendu et le plan côte à côte quand la fiche a la place, l'un sous l'autre sinon. */
+.studio-fiche:has(> .studio-ecran-organise) { container-type: inline-size; }
+.studio-ecran-organise { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--atelier-space-5); align-items: start; }
+@container (min-width: 700px) {
+  .studio-ecran-organise { grid-template-columns: minmax(0, 1fr) 280px; }
+  .studio-plan { position: sticky; top: calc(var(--atelier-size-header) + var(--atelier-space-3)); max-height: calc(100vh - var(--atelier-size-header) - 2 * var(--atelier-space-3)); overflow-y: auto; }
+}
+.studio-plan { display: flex; flex-direction: column; gap: var(--atelier-space-2); min-width: 0; box-sizing: border-box; padding: 2px; }
+.studio-plan > *, .studio-plan-reglages > * { margin: 0; }
+.studio-plan-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--atelier-space-2); }
+.studio-plan h3, .studio-plan h4, .studio-plan h5 { margin: 0; font: var(--atelier-body); font-weight: 600; overflow-wrap: anywhere; }
+.studio-plan h5 { font: var(--atelier-caption); font-weight: 600; }
+.studio-plan-lignes { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; margin: 0; padding: 0; max-height: min(46vh, 480px); overflow-y: auto; list-style: none; }
+.studio-plan:not(:has(> .studio-plan-reglages)) > .studio-plan-lignes { max-height: none; }
+.studio-plan-groupe { padding: 5px var(--atelier-space-2) 5px calc(22px + var(--profondeur, 0) * 14px); font: var(--atelier-caption); font-weight: 600; color: var(--atelier-ink-secondary); }
+.studio-plan-ligne { position: relative; display: flex; align-items: stretch; min-width: 0; padding-left: calc(var(--profondeur, 0) * 14px); border-radius: var(--atelier-radius-md); }
+.studio-plan-ligne:is(.est-section, .est-onglet, .est-etape) > button { font-weight: 600; }
+.studio-plan-ligne > button { flex: 1 1 auto; min-width: 0; min-height: 28px; padding: 4px var(--atelier-space-2) 4px 0; border: 0; background: none; color: inherit; font: var(--atelier-body); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.studio-plan-ligne > button:focus-visible { outline: 2px solid var(--atelier-accent); outline-offset: -2px; border-radius: var(--atelier-radius-md); }
+.studio-plan-ligne:hover { background: var(--atelier-surface-muted); }
+.studio-plan-ligne.est-choisi { background: var(--atelier-accent-soft); color: var(--atelier-accent-ink); }
+.studio-plan-ligne.est-choisi .studio-petit { color: var(--atelier-ink-tertiary); }
+.studio-plan-ligne.est-absent:not(.est-choisi) > button { color: var(--atelier-ink-secondary); font-style: italic; }
+.studio-plan-poignee { flex: 0 0 22px; background: radial-gradient(circle, var(--atelier-ink-secondary) 1px, transparent 1.4px) center / 5px 5px no-repeat; background-repeat: repeat; background-clip: content-box; padding: 9px 7px; box-sizing: border-box; opacity: .6; }
+.studio-plan-ligne[draggable] > .studio-plan-poignee { cursor: grab; }
+.studio-plan-ligne:not([draggable]) > .studio-plan-poignee { visibility: hidden; }
+.studio-plan-ligne[data-depot="avant"] { box-shadow: 0 -2px 0 0 var(--atelier-accent); }
+.studio-plan-ligne[data-depot="apres"] { box-shadow: 0 2px 0 0 var(--atelier-accent); }
+.studio-plan-ligne[data-depot="debut"] { box-shadow: inset 0 0 0 2px var(--atelier-accent); }
+.studio-plan-reglages { display: flex; flex-direction: column; gap: var(--atelier-space-3); padding-top: var(--atelier-space-3); border-top: 1px solid var(--atelier-hairline); min-width: 0; }
+.studio-plan-reglages .studio-actions { display: flex; flex-wrap: wrap; gap: var(--atelier-space-1); }
+.studio-plan-colonnes { display: flex; flex-direction: column; gap: var(--atelier-space-2); min-width: 0; }
+.studio-plan-colonnes ul { margin: 0; padding: 0; list-style: none; }
+.studio-plan-colonne { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--atelier-space-1); padding: 2px 0; border-bottom: 1px solid var(--atelier-hairline-soft); }
+.studio-plan-colonne > span:first-child { overflow-wrap: anywhere; }
+.studio-plan-colonne wf-checkbox { margin: 0; }
+.studio-plan-colonne-gestes { display: flex; }
+.studio-plan [data-sens="monter"] wf-icon, .studio-plan [data-position="monter"] wf-icon { transform: rotate(180deg); }
+.studio-ecran-organise [data-modele-apercu] .studio-fenetre { cursor: pointer; }
+.studio-ecran-organise .est-noeud-choisi { outline: 2px solid var(--atelier-accent); outline-offset: 3px; border-radius: var(--atelier-radius-md); background: var(--atelier-accent-soft); }
+.studio-ecran-organise .est-noeud-choisi:is(wf-tab, wf-step, wf-card, wf-accordion) { background: none; }
+
+/* Scénarios (docs/conception-ecrans-scenarios.md, sections 6 et 7) : état dans la liste, étapes numérotées, ce qui est
+   vérifié devant chaque attente ; l'état se lit toujours en toutes lettres, la couleur ne fait que l'appuyer. */
+.studio-ligne-objet[data-etat-scenario="vert"] .studio-petit { color: var(--atelier-added); }
+.studio-ligne-objet[data-etat-scenario="rouge"] .studio-petit { color: var(--atelier-removed); font-weight: 600; }
+.studio-ligne-objet[data-etat-scenario="périmé"] .studio-petit { color: var(--atelier-changed); }
+@media (min-width: 1200px) { .studio-scenario-tete { position: sticky; top: calc(-1 * var(--atelier-space-4)); z-index: 1; padding: var(--atelier-space-2) 0; background: var(--atelier-surface-detail); } }
+.studio-scenario-etat { margin-right: var(--atelier-space-2); font-weight: 600; }
+.studio-scenario-etat.est-vert, .studio-scenario-mot.est-vert { color: var(--atelier-added); }
+.studio-scenario-etat.est-rouge, .studio-scenario-mot.est-rouge { color: var(--atelier-removed); }
+.studio-scenario-etat.est-perime { color: var(--atelier-changed); }
+.studio-scenario-etapes { margin: 0; padding: 0; list-style: none; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-xl); background: var(--atelier-bg); }
+.studio-scenario-etape { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--atelier-space-3); padding: var(--atelier-space-3) var(--atelier-space-4); }
+.studio-scenario-etape + .studio-scenario-etape { border-top: 1px solid var(--atelier-hairline-soft); }
+.studio-scenario-etape > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.studio-scenario-etape p { margin: 0; overflow-wrap: anywhere; }
+.studio-scenario-rang { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--atelier-surface-control); font: var(--atelier-label); }
+.studio-scenario-etape.est-vert .studio-scenario-rang { background: var(--atelier-added-soft); color: var(--atelier-added); }
+.studio-scenario-etape.est-rouge .studio-scenario-rang { background: var(--atelier-removed); color: var(--atelier-bg); }
+.studio-scenario-attentes { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.studio-scenario-attentes > li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: var(--atelier-space-2); overflow-wrap: anywhere; }
+.studio-scenario-mot { font: var(--atelier-label); line-height: 19px; color: var(--atelier-ink-secondary); }
+.studio-scenario-obtenu { color: var(--atelier-removed); }
+.studio-scenario-obtenu::before { content: '· '; }
+.studio-scenario-echec { display: flex; flex-direction: column; gap: var(--atelier-space-2); padding: var(--atelier-space-3); border: 1px solid var(--atelier-removed); border-radius: var(--atelier-radius-lg); }
+[data-bilan-scenarios] .studio-tuiles { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.studio-scenario-titre { display: flex; align-items: center; justify-content: space-between; }
+.studio-barre wf-breadcrumb nav > :last-child { display: inline-block; max-width: 44ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* Écrire un scénario : une étape ouverte en formulaire prend la largeur ; ce qu'on attend se replie par sujet. */
+.studio-scenario-ligne { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--atelier-space-3); }
+.studio-scenario-ligne > p { flex: 1; min-width: 0; }
+.studio-scenario-etape.est-formulaire { display: block; }
+.studio-etape-formulaire { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--atelier-space-3); }
+.studio-etape-formulaire h5 { margin: var(--atelier-space-2) 0 0; font: var(--atelier-body); font-weight: 600; }
+.studio-etape-groupe { border: 1px solid var(--atelier-hairline-soft); border-radius: var(--atelier-radius-lg); background: var(--atelier-bg); }
+.studio-etape-groupe > summary { padding: var(--atelier-space-2) var(--atelier-space-3); cursor: pointer; }
+.studio-etape-groupe > .studio-formulaire-champs, .studio-etape-groupe > p { padding: 0 var(--atelier-space-3) var(--atelier-space-3); }
+.studio-scenario-etape .studio-lien-bouton { align-self: flex-start; padding: 0; }
+.studio-amorces { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--atelier-space-3); }
+.studio-amorce { display: flex; flex-direction: column; gap: 2px; padding: var(--atelier-space-3); text-align: left; border: 1px solid var(--atelier-hairline); border-radius: var(--atelier-radius-lg); background: var(--atelier-bg); color: inherit; font: var(--atelier-body); cursor: pointer; }
+.studio-amorce:hover { background: var(--atelier-surface-control); }

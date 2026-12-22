@@ -8,7 +8,7 @@
 import { echapper } from './commun.js';
 import { etat } from './etat.js';
 import { cleFiche, ficheDe } from './modele.js';
-import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
+import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, derivations, enLecture, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 
 const MOTIF_ROLE = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
@@ -20,6 +20,13 @@ const ACCES_CHAMP = [['read', 'Consultation seule'], ['write', 'Modifiable'], ['
 export const TYPES_PARAMETRE = [['integer', 'Nombre entier'], ['decimal', 'Nombre décimal'], ['amount', 'Montant'], ['boolean', 'Oui ou non'], ['date', 'Date']];
 
 const ouvert = (id) => etat.panneau === id;
+/** Un rôle applicatif ne réunit que des rôles exportés par leur module : l'export part dans la même saisie. */
+const exportDuRole = (module, role) => ({ op: 'exporter', module, genre: 'role', element: role });
+derivations.push((v, element, contexte) => {
+  if (!contexte?.rolesAExporter?.includes(v.premier)) return null;
+  const [moduleAExporter, roleAExporter] = v.premier.split(':');
+  return { moduleAExporter, roleAExporter };
+});
 const boutonPanneau = (id, libelle, icone = 'plus', sujet = '') => `<wf-button ghost icon="${icone}" data-action="panneau-ouvrir" data-panneau="${echapper(id)}"${enLecture() ? ' disabled' : ''}>${echapper(libelle)}${sujet ? `<span class="wf-sr"> ${echapper(sujet)}</span>` : ''}</wf-button>`;
 const boutonFermer = '<wf-button ghost icon="x" data-action="panneau-fermer">Fermer</wf-button>';
 const optionsDe = (paires) => paires.map(([valeur, libelle]) => ({ valeur, libelle }));
@@ -144,6 +151,8 @@ ${m.lignes.map((l) => `    ${l.label.replace(/\|/g, '\\|')} | ${params.map((p) =
 </wf-table>` : '';
   return {
     menu,
+    // Bouton direct d'une matrice encore vide : le premier rôle ne se cherche pas dans un menu.
+    premierRole: ouvert(idR) ? '' : boutonPanneau(idR, 'Ajouter le premier rôle'),
     tete: `${bandeauGarde()}${statutSaisie(cle)}${ajout}`,
     caseFonctionnalite,
     casePortee: org ? casePortee : null,
@@ -286,7 +295,7 @@ export function surfacesRoleApplicatif(f) {
 ${[...parModule.values()].map((m) => `<fieldset class="studio-groupe-cases est-colonnes"><legend>${echapper(m.label)}</legend>
 ${m.roles.map((r) => champ({
     cle: `${k}:inclut:${r.cle}`, type: 'case', label: r.catalogue ? `${r.label} (catalogue)` : r.label, valeur: inclus.includes(r.cle),
-    saisie: { element, siCoche: { op: 'modifierRoleApplication', role: f.nom, inclure: [r.cle] }, siDecoche: { op: 'modifierRoleApplication', role: f.nom, retirer: [r.cle] } },
+    saisie: { element, siCoche: { operations: [{ op: 'modifierRoleApplication', role: f.nom, inclure: [r.cle] }, ...(r.aExporter ? [exportDuRole(r.module, r.nom)] : [])] }, siDecoche: { op: 'modifierRoleApplication', role: f.nom, retirer: [r.cle] } },
   })).join('\n')}
 </fieldset>`).join('\n')}
 </section>`;
@@ -317,6 +326,8 @@ export function surfacesRolesApplicatifs(d) {
       champ({ cle: `${id}:premier`, nom: 'premier', type: 'choix', label: 'Premier rôle de module réuni', requis: true, placeholder: 'Choisir un rôle de module', options: (d.rolesDisponibles ?? []).map((r) => ({ valeur: r.cle, libelle: `${r.label} (${r.moduleLabel})` })) }),
     ],
     op: { op: 'ajouterRoleApplication', role: '$nom', label: '$label', inclut: ['$premier'] },
+    contexte: { rolesAExporter: (d.rolesDisponibles ?? []).filter((r) => r.aExporter).map((r) => r.cle) },
+    suite: exportDuRole('$moduleAExporter', '$roleAExporter'), suiteSi: 'roleAExporter',
   }) : `<div class="studio-actions">${boutonPanneau(id, 'Créer un rôle applicatif')}</div>`;
   return `${bandeauGarde()}${statutSaisie(cle)}${creer}`;
 }

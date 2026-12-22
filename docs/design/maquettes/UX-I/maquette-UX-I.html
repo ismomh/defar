@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-I : remplacer un approbateur absent</title>
+<meta name="claude:search" content="Maquette cliquable des écrans de remplacement d'un approbateur absent : page Remplacements, vue du gestionnaire, Mes tâches, fiche d'une demande et réglage du circuit dans le studio. Données fictives, thèmes clair et sombre.">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:light;--fond:#F6F7F9;--pan:#fff;--surv:#F1F3F5;--t:#1A1D23;--d:#5B6270;--b:#E3E6EA;--bc:#868E9B;--foc:#2563EB;--ac:#1F4E79;--acd:#E6F0FA;--act:#fff;--ok:#16752F;--okd:#E8F5EC;--at:#8A5A00;--atd:#FDF3DC;--er:#C42B1C;--erd:#FDECEA;--omb:0 8px 24px rgba(16,24,40,.12)}
+:root[data-theme=dark]{color-scheme:dark;--fond:#0F1115;--pan:#16181D;--surv:#1F2228;--t:#E7E9EC;--d:#A2A9B4;--b:#2A2E35;--bc:#737B88;--foc:#7AA7FF;--ac:#7DB4F0;--acd:#142235;--act:#0F1115;--ok:#5CC27A;--okd:#15271B;--at:#E5B454;--atd:#2B2312;--er:#F2837A;--erd:#2E1715;--omb:0 12px 32px rgba(0,0,0,.55)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--t);font:14px/1.5 Inter,system-ui,'Segoe UI',Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--foc);outline-offset:2px}
+.barre{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 16px;background:var(--surv);border-bottom:1px solid var(--b)}
+.barre nav{display:flex;flex-wrap:wrap;gap:4px}
+.barre button{border:0;background:none;padding:5px 10px;border-radius:6px;cursor:pointer}
+.barre button[aria-pressed=true]{background:var(--pan);font-weight:600;box-shadow:0 0 0 1px var(--b)}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 48px)}
+aside{background:var(--pan);border-right:1px solid var(--b)}
+.marque{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:600;border-bottom:1px solid var(--b)}
+.marque i{width:24px;height:24px;border-radius:5px;background:var(--ac);color:var(--act);display:grid;place-items:center;font-style:normal;font-size:12px}
+aside p{margin:16px 20px 4px;color:var(--d);font-size:12px}aside span{display:block;padding:6px 20px 6px 36px}aside .ici{background:var(--acd);color:var(--ac);font-weight:600}
+.haut{height:48px;display:flex;gap:16px;align-items:center;justify-content:flex-end;padding:0 24px;background:var(--pan);border-bottom:1px solid var(--b)}
+.haut b{margin-right:auto;font-weight:400}
+.cpt{background:var(--er);color:var(--pan);border-radius:9px;padding:0 6px;font-size:12px}
+.pers{position:relative}.pers>button{border:0;background:none;display:flex;gap:8px;align-items:center;cursor:pointer;padding:4px}
+.av{width:24px;height:24px;border-radius:50%;background:var(--ac);color:var(--act);display:inline-grid;place-items:center;font-size:10px;flex:none}
+.menu{position:absolute;right:0;top:38px;z-index:3;background:var(--pan);border:1px solid var(--b);border-radius:8px;box-shadow:var(--omb);padding:6px;width:230px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:5px;cursor:pointer}.menu button:hover{background:var(--surv)}
+main{padding:22px 24px 48px;max-width:1160px}
+h1{font-size:20px;line-height:1.3;margin:0}h2{font-size:15px;margin:26px 0 8px}h3{font-size:14px;margin:0 0 4px}
+.s{color:var(--d);margin:2px 0 0;max-width:70ch}.tete{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}.tete>div{flex:1}
+.bt{border:1px solid var(--bc);background:var(--pan);border-radius:6px;padding:4px 12px;min-height:32px;cursor:pointer;white-space:nowrap}
+.bt:hover{background:var(--surv)}.bt.p{background:var(--ac);border-color:var(--ac);color:var(--act);font-weight:500}.bt.r{color:var(--er);border-color:var(--er)}
+.carte{background:var(--pan);border:1px solid var(--b);border-radius:10px;overflow:hidden}.pad{padding:16px 18px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;color:var(--d);font-size:13px}th,td{padding:9px 12px;border-bottom:1px solid var(--b);vertical-align:middle}tr:last-child td{border-bottom:0}td small,.pt{display:block;color:var(--d);font-size:13px}td:last-child{text-align:right}
+.tg{display:inline-block;border-radius:5px;padding:1px 8px;font-size:12.5px;white-space:nowrap;background:var(--surv);color:var(--d)}.tg.ok{background:var(--okd);color:var(--ok)}.tg.at{background:var(--atd);color:var(--at)}.tg.in{background:var(--acd);color:var(--ac)}
+.av1{border-radius:8px;padding:10px 14px;background:var(--acd);margin:12px 0}.av1.at{background:var(--atd)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}form .l{grid-column:1/-1}label,legend{font-weight:500;display:block;margin-bottom:4px;padding:0}
+input[type=date],input[type=text],select{width:100%;min-height:34px;border:1px solid var(--bc);border-radius:6px;background:var(--pan);padding:4px 10px}
+fieldset{border:0;padding:0;margin:0}fieldset label{font-weight:400;display:flex;gap:8px;align-items:center;margin:4px 0}
+.err{color:var(--er);margin:4px 0 0}
+ol.c{list-style:none;margin:0;padding:0}ol.c li{padding:0 0 18px 34px;position:relative}ol.c li::before{content:attr(data-i);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--surv);color:var(--d);display:grid;place-items:center;font-size:12px}ol.c .fait::before{background:var(--okd);color:var(--ok)}ol.c .ici::before{background:var(--acd);color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+ol.c li:not(:last-child)::after{content:"";position:absolute;left:10px;top:26px;bottom:4px;width:1px;background:var(--b)}
+.deux{display:grid;grid-template-columns:3fr 2fr;gap:18px;align-items:start}.act{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
+dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0}dt{color:var(--d)}dd{margin:0}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--t);color:var(--pan);padding:9px 16px;border-radius:8px}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}aside{display:none}main{padding:16px}.haut{padding:0 16px}.deux,form{grid-template-columns:minmax(0,1fr)}
+thead{display:none}tr{display:block;padding:10px 14px;border-bottom:1px solid var(--b)}tr:last-child{border:0}td{display:block;border:0;padding:2px 0}td[data-l]:not([data-l=""])::before{content:attr(data-l) " : ";color:var(--d)}td:last-child{text-align:left;padding-top:8px}.tete{flex-wrap:wrap}.tete>div{flex-basis:100%}}
+</style></head><body>
+<div class="barre"><strong>Maquette UX-I</strong><nav id="vues" aria-label="Écrans de la maquette"></nav><button id="theme">Thème sombre</button><span class="s">Données fictives, lundi 4 janvier 2027</span></div>
+<div id="app"></div><div id="dit" role="status"></div>
+<script>{
+const VUES={mien:['Je m\'absente','Ibrahima Sow'],taches:['Je remplace','Mariama Ba'],recu:['Mes remplacements','Mariama Ba'],fiche:['La demande','Mariama Ba'],bloque:['Déjà décidée','Fatou Ndiaye'],suivi:['Côté demandeur','Awa Diop'],gere:['Gestionnaire','Fatou Ndiaye'],studio:['Dans le studio','Analyste']};
+const GENS=['Awa Diop','Fatou Ndiaye','Mariama Ba','Moussa Fall'];
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const jour=d=>d.split('-').reverse().join('/');const ini=n=>n.split(' ').map(x=>x[0]).join('');
+let vue='mien',form=false,err='',menu=false,stop=null,saisie={qui:'',du:'2027-01-04',au:'',tous:true},decidee=false;
+let lignes=[{a:'Ibrahima Sow',r:'Mariama Ba',du:'2027-01-04',au:'2027-01-15',m:'Tous les modules',e:'En cours',par:''},{a:'Ibrahima Sow',r:'Moussa Fall',du:'2026-08-03',au:'2026-08-21',m:'Réservations',e:'Terminé',par:''},{a:'Moussa Fall',r:'Awa Diop',du:'2027-02-01',au:'2027-02-05',m:'Réservations',e:'À venir',par:'Fatou Ndiaye'}];
+const tag=x=>`<span class="tg ${x=='En cours'?'ok':x=='À venir'?'in':''}">${x}</span>`;
+const bouton=(l,a,c='')=>`<button type="button" class="bt ${c}" data-a="${a}">${l}</button>`;
+const tab=(cols,rows)=>`<div class="carte"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${i?cols[i]:''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const arret=i=>stop===i?`<span>Arrêter maintenant ?</span> ${bouton('Arrêter','oui:'+i,'r')} ${bouton('Garder','non')}`:bouton('Arrêter…','stop:'+i);
+const formulaire=g=>`<div class="carte pad" style="margin-bottom:18px"><h3>Nouveau remplacement</h3><form id="f">
+${g?`<div><label for="abs">Personne absente</label><select id="abs" name="abs"><option>Moussa Fall</option><option>Ibrahima Sow</option></select></div>`:''}
+<div class="${g?'':'l'}"><label for="qui">Remplaçant</label><select id="qui" name="qui"><option value="">Choisir une personne</option>${GENS.filter(x=>!g||x!='Fatou Ndiaye').map(x=>`<option ${saisie.qui==x?'selected':''}>${x}</option>`).join('')}</select></div>
+<div><label for="du">Du</label><input id="du" name="du" type="date" min="2027-01-04" value="${saisie.du}"></div><div><label for="au">Au (inclus)</label><input id="au" name="au" type="date" value="${saisie.au}"></div>
+<fieldset class="l"><legend>Pour</legend><label><input type="radio" name="p" value="t" ${saisie.tous?'checked':''}>${g?'Tous les modules que vous gérez':'Toutes les demandes que je dois approuver'}</label><label><input type="radio" name="p" value="m" ${saisie.tous?'':'checked'}>Le module Réservations seulement</label></fieldset>
+<p class="l s" style="margin:0">Cette personne lira les demandes en attente et pourra les approuver ou les refuser. ${g?'La personne absente et son remplaçant seront prévenus.':'Vous pourrez toujours décider vous-même.'}</p>
+${err?`<p class="l err" role="alert">${err}</p>`:''}<div class="l act" style="margin:0"><button class="bt p">Enregistrer</button>${bouton('Annuler','fermer')}</div></form></div>`;
+const etapes=x=>`<ol class="c">${x.map(([i,c,t,d])=>`<li data-i="${i}" class="${c}"><b>${t}</b><span class="pt">${d}</span></li>`).join('')}</ol>`;
+const dem=(titre,etat,actes,av,st,hist)=>`<div class="tete"><div><p class="s">Réservation</p><h1>${titre}</h1><span class="tg at" style="margin-top:6px">${etat}</span></div></div>${av}${actes}
+<div class="deux" style="margin-top:18px"><div class="carte pad"><h3>Détails</h3><dl><dt>Demandeur</dt><dd>Awa Diop</dd><dt>Salle</dt><dd>Grande salle</dd><dt>Date</dt><dd>20/01/2027, de 09:00 à 12:00</dd><dt>Participants</dt><dd>60</dd></dl><h2>Historique</h2><ol class="c">${hist.map(([t,d])=>`<li data-i="•">${t}<span class="pt">${d}</span></li>`).join('')}</ol></div><div class="carte pad"><h3 style="margin-bottom:12px">Circuit d'approbation</h3>${etapes(st)}</div></div>`;
+const CHEF=['✓','fait','Chef de service','Approuvée par Moussa Fall le 28/12/2026 à 10:12'],GEST=['✓','fait','Gestionnaire des salles','Approuvée par Fatou Ndiaye le 30/12/2026 à 15:40'];
+const H=[['<b>Gestionnaire des salles</b> : approuvée par Fatou Ndiaye','30/12/2026 à 15:40'],['<b>Chef de service</b> : approuvée par Moussa Fall','28/12/2026 à 10:12'],['Soumise par Awa Diop','27/12/2026 à 09:05']];
+const PAR='Mariama Ba, en remplacement de Ibrahima Sow';
+const PAGES={
+mien:()=>`<div class="tete"><div><h1>Remplacements</h1><p class="s">Quand vous êtes absent, une autre personne peut décider des demandes qui vous attendent.</p></div>${form?'':bouton('Nommer un remplaçant','ouvrir','p')}</div>${form?formulaire(false):''}
+<h2>Mes remplaçants</h2>${tab(['Remplaçant','Période','Pour','État',''],lignes.map((l,i)=>[l,i]).filter(([l])=>l.a=='Ibrahima Sow').map(([l,i])=>[`<b>${e(l.r)}</b>`,`du ${jour(l.du)} au ${jour(l.au)}`,l.m,tag(l.e),l.e=='En cours'||l.e=='À venir'?arret(i):'']))}
+<h2>Personnes que je remplace</h2><div class="carte pad s">Vous ne remplacez personne en ce moment.</div>`,
+recu:()=>`<div class="tete"><div><h1>Remplacements</h1><p class="s">Quand vous êtes absent, une autre personne peut décider des demandes qui vous attendent.</p></div></div><h2>Mes remplaçants</h2><div class="carte pad s">Vous n'avez nommé personne.</div><h2>Personnes que je remplace</h2>${tab(['Personne absente','Période','Pour','État',''],lignes.map((l,i)=>[l,i]).filter(([l])=>l.r=='Mariama Ba').map(([l,i])=>[`<b>${e(l.a)}</b>`,`du ${jour(l.du)} au ${jour(l.au)}`,l.m,tag(l.e),/cours|venir/.test(l.e)?arret(i):'']))}<p class="s" style="margin-top:10px">Vous pouvez arrêter un remplacement que vous ne pouvez pas assurer. La personne absente sera prévenue.</p>`,
+taches:()=>`<div class="tete"><div><h1>Mes tâches</h1><p class="s">Les demandes qui attendent votre décision, les plus anciennes d'abord</p></div></div><div class="av1">Vous remplacez <b>Ibrahima Sow</b> jusqu'au 15/01/2027. <button type="button" class="bt" data-a="menu:rec">Voir mes remplacements</button></div>
+${tab(['Demande','Étape qui vous attend','Décision attendue','En attente depuis','Échéance',''],[...(decidee?[]:[['<b>Séminaire annuel</b><small>Réservation</small>',`Directeur<small>En remplacement de Ibrahima Sow</small>`,'Valider','30/12/2026 15:40','05/01/2027 15:40',bouton('Traiter','va:fiche')]]),['<b>Journée portes ouvertes</b><small>Réservation</small>','Directeur<small>En remplacement de Ibrahima Sow</small>','Valider','02/01/2027 11:20','07/01/2027 11:20',bouton('Traiter','va:fiche')],['<b>Atelier de rangement</b><small>Demande de matériel</small>','Responsable du stock','Accorder','03/01/2027 08:15','',bouton('Traiter','va:fiche')]])}`,
+fiche:()=>decidee?dem('Séminaire annuel','Validée',bouton('Revenir avant la décision','annule'),'',[CHEF,GEST,['✓','fait','Directeur',`Approuvée par ${PAR}, le 04/01/2027 à 08:00`]],[[`<b>Directeur</b> : approuvée par ${PAR}`,'04/01/2027 à 08:00'],...H]).replace('tg at','tg ok'):dem('Séminaire annuel','En attente',`<div class="act">${bouton('Valider','valide','p')}${bouton('Rejeter…','','r')}</div>`,`<div class="av1">Votre décision est attendue <b>en remplacement de Ibrahima Sow</b>. Elle sera enregistrée à votre nom.</div>`,[CHEF,GEST,['3','ici','Directeur','Étape qui vous attend, en remplacement de Ibrahima Sow, depuis le 30/12/2026 à 15:40']],H),
+bloque:()=>dem('Forum des métiers','En attente','',`<div class="av1 at">Vous avez déjà décidé une étape de cette demande en remplacement de Moussa Fall. <b>Une autre personne doit décider celle-ci.</b> <div class="act">${bouton('Nommer un remplaçant','menu:rec')}</div></div>`,[['✓','fait','Chef de service','Approuvée par Fatou Ndiaye, en remplacement de Moussa Fall, le 04/01/2027 à 07:50'],['2','ici','Gestionnaire des salles','En attente de Fatou Ndiaye, depuis le 04/01/2027 à 07:50'],['3','','Directeur','À venir']],[['<b>Chef de service</b> : approuvée par Fatou Ndiaye, en remplacement de Moussa Fall','04/01/2027 à 07:50'],['Soumise par Awa Diop','03/01/2027 à 16:30']]),
+suivi:()=>dem('Séminaire annuel','En attente','','',[CHEF,GEST,['3','ici','Directeur','En attente de Ibrahima Sow, depuis le 30/12/2026 à 15:40<br>Remplaçant : Mariama Ba']],H),
+gere:()=>`<div class="tete"><div><h1>Remplacements</h1><p class="s">Vous gérez les remplacements du module Réservations.</p></div>${form?'':bouton('Remplacer une personne absente','ouvrir','p')}</div>${form?formulaire(true):''}
+${tab(['Personne absente','Remplaçant','Période','Pour','État',''],lignes.map((l,i)=>[`<b>${e(l.a)}</b>`,e(l.r),`du ${jour(l.du)} au ${jour(l.au)}`,l.m,tag(l.e)+(l.par?`<small>Déclaré par ${e(l.par)}</small>`:''),l.e=='En cours'||l.e=='À venir'?arret(i):'']))}`,
+studio:()=>`<div class="tete"><div><p class="s">Cycle de vie d'une réservation</p><h1>Circuit « Validation d'une réservation »</h1></div></div><div class="carte pad" style="max-width:640px"><fieldset><legend>Quand un approbateur est absent</legend><label><input type="radio" name="s" checked>Personne ne le remplace</label><label><input type="radio" name="s">Tout utilisateur de l'application peut le remplacer</label><label><input type="radio" name="s">Seul un porteur de ce rôle peut le remplacer</label></fieldset><select aria-label="Rôle exigé du remplaçant" style="margin:4px 0 0 24px;width:calc(100% - 24px)"><option>Gestionnaire</option><option>Directeur</option><option>Demandeur</option></select><p class="s" style="margin-top:12px">Le demandeur et les personnes cochées sous « N'approuvent jamais » ne décident pas, même comme remplaçants.</p></div>
+<h2>Droits du rôle « Gestionnaire »</h2><div class="carte pad" style="max-width:640px"><fieldset><label><input type="checkbox" checked>Gère les remplacements des approbateurs de ce module</label></fieldset></div>`};
+const dire=t=>{dit.innerHTML=`<div class="toast">${t}</div>`;clearTimeout(dire.t);dire.t=setTimeout(()=>dit.innerHTML='',3500)};
+const dit=document.getElementById('dit');
+function dessine(){const n=VUES[vue][1],st=vue=='studio';
+vues.innerHTML=Object.entries(VUES).map(([k,v])=>`<button data-v="${k}" aria-pressed="${k==vue}">${v[0]}</button>`).join('');
+const nt=['taches','fiche','recu'].includes(vue)?(decidee?2:3):0,p=['mien','recu','gere'].includes(vue);
+app.innerHTML=`<div class="app"><aside><div class="marque"><i>${st?'d':'S'}</i>${st?'Studio defar':'Gestion des salles'}</div>${st?'<p>Modèle</p><span>Objets</span><span class="ici">Cycles de vie</span><span>Écrans</span><span>Droits</span>':'<p>Réservations</p><span>Réservations</span><span>À valider</span><p>Référentiels</p><span>Salles</span>'}</aside><div><div class="haut"><b>${st?'Cycles de vie':p?'Remplacements':vue=='taches'?'Mes tâches':'Réservations'}</b>${st?'':`<span>Mes tâches ${nt?`<span class="cpt">${nt}</span>`:''}</span>`}<div class="pers"><button data-a="menu" aria-expanded="${menu}"><span class="av">${ini(n)}</span>${n}</button>${menu&&!st?`<div class="menu"><button data-a="menu:rec">Remplacements</button><button>Thème et densité</button><button>Se déconnecter</button></div>`:''}</div></div><main>${PAGES[vue]()}</main></div></div>`}
+const va=v=>{vue=v;form=false;err='';menu=false;stop=null;history.replaceState(null,'','#'+v);dessine();scrollTo(0,0)};
+const app=document.getElementById('app'),vues=document.getElementById('vues'),R=document.documentElement;
+const nomTheme=()=>theme.textContent=R.dataset.theme=='dark'?'Thème clair':'Thème sombre',theme=document.getElementById('theme');
+if(!R.dataset.theme)R.dataset.theme=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';nomTheme();
+theme.onclick=()=>{R.dataset.theme=R.dataset.theme=='dark'?'light':'dark';nomTheme()};
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.v)return va(b.dataset.v);const [a,x]=(b.dataset.a||'').split(':');
+if(a=='menu'&&!x){menu=!menu;dessine()}else if(a=='menu'){va({'Fatou Ndiaye':'gere','Mariama Ba':'recu'}[VUES[vue][1]]||'mien')}else if(a=='va')va(x);
+else if(a=='ouvrir'){form=true;saisie={qui:'',du:'2027-01-04',au:'',tous:true};dessine();document.getElementById('qui').focus()}else if(a=='fermer'){form=false;err='';dessine()}
+else if(a=='stop'){stop=+x;dessine()}else if(a=='non'){stop=null;dessine()}else if(a=='oui'){lignes[+x].e='Arrêté';stop=null;dessine();dire('Remplacement arrêté.')}
+else if(a=='valide'){decidee=true;dessine();dire('Demande validée.')}else if(a=='annule'){decidee=false;dessine()}});
+document.addEventListener('submit',ev=>{ev.preventDefault();const d=new FormData(ev.target),g=vue=='gere';saisie={qui:d.get('qui'),du:d.get('du'),au:d.get('au'),tous:d.get('p')=='t'};const a=g?d.get('abs'):'Ibrahima Sow';
+err=!saisie.qui?'Choisissez un remplaçant.':saisie.qui==a?'Une personne ne peut pas se remplacer elle-même.':!saisie.du||saisie.du<'2027-01-04'?'Le début est aujourd\'hui ou plus tard.':!saisie.au?'Indiquez la date de fin.':saisie.au<saisie.du?'La fin vient après le début.':(new Date(saisie.au)-new Date(saisie.du))/864e5>366?'Un remplacement dure un an au plus.':lignes.some(l=>l.a==a&&l.r==saisie.qui&&/cours|venir/.test(l.e)&&l.du<=saisie.au&&saisie.du<=l.au)?'Cette personne est déjà nommée sur cette période.':'';
+if(!err){lignes.unshift({a,r:saisie.qui,du:saisie.du,au:saisie.au,m:g||!saisie.tous?'Réservations':'Tous les modules',e:saisie.du=='2027-01-04'?'En cours':'À venir',par:g?'Fatou Ndiaye':''});form=false;dire('Remplacement enregistré.')}dessine()});
+const h=location.hash.slice(1);if(VUES[h])vue=h;dessine();
+}</script></body></html>

@@ -121,9 +121,12 @@ function memesElements(a, b) {
  *   scénario réussi, avant le suivant (instances nommées par ses étapes, transport) : sa valeur est rendue dans
  *   le résultat du scénario (apres). L'approbation d'un document y lit le rendu de l'enregistrement nommé
  *   (docs/conception-documents.md, décision 9).
+ *   detail : chaque étape jouée rend aussi ses attentes une à une (attentes), son refus (refus) et ce que l'application
+ *   a constaté (constats) : voir docs/scenarios.md, « Compte rendu détaillé ». Le verdict et les messages sont les mêmes ;
+ *   seules des lectures s'ajoutent.
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null, detail = false }) {
   let historiqueNonRejoue = 0;
   const fuseau = modele.app.locale?.timezone ?? 'UTC';
   const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
@@ -402,6 +405,68 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       return sortie;
     };
 
+    // ---- Compte rendu détaillé (option detail) : des lectures de plus, jamais un second jugement.
+
+    /** Valeur observée, écrite comme dans un scénario : relation par sa clé métier, ou par le nom donné à l'enregistrement. */
+    const valeurConstatee = (v) => {
+      if (Array.isArray(v)) return v.map(valeurConstatee);
+      if (!estObjet(v) || typeof v.id !== 'string') return v ?? null;
+      if (v.key !== null && v.key !== undefined) return v.key;
+      const nom = [...noms].find(([, c]) => c.id === v.id)?.[0];
+      return nom ? { ref: nom } : v._display ?? null;
+    };
+    /** Membres dont on constate la valeur : ni lignes de composition, ni fichiers, ni valeurs réservées au rendu. */
+    const membresConstates = (ref) => Object.values(modele.entities[ref]?.members ?? {})
+      .filter((m) => !m.composition && !['file', 'image'].includes(m.type) && !m.renderOnly).map((m) => m.name);
+    const lireLesMembres = async ({ entity, id }) => {
+      const etat = await exiger('POST', '/api/essai/observer', { corps: { entity, id, paths: membresConstates(entity) } }, 'observation');
+      return etat.exists ? etat : null;
+    };
+    /** Valeurs de l'enregistrement visé, avant l'action ; null s'il n'existe pas encore ou n'est pas désigné. */
+    async function etatAvant(etape) {
+      const visee = etape.update ?? etape.transition ?? etape.wait ?? etape.emit ? etape.update ?? etape.on : undefined;
+      if (visee === undefined || etape.create) return null;
+      try {
+        return (await lireLesMembres(await cible(visee)))?.values ?? null;
+      } catch {
+        return null; // l'action elle-même dira que l'enregistrement est introuvable
+      }
+    }
+    const refusStructure = (p) => ({ code: p?.code ?? 'internal', message: p?.detail ?? '', motifs: motifs(p), erreurs: (p?.errors ?? []).map((e) => ({ code: e.code ?? null, membre: e.path ?? null, regle: e.rule ?? null, message: e.message ?? '' })) });
+    /** Attentes que l'étape porte et que l'arrêt au premier refus n'a pas laissé vérifier. */
+    const nonVerifiees = (x, jugees) => Object.keys(x).filter((cle) => cle !== 'refused' && !jugees.some((a) => a.cle === cle || (a.cle === 'export' && ['count', 'columns', 'lines'].includes(cle))))
+      .map((cle) => ({ cle, attendu: x[cle], ok: null }));
+    /** Ce que l'étape a changé, qui doit décider, qui a reçu un avis, ce qui est permis, combien d'éléments. */
+    async function constater({ etape, avant, observee, vu, notifies, emis }) {
+      const c = { notified: notifies, emitted: emis };
+      const etat = observee && !etape.delete ? await lireLesMembres(observee) : null;
+      if (etat) {
+        c.entite = observee.entity;
+        c.values = Object.fromEntries(Object.entries(etat.values).filter(([nom, v]) => ecrire(v ?? null) !== ecrire(avant ? avant[nom] ?? null : null)).map(([nom, v]) => [nom, valeurConstatee(v), v])
+          // Un enregistrement lié sans clé métier ni nom dans le scénario ne peut pas s'écrire comme une attente.
+          .filter(([, ecrite, v]) => conforme(ecrite, v)).map(([nom, ecrite]) => [nom, ecrite]));
+        // Une lecture ne change rien : ce qu'elle montre n'est pas un effet.
+        if (etape.read !== undefined || etape.validate) delete c.values;
+        c.awaiting = etat.awaiting.map((login) => personaDe.get(login) ?? login);
+      }
+      if (estObjet(vu?._allowed)) {
+        const transitions = (modele.entities[observee?.entity]?.workflows ?? []).flatMap((id) => modele.workflows.find((w) => w.id === id)?.transitions ?? []).map((t) => t.id);
+        const permises = new Set([...['update', 'delete'].filter((q) => vu._allowed[q] === true), ...(vu._allowed.transitions ?? [])]);
+        const connues = ['update', 'delete', ...new Set(transitions)];
+        c.can = connues.filter((q) => permises.has(q));
+        c.cannot = connues.filter((q) => !permises.has(q));
+      }
+      if (etape.list && Array.isArray(vu?.items)) {
+        const cle = modele.entities[etape.list]?.key;
+        c.count = vu.total;
+        c.elements = vu.items.slice(0, 20).map((i) => ({
+          cible: [...noms].find(([, n]) => n.id === i.id)?.[0] ?? (cle && i[cle] !== undefined && !estObjet(i[cle]) ? { entity: etape.list, key: i[cle] } : null),
+          label: i._display ?? null,
+        }));
+      }
+      return c;
+    }
+
     async function jouerEtape(etape) {
       const erreurs = [];
       const x = etape.expect ?? {};
@@ -411,6 +476,14 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       let action;
       let calendrier = null; // calendrier lu : { ref, corps } (lignes du planning)
       let lot = null; // lot de reprise contrôlé ou appliqué : { chemin, corps }
+
+      // Un seul juge : les messages d'une attente font le verdict de l'étape et, avec detail, celui de l'attente.
+      const attentes = [];
+      const juger = (attente, messages) => {
+        erreurs.push(...messages);
+        if (detail) attentes.push({ ...attente, ok: messages.length === 0, ...(messages.length ? { ecarts: messages } : {}) });
+      };
+      const avant = detail ? await etatAvant(etape) : null;
 
       if (etape.create) {
         action = `create ${etape.create}${etape.transition ? ` puis ${etape.transition}` : ''}`;
@@ -549,15 +622,18 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
 
       const refuse = reponse.status >= 400;
       const refusAttendu = x.refused !== undefined && x.refused !== false;
+      const dansLePlus = (reste = {}) => (detail ? { attentes: [...attentes, ...nonVerifiees(x, attentes)], ...(refuse ? { refus: refusStructure(reponse.corps) } : {}), ...reste } : {});
+      const surLeRefus = [];
       if (reponse.status >= 500) {
-        erreurs.push(`erreur de l'application : ${decrireRefus(reponse.corps)}`);
+        surLeRefus.push(`erreur de l'application : ${decrireRefus(reponse.corps)}`);
       } else if (refusAttendu && !refuse) {
-        erreurs.push(`l'action devait être refusée${typeof x.refused === 'string' ? ` (${x.refused})` : ''}, elle a réussi`);
+        surLeRefus.push(`l'action devait être refusée${typeof x.refused === 'string' ? ` (${x.refused})` : ''}, elle a réussi`);
       } else if (refusAttendu && typeof x.refused === 'string' && !motifs(reponse.corps).includes(x.refused)) {
-        erreurs.push(`refus attendu : ${x.refused} ; refus obtenu : ${decrireRefus(reponse.corps)}`);
+        surLeRefus.push(`refus attendu : ${x.refused} ; refus obtenu : ${decrireRefus(reponse.corps)}`);
       } else if (!refusAttendu && refuse) {
-        erreurs.push(`l'action a été refusée : ${decrireRefus(reponse.corps)}`);
+        surLeRefus.push(`l'action a été refusée : ${decrireRefus(reponse.corps)}`);
       }
+      juger({ cle: 'refused', attendu: refusAttendu ? x.refused : false, obtenu: refuse ? reponse.corps?.code ?? 'internal' : false }, surLeRefus);
 
       // Ce que l'action a produit : événements, notifications, réactions en échec.
       let emis = (await nouveaux('evenements')).map((ev) => ev.event);
@@ -575,97 +651,98 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         for (const t of tentatives.filter((y) => y.outcome === 'failed')) erreurs.push(`l'appel ${t.service} ${t.operation} a échoué définitivement (tentative ${t.attempt}, ${t.timeout ? 'délai dépassé' : `réponse ${t.status}`})`);
       }
 
-      if (erreurs.length) return { action, erreurs };
+      if (erreurs.length) return { action, erreurs, ...dansLePlus() };
 
       const vu = refuse ? null : reponse.corps; // ce que voit le persona
       if (x.values) {
-        if (!observee) erreurs.push('values : aucune instance à observer');
+        if (!observee) juger({ cle: 'values' }, ['values : aucune instance à observer']);
         else {
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: Object.keys(x.values) } }, 'observation');
-          if (!etat.exists) erreurs.push("values : l'instance n'existe plus");
+          if (!etat.exists) juger({ cle: 'values' }, ["values : l'instance n'existe plus"]);
           else {
             for (const [chemin, attendu] of Object.entries(x.values)) {
               const observe = etat.values[chemin];
-              if (!conforme(attendu, observe)) erreurs.push(`${chemin} : attendu ${ecrire(attendu)}, obtenu ${ecrire(estObjet(observe) && Object.hasOwn(observe, 'key') ? observe.key ?? observe.id : observe)}`);
+              juger({ cle: 'values', membre: chemin, attendu, obtenu: valeurConstatee(observe) },
+                conforme(attendu, observe) ? [] : [`${chemin} : attendu ${ecrire(attendu)}, obtenu ${ecrire(estObjet(observe) && Object.hasOwn(observe, 'key') ? observe.key ?? observe.id : observe)}`]);
             }
           }
         }
       }
       if (x.awaiting) {
-        if (!observee) erreurs.push('awaiting : aucune instance à observer');
+        if (!observee) juger({ cle: 'awaiting', attendu: x.awaiting }, ['awaiting : aucune instance à observer']);
         else {
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [] } }, 'observation');
           const attendent = etat.awaiting.map((login) => personaDe.get(login) ?? login);
-          if (!memesElements(x.awaiting, attendent)) erreurs.push(`décision attendue de : ${x.awaiting.join(', ') || 'personne'} ; en réalité : ${attendent.join(', ') || 'personne'}`);
+          juger({ cle: 'awaiting', attendu: x.awaiting, obtenu: attendent }, memesElements(x.awaiting, attendent) ? [] : [`décision attendue de : ${x.awaiting.join(', ') || 'personne'} ; en réalité : ${attendent.join(', ') || 'personne'}`]);
         }
       }
       if (x.history !== undefined && !historique) historiqueNonRejoue += 1;
       else if (x.history !== undefined) {
-        if (!observee) erreurs.push('history : aucune instance à observer');
+        if (!observee) juger({ cle: 'history' }, ['history : aucune instance à observer']);
         else {
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], history: true } }, 'observation');
-          erreurs.push(...comparerHistorique(x.history, etat.history));
+          juger({ cle: 'history' }, comparerHistorique(x.history, etat.history));
         }
       }
       if (x.document) {
-        if (!observee) erreurs.push('document : aucune instance à observer');
+        if (!observee) juger({ cle: 'document' }, ['document : aucune instance à observer']);
         else {
           const demande = { name: x.document.name, produced: x.document.produced === true };
           const etat = await exiger('POST', '/api/essai/observer', { corps: { ...observee, paths: [], document: demande } }, 'observation');
-          erreurs.push(...await comparerDocument(x.document, etat.document, persona));
+          juger({ cle: 'document' }, await comparerDocument(x.document, etat.document, persona));
         }
       }
       if (x.can || x.cannot || x.hidden) {
-        if (!estObjet(vu) || !estObjet(vu._allowed)) erreurs.push('can, cannot, hidden : le persona ne voit pas l\'instance');
+        if (!estObjet(vu) || !estObjet(vu._allowed)) juger({ cle: ['can', 'cannot', 'hidden'].find((c) => x[c]) }, ['can, cannot, hidden : le persona ne voit pas l\'instance']);
         else {
           const peut = (quoi) => (quoi === 'update' || quoi === 'delete' ? vu._allowed[quoi] === true : (vu._allowed.transitions ?? []).includes(quoi));
-          for (const quoi of x.can ?? []) if (!peut(quoi)) erreurs.push(`${persona} devrait pouvoir : ${quoi}`);
-          for (const quoi of x.cannot ?? []) if (peut(quoi)) erreurs.push(`${persona} ne devrait pas pouvoir : ${quoi}`);
-          for (const nom of x.hidden ?? []) if (Object.hasOwn(vu, nom)) erreurs.push(`${persona} ne devrait pas voir : ${nom}`);
+          for (const quoi of x.can ?? []) juger({ cle: 'can', attendu: quoi }, peut(quoi) ? [] : [`${persona} devrait pouvoir : ${quoi}`]);
+          for (const quoi of x.cannot ?? []) juger({ cle: 'cannot', attendu: quoi }, peut(quoi) ? [`${persona} ne devrait pas pouvoir : ${quoi}`] : []);
+          for (const nom of x.hidden ?? []) juger({ cle: 'hidden', attendu: nom }, Object.hasOwn(vu, nom) ? [`${persona} ne devrait pas voir : ${nom}`] : []);
         }
       }
       if (etape.export && (x.count !== undefined || x.columns || x.lines)) {
-        erreurs.push(...comparerExport(x, vu));
+        juger({ cle: 'export' }, comparerExport(x, vu));
       } else if (x.columns || x.lines) {
-        erreurs.push('columns, lines : la réponse n\'est pas un export');
+        juger({ cle: 'export' }, ['columns, lines : la réponse n\'est pas un export']);
       } else if (x.count !== undefined || x.contains || x.excludes) {
-        if (!Array.isArray(vu?.items)) erreurs.push('count, contains, excludes : la réponse n\'est pas une liste');
+        if (!Array.isArray(vu?.items)) juger({ cle: ['count', 'contains', 'excludes'].find((c) => x[c] !== undefined) }, ['count, contains, excludes : la réponse n\'est pas une liste']);
         else {
-          if (x.count !== undefined && vu.total !== x.count) erreurs.push(`nombre d'instances : attendu ${x.count}, obtenu ${vu.total}`);
+          if (x.count !== undefined) juger({ cle: 'count', attendu: x.count, obtenu: vu.total }, vu.total === x.count ? [] : [`nombre d'instances : attendu ${x.count}, obtenu ${vu.total}`]);
           const ids = new Set(vu.items.map((i) => i.id));
-          for (const d of x.contains ?? []) if (!ids.has((await cible(d)).id)) erreurs.push(`la liste devrait contenir ${ecrire(d)}`);
-          for (const d of x.excludes ?? []) if (ids.has((await cible(d)).id)) erreurs.push(`la liste ne devrait pas contenir ${ecrire(d)}`);
+          for (const d of x.contains ?? []) juger({ cle: 'contains', attendu: d }, ids.has((await cible(d)).id) ? [] : [`la liste devrait contenir ${ecrire(d)}`]);
+          for (const d of x.excludes ?? []) juger({ cle: 'excludes', attendu: d }, ids.has((await cible(d)).id) ? [`la liste ne devrait pas contenir ${ecrire(d)}`] : []);
         }
       }
       if (x.rows || x.total !== undefined || x.truncated !== undefined) {
-        if (!Array.isArray(vu?.rows)) erreurs.push('rows, total, truncated : la réponse n\'est pas un agrégat');
+        if (!Array.isArray(vu?.rows)) juger({ cle: 'rows' }, ['rows, total, truncated : la réponse n\'est pas un agrégat']);
         else {
-          if (x.total !== undefined && vu.total !== x.total) erreurs.push(`nombre de groupes : attendu ${x.total}, obtenu ${vu.total}`);
-          if (x.truncated !== undefined && vu.truncated !== x.truncated) erreurs.push(`truncated : attendu ${x.truncated}, obtenu ${vu.truncated}`);
-          if (x.rows) erreurs.push(...await comparerRangees(x.rows, vu));
+          if (x.total !== undefined) juger({ cle: 'total', attendu: x.total, obtenu: vu.total }, vu.total === x.total ? [] : [`nombre de groupes : attendu ${x.total}, obtenu ${vu.total}`]);
+          if (x.truncated !== undefined) juger({ cle: 'truncated', attendu: x.truncated, obtenu: vu.truncated }, vu.truncated === x.truncated ? [] : [`truncated : attendu ${x.truncated}, obtenu ${vu.truncated}`]);
+          if (x.rows) juger({ cle: 'rows' }, await comparerRangees(x.rows, vu));
         }
       }
       if (x.lanes) {
-        if (!calendrier || !Array.isArray(vu?.items)) erreurs.push('lanes : la réponse n\'est pas un calendrier');
-        else erreurs.push(...await comparerLignes(x.lanes, calendrier, vu.items));
+        if (!calendrier || !Array.isArray(vu?.items)) juger({ cle: 'lanes' }, ['lanes : la réponse n\'est pas un calendrier']);
+        else juger({ cle: 'lanes' }, await comparerLignes(x.lanes, calendrier, vu.items));
       }
       if (x.errors) {
-        if (!Array.isArray(vu?.errors)) erreurs.push('errors : la réponse n\'est pas une validation');
-        else erreurs.push(...comparerErreurs(x.errors, vu.errors));
+        if (!Array.isArray(vu?.errors)) juger({ cle: 'errors' }, ['errors : la réponse n\'est pas une validation']);
+        else juger({ cle: 'errors' }, comparerErreurs(x.errors, vu.errors));
       }
       if (x.import) {
-        if (!lot) erreurs.push('import : la réponse n\'est pas un lot de reprise');
-        else erreurs.push(...await comparerLot(x.import, lot, persona));
+        if (!lot) juger({ cle: 'import' }, ['import : la réponse n\'est pas un lot de reprise']);
+        else juger({ cle: 'import' }, await comparerLot(x.import, lot, persona));
       }
-      if (x.notified && !memesElements(x.notified, notifies)) {
+      if (x.notified) {
         const lister = (l) => l.map((n) => `${n.template} → ${n.to}`).join(', ') || 'aucune';
-        erreurs.push(`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`);
+        juger({ cle: 'notified', attendu: x.notified, obtenu: notifies }, memesElements(x.notified, notifies) ? [] : [`notifications attendues : ${lister(x.notified)} ; produites : ${lister(notifies)}`]);
       }
-      if (x.emitted && !memesElements(x.emitted, emis)) erreurs.push(`événements attendus : ${x.emitted.join(', ') || 'aucun'} ; émis : ${emis.join(', ') || 'aucun'}`);
-      if (x.called && !couplage(x.called, tentatives)) {
-        erreurs.push(`tentatives d'appel attendues : ${x.called.map(decrireTentative).join(', ') || 'aucune'} ; faites : ${tentatives.map(decrireTentative).join(', ') || 'aucune'}`);
+      if (x.emitted) juger({ cle: 'emitted', attendu: x.emitted, obtenu: emis }, memesElements(x.emitted, emis) ? [] : [`événements attendus : ${x.emitted.join(', ') || 'aucun'} ; émis : ${emis.join(', ') || 'aucun'}`]);
+      if (x.called) {
+        juger({ cle: 'called' }, couplage(x.called, tentatives) ? [] : [`tentatives d'appel attendues : ${x.called.map(decrireTentative).join(', ') || 'aucune'} ; faites : ${tentatives.map(decrireTentative).join(', ') || 'aucune'}`]);
       }
-      return { action, erreurs };
+      return { action, erreurs, ...dansLePlus(detail && !refuse ? { constats: await constater({ etape, avant, observee, vu, notifies, emis }) } : {}) };
     }
 
     try {
@@ -686,7 +763,8 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       } catch (e) {
         resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
-      etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs });
+      etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs,
+        ...(detail ? { attentes: resultat.attentes ?? [], ...(resultat.refus ? { refus: resultat.refus } : {}), ...(resultat.constats ? { constats: resultat.constats } : {}) } : {}) });
       // Une étape en échec fausse les suivantes : le scénario s'arrête là.
       if (resultat.erreurs.length) break;
     }

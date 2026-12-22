@@ -529,7 +529,7 @@ test('navigateur : recherche dans la barre du haut, anomalies filtrées et liée
     assert.equal(await page.locator('wf-input[data-recherche] input').getAttribute('aria-keyshortcuts'), '/');
     await page.keyboard.type('salle');
     await page.locator('[data-recherche-statut]').waitFor();
-    assert.match(await page.locator('[data-recherche-statut]').textContent(), /^\d+ résultats pour « salle »$/);
+    assert.match(await page.locator('[data-recherche-statut]').textContent(), /^\d+ résultats pour « salle »( : \d+ montrés)?$/);
     const groupes = await page.locator('[data-recherche-groupe]').evaluateAll((g) => g.map((x) => x.dataset.rechercheGroupe));
     assert.equal(groupes[0], 'entite');
     assert.ok(groupes.includes('ecran'));
