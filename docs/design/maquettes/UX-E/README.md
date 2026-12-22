@@ -2,7 +2,7 @@
 
 Maquette du Studio Web à plusieurs projets (lot L7, DA-25). Elle répond au brief `docs/design/studio-web/brief-UX-E-studio-multi-projets.txt` et suit la conception `docs/conception-studio-web.md`, avec le système de design [« Atelier »](../../systeme-atelier/) tel quel. L'intérieur d'un projet n'est pas redessiné.
 
-**Validée par Ismaël le 22 décembre 2026**, en deux temps : écrans 2, 5 et 6, puis tout le reste. **Reprise le même jour à sa demande** : connexion par un identifiant et un mot de passe propres au studio, et liens à transmettre dans « Administration ». Cette reprise suit la passerelle déjà codée (`docs/studio-web.md`, W2) ; Ismaël ne l'a pas encore relue. C'est une **maquette, pas le produit** : données fictives, en mémoire, aucun code du studio modifié. Elle débloque le travail P7.
+**Validée par Ismaël le 22 décembre 2026**, en deux temps : écrans 2, 5 et 6, puis tout le reste. **Reprise le même jour à sa demande** : connexion par un identifiant et un mot de passe propres au studio, et liens à transmettre dans « Administration ». Cette reprise suit la passerelle déjà codée (`docs/studio-web.md`, W2) ; Ismaël l'a validée le 22 décembre 2026. C'est une **maquette, pas le produit** : données fictives, en mémoire, aucun code du studio modifié. Elle débloque le travail P7.
 
 ## Ouvrir la maquette
 

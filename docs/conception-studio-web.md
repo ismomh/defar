@@ -2,7 +2,7 @@
 
 > **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1 et P2 réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
-> **Maquettes :** briefs [UX-E](design/studio-web/brief-UX-E-studio-multi-projets.txt) (accueil, membres, versions) et UX-S (`docs/design/ux-s/`, PR #18 : écrans et scénarios sans IA), à passer dans Claude Design.
+> **Maquettes :** [UX-E](design/maquettes/UX-E/README.md) (connexion, accueil, membres, versions, administration) **validée par Ismaël le 22 décembre 2026** ; ce qui manque à la passerelle : [écarts](design/studio-web/ecarts-UX-E.md). UX-S (écrans et scénarios sans IA) : `docs/design/ux-s/`.
 
 ## 1. Ce que l'analyste pourra faire
 
@@ -201,7 +201,7 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 | **P4. Archive** : export et import contrôlés | `src/archive.js` (neuf) | rien ; l'écriture du zip de l'export Excel (DA-19) est à reprendre si elle convient |
 | **P5. Image, Compose, sauvegarde, CI** | `deploiement/studio-web/` (neuf), `.github/workflows/` | P1 pour le parcours complet |
 | **P6. Client sous un préfixe, essai séparé** | `src/studio/client/api.js`, `flux.js`, `src/studio/serveur.js` | P1 ; à faire quand P3 ne touche pas ces fichiers |
-| **P7. Accueil, membres, versions, prise en main** | `src/studio-web/client/` (neuf) | **maquette UX-E**, P1, P2 |
+| **P7. Accueil, membres, versions, prise en main** | `src/studio-web/client/` (neuf) | maquette UX-E **validée le 22 décembre 2026** ; accord d'Ismaël sur les [écarts](design/studio-web/ecarts-UX-E.md) |
 | **P8. Studio sans IA, seconde moitié** : écrans, scénarios | `src/studio/client/`, `src/edition.js` | **maquette UX-S**, P3 |
 | **P9. Assistant partagé** | `src/studio-web/relais-ia.js` (neuf) | **accord et compte**, P1 |
 

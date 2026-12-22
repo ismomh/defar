@@ -36,7 +36,7 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 6 | **UX-C** Revue des changements sensibles et nouveaux scénarios | L4 | Studio | UX-07, VER-03 |
 | 7 | **UX-L5** Automatismes et numérotation | L5 | Studio | restes des chantiers 13 et 2 |
 | 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
-| 9 | **UX-E** Accueil multi-projets, membres, versions (Studio Web) | L7 | Studio | DA-25 ; **brief prêt** : [`../design/studio-web/`](../design/studio-web/README.md) |
+| 9 | **UX-E** Accueil multi-projets, membres, versions (Studio Web) | L7 | Studio | DA-25 ; **maquette validée par Ismaël le 22 décembre 2026** : [`../design/maquettes/UX-E/`](../design/maquettes/UX-E/README.md) ; [écarts avec la passerelle](../design/studio-web/ecarts-UX-E.md) |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
 
 Les briefs 1 et 2 sont détaillés et prêts. Les briefs 3 à 6 sont prêts à coller mais dépendent d'une conception encore à écrire (chantier 8, rang 10) : à relancer une fois cette conception validée. Les briefs 7 à 10 sont des amorces.
