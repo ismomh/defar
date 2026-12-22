@@ -2398,3 +2398,11 @@ quand un circuit ouvert ne retrouve plus sa définition dans le modèle. Aucune 
 part plus de l'état ; puis une version sans changement de circuit, où la demande finit avec ses trois visas.
 
 À reporter sur `dotnet-react` (à sa reprise) : le même contrôle.
+
+## Structure d'une tâche (22 décembre 2026)
+
+`docs/conception-structure-des-taches.md` (D-H3) : `Moteur.structureLisible`, ajoutée aux tâches servies après la
+pagination (`Routeur.paginer`, `MoteurDeWorkflow.avecStructures`). Aucune table ni colonne nouvelle. Éprouvé par
+`CloisonnementALEssaiTest.uneTachePorteLaStructureDeSonEnregistrementAvecLesDroitsDeLaPersonne`.
+
+À reporter sur `dotnet-react` (à sa reprise) : la clé `structure` d'une tâche.

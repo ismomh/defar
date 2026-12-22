@@ -10,6 +10,8 @@ export const cellule = (v) => {
 };
 export const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
 export const date = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+/** Date et heure en toutes lettres : « 22 décembre 2026 à 16:50 ». */
+export const dateLongue = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '—');
 /** Entrée d'un fil d'Ariane ou d'une liste d'options wf : « | » et « @ » protégés, « * » de tête aussi. */
 export const elementFil = (v) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().replace(/[|@]/g, (c) => `\\${c}`).replace(/^\*/, '\\*');
 

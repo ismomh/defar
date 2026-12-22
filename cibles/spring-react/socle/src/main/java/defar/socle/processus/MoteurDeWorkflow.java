@@ -442,7 +442,7 @@ final class MoteurDeWorkflow {
         }
         List<Approbation> candidats = approbations.ouvertesPour(login);
         candidats.stream().collect(Collectors.groupingBy(a -> a.entite))
-                .forEach((ref, circuits) -> moteur.magasin().precharger(moteur.modele().entite(ref), circuits.stream().map(a -> a.enregistrement).toList()));
+                .forEach((ref, circuits) -> prechargerAvecStructures(moteur.modele().entite(ref), circuits.stream().map(a -> a.enregistrement).toList()));
         return candidats.stream().filter(a -> {
             Map<String, Object> enr = moteur.magasin().lire(moteur.modele().entite(a.entite), a.enregistrement);
             return enr != null && !Boolean.TRUE.equals(enr.get(Magasin.SUPPRIME)) && attend(session, a);
@@ -495,6 +495,45 @@ final class MoteurDeWorkflow {
         }
         liste.sort(Comparator.comparing(tache -> (String) tache.get("since")));
         return liste;
+    }
+
+    /**
+     * Structure de chaque tâche d'une page (docs/conception-structure-des-taches.md), quand la session la lit ; ajoutée
+     * après la pagination, pour ne lire que les enregistrements servis, ensemble : le nombre de requêtes ne dépend pas de
+     * la longueur de la page.
+     */
+    List<Map<String, Object>> avecStructures(Session session, List<Map<String, Object>> taches) {
+        taches.stream().filter(t -> moteur.estCloisonnee((String) t.get("entity"))).collect(Collectors.groupingBy(t -> (String) t.get("entity"),
+                Collectors.mapping(MoteurDeWorkflow::enregistrementDe, Collectors.toList())))
+                .forEach((ref, ids) -> prechargerAvecStructures(moteur.modele().entite(ref), ids));
+        List<Map<String, Object>> sortie = new ArrayList<>();
+        for (Map<String, Object> tache : taches) {
+            Entite e = moteur.modele().entite((String) tache.get("entity"));
+            Moteur.StructureLue lue = null;
+            if (moteur.estCloisonnee(e.ref())) {
+                lue = moteur.structureLisible(session, e, moteur.magasin().lire(e, enregistrementDe(tache)));
+            }
+            if (lue == null) {
+                sortie.add(tache);
+                continue;
+            }
+            Map<String, Object> complete = new LinkedHashMap<>(tache);
+            complete.put("structure", lue.lien());
+            sortie.add(complete);
+        }
+        return sortie;
+    }
+
+    /** Lit ensemble des enregistrements et, pour une entité cloisonnée, le chemin qui mène à leur structure (portée, structure d'une tâche). */
+    private void prechargerAvecStructures(Entite e, List<String> ids) {
+        moteur.magasin().precharger(e, ids);
+        if (moteur.estCloisonnee(e.ref())) {
+            moteur.prechargerLesStructures(e, ids.stream().map(id -> moteur.magasin().lire(e, id)).filter(java.util.Objects::nonNull).toList());
+        }
+    }
+
+    private static String enregistrementDe(Map<String, Object> tache) {
+        return (String) ((Map<?, ?>) tache.get("record")).get("id");
     }
 
     // ---------------------------------------------------------------- circuits d'approbation

@@ -13,6 +13,7 @@ import { vueAnomalies } from './vue-anomalies.js';
 import { vueAssistant } from './vue-assistant.js';
 import { fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
 import { vueBesoin } from './vue-besoin.js';
+import { vueBon } from './vue-bon.js';
 import { vueBrouillon } from './vue-brouillon.js';
 import { fichesCycles, vueCycles } from './vue-cycles.js';
 import { fichesDroitsALire, vueDroits } from './vue-droits.js';
@@ -37,7 +38,7 @@ import { fichesEssai, vueEssai } from './vue-essai.js';
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
-  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin,
+  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon,
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai, scenarios: vueScenarios,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
@@ -63,7 +64,7 @@ let detailsDessines = new WeakMap();
 function clesDesDetails(conteneur) {
   const vus = new Map();
   return [...conteneur.querySelectorAll('details')].map((d) => {
-    const porteur = d.parentElement?.closest('*:is([data-modele-entite], [data-modele-cycle], [data-modele-automatisme], [data-modele-droits], [data-ligne], [data-hypothese-ligne], [data-exigence], [data-apercu-ecran], [data-vue-ecran], [data-vue-droits], section, wf-card)');
+    const porteur = d.parentElement?.closest('*:is([data-modele-entite], [data-modele-cycle], [data-modele-automatisme], [data-modele-droits], [data-ligne], [data-hypothese-ligne], [data-exigence], [data-reserve], [data-groupe-reserves], [data-apercu-ecran], [data-vue-ecran], [data-vue-droits], section, wf-card)');
     const attribut = porteur ? [...porteur.attributes].find((a) => a.name.startsWith('data-')) : null;
     const base = `${porteur ? `${porteur.localName}[${attribut ? `${attribut.name}=${attribut.value}` : ''}]` : ''}|${d.querySelector(':scope > summary')?.textContent.trim() ?? ''}`;
     const rang = vus.get(base) ?? 0;
@@ -90,7 +91,7 @@ function cleDuFocus(el, conteneur) {
   }
   // Un champ de wf (wf-input, wf-select) : son hôte porte le data-* qui le nomme.
   // Un champ d'une surface de saisie (chantier 13) : sa clé (data-cle-champ), ou le champ de recherche d'une liste.
-  const hote = el.closest('[data-cle-champ], [data-chercher-choix], [data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies]');
+  const hote = el.closest('[data-cle-champ], [data-chercher-choix], [data-recherche], [data-filtre-colonne], [data-persona], [data-persona-modele], [data-personne-structures], [data-filtre-anomalies], [data-reserve-lue], [data-signataire], [data-explication-choix]');
   if (hote && conteneur.contains(hote)) {
     const a = [...hote.attributes].find((x) => x.name.startsWith('data-'));
     return { sel: `[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`, rang: tous(`[${a.name}${a.value ? `="${CSS.escape(a.value)}"` : ''}] ${el.localName}`).indexOf(el) };
@@ -147,7 +148,8 @@ export function dessiner() {
   const vue = VUES[r.vue];
   etat.aRedessiner = false;
   const z = zones(r, vue());
-  const cleRoute = JSON.stringify(r);
+  // Une autre question d'« Expliquer un droit » est la même vue : le focus reste sur la liste où l'on choisit.
+  const cleRoute = JSON.stringify(r.element?.sorte === 'explication' ? { vue: r.vue, element: 'explication' } : r);
   const conteneurs = dessinees && racine.contains(dessinees.cadre) ? conteneursDesZones() : null;
   if (!conteneurs) {
     racine.innerHTML = gabarit(r, z.contenu);
@@ -264,6 +266,8 @@ export async function charger({ garderMessage = false, siChange = false, differe
   // Vue « Structures » : l'arbre du jeu d'essai, relu seulement quand l'empreinte de l'espace change.
   if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
   if (r.vue === 'scenarios') await chargerScenarios(r);
+  // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
+  if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
   let proposition = null;
   let vues = null;
   let vuesCle = null;
@@ -317,12 +321,13 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
   const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
   const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
+  const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
-  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, relecture, signatureProjet });
+  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
   if (siChange && signature === etat.signature) { majConversation(); return; }
   etat.signature = signature;
   if (!garderMessage) etat.message = null;

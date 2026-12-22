@@ -1,6 +1,7 @@
 // Studio, client : vue d'ensemble (à traiter, ce que décrit le modèle, qui fait quoi, capacités du projet).
 import { cellule, echapper, entete, lienLigne, page, pluriel } from './commun.js';
 import { etat } from './etat.js';
+import { carteBon, reservesOuvertes } from './vue-bon.js';
 import { lienCellule, lienElement } from './modele.js';
 
 /** Noms montrés par tuile de la vue d'ensemble. */
@@ -16,6 +17,7 @@ export function vueAccueil() {
   const aTraiter = [
     ...enAttente.map((x) => lienLigne(`#/propositions/${x.id}`, 'inbox', `Relire la proposition ${x.id}`, [x.demande, x.aTrancher ? `${pluriel(x.aTrancher, 'point')} à trancher` : 'aucun point à trancher', x.introduites ? pluriel(x.introduites, 'anomalie introduite', 'anomalies introduites') : ''].filter(Boolean).join(' · '), true)),
     ...(v.erreurs ? [lienLigne('#/anomalies', 'warning', `Corriger ${pluriel(v.erreurs, 'erreur')}`, 'Le modèle ne peut pas être publié tant qu\'il en reste.')] : []),
+    ...(p.bon?.conforme && !p.bon.perime && !p.bon.enCours && p.bon.lues < p.bon.total ? [lienLigne('#/bon', 'check', `${pluriel(p.bon.total - p.bon.lues, 'réserve')} à lire`, 'La signature du bon de livraison attend cette lecture.')] : []),
     ...(p.brouillon ? [lienLigne('#/brouillon', 'git-branch', `Brouillon « ${p.brouillon.nom} »`, `${pluriel(p.brouillon.etapes ?? 0, 'étape')} · à essayer, puis publier ou abandonner`)] : []),
     ...(p.besoin?.aConfirmer ? [lienLigne('#/besoin', 'list-check', `${pluriel(p.besoin.aConfirmer, 'hypothèse')} à confirmer`, 'Ce que l\'assistant a supposé : à confirmer ou à rejeter.')] : []),
     ...(etat.conversation?.statut === 'en cours' ? [lienLigne('#/assistant', 'message', 'L\'assistant travaille', etat.conversation.demande ?? '')] : []),
@@ -43,10 +45,11 @@ ${m.fonctionnalites.map((f) => `  ${cellule(f.label)} | ${f.ecrans} | ${m.roles.
     : p.modules.map(tableQui).join('\n');
   const sousTitre = [p.modules.length > 1 ? `Modules ${p.modules.map((m) => m.label).join(', ')}` : `Module ${p.modules[0]?.label ?? '—'}`, p.app.version && `version ${p.app.version}`, p.app.catalogue.length && `catalogue ${p.app.catalogue.join(', ')}`].filter(Boolean).join(' · ');
   return page(`${entete(p.app.label ?? p.app.nom ?? 'Projet', sousTitre)}
+${carteBon(p)}
 <section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
 ${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : '<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. Écrivez une demande à l\'assistant pour faire évoluer l\'application.</p>'}
 </section>
-<section class="studio-section" aria-labelledby="studio-modele"><h2 id="studio-modele">Ce que décrit le modèle</h2>
+${reservesOuvertes(p)}<section class="studio-section" aria-labelledby="studio-modele"><h2 id="studio-modele">Ce que décrit le modèle</h2>
 <div class="studio-tuiles">
   ${tuile(entites.length, entites.length > 1 ? 'Objets gérés' : 'Objet géré', entites, 'objets')}
   ${tuile(fcts.length, fcts.length > 1 ? 'Fonctionnalités' : 'Fonctionnalité', fcts, null)}

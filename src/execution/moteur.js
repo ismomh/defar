@@ -844,6 +844,23 @@ export class Moteur {
   }
 
   /**
+   * Structure d'un enregistrement d'une entité cloisonnée telle que la lit la session (tâches ;
+   * docs/conception-structure-des-taches.md) : { id, _display }, ou null si l'enregistrement n'en a pas. undefined
+   * si l'entité n'est pas cloisonnée, ou si un membre du chemin n'est pas lisible : les droits sont ceux de
+   * fields=demandeur.structure sur la fiche.
+   */
+  structureLisible(session, ref, enr) {
+    const chemin = organisation.cheminDe(this.modele, ref);
+    if (!chemin) return undefined;
+    if (this.modele.entities[ref].members[chemin[0]]?.hidden || this.acces(session, ref, enr).niveau(chemin[0]) === 'none') return undefined;
+    if (this.suiteIllisible(session, ref, chemin.join('.'))) return undefined;
+    const { entity } = this.modele.organization;
+    const id = organisation.structureDeLEnregistrement(this, ref, enr);
+    const structure = id === null ? null : this.magasin.lire(entity, id);
+    return structure ? { id: structure.id, _display: this.affichage(entity, structure) } : null;
+  }
+
+  /**
    * Premier membre d'un chemin d'un filtre ou d'un tri du client qui est une relation vers plusieurs
    * (plusieurs-plusieurs, un-à-plusieurs, composition), ou null. Un tel chemin est refusé (400), comme dans
    * spring-react et le contrat (« Chemins à travers les relations ») : un filtre ne suit que les relations vers

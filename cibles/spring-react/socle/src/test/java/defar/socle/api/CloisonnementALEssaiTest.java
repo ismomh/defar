@@ -351,6 +351,48 @@ class CloisonnementALEssaiTest {
     }
 
     @Test
+    void uneTachePorteLaStructureDeSonEnregistrementAvecLesDroitsDeLaPersonne() {
+        String antenne = id(socle, STRUCTURES, "code", "ANT-LOG-N");
+        assertEquals(Map.of("id", antenne, "_display", "Antenne logistique du site Nord"), tacheApresSoumission(socle, "yann").get("structure"));
+        // Entité non cloisonnée : pas de clé.
+        Reponse acces = socle.appeler("POST", "/api/data/acces/DemandeAcces", "lea",
+                Map.of("objet", "Archives", "zone", "ENTREPOT", "dateAcces", "2027-01-15"), Map.of("transition", "soumettre"));
+        assertEquals(201, acces.statut(), () -> Json.ecrire(acces.corps()));
+        assertFalse(((Map<?, ?>) items(socle.lire("/api/tasks", "hugo")).get(0)).containsKey("structure"));
+        // Un membre du chemin que la personne ne lit pas : la clé est absente.
+        try (SocleDeTest illisible = SocleDeTest.de("epreuve-cloisonnement", modele(CloisonnementALEssaiTest::structureIllisible), new Ilots(List.of()))) {
+            assertFalse(tacheApresSoumission(illisible, "yann").containsKey("structure"));
+        }
+        // Un enregistrement sans structure, que décide un rôle à portée « all » : null.
+        try (SocleDeTest vide = SocleDeTest.de("epreuve-cloisonnement", modele(CloisonnementALEssaiTest::decideParLeControleur), new Ilots(List.of()))) {
+            assertEquals(id(vide, STRUCTURES, "code", "ANT-LOG-N"), ((Map<?, ?>) tacheApresSoumission(vide, "nora").get("structure")).get("id"));
+            assertEquals(200, modifier(vide, AGENTS, id(vide, AGENTS, "matricule", "N101"), "nora", "structure", null).statut());
+            Map<?, ?> tache = (Map<?, ?>) items(vide.lire("/api/tasks", "nora")).get(0);
+            assertTrue(tache.containsKey("structure") && tache.get("structure") == null, () -> Json.ecrire(tache));
+        }
+    }
+
+    /** Trois demandes de trois personnes et de trois structures : autant de requêtes pour deux tâches que pour trois. */
+    @Test
+    void leNombreDeRequetesDesTachesNeDependPasDuNombreDeStructures() {
+        try (SocleDeTest s = SocleDeTest.de("epreuve-cloisonnement", modele(CloisonnementALEssaiTest::decideParLeControleur), new Ilots(List.of()))) {
+            for (String persona : List.of("lea", "paul", "ulysse")) {
+                Reponse r = s.appeler("POST", D, persona, Map.of("objet", "Demande de " + persona, "quantite", 1), Map.of("transition", "soumettre"));
+                assertEquals(201, r.statut(), () -> Json.ecrire(r.corps()));
+            }
+            List<Integer> requetes = new java.util.ArrayList<>();
+            for (int taille : List.of(2, 3)) {
+                SocleDeTest.REQUETES.clear();
+                List<?> taches = items(s.lire("/api/tasks", "nora", Map.of("size", String.valueOf(taille))));
+                requetes.add(SocleDeTest.REQUETES.size());
+                assertEquals(taille, taches.stream().map(t -> ((Map<?, ?>) t).get("structure")).distinct().count());
+            }
+            assertEquals(requetes.get(0), requetes.get(1), () -> String.join("\n", SocleDeTest.REQUETES));
+            assertTrue(SocleDeTest.REQUETES.stream().noneMatch(q -> q.contains("FROM \"rh_socle_agent\"") && q.endsWith("\"id\" = ?")), "les demandeurs se lisent ensemble");
+        }
+    }
+
+    @Test
     void onNoApproverSkipPasseLEtapeQuandLaPorteeNeRetientPersonne() {
         assertEquals(200, modifier(sansPortee, AGENTS, id(sansPortee, AGENTS, "matricule", "N101"), "nora", "structure", id(sansPortee, STRUCTURES, "code", "SITE-EST")).statut());
         Reponse r = sansPortee.appeler("POST", D, "lea", Map.of("objet", "Diable", "quantite", 1), Map.of("transition", "soumettre"));
@@ -544,6 +586,34 @@ class CloisonnementALEssaiTest {
             }
         }
         ((Map<String, Object>) ((Map<String, Object>) doc.get("moduleRoles")).get("acces:controleur-materiel")).remove("scope");
+    }
+
+    /** Les gants de Léa soumis : la seule tâche du persona. */
+    private static Map<?, ?> tacheApresSoumission(SocleDeTest s, String persona) {
+        assertEquals(200, s.appeler("POST", D + "/" + id(s, D, "objet", "Gants de manutention") + "/transitions/soumettre", "lea", Map.of()).statut());
+        List<?> taches = items(s.lire("/api/tasks", persona));
+        assertEquals(1, taches.size());
+        return (Map<?, ?>) taches.get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void structureIllisible(Map<String, Object> doc) {
+        Map<String, Object> roles = (Map<String, Object>) doc.get("moduleRoles");
+        Map<String, Object> droit = new LinkedHashMap<>(Map.of("access", "read", "create", false, "update", false, "delete", false, "attributes", Map.of("structure", "none")));
+        ((Map<String, Object>) ((Map<String, Object>) roles.get("acces:gestionnaire-materiel")).get("entities")).put("rh-socle:Agent", droit);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void decideParLeControleur(Map<String, Object> doc) {
+        Map<String, Object> agent = (Map<String, Object>) ((Map<String, Object>) doc.get("entities")).get("rh-socle:Agent");
+        ((Map<String, Object>) ((Map<String, Object>) agent.get("members")).get("structure")).put("required", false);
+        for (Object w : (List<Object>) doc.get("workflows")) {
+            Map<String, Object> workflow = (Map<String, Object>) w;
+            if ("acces:DemandeMateriel".equals(workflow.get("entity"))) {
+                Map<String, Object> accord = (Map<String, Object>) ((Map<String, Object>) workflow.get("approvals")).get("accord");
+                ((Map<String, Object>) ((List<Object>) accord.get("steps")).get(0)).put("approver", new LinkedHashMap<>(Map.of("role", "acces:controleur-materiel")));
+            }
+        }
     }
 
     /** Copie modifiable, en profondeur, d'un document JSON lu (le lecteur rend des objets immuables). */

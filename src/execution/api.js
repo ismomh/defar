@@ -202,7 +202,7 @@ export function creerApi(moteur) {
       return exporter(moteur, session, `${p.module}:${p.ecran}`, { format, table: requete.table || undefined, sort, q, filter });
     }],
 
-    ['GET', 'tasks', ({ session, requete }) => ok(paginer(flux.taches(moteur, session), requete))],
+    ['GET', 'tasks', ({ session, requete }) => ok(flux.avecStructures(moteur, session, paginer(flux.taches(moteur, session), requete)))],
     ['GET', 'tasks/count', ({ session }) => ok({ count: flux.taches(moteur, session).length })],
 
     ['GET', 'notifications', ({ session, requete }) => ok(paginer(faits.notificationsDe(moteur, session, { unread: requete.unread === 'true' }), requete))],

@@ -6,8 +6,8 @@
 export const DROITS = ['lecteur', 'concepteur', 'responsable'];
 export const LIBELLES_DROITS = { lecteur: 'Lecteur', concepteur: 'Concepteur', responsable: 'Responsable' };
 
-/** Droit exigé par chaque acte. L'assistant est refusé à tous tant que l'usage partagé n'est pas autorisé (section 7). */
-const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable', gerer: 'responsable' };
+/** Droit exigé par chaque acte. L'assistant demande en plus une autorisation à part (section 7). */
+const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable', importer: 'responsable', gerer: 'responsable', assistant: 'concepteur' };
 
 export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXIGES && DROITS.indexOf(droit) >= DROITS.indexOf(EXIGES[acte]);
 
@@ -17,11 +17,13 @@ export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXI
  * brouillon ; la passerelle en ouvre donc un d'abord, et seule la publication change le projet.
  */
 export const ROUTES = [
-  ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|moteur|saisies|besoin)$/, 'lire'],
+  ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
+  ['GET', /^\/api\/moteur$/, 'lire', { adapter: 'moteur' }],
   ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu))?$/, 'lire'],
-  ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu)$/, 'lire'],
+  ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu|explication)$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/bon(\/(page|detail))?$/, 'lire'],
   ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],
   ['GET', /^\/api\/flux$/, 'lire', { flux: true }],
   ['POST', /^\/api\/flux\/ticket$/, 'lire'],
@@ -39,8 +41,10 @@ export const ROUTES = [
   ['POST', /^\/api\/hypotheses\/[A-Za-z][A-Za-z0-9-]*\/(confirmer|rejeter)$/, 'modifier', { brouillon: true }],
   ['POST', /^\/api\/documents\/approuver$/, 'modifier', { brouillon: true }],
   ['POST', /^\/api\/brouillon\/(ouvrir|revenir|revue|abandonner)$/, 'modifier'],
+  ['POST', /^\/api\/bon\/(fabriquer|reserves|signer)$/, 'modifier'],
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
-  ['POST', /^\/api\/conversation(\/arreter)?$/, 'assistant'],
+  ['POST', /^\/api\/conversation$/, 'assistant'],
+  ['POST', /^\/api\/conversation\/arreter$/, 'modifier'],
 ];
 
 /** Règle d'une route, ou null : la passerelle répond alors « introuvable ». */

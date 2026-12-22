@@ -221,6 +221,8 @@ export type StatutDEtape = 'waiting' | 'pending' | 'approved' | 'skipped' | 'rej
 export interface EtapeDApprobation {
   label: string;
   status: StatutDEtape;
+  /** Échéance de l'étape attendue, seulement si elle déclare un délai. */
+  dueAt?: string;
   by?: Acteur;
   at?: string;
   since?: string;
@@ -447,8 +449,12 @@ export interface Tache {
   reject: string | null;
   step: string;
   since: string;
+  /** Échéance, seulement si l'étape déclare un délai. */
+  dueAt?: string;
   late: boolean;
   screen?: Reference | null;
+  /** Structure de l'enregistrement : absente si l'entité n'est pas cloisonnée ou si la personne ne la lit pas, null s'il n'en a pas. */
+  structure?: Lien | null;
 }
 
 export interface Notification {

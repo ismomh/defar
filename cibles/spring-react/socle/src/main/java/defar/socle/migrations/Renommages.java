@@ -35,6 +35,8 @@ import defar.socle.json.Json;
  * nouveau), renomme la valeur dans les colonnes, les paramètres et l'historique qui portent cette liste. Une
  * transition, un circuit ou une étape nommée ({@code transition}, {@code circuit}, {@code etape} ; module, entite, ancien,
  * nouveau, et circuit pour une étape) renomme les circuits enregistrés et l'historique de l'entité.
+ * Une fonctionnalité ({@code "genre": "fonctionnalite"}, module, ancien, nouveau) renomme l'identifiant du cycle de vie
+ * gardé avec un circuit et celui de ses minuteurs, qui contiennent son nom.
  * Les autres genres ({@code role}, {@code regle}) ne touchent pas la base et sont ignorés.
  *
  * @param operations renommages, dans l'ordre où ils ont été faits
@@ -45,7 +47,7 @@ public record Renommages(List<Operation> operations) {
     public static final String FORMAT = "defar-renommages/1";
 
     private static final Set<String> DES_CYCLES = Set.of("transition", "circuit", "etape");
-    private static final Set<String> GENRES = Set.of("entite", "membre", "parametre", "document", "reprise", "code", "transition", "circuit", "etape");
+    private static final Set<String> GENRES = Set.of("entite", "membre", "parametre", "document", "reprise", "code", "transition", "circuit", "etape", "fonctionnalite");
 
     /** Aucun renommage tracé. */
     public static final Renommages AUCUN = new Renommages(List.of());
@@ -53,7 +55,7 @@ public record Renommages(List<Operation> operations) {
     /**
      * Un renommage tracé.
      *
-     * @param genre  {@code entite}, {@code membre}, {@code parametre}, {@code document}, {@code reprise}, {@code code}, {@code transition}, {@code circuit} ou {@code etape}
+     * @param genre  {@code entite}, {@code membre}, {@code parametre}, {@code document}, {@code reprise}, {@code code}, {@code transition}, {@code circuit}, {@code etape} ou {@code fonctionnalite}
      * @param entite pour un membre, une transition, un circuit ou une étape : nom de l'entité au moment du renommage ; sinon {@code null}
      * @param cadre  pour un code : nom de sa liste de valeurs ; pour une étape : son circuit, au moment du renommage ; sinon {@code null}
      * @param source d'où vient la trace (proposition, fichier), pour le dire dans la migration ; ou {@code null}
@@ -87,6 +89,10 @@ public record Renommages(List<Operation> operations) {
 
         public boolean surCode() {
             return "code".equals(genre);
+        }
+
+        public boolean surFonctionnalite() {
+            return "fonctionnalite".equals(genre);
         }
 
         /** Nom d'un cycle de vie : transition, circuit ou étape. */

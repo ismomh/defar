@@ -258,11 +258,12 @@ Une tâche :
   "id": "…", "entity": "reservations:Reservation", "record": { "id": "…", "_display": "Point projet SI" },
   "transition": "valider", "transitionLabel": "Valider", "reject": "rejeter",
   "step": "Chef de service", "since": "2027-01-04T08:00:00Z", "dueAt": "2027-01-06T08:00:00Z", "late": false,
-  "screen": "reservations:reservation-detail"
+  "screen": "reservations:reservation-detail",
+  "structure": { "id": "…", "_display": "Antenne logistique du site Nord" }
 }
 ```
 
-`reject` : la transition de rejet, ou `null`. `dueAt` : l'échéance de l'étape, la même que dans `_approval`, présente seulement si l'étape déclare un délai. `late` : l'échéance est atteinte (`false` pour une étape sans délai). `screen` : l'écran où traiter la tâche (formulaire de l'entité), ou `null`.
+`reject` : la transition de rejet, ou `null`. `dueAt` : l'échéance de l'étape, la même que dans `_approval`, présente seulement si l'étape déclare un délai. `late` : l'échéance est atteinte (`false` pour une étape sans délai). `screen` : l'écran où traiter la tâche (formulaire de l'entité), ou `null`. `structure` ([`conception-structure-des-taches.md`](conception-structure-des-taches.md)) : pour une entité cloisonnée, la structure de l'enregistrement au moment de la lecture, `null` s'il n'en a pas ; clé absente pour une entité non cloisonnée, ou si la personne ne lit pas le chemin de cloisonnement (mêmes droits que `fields=demandeur.structure` sur la fiche).
 
 ### Historique
 
