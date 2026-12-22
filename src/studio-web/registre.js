@@ -72,6 +72,8 @@ export function ouvrirRegistre({ donnees, catalogue, limites }) {
 
     // ---- Personnes
     personne: (id) => { const p = lire().personnes[id]; return p?.admis ? vue(id, p) : null; },
+    /** Personne admise de cet identifiant, ou null. */
+    parIdentifiant(identifiant) { const t = Object.entries(lire().personnes).find(([, p]) => p.admis && memeIdentifiant(p.identifiant, String(identifiant).trim())); return t ? vue(...t) : null; },
     personnes: () => Object.entries(lire().personnes).filter(([, p]) => p.admis).map(([id, p]) => ({ ...vue(id, p), dejaVenue: Boolean(p.sujet) })),
     /** Admet une personne par l'identifiant que donnera le fournisseur d'identité ; une personne écartée revient. */
     admettre({ identifiant, nom = null, administrateur = false }, par = null) {

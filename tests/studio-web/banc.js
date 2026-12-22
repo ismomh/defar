@@ -13,13 +13,14 @@ export const RACINE = fileURLToPath(new URL('../..', import.meta.url));
 const portLibre = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 export const compte = (nom) => ({ sub: `sujet-${nom}`, email: `${nom}@exemple.test`, email_verified: true, name: `${nom[0].toUpperCase()}${nom.slice(1)} Exemple` });
 
-export async function ouvrirBanc({ limites = {}, wf = null } = {}) {
+export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, organisation = true } = {}) {
   const donnees = mkdtempSync(join(tmpdir(), 'defar-test-studio-web-'));
   const fournisseur = await demarrerFournisseur();
   const [port, portEssai] = [await portLibre(), await portLibre()];
   const config = {
     donnees, adresse: `http://127.0.0.1:${port}`, adresseEssai: `http://localhost:${portEssai}`, hote: '127.0.0.1', port, portEssai,
-    oidc: { emetteur: fournisseur.emetteur, client: 'studio', secret: 'secret-d-essai', identifiant: 'email', portee: 'openid profile email' },
+    comptes,
+    oidc: organisation ? { emetteur: fournisseur.emetteur, client: 'studio', secret: 'secret-d-essai', identifiant: 'email', portee: 'openid profile email' } : null,
     administrateur: 'oumar@exemple.test', catalogue: join(RACINE, 'examples/catalogue'), wf, limites: { ...LIMITES, ...limites },
   };
   const passerelle = creerPasserelle(config);
@@ -31,20 +32,20 @@ export async function ouvrirBanc({ limites = {}, wf = null } = {}) {
     const cookies = new Map();
     const n = {
       cookies,
-      async aller(adresse, { methode = 'GET', corps, entetes = {}, suivre = false } = {}) {
+      async aller(adresse, { methode = 'GET', corps, formulaire = null, entetes = {}, suivre = false } = {}) {
         const url = new URL(adresse, config.adresse);
         const pot = cookies.get(url.host) ?? new Map();
         cookies.set(url.host, pot);
         const r = await fetch(url, {
           method: methode, redirect: 'manual',
           headers: { ...(pot.size ? { cookie: [...pot].map(([k, v]) => `${k}=${v}`).join('; ') } : {}), ...(corps !== undefined ? { 'content-type': 'application/json' } : {}), ...entetes },
-          body: corps !== undefined ? JSON.stringify(corps) : undefined,
+          body: formulaire ? new URLSearchParams(formulaire) : corps !== undefined ? JSON.stringify(corps) : undefined,
         });
         for (const c of r.headers.getSetCookie()) {
           const [, k, v] = /^([^=]+)=([^;]*)/.exec(c);
           if (/Max-Age=0/.test(c)) pot.delete(k); else pot.set(k, v);
         }
-        if (suivre && r.status === 302) return n.aller(new URL(r.headers.get('location'), url).href, { suivre });
+        if (suivre && (r.status === 302 || r.status === 303)) return n.aller(new URL(r.headers.get('location'), url).href, { suivre });
         const texte = await r.text();
         let lu = null;
         try { lu = JSON.parse(texte); } catch { /* page */ }
@@ -52,6 +53,8 @@ export async function ouvrirBanc({ limites = {}, wf = null } = {}) {
       },
       /** Appel comme le fait la page du studio : origine et en-tête du client. */
       appeler: (methode, chemin, corps) => n.aller(chemin, { methode, corps: methode === 'GET' || methode === 'DELETE' ? undefined : corps ?? {}, entetes: { 'x-defar-jeton': '', ...(methode === 'GET' ? {} : { origin: config.adresse }) } }),
+      /** Envoi d'un formulaire d'une page du studio. */
+      envoyer: (chemin, formulaire, entetes = {}) => n.aller(chemin, { methode: 'POST', formulaire, entetes: { origin: config.adresse, ...entetes } }),
       async connecter(personne) { fournisseur.connecte = personne; return n.aller('/connexion', { suivre: true }); },
     };
     return n;

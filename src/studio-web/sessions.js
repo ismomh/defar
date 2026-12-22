@@ -31,6 +31,7 @@ export function creerMagasin({ duree, inactivite = duree, max = 10000, maintenan
     /** Lit et retire : usage unique. */
     consommer(secret) { const v = this.lire(secret); if (v) table.delete(cleDe(secret)); return v; },
     retirer(secret) { if (secret) table.delete(cleDe(secret)); },
+    retirerSi(f) { for (const [k, x] of table) if (f(x.valeur)) table.delete(k); },
   };
 }
 

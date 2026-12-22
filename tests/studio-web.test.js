@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lireConfiguration } from '../src/studio-web/configuration.js';
+import { creerComptes } from '../src/studio-web/comptes.js';
 import { creerMains } from '../src/studio-web/main.js';
 import { environnementDUnProjet } from '../src/studio-web/processus.js';
 import { nomTechnique } from '../src/studio-web/registre.js';
@@ -16,13 +17,20 @@ import { compte, ouvrirBanc } from './studio-web/banc.js';
 const P = '/p/gestion-salles';
 
 describe('Studio Web : réglages et briques', () => {
-  const env = { DEFAR_STUDIO_DONNEES: '/tmp/d', DEFAR_STUDIO_ADRESSE: 'https://studio.exemple', DEFAR_STUDIO_ADRESSE_ESSAI: 'https://essai-studio.exemple', DEFAR_STUDIO_OIDC_EMETTEUR: 'https://identite.exemple', DEFAR_STUDIO_OIDC_CLIENT: 'studio' };
+  const env = { DEFAR_STUDIO_DONNEES: '/tmp/d', DEFAR_STUDIO_ADRESSE: 'https://studio.exemple', DEFAR_STUDIO_ADRESSE_ESSAI: 'https://essai-studio.exemple' };
+  const organisation = { DEFAR_STUDIO_OIDC_EMETTEUR: 'https://identite.exemple', DEFAR_STUDIO_OIDC_CLIENT: 'studio' };
   test('un réglage absent ou dangereux arrête le lancement', () => {
     assert.equal(lireConfiguration(env).adresse, 'https://studio.exemple');
     for (const k of Object.keys(env)) assert.throws(() => lireConfiguration({ ...env, [k]: '' }), new RegExp(k));
     assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_ADRESSE: 'http://studio.exemple' }), /https est obligatoire/);
     assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_ADRESSE_ESSAI: 'https://studio.exemple:8443' }), /nom différent/);
-    assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_OIDC_EMETTEUR: 'http://identite.exemple' }), /https est obligatoire/);
+    assert.throws(() => lireConfiguration({ ...env, ...organisation, DEFAR_STUDIO_OIDC_EMETTEUR: 'http://identite.exemple' }), /https est obligatoire/);
+    assert.throws(() => lireConfiguration({ ...env, ...organisation, DEFAR_STUDIO_OIDC_CLIENT: '' }), /DEFAR_STUDIO_OIDC_CLIENT/);
+    // Keycloak est une option : sans lui, les comptes du studio ; avec lui, les deux, ou lui seul.
+    assert.deepEqual([lireConfiguration(env).comptes, lireConfiguration(env).oidc], [true, null]);
+    assert.equal(lireConfiguration({ ...env, ...organisation }).comptes, true);
+    assert.equal(lireConfiguration({ ...env, ...organisation, DEFAR_STUDIO_COMPTES: 'non' }).comptes, false);
+    assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_COMPTES: 'non' }), /personne ne pourrait se connecter/);
   });
   test('une session dure un temps borné, avec ou sans activité, et un billet ne sert qu\'une fois', () => {
     let t = 0;
@@ -102,7 +110,7 @@ describe('Studio Web : connexion', () => {
     const depart = await n.aller('/connexion');
     const retour = (await n.aller(depart.entetes.get('location'))).entetes.get('location');
     assert.equal((await banc.navigateur().aller(retour)).status, 400, 'le retour est lié au navigateur du départ');
-    assert.equal((await n.aller(retour)).status, 302);
+    assert.equal((await n.aller(retour)).status, 303);
     assert.equal((await n.aller(retour)).status, 400, 'un retour ne sert qu\'une fois');
     for (const change of [{ aud: 'autre-client' }, { nonce: 'autre' }, { iss: 'https://ailleurs.exemple' }, { exp: 1 }]) {
       banc.fournisseur.alterer = (j) => ({ ...j, ...change });
@@ -387,17 +395,28 @@ try { ({ chromium } = (await import('playwright')).default ?? await import('play
 const exige = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
 test('Studio Web dans un navigateur : connexion, projet, flux, essai', { skip: !exige && (!wf || !chromium) && 'wf ou Playwright absent' }, async () => {
   assert.ok(wf && chromium, 'wf et Playwright sont exigés');
-  const banc = await ouvrirBanc({ wf });
+  const banc = await ouvrirBanc({ wf, comptes: true });
   const navigateur = await chromium.launch();
   try {
     banc.admettre('awa');
     await banc.installer('gestion-salles', { awa: 'responsable' });
-    banc.fournisseur.connecte = compte('awa');
     const page = await navigateur.newPage();
     const erreurs = [];
     page.on('pageerror', (e) => erreurs.push(e.message));
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) erreurs.push(`${r.status()} ${r.url()}`); });
-    await page.goto(`${banc.config.adresse}/`);
+    const { secret } = creerComptes(banc.config).inviter(banc.idDe('awa'));
+    await page.goto(`${banc.config.adresse}/invitation?jeton=${secret}`);
+    for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill('trois baobabs au bord');
+    await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
+    await page.getByText('Bonjour Awa').waitFor();
+    // Sur la page de connexion du studio, avec un autre navigateur : le formulaire part et revient au projet demandé.
+    const autre = await (await navigateur.newContext()).newPage();
+    await autre.goto(`${banc.config.adresse}${P}/`);
+    await autre.getByLabel('Identifiant').fill('awa@exemple.test');
+    await autre.getByLabel('Mot de passe').fill('trois baobabs au bord');
+    await autre.getByRole('button', { name: 'Se connecter' }).click();
+    await autre.waitForURL(`**${P}/`);
+    await autre.close();
     await page.getByRole('link', { name: 'gestion-salles' }).click();
     await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
     assert.match(page.url(), /\/p\/gestion-salles\/$/);

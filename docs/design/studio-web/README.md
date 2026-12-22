@@ -2,7 +2,7 @@
 
 Texte prêt à coller, tiré de [`conception-studio-web.md`](../../conception-studio-web.md) (DA-25). Aucun de ces écrans n'est codé avant la validation de sa maquette par Ismaël.
 
-[UX-E](brief-UX-E-studio-multi-projets.txt) dessine l'accueil, les projets, les membres, la prise en main et les versions. Il débloque le travail P7. Il se passe après UX-S (`docs/design/ux-s/` : créer un écran et un scénario sans l'assistant), qui débloque le travail P8 et sert aussi au studio local.
+[UX-E](brief-UX-E-studio-multi-projets.txt) dessine la connexion, l'accueil, les projets, les membres, la prise en main et les versions. Il débloque le travail P7. Il se passe après UX-S (`docs/design/ux-s/` : créer un écran et un scénario sans l'assistant), qui débloque le travail P8 et sert aussi au studio local.
 
 `captures/` : le studio du 22 décembre 2026, sur `pilote/projet` et `examples/conges` (contenu fictif), à 1 440 px, échelle 2. Les autres pièces à joindre sont dans [`docs/captures/studio/`](../../captures/studio/).
 

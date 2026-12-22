@@ -2,7 +2,7 @@
 
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
-**Fait :** la passerelle (connexion, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte.
+**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte.
 **Pas encore :** export et import, accueil et écrans des membres (maquette UX-E), image à déployer. L'assistant est éteint. À n'utiliser qu'avec du contenu fictif tant que ces points manquent.
 
 ## Lancer
@@ -10,10 +10,13 @@ Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieu
 ```bash
 npm ci
 (cd clients/web && npm ci && npm run build)   # interface de « Essayer »
-npm run studio-web                            # réglé par l'environnement
+npm run studio-web -- inviter oumar@exemple.test    # premier accès de l'administrateur
+npm run studio-web                                  # réglé par l'environnement
 npm run studio-web -- admettre awa@exemple.test
 npm run studio-web -- installer examples/conges "Gestion des congés" --responsable awa@exemple.test
 ```
+
+`inviter` et `admettre` affichent un lien à transmettre soi-même à la personne : elle y choisit son mot de passe.
 
 `installer` copie un projet existant, code compris : c'est un acte de l'exploitant, qui répond de ce code. Les fichiers cachés (`.defar`, `.git`) ne sont pas copiés.
 
@@ -24,7 +27,8 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 | `DEFAR_STUDIO_DONNEES` | dossier des données (projets, registre, journal) ; à sauvegarder |
 | `DEFAR_STUDIO_ADRESSE` | adresse publique du studio, sans chemin |
 | `DEFAR_STUDIO_ADRESSE_ESSAI` | adresse publique de l'essai ; un **autre nom**, car un cookie ne distingue pas les ports |
-| `DEFAR_STUDIO_OIDC_EMETTEUR`, `_CLIENT`, `_SECRET` | fournisseur d'identité ; retour à déclarer chez lui : `<adresse>/connexion/retour` |
+| `DEFAR_STUDIO_OIDC_EMETTEUR`, `_CLIENT`, `_SECRET` | **facultatif** : fournisseur d'identité (Keycloak…), proposé sur la page de connexion en plus des comptes du studio ; retour à déclarer chez lui : `<adresse>/connexion/retour` |
+| `DEFAR_STUDIO_COMPTES` | `non` : seul le fournisseur d'identité ouvre le studio |
 | `DEFAR_STUDIO_OIDC_IDENTIFIANT` | information comparée à l'identifiant d'une personne admise (défaut `email`, qui doit être vérifié par le fournisseur) |
 | `DEFAR_STUDIO_OIDC_PORTEE` | portée demandée (défaut `openid profile email`) |
 | `DEFAR_STUDIO_ADMINISTRATEUR` | identifiant admis comme administrateur au premier lancement |
@@ -35,7 +39,9 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 
 ## Ce que la passerelle garantit
 
-- **Connexion.** Code OIDC avec PKCE. Le navigateur ne reçoit qu'un cookie illisible par la page. Une personne admise est liée à son compte à sa première venue ; ensuite, un autre compte au même courriel n'entre pas. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail.
+- **Comptes du studio.** L'administrateur admet une personne et lui transmet un lien, valable sept jours et une fois. Elle choisit son mot de passe : 12 caractères au moins, sans son nom. Seule une empreinte scrypt salée est gardée, dans `studio/comptes.json`. Au cinquième essai manqué, l'attente commence à une minute et double jusqu'à quinze ; la réponse ne dit jamais si un compte existe. Mot de passe oublié : un nouveau lien. Changer de mot de passe ferme les autres sessions. Il n'y a pas de second facteur : pour l'exiger, brancher un fournisseur d'identité et poser `DEFAR_STUDIO_COMPTES=non`.
+- **Fournisseur d'identité, en option.** Code OIDC avec PKCE. Une personne admise est liée à son compte à sa première venue ; ensuite, un autre compte au même courriel n'entre pas.
+- **Session.** Le navigateur ne reçoit qu'un cookie illisible par la page. Session : 12 heures, ou 2 heures sans activité. Un redémarrage déconnecte tout le monde, sans perte de travail.
 - **Droits.** Lecteur, concepteur, responsable, vérifiés à chaque requête par la table fermée de `src/studio-web/droits.js`. Une route nouvelle du studio fait échouer un test tant qu'elle n'y est pas classée. Un non-membre, administrateur compris, reçoit « introuvable ».
 - **Le projet publié ne change qu'à la publication.** Accepter une proposition, décider d'une hypothèse ou approuver un rendu sans brouillon ouvre d'abord un brouillon.
 - **Une version par publication**, au nom de qui publie, avec une phrase. Repartir d'une version antérieure ouvre un brouillon avec son contenu : on le relit, puis on le publie comme une version de plus. L'historique n'est jamais réécrit. Les parties à implémenter ne reculent pas : leur code se reprend par un développeur.
@@ -59,10 +65,11 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET /studio/projets/<p>/versions`, `GET …/versions/<id>/changements[?depuis=<id>]` | membre |
 | `POST /studio/projets/<p>/versions/<id>/repartir` | responsable ; refusé si un brouillon est ouvert |
 | `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
-| `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>` | administrateur |
+| `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
+| `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
 | `/p/<projet>/api/…` | le studio du projet, selon la table des droits |
 
-La page `/` est une simple liste des projets, sans habillage, en attendant la maquette UX-E.
+La page `/` est une simple liste des projets, en attendant la maquette UX-E.
 
 ## Versions et Git
 
@@ -70,6 +77,7 @@ Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`),
 
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `pages.js`, `configuration.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `pages.js`, `configuration.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
 
-`tests/studio-web-droits.test.js` joue chaque route avec chaque droit ; `tests/studio-web.test.js` la connexion, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire avec l'image.
+`tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire avec l'image.

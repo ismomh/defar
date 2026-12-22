@@ -49,9 +49,13 @@ export function lireConfiguration(env = process.env) {
     // Un cookie ne connaît pas le port : le même nom donnerait à une page à l'essai la session du studio.
     throw new Error('DEFAR_STUDIO_ADRESSE_ESSAI : un nom différent de celui du studio est obligatoire');
   }
-  const emetteur = exiger('DEFAR_STUDIO_OIDC_EMETTEUR');
-  const e = new URL(emetteur);
-  if (e.protocol !== 'https:' && !estLocal(e.hostname) && env.DEFAR_STUDIO_OIDC_SANS_TLS !== 'oui') throw new Error('DEFAR_STUDIO_OIDC_EMETTEUR : https est obligatoire hors de cette machine');
+  // Comptes du studio par défaut ; le fournisseur d'identité s'y ajoute, ou les remplace si DEFAR_STUDIO_COMPTES=non.
+  const emetteur = env.DEFAR_STUDIO_OIDC_EMETTEUR?.trim() || null;
+  const comptes = env.DEFAR_STUDIO_COMPTES?.trim() !== 'non';
+  if (!comptes && !emetteur) throw new Error('DEFAR_STUDIO_COMPTES=non : sans fournisseur d\'identité (DEFAR_STUDIO_OIDC_EMETTEUR), personne ne pourrait se connecter');
+  let e = null;
+  try { e = emetteur && new URL(emetteur); } catch { throw new Error('DEFAR_STUDIO_OIDC_EMETTEUR : une adresse est attendue'); }
+  if (e && e.protocol !== 'https:' && !estLocal(e.hostname) && env.DEFAR_STUDIO_OIDC_SANS_TLS !== 'oui') throw new Error('DEFAR_STUDIO_OIDC_EMETTEUR : https est obligatoire hors de cette machine');
   const catalogue = env.DEFAR_STUDIO_CATALOGUE?.trim() ? resolve(env.DEFAR_STUDIO_CATALOGUE) : undefined;
   if (catalogue && !existsSync(catalogue)) throw new Error('DEFAR_STUDIO_CATALOGUE : dossier introuvable');
   return {
@@ -61,14 +65,15 @@ export function lireConfiguration(env = process.env) {
     hote: env.DEFAR_STUDIO_HOTE?.trim() || '127.0.0.1',
     port: port('DEFAR_STUDIO_PORT', env.DEFAR_STUDIO_PORT ?? '8780'),
     portEssai: port('DEFAR_STUDIO_PORT_ESSAI', env.DEFAR_STUDIO_PORT_ESSAI ?? '8781'),
-    oidc: {
+    comptes,
+    oidc: emetteur ? {
       emetteur,
       client: exiger('DEFAR_STUDIO_OIDC_CLIENT'),
       secret: env.DEFAR_STUDIO_OIDC_SECRET || null,
       // Information du jeton d'identité comparée à l'identifiant d'une personne admise.
       identifiant: env.DEFAR_STUDIO_OIDC_IDENTIFIANT?.trim() || 'email',
       portee: env.DEFAR_STUDIO_OIDC_PORTEE?.trim() || 'openid profile email',
-    },
+    } : null,
     administrateur: env.DEFAR_STUDIO_ADMINISTRATEUR?.trim() || null,
     catalogue,
     wf: env.DEFAR_WF?.trim() || null,
