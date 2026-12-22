@@ -1,6 +1,6 @@
 # Créer un écran et un scénario dans le studio, sans l'assistant
 
-> **Statut :** **validée par Ismaël le 22 décembre 2026** ([DA-28](decisions/registre.md)), section 12 comprise. Réalisation en cours ; l'avancement se lit dans la section 10.
+> **Statut :** **validée par Ismaël le 22 décembre 2026** ([DA-28](decisions/registre.md)), section 12 comprise. **Réalisée le même jour, étapes 1 à 9** (section 10 ; `docs/studio.md`).
 > **Origine :** seconde moitié de DA-26. Brief [UX-S](design/ux-s/README.md), [maquette UX-S](design/maquettes/UX-S/README.md) rendue le 22 décembre 2026.
 > **Périmètre :** le studio et l'outillage. Ni le métamodèle, ni le contrat d'API, ni les cibles ne changent. Ce qui est dit du code a été lu ou essayé sur `gestion-salles` et `guichet-epreuve` le 22 décembre 2026.
 
