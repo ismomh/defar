@@ -191,7 +191,7 @@ describe('descripteur de module', () => {
 
 describe('manifeste', () => {
   const cas = [
-    ['version du catalogue hors contrainte', (p) => { p.app.modules.catalog[0].version = '^1.6'; },
+    ['version du catalogue hors contrainte', (p) => { p.app.modules.catalog[0].version = '^1.7'; },
       'version-incompatible', '/modules/catalog/0/version'],
     ['module local aussi déclaré au catalogue', (p) => { p.app.modules.catalog.push({ name: 'reservations', version: '^0.1' }); },
       'module-en-double', '/modules/catalog/2'],

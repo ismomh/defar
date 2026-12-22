@@ -1020,9 +1020,10 @@ public final class Reprises {
         ordonnees.add(item);
     }
 
-    /** Relations résolues (clé métier → identifiant) ; {@code null} si une clé est introuvable (erreur ajoutée). */
+    /** Relations résolues (clé métier → identifiant) ; {@code null} si une clé est introuvable (une erreur par relation, toutes signalées d'un coup). */
     private Map<String, Object> resoudre(Jugement j, Item item) {
         Map<String, Object> valeurs = new LinkedHashMap<>(item.valeurs);
+        boolean complet = true;
         for (Map.Entry<String, Object> v : item.valeurs.entrySet()) {
             Membre m = j.e.membre(v.getKey());
             if (m == null || !m.estRelation() || v.getValue() == null) {
@@ -1036,13 +1037,17 @@ public final class Reprises {
                 String id = j.cles.trouver(cible.ref(), canonique != null ? canonique : cle instanceof String t ? t : String.valueOf(cle));
                 if (id == null) {
                     item.errors.add(j.erreurSur(v.getKey(), "reference"));
-                    return null;
+                    break;
                 }
                 ids.add(id);
             }
-            valeurs.put(v.getKey(), v.getValue() instanceof List<?> ? ids : ids.get(0));
+            if (ids.size() == cles.size()) {
+                valeurs.put(v.getKey(), v.getValue() instanceof List<?> ? ids : ids.get(0));
+            } else {
+                complet = false;
+            }
         }
-        return valeurs;
+        return complet ? valeurs : null;
     }
 
     /** Juge et écrit une ligne (création, inchangée, mise à jour ou refus) ; remplit l'item. */

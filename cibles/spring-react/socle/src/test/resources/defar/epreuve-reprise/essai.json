@@ -45,11 +45,13 @@
       "rows": [
         {
           "code": "BUREAU",
-          "libelle": "Fournitures de bureau"
+          "libelle": "Fournitures de bureau",
+          "gestionnaire": "LOG"
         },
         {
           "code": "INFO",
-          "libelle": "Informatique"
+          "libelle": "Informatique",
+          "gestionnaire": "ETU"
         }
       ]
     },
@@ -86,31 +88,51 @@
           "matricule": "A001",
           "nomComplet": "Awa Diop",
           "email": "awa.diop@exemple.org",
-          "structure": "ETU"
+          "structure": "ETU",
+          "fonction": "Chargée d'études",
+          "poste": "Études fonctionnelles",
+          "dateEmbauche": "2019-03-04",
+          "datePriseService": "2021-09-01"
         },
         {
           "matricule": "A002",
           "nomComplet": "Moussa Fall",
           "email": "moussa.fall@exemple.org",
-          "structure": "ETU"
+          "structure": "ETU",
+          "fonction": "Chef de service",
+          "poste": "Direction du service des études",
+          "dateEmbauche": "2012-01-16",
+          "datePriseService": "2018-07-02"
         },
         {
           "matricule": "A003",
           "nomComplet": "Fatou Ndiaye",
           "email": "fatou.ndiaye@exemple.org",
-          "structure": "LOG"
+          "structure": "LOG",
+          "fonction": "Cheffe de service",
+          "poste": "Direction du service logistique",
+          "dateEmbauche": "2014-10-01",
+          "datePriseService": "2020-01-06"
         },
         {
           "matricule": "A004",
           "nomComplet": "Ibrahima Sow",
           "email": "ibrahima.sow@exemple.org",
-          "structure": "DG"
+          "structure": "DG",
+          "fonction": "Directeur général",
+          "poste": "Direction générale",
+          "dateEmbauche": "2005-02-01",
+          "datePriseService": "2017-04-03"
         },
         {
           "matricule": "A005",
           "nomComplet": "Mariama Ba",
           "email": "mariama.ba@exemple.org",
-          "structure": "LOG"
+          "structure": "LOG",
+          "fonction": "Assistante",
+          "poste": "Secrétariat du service logistique",
+          "dateEmbauche": "2022-05-02",
+          "datePriseService": "2022-05-02"
         }
       ]
     },
@@ -455,6 +477,284 @@
       ],
       "module": "fournitures",
       "feature": "fournitures:categories"
+    },
+    {
+      "id": "fournitures:categories-de-ma-structure",
+      "label": "Chacun retrouve les catégories que gère sa propre structure, et elles seules",
+      "covers": [
+        "fournitures:features.categories",
+        "fournitures:rules.categoriesDeMaStructure"
+      ],
+      "steps": [
+        {
+          "label": "Le service des études gère l'informatique",
+          "as": "awa",
+          "list": "fournitures:CategorieFourniture",
+          "filter": "fournitures:categoriesDeMaStructure",
+          "expect": {
+            "count": 1,
+            "contains": [
+              {
+                "entity": "fournitures:CategorieFourniture",
+                "key": "INFO"
+              }
+            ]
+          }
+        },
+        {
+          "label": "Le service logistique gère les fournitures de bureau",
+          "as": "fatou",
+          "list": "fournitures:CategorieFourniture",
+          "filter": "fournitures:categoriesDeMaStructure",
+          "expect": {
+            "count": 1,
+            "contains": [
+              {
+                "entity": "fournitures:CategorieFourniture",
+                "key": "BUREAU"
+              }
+            ]
+          }
+        },
+        {
+          "label": "La direction générale n'en gère aucune : les catégories de ses services ne sont pas les siennes",
+          "as": "ibrahima",
+          "list": "fournitures:CategorieFourniture",
+          "filter": "fournitures:categoriesDeMaStructure",
+          "expect": {
+            "count": 0
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:categories"
+    },
+    {
+      "id": "fournitures:reprise-de-l-organigramme-et-des-agents",
+      "label": "L'organigramme, les fiches des agents, puis l'organigramme avec ses responsables entrent dans l'annuaire de rh-socle, sans événement ni notification",
+      "covers": [
+        "fournitures:features.annuaire",
+        "fournitures:roles.repreneur-personnel"
+      ],
+      "steps": [
+        {
+          "label": "L'antenne cite son site, décrit deux lignes plus loin : les trois structures sont créées",
+          "as": "ibrahima",
+          "import": "fournitures:structures",
+          "file": {
+            "resource": "c5ec952fcecb115692d22f7219824a58bef0acdaefb08e802d1fb3c00cb98ef3",
+            "name": "structures-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 3,
+              "updated": 0,
+              "unchanged": 0,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Les agents entrent avec leur fonction, leur poste et leurs dates",
+          "as": "ibrahima",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "3a89684fd24f72c8953f469a565ef4a2496ed137cb89e26c4035e936328a4b8f",
+            "name": "agents-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 3,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "Second passage sur l'organigramme, responsables remplis : deux structures modifiées, la troisième inchangée",
+          "as": "ibrahima",
+          "import": "fournitures:structures",
+          "file": {
+            "resource": "357a19786f0684712319a9d242c7a919108d4605a3ec6eadcf26ceae5459e508",
+            "name": "structures-essai-responsables.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 2,
+              "rejected": 0,
+              "errors": [],
+              "unchanged": 1
+            },
+            "emitted": [],
+            "notified": []
+          }
+        },
+        {
+          "label": "La cheffe de site est à l'annuaire",
+          "as": "ibrahima",
+          "list": "rh-socle:Agent",
+          "search": "Khady Seck",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "label": "Le site du littoral est à l'organigramme",
+          "as": "ibrahima",
+          "list": "rh-socle:Structure",
+          "search": "littoral",
+          "expect": {
+            "count": 1
+          }
+        },
+        {
+          "label": "Reprendre deux fois le même fichier ne change rien",
+          "as": "ibrahima",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "3a89684fd24f72c8953f469a565ef4a2496ed137cb89e26c4035e936328a4b8f",
+            "name": "agents-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "apply": true,
+          "expect": {
+            "import": {
+              "created": 0,
+              "updated": 0,
+              "unchanged": 3,
+              "rejected": 0,
+              "errors": []
+            },
+            "emitted": [],
+            "notified": []
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:annuaire"
+    },
+    {
+      "id": "fournitures:reprise-des-agents-respecte-les-regles-de-rh-socle",
+      "label": "Les contrôles de rh-socle valent pour la reprise : prise de service avant l'embauche et structure inconnue sont refusées",
+      "covers": [
+        "fournitures:features.annuaire",
+        "fournitures:roles.repreneur-personnel"
+      ],
+      "steps": [
+        {
+          "label": "Les deux lignes fautives sont refusées, rien n'est écrit",
+          "as": "ibrahima",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "62a9baa1b5d8732774d61d9a3e1ee7bb5195760e689cfb1ecd7d0c9081ae2c02",
+            "name": "agents-essai-dates.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "import": {
+              "created": 0,
+              "rejected": 2,
+              "errors": [
+                {
+                  "line": 2,
+                  "code": "expr"
+                },
+                {
+                  "line": 3,
+                  "column": "Structure",
+                  "code": "reference"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "list": "rh-socle:Agent",
+          "expect": {
+            "count": 6
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:annuaire"
+    },
+    {
+      "id": "fournitures:tenue-a-la-main-d-une-fiche",
+      "label": "Après la reprise, l'administrateur tient les fiches à la main ; une prise de service avant l'embauche reste refusée",
+      "covers": [
+        "fournitures:features.annuaire"
+      ],
+      "steps": [
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "with": {
+            "poste": "Études et recette",
+            "datePriseService": "2026-11-02"
+          },
+          "expect": {
+            "values": {
+              "poste": "Études et recette",
+              "datePriseService": "2026-11-02"
+            }
+          }
+        },
+        {
+          "as": "ibrahima",
+          "update": {
+            "entity": "rh-socle:Agent",
+            "key": "A001"
+          },
+          "with": {
+            "datePriseService": "2018-01-01"
+          },
+          "expect": {
+            "refused": true
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:annuaire"
+    },
+    {
+      "id": "fournitures:reprise-des-agents-reservee",
+      "label": "L'opératrice des demandes ne reprend pas les fiches des agents",
+      "covers": [
+        "fournitures:features.annuaire",
+        "fournitures:roles.repreneur"
+      ],
+      "steps": [
+        {
+          "as": "mariama",
+          "import": "fournitures:agents",
+          "file": {
+            "resource": "3a89684fd24f72c8953f469a565ef4a2496ed137cb89e26c4035e936328a4b8f",
+            "name": "agents-essai.csv",
+            "mediaType": "text/csv"
+          },
+          "expect": {
+            "refused": "forbidden"
+          }
+        }
+      ],
+      "module": "fournitures",
+      "feature": "fournitures:annuaire"
     }
   ]
 }

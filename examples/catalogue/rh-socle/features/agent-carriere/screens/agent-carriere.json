@@ -16,9 +16,35 @@
       }
     },
     {
-      "placeholder": {
-        "kind": "text",
-        "lines": 4
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "fonction"
+            }
+          },
+          {
+            "field": {
+              "bind": "poste"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "dateEmbauche"
+            }
+          },
+          {
+            "field": {
+              "bind": "datePriseService"
+            }
+          }
+        ]
       }
     }
   ]

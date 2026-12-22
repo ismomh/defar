@@ -17,6 +17,16 @@
           "expect": { "count": 1 }
         }
       ]
+    },
+    {
+      "id": "categories-de-ma-structure",
+      "label": "Chacun retrouve les catégories que gère sa propre structure, et elles seules",
+      "covers": ["features.categories", "rules.categoriesDeMaStructure"],
+      "steps": [
+        { "label": "Le service des études gère l'informatique", "as": "awa", "list": "CategorieFourniture", "filter": "categoriesDeMaStructure", "expect": { "count": 1, "contains": [{ "entity": "CategorieFourniture", "key": "INFO" }] } },
+        { "label": "Le service logistique gère les fournitures de bureau", "as": "fatou", "list": "CategorieFourniture", "filter": "categoriesDeMaStructure", "expect": { "count": 1, "contains": [{ "entity": "CategorieFourniture", "key": "BUREAU" }] } },
+        { "label": "La direction générale n'en gère aucune : les catégories de ses services ne sont pas les siennes", "as": "ibrahima", "list": "CategorieFourniture", "filter": "categoriesDeMaStructure", "expect": { "count": 0 } }
+      ]
     }
   ]
 }

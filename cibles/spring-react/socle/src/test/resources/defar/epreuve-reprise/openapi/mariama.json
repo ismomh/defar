@@ -640,7 +640,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle."
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle, gestionnaire."
           },
           {
             "name": "measure",
@@ -2604,6 +2604,17 @@
             "maxLength": 100,
             "title": "Libellé"
           },
+          "gestionnaire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lien"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure gestionnaire"
+          },
           "_import": {
             "anyOf": [
               {
@@ -2638,6 +2649,17 @@
             ],
             "maxLength": 100,
             "title": "Libellé"
+          },
+          "gestionnaire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LienEcrit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure gestionnaire"
           }
         },
         "patternProperties": {

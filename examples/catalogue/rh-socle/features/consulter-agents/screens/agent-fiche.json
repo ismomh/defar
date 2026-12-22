@@ -1,0 +1,114 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "agent-fiche",
+  "title": "Fiche d'un agent",
+  "template": "form",
+  "entity": "Agent",
+  "content": [
+    {
+      "heading": {
+        "title": "Fiche d'un agent"
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "matricule"
+            }
+          },
+          {
+            "field": {
+              "bind": "nomComplet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "structure"
+            }
+          },
+          {
+            "field": {
+              "bind": "email",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "fonction"
+            }
+          },
+          {
+            "field": {
+              "bind": "poste"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "content": [
+          {
+            "field": {
+              "bind": "dateEmbauche",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          },
+          {
+            "field": {
+              "bind": "datePriseService",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

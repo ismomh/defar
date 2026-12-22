@@ -6,6 +6,8 @@
   "entity": "CategorieFourniture",
   "content": [
     { "heading": { "title": "Catégories de fournitures" } },
-    { "table": { "bind": ["code", "libelle"], "sort": ["code"], "search": ["libelle"] } }
+    { "table": { "bind": ["code", "libelle", "gestionnaire"], "sort": ["code"], "search": ["libelle"] } },
+    { "heading": { "title": "Gérées par ma structure", "level": 2 } },
+    { "table": { "bind": ["code", "libelle"], "filter": "categoriesDeMaStructure", "sort": ["code"], "empty": "Votre structure ne gère aucune catégorie" } }
   ]
 }

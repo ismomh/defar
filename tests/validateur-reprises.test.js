@@ -73,18 +73,12 @@ describe('validation des reprises de données', () => {
       attendre(verifier((p) => { reprise(p).entity = 'Commande'; }), { code: 'reprise-entite-inconnue', chemin: `${D}/entity` });
     });
     test('entité d\'une dépendance exportée en lecture : reprise-entite-en-lecture', () => {
-      const message = attendre(verifier((p) => {
-        four(p).module.dependsOn[0].uses.push('entities.Structure');
-        reprise(p, 'categories').entity = 'rh-socle:Structure';
-        reprise(p, 'categories').columns = { Code: { member: 'code' }, Libellé: { member: 'libelle' } };
-      }), { code: 'reprise-entite-en-lecture', chemin: '/imports/categories/entity' });
+      const message = attendre(verifier((p) => { p.modules.get('rh-socle').module.exports.entities.Structure = 'read'; }), { code: 'reprise-entite-en-lecture', chemin: '/imports/structures/entity' });
       assert.match(message, /lecture seule/);
     });
     // Règle confirmée le 18 décembre 2026 (section 0.9) : l'export en write est le consentement du module fournisseur ;
     // il ouvre la reprise, sans exemption possible ni droit pour qui que ce soit.
     const versStructure = (p) => {
-      p.modules.get('rh-socle').module.exports.entities.Structure = 'write';
-      four(p).module.dependsOn[0].uses.push('entities.Structure');
       reprise(p, 'categories').entity = 'rh-socle:Structure';
       reprise(p, 'categories').columns = { Code: { member: 'code' }, Libellé: { member: 'libelle' } };
     };
@@ -187,7 +181,7 @@ describe('validation des reprises de données', () => {
         { code: 'reprise-role-restreint', fichier: ROLES, chemin: '/roles/repreneur/imports/1' });
     });
     test('reprise inconnue citée par un rôle : reprise-inconnue', () => {
-      attendre(verifier((p) => { roles(p).repreneur.imports.push('agents'); }), { code: 'reprise-inconnue', fichier: ROLES, chemin: '/roles/repreneur/imports/2' });
+      attendre(verifier((p) => { roles(p).repreneur.imports.push('inconnue'); }), { code: 'reprise-inconnue', fichier: ROLES, chemin: '/roles/repreneur/imports/2' });
     });
     test('aucun rôle transverse n\'écrit l\'entité : reprise-sans-droit (avertissement)', () => {
       attendre(verifier((p) => { roles(p).administrateur.entities.CategorieFourniture = 'read'; roles(p).repreneur.entities.CategorieFourniture = 'read'; }),

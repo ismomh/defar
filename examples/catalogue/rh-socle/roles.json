@@ -4,7 +4,7 @@
     "lecteur": {
       "label": "Lecteur RH",
       "features": ["consulter-agents", "structures"],
-      "entities": { "Agent": { "access": "read", "attributes": { "email": "none" } }, "Structure": "read" }
+      "entities": { "Agent": { "access": "read", "attributes": { "email": "none", "dateEmbauche": "none", "datePriseService": "none" } }, "Structure": "read" }
     },
     "administrateur": {
       "label": "Administrateur RH",

@@ -167,31 +167,51 @@
           "matricule": "A001",
           "nomComplet": "Awa Diop",
           "email": "awa.diop@exemple.org",
-          "structure": "ETU"
+          "structure": "ETU",
+          "fonction": "Chargée d'études",
+          "poste": "Études fonctionnelles",
+          "dateEmbauche": "2019-03-04",
+          "datePriseService": "2021-09-01"
         },
         {
           "matricule": "A002",
           "nomComplet": "Moussa Fall",
           "email": "moussa.fall@exemple.org",
-          "structure": "ETU"
+          "structure": "ETU",
+          "fonction": "Chef de service",
+          "poste": "Direction du service des études",
+          "dateEmbauche": "2012-01-16",
+          "datePriseService": "2018-07-02"
         },
         {
           "matricule": "A003",
           "nomComplet": "Fatou Ndiaye",
           "email": "fatou.ndiaye@exemple.org",
-          "structure": "LOG"
+          "structure": "LOG",
+          "fonction": "Cheffe de service",
+          "poste": "Direction du service logistique",
+          "dateEmbauche": "2014-10-01",
+          "datePriseService": "2020-01-06"
         },
         {
           "matricule": "A004",
           "nomComplet": "Ibrahima Sow",
           "email": "ibrahima.sow@exemple.org",
-          "structure": "DG"
+          "structure": "DG",
+          "fonction": "Directeur général",
+          "poste": "Direction générale",
+          "dateEmbauche": "2005-02-01",
+          "datePriseService": "2017-04-03"
         },
         {
           "matricule": "A005",
           "nomComplet": "Mariama Ba",
           "email": "mariama.ba@exemple.org",
-          "structure": "LOG"
+          "structure": "LOG",
+          "fonction": "Assistante",
+          "poste": "Secrétariat du service logistique",
+          "dateEmbauche": "2022-05-02",
+          "datePriseService": "2022-05-02"
         }
       ]
     },

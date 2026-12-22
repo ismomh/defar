@@ -23,6 +23,12 @@
       "entities": { "Demande": "write", "CategorieFourniture": "write" },
       "imports": ["categories", "demandes"]
     },
+    "repreneur-personnel": {
+      "label": "Reprise du personnel",
+      "description": "Reprend, à la mise en service, l'organigramme et les fiches des agents ; le droit d'écrire vient de l'administrateur de rh-socle.",
+      "features": ["annuaire"],
+      "imports": ["structures", "agents"]
+    },
     "administrateur": {
       "label": "Administrateur",
       "description": "Tient les catégories ; lit toutes les demandes.",

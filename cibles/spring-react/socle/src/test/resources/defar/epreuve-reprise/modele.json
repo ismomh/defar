@@ -40,7 +40,7 @@
       "name": "rh-socle",
       "label": "Socle RH",
       "description": "Module du catalogue : agents, structures et hiérarchie (extrait pour les tests).",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "origin": "catalog"
     },
     "business-lifecycle": {
@@ -79,9 +79,10 @@
     "administrateur": {
       "name": "administrateur",
       "label": "Administrateur",
-      "description": "Tient les catégories et l'organigramme.",
+      "description": "Tient les catégories et l'organigramme ; reprend, à la mise en service, l'organigramme et les fiches des agents.",
       "includes": [
         "fournitures:administrateur",
+        "fournitures:repreneur-personnel",
         "rh-socle:administrateur"
       ]
     }
@@ -223,6 +224,13 @@
           "label": "Libellé",
           "required": true,
           "maxLength": 100
+        },
+        "gestionnaire": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Structure",
+          "name": "gestionnaire",
+          "label": "Structure gestionnaire"
         }
       },
       "constraints": [],
@@ -461,6 +469,35 @@
           "name": "email",
           "label": "Adresse électronique"
         },
+        "fonction": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "fonction",
+          "label": "Fonction",
+          "help": "Fonction exercée (ex. Gestionnaire du personnel).",
+          "maxLength": 150
+        },
+        "poste": {
+          "kind": "attribute",
+          "type": "text",
+          "name": "poste",
+          "label": "Poste",
+          "help": "Intitulé ou référence du poste occupé.",
+          "maxLength": 150
+        },
+        "dateEmbauche": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "dateEmbauche",
+          "label": "Date d'embauche"
+        },
+        "datePriseService": {
+          "kind": "attribute",
+          "type": "date",
+          "name": "datePriseService",
+          "label": "Date de prise de service",
+          "help": "Prise de service dans le poste actuel."
+        },
         "structure": {
           "kind": "relation",
           "relation": "manyToOne",
@@ -470,7 +507,41 @@
           "required": true
         }
       },
-      "constraints": [],
+      "constraints": [
+        {
+          "rule": "expr",
+          "description": "La prise de service dans le poste actuel n'est pas antérieure à l'embauche.",
+          "expr": {
+            "or": [
+              {
+                "!": [
+                  {
+                    "var": "datePriseService"
+                  }
+                ]
+              },
+              {
+                "!": [
+                  {
+                    "var": "dateEmbauche"
+                  }
+                ]
+              },
+              {
+                ">=": [
+                  {
+                    "var": "datePriseService"
+                  },
+                  {
+                    "var": "dateEmbauche"
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "La prise de service ne peut pas précéder l'embauche"
+        }
+      ],
       "validations": [],
       "workflows": []
     }
@@ -502,6 +573,19 @@
         }
       },
       "kind": "platform"
+    },
+    "fournitures:categoriesDeMaStructure": {
+      "module": "fournitures",
+      "name": "categoriesDeMaStructure",
+      "feature": "fournitures:categories",
+      "usage": "filter",
+      "entity": "fournitures:CategorieFourniture",
+      "label": "Catégories que gère ma structure",
+      "kind": "call",
+      "rule": "rh-socle:myStructure",
+      "with": {
+        "field": "gestionnaire"
+      }
     },
     "rh-socle:managerOf": {
       "module": "rh-socle",
@@ -539,6 +623,25 @@
       "source": "sirh",
       "kind": "toImplement",
       "element": "rh-socle:rules.sameStructureAs"
+    },
+    "rh-socle:myStructure": {
+      "module": "rh-socle",
+      "name": "myStructure",
+      "feature": "rh-socle:structures",
+      "usage": "filter",
+      "entity": null,
+      "label": "Ma structure",
+      "description": "La structure désignée par le champ est celle de l'utilisateur connecté, exactement : ni ses structures filles, ni sa structure parente.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Relation qui désigne une structure"
+        }
+      },
+      "source": "sirh",
+      "kind": "toImplement",
+      "element": "rh-socle:rules.myStructure"
     },
     "business-lifecycle:awaitingDecision": {
       "module": "business-lifecycle",
@@ -645,6 +748,20 @@
         "fournitures:demandes"
       ]
     },
+    "fournitures:repreneur-personnel": {
+      "module": "fournitures",
+      "name": "repreneur-personnel",
+      "label": "Reprise du personnel",
+      "description": "Reprend, à la mise en service, l'organigramme et les fiches des agents ; le droit d'écrire vient de l'administrateur de rh-socle.",
+      "features": [
+        "fournitures:annuaire"
+      ],
+      "entities": {},
+      "imports": [
+        "fournitures:structures",
+        "fournitures:agents"
+      ]
+    },
     "fournitures:administrateur": {
       "module": "fournitures",
       "name": "administrateur",
@@ -689,7 +806,9 @@
           "update": false,
           "delete": false,
           "attributes": {
-            "email": "none"
+            "email": "none",
+            "dateEmbauche": "none",
+            "datePriseService": "none"
           },
           "filter": null
         },
@@ -784,11 +903,21 @@
       ],
       "api": []
     },
+    "fournitures:annuaire": {
+      "module": "fournitures",
+      "name": "annuaire",
+      "label": "Annuaire à la mise en service",
+      "description": "Reprise, à la mise en service, de l'organigramme et des fiches des agents, entités de rh-socle exportées en écriture.",
+      "screens": [],
+      "menu": [],
+      "api": []
+    },
     "rh-socle:consulter-agents": {
       "module": "rh-socle",
       "name": "consulter-agents",
       "label": "Consulter les agents",
       "screens": [
+        "rh-socle:agent-fiche",
         "rh-socle:agent-list"
       ],
       "menu": [
@@ -807,6 +936,7 @@
       "name": "structures",
       "label": "Structures",
       "screens": [
+        "rh-socle:structure-fiche",
         "rh-socle:structure-list"
       ],
       "menu": [
@@ -1041,13 +1171,148 @@
           "table": {
             "bind": [
               "code",
-              "libelle"
+              "libelle",
+              "gestionnaire"
             ],
             "sort": [
               "code"
             ],
             "search": [
               "libelle"
+            ]
+          }
+        },
+        {
+          "heading": {
+            "title": "Gérées par ma structure",
+            "level": 2
+          }
+        },
+        {
+          "table": {
+            "bind": [
+              "code",
+              "libelle"
+            ],
+            "filter": "fournitures:categoriesDeMaStructure",
+            "sort": [
+              "code"
+            ],
+            "empty": "Votre structure ne gère aucune catégorie"
+          }
+        }
+      ]
+    },
+    "rh-socle:agent-fiche": {
+      "module": "rh-socle",
+      "feature": "rh-socle:consulter-agents",
+      "id": "agent-fiche",
+      "title": "Fiche d'un agent",
+      "template": "form",
+      "entity": "rh-socle:Agent",
+      "content": [
+        {
+          "heading": {
+            "title": "Fiche d'un agent"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "matricule"
+                }
+              },
+              {
+                "field": {
+                  "bind": "nomComplet"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "structure"
+                }
+              },
+              {
+                "field": {
+                  "bind": "email",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "fonction"
+                }
+              },
+              {
+                "field": {
+                  "bind": "poste"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "dateEmbauche",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              },
+              {
+                "field": {
+                  "bind": "datePriseService",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
             ]
           }
         }
@@ -1063,7 +1328,21 @@
       "content": [
         {
           "heading": {
-            "title": "Agents"
+            "title": "Agents",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvel agent",
+                  "operation": "create",
+                  "screen": "rh-socle:agent-fiche",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
+            ]
           }
         },
         {
@@ -1071,9 +1350,101 @@
             "bind": [
               "matricule",
               "nomComplet",
-              "structure.libelle"
+              "structure.libelle",
+              "fonction",
+              "poste"
             ],
-            "paged": true
+            "sort": [
+              "nomComplet"
+            ],
+            "search": [
+              "matricule",
+              "nomComplet",
+              "fonction",
+              "poste"
+            ],
+            "screen": "rh-socle:agent-fiche",
+            "paged": true,
+            "empty": "Aucun agent"
+          }
+        }
+      ]
+    },
+    "rh-socle:structure-fiche": {
+      "module": "rh-socle",
+      "feature": "rh-socle:structures",
+      "id": "structure-fiche",
+      "title": "Fiche d'une structure",
+      "template": "form",
+      "entity": "rh-socle:Structure",
+      "content": [
+        {
+          "heading": {
+            "title": "Fiche d'une structure"
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "code"
+                }
+              },
+              {
+                "field": {
+                  "bind": "libelle"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "niveau"
+                }
+              },
+              {
+                "field": {
+                  "bind": "parent"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "field": {
+            "bind": "responsable"
+          }
+        },
+        {
+          "row": {
+            "align": "end",
+            "content": [
+              {
+                "button": {
+                  "ghost": true,
+                  "content": "Supprimer",
+                  "operation": "delete",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              },
+              {
+                "button": {
+                  "primary": true,
+                  "content": "Enregistrer",
+                  "operation": "save",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
+            ]
           }
         }
       ]
@@ -1088,7 +1459,21 @@
       "content": [
         {
           "heading": {
-            "title": "Structures"
+            "title": "Structures",
+            "content": [
+              {
+                "button": {
+                  "primary": true,
+                  "icon": "plus",
+                  "content": "Nouvelle structure",
+                  "operation": "create",
+                  "screen": "rh-socle:structure-fiche",
+                  "roles": [
+                    "rh-socle:administrateur"
+                  ]
+                }
+              }
+            ]
           }
         },
         {
@@ -1096,9 +1481,12 @@
             "bind": [
               "code",
               "libelle",
+              "niveau",
               "parent",
               "responsable"
-            ]
+            ],
+            "screen": "rh-socle:structure-fiche",
+            "empty": "Aucune structure"
           }
         }
       ]
@@ -1122,9 +1510,35 @@
           }
         },
         {
-          "placeholder": {
-            "kind": "text",
-            "lines": 4
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "fonction"
+                }
+              },
+              {
+                "field": {
+                  "bind": "poste"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "row": {
+            "content": [
+              {
+                "field": {
+                  "bind": "dateEmbauche"
+                }
+              },
+              {
+                "field": {
+                  "bind": "datePriseService"
+                }
+              }
+            ]
           }
         }
       ]
@@ -1242,6 +1656,91 @@
   "timers": [],
   "services": {},
   "imports": {
+    "fournitures:structures": {
+      "module": "fournitures",
+      "name": "structures",
+      "label": "Organigramme",
+      "description": "Structures de l'annuaire. Premier passage sans responsable, les agents n'existant pas encore ; second passage du même fichier, colonne Responsable remplie, une fois les agents repris.",
+      "entity": "rh-socle:Structure",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "match": [
+        "code"
+      ],
+      "onExisting": "update",
+      "columns": {
+        "Code": {
+          "member": "code"
+        },
+        "Libellé": {
+          "member": "libelle"
+        },
+        "Niveau": {
+          "member": "niveau",
+          "values": {
+            "Direction": "DIRECTION",
+            "Service": "SERVICE",
+            "Site": "SITE",
+            "Antenne": "ANTENNE"
+          }
+        },
+        "Structure parente": {
+          "member": "parent"
+        },
+        "Responsable": {
+          "member": "responsable"
+        }
+      }
+    },
+    "fournitures:agents": {
+      "module": "fournitures",
+      "name": "agents",
+      "label": "Fiches des agents",
+      "description": "Agents de l'annuaire, avec leur fonction, leur poste et leurs dates.",
+      "entity": "rh-socle:Agent",
+      "source": {
+        "format": "csv",
+        "encoding": "utf-8",
+        "separator": ";",
+        "headerRow": 1
+      },
+      "match": [
+        "matricule"
+      ],
+      "onExisting": "reject",
+      "columns": {
+        "Matricule": {
+          "member": "matricule"
+        },
+        "Nom complet": {
+          "member": "nomComplet"
+        },
+        "Courriel": {
+          "member": "email"
+        },
+        "Structure": {
+          "member": "structure"
+        },
+        "Fonction": {
+          "member": "fonction"
+        },
+        "Poste": {
+          "member": "poste"
+        },
+        "Date d'embauche": {
+          "member": "dateEmbauche",
+          "dateFormat": "DD/MM/YYYY"
+        },
+        "Prise de service": {
+          "member": "datePriseService",
+          "dateFormat": "DD/MM/YYYY"
+        }
+      }
+    },
     "fournitures:categories": {
       "module": "fournitures",
       "name": "categories",
@@ -1411,6 +1910,22 @@
           "required": true,
           "field": true,
           "description": "Attribut ou relation qui désigne un agent"
+        }
+      },
+      "source": "sirh"
+    },
+    {
+      "element": "rh-socle:rules.myStructure",
+      "module": "rh-socle",
+      "kind": "rule",
+      "usage": "filter",
+      "entity": null,
+      "description": "La structure désignée par le champ est celle de l'utilisateur connecté, exactement : ni ses structures filles, ni sa structure parente.",
+      "params": {
+        "field": {
+          "required": true,
+          "field": true,
+          "description": "Relation qui désigne une structure"
         }
       },
       "source": "sirh"

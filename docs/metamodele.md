@@ -404,7 +404,7 @@ Mise en œuvre (décisions du 1er décembre 2026) :
 - Les règles nommées vivent dans `features/<nom>/rules.json` ; leur nom est unique dans le module. Chacune déclare son **usage** (`validation`, `computation`, `condition`, `approver`, `filter`), ce qui permet de vérifier qu'elle est employée au bon endroit, et éventuellement une **entité** et des **paramètres**.
 - Trois niveaux : appel d'une autre règle avec ses paramètres (`rule` + `with`), expression JSON Logic (`expr`), ou `toImplement` avec une description (et la `source` dont elle dépend).
 - **Application** (décidé le 4 décembre 2026) : une règle de type `validation` qui déclare une `entity` s'applique **d'office** à chaque création ou modification de cette entité ; toutes les autres règles ne s'appliquent que là où on les appelle. Une règle du module que rien n'applique est signalée (avertissement).
-- **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`. Depuis le cloisonnement par structure (9 décembre 2026, voir « Organisation ») : le noyau sait restreindre par un arbre de structures déclaré par un module du catalogue (bloc `organization`), sans connaître aucune source ; `roleMembers` reste fournie par la plateforme, mais elle dépend désormais des données : elle ne rend que les porteurs pour qui le rôle vaut (condition `for`, rattachement de la personne) et, pour un enregistrement d'une entité cloisonnée, dont la portée le couvre.
+- **Bibliothèque** : la plateforme ne fournit que les règles sans source de données, `currentUser` (filtre) et `roleMembers` (approbateurs). Les règles qui s'appuient sur une source sont fournies et exportées par des modules du catalogue : `rh-socle:managerOf`, `rh-socle:sameStructureAs`, `rh-socle:myStructure` (1.6.0 : le champ désigne la structure de l'utilisateur). Depuis le cloisonnement par structure (9 décembre 2026, voir « Organisation ») : le noyau sait restreindre par un arbre de structures déclaré par un module du catalogue (bloc `organization`), sans connaître aucune source ; `roleMembers` reste fournie par la plateforme, mais elle dépend désormais des données : elle ne rend que les porteurs pour qui le rôle vaut (condition `for`, rattachement de la personne) et, pour un enregistrement d'une entité cloisonnée, dont la portée le couvre.
 - **Appel** : partout la même forme `{ "rule": "<règle>", <paramètre>: … }` (approbateur d'un workflow, filtre d'un rôle) ; dans une expression JSON Logic, l'opérateur `rule` : `{ "rule": "capaciteMax" }` ou `{ "rule": ["nom", { paramètres }] }`. Une règle d'un autre module est préfixée et doit être exportée.
 
 ```json
@@ -642,7 +642,7 @@ Une **reprise** fait entrer une fois, dans une application neuve, des enregistre
 }
 ```
 
-- `entity` : une entité du module, ou d'une dépendance qui l'**exporte en `write`** (premier effet du niveau d'un export : consentement du module fournisseur, qui n'accorde aucun droit ; aucun `rh-socle` exporté en `write` n'est encore au catalogue d'exemples).
+- `entity` : une entité du module, ou d'une dépendance qui l'**exporte en `write`** (premier effet du niveau d'un export : consentement du module fournisseur, qui n'accorde aucun droit ; `rh-socle` exporte `Agent` et `Structure` en `write` depuis sa version 1.6.0, [`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md)).
 - `source` : format, encodage (`utf-8` par défaut), séparateur (`,` par défaut), ligne d'en-tête (`headerRow`, 1 par défaut), déclarés et jamais devinés.
 - `match` : identité d'une ligne ; par défaut la clé métier, sinon un attribut unique ou exactement les champs d'une contrainte unique.
 - `columns` (par texte d'en-tête) et `constants` : les membres remplis, avec leur conversion (tableau ci-dessous). Un attribut calculé, un fichier, une relation inverse, un membre caché au rôle qui écrit l'entité ne se reprennent pas.
@@ -1077,7 +1077,7 @@ Un autre module qui dépend de `reservations` s'abonnerait à `reservations:Rese
 - ~~Trancher la double déclaration `visibility` (domaine) / `exports.entities` (module)~~ : `exports` seule source, `visibility` retirée du domaine.
 - ~~Aligner le format JSON de la librairie de wireframes avec le vocabulaire des écrans~~ : écrans en nœuds wf + ajouts de la plateforme, voir [`schemas.md`](schemas.md).
 - Faire accepter par `wf` les ajouts de la plateforme (`field`, `bind`, `transition`, `operation`, `roles`).
-- ~~Définir la bibliothèque initiale de règles prédéfinies~~ : `currentUser`, `roleMembers` (plateforme), `managerOf`, `sameStructureAs` (rh-socle).
+- ~~Définir la bibliothèque initiale de règles prédéfinies~~ : `currentUser`, `roleMembers` (plateforme), `managerOf`, `sameStructureAs`, puis `myStructure` (rh-socle).
 - Définir les sources (SIRH, annuaire) : aujourd'hui simple libellé `source` sur une règle.
 - Faire évoluer BusinessLifecycle vers le modèle générique de workflow et d'approbation (schéma et validateur du type `workflow` amorcés dans `examples/catalogue/business-lifecycle`).
 - ~~Prototyper le générateur Jmix sur un cas réel simple~~ : abandonné, les cibles exécutent le modèle sans génération de code ([`orientation.md`](orientation.md)).

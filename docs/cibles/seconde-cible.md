@@ -170,7 +170,8 @@ de `auth.user.claim`) et le contrat ont été précisés.
 
 Reste, hors de ce qui est vérifiable ici : OIDC contre un vrai fournisseur, image de conteneur et Compose,
 hébergement Windows ; annuaire persistant à aligner sur le socle Java (`defar_utilisateur`) ; reprise des îlots
-de `rh-socle` par l'atelier. Le client mobile (section 6) n'est pas engagé.
+de `rh-socle` par l'atelier, et écriture de `rh-socle:rules.myStructure`, ajoutée au catalogue le 22 décembre 2026
+pendant la pause (sans elle, le rang 5 échoue). Le client mobile (section 6) n'est pas engagé.
 
 Ordre de démarrage : les étapes 0 et 1 peuvent commencer tout de suite, car les expressions et les filtres sont stables. L'étape 2 attend que les agrégats et la clé date soient fixés dans la référence (`conception-agregats.md`, tâches 11 et 12). Sinon, prévoir le rattrapage de l'étape 5.
 

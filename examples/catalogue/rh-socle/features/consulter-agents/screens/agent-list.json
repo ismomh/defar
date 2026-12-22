@@ -7,7 +7,21 @@
   "content": [
     {
       "heading": {
-        "title": "Agents"
+        "title": "Agents",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvel agent",
+              "operation": "create",
+              "screen": "agent-fiche",
+              "roles": [
+                "administrateur"
+              ]
+            }
+          }
+        ]
       }
     },
     {
@@ -15,9 +29,22 @@
         "bind": [
           "matricule",
           "nomComplet",
-          "structure.libelle"
+          "structure.libelle",
+          "fonction",
+          "poste"
         ],
-        "paged": true
+        "sort": [
+          "nomComplet"
+        ],
+        "search": [
+          "matricule",
+          "nomComplet",
+          "fonction",
+          "poste"
+        ],
+        "screen": "agent-fiche",
+        "paged": true,
+        "empty": "Aucun agent"
       }
     }
   ]

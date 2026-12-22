@@ -100,7 +100,7 @@ class ChargeurModeleTest {
         assertEquals(NiveauAcces.NONE, modele.rolesDeModule().get("rh-socle:lecteur").entites().get("rh-socle:Agent").attributs().get("email"));
 
         assertEquals(Set.of("reservations:rules.pasDeChevauchement", "reservations:subscriptions.liberer-salles-agent-parti",
-                "rh-socle:rules.managerOf", "rh-socle:rules.sameStructureAs", "business-lifecycle:rules.awaitingDecision"),
+                "rh-socle:rules.managerOf", "rh-socle:rules.sameStructureAs", "rh-socle:rules.myStructure", "business-lifecycle:rules.awaitingDecision"),
                 Set.copyOf(modele.aImplementer().stream().map(PartieAImplementer::element).toList()));
         assertEquals(1, modele.donneesDeReference().size());
         assertEquals(3, modele.donneesDeReference().get(0).lignes().size());
@@ -108,7 +108,7 @@ class ChargeurModeleTest {
 
     @Test
     void rubriquesGardeesTellesQuelles() {
-        assertEquals(9, modele.ecrans().size());
+        assertEquals(11, modele.ecrans().size());
         assertNotNull(modele.workflows().get(0).get("transitions"));
         assertFalse(modele.fonctionnalites().isEmpty());
         assertFalse(modele.evenements().isEmpty());

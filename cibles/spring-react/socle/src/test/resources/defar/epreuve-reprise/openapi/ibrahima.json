@@ -640,7 +640,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle."
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : code, libelle, gestionnaire."
           },
           {
             "name": "measure",
@@ -1761,7 +1761,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : matricule, nomComplet, email, structure."
+            "description": "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : matricule, nomComplet, email, fonction, poste, dateEmbauche (day:, month:, year:), datePriseService (day:, month:, year:), structure."
           },
           {
             "name": "measure",
@@ -1770,7 +1770,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : aucun ; dates et heures (min, max) : aucun."
+            "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : aucun ; dates et heures (min, max) : dateEmbauche, datePriseService."
           },
           {
             "$ref": "#/components/parameters/filter"
@@ -1881,6 +1881,401 @@
         "responses": {
           "204": {
             "description": "Supprimé"
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports": {
+      "get": {
+        "operationId": "reprises",
+        "summary": "Reprises de données que l'utilisateur peut lancer, et la fenêtre",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "Fenêtre et reprises",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "window",
+                    "items"
+                  ],
+                  "properties": {
+                    "window": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "boolean"
+                        },
+                        "until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Motif donné par l'exploitant à l'ouverture"
+                        }
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Reprise"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports/{module}/{name}/check": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "controlerReprise",
+        "summary": "Contrôle à blanc d'un fichier : rien n'est écrit",
+        "tags": [
+          "application"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lot contrôlé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDeReprise"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports/{module}/{name}/runs": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "lotsDeReprise",
+        "summary": "Journal des lots, le plus récent d'abord",
+        "tags": [
+          "application"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "size",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LotDeReprise"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports/{module}/{name}/runs/{run}": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "run",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "lotDeReprise",
+        "summary": "Un lot et son compte rendu",
+        "tags": [
+          "application"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/size"
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "rejected",
+                "warnings",
+                "created",
+                "updated",
+                "unchanged",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "column",
+            "in": "query",
+            "description": "Seulement les lignes qui portent une erreur ou un avertissement sur cette colonne (son en-tête)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDeReprise"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports/{module}/{name}/runs/{run}/apply": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "run",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "appliquerReprise",
+        "summary": "Application tout ou rien du lot contrôlé, sur le même fichier et le plan confirmé",
+        "tags": [
+          "application"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "plan"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "plan": {
+                    "type": "string",
+                    "description": "Empreinte du plan confirmé (plan.sha256 du lot contrôlé)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lot appliqué",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDeReprise"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Probleme"
+          }
+        }
+      }
+    },
+    "/api/imports/{module}/{name}/runs/{run}/report": {
+      "parameters": [
+        {
+          "name": "module",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "run",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "compteRenduDeReprise",
+        "summary": "Compte rendu du lot en CSV, sans valeur du fichier",
+        "tags": [
+          "application"
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Probleme"
@@ -2637,6 +3032,17 @@
             "maxLength": 100,
             "title": "Libellé"
           },
+          "gestionnaire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lien"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure gestionnaire"
+          },
           "_import": {
             "anyOf": [
               {
@@ -2671,6 +3077,17 @@
             ],
             "maxLength": 100,
             "title": "Libellé"
+          },
+          "gestionnaire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LienEcrit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure gestionnaire"
           }
         },
         "patternProperties": {
@@ -2945,6 +3362,16 @@
               }
             ],
             "title": "Responsable"
+          },
+          "_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarqueDeReprise"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3071,6 +3498,38 @@
             "format": "email",
             "title": "Adresse électronique"
           },
+          "fonction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Fonction"
+          },
+          "poste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Poste"
+          },
+          "dateEmbauche": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Date d'embauche"
+          },
+          "datePriseService": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Date de prise de service"
+          },
           "structure": {
             "anyOf": [
               {
@@ -3081,6 +3540,16 @@
               }
             ],
             "title": "Structure"
+          },
+          "_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarqueDeReprise"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -3114,6 +3583,38 @@
             ],
             "format": "email",
             "title": "Adresse électronique"
+          },
+          "fonction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Fonction"
+          },
+          "poste": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150,
+            "title": "Poste"
+          },
+          "dateEmbauche": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Date d'embauche"
+          },
+          "datePriseService": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Date de prise de service"
           },
           "structure": {
             "anyOf": [
@@ -3180,6 +3681,387 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "Reprise": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "entity",
+          "source",
+          "after",
+          "lastApplied"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "module:nom"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "description": "Format (csv), encodage, séparateur, ligne d'en-tête"
+          },
+          "columns": {
+            "type": "array",
+            "description": "Colonnes que le fichier doit porter, avec le membre rempli et la conversion déclarée",
+            "items": {
+              "type": "object",
+              "required": [
+                "header",
+                "member",
+                "label",
+                "type",
+                "required"
+              ],
+              "properties": {
+                "header": {
+                  "type": "string"
+                },
+                "member": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "dateFormat": {
+                  "type": "string"
+                },
+                "decimal": {
+                  "type": "string"
+                },
+                "thousands": {
+                  "type": "string"
+                },
+                "true": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "false": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "values": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "split": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "exemptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExemptionDeReprise"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Reprises à appliquer avant (indication)"
+          },
+          "lastApplied": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "run": {
+                "type": "string"
+              },
+              "counts": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "ExemptionDeReprise": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "notInPast",
+              "rule"
+            ]
+          },
+          "member": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "LigneDeLot": {
+        "type": "object",
+        "required": [
+          "line",
+          "outcome"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "rejected"
+            ]
+          },
+          "record": {
+            "type": "string"
+          },
+          "closedCorrection": {
+            "type": "boolean"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "column": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "column": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "LotDeReprise": {
+        "type": "object",
+        "required": [
+          "id",
+          "import",
+          "label",
+          "status",
+          "by",
+          "checkedAt",
+          "file",
+          "plan",
+          "counts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "import": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "checked",
+              "applied",
+              "rejected"
+            ]
+          },
+          "by": {
+            "type": "object",
+            "required": [
+              "login",
+              "label"
+            ],
+            "properties": {
+              "login": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "checkedAt": {
+            "type": "string"
+          },
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejectedAt": {
+            "type": "string"
+          },
+          "windowUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "integer"
+              }
+            }
+          },
+          "model": {
+            "type": "string"
+          },
+          "declaration": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "type": "string"
+              }
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "integer"
+              },
+              "updated": {
+                "type": "integer"
+              },
+              "unchanged": {
+                "type": "integer"
+              },
+              "rejected": {
+                "type": "integer"
+              },
+              "warnings": {
+                "type": "integer"
+              }
+            }
+          },
+          "ignoredColumns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exemptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExemptionDeReprise"
+            }
+          },
+          "columns": {
+            "type": "object",
+            "description": "Par en-tête : lignes qui portent au moins une erreur (errors) ou un avertissement (warnings) sur la colonne",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "errors": {
+                  "type": "integer"
+                },
+                "warnings": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LigneDeLot"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
           }
         }
       }
