@@ -1375,6 +1375,13 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 
 ## Limites connues
 
+- **Circuits ouverts et mise à jour.** Une approbation en cours garde ses étapes par leur rang et les relit dans
+  le modèle courant. Si une version ajoute, retire ou déplace une étape, ou renomme la transition, une étape peut
+  être validée par la mauvaise personne, ou la fiche répondre par une erreur ; **la migration n'en dit rien**
+  (essayé le 22 décembre 2026). Avant de livrer un tel changement, laisser finir les circuits concernés
+  (`SELECT "workflow", "circuit", count(*) FROM "defar_approbation" WHERE "statut" = 'open' GROUP BY 1, 2`).
+  Correction conçue, pas encore réalisée : [`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M4 et M7.
+
 - Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats (et de la
   recherche simple quand un de ses chemins ne se traduit pas en SQL, voir « Recherche simple »).
 - Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou
