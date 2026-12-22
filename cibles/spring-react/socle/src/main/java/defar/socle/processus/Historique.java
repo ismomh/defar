@@ -62,8 +62,10 @@ final class Historique {
     static final String TRANSITION = "transition";
     static final String ETAPE = "step";
     static final String CLOTURE = "closed";
+    /** Déplacement d'un état retiré par une mise à jour ; écrit par la migration ({@code EtatsDeplaces}), jamais par le moteur. */
+    static final String DEPLACEMENT = "migrated";
     /** Sortes admises par le paramètre {@code kind} de la lecture, dans l'ordre du contrat. */
-    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE);
+    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE, DEPLACEMENT);
     /** Ce qui a clos les circuits d'un enregistrement supprimé. */
     static final String SUPPRESSION = "deleted";
 
@@ -445,6 +447,12 @@ final class Historique {
             case TRANSITION -> {
                 sortie.put("transition", l.transition());
                 sortie.put("transitionLabel", l.libelles().get("transitionLabel"));
+                sortie.put("from", l.depart());
+                sortie.put("fromLabel", l.libelles().get("fromLabel"));
+                sortie.put("to", l.arrivee());
+                sortie.put("toLabel", l.libelles().get("toLabel"));
+            }
+            case DEPLACEMENT -> {
                 sortie.put("from", l.depart());
                 sortie.put("fromLabel", l.libelles().get("fromLabel"));
                 sortie.put("to", l.arrivee());

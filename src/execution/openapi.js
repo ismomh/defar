@@ -361,7 +361,7 @@ const COMPOSANTS = {
     type: 'object',
     required: ['kind', 'at', 'by', 'source'],
     properties: {
-      kind: { type: 'string', enum: ['created', 'transition', 'step', 'closed'] },
+      kind: { type: 'string', enum: ['created', 'transition', 'step', 'closed', 'migrated'] },
       transition: { type: 'string' }, transitionLabel: { type: 'string' },
       from: { type: 'string' }, fromLabel: { type: 'string' }, to: { type: 'string' }, toLabel: { type: 'string' },
       circuit: { type: 'string' }, circuitLabel: { type: 'string' }, run: { type: 'string' }, round: { type: 'integer', minimum: 1 },
@@ -370,7 +370,7 @@ const COMPOSANTS = {
       outcome: { type: 'string', enum: ['approved', 'rejected', 'skipped', 'cancelled'] },
       closedBy: { type: 'string' },
       values: { type: 'object' },
-      at: { type: 'string' }, by: REF('Utilisateur'), source: { type: 'string', enum: ['engine', 'reconstitue'] },
+      at: { type: 'string' }, by: REF('Utilisateur'), source: { type: 'string', enum: ['engine', 'reconstitue', 'import', 'update'] },
     },
   },
   CorpsTransition: { type: 'object', properties: { values: { type: 'object' }, _version: { type: 'integer' } } },

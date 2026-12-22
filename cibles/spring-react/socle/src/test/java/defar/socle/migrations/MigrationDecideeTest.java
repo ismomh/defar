@@ -170,7 +170,7 @@ class MigrationDecideeTest {
     }
 
     @Test
-    void unEtatRetireOuUneDecisionPartielleRestentADecider() {
+    void uneDecisionPartielleOuConfieeADeveloppeurResteADecider() {
         Modele v1 = v1().charger();
         Versions suite = v1().version("0.2.0").modifierMembre(SALLE, "etage", Map.of("type", "integer"));
         suite.codes("reservations:Confort").removeIf(c -> !"SIMPLE".equals(((Map<?, ?>) c).get("code")));

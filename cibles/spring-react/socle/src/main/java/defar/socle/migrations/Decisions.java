@@ -30,7 +30,7 @@ import defar.socle.modele.SorteRelation;
  * {@link Migration} les traduit. Une question que la comparaison des schémas pose et à laquelle aucune décision ne répond
  * reste « À DÉCIDER » : la base ne perd jamais rien parce que le plan de l'outillage aurait oublié une ligne.
  *
- * <p>Un état retiré, un circuit modifié et ce que l'analyste confie à un développeur ne sont pas traduits ici : la question
+ * <p>Un circuit modifié et ce que l'analyste confie à un développeur ne sont pas traduits ici : la question
  * reste posée.
  *
  * @param tables       tables retirées : nom → vrai pour supprimer, faux pour garder
@@ -89,6 +89,7 @@ record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map
                     }
                 });
                 case "code-retire" -> d.codeRetire(nouveau, r);
+                case "etat-retire" -> d.etatRetire(ancien, nouveau, r);
                 case "type-change" -> membre(nouveau, r.element(), (e, m) -> {
                     if ("convert".equals(r.choix())) {
                         d.conversions.add(cle(e, m));
@@ -159,6 +160,19 @@ record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map
                 }
             }
         }
+    }
+
+    /** État retiré : ses enregistrements changent d'état comme d'une valeur, avec la trace et les circuits que cela demande. */
+    private void etatRetire(Modele ancien, Modele nouveau, Reponse r) {
+        int point = r.element().lastIndexOf('.');
+        for (Entite e : nouveau.entites().values()) {
+            for (Membre m : e.membres().values()) {
+                if (r.element().substring(0, point).equals(m.enumeration()) && !m.estCalcule()) {
+                    valeurs.addAll(EtatsDeplaces.instructions(ancien, nouveau, e, m, r.element().substring(point + 1), String.valueOf(r.valeur())));
+                }
+            }
+        }
+        codeRetire(nouveau, r);
     }
 
     /** Structure des enregistrements qui n'en ont pas, quand l'entité porte elle-même la relation qui la donne. */

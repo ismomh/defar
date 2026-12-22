@@ -828,12 +828,13 @@ migration les écrit en `-- DÉCIDÉ : …`, suivies de leurs instructions, au l
 | garder, supprimer (champ, entité) | rien, ou `DROP COLUMN` et `DROP TABLE` |
 | une même valeur | `UPDATE … WHERE … IS NULL` |
 | remplacer ou vider une valeur de liste | contrainte levée, `UPDATE`, contrainte refaite |
+| déplacer les enregistrements d'un état retiré | entrée `migrated` à l'historique, circuit ouvert clos (`closedBy: "update"`), puis l'état ; le circuit du nouvel état s'ouvre au démarrage |
 | convertir | contrôle, puis `ALTER COLUMN … TYPE … USING` ; une seule valeur qui ne se convertit pas arrête tout |
 | doublons corrigés avant | contrôle, puis index unique |
 | suppression logique retirée | `DELETE` des enregistrements supprimés ou rien, puis `DROP COLUMN` |
 | structure d'une entité cloisonnée | `UPDATE` par le chemin choisi, ou par le code de la structure |
 
-Un état retiré, un circuit modifié et ce qui est confié à un développeur restent « À DÉCIDER », comme toute question que
+Un circuit modifié et ce qui est confié à un développeur restent « À DÉCIDER », comme toute question que
 la comparaison des schémas pose sans qu'une réponse la couvre. Tant que la version n'est pas en service, sa migration est
 refaite si le modèle ou les réponses changent (`V<n>.livraison.json` garde de quoi le savoir) ; une migration complétée à
 la main n'est jamais effacée, la fabrication s'arrête et le dit. Tests : `MigrationDecideeTest`, et la seconde partie de

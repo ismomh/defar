@@ -55,6 +55,7 @@ import defar.socle.moteur.CompteursAuDemarrage;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ReglagesAnnuaire;
 import defar.socle.processus.CircuitsAuDemarrage;
+import defar.socle.processus.EtatsDeplacesAuDemarrage;
 import defar.socle.processus.ConfigurationDesServices;
 import defar.socle.processus.Expediteur;
 import defar.socle.processus.InstallationDesMinuteurs;
@@ -200,6 +201,14 @@ public class SocleMoteurAutoConfiguration {
     @Profile("!" + PROFIL_ESSAI)
     CircuitsAuDemarrage circuitsAuDemarrage(JdbcTemplate jdbc, Modele modele, ObjectProvider<VerificationAuDemarrage> verification) {
         return new CircuitsAuDemarrage(jdbc, modele, verification.getIfAvailable());
+    }
+
+    /** Hors essai : circuits des enregistrements qu'une mise à jour a déplacés d'un état retiré (docs/conception-mise-a-jour.md, M8). */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    EtatsDeplacesAuDemarrage etatsDeplacesAuDemarrage(Moteur moteur, JdbcTemplate jdbc, ObjectProvider<VerificationAuDemarrage> verification) {
+        return new EtatsDeplacesAuDemarrage(moteur, jdbc, verification.getIfAvailable());
     }
 
     /** Hors essai : état des minuteurs initialisé au démarrage, après la vérification de la base. */

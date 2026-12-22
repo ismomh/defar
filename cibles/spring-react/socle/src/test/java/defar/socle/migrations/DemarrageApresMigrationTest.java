@@ -387,6 +387,48 @@ class DemarrageApresMigrationTest {
         assertEquals(0, compter("SELECT count(*) FROM defar_historique WHERE transition = 'valider' OR 'SOUMISE' IN (etat_depart, etat_arrivee)"));
     }
 
+    /**
+     * Un état retiré pendant qu'une demande y attend un visa (docs/conception-mise-a-jour.md, M8) : elle va à l'état choisi,
+     * avec sa trace ; son circuit est clos, et si le nouvel état en ouvre un, il s'ouvre au démarrage, une seule fois, avec
+     * le même auteur, qui ne peut toujours pas approuver sa propre demande.
+     */
+    @Test
+    void uneDemandeQuitteUnEtatRetire() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        String id = demandeEnCours(v1);
+        String auteur = jdbc.queryForObject("SELECT ouverte_par FROM defar_approbation", String.class);
+        int notifications = compter("SELECT count(*) FROM defar_notification");
+        Modele v2 = salles("0.2.0").renommer("SOUMISE", "EN_EXAMEN").charger();
+        Migration sansReponse = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2");
+        assertEquals(1, sansReponse.aDecider().size(), sansReponse.aDecider().toString());
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN,
+                List.of(new Decisions.Reponse("etat-retire", "reservations:StatutReservation.SOUMISE", "replace", "EN_EXAMEN")), "v2");
+        assertEquals(List.of(), migration.aDecider());
+        ecrire("V2__version_0_2_0.sql", migration.sql());
+        for (int demarrage = 1; demarrage <= 2; demarrage++) {
+            demarrer(v2).close();
+            assertEquals(List.of("cancelled", "open"), jdbc.queryForList("SELECT statut FROM defar_approbation ORDER BY rang", String.class), "démarrage " + demarrage);
+        }
+        assertEquals(auteur, jdbc.queryForObject("SELECT ouverte_par FROM defar_approbation WHERE statut = 'open'", String.class));
+        assertEquals(notifications, compter("SELECT count(*) FROM defar_notification"), "aucune notification");
+        assertEquals(List.of("migrated SOUMISE EN_EXAMEN update", "closed cancelled update"), jdbc.queryForList("SELECT concat_ws(' ', sorte, etat_depart, etat_arrivee, issue, source) "
+                + "FROM defar_historique WHERE source = 'update' ORDER BY rang", String.class));
+        try (ConfigurableApplicationContext application = demarrer(v2)) {
+            Moteur moteur = application.getBean(Moteur.class);
+            List<?> entrees = (List<?>) moteur.processus().historique(moteur.session("gestion"), RESERVATION, id, null, null, null, "migrated,closed").get("items");
+            Map<?, ?> deplacee = (Map<?, ?>) entrees.get(0);
+            assertEquals("migrated", deplacee.get("kind"));
+            assertEquals("Mise à jour 0.2.0", ((Map<?, ?>) deplacee.get("by")).get("label"));
+            assertEquals("update", ((Map<?, ?>) entrees.get(1)).get("closedBy"));
+            // Le nouveau tour repart du premier visa : le gestionnaire n'est pas encore attendu.
+            assertThrows(Exception.class, () -> moteur.transition(moteur.session("gestion"), RESERVATION, id, "valider", Map.of()));
+            for (String approbateur : List.of("chef", "gestion", "direction")) {
+                moteur.transition(moteur.session(approbateur), RESERVATION, id, "valider", Map.of());
+            }
+            assertEquals("VALIDEE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+        }
+    }
+
     /** Base du modèle {@code v1}, où une réservation de 60 personnes a reçu le visa du chef et attend les deux suivants : son identifiant. */
     private String demandeEnCours(Modele v1) throws Exception {
         ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").sql());

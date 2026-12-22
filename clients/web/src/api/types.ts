@@ -246,7 +246,7 @@ export interface Approbation {
  * un acte du cycle de vie, avec la personne et les libellés figés au moment de l'acte.
  */
 export interface EntreeDHistorique {
-  kind: 'created' | 'transition' | 'step' | 'closed';
+  kind: 'created' | 'transition' | 'step' | 'closed' | 'migrated';
   transition?: string;
   transitionLabel?: string;
   from?: string;

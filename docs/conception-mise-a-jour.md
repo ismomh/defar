@@ -140,7 +140,7 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 - Un changement que l'outil ne sait pas traduire offre un seul choix, le confier à un développeur ; un changement de droits ou de document se confirme.
 - L'assistant n'a aucun outil pour décider : rien à lui refuser pour l'instant.
 - **Dans `spring-react`** (`defar.socle.migrations.Decisions`), les réponses deviennent les instructions de la migration, refaite tant que la version n'est pas en service. Une question sans réponse y reste « À DÉCIDER » : la base ne perd rien parce que le plan aurait oublié une ligne.
-- **Reste :** l'état retiré (M8) ; « finir comme prévu » et « recommencer », avec M7. Leur réponse est enregistrée, pas encore appliquée.
+- **Reste :** « finir comme prévu » et « recommencer », avec M7. Leur réponse est enregistrée, pas encore appliquée.
 
 | Changement | Choix offerts (le premier est proposé) |
 |---|---|
@@ -182,6 +182,8 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 | Attendre qu'aucun circuit ne soit ouvert | possible sur une petite application, jamais garanti ; l'exploitant peut toujours le choisir |
 
 ### M8. Un état retiré
+
+**Réalisé le 22 décembre 2026 dans `spring-react`** (`defar.socle.migrations.EtatsDeplaces`, puis `defar.socle.processus.EtatsDeplacesAuDemarrage`). La migration change l'état, écrit l'entrée `migrated` et clôt le circuit ouvert. Le circuit que demande le nouvel état s'ouvre au premier démarrage, parce que ses approbateurs se calculent dans l'application ; redémarrer ne le rouvre pas. Un circuit dont toutes les étapes sont sans objet franchit sa transition à ce moment-là, comme à toute entrée dans l'état. Un enregistrement supprimé change d'état sans entrée.
 
 *Ce qu'on voit.* « 37 demandes sont à l'état « Suspendue », que cette version retire. Où vont-elles ? » L'analyste répond « Annulée ».
 
