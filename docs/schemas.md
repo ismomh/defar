@@ -203,6 +203,8 @@ Ajoutés le 5 décembre 2026 (les schémas existaient, sans cas dédiés) :
 
 Étape 7 de [`conception-documents.md`](conception-documents.md) (décision 9) : **`signoffs`** (nouveau, `signoffs.json` à la racine du projet) : `documents` obligatoire, clés `module:nom` ; chaque approbation porte `scenario` (`module:identifiant`), `record`, `persona`, `template` et `element` (empreintes SHA-256), `font` (empreinte ou `null`), `values` (objet), `by` et `at` (`date-time`), tous obligatoires, sans autre propriété. Les contrôles entre fichiers (document déclaré, scénario non tenu à l'écart, enregistrement, persona) sont au validateur ([`validateur.md`](validateur.md), « Documents »). Cas : `tests/valides/signoffs/approbation.json`, `vide.json` ; `tests/invalides/signoffs/` : `document-non-qualifie` (`pattern`), `sans-police` (`required`), `empreinte-courte` (`pattern`), `propriete-inconnue` (`additionalProperties`), `instant-faux` (`format`).
 
+Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M2) : **`renames`** (nouveau, `renames.json` à la racine du projet, facultatif) : `renames` obligatoire, liste ordonnée de lignes `kind` (`entity`, `member`, `setting`, `document`), `module`, `from`, `to`, et `entity` obligatoire pour un membre, interdit sinon. Cas : `tests/valides/renames/renommages.json`, `vide.json` ; `tests/invalides/renames/` : `membre-sans-entite`, `sans-nouveau-nom` (`required`), `sorte-inconnue` (`enum`).
+
 ## Jetons du thème (15 décembre 2026)
 
 Étape 6 de [`conception-documents.md`](conception-documents.md) (décision 10, section 7) : `designSystem` de `app.json` porte deux couleurs, un logo et une police, déposés dans le projet ([`metamodele.md`](metamodele.md), « Système de design »).

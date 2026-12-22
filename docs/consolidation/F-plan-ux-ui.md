@@ -1,6 +1,7 @@
 # F. Plan UX/UI et briefs pour Claude Design
 
 > Livrable F de la consolidation du 15 décembre 2026. Statut : **proposition à valider par Ismaël**.
+> **Changement du 22 décembre 2026 (Ismaël) :** les maquettes ne passent plus par Claude Design. Le système de design et les écrans de référence étant validés, Claude les dessine directement ; Ismaël les valide avant le code. Les briefs ci-dessous restent la description de ce qu'il faut dessiner ; « à coller dans Claude Design » n'a plus cours.
 > Règle de travail : les écrans d'un chantier UX important sont **conçus d'abord dans Claude Design**, validés par Ismaël, puis réalisés par Claude Code. Aucun changement structurel d'interface n'est fait avant cette validation.
 > Je n'ai pas d'accès direct à Claude Design depuis cette session : chaque brief ci-dessous est un **texte prêt à coller**, avec la liste des pièces à joindre.
 
@@ -35,9 +36,9 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 5 | **UX-B** Explication des droits (« pourquoi peut-il ? ») | L4 | Studio | recommandations UX-04, SEC-03 |
 | 6 | **UX-C** Revue des changements sensibles et nouveaux scénarios | L4 | Studio | UX-07, VER-03 |
 | 7 | **UX-L5** Automatismes et numérotation | L5 | Studio | restes des chantiers 13 et 2 |
-| 7 bis | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | studio utilisable sans IA (DA-24) ; **brief prêt** : [`../design/ux-s/`](../design/ux-s/README.md) |
+| 7 bis | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | studio utilisable sans IA (DA-24) ; **maquette validée** le 22 décembre 2026 ; brief : [`../design/ux-s/`](../design/ux-s/README.md) |
 | 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
-| 9 | **UX-E** Accueil multi-projets (Studio Web) | L7 | Studio | DA-06, à arbitrer |
+| 9 | **UX-E** Accueil multi-projets, membres, versions (Studio Web) | L7 | Studio | DA-25 ; **brief prêt** : [`../design/studio-web/`](../design/studio-web/README.md) |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
 
 Les briefs 1 et 2 sont détaillés et prêts. Les briefs 3 à 6 sont prêts à coller mais dépendent d'une conception encore à écrire (chantier 8, rang 10) : à relancer une fois cette conception validée. Les briefs 7 à 10 sont des amorces.
@@ -45,8 +46,8 @@ Les briefs 1 et 2 sont détaillés et prêts. Les briefs 3 à 6 sont prêts à c
 ## 3. Processus
 
 1. Claude Code rédige le brief à partir de la conception validée et de l'interface actuelle (ce document).
-2. Ismaël colle le brief dans Claude Design avec les pièces jointes, et itère.
-3. Ismaël valide une proposition (capture ou lien de l'artefact).
+2. Claude dessine la maquette lui-même, avec le système de design du produit visé (Atelier pour le studio, `systeme-applications` et UX-RT pour les applications) et les écrans existants comme référence.
+3. Ismaël valide la maquette avant le code (capture ou lien).
 4. Claude Code range la proposition sous `docs/design/<sujet>/`, puis réalise et compare le rendu à la maquette (captures `scripts/capturer-studio.mjs`, Playwright pour le client).
 5. Écarts consignés dans le `AVANCEMENT.md` du chantier.
 
@@ -223,5 +224,5 @@ Dans la revue, une bande « À regarder de près » en tête : changements sensi
 
 - **UX-L5 Automatismes et numérotation** : fiche d'un minuteur, d'un service et d'une référence séquentielle en phrases (« Chaque nuit à 2 h, pour chaque demande Soumise depuis plus de 5 jours : émettre Relance »), sur le modèle des fiches de règles. À écrire avec le reste du chantier 13.
 - **UX-T Thème des applications** (*remplacé le 15 décembre 2026 par UX-RT, qui l'englobe*) : quatre jetons (couleur principale, secondaire, logo, police) appliqués au client Ant Design ; écran d'accueil, liste, fiche, document, en clair et sombre, avec deux thèmes fictifs contrastés. À écrire avec le chantier 16.
-- **UX-E Accueil multi-projets** : liste des projets de l'analyste, état de chacun (brouillon ouvert, dernière fabrication, réserves), ouverture ; seulement si DA-06 retient le Studio Web.
+- **UX-E Accueil multi-projets** (*remplacée le 22 décembre 2026 par le brief complet de [`../design/studio-web/`](../design/studio-web/README.md)*).
 - **UX-F Assistant contextuel** : panneau de l'assistant ouvert depuis une fiche, avec l'élément en contexte, propositions arrivant dans la revue ; à écrire après le retour du second pilote.

@@ -95,6 +95,10 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     projet.signoffs = { document: approbations.valide ? approbations.document : null, fichier: 'signoffs.json' };
   }
 
+  // Renommages (docs/conception-mise-a-jour.md, M2) : lus par les cibles (src/fabrication/renommages.js) ; ici, leur seul format.
+  const cheminRenommages = join(dossier, 'renames.json');
+  if (existsSync(cheminRenommages)) lire(cheminRenommages, 'renames', 'renames.json');
+
   const chargerModule = (nom, origine, dossierModule, affiche, cheminDansApp) => {
     const fichiers = { module: `${affiche}/module.json`, domain: `${affiche}/domain.json`, roles: `${affiche}/roles.json`, events: `${affiche}/events.json` };
     fichiers.notifications = `${affiche}/notifications.json`;

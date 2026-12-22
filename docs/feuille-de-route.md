@@ -15,11 +15,11 @@
 |---|---|---|
 | **L0** Gouvernance | **Fait** | — |
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports **conçus** (DA-19) | export Excel (lancé), puis délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
-| **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts (M4) faite | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
-| **L4** Maturité pour la production | À faire | charge, contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
+| **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
+| **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) | L5-2, L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
-| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** (DA-25), réalisation possible dès maintenant sans maquette pour ses premières parties | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
+| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
 | **L8 à L12** | Après le produit | portail des applications (L10) compris |
 
@@ -32,9 +32,9 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
 | **C. Écrans des applications** | L5-2 → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
-| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, après maquette | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
+| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, maquette validée | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
-| **F. Charge** | banc et seuils → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
+| **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
 | **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, après maquette | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
 | **H. Conceptions, sans code** | délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
@@ -43,16 +43,16 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 ### Ce qui attend Ismaël
 
+Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus rien à produire, seulement à regarder.
+
 | Sujet | Attendu | Bloque |
 |---|---|---|
-| Studio Web (L7) | maquette UX-E de l'accueil à plusieurs projets, et les points de la section 10 de sa conception (DA-25) | l'accueil et la mise à disposition, pas les premiers travaux |
-| Écrans et scénarios sans IA | maquette UX-S ([brief prêt](design/ux-s/README.md)) | la seconde moitié de la ligne D |
-| Effet d'une mise à jour sur les données | maquette UX-D | l'étape 6 de L3 |
-| Vue du bon, explication des droits, revue des nouveaux scénarios | maquettes UX-A, UX-B, UX-C | les trois vues du studio de L4 |
-| Automatismes et numérotation | maquette UX-L5 (brief à compléter) | ces surfaces du studio |
-| Seuils de charge | nombre d'utilisateurs simultanés et volumes à tenir | la clôture de la ligne F, pas son début |
+| Effet d'une mise à jour sur les données | valider la maquette UX-D (confiée au fil du L3) | l'étape 6 de L3 |
+| Studio Web (L7) | valider la maquette UX-E (confiée au fil du L7) ; répondre aux points de la section 10 de [sa conception](conception-studio-web.md), dont l'hébergement | l'accueil et la mise en ligne, pas les premiers travaux |
+| Vue du bon, explication des droits, revue des nouveaux scénarios | valider les maquettes UX-A, UX-B, UX-C (à dessiner) | les trois vues du studio de L4 |
+| Automatismes et numérotation | valider la maquette UX-L5 (à dessiner) | ces surfaces du studio |
 
-L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
+La maquette UX-S (écrans et scénarios sans IA) est validée. L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
@@ -78,7 +78,7 @@ Rien de ce qui est fait ou engagé n'est retiré : les chantiers 1, 4, 5, 13, 14
 
 ## 2. Les lots
 
-Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisions d'Ismaël. Un chantier garde sa règle : **conception validée avant tout code**, et pour une évolution UX/UI importante, **maquettes Claude Design validées avant l'implémentation** ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md)).
+Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisions d'Ismaël. Un chantier garde sa règle : **conception validée avant tout code**, et pour une évolution UX/UI importante, **maquettes validées par Ismaël avant l'implémentation** ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md)).
 
 ### L0 — Gouvernance et hygiène (quelques jours)
 
@@ -126,7 +126,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** remplir les critères de passage de la revue (section 12) qui concernent une application seule, sans Workspace ni Analytics.
 - **Contenu :**
-  - charge : profil par couche, N+1, plans de la portée, banc reproductible et seuils fixés avant exécution (chantier 10) ;
+  - charge : profil par couche, N+1, plans de la portée, banc reproductible, seuils fixés avant exécution pour **10 personnes en même temps et 100 000 demandes par an et par application** (cible donnée par Ismaël le 22 décembre 2026 ; chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
   - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
@@ -134,7 +134,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
   - studio : vue du bon (décision 15 du chantier 14), explication des droits, revue des nouveaux scénarios (briefs UX-A, UX-B, UX-C).
 - **Dépendances :** L3 pour les migrations seulement ; charge, exploitation et matrice des accès peuvent commencer tout de suite. Pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
 - **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée sur une application fictive du dépôt, chaque case avec sa preuve, ou explicitement hors champ ou renvoyée à la confrontation au réel.
-- **Arbitrages :** seuils de charge ; politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
+- **Arbitrages :** politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
 
 **Après le pilote, bloquant avant tout utilisateur réel** (DA-22, DA-24) : organigramme réel contrôlé (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; au moins un formulaire réel confirmé par sa structure propriétaire ; annuaire réel repris sur un serveur de l'organisation. Cela ne retient pas les travaux du L4.
 
@@ -143,9 +143,9 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
 - **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 puis L5-3 avant le pilote désormais (DA-24), chacun avec sa conception courte et la maquette UX-RT déjà validée ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
 - **Tâches (D-H3) :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
-- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario demandent une maquette ([brief UX-S](design/ux-s/README.md), prêt).
+- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario suivent la maquette UX-S ([brief](design/ux-s/README.md)), validée.
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
-- **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
+- **Arbitrages :** maquettes du thème des applications et des surfaces.
 
 ### L6 — Compléments (rang 12)
 

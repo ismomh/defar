@@ -77,6 +77,26 @@ Ismaël a demandé, le 18 décembre 2026, une recommandation pour chacune des de
 - **Feuille de route validée** par Ismaël telle que proposée : [`feuille-de-route.md`](../feuille-de-route.md) devient la seule feuille de route.
 - **Délégation** d'Ismaël, le même jour, pour mener L5-1, `rh-socle`, les deux temps du pilote, puis L3 et L4 sans attendre une réponse à chaque question, avec un point court aux étapes clés. Elle nomme aussi deux sujets dont les recommandations sont à retenir sans lui : les règles d'usage de l'IA (DA-10) et la conception des rapports. Toute décision prise ainsi porte le statut « par délégation ». La charte ne change toujours que par une décision explicite d'Ismaël.
 
+### 3.5 Ordre des travaux et conduite (décisions d'Ismaël du 22 décembre 2026, après-midi)
+
+| Décision | Ce qu'elle change |
+|---|---|
+| **Maquettes faites par Claude**, avec le système de design Atelier et les écrans de référence ; plus de passage par Claude Design | remplace la règle « maquettes Claude Design » du plan UX/UI ([F-plan-ux-ui.md](../consolidation/F-plan-ux-ui.md)) ; Ismaël valide toujours une maquette avant le code (lecture retenue de sa consigne, qui ne le dit pas) |
+| **Cible de charge du L4 : 10 personnes en même temps, 100 000 demandes par an et par application** | donne les seuils du banc de charge, attendus jusque-là |
+
+### DA-24 — Le pilote passe après le produit fini
+- **Statut :** **décidée par Ismaël le 22 déc. 2026** pour le principe : laisser le pilote de côté, terminer le produit, faire en parallèle ce qui peut l'être, puis piloter avec un produit fini. Les modalités ci-dessous sont retenues par délégation (section 3.4).
+- **Contexte :** Ismaël relève que le pilote n'a pas de sens sans outil centralisé, et précise qu'il parle du **Studio Web centralisé** (L7), pas du portail des applications (L10).
+- **Conséquences :**
+  - le L2 passe après L3, L4, L5 et les compléments retenus du L6 (courriels, délégation et intérim, actions sur plusieurs lignes) ;
+  - ce qui attendait un retour du pilote pour être réalisé avance sur les projets fictifs du dépôt : code de DA-23, étapes 2 et 3 de DA-19, L5-2 et L5-3 de DA-18 ;
+  - restent après le pilote : contexte de travail (D-H2), interface d'entités (22), dimensions du cloisonnement (DA-04) ; la confrontation au réel de DA-22 suit le pilote ;
+  - le studio doit devenir utilisable sans IA ;
+  - **le L7 passe avant le pilote** : conception lancée tout de suite, réalisation des étapes 1 et 2 avant le pilote (découpage retenu par délégation), étapes 3 et 4 après. Cela avance le calendrier de DA-06 sans rien changer à ses choix ;
+  - le portail reste au L10.
+- **Compromis accepté :** les retours d'un analyste arrivent plus tard, sur un produit plus gros à corriger.
+- **Principes :** P-04, P-07, P-20 (les chantiers sans besoin constaté restent en attente) ; aucun principe modifié.
+
 ## 4. Décisions de la mission (validées le 15 décembre 2026, avec amendements)
 
 Chaque fiche : contexte, options, recommandation, conséquences, principes. Les décisions **DA-02, DA-04, DA-06 et DA-13** engagent fortement l'avenir.
@@ -298,20 +318,17 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-18, P-03, P-04, P-05, P-07, P-14, P-16, P-17 ; aucun n'est modifié ; grille EXT-02 en section 11 de la conception.
 - **Preuves attendues :** section 10 de la conception (vecteurs du plan, quatre cas de circuit sur PostgreSQL, projet cloné, reprise après échec, montée de `rh-socle`).
 
-## 4 quinquies. Ordre des travaux
+## 4 quinquies. Studio
 
-### DA-24 — Le pilote passe après le produit fini
-- **Statut :** **décidée par Ismaël le 22 déc. 2026** pour le principe : laisser le pilote de côté, terminer le produit, faire en parallèle ce qui peut l'être, puis piloter avec un produit fini. Les modalités ci-dessous sont retenues par délégation (section 3.4).
-- **Contexte :** Ismaël relève que le pilote n'a pas de sens sans outil centralisé, et précise qu'il parle du **Studio Web centralisé** (L7), pas du portail des applications (L10).
-- **Conséquences :**
-  - le L2 passe après L3, L4, L5 et les compléments retenus du L6 (courriels, délégation et intérim, actions sur plusieurs lignes) ;
-  - ce qui attendait un retour du pilote pour être réalisé avance sur les projets fictifs du dépôt : code de DA-23, étapes 2 et 3 de DA-19, L5-2 et L5-3 de DA-18 ;
-  - restent après le pilote : contexte de travail (D-H2), interface d'entités (22), dimensions du cloisonnement (DA-04) ; la confrontation au réel de DA-22 suit le pilote ;
-  - le studio doit devenir utilisable sans IA ;
-  - **le L7 passe avant le pilote** : conception lancée tout de suite, réalisation des étapes 1 et 2 avant le pilote (découpage retenu par délégation), étapes 3 et 4 après. Cela avance le calendrier de DA-06 sans rien changer à ses choix ;
-  - le portail reste au L10.
-- **Compromis accepté :** les retours d'un analyste arrivent plus tard, sur un produit plus gros à corriger.
-- **Principes :** P-04, P-07, P-20 (les chantiers sans besoin constaté restent en attente) ; aucun principe modifié.
+### DA-25 — Studio Web centralisé : une passerelle devant le studio actuel
+- **Statut :** **par délégation le 22 déc. 2026** (décisions W1 à W10, S1 et S2 de [conception-studio-web.md](../conception-studio-web.md)), sans code. Le lot est avancé avant le pilote par Ismaël le même jour. Hébergement, fournisseur d'identité de l'organisation, assistant partagé et maquettes restent à lui (section 10 de la conception).
+- **Contexte :** suite de DA-06. L'analyste doit concevoir depuis un navigateur, sur plusieurs projets, sans rien installer ; et le studio ne permet pas de créer sans l'IA un écran, le menu, un scénario ou une personne d'essai.
+- **Options :** (a) une passerelle (connexion, droits, projets) devant le serveur actuel, un processus par projet ; (b) rendre le serveur actuel multi-projets de l'intérieur ; (c) réécrire sur la pile de production.
+- **Recommandation et raison :** (a). Un essai avec trois projets montre que le serveur actuel s'y prête sans modification, et qu'un projet occupé ne ralentit pas les autres ; (b) mêlerait les données de tous dans un processus qui se bloque pendant les scénarios ; (c) est contraire à P-20.
+- **Autres choix :** une personne à la fois écrit dans un projet ; publier crée une révision Git au nom de la personne ; un projet qui contient du code n'entre pas par l'import ; l'IA est éteinte par défaut ; le studio est complété pour s'en passer avant d'être ouvert à un analyste.
+- **Conséquences :** le mode local et le format des projets ne changent pas ; opérations typées à ajouter pour le menu, les scénarios et le jeu d'essai ; l'assistant partagé demanderait de modifier [usage-ia.md](../usage-ia.md). Un processus par projet ne protège pas d'un code hostile : limite écrite.
+- **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
+- **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
 ## 5. Modèle de fiche pour une décision future
 

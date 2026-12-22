@@ -1,0 +1,75 @@
+BRIEF UX-E — Studio Web : accueil, projets, membres et versions
+Version du 22 décembre 2026. À coller dans Claude Design avec les pièces jointes. À passer après UX-S (docs/design/ux-s/).
+
+==================================================================
+PIÈCES À JOINDRE
+==================================================================
+Dossier docs/design/studio-web/captures/ du dépôt defar :
+ 1. studio-04-vue-d-ensemble.png         vue d'ensemble actuelle d'un projet
+ 2. studio-01-projet-presque-vide.png    un projet qui commence
+ 3. studio-08-brouillon.png              page Brouillon actuelle, sans brouillon
+Dossier docs/captures/studio/ :
+ 4. 25-brouillon-saisies.png             brouillon avec ses étapes
+ 5. 13-theme-sombre.png                  thème sombre
+Système de design :
+ 6. https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY   (« defar Atelier », à utiliser tel quel)
+
+==================================================================
+PROMPT
+==================================================================
+
+Contexte
+Le Studio « Atelier » sert à concevoir des applications de gestion interne sans code. Aujourd'hui, il s'ouvre sur un seul projet, installé sur le poste d'une seule personne. Il devient un service web : on s'y connecte avec le compte de son organisation et on y retrouve ses projets, depuis n'importe quel poste. Je veux les écrans qui entourent un projet, et la petite barre qui dit où l'on est. L'intérieur d'un projet existe déjà : ne le redessine pas.
+
+Utilisateurs
+- Concepteur : une personne du métier qui ne développe pas. Elle travaille sur un à cinq projets.
+- Responsable d'un projet : relit, publie, gère les membres.
+- Lecteur : regarde et essaie, sans modifier.
+- Administrateur du studio : ouvre les accès, archive, fixe les limites. Il ne lit pas les projets dont il n'est pas membre.
+
+À préserver
+Système de design joint ; menu latéral repliable ; sobriété ; une seule action d'accent par vue ; aucune donnée inventée ; aucun mot de Git (ni « commit », ni « branche », ni « dépôt »). Vocabulaire : brouillon, publier, version. « Publier » veut dire : la version de référence du projet. Cela ne met RIEN en service auprès des utilisateurs ; l'écran doit l'expliquer une fois, clairement.
+
+Écrans
+1. Entrée : connexion par l'organisation (un seul bouton) ; compte non admis ; session expirée pendant un travail (le brouillon est gardé, on revient au même endroit).
+2. Accueil « Mes projets » : reprendre là où j'en étais ; pour chaque projet : nom, mon droit, brouillon en cours et par qui, dernière version, erreurs du modèle, scénarios en échec. Recherche. Doit convenir à 1 projet comme à 40. Aucun compteur décoratif.
+3. Nouveau projet : nom ; « vide » ou « à partir d'un modèle de départ » (copié, sans lien ensuite) ; ou importer un projet exporté. Pas plus d'un écran. Après création, on arrive dans le projet avec les premières choses à faire.
+4. Import : fichier déposé, contrôle, ce qu'il contient, ce qui est refusé et pourquoi (trop gros, contient du code, module absent du studio). Vers un projet existant : montrer les différences, jamais écraser.
+5. Barre de contexte dans un projet, toujours visible et discrète : projet (et passage à un autre), version ou brouillon, qui a la main, état du modèle, Essayer. S'adapter à la barre actuelle (capture 1), sans deuxième bande.
+6. Qui a la main : une seule personne modifie à la fois.
+   - J'ai la main (discret).
+   - Awa Exemple modifie depuis 10 h 12 : je lis et j'essaie ; les boutons de saisie sont inactifs avec la raison.
+   - La main s'est libérée ; la prendre.
+   - Responsable : reprendre la main, avec confirmation. Le travail d'Awa est gardé dans le brouillon.
+   - Ma main a été reprise pendant que je travaillais : ma dernière saisie n'est pas perdue.
+7. Publier : ce qui change en phrases, contrôles réussis ou non, une phrase obligatoire, puis confirmation. Cas où le projet exige une autre personne : « Demander la publication ».
+8. Versions : liste (date, personne, phrase), différences entre deux versions en phrases, « Repartir de cette version » (ouvre un brouillon ; l'historique reste), exporter une version.
+9. Membres : personne, droit (Lecteur, Concepteur, Responsable), autorisation séparée d'utiliser l'assistant ; ajouter, changer, retirer. Impossible de retirer le dernier responsable.
+10. Administration, sobre : personnes admises, projets (nom, responsables, taille, état, sans leur contenu), limites, assistant autorisé ou non avec dépense du mois et plafond, journal des actes.
+11. Assistant non autorisé : l'entrée disparaît du menu du projet. Montrer un projet complet et confortable sans aucun assistant.
+12. États : chargement, projet qui s'ouvre (une seconde), projet archivé, projet introuvable ou non autorisé (même message), service indisponible (« vos saisies enregistrées sont gardées »), limite atteinte.
+
+Données à utiliser (fictives, telles quelles)
+Personnes : Awa Exemple (conceptrice), Moussa Exemple (responsable), Fatou Exemple (lectrice), Oumar Exemple (administrateur).
+Projets :
+- Gestion des congés : version du 18/12/2026 « Ajoute le congé exceptionnel » par Moussa ; brouillon d'Awa, 4 étapes, 1 scénario en échec.
+- Formulaires internes : nouveau, jamais publié, 1 erreur du modèle.
+- Réservation de salles : version du 02/12/2026 « Première version » ; pas de brouillon ; Awa y est lectrice.
+- Suivi des achats : archivé.
+
+Livrables
+1. Un prototype navigable : connexion → accueil → créer un projet → y entrer → publier → versions → repartir d'une version ; et le même projet vu par Fatou pendant qu'Awa modifie.
+2. Tous les états de 6 et de 12.
+3. Clair et sombre ; 1440 px et 1024 px ; l'accueil et « Essayer » aussi à 390 px.
+4. Pour chaque composant nouveau : son nom, son usage, ses états, son comportement au clavier.
+Commence par 2, 5 et 6 ; je validerai avant la suite.
+
+==================================================================
+CRITÈRES DE VALIDATION (pour Ismaël, ne pas coller)
+==================================================================
+- On sait toujours dans quel projet on est, sur quelle version, et qui a la main.
+- Personne ne peut croire que « Publier » met l'application en service.
+- Perdre la main, la session ou le réseau ne fait jamais craindre d'avoir perdu son travail.
+- L'accueil convient à 1 projet comme à 40.
+- Aucun mot de Git ; aucun chiffre décoratif ; tout reste utilisable sans IA.
+Une fois validé : déposer le lien ou les fichiers dans le fil. Claude Code les range sous docs/design/maquettes/UX-E/ avant de coder.
