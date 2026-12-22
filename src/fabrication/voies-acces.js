@@ -28,6 +28,8 @@ export const VOIES = [
   { methode: 'POST', motif: 'data/:module/:entite/:id/transitions/:transition', acces: 'droits', controles: ['transitions', 'cloisonnement', 'portee', 'exclusions'] },
   { methode: 'POST', motif: 'data/:module/:entite/:id/transitions/:transition/validate', acces: 'droits', controles: ['cloisonnement'] },
   { methode: 'GET', motif: 'data/:module/:entite/:id/_history', acces: 'droits', controles: ['historique'] },
+  { methode: 'GET', motif: 'data/:module/:entite/:id/_changes', acces: 'droits', controles: ['journal'] },
+  { methode: 'GET', motif: 'data/:module/:entite/_changes', acces: 'droits', controles: ['journal'] },
   { methode: 'GET', motif: 'data/:module/:entite/:id/_documents/:nom', acces: 'droits', controles: ['documents'] },
   { methode: 'GET', motif: 'data/:module/:entite/:id/:relation', acces: 'droits', controles: ['cloisonnement'] },
   { methode: 'POST', motif: 'screens/:module/:ecran/validate', acces: 'droits', controles: ['assistants'] },

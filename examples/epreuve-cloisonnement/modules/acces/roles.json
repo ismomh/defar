@@ -44,7 +44,7 @@
       "description": "Accorde ou refuse les demandes de matériel de son site et tient les équipements du site.",
       "scope": { "level": "SITE" },
       "features": ["demander-materiel", "gerer-equipements"],
-      "entities": { "DemandeMateriel": "read", "Equipement": "write" }
+      "entities": { "DemandeMateriel": "read", "Equipement": { "access": "write", "history": true } }
     },
     "responsable-materiel": {
       "label": "Responsable des moyens d'une structure",
@@ -62,11 +62,11 @@
     },
     "controleur-materiel": {
       "label": "Contrôleur des moyens",
-      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire ; nomme le remplaçant d'un gestionnaire absent.",
+      "description": "Rôle transverse : voit toutes les demandes de matériel et tous les équipements ; reçoit les demandes restées sans gestionnaire ; nomme le remplaçant d'un gestionnaire absent ; lit le journal des modifications, suppressions et exports compris.",
       "scope": "all",
       "replacements": "write",
       "features": ["demander-materiel", "gerer-equipements"],
-      "entities": { "DemandeMateriel": "read", "Equipement": "read" }
+      "entities": { "DemandeMateriel": { "access": "read", "history": true }, "Equipement": { "access": "read", "history": true } }
     }
   }
 }

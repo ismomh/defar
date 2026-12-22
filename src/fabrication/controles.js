@@ -29,6 +29,7 @@ import { controlerTransitions } from './controles/transitions.js';
 import { controlerExclusions } from './controles/exclusions.js';
 import { controlerRemplacements } from './controles/remplacements.js';
 import { controlerHistorique } from './controles/historique.js';
+import { controlerJournal } from './controles/journal.js';
 import { controlerDelais } from './controles/delais.js';
 import { controlerDocuments } from './controles/documents.js';
 import { controlerNumerotation } from './controles/numerotation.js';
@@ -59,6 +60,7 @@ const FAMILLES_JOUEES = [
   { nom: 'exclusions', titre: 'Personnes écartées des approbateurs (excludeApprovers) : ni attendues, ni tâche, accord refusé (403), étape jamais passée faute d\'un autre approbateur', jouer: controlerExclusions },
   { nom: 'remplacements', titre: 'Remplaçant d\'un approbateur absent (delegation) : attendu à sa place dès la demande déjà en attente et jusqu\'à l\'arrêt, décision aux deux noms, une seule par tour, pas de chaîne, personne écartée jamais remplaçante', jouer: controlerRemplacements },
   { nom: 'historique', titre: 'Historique des actes : une entrée au nom de qui agit, nom figé à l\'acte, motif copié, servi comme la fiche (refus et portée compris), valeurs filtrées et liens, lu par l\'ancien approbateur', jouer: controlerHistorique },
+  { nom: 'journal', titre: 'Journal des modifications : une écriture acceptée laisse une entrée fidèle (personne, rôles, avant et après), une valeur tue n\'y figure pas, une écriture refusée n\'en laisse aucune, lecture au seul droit history, suppressions et exports aux rôles sans limite', jouer: controlerJournal },
   { nom: 'delais', titre: 'Délais par étape : nombre, moyenne et plus long délai égaux à ceux des décisions de l\'historique des enregistrements que la personne voit, étapes passées exclues, refus sans accès à l\'entité', jouer: controlerDelais },
   { nom: 'documents', titre: 'Documents d\'un enregistrement : rendu à la demande selon la rubrique documents, la lecture et la portée du rôle qui le cite (403, 404), mention « non définitif », valeurs canoniques égales à celles de la référence (à la demande et figées, PDF compris), document figé attaché et son code de vérification résolu, spécimens jamais servis', jouer: controlerDocuments },
   { nom: 'numerotation', titre: 'Références séquentielles : une ligne chargée numérotée avance le compteur, deux attributions donnent n et n + 1, une validation à blanc ne consomme rien, un numéro attribué par une transition est gardé à la nouvelle soumission, le compteur repart à chaque période', jouer: controlerNumerotation },

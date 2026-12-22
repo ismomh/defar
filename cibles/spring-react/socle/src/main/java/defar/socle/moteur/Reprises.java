@@ -1155,6 +1155,8 @@ public final class Reprises {
         if (!item.errors.isEmpty()) {
             return;
         }
+        moteur.journal().modification(e, avant, apres, j.session, Journal.Acte.reprise(j.d.id(), j.d.libelle(), j.lotId,
+                moteur.acces(j.session, e, avant).roles().stream().filter(r -> r.droits().modifier()).map(Acces.RoleSur::role).toList()));
         porterCompteurs(e, apres);
         item.outcome = "updated";
         item.correctionClose = clos;
@@ -1226,6 +1228,7 @@ public final class Reprises {
         String id = (String) enr.get(Magasin.ID);
         // Historique : la création de source import, avec l'état écrit, avant le circuit qu'elle ouvre.
         moteur.processus().consignerReprise(e.ref(), id, j.session, j.d.id(), j.d.libelle(), j.lotId, roles);
+        moteur.journal().creation(e, enr, j.session, Journal.Acte.reprise(j.d.id(), j.d.libelle(), j.lotId, roles));
         if (j.d.r().get("openCircuits") instanceof Map<?, ?> circuits) {
             String auteur = moteur.loginDe(enr.get((String) circuits.get("author")));
             String refus = moteur.processus().previsionDesCircuits(e.ref(), enr, j.session, auteur);

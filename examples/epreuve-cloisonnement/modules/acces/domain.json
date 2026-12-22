@@ -69,14 +69,14 @@
       "relations": {
         "structure": { "kind": "manyToOne", "target": "rh-socle:Structure", "label": "Structure", "required": true }
       },
-      "behaviors": { "dataScope": "structure" }
+      "behaviors": { "dataScope": "structure", "history": true }
     },
     "DemandeMateriel": {
       "label": { "singular": "Demande de matériel", "plural": "Demandes de matériel" },
       "description": "Une demande de matériel d'un agent, offerte sur chaque site et accordée par le gestionnaire des moyens de son site ; cloisonnée par la structure du demandeur, que suit l'historique quand il change de rattachement.",
       "display": "objet",
       "attributes": {
-        "objet": { "label": "Objet", "type": "text", "required": true, "maxLength": 200 },
+        "objet": { "label": "Objet", "description": "Peut dire une raison personnelle, de santé par exemple : le journal des modifications note qu'il a changé, sans garder les textes.", "type": "text", "required": true, "maxLength": 200, "historyValues": false },
         "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1, "default": 1 },
         "statut": { "type": "enum", "enum": "StatutDemandeMateriel", "default": "BROUILLON", "readOnly": true }
       },
@@ -93,7 +93,7 @@
         "equipementsConcernes": { "kind": "manyToMany", "target": "Equipement", "label": "Équipements concernés" },
         "lignes": { "kind": "oneToMany", "target": "LigneMateriel", "composition": true, "inverse": "demande", "label": "Lignes" }
       },
-      "behaviors": { "dataScope": "demandeur.structure" }
+      "behaviors": { "dataScope": "demandeur.structure", "history": true }
     },
     "LigneMateriel": {
       "label": { "singular": "Ligne de matériel", "plural": "Lignes de matériel" },

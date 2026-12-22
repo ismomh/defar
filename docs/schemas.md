@@ -36,7 +36,7 @@ Validés le 1er décembre 2026.
 - **Attribut calculé** : `computed` exige une `description` et soit `expr` (JSON Logic), soit `"toImplement": true`.
 - **Contraintes prédéfinies** : `after`, `before`, `greaterThan`, `lessThan` (comparaison à un attribut `than` ou à une valeur `value`), `between`, `requiredIf` (condition JSON Logic `when`), plus `expr`. Le niveau `toImplement` est passé aux règles de validation (décision du 4 décembre 2026).
 - **Composition** : refusée vers l'entité d'un autre module.
-- **Comportements** : `history` (historisation) et `dataScope` (relation, ou chemin de relations, qui porte le cloisonnement) en plus des trois comportements par défaut. `history` est une notion différée ([`validateur.md`](validateur.md), « Capacités ») : `history: true` est relevé sans effet. `dataScope` est exécuté depuis l'étape 4 du chantier du cloisonnement (section « Organisation » ci-dessous).
+- **Comportements** : `history` (trace des modifications) et `dataScope` (relation, ou chemin de relations, qui porte le cloisonnement) en plus des trois comportements par défaut. `history` est exécuté depuis le journal des modifications (dernière section). `dataScope` est exécuté depuis l'étape 4 du chantier du cloisonnement (section « Organisation » ci-dessous).
 - **Chemins d'éléments** (`uses`, `extensionPoints`, `customizations`) : `catégorie.nom[.sous-élément]`, catégories `entities`, `enums`, `roles`, `rules`, `screens`, `features`, `api`, `events`, `elementTypes`.
 - **Opérations d'extension** : `add`, `hide`, `override`, `addFields`, `addActions`.
 - **Personnalisations** du manifeste : par module, une opération → liste de chemins (`{ "hide": ["screens.agent-carriere"] }`).
@@ -270,3 +270,13 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 
 - **`screen`** et **`scenarios`** (étape `aggregate`) : attribut `source`, de seule valeur `steps`, qui demande `measure`.
 - **`primitives`** (`$defs/resolved`) : la capacité `stepDurations/1`.
+
+## Journal des modifications
+
+[`conception-journal-probant.md`](conception-journal-probant.md) (22 décembre 2026).
+
+- **`domain`** : `behaviors.history` prend effet ; propriété `historyValues` d'un attribut ou d'une relation, qui ne s'écrit que `false` (valeurs tues).
+- **`roles`** : `history`, qui ne s'écrit que `true`, dans la forme objet du droit sur une entité.
+- **`app`** : capacité `changes` sous `activations`.
+- **`scenarios`** : constat `changes`, liste d'entrées ou `{ "last": [...] }`, comme `history`.
+- **`primitives`** (`$defs/resolved`) : la capacité `changes/1`.

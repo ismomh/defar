@@ -1746,6 +1746,187 @@
           }
         }
       },
+      "EntreeModification": {
+        "type": "object",
+        "required": [
+          "kind",
+          "entity",
+          "at",
+          "by",
+          "source"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted",
+              "exported"
+            ]
+          },
+          "entity": {
+            "type": "string"
+          },
+          "record": {
+            "type": "object",
+            "required": [
+              "id",
+              "key",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "key": {},
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "object",
+            "required": [
+              "entity",
+              "id",
+              "label"
+            ],
+            "properties": {
+              "entity": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "transition": {
+            "type": "string"
+          },
+          "transitionLabel": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "label"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "label"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "concealed": {
+                  "type": "boolean",
+                  "description": "La valeur a changé, sans être gardée"
+                }
+              }
+            }
+          },
+          "screen": {
+            "type": "string"
+          },
+          "screenLabel": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "integer"
+          },
+          "search": {
+            "type": "boolean"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "label"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Utilisateur"
+          },
+          "onBehalfOf": {
+            "$ref": "#/components/schemas/Utilisateur"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "import",
+              "reaction",
+              "system"
+            ]
+          },
+          "import": {
+            "type": "string"
+          },
+          "importLabel": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          },
+          "subscription": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string",
+            "description": "Référence de la requête, qui mène au journal technique de l'application"
+          }
+        }
+      },
       "CorpsTransition": {
         "type": "object",
         "properties": {

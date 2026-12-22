@@ -177,6 +177,17 @@ class ChargeurModeleTest {
                 assertThrows(ErreurModele.class, () -> charger("{\"format\":\"defar-modele/2\",\"capabilities\":[\"organization/1\"]}")).getMessage());
     }
 
+    /** Journal des modifications (docs/conception-journal-probant.md, J2) : une trace promise n'est jamais perdue en silence. */
+    @Test
+    void entiteSuivieSansLaCapacite() {
+        String app = "\"app\":{\"name\":\"x\",\"locale\":{\"language\":\"fr\",\"timezone\":\"UTC\"}},";
+        String entite = "\"entities\":{\"m:Demande\":{\"module\":\"m\",\"name\":\"Demande\",\"behaviors\":{\"history\":true}}}";
+        for (String format : List.of("\"format\":\"defar-modele/1\",", "\"format\":\"defar-modele/2\",\"capabilities\":[\"settings/1\"],")) {
+            assertEquals("modèle résolu (flux) : journal des modifications (behaviors.history) sans la capacité changes/1 : entité m:Demande",
+                    assertThrows(ErreurModele.class, () -> charger("{" + format + app + entite + "}")).getMessage());
+        }
+    }
+
     /**
      * Cloisonnement des données (docs/conception-cloisonnement.md, décision 11, étape 4) : sans la capacité dataScope/1,
      * une entité cloisonnée (behaviors.dataScope) ou un rôle à portée (scope) est refusé, y compris dans un modèle /1,
@@ -201,7 +212,7 @@ class ChargeurModeleTest {
     @Test
     void porteesEtCheminsDeCloisonnement() {
         Modele modele = Modeles.epreuveCloisonnement();
-        assertEquals(List.of("dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("changes/1", "dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
         assertEquals(List.of("structure"), modele.entite("acces:Equipement").cloisonnement());
         assertEquals(List.of("demandeur", "structure"), modele.entite("acces:DemandeMateriel").cloisonnement());
         assertEquals(List.of("demande", "demandeur", "structure"), modele.entite("acces:LigneMateriel").cloisonnement());
@@ -219,7 +230,7 @@ class ChargeurModeleTest {
     @Test
     void organisationEtRolesReserves() {
         Modele modele = Modeles.epreuveCloisonnement();
-        assertEquals(List.of("dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("changes/1", "dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
         assertEquals(new Organisation("rh-socle", "rh-socle:Structure", "parent", "niveau", "rh-socle:Agent", "structure"), modele.organisation());
         assertEquals(new RoleModule.Condition("SITE-NORD", true), modele.rolesDeModule().get("acces:demandeur-nord").pour());
         assertEquals(new RoleModule.Condition("SITE-NORD", false), modele.rolesDeModule().get("acces:responsable-nord").pour());

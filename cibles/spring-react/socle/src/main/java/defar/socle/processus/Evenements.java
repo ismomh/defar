@@ -401,7 +401,7 @@ final class Evenements {
         try {
             moteur.magasin().pointDeReprise(() -> {
                 if (abonnement.quand() == null || Valeurs.estVrai(moteur.evaluer(abonnement.quand(), ev.charge(), Session.SYSTEME, null))) {
-                    executer(abonnement, abonnement.reaction(), ev);
+                    moteur.journal().pendantLaReaction(abonnement.id(), () -> executer(abonnement, abonnement.reaction(), ev));
                 }
                 return null;
             });

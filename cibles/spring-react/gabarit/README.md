@@ -165,6 +165,14 @@ aussi surveiller l'adresse publique (`/sante`) depuis une autre machine.
 | `DEFAR_ALERTE_SAUVEGARDE` | `26` | Âge de la dernière sauvegarde, en heures |
 | `DEFAR_ALERTE_DISQUE` | `80` | Occupation d'un disque, en % (✘ à 95) |
 
+**Savoir qui s'est vu refuser un accès.** Chaque refus d'une personne connectée laisse une ligne « Accès refusé à », avec son
+identifiant, la page demandée et la raison, sans aucune valeur. Ces lignes vivent dans les journaux des conteneurs, pas dans
+la base : les garder plus longtemps est à votre charge, selon la durée que fixe votre organisation.
+
+```bash
+docker compose logs --no-log-prefix application | grep "Accès refusé"
+```
+
 **Une personne signale une panne.** Le message d'erreur porte une « référence à communiquer ». Elle mène aux lignes de
 journal de sa requête :
 

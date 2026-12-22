@@ -327,6 +327,12 @@ describe('scénarios', () => {
     }, 'reference-inconnue', G, '/scenarios/2/steps/1/expect/history/1/from'],
     ['historique : constat sur une entité sans cycle de vie', (p) => { etapes(p, 'gerer-salles', 0)[0].expect.history = []; },
       'historique-sans-cycle-de-vie', G, '/scenarios/0/steps/0/expect/history'],
+    ['journal : constat sur une entité que rien ne suit', (p) => { etapes(p, 'gerer-salles', 0)[0].expect.changes = []; },
+      'journal-non-suivi', G, '/scenarios/0/steps/0/expect/changes'],
+    ['journal : valeur sur un membre inconnu de l\'entité suivie', (p) => {
+      res(p).domain.entities.Reservation.behaviors.history = true;
+      etapes(p, 'gerer-salles', 2)[1].expect.changes = { last: [{ kind: 'updated', values: { motif: { after: 'x' } } }] };
+    }, 'reference-inconnue', G, '/scenarios/2/steps/1/expect/changes/last/0/values/motif'],
     ['modèle de notification attendu inconnu', (p) => { etapes(p, 'gerer-salles', 2)[3].expect.notified[1].template = 'salle-prete'; },
       'notification-inconnue', G, '/scenarios/2/steps/3/expect/notified/1/template'],
     ['instance attendue dans une liste, inconnue', (p) => { etapes(p, 'gerer-salles', 0)[3].expect.contains.push('bambou'); },
@@ -340,6 +346,8 @@ describe('complétude', () => {
   deroulerCas([
     ['partie à implémenter qu\'aucun scénario ne vérifie', (p) => { scenarios(p, 'reserver-salle')[9].covers = undefined; },
       'a-implementer-sans-scenario', ABONNEMENTS('reserver-salle'), '/subscriptions/0/reaction', 'avertissement'],
+    ['droit de lire le journal d\'une entité que rien ne suit', (p) => { res(p).roles.roles.gestionnaire.entities.Salle = { access: 'write', history: true }; },
+      'journal-sans-effet', ROLES, '/roles/gestionnaire/entities/Salle/history', 'avertissement'],
     ['rôle du module inclus dans aucun rôle applicatif', (p) => { p.app.roles.directeur.includes = ['reservations:demandeur']; },
       'role-inatteignable', ROLES, '/roles/directeur', 'avertissement'],
   ]);

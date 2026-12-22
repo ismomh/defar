@@ -7,6 +7,7 @@ import { calculable, premierIllisible } from './agregats.js';
 import { avecParametres, modifiables } from './parametres.js';
 import { avecRemplacements, metaRemplacements } from './remplacements.js';
 import { documentsDeLEntite } from './documents.js';
+import * as journal from './journal.js';
 
 /** Chemin anonyme d'une ressource du système de design (docs/contrat-api.md, « Métadonnées »). */
 export const cheminDeRessourceDuTheme = (empreinte) => `/api/meta/assets/${empreinte}`;
@@ -129,7 +130,7 @@ export function metaApplication(moteur, session) {
       const access = moteur.niveauEntite(session, ref, nom);
       if (access === 'none') continue;
       const calcule = m.kind === 'attribute' && Boolean(m.computed);
-      const { computed, hidden, ...reste } = m;
+      const { computed, hidden, historyValues, ...reste } = m;
       membres[nom] = sansVide({
         ...reste,
         computed: calcule || undefined,
@@ -153,6 +154,8 @@ export function metaApplication(moteur, session) {
       delete: droits.some((d) => d.delete),
       members: membres,
       workflows: e.workflows,
+      // Journal des modifications (docs/contrat-api.md) : présent si un rôle de la session le lit.
+      changes: journal.lecteur(moteur, session, ref) || undefined,
       // Documents de l'entité (docs/contrat-api.md, « Documents ») : nom et libellé ; ce que la session peut obtenir
       // sur un enregistrement se lit dans son _allowed.documents.
       documents: documentsDeLEntite(moteur, ref).length ? documentsDeLEntite(moteur, ref).map(([, d]) => ({ name: d.name, label: d.label })) : undefined,
@@ -175,7 +178,7 @@ export function metaApplication(moteur, session) {
         // Le lien vers le parent est technique : le client ne le voit ni ne l'écrit.
         if (x.hidden || (x.kind === 'relation' && x.target === parent && (x.inverse === nom || m.inverse === n))) continue;
         const calcule = x.kind === 'attribute' && Boolean(x.computed);
-        const { computed, hidden, ...reste } = x;
+        const { computed, hidden, historyValues, ...reste } = x;
         membres[n] = sansVide({
           ...reste,
           computed: calcule || undefined,

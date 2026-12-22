@@ -1,6 +1,6 @@
 # Conception : journal des modifications et rôle exercé (journal probant)
 
-> **Statut :** proposée le 22 décembre 2026, choix retenus **par délégation** (DA-33 du [registre](decisions/registre.md)). Étape 1 (rôle exercé dans l'historique) **réalisée** le même jour ; la suite est sans code. Ismaël peut revenir sur chacun ; la section 9 liste ceux qui engagent le plus.
+> **Statut :** proposée le 22 décembre 2026, choix retenus **par délégation** (DA-33 du [registre](decisions/registre.md)). Étapes 1 à 3 (rôle exercé, journal dans la référence et dans `spring-react`) **réalisées** le même jour ; les écrans attendent leur maquette. Ismaël peut revenir sur chacun ; la section 9 liste ceux qui engagent le plus.
 > **Origine :** DA-05 (journal probant, validée le 15 décembre 2026), D-H4 (rôle exercé, DA-17), recommandation SEC-04.
 > **Périmètre :** savoir qui a changé quoi, quand et à quel titre. Ni purge, ni trace des consultations, ni preuve contre un administrateur de la base (section 8).
 
@@ -102,12 +102,21 @@ Ajout additif au contrat : les entrées déjà écrites n'ont pas de `roles`, et
 ## 9. Étapes, et ce sur quoi Ismaël peut revenir
 
 1. Rôle exercé dans l'historique : référence, puis `spring-react`. **Fait** ([`execution.md`](execution.md), « Rôle exercé ») : clé `roles` des entrées, constat `roles` des scénarios, contrôles de la famille `historique`. L'écran ne l'affiche pas encore (étape 5).
-2. Journal dans la référence : `history` et `historyValues`, droit de lecture, routes, vecteurs, scénarios.
-3. Journal dans `spring-react`, avec la ligne de refus et l'entrée d'export ; famille `journal` ; bon.
+2. Journal dans la référence : `history` et `historyValues`, droit de lecture, routes, scénarios. **Fait** ([`execution.md`](execution.md), « Journal des modifications »).
+3. Journal dans `spring-react`, avec la ligne de refus et l'entrée d'export ; famille `journal` ; bon. **Fait** ([`cibles/spring-react.md`](cibles/spring-react.md), « Journal des modifications »).
 4. Maquette, **à valider par Ismaël avant le code des écrans** : onglet « Modifications » d'une fiche, « en qualité de » dans l'historique, case et droit dans le studio.
 5. Écrans du client et du studio, puis `rh-socle`.
 
 Les étapes 1 à 3 touchent les mêmes fichiers que le remplacement d'un approbateur (DA-32) : elles suivent sa fusion.
+
+Précisions prises en réalisant les étapes 2 et 3 :
+
+- Pas de fichier de vecteurs communs : les mêmes attendus sont tenus par les scénarios d'`epreuve-cloisonnement`, joués par les deux moteurs, par la famille `journal` et par deux suites de tests jumelles (`tests/execution-journal.test.js`, `JournalALEssaiTest`).
+- Une création n'écrit pas ses valeurs, une suppression garde les dernières si l'enregistrement disparaît.
+- La clé et le libellé d'un enregistrement sont tus s'ils donneraient à lire une valeur tue.
+- La mise à jour d'une application d'une version à la suivante n'écrit rien au journal.
+- Donner ou retirer le droit de lire le journal est un changement sensible, signalé à la revue. Cesser de suivre un objet ne l'est pas encore : à traiter avec les écrans du studio (étape 5).
+- Le coût d'une écriture suivie n'est pas encore mesuré au banc de charge.
 
 Trois choix engagent le plus :
 

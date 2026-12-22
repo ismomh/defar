@@ -121,6 +121,7 @@ public final class ChargeurModele {
         verifierExclusions((Map<String, Object>) document, capacites, origine);
         verifierRemplacements((Map<String, Object>) document, capacites, origine);
         verifierExports((Map<String, Object>) document, capacites, origine);
+        verifierJournal((Map<String, Object>) document, capacites, origine);
         verifierDelais((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
@@ -296,6 +297,25 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : export d'un tableau désigné (target) sans la capacité exports/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Journal des modifications (docs/conception-journal-probant.md, J2) : {@code behaviors.history} d'une entité refusé
+     * sans la capacité {@code changes/1}, y compris dans un modèle /1 : une trace promise n'est jamais perdue en silence.
+     * Même message que le moteur de référence.
+     */
+    private static void verifierJournal(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> usages = new ArrayList<>();
+        if (!capacites.contains("changes/1") && document.get("entities") instanceof Map<?, ?> entites) {
+            entites.forEach((ref, e) -> {
+                if (e instanceof Map<?, ?> entite && entite.get("behaviors") instanceof Map<?, ?> comportements && Boolean.TRUE.equals(comportements.get("history"))) {
+                    usages.add("entité " + ref);
+                }
+            });
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : journal des modifications (behaviors.history) sans la capacité changes/1 : " + String.join(", ", usages));
         }
     }
 
@@ -572,7 +592,7 @@ public final class ChargeurModele {
             attributs.put(attribut, niveau(niveaux, attribut));
         }
         return new Droits(niveau(d, "access"), d.booleen("create"), d.booleen("update"), d.booleen("delete"),
-                Collections.unmodifiableMap(attributs), filtreDeRole(d.objetOuNull("filter")));
+                Collections.unmodifiableMap(attributs), filtreDeRole(d.objetOuNull("filter")), d.booleen("history"));
     }
 
     private static NiveauAcces niveau(Lecture objet, String cle) {

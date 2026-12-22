@@ -6,6 +6,7 @@ import { estObjet, vide, sansVide, dureeEnMs, isoDe, ENTITE } from './commun.js'
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
+import * as journal from './journal.js';
 import * as documents from './documents.js';
 import * as numerotation from './numerotation.js';
 import * as remplacements from './remplacements.js';
@@ -657,6 +658,7 @@ function approuver(moteur, session, ref, enr, w, t, valeurs) {
     moteur.magasin.remplacer(ref, courant);
     const erreurs = moteur.valider(ref, enr, courant, session);
     if (erreurs.length) invalide(erreurs);
+    journal.modification(moteur, ref, enr, courant, session, { transition: { id: t.id, label: t.label }, pour: remplaceDans(decidees), roles: [...roles.values()].flat() });
     faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   }
   // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
@@ -754,6 +756,8 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
     const roles = moteur.rolesSur(session, ref).filter((r) => (t.roles.length ? t.roles.includes(r.role) : r.droits.update));
     if (roles.length && !roles.some((r) => moteur.couvre(session, r.role, ref, courant))) interdit('cet enregistrement sortirait de votre périmètre');
   }
+  // Journal des modifications : les valeurs saisies ou posées par la transition ; l'historique dit déjà l'état.
+  journal.modification(moteur, ref, enr, courant, session, { transition: { id: t.id, label: t.label, champEtat: w.stateField }, pour: enRemplacement, roles });
   faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   // L'auteur de la demande est celui qui fait entrer l'enregistrement dans l'état par une transition
   // ordinaire. Un accord d'approbation ne fait pas de l'approbateur l'auteur : le circuit suivant garde
