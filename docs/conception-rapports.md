@@ -1,6 +1,6 @@
 # Rapports : export Excel, synthèses et délais par étape
 
-> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour. Ismaël a demandé que les recommandations de ce document soient retenues sans attendre sa réponse ([registre](decisions/registre.md), section 3.4 et DA-19). Il peut revenir sur chacune des décisions ci-dessous. **L'étape 1 (export, R1 à R5) est réalisée le 22 décembre 2026** (section 11) ; les étapes 2 et 3 ne sont pas commencées.
+> **Statut :** rédigée le 22 décembre 2026 et **retenue par délégation** le même jour. Ismaël a demandé que les recommandations de ce document soient retenues sans attendre sa réponse ([registre](decisions/registre.md), section 3.4 et DA-19). Il peut revenir sur chacune des décisions ci-dessous. **L'étape 1 (export, R1 à R5) est réalisée le 22 décembre 2026** (section 11), **l'étape 2 (délais par étape, R6) aussi** (section 12), **et l'étape 3 (lignes répétées, R7)** (section 13).
 > **Origine :** troisième document du chantier 2, annoncé par la décision 12 de [`conception-documents.md`](conception-documents.md). Besoins : E9 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), et la section 13 de `conception-documents.md`.
 > **Place :** fin du lot L1 de la [feuille de route](feuille-de-route.md). Le pilote n'en dépend pas : son analyse range « les synthèses et l'export Excel » parmi ce qu'il ne faut pas attendre.
 
@@ -238,3 +238,17 @@ Précisions prises en route :
 - **Vue et filtre** : la comparaison des deux moteurs a révélé qu'un filtre mêlant l'étape et un membre de l'enregistrement ne trouvait rien dans la référence ; corrigé, et couvert par un test.
 - **Studio** : « Ajouter à l'écran » propose « Les délais par étape » dès qu'un objet du module a un circuit, sur un tableau de bord aussi. Le reste (autre regroupement, autre mesure) passe par l'assistant ou l'éditeur de wf.
 - **`dotnet-react`**, en pause, refusera un modèle qui demande `stepDurations/1` jusqu'à sa reprise : c'est désormais le cas de `suivi-achats`.
+
+## 13. Notes de réalisation de l'étape 3
+
+Réalisée le 22 décembre 2026 dans la référence, dans `spring-react` et dans le client web, sur le projet fictif `epreuve-documents` : une demande de sortie porte dix équipements complémentaires au plus, et le bon de sortie les montre sur sa seconde page. Trois scénarios : dix lignes dans dix rangées puis la onzième refusée, un bon figé, une demande écrite avant la borne dont le bon est refusé.
+
+Précisions prises en route :
+
+- **`relation` s'ajoute à la déclaration de R7.** La clé (`lignes`) est le préfixe des champs du gabarit, un nom du PDF qui ne se renomme pas ; la composition est un nom du modèle, que « renommer » doit suivre. Les confondre aurait cassé le gabarit au premier renommage.
+- **Une colonne ne montre qu'une valeur de la ligne** (`value`). Une étape, une signature ou un code n'ont pas de sens par ligne.
+- **La borne tient aussi hors de la liste.** Une ligne peut avoir son propre écran et désigner sa demande : elle est alors jugée sur la liste de cette demande. Limite connue de `spring-react` : deux ajouts au même instant peuvent passer tous les deux.
+- **Une ligne se lit avec son parent.** Un rôle sans droit propre sur les lignes les voit dans la fiche ; le document n'en révèle donc pas plus. Un chemin qui continue vers une autre entité reste jugé comme avant (`document-revele-membre`, `document-chemin-cloisonne`).
+- **Jeu d'essai** : une liste plus longue que sa borne est refusée par le validateur ; un scénario peut tenter de l'écrire, pour montrer le refus.
+- **Mise à jour d'une application** : une borne changée est un contrôle changé, sans rien à décider ; les données gardent leurs lignes, et la migration donne la requête qui compte les dépassements.
+- **`dotnet-react`**, en pause, refusera ces modèles jusqu'à sa reprise.

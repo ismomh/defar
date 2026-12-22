@@ -80,7 +80,15 @@ test('fiche d\'un document : inventaire, correspondance en phrases, rôles, prod
   assert.deepEqual(f.entite, { module: 'materiel', nom: 'DemandeSortie', label: 'Demande de sortie' });
   assert.equal(f.gabarit.pages, 2);
   assert.equal(f.gabarit.chemin, 'modules/materiel/templates/bon-de-sortie.pdf');
-  assert.equal(f.inventaire.length, 22);
+  assert.equal(f.inventaire.filter((c) => !c.rangees).length, 22);
+  // Lignes répétées : dix rangées de trois champs, dites une fois.
+  assert.equal(f.inventaire.filter((c) => c.rangees === 'complements' && c.etat === 'lie').length, 30);
+  const [r] = f.rangees;
+  assert.deepEqual([f.rangees.length, r.prefixe, r.etat, r.nombre, r.relation, r.liste], [1, 'complements', 'lie', 10, 'complements', 'Équipements complémentaires']);
+  assert.deepEqual(r.colonnes.map((c) => c.nom).sort(), ['equipement', 'fragile', 'quantite']);
+  assert.ok(r.correspondance.every((c) => c.phrase.startsWith('valeur « ')));
+  assert.ok(r.chemins.some((c) => c.chemin === 'quantite'));
+  assert.deepEqual(f.choixSources.listes, [{ relation: 'complements', label: 'Équipements complémentaires', nombre: 10 }]);
   assert.equal(f.inventaire.find((c) => c.nom === 'cadre_reserve_magasin').etat, 'vide');
   assert.equal(f.inventaire.find((c) => c.nom === 'priorite').typeLabel, 'boutons radio');
   const phrase = (c) => f.correspondance.find((x) => x.champ === c).phrase;
@@ -304,7 +312,7 @@ test('navigateur : vue « Documents », fiche en trois colonnes, aperçu, « App
     // Trois colonnes côte à côte à 1 360 px : inventaire, correspondance, aperçu.
     const boites = await Promise.all(['inventaire', 'correspondance', 'apercu'].map((c) => page.locator(`[data-colonne-${c}]`).boundingBox()));
     assert.ok(boites[0].x < boites[1].x && boites[1].x < boites[2].x, JSON.stringify(boites));
-    assert.equal(await page.locator('[data-inventaire] li').count(), 22);
+    assert.equal(await page.locator('[data-inventaire] li').count(), 52);
     assert.match(await page.locator('[data-correspondance="visa_chef"]').textContent(), /nom de la personne qui a décidé l'étape « Visa du chef de service »/);
     assert.equal(await page.locator('[data-etat-approbation="non-approuve"]').count(), 1);
     // Aperçu d'office : le scénario de l'approbation absente, donc le premier ; on choisit celui de la validation.

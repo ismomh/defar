@@ -264,3 +264,9 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 
 - **`screen`** et **`scenarios`** (étape `aggregate`) : attribut `source`, de seule valeur `steps`, qui demande `measure`.
 - **`primitives`** (`$defs/resolved`) : la capacité `stepDurations/1`.
+
+Étape 3 du même document (22 décembre 2026), lignes répétées d'un document :
+
+- **`domain`** : `maxItems` sur une relation, de 1 à 1 000, admis seulement avec `composition: true` et `kind: "oneToMany"`. Cas : `composition-bornee`, `borne-hors-composition`, `borne-nulle`.
+- **`documents`** : `rows`, un objet par préfixe de champs numérotés (`relation`, `count` et `fields` obligatoires) ; une colonne n'admet que la source `value` (`$defs/valueSource`, partagée avec `fields`). `fields` peut être vide le temps d'une saisie : les champs du gabarit restent alors signalés libres. Cas : `lignes-repetees`, `rangees-sans-nombre`, `rangees-etape`.
+- **`primitives`** (`$defs/resolved`) : les capacités `documentRows/1` et `maxItems/1`.

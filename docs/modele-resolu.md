@@ -67,6 +67,8 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `formerCircuits/1` | le modèle est livré par une mise à jour qui laisse finir des demandes en cours ; ajoute la rubrique `formerCircuits` (`spring-react` ; jamais demandée par un projet, ni connue du moteur de référence, qui n'a pas de version précédente) |
 | `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
 | `exports/1` | un bouton `"operation": "export"` désigne son tableau par `target` ; pas de rubrique nouvelle. Un bouton sans `target` ne la demande pas : le modèle reste identique à l'octet ([`conception-rapports.md`](conception-rapports.md), « Modèle, capacité, versions ») |
+| `maxItems/1` | une composition porte `maxItems` ; pas de rubrique nouvelle. Un socle qui l'ignorerait laisserait passer une liste trop longue |
+| `documentRows/1` | un document a des lignes répétées (`rows`) ; pas de rubrique nouvelle, `documents/1` est toujours requise avec elle |
 | `stepDurations/1` | un composant agrégé d'un écran compte les étapes décidées (`source: "steps"`) ; pas de rubrique nouvelle. Un socle qui ignorerait l'attribut compterait des enregistrements à la place ([`conception-rapports.md`](conception-rapports.md), R6) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
@@ -528,6 +530,7 @@ Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'
 - Clés `module:nom`, dans l'ordre des modules puis de `documents.json`.
 - `template.resource` : empreinte du gabarit, qui voyage dans `ressources/` (« Ressources » ci-dessus) ; `template.name` : son nom de fichier ; `template.inventory` : l'inventaire lu à la résolution (pages, et pour chaque champ son nom complet, sa sorte `text`, `checkbox`, `radio`, `dropdown`, `list` ou `button`, sa page, son rectangle `[x, y, largeur, hauteur]`, et selon le cas `maxLength`, `multiline`, `options`). Une cible n'a pas à relire le PDF pour savoir quoi remplir.
 - `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
+- **Lignes répétées** : `rows` garde `{ "<préfixe>": { "relation", "count" } }`, et chaque champ numéroté est écrit dans `fields`, comme les autres, avec sa rangée : `"complements.2.quantite": { "row": { "relation": "complements", "index": 2 }, "value": "quantite" }`. Le chemin se lit alors depuis la ligne de rang `index` (à partir de 1). Une cible n'a donc aucun nom de champ à composer.
 - Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
 
 ### `formerCircuits`

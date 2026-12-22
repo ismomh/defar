@@ -69,7 +69,7 @@ function ficheDocument(d) {
   const lignes = d.correspondance.map((x) => `<li data-correspondance="${echapper(x.champ)}"><strong>${echapper(x.champ)}</strong> : ${echapper(x.phrase)}${x.horsGabarit ? ' <wf-badge variant="error">absent du gabarit</wf-badge>' : ''}</li>`).join('');
   const vides = d.vides.length ? `<p class="studio-petit" data-champs-vides>${echapper(`Laissés vides : ${d.vides.map((v) => v.champ).join(', ')}.`)}</p>` : '';
   const libres = d.inventaire.filter((c) => c.etat === 'libre');
-  const sources = s && d.inventaire.length ? `<details class="studio-technique" data-sources-document><summary>Changer ce que montre un champ</summary><div class="studio-formulaire-champs">${d.inventaire.map((c) => champSource(d, c)).join('\n')}</div></details>` : '';
+  const sources = s && d.inventaire.length ? `<details class="studio-technique" data-sources-document><summary>Changer ce que montre un champ</summary><div class="studio-formulaire-champs">${d.inventaire.filter((c) => !(c.rangees && c.etat === 'lie')).map((c) => champSource(d, c)).join('\n')}</div></details>` : '';
   const roles = d.roles.filter((r) => r.autorise).map((r) => ({ element: { sorte: 'role', module: d.module, nom: r.nom }, titre: r.label }));
   const productions = (d.productions ?? []).map((p, i) => `<li>${lienElement({ sorte: 'transition', module: d.module, fonctionnalite: p.fonctionnalite, cycle: p.cycle, nom: p.transition }, p.label)} <span class="studio-petit">${echapper(`joint à « ${p.attribut} »`)}</span> ${s?.retraits[i] ?? ''}</li>`).join('');
   return `<div class="studio-fiche" data-modele-document="${echapper(`${d.module}:${d.nom}`)}">

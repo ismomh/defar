@@ -101,6 +101,9 @@ export function phraseDeLaSource(source, ctx) {
   return 'source illisible';
 }
 
+/** Entité des lignes d'une composition du document : { module, nom }, ou null. */
+export const entiteDeLaListe = (relation, ctx) => contexteDeLaLigne(ctx, relation).entite;
+
 /** Contexte des phrases d'une ligne : l'entité devient celle des lignes de la composition. */
 function contexteDeLaLigne(ctx, relation) {
   const r = ctx.entite ? ctx.lc(`modules/${ctx.entite.module}/domain.json`)?.entities?.[ctx.entite.nom]?.relations?.[relation] : null;

@@ -9,7 +9,7 @@ import { libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
 import { resoudre } from '../references.js';
 import { cheminDuGabarit, inventaireDe } from '../documents.js';
-import { contexteDesSources, phraseDeLaSource } from '../phrases-documents.js';
+import { contexteDesSources, entiteDeLaListe, libelleDeLaListe, phraseDeLaColonne, phraseDeLaSource } from '../phrases-documents.js';
 import { FICHIER_APPROBATIONS, etatSurLesEmpreintes, lecteurDEspace } from '../approbation.js';
 import { cheminsDeLEcran } from './fiches-saisie.js';
 
@@ -29,6 +29,47 @@ function inventaireDuGabarit(espace, module, template) {
   }
 }
 
+/**
+ * Lignes répétées d'un document (docs/conception-rapports.md, décision R7) : celles qu'il déclare (rows), puis les champs
+ * du gabarit numérotés de 1 à n sous un même préfixe (« lignes.1.quantite », « lignes.2.quantite »…) que rien ne remplit
+ * encore. [{ prefixe, nombre, colonnes, etat: 'lie' | 'libre', relation?, liste?, correspondance?, chemins? }].
+ */
+function rangeesDuDocument(espace, module, contenu, champs, ctx) {
+  const vus = new Map();
+  for (const c of champs) {
+    const m = /^(.+)\.([1-9]\d*)\.([^.]+)$/.exec(c.nom);
+    if (!m) continue;
+    const g = vus.get(m[1]) ?? { rangs: new Set(), colonnes: new Map(), noms: [] };
+    g.rangs.add(Number(m[2])); g.noms.push(c.nom);
+    if (!g.colonnes.has(m[3])) g.colonnes.set(m[3], { nom: m[3], type: c.type, typeLabel: TYPES_CHAMP[c.type] ?? c.type });
+    vus.set(m[1], g);
+  }
+  const pris = new Set([...Object.keys(contenu.fields ?? {}), ...(Array.isArray(contenu.blank) ? contenu.blank : [])]);
+  const declarees = Object.entries(contenu.rows ?? {}).map(([prefixe, r]) => {
+    const colonnes = [...(vus.get(prefixe)?.colonnes.values() ?? [])];
+    for (const c of Object.keys(r?.fields ?? {})) if (!colonnes.some((x) => x.nom === c)) colonnes.push({ nom: c, horsGabarit: true });
+    const entite = typeof r?.relation === 'string' ? entiteDeLaListe(r.relation, ctx) : null;
+    return {
+      prefixe, nombre: r?.count ?? 0, colonnes, etat: 'lie', relation: r?.relation ?? null, liste: libelleDeLaListe(r, ctx),
+      correspondance: Object.entries(r?.fields ?? {}).map(([colonne, source]) => ({ colonne, source, phrase: phraseDeLaColonne(source, r, ctx) })),
+      chemins: entite ? cheminsDeLEcran(espace, module, `${entite.module}:${entite.nom}`) : [],
+    };
+  });
+  const libres = [...vus].filter(([p, g]) => !Object.hasOwn(contenu.rows ?? {}, p) && g.rangs.size > 1 && Math.max(...g.rangs) === g.rangs.size && !g.noms.some((n) => pris.has(n)))
+    .map(([prefixe, g]) => ({ prefixe, nombre: g.rangs.size, colonnes: [...g.colonnes.values()], etat: 'libre' }));
+  return [...declarees, ...libres];
+}
+
+/** Rangée d'un champ numéroté (« complements.2.quantite » → « complements », colonne « quantite »), parmi celles du document, ou null. */
+function rangeeDuChamp(nom, rangees) {
+  for (const r of rangees) {
+    if (!nom.startsWith(`${r.prefixe}.`)) continue;
+    const [rang, ...colonne] = nom.slice(r.prefixe.length + 1).split('.');
+    if (/^[1-9]\d*$/.test(rang) && Number(rang) <= r.nombre && colonne.length) return { rangees: r, colonne: colonne.join('.') };
+  }
+  return null;
+}
+
 /** Libellé d'un type de champ PDF. */
 const TYPES_CHAMP = { text: 'texte', checkbox: 'case à cocher', radio: 'boutons radio', dropdown: 'liste déroulante', list: 'liste', signature: 'signature', button: 'bouton', image: 'image' };
 
@@ -44,14 +85,20 @@ export function ficheDuDocument(espace, module, nom, contenu) {
   const gabarit = typeof contenu.template === 'string' ? inventaireDuGabarit(espace, module, contenu.template) : null;
   const lies = contenu.fields ?? {};
   const vides = new Set(Array.isArray(contenu.blank) ? contenu.blank : []);
-  const inventaire = (gabarit?.champs ?? []).map((c) => ({
-    ...c, typeLabel: TYPES_CHAMP[c.type] ?? c.type,
-    etat: lies[c.nom] !== undefined ? 'lie' : vides.has(c.nom) ? 'vide' : 'libre',
-  }));
+  const rangees = rangeesDuDocument(espace, module, contenu, gabarit?.champs ?? [], ctx);
+  const inventaire = (gabarit?.champs ?? []).map((c) => {
+    const r = rangeeDuChamp(c.nom, rangees);
+    const parLaRangee = r?.rangees.correspondance?.some((x) => x.colonne === r.colonne);
+    return {
+      ...c, typeLabel: TYPES_CHAMP[c.type] ?? c.type,
+      etat: lies[c.nom] !== undefined || parLaRangee ? 'lie' : vides.has(c.nom) ? 'vide' : 'libre',
+      ...(r ? { rangees: r.rangees.prefixe } : {}),
+    };
+  });
   const connus = new Set(inventaire.map((c) => c.nom));
   // Correspondance : un champ par ligne, dans l'ordre de l'inventaire, puis ceux que le gabarit ne porte plus.
   const correspondance = [
-    ...inventaire.filter((c) => c.etat === 'lie').map((c) => ({ champ: c.nom, source: lies[c.nom], phrase: phraseDeLaSource(lies[c.nom], ctx) })),
+    ...inventaire.filter((c) => lies[c.nom] !== undefined).map((c) => ({ champ: c.nom, source: lies[c.nom], phrase: phraseDeLaSource(lies[c.nom], ctx) })),
     ...Object.entries(lies).filter(([c]) => !connus.has(c)).map(([c, s]) => ({ champ: c, source: s, phrase: phraseDeLaSource(s, ctx), horsGabarit: true })),
   ];
   const rolesDuModule = Object.entries(lc(`modules/${module}/roles.json`)?.roles ?? {});
@@ -66,6 +113,7 @@ export function ficheDuDocument(espace, module, nom, contenu) {
     gabarit: gabarit ? (({ champs: _c, ...g }) => ({ ...g, nom: contenu.template }))(gabarit) : null,
     inventaire,
     correspondance,
+    ...(rangees.length ? { rangees } : {}),
     vides: [...vides].map((c) => ({ champ: c, ...(connus.size && !connus.has(c) ? { horsGabarit: true } : {}) })),
     roles: rolesDuModule.map(([r, d]) => ({ nom: r, label: d?.label ?? r, autorise: Array.isArray(d?.documents) && d.documents.includes(nom) })),
     productions: [...transitions.values()].filter((t) => t.attachTo).map((t) => ({ fonctionnalite: t.fonctionnalite, cycle: t.cycle, transition: t.id, label: t.label, attribut: t.attachTo })),
@@ -78,6 +126,9 @@ export function ficheDuDocument(espace, module, nom, contenu) {
     definition: contenu,
     choixSources: {
       chemins: entite && entite.module === module ? cheminsDeLEcran(espace, module, entite.nom) : [],
+      // Compositions bornées, seules admises par des lignes répétées.
+      listes: entite && entite.module === module ? Object.entries(lc(`modules/${module}/domain.json`)?.entities?.[entite.nom]?.relations ?? {})
+        .filter(([, d]) => d?.composition && Number.isInteger(d.maxItems)).map(([relation, d]) => ({ relation, label: d.label ?? libelleParDefaut(relation), nombre: d.maxItems })) : [],
       etapes: [...etapes.entries()].map(([ref, e]) => ({ ref, label: `${e.label} (${e.circuitLabel})` })),
       transitions: [...transitions.values()].map((t) => ({ id: t.id, label: t.label, fonctionnalite: t.fonctionnalite })),
       // Attributs fichier de l'entité, où joindre le document produit.

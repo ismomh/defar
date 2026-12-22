@@ -214,6 +214,8 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
   const membres = colonnes.map((nom) => enfant?.members[nom] ?? null);
   const modifier = (rang: number, nom: string, valeur: unknown) => onChange(lignes.map((l, i) => (i === rang ? { ...l, [nom]: valeur } : l)));
   const erreurDe = (rang: number, nom: string) => erreurs[`${relation.name}.${rang}.${nom}`] ?? [];
+  const complete = !lectureSeule && relation.maxItems !== undefined && lignes.length >= relation.maxItems;
+  const idDeLaBorne = useId();
   const erreursDeLigne = (rang: number) => erreurs[`${relation.name}.${rang}`] ?? [];
 
   return (
@@ -265,10 +267,11 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
         }}
       />
       {lectureSeule ? null : (
-        <Button className="df-ajout-ligne" type="dashed" icon={<PlusOutlined aria-hidden />} onClick={() => { compteurDeLignes += 1; onChange([...lignes, { _cle: `nouvelle-${compteurDeLignes}` }]); }}>
+        <Button className="df-ajout-ligne" type="dashed" icon={<PlusOutlined aria-hidden />} disabled={complete} aria-describedby={complete ? idDeLaBorne : undefined} onClick={() => { compteurDeLignes += 1; onChange([...lignes, { _cle: `nouvelle-${compteurDeLignes}` }]); }}>
           Ajouter une ligne
         </Button>
       )}
+      {complete ? <span id={idDeLaBorne} className="df-discret" role="status">{`${relation.maxItems} ligne${relation.maxItems === 1 ? '' : 's'} au plus.`}</span> : null}
       {(erreurs[relation.name] ?? []).length ? <div className="df-erreur" role="alert">{erreurs[relation.name]!.join(' ')}</div> : null}
     </div>
   );
