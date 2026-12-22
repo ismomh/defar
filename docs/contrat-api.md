@@ -139,6 +139,7 @@ Le filtre de l'appelant se **combine par ET** avec les filtres de droits : il ne
 | `filter` | Expression JSON Logic encodée dans l'URL, sous-ensemble traduisible, comme pour une liste ; une règle `filter` s'y appelle par `{"rule":"module:nom"}`. Combinée par ET avec les droits |
 | `sort` | Colonnes de tri, séparées par des virgules, `-` devant pour décroissant ; chacune figure dans `group` ou `measure`. Par défaut : les regroupements, croissants |
 | `limit` | Nombre de groupes rendus, de 1 à 500 (défaut : 500) |
+| `source` | Facultatif : `steps` compte les étapes décidées des circuits au lieu des enregistrements (voir « Délais par étape ») ; toute autre valeur est refusée (`400`) |
 
 Il n'y a pas de paramètre `screen` : l'agrégat tient tout entier dans ses paramètres, et quiconque lit l'entité peut agréger ce qu'il voit.
 
@@ -203,6 +204,26 @@ Une entité **cloisonnée** (modèle résolu : `behaviors.dataScope`, capacité 
 - **Plusieurs-plusieurs** (décision 9d) : une relation plusieurs-plusieurs vers une entité cloisonnée ne sert que ses cibles visibles ; à l'écriture, les cibles que l'utilisateur ne voit pas, qu'il n'a donc pas reçues, restent liées.
 - **Désignations** (décision 9c) : les approbateurs, escalades et destinataires désignés par un rôle, et `roleMembers`, sont réduits aux porteurs dont la portée couvre l'enregistrement : `GET /api/tasks` et `canDecide` le reflètent, et un approbateur dont la portée ne couvre plus l'enregistrement ne décide plus (`403`).
 - Sans entité cloisonnée dans le modèle, rien de cela ne s'applique.
+
+### Délais par étape
+
+`GET /api/data/{module}/{Entité}/aggregate?source=steps&…` : le même agrégat, dont chaque unité comptée est une **étape décidée** d'un circuit d'approbation de l'entité, accord ou refus, à chaque tour. Une étape passée ou encore attendue n'est pas comptée. Les étapes sont celles des enregistrements que l'utilisateur voit, lues dans leur historique. Conception : [`conception-rapports.md`](conception-rapports.md), R6.
+
+`group`, `measure` et `filter` citent les membres de l'enregistrement, avec leur valeur d'aujourd'hui, et ceux de l'étape :
+
+| Membre | Type | Valeur |
+|---|---|---|
+| `step` | texte | Libellé de l'étape : celui du modèle en service si l'étape a un nom (`name`), sinon celui gardé par l'historique |
+| `circuit` | texte | Libellé du circuit, de même |
+| `outcome` | texte | « Accord » ou « Refus » |
+| `round` | entier | Tour du circuit, comme dans `_history` |
+| `openedAt`, `decidedAt` | date-heure | Instant où l'étape est devenue attendue, et celui de la décision |
+| `duration` | décimal, 2 décimales | Heures écoulées entre les deux, nuits et jours non ouvrés compris ; `null` si l'ouverture est inconnue (l'étape compte dans `count`, pas dans les autres mesures) |
+
+- Deux étapes de même libellé sont réunies, sauf si `circuit` est aussi un regroupement.
+- `duration` est arrondie avant d'être agrégée ; sa moyenne garde deux décimales. Sa colonne porte `"unit": "hours"` : l'interface écrit « 3 j 4 h » (un jour y vaut 24 heures), un export garde le nombre et ajoute « , en heures » au titre.
+- **Droits** : les membres d'une étape se lisent avec l'enregistrement, comme son historique ; ceux de l'enregistrement gardent la règle « lisible partout ». La personne qui a décidé n'est pas un membre : `by` est refusé (`400`), dans un regroupement comme dans un filtre.
+- **Refus `400`** : entité sans circuit d'approbation ; membre de l'entité qui porte le nom d'un membre d'une étape.
 
 ### Export d'un tableau
 

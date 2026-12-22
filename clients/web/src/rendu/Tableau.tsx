@@ -93,6 +93,8 @@ export function cheminsFiltrables(meta: MetaApplication, entite: Reference | nul
 
 /** Ce que demande la rangée de critères au-dessus d'un tableau (liste ou agrégat). */
 export interface CriteresProposes {
+  /** Métadonnées à lire à la place de celles de l'application : l'entité vue par la source d'un agrégat. */
+  meta?: MetaApplication;
   entite: Reference | null;
   rechercheProposee: boolean;
   recherche: string;
@@ -429,7 +431,8 @@ function useDonnees(c: Composant): Donnees {
 // ---------------------------------------------------------------- critères
 
 export function Criteres({ d }: { d: CriteresProposes }) {
-  const { meta } = useApplication();
+  const application = useApplication();
+  const meta = d.meta ?? application.meta;
   if (!d.rechercheProposee && d.cheminsDeFiltre.length === 0) return null;
   return (
     <div className="df-criteres" role="search">

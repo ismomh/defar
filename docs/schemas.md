@@ -265,3 +265,8 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`scenarios`** : étape `export` (`screen` obligatoire ; `table`, `filter`, `search`) et constats `columns` et `lines`, une ligne ayant au moins une valeur.
 - **`primitives`** (`$defs/resolved`) : la capacité `exports/1`.
 - Le `target` d'un bouton reste l'attribut de wf : son sens pour `"operation": "export"` est contrôlé par le validateur (`export-sans-tableau`).
+
+Étape 2 du même document (22 décembre 2026), délais par étape :
+
+- **`screen`** et **`scenarios`** (étape `aggregate`) : attribut `source`, de seule valeur `steps`, qui demande `measure`.
+- **`primitives`** (`$defs/resolved`) : la capacité `stepDurations/1`.

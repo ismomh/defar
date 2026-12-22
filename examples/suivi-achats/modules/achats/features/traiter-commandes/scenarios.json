@@ -100,6 +100,51 @@
         { "as": "ibrahima", "list": "DemandeAchat", "filter": "enRetard", "expect": { "count": 0 } },
         { "as": "ibrahima", "list": "DemandeAchat", "filter": "commandesEnCours", "expect": { "count": 0 } }
       ]
+    },
+    {
+      "id": "delais-d-approbation",
+      "label": "Le pilotage mesure le temps que prend chaque étape des approbations",
+      "covers": ["screens.pilotage-achats"],
+      "steps": [
+        { "as": "ibrahima", "aggregate": { "screen": "pilotage-achats", "component": "delais-d-approbation" }, "expect": { "rows": [], "total": 0 } },
+        { "as": "awa", "create": "DemandeAchat", "name": "imprimante", "with": { "objet": "Imprimante du service", "categorie": "INFO", "dateBesoin": "2027-03-01", "lignes": [{ "designation": "Imprimante laser", "quantite": 1, "unite": "U", "prixUnitaire": 750000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "imprimante", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "wait": "PT6H" },
+        { "label": "La contrôleuse vise au bout de 6 heures", "as": "mariama", "transition": "viser", "on": "imprimante" },
+        { "wait": "P1D" },
+        { "label": "Le chef de service refuse au bout de 30 heures", "as": "moussa", "transition": "refuser", "on": "imprimante", "with": { "motifRefus": "Joindre trois devis." } },
+        { "label": "Un accord et un refus comptent tous les deux", "as": "ibrahima", "aggregate": { "screen": "pilotage-achats", "component": "delais-d-approbation" },
+          "expect": { "rows": [
+            { "circuit": "Visa de la demande", "step": "Chef de service", "count": 1, "avg:duration": 30, "max:duration": 30 },
+            { "circuit": "Visa de la demande", "step": "Contrôle budgétaire", "count": 1, "avg:duration": 6, "max:duration": 6 }
+          ], "total": 2 } },
+        { "label": "L'acheteuse ne voit pas la demande refusée, donc pas ses délais", "as": "fatou", "aggregate": { "screen": "pilotage-achats", "component": "delais-d-approbation" }, "expect": { "rows": [], "total": 0 } },
+        { "label": "Second tour : la demande est soumise de nouveau", "as": "awa", "transition": "soumettre", "on": "imprimante", "expect": { "awaiting": ["moussa", "mariama"] } },
+        { "wait": "PT2H" },
+        { "as": "moussa", "transition": "viser", "on": "imprimante" },
+        { "wait": "PT10H" },
+        { "label": "La décision d'achat n'a aucune étape à ce montant : elles sont passées, et ne comptent pas", "as": "mariama", "transition": "viser", "on": "imprimante", "expect": { "values": { "statut": "APPROUVEE" } } },
+        { "as": "awa", "create": "DemandeAchat", "name": "papier-a-dessin", "with": { "objet": "Papier à dessin", "categorie": "FOUR", "dateBesoin": "2027-03-01", "lignes": [{ "designation": "Rouleau", "quantite": 4, "unite": "U", "prixUnitaire": 10000 }] } },
+        { "as": "awa", "transition": "soumettre", "on": "papier-a-dessin", "expect": { "awaiting": ["moussa"] } },
+        { "wait": "P3D" },
+        { "label": "Le chef de service vise au bout de 72 heures", "as": "moussa", "transition": "viser", "on": "papier-a-dessin" },
+        { "label": "Chef de service : 30, 2 et 72 heures ; contrôle budgétaire : 6 et 12 heures", "as": "ibrahima", "aggregate": { "screen": "pilotage-achats", "component": "delais-d-approbation" },
+          "expect": { "rows": [
+            { "circuit": "Visa de la demande", "step": "Chef de service", "count": 3, "avg:duration": 34.67, "max:duration": 72 },
+            { "circuit": "Visa de la demande", "step": "Contrôle budgétaire", "count": 2, "avg:duration": 9, "max:duration": 12 }
+          ], "total": 2 } },
+        { "label": "Par tour et par décision", "as": "ibrahima", "aggregate": { "entity": "DemandeAchat", "source": "steps", "group": ["round", "outcome"], "measure": ["count", "sum:duration"] },
+          "expect": { "rows": [
+            { "round": 1, "outcome": "Accord", "count": 2, "sum:duration": 78 },
+            { "round": 1, "outcome": "Refus", "count": 1, "sum:duration": 30 },
+            { "round": 2, "outcome": "Accord", "count": 2, "sum:duration": 14 }
+          ], "total": 3 } },
+        { "label": "Par catégorie, un membre de la demande", "as": "ibrahima", "aggregate": { "entity": "DemandeAchat", "source": "steps", "group": "categorie", "measure": ["count", "min:duration"] },
+          "expect": { "rows": [ { "categorie": "FOUR", "count": 1, "min:duration": 72 }, { "categorie": "INFO", "count": 4, "min:duration": 2 } ] } },
+        { "label": "L'export garde des nombres, et son titre dit l'unité", "as": "ibrahima", "export": { "screen": "pilotage-achats", "table": "delais-d-approbation" },
+          "expect": { "count": 2, "columns": ["Circuit", "Étape", "Décisions", "Délai moyen, en heures", "Délai le plus long, en heures"], "lines": [{ "Étape": "Contrôle budgétaire", "Décisions": 2, "Délai moyen, en heures": 9 }] } },
+        { "label": "Une demandeuse n'a pas le pilotage", "as": "awa", "aggregate": { "screen": "pilotage-achats", "component": "delais-d-approbation" }, "expect": { "refused": "forbidden" } }
+      ]
     }
   ]
 }

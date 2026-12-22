@@ -80,6 +80,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `regroupement-invalide` | screens/*.json | Type du dernier membre admis pour un regroupement ; granularité seulement sur une date ou une date-heure ; date-heure sans granularité refusée |
 | `mesure-invalide` | screens/*.json | Fonction compatible avec le type mesuré (`sum`, `avg` sur un nombre ; `min`, `max` sur un nombre, une date ou une heure ; `countDistinct` hors fichier, image, texte multiligne) |
 | `tri-hors-agregat` | screens/*.json | En mode agrégé, chaque colonne de `sort` figure dans `group` ou `measure` ; hors mode agrégé, aucune colonne préfixée (`sum:…`) |
+| `source-sans-circuit` | screens/*.json, scenarios.json | `source: "steps"` : l'entité a un circuit d'approbation, donc des étapes à compter |
+| `source-ambigue` | screens/*.json, scenarios.json | `source: "steps"` : aucun membre de l'entité ne porte le nom d'un membre d'une étape (`step`, `circuit`, `outcome`, `round`, `openedAt`, `decidedAt`, `duration`) |
 | `id-composant-en-double` | screens/*.json | Les `id` des composants d'un écran sont uniques |
 | `valeur-ignoree` ⚠ | screens/*.json | `value` sur un indicateur agrégé ; `columns` d'un tableau agrégé qui n'a pas autant de libellés que de colonnes ; attributs de maquette `date`, `today`, `lanes`, `series` sur un calendrier, `current` sur un assistant |
 | `agregat-illisible` ⚠ | screens/*.json | Pour un rôle applicatif qui a accès à l'écran, un attribut cité n'est pas lisible par chacun de ses rôles sur l'entité : le composant lui sera retiré (« lisible partout ») |
