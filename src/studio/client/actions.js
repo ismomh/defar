@@ -12,6 +12,8 @@ import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
 import { annulerConfirmation, apresLesSaisies, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
+import { jouerDepuisLaPage } from './vue-scenarios.js';
+import { amorcer, chargerVocabulaire } from './surfaces-scenarios.js';
 import { approuverRendu } from './vue-documents.js';
 
 /**
@@ -33,7 +35,12 @@ async function agirSurSaisie(action, element) {
     element.closest('details[data-menu-actions]')?.removeAttribute('open');
     // L'accès d'un rôle à un objet, ouvert sur la matrice d'un module : la fiche du rôle est lue d'abord.
     if (etat.panneau.startsWith('acces:') && route().vue === 'droits') await lireFiches(fichesDeLaRoute(route()), etat.index?.empreinte);
+    // Le formulaire d'une étape a besoin du vocabulaire du module, lu à sa première ouverture.
+    if (/^etape/.test(etat.panneau) && route().vue === 'scenarios') await chargerVocabulaire();
     dessiner();
+    // « Corriger ce qu'on attend » : le formulaire s'ouvre sur les attentes.
+    const attendu = etat.panneau.endsWith(':attente') ? document.querySelector('[data-groupe-etape*=":attendu"] :is(select, input)') : null;
+    if (attendu) { attendu.focus(); return true; }
     document.querySelector(`:is([data-formulaire="${CSS.escape(etat.panneau)}"], [data-panneau="${CSS.escape(etat.panneau)}"]) :is(input, select, textarea)`)?.focus();
     return true;
   }
@@ -42,6 +49,7 @@ async function agirSurSaisie(action, element) {
     etat.regleContrainte = null;
     etat.valeursPanneau = null;
     etat.panneauRegle = null;
+    if (r.creation && r.vue === 'scenarios') { location.hash = '#/modele/scenarios'; return true; }
     dessiner();
     return true;
   }
@@ -78,9 +86,6 @@ async function agirSurSaisie(action, element) {
   if (action === 'saisie-envoyer') {
     const s = JSON.parse(element.dataset.saisie);
     const r = await envoyer({ element: s.element, operation: operationDuBouton(s) });
-    // Un composant monté ou descendu change de pointeur : le panneau ouvert, indexé par pointeur, se referme (sans quoi il
-    // passait au composant voisin ; relecture de l'étape 9, remarque 7).
-    if (r && !r.sansEffet && s.construire === 'composant' && ['monter', 'descendre'].includes(s.args?.geste) && etat.panneau?.startsWith('composant:')) etat.panneau = null;
     if (r && !saisieEnCours()) dessiner();
     return true;
   }
@@ -262,7 +267,13 @@ export async function agir(action, element) {
       await charger({ garderMessage: true });
       return;
     }
+    if (action === 'scenario-amorce') { amorcer(element.dataset.titre); return; }
+    if (action === 'scenario-deplier') {
+      for (const d of document.querySelectorAll('[data-etapes-scenario] details')) d.open = true;
+      return;
+    }
     if (action === 'scenarios-jouer' || action === 'scenario-jouer') {
+      if (route().vue === 'scenarios') { await jouerDepuisLaPage(action === 'scenario-jouer' ? element.dataset.scenario : null); return; }
       etat.message = { variant: 'info', titre: 'Scénarios en cours…', texte: 'Sur le moteur de référence, données du jeu d\'essai.' };
       dessiner();
       etat.besoin = await appeler('POST', '/api/scenarios/jouer', action === 'scenario-jouer' ? { scenario: element.dataset.scenario } : {});

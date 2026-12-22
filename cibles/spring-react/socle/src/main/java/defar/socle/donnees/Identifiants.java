@@ -34,6 +34,11 @@ public final class Identifiants {
         }
     }
 
+    /** Littéral d'un tableau d'identifiants, à lier à {@code CAST(? AS uuid[])} : un seul paramètre, quel que soit leur nombre. */
+    public static String tableau(java.util.Collection<String> ids) {
+        return ids.stream().map(id -> UUID.fromString(id).toString()).collect(java.util.stream.Collectors.joining(",", "{", "}"));
+    }
+
     /**
      * UUID déterministe déduit d'un texte : les mêmes données d'essai ont les mêmes identifiants, et les
      * mêmes que sur le moteur de référence ({@code identifiantDe} de {@code magasin.js} : deux hachages

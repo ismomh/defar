@@ -276,7 +276,9 @@ export function BoutonDeTransition({ transition, apparence, libelle = '', conten
     if (!resultat) return false;
     message.success(resultat._approval ? `${nom} : votre accord est enregistré` : `${nom} : action enregistrée`);
     // L'enregistrement a quitté la liste de l'écran, ou n'est plus visible : on revient à la liste.
-    if (!resultat._allowed || ecran.selection) retourALaListe();
+    // En vue partagée, la liste ouvre d'elle-même la ligne suivante.
+    const suivra = ecran.panneau?.traitee?.() ?? false;
+    if (!suivra && (!resultat._allowed || ecran.selection)) retourALaListe();
     return true;
   };
   const cliquer = () => {

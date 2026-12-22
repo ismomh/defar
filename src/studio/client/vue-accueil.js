@@ -79,8 +79,8 @@ function parOuCommencer({ depart, droit }, aUnCycle) {
 const NIVEAUX_CAPACITE = { default: 'par défaut', onDemand: 'au besoin', core: 'cœur' };
 /**
  * Carte « Capacités du projet » (docs/conception-capacites.md, section 9) : chaque capacité disponible, son
- * niveau, son origine, son état et ses usages ; une capacité s'active ou se désactive par une proposition
- * (activerCapacite, desactiverCapacite), jamais ici.
+ * niveau, son origine, son état et ses usages ; une capacité s'active ou se désactive sur la page « Application »,
+ * ou par une proposition, jamais ici.
  */
 function carteCapacites(p) {
   const capacites = p.capacites ?? [];
@@ -96,7 +96,7 @@ function carteCapacites(p) {
 <wf-table columns="Capacité|Niveau|Origine|État|Usages">
 ${lignes.join('\n')}
 </wf-table>
-<p class="studio-petit">Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit).${p.differees ? ` ${pluriel(p.differees, 'notion acceptée sans effet', 'notions acceptées sans effet')} dans l'application de référence : voir les informations du validateur.` : ''}</p>
+<p class="studio-petit">Une capacité s'active ou se désactive sur la page <a href="#/modele/application">Application</a>, ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit).${p.differees ? ` ${pluriel(p.differees, 'notion acceptée sans effet', 'notions acceptées sans effet')} dans l'application de référence : voir les informations du validateur.` : ''}</p>
 ${porteesSansEffet(p)}</section>`;
 }
 

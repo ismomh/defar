@@ -108,6 +108,7 @@ Une vue par bloc, chacune avec sa propre surface de saisie.
 - L'écran s'ajuste dans l'**éditeur de wireframes** : déplacer un champ, ajouter un onglet, relier un bouton à une transition ou à une opération, restreindre un composant à des rôles.
 - Les champs `field` proposent les attributs de l'entité, y compris à travers les relations (`salle.nom`).
 - *Amendé le 14 décembre 2026* ([`conception-edition-directe.md`](conception-edition-directe.md), décision 5) : les retouches d'un composant se font sur la fiche de l'écran, dans le studio : libellé, rôles qui le voient, condition (une règle nommée), monter, descendre, retirer, ajouter un champ lié à un attribut. La mise en page (onglets, colonnes, blocs nouveaux) reste dans l'éditeur de wireframes, lancé en ligne de commande ; son import va dans le brouillon, comme une saisie. Un écran nouveau, avec son gabarit, se demande à l'assistant.
+- *Amendé le 22 décembre 2026* ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), DA-28) : un écran se crée et s'organise par blocs dans le studio, sans l'assistant (« Écrans sans l'assistant », plus bas). L'éditeur de wireframes reste disponible pour une mise en page fine.
 
 **Règles** (`rules.json`) : trois façons, de la plus guidée à la plus libre.
 
@@ -622,6 +623,53 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Droits** : la matrice d'un module et la revue d'une proposition reçoivent une colonne « Reprises » (rubrique `imports` de `roles.json`), quand le module déclare une reprise (`avecReprises` de `vues-droits.js`).
 - **Mesure** : saisies de la fiche sur `epreuve-reprise` en médiane 21 ms, la plus lente 49 ms (cible de 300 ms de l'édition directe) ; jugée par `tests/studio-reprises.test.js` quand `DEFAR_MESURES` est posé.
 - **Tests** : `tests/studio-reprises.test.js` (quatre tests du serveur et un parcours dans le navigateur à 1 360 et 390 px : menu, fiche, fichier tenu à l'écart proposé et marqué, compte rendu filtré par onglet et par colonne, saisie d'un rôle, création d'une reprise), joué par le job « Studio dans un navigateur ».
+
+### Studio sans l'assistant, première moitié
+
+**Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; la création d'un écran a suivi (section suivante) ; celle d'un scénario reste à l'assistant jusqu'à la seconde livraison de [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md).
+
+- **Page « Application »** (`#/modele/application`, `client/vue-application.js`, `client/surfaces-application.js`, fiche `src/studio/fiche-application.js`) : créer un module (nom technique tiré du libellé), utiliser un module du catalogue en choisissant ce qu'il apporte, composer le menu (groupe qui reprend un module ou choisit ses entrées ; une entrée hors de tout groupe est signalée), dire qui se connecte, activer et désactiver une capacité (la désactivation se confirme et ses refus s'affichent).
+- **Page « Jeu d'essai »** (`#/modele/essai`, `client/vue-essai.js`) : date du jeu, personas choisis parmi les personnes enregistrées, avec leurs rôles applicatifs ; puis une adresse par objet (`#/modele/essai/<module>/<Entité>`) où ses enregistrements se saisissent par des champs de leur type, relations choisies parmi ce qui existe, lignes d'une composition sous leur enregistrement. Ce que livre un module du catalogue se lit seulement ; un ajout va dans `trial.json`. Un fichier d'essai se dépose toujours par `npm run deposer`.
+- **Premier rôle** : la matrice d'un module sans rôle s'ouvre, vide, avec « Ajouter le premier rôle » ; le premier rôle applicatif se crée au même endroit.
+- **Menu d'une fonctionnalité** : sa fiche liste ses entrées de menu et le groupe où chacune paraît, en ajoute (rangée dans un groupe par la même saisie), en modifie et en supprime.
+- **Limites** : des réglages particuliers du fournisseur de connexion (`auth.params`) ne se changent pas ici ; un groupe du menu s'ordonne en montant ses entrées, les groupes entre eux ne s'ordonnent pas ; un contenu non déposé (fichier, image) reste hors des formulaires.
+- **Tests** : `tests/edition-essai-menu.test.js` ; `tests/studio-application.test.js`, deux parcours dans le navigateur (d'un projet sans module à un persona, à 1 360 et 390 px ; menu, relation et lignes sur `suivi-achats`), joués par le job « Studio dans un navigateur ».
+
+### Écrans sans l'assistant (DA-28, première livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étapes 1 à 4 ; maquette UX-S, disposition A). Captures `26-creer-un-ecran.png` et `27-organiser-un-ecran.png`. Le modèle, le contrat et les cibles ne changent pas, et aucune opération typée n'est ajoutée : tout passe par `POST /api/saisies`, donc par le brouillon, le journal des saisies et « Annuler ».
+
+- **Créer un écran** (`#/modele/ecrans?nouveau=<module>/<fonctionnalité>`, `client/vue-creation-ecran.js`) : sur une seule page, l'objet, la forme (liste, formulaire, liste et fiche, tableau de bord, assistant de saisie, calendrier), le titre et le contenu, avec le rendu à côté, refait à chaque choix. Une forme impossible pour l'objet le dit et dit pourquoi. La page propose aussi le formulaire qu'une liste ouvre, l'entrée de menu et les rôles qui ouvrent la fonctionnalité. La création est **une seule saisie** : une annulation retire l'écran, sa fiche et le menu.
+- **Gabarits** (`src/gabarits-ecran.js`, fonction pure) : des choix aux opérations. **Préparation** (`src/studio/creation-ecran.js`, `POST /api/ecrans/preparer`) : applique ces opérations à blanc et rend l'écran pour une personne du jeu d'essai, sans rien écrire.
+- **Organiser un écran** (fiche de l'écran, `client/surfaces-ecrans.js`) : à côté du rendu, ou dessous quand la fenêtre est étroite, un **plan** par blocs qui tait les composants de pure mise en page. Un bloc se choisit dans le plan ou d'un clic dans le rendu ; il se déplace à la souris, au clavier (Alt + flèches), par « Monter » et « Descendre » ou par « Rangé dans ». Ses réglages sont à côté : libellé, condition, rôles, colonnes et filtres d'un tableau. « Ajouter » propose un champ, une section, un onglet ou une étape, un tableau de lignes, un bouton. Un bloc que la personne choisie ne voit pas est dit « pas montré ici », avec la raison.
+- **Placement** (`client/plan-ecran.js`, fonctions pures) : calcule où un bloc peut aller ; un champ peut changer de section, un bloc passe par-dessus un groupe d'onglets entier. Un composant que le studio ne sait pas écrire reste intact. Un écran changé entre-temps est refusé (`position-perimee`, `element-change`).
+- **Repères** (`src/maquettes/reperes.js`) : l'attribut `data-noeud` relie un élément rendu à son composant. Il n'existe que dans le rendu du groupe « Modèle » ; ni les fichiers du projet ni une page de revue exportée ne le portent.
+- **Scénario tenu à l'écart** : le journal des saisies joint à l'assistant ne donne plus ni son titre ni son contenu (étape 1).
+- **Limites** : renommer un écran et la mise en page au pixel restent hors du studio.
+- **Tests** : `tests/gabarits-ecran.test.js`, `tests/plan-ecran.test.js` (tous les déplacements proposés sur les écrans des projets d'exemple), `tests/studio-creation-ecran.test.js` et `tests/studio-plan-ecran.test.js` (souris, clavier, éditeur de wf), ces deux derniers joués par le job « Studio dans un navigateur ».
+
+### Scénarios : lire et jouer (DA-28, seconde livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étapes 5 à 7).
+
+- **Vue « Scénarios »** du groupe « Modèle » (`#/modele/scenarios`, `client/vue-scenarios.js`) : les scénarios par module et fonctionnalité, avec l'état de leur dernier passage ; à droite, le bilan (verts, rouges, à jouer de nouveau, non joués), « Tout jouer », et les fonctionnalités sans scénario. Un scénario a son adresse, `#/modele/scenarios/<module>/<fonctionnalité>/<scénario>`, et sort dans la recherche. La page Besoin perd son onglet « Scénarios » : elle garde la traçabilité, les verdicts et les liens.
+- **Fiche** (`src/studio/fiche-scenario.js`) : les exigences et hypothèses qu'il vérifie, ce qu'il couvre, sa situation de départ et ses étapes, toutes en phrases (`src/studio/phrases-scenario.js`) avec les libellés du modèle. « Son nom ici » est le nom sous lequel les étapes suivantes reprennent l'enregistrement.
+- **Jouer** : devant chaque attente, « vérifié », « attendu » avec ce qui a été **obtenu**, ou « non joué ». Une étape rouge dit le refus de l'application et mène à la transition ou à l'objet concerné. Au-delà de huit étapes, les vérifications se replient, sauf celles d'une étape rouge ; « Tout déplier » les ouvre.
+- **Ce qui n'est pas un résultat** : une modification du scénario ou du modèle depuis le passage affiche « À jouer de nouveau », avec l'ancien résultat et la cause, sans rien montrer comme vérifié. Un passage arrêté par une panne le dit et garde le résultat d'avant. Un modèle qui a des erreurs ne se joue pas. Les passages vivent en mémoire du studio (`src/studio/passages.js`) : ils ne remplacent pas le bon de livraison.
+- **Tenu à l'écart** : l'analyste le voit et le joue ; pour l'assistant, `element_lire` répond comme pour un nom qui n'existe pas.
+- **Routes** : `GET /api/scenarios` (liste et états), `GET /api/scenarios/passage?module&fonctionnalite&nom` (dernier passage, étape par étape). L'index du modèle n'en porte que le nombre.
+- **Tests** : `tests/phrases-scenario.test.js` (tous les scénarios des projets d'exemple), `tests/studio-scenarios.test.js` (job « Studio dans un navigateur »).
+
+### Scénarios : écrire (DA-28, seconde livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étape 8). Captures `28-scenario-rouge.png` et `29-ecrire-une-etape.png`. Rien ne demande un nom technique ni du JSON.
+
+- **Écrire un scénario** depuis une fonctionnalité (`#/modele/scenarios?nouveau=<module>/<fonctionnalité>`) : un titre et une première étape suffisent.
+- **Une étape** se dit dans l'ordre d'une phrase : qui agit, ce qu'il fait (déclencher une action, créer, modifier, supprimer, ouvrir, consulter une liste, laisser passer du temps), sur quel enregistrement, avec quelles valeurs, puis ce qu'on attend. Les listes viennent du modèle et du jeu d'essai ; un enregistrement créé par une étape précédente se choisit par le nom qu'elle lui a donné. Les gestes rares déjà écrits (reprise, export, constats particuliers) se lisent et se déplacent, sans se modifier ici : ce que le formulaire ne montre pas est gardé tel quel.
+- **Après un passage** : une étape rouge propose « Corriger l'étape » et « Corriger ce qu'on attend » ; une étape verte propose de cocher, parmi ce qui a été obtenu, ce qui devient une attente. Rien n'est coché d'office.
+- **Le scénario** se renomme, se duplique, se tient à l'écart de l'assistant et se supprime ; supprimer retire dans la même saisie ses liens avec les exigences. Chaque geste est une saisie directe du brouillon, donc annulable.
+- **Code** : `src/studio/client/etape-scenario.js` (calcul pur : une étape lue en champs, et l'inverse), `client/surfaces-scenarios.js` (formulaires), `src/studio/vocabulaire-scenario.js` (personas, objets, champs, transitions et enregistrements d'un module, `GET /api/scenarios/vocabulaire?module=`).
+- **Tests** : `tests/etape-scenario.test.js` (chaque étape des projets d'exemple se relit et se réécrit à l'identique), `tests/studio-scenarios.test.js`, et le parcours complet de `tests/studio-application.test.js` : d'un projet vide à un écran et un scénario vert, sans assistant ni JSON. Ce parcours a corrigé trois défauts du premier rôle applicatif : sa création était refusée dans un projet sans rôle, la page « Application » se croyait à jour après lui, et le rôle de module qu'il réunit n'était pas exporté (il l'est désormais dans la même saisie).
 
 ## Ordre de réalisation proposé
 

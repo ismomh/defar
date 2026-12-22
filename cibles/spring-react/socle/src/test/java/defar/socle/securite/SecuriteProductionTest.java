@@ -145,6 +145,12 @@ class SecuriteProductionTest {
     }
 
     @Test
+    void touteReponsePorteSaReferenceMemeUnRefusDeLaSecurite() throws Exception {
+        http.perform(get("/api/meta/session")).andExpect(status().isUnauthorized()).andExpect(header().exists("X-Request-Id"));
+        http.perform(get("/api/meta/public").header("X-Request-Id", "appelant-42")).andExpect(header().string("X-Request-Id", "appelant-42"));
+    }
+
+    @Test
     void lesMetadonneesPubliquesDonnentLeFournisseurDIdentite() throws Exception {
         http.perform(get("/api/meta/public"))
                 .andExpect(status().isOk())

@@ -1,0 +1,80 @@
+// Ce qu'on peut dire dans l'étape d'un scénario (docs/conception-ecrans-scenarios.md, section 6) : qui agit, les objets
+// d'un module et de ses dépendances avec leurs champs, leurs actions et leurs enregistrements d'essai, les avis et les
+// raisons d'un refus. Lecture seule, servie à la page par GET /api/scenarios/vocabulaire ; les scénarios n'y sont pas.
+import { libelleParDefaut } from '../resolution.js';
+import { resoudre } from '../references.js';
+import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
+import { champsDe, enregistrementsDe, nommant, objetsDuJeuDEssai } from './fiche-application.js';
+import { lexiqueDuScenario, RAISONS_DE_REFUS } from './phrases-scenario.js';
+
+const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const SIMPLES = new Set(['manyToOne', 'oneToOne']);
+
+/** Membres dont un scénario peut attendre la valeur : ceux de l'objet (calculés et état compris), puis un cran plus loin. */
+function membresDe(lire, module, nom, champs) {
+  const definition = (m, n) => lire(`modules/${m}/domain.json`)?.entities?.[n];
+  const attributs = (m, n) => Object.entries(objet(definition(m, n)?.attributes)).filter(([, a]) => !['file', 'image'].includes(a?.type) && !a?.renderOnly);
+  const codes = (m, ref) => {
+    const e = resoudre(ref, m);
+    const liste = lire(`modules/${e.module}/domain.json`)?.enums?.[e.nom];
+    return (Array.isArray(liste) ? liste.map((x) => ({ code: x })) : liste?.values ?? []).map((v) => ({ valeur: v.code, libelle: v.label ?? v.code }));
+  };
+  const membre = (m, a, d) => ({ nom: a, label: d.label ?? libelleParDefaut(a), type: d.type, ...(d.type === 'enum' ? { options: codes(m, d.enum) } : {}) });
+  const parNom = new Map(champs.map((c) => [c.nom, c]));
+  // Une relation (ou une référence) reprend le champ de saisie, avec ses choix ; `champ` évite de les servir deux fois.
+  const propres = attributs(module, nom).map(([a, d]) => (d.type === 'reference' ? { nom: a, champ: a } : membre(module, a, d)));
+  const relations = Object.entries(objet(definition(module, nom)?.relations)).filter(([, r]) => SIMPLES.has(r?.kind));
+  const plusLoin = relations.flatMap(([r, d]) => {
+    const t = resoudre(String(d.target ?? ''), module);
+    return attributs(t.module, t.nom).filter(([, a]) => a.type !== 'reference').map(([a, x]) => ({ ...membre(t.module, a, x), nom: `${r}.${a}`, label: `${d.label ?? libelleParDefaut(r)} › ${x.label ?? libelleParDefaut(a)}` }));
+  });
+  return [...propres, ...relations.filter(([r]) => parNom.has(r)).map(([r]) => ({ nom: r, champ: r })), ...plusLoin];
+}
+
+/**
+ * Vocabulaire des étapes d'un scénario du module : { personas, objets, avis, raisons, noms }.
+ * `objets` : [{ ref (tel qu'il s'écrit dans le scénario), cle, label, champs, membres, transitions, enregistrements }] ;
+ * `noms` : tous les noms donnés par le jeu d'essai, pour qu'une étape n'en reprenne pas un.
+ */
+export function vocabulaireDuScenario(espace, module) {
+  const lire = lecteurAvecCatalogue(espace);
+  const x = lexiqueDuScenario(espace, module);
+  const dependances = (lire(`modules/${module}/module.json`)?.dependsOn ?? []).map((d) => d?.module);
+  const modules = [module, ...dependances];
+  const tous = objetsDuJeuDEssai(espace);
+  const transitions = new Map();
+  const etats = new Map(); // objet → attribut qui porte son état : il ne se saisit pas, sauf pour vérifier le refus
+  for (const [f, d] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/features\//.exec(f)?.[1];
+    if (d?.type !== 'workflow' || typeof d.entity !== 'string' || !modules.includes(m)) continue;
+    const e = resoudre(d.entity, m);
+    const cle = `${e.module}:${e.nom}`;
+    if (typeof d.stateField === 'string') etats.set(cle, d.stateField);
+    transitions.set(cle, [...(transitions.get(cle) ?? []), ...(d.transitions ?? []).filter((t) => t?.id && !t.system).map((t) => ({ valeur: t.id, libelle: t.label ?? libelleParDefaut(t.id) }))]);
+  }
+  const noms = [];
+  const objets = tous.map((o) => {
+    const def = lire(`modules/${o.module}/domain.json`)?.entities?.[o.nom];
+    const lignes = enregistrementsDe(espace, o.module, o.nom).map((e) => e.valeurs);
+    for (const v of lignes) if (v._ref) noms.push(v._ref);
+    if (!modules.includes(o.module)) return null;
+    const ref = o.module === module ? o.nom : `${o.module}:${o.nom}`;
+    const champs = champsDe(espace, lire, o.module, o.nom, { cibles: true }).map((c) => (c.nom === etats.get(`${o.module}:${o.nom}`) ? { ...c, etat: true } : c));
+    const enregistrements = lignes.flatMap((v) => {
+      const cle = def?.key ? v[def.key] : undefined;
+      const valeur = v._ref ?? (cle !== undefined ? { entity: ref, key: cle } : null);
+      return valeur === null ? [] : [{ valeur, libelle: String(v[nommant(def)] ?? cle ?? v._ref) }];
+    });
+    return { ref, cle: `${o.module}:${o.nom}`, label: o.label, champs, membres: membresDe(lire, o.module, o.nom, champs), transitions: transitions.get(`${o.module}:${o.nom}`) ?? [], enregistrements };
+  }).filter(Boolean);
+  // Les raisons d'un refus : celles du moteur, puis les règles nommées qui contrôlent ou conditionnent.
+  const regles = [...espace.fichiers].filter(([f]) => f.startsWith(`modules/${module}/features/`) && f.endsWith('/rules.json'))
+    .flatMap(([, d]) => Object.entries(objet(d?.rules)).filter(([, r]) => ['validation', 'condition'].includes(r?.usage)).map(([n]) => ({ valeur: n, libelle: `la règle « ${x.regle(n)} » n'est pas respectée` })));
+  const avis = Object.entries(objet(lire(`modules/${module}/notifications.json`)?.notifications)).map(([n]) => ({ valeur: n, libelle: x.notification(n) }));
+  return {
+    personas: Object.keys(objet(lire('trial.json')?.personas)).map((p) => ({ valeur: p, libelle: x.persona(p) })),
+    objets, noms,
+    avis: [...['approval-requested', 'approval-reminder'].map((v) => ({ valeur: v, libelle: x.notification(v) })), ...avis],
+    raisons: [...RAISONS_DE_REFUS, ...regles, { valeur: true, libelle: 'quelle que soit la raison' }],
+  };
+}

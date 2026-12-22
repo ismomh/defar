@@ -40,6 +40,11 @@ export const etat = {
   brouillon: null, // GET /api/brouillon
   relecture: null, // relecture du brouillon entier (GET /api/brouillon/relecture), vue « Relecture du brouillon »
   sujetRevue: null, // ce que relisent la revue et ses vues : l'identifiant de la proposition, ou « brouillon »
+  scenarios: null, // GET /api/scenarios : liste et état du dernier passage de chacun, vue « Scénarios »
+  passage: null, // dernier passage du scénario ouvert (GET /api/scenarios/passage)
+  vocabulaire: null, // ce qu'une étape peut dire dans un module (GET /api/scenarios/vocabulaire), lu à l'ouverture d'un formulaire
+  jeuEnCours: null, // scénario en train d'être joué (« module:id »), ou « * » pour tous
+  passageArrete: null, // scénario dont le dernier passage s'est arrêté sur une panne : { id, message }
   besoin: null, // GET /api/besoin
   vues: null, // vues métier de la proposition affichée (lignes retenues)
   vuesCle: null,
@@ -70,6 +75,8 @@ export const etat = {
   statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
+  composantChoisi: null, // composant choisi dans le plan d'un écran : { ecran (clé de sa fiche), pointeur }
+  creation: null, // écran en cours de création (vue-creation-ecran.js) : choix faits et dernière préparation du serveur
 };
 
 /** Studio Web : pourquoi le projet est en lecture (« retire » : la personne n'en est plus membre ; « archive » : le projet est archivé ; « lecteur » : son droit ; « main » : une autre personne le modifie), ou null. */
@@ -86,9 +93,10 @@ export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.ass
 
 /**
  * Vues du groupe « Modèle » (#/modele/<vue>…). « parametres » et « structures » n'ont d'entrée au menu que si le
- * modèle s'en sert ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
+ * modèle s'en sert ; « application » (modules, capacités, menu, connexion) et « essai » (personas et données d'essai)
+ * portent sur tout le projet ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
-export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles'];
+export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
 const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
 /** Pages du Studio Web seulement (publication.js, membres.js) : dans le studio local, leur adresse ouvre la vue d'ensemble. */
 const PAGES_WEB = { '/publier': 'publier', '/versions': 'versions', '/membres': 'membres' };
@@ -144,6 +152,9 @@ export const route = () => {
   }
   const v = /^\/modele\/([a-z]+)(\/.*|\?.*)?$/.exec(h);
   if (v && VUES_MODELE.includes(v[1])) {
+    // Pages « Créer un écran » et « Écrire un scénario » : la fonctionnalité qui le reçoit est dans l'adresse.
+    const c = ['ecrans', 'scenarios'].includes(v[1]) ? /^\?nouveau=([^/&]+)\/([^/&]+)$/.exec(v[2] ?? '') : null;
+    if (c) { try { return { vue: v[1], element: null, creation: { module: decodeURIComponent(c[1]), fonctionnalite: decodeURIComponent(c[2]) } }; } catch { /* adresse illisible */ } }
     if (!v[2] || v[2] === '/') return { vue: v[1], element: null };
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };

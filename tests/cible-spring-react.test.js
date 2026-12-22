@@ -103,10 +103,13 @@ test('installation : gabarits d\'exploitation rendus, scripts lisibles par bash,
   const valeurs = valeursDuGabarit(await resoudreGestionSalles());
   const rendus = Object.fromEntries(FICHIERS_DE_DEPLOIEMENT.map((f) => [f, rendre(lireGabarit(f), valeurs)]));
   for (const [fichier, texte] of Object.entries(rendus)) {
-    assert.doesNotMatch(texte.replaceAll("'{{.Config.Image}}'", ''), /\{\{/, `${fichier} : gabarit entièrement rendu`);
+    assert.doesNotMatch(texte.replace(/--format '[^']*'/g, ''), /\{\{/, `${fichier} : gabarit entièrement rendu`);
     if (fichier.endsWith('.sh')) execFileSync('bash', ['-n'], { input: texte });
   }
   assert.match(rendus['exploitation/sauvegarder.sh'], /--format '\{\{\.Config\.Image\}\}'/, 'format de docker inspect rendu tel quel');
+  // Ce qui tourne se compare au bon de livraison : même calcul de l'empreinte du modèle (src/fabrication/chaine.js).
+  const proprietes = rendre(lireGabarit('src/main/resources/application.properties'), valeurs);
+  assert.match(proprietes, new RegExp(`^info\\.modele\\.empreinte=${createHash('sha256').update(JSON.stringify((await resoudreGestionSalles()).modele)).digest('hex')}$`, 'm'));
   const compose = rendus['compose.yaml'];
   const exemple = rendus['production.env.exemple'];
   for (const [, variable] of exemple.matchAll(/^#?(DEFAR_\w+)=/gm)) assert.ok(compose.includes(`\${${variable}`), `${variable} : lue par compose.yaml`);

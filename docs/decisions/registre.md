@@ -339,20 +339,62 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
+### DA-26 — Le studio se suffit sans l'assistant, sauf pour créer un écran ou un scénario
+- **Statut :** **par délégation le 22 déc. 2026** ; première moitié réalisée le même jour, seconde moitié par DA-28. Ismaël peut revenir dessus.
+- **Contexte :** l'édition directe (chantier 13) laissait à l'assistant les modules, les capacités, le menu, le jeu d'essai, les écrans nouveaux et les scénarios ; sur un module sans rôle, le premier ne pouvait pas se créer. Sans IA, un projet vide ne menait à rien.
+- **Options :** (a) des formulaires pour tout, d'un coup ; (b) d'abord ce qui n'est qu'une saisie, puis les écrans et les scénarios après une maquette ; (c) laisser l'assistant obligatoire.
+- **Recommandation et raison :** (b). Créer un écran ou un scénario est un geste de conception, pas une fiche à remplir : la règle « maquette validée avant le code » s'y applique. (c) rend un projet dépendant d'une IA que les règles d'usage (`docs/usage-ia.md`) n'admettent pas toujours.
+- **Choix associés :** deux pages (« Application », « Jeu d'essai ») plutôt que des gestes dispersés ; toute saisie reste une opération typée, gardée par l'empreinte de sa fiche et rangée au brouillon ; ce que livre le catalogue se lit seulement ; pas de dépôt de fichier d'essai dans ces formulaires.
+- **Conséquences :** sept opérations typées de plus (`docs/edition.md`), trois sortes de fiches ; ni le modèle ni le contrat ne changent.
+- **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
+
+### DA-28 — Créer un écran et un scénario dans le studio, sans l'assistant
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, en deux temps : la disposition de la création d'un écran avec la maquette, puis la conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md) (sa section 12), le même jour. Réalisation en neuf étapes et deux livraisons ; les deux livraisons (écrans, puis scénarios ; étapes 1 à 9) réalisées le 22 déc. 2026.
+- **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
+- **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
+- **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.
+- **Numéro :** écrite DA-24 sur la branche de la maquette, renumérotée le même jour (DA-24 est prise par la feuille de route).
+- **Autres choix validés :** les scénarios en vue du groupe « Modèle », la page Besoin gardant le lien avec les exigences ; deux composants nouveaux du système Atelier (rendu sélectionnable, étape de scénario) ; fond `surface-control` pour la ligne choisie d'une liste ; douze corrections à la maquette (R1 à R12) ; cinq opérations typées de scénario, ouvertes aussi à l'assistant avec signalement d'une attente modifiée ; gestes rares et situation de départ en lecture seule ; chantier mené tout de suite, avant d'ouvrir le Studio Web à un analyste.
+- **Conséquences :** aucune sur le modèle, le contrat ni les cibles. Avant toute surface de scénario, le journal des saisies joint à l'assistant doit taire les scénarios tenus à l'écart.
+- **Preuves attendues :** section 10 de la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+
 ## 4 sexies. Exploitation
 
 ### DA-27 — Installer, sauvegarder et restaurer une application
-- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde et la restauration ; supervision et livraison suivent dans le même lot L4.
+- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde, la restauration et la supervision ; la livraison suit dans le même lot L4.
 - **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
 - **Choix :**
   - HTTPS par un mandataire fourni (Caddy), facultatif : certificat de l'organisation par défaut, ACME ou interne sinon ; l'application n'est plus publiée que sur l'hôte lui-même ;
   - des scripts courts livrés avec l'application, plutôt qu'un outil de sauvegarde imposé ; chiffrement et copie hors du serveur restent à l'exploitant ;
   - restauration à côté puis échange, l'ancienne base gardée ; l'exercice suit le même chemin que la vraie restauration ;
   - fournisseur d'identité arrêté : l'application démarre et répond `503`, sans jamais accepter un jeton non vérifié.
-- **Options écartées :** archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
+  - supervision minimale (DA-09) par une commande qui rend un code de sortie, `etat.sh`, lisible par cron comme par tout outil ; chaque requête a une référence, de l'écran de la personne à la ligne de journal ; les journaux des requêtes ne disent ni la personne, ni ce qu'elle cherche, ni une valeur métier ;
+- **Options écartées :** Prometheus et tableaux de bord dès maintenant (une seule application, pas encore d'équipe pour les regarder ; les métriques restent sur le port de gestion) ; archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
 - **Conséquences :** `.env` et `local/` appartiennent à l'exploitant et survivent à une fabrication ; effacer un fichier déposé demanderait de revoir l'ordre de la sauvegarde ; un code d'erreur de plus au contrat (`identity-unavailable`). Aucun modèle ne change.
 - **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
-- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Sauvegarder et restaurer ».
+- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Superviser » et « Sauvegarder et restaurer ».
+
+### DA-31 — Tenue en charge : cible, seuils et réglages de la base
+- **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
+- **Contexte :** chantier 10, PERF-01 à PERF-05. Sur trois ans de demandes fictives, les compteurs, les tâches et les listes dépassaient les seuils.
+- **Options :** (a) corriger les requêtes, ajouter des index et régler la connexion ; (b) un cache dans l'application ; (c) des tables de synthèse tenues à chaque écriture.
+- **Recommandation et raison :** (a). Il suffit, et rien n'est recopié : (b) risque de mêler les droits de deux personnes et ment entre deux instances ; (c) a été essayé pour les approbateurs, sans gain mesurable.
+- **Conséquences :** tables du système en version 10 (index seuls) ; `plan_cache_mode` et `random_page_cost` fixés par connexion ; contrat inchangé. Le banc se lance à la main, hors de l'intégration continue ; `TenueEnChargeTest` y garde le nombre de requêtes par page.
+- **Limite connue :** la liste d'une personne qui a signé près de 150 000 demandes prend environ 0,6 s (p95), pour un seuil de 0,5 s.
+- **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
+
+## 4 septies. Processus
+
+### DA-32 — Remplacer un approbateur absent
+- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.
+- **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
+- **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
+- **Recommandation et raison :** (c). (a) donne bien plus que ce qui attend une décision ; (b) oblige à corriger les circuits ouverts au début, à la fin et à chaque arrêt.
+- **Autres choix :** le remplaçant s'ajoute, il n'y a pas de chaîne ; une personne qui décide en remplacement ne décide qu'une étape par tour ; `by` reste la personne qui a décidé, `onBehalfOf` dit pour qui ; dates obligatoires, aucun motif enregistré ; un intérim long se fait en changeant le titulaire, pas par un remplacement.
+- **Conséquences :** `business-lifecycle` 2.7.0, capacité `delegation/1`, une table du système, quatre routes, ajouts additifs au contrat ; aucun modèle existant ne change. `dotnet-react`, en pause, refusera ces modèles.
+- **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
+- **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
 
 ## 5. Modèle de fiche pour une décision future
 

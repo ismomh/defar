@@ -195,9 +195,9 @@ export const derivations = [];
  * champs portent `nom` ; le bouton porte l'opération, où « $nom » est remplacé par la valeur du champ de ce nom.
  * `id` : clé du formulaire (panneau ouvert par le menu d'actions, etat.panneau).
  */
-export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite, suiteSi, imbrique = false, rester = false, contexte }) {
+export function formulaire({ id, titre, champs, element, op, bouton = 'Enregistrer', aide, suite, suiteSi, imbrique = false, rester = false, contexte, niveau = 4 }) {
   return `<div class="studio-formulaire" role="group" aria-labelledby="titre-${echapper(id)}" data-formulaire="${echapper(id)}">
-  <h4 id="titre-${echapper(id)}">${echapper(titre)}</h4>
+  <h${niveau} id="titre-${echapper(id)}">${echapper(titre)}</h${niveau}>
   ${aide ? `<p class="studio-petit">${echapper(aide)}</p>` : ''}
   <div class="studio-formulaire-champs">${champs.join('\n')}</div>
   <p class="studio-petit studio-formulaire-statut" role="status" data-statut-formulaire></p>
@@ -231,6 +231,7 @@ export function confirmation(cle) {
   const b = c.bilan ?? {};
   const erreurs = (b.introduites ?? []).filter((a) => a.gravite === 'erreur').length;
   const lignes = [
+    c.note ? `<li data-confirmation-note>${echapper(c.note)}</li>` : '',
     b.utilisePar && !c.sansUtilise ? `<li data-confirmation-utilise>${echapper(b.utilisePar.texte)}</li>` : '',
     erreurs ? `<li>${echapper(`${pluriel(erreurs, 'référence restera', 'références resteront')} à corriger : ${erreurs > 1 ? 'elles deviendront des anomalies' : 'elle deviendra une anomalie'} du brouillon`)}</li>` : '',
     b.horsSurfaces ? `<li data-confirmation-hors>${echapper(`${b.horsSurfaces.texte}.`)}</li>` : '',
@@ -311,7 +312,7 @@ function enFile(f) {
 }
 
 /** La ligne d'état de la saisie suit la page vers `adresse` (lue par le changement d'adresse, studio.js). */
-function porterStatut(adresse) {
+export function porterStatut(adresse) {
   etat.statutSuivant = etat.statutSaisie ? { adresse, statut: etat.statutSaisie } : null;
 }
 
@@ -347,7 +348,11 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     const elementFiche = elementDeLaFiche(element);
     const cle = cleFiche(elementFiche);
     // Une opération construite dans la file (constructeurs) : sur la fiche que la page tient maintenant.
-    const operation = typeof operationDonnee === 'function' ? operationDonnee(ficheDe(elementFiche)) : operationDonnee;
+    // Un constructeur rend une opération, ou { operations, choisir? } : plusieurs dans la même saisie (tout ou rien, une
+    // annulation), et le composant à montrer choisi dans le plan de l'écran une fois la saisie écrite.
+    const construit = typeof operationDonnee === 'function' ? operationDonnee(ficheDe(elementFiche)) : operationDonnee;
+    const operation = construit?.operations ? construit.operations[0] : construit;
+    if (construit?.operations?.length > 1) suite = construit.operations.slice(1);
     if (operation?.erreur) {
       if (aBlanc) throw new Error(operation.erreur);
       // Une case refusée sur place (contrôle local) reprend l'état qu'elle avait.
@@ -398,6 +403,7 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     }
     // Redessin depuis la réponse (décision 16) : la fiche à jour et son empreinte, puis l'état du projet et l'index
     // du seul module touché ; les événements du flux qui portent cette écriture sont ignorés (etat.ecritures).
+    if (construit?.choisir !== undefined) etat.composantChoisi = construit.choisir && { ecran: cle, pointeur: construit.choisir };
     if (r.fiche) etat.fiches.set(cle, { empreinte: r.empreinte, fiche: r.fiche });
     if (elementFiche.sorte === 'besoin' && etat.besoin) etat.besoin.empreinteElement = r.empreinteElement ?? null;
     // Revenue dans le champ avant la réponse : sa nouvelle saisie n'est pas redessinée sous elle.
@@ -565,6 +571,7 @@ function elementCree(op, v, element = null) {
   const o = remplir(op, v);
   if (o.op === 'ajouterWorkflow') return { sorte: 'cycle', module: o.module, fonctionnalite: o.fonctionnalite, nom: (o.fichier ?? 'workflow.json').slice(0, -5) };
   if (o.op === 'ajouterTransition' && element?.sorte === 'cycle') return { sorte: 'transition', module: o.module, fonctionnalite: o.fonctionnalite, cycle: element.nom, nom: o.transition?.id };
+  if (o.op === 'ajouterModule') return { sorte: 'module', module: o.module, nom: o.module };
   if (o.op === 'ajouterRole') return { sorte: 'role', module: o.module, nom: o.role };
   if (o.op === 'renommer' && o.genre === 'role') return { sorte: 'role', module: o.module, nom: o.nouveau };
   if (o.op === 'ajouterRoleApplication') return { sorte: 'roleApplicatif', nom: o.role };
@@ -572,6 +579,7 @@ function elementCree(op, v, element = null) {
   if (o.op === 'ajouterDocument') return { sorte: 'document', module: o.module, nom: o.document };
   if (o.op === 'ajouterReprise') return { sorte: 'reprise', module: o.module, nom: o.reprise };
   if (o.op === 'renommer' && o.genre === 'reprise') return { sorte: 'reprise', module: o.module, nom: o.nouveau };
+  if (o.op === 'ajouterScenario') return { sorte: 'scenario', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.scenario?.id };
   if (o.op === 'ajouterRegle') return { sorte: 'regle', module: o.module, fonctionnalite: o.fonctionnalite, nom: o.regle };
   if (o.op === 'ajouterFonctionnalite') return { sorte: 'fonctionnalite', module: o.module, nom: o.fonctionnalite };
   if (o.op === 'ajouterAttribut' || o.op === 'ajouterRelation') return { sorte: 'membre', module: o.module, entite: o.entite, nom: o.attribut ?? o.relation };
@@ -606,7 +614,7 @@ export async function validerConfirmation() {
   etat.confirmation = null;
   // Après la suppression d'un membre ou d'une entité, la fiche de ce qui reste ; après un renommage, l'élément renommé.
   // L'adresse change dès la réponse, avant le rechargement : la page ne relit pas la fiche de ce qui n'existe plus.
-  const vers = c.ouvrir ? adresseDe(c.ouvrir) : null;
+  const vers = c.adresse ?? (c.ouvrir ? adresseDe(c.ouvrir) : null);
   const ailleurs = vers && vers !== location.hash;
   const r = await envoyer({ element: c.element, operation: c.operation, apres: (x) => { if (ailleurs && x?.fiche !== undefined) { etat.focusFiche = true; porterStatut(vers); location.hash = vers; } } });
   if (!r || r.sansEffet) { dessiner(); return; }
@@ -622,7 +630,8 @@ export function operationDuBouton({ op, construire, args }) {
 
 /**
  * Bouton d'un geste (data-action="saisie-geste") : une suppression, un retrait, confirmés d'abord (décision 6).
- * geste : { cle, element, op | construire et args, cible?, titre, verbe?, icone?, ouvrir?, sansUtilise? }.
+ * geste : { cle, element, op | construire et args, cible?, titre, verbe?, icone?, ouvrir? (élément) ou
+ * adresse?, note? (ce que l'analyste doit savoir avant), sansUtilise? }.
  */
 const suffixeSr = (sujet) => (sujet ? `<span class="wf-sr"> ${echapper(sujet)}</span>` : '');
 export function boutonGeste({ libelle, icone = 'trash', danger = true, sujet, ...geste }) {
