@@ -202,7 +202,7 @@ capacité, le chargeur du modèle refuse la rubrique `documents`, la rubrique `d
   `value` (chemin d'attributs à travers des relations vers un, lu comme le système ; à la demande, la suite
   d'un chemin qui traverse une relation vers une entité cloisonnée vaut vide si la cible n'est pas visible à un
   rôle qui cite le document), `step` (dernier tour du circuit dans `defar_approbation`, puis dernière entrée
-  d'étape de ce tour dans `defar_historique`), `transition` (dernière entrée de la transition), `show` (`by`,
+  d'étape de ce tour dans `defar_historique`), `transition` (dernière entrée de la transition), `show` (`by`, `onBehalfOf`,
   `at`, `outcome`, `signature` : spécimen du registre dont le titulaire est l'enregistrement utilisateur de la
   personne consignée), `status`, `verification`, `blank`. La mise en forme des textes suit le type du membre
   (`defar.socle.moteur.MiseEnForme`, tirée des notifications) ; un texte est normalisé en NFC, ses fins de ligne

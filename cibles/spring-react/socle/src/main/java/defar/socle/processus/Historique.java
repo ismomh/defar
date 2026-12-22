@@ -289,9 +289,10 @@ final class Historique {
      * @param instant    instant ISO
      * @param par        identifiant de connexion, ou {@code null} pour le système
      * @param parLibelle nom affiché de la personne au moment de l'acte
+     * @param pourLibelle nom affiché de la personne remplacée, ou {@code null} si la décision a été prise en son propre nom
      * @param issue      issue d'une étape ({@code approved}, {@code rejected}, {@code skipped}), ou {@code null}
      */
-    record Acte(String instant, String par, String parLibelle, String issue) {
+    record Acte(String instant, String par, String parLibelle, String pourLibelle, String issue) {
     }
 
     /** Dernière entrée d'étape {@code etape} du tour {@code run} d'un circuit, ou {@code null} si l'étape n'y est pas décidée. */
@@ -318,7 +319,8 @@ final class Historique {
             return null;
         }
         Ligne l = lignes.get(0);
-        return new Acte(l.instant(), l.par(), l.parLibelle(), l.issue());
+        String pour = l.libelles().get(POUR) instanceof Map<?, ?> personne && personne.get("label") instanceof String nom ? nom : null;
+        return new Acte(l.instant(), l.par(), l.parLibelle(), pour, l.issue());
     }
 
     /**

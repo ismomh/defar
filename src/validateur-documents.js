@@ -108,6 +108,27 @@ function inventaireDuDocument(v, m, nom, d, fichier) {
   return inventaire.problemes.length ? null : inventaire;
 }
 
+/**
+ * Décision que le document montre (nom ou signature) alors qu'un remplaçant a pu la prendre, sans champ qui dise pour
+ * qui (docs/conception-remplacements.md, section « Documents ») : un avertissement par étape ou transition.
+ */
+function signalerLesRemplacementsTus(v, fichier, base, d, workflows) {
+  const admetUnRemplacant = (source) => workflows.some((w) => {
+    const circuit = source.step !== undefined ? source.step.split('.')[0] : (w.transitions ?? []).find((t) => t.id === source.transition)?.approval;
+    return Boolean(circuit && w.approvals?.[circuit]?.delegation);
+  });
+  const acte = (source) => (source.step !== undefined ? `step ${source.step}` : source.transition !== undefined ? `transition ${source.transition}` : null);
+  const champs = Object.entries(d.fields ?? {}).filter(([, s]) => acte(s));
+  const dits = new Set(champs.filter(([, s]) => s.show === 'onBehalfOf').map(([, s]) => acte(s)));
+  for (const [nom, source] of champs) {
+    if (!['by', 'signature'].includes(source.show) || dits.has(acte(source)) || !admetUnRemplacant(source)) continue;
+    dits.add(acte(source));
+    const quoi = source.step !== undefined ? `l'étape « ${source.step} »` : `la transition « ${source.transition} »`;
+    v.avertissement('remplacement-non-mentionne', fichier, pointeur(...base, 'fields', nom),
+      `le circuit admet un remplaçant, mais le document ne dit pas pour qui ${quoi} a été décidée : liez un champ de texte à la personne remplacée (show : onBehalfOf)`);
+  }
+}
+
 /** Sortes de champ admises par une source, et ce qu'elle y écrit (pour le message). */
 function sortesAdmises(source, feuille) {
   if (source.status || source.verification) return ['text'];
@@ -235,6 +256,7 @@ export function verifierDocuments(v, m) {
         }
       }
     }
+    signalerLesRemplacementsTus(v, fichier, base, d, workflows.filter((w) => w.entity === d.entity));
     if (champs) {
       for (const n of champs.keys()) {
         if (!Object.hasOwn(d.fields ?? {}, n) && !vides.has(n)) {

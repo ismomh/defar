@@ -153,6 +153,7 @@ function valeurDuChamp(moteur, contexte, champ, source) {
   if (!entree) return { canon: null };
   switch (source.show) {
     case 'by': return { canon: texte(entree.by?.label) };
+    case 'onBehalfOf': return { canon: texte(entree.onBehalfOf?.label) };
     case 'at': return { canon: texte(formater(moteur, entree.at)) };
     case 'outcome': return { canon: texte(ISSUES[entree.outcome] ?? entree.outcome) };
     case 'signature': {

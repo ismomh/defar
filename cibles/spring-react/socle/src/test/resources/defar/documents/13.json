@@ -364,13 +364,17 @@
         "attribute": "image"
       },
       "fields": {
-        "texte": {
-          "step": "visas.chef",
-          "show": "outcome"
-        },
         "multiligne": {
-          "step": "visas.magasin",
-          "show": "outcome"
+          "step": "visas.chef",
+          "show": "by"
+        },
+        "nom_ŋ": {
+          "step": "visas.chef",
+          "show": "onBehalfOf"
+        },
+        "texte": {
+          "step": "autre.chef",
+          "show": "onBehalfOf"
         }
       },
       "blank": []

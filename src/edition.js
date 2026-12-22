@@ -924,14 +924,14 @@ function verifierSource(source) {
     value: () => typeof source.value === 'string' && /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(source.value),
     'options,value': () => typeof source.value === 'string' && source.options && typeof source.options === 'object' && !Array.isArray(source.options)
       && Object.keys(source.options).length > 0 && Object.values(source.options).every((x) => typeof x === 'string' && x),
-    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'at', 'outcome', 'signature'].includes(source.show),
-    'show,transition': () => typeof source.transition === 'string' && ['by', 'at', 'signature'].includes(source.show),
+    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'onBehalfOf', 'at', 'outcome', 'signature'].includes(source.show),
+    'show,transition': () => typeof source.transition === 'string' && ['by', 'onBehalfOf', 'at', 'signature'].includes(source.show),
     status: () => source.status === true,
     verification: () => source.verification === true,
   }[cles];
   if (!forme || !forme()) {
-    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, '
-      + '{ transition: "id", show: by|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
+    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, '
+      + '{ transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
   }
 }
 

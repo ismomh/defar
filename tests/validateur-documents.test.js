@@ -232,6 +232,18 @@ describe('validation des documents', () => {
       }
     });
 
+    test('étape d\'un circuit à remplaçant montrée sans la personne remplacée : avertissement remplacement-non-mentionne, un par étape', () => {
+      const deleguer = (p) => { workflow(p).approvals.visas.delegation = true; };
+      const tus = (r) => r.anomalies.filter((a) => a.code === 'remplacement-non-mentionne').map((a) => [a.gravite, a.fichier, a.chemin]);
+      const r = verifier(deleguer);
+      assert.deepEqual(tus(r), [['avertissement', DOCUMENTS, CHAMP('visa_chef')], ['avertissement', DOCUMENTS, CHAMP('visa_magasin')]], formaterAnomalies(r.anomalies));
+      const dit = verifier((p) => { deleguer(p); doc(p).fields.issue_magasin = { step: 'visas.magasin', show: 'onBehalfOf' }; });
+      assert.deepEqual(tus(dit), [['avertissement', DOCUMENTS, CHAMP('visa_chef')]]);
+      const sansNom = verifier((p) => { deleguer(p); for (const c of ['visa_chef', 'visa_chef_signature', 'visa_magasin', 'visa_magasin_signature']) doc(p).fields[c] = { value: 'motif' }; });
+      assert.deepEqual(tus(sansNom), [], 'une date ou une issue seule ne nomme personne');
+      const transition = verifier((p) => { deleguer(p); const w = workflow(p); doc(p).fields.visa_chef_date = { transition: w.transitions.find((t) => t.approval === 'visas').id, show: 'by' }; });
+      assert.equal(tus(transition).some(([, , c]) => c === CHAMP('visa_chef_date')), true);
+    });
     test('membre caché à un rôle qui obtient le document : avertissement document-revele-membre', () => {
       const r = verifier((p) => { roles(p).chef.entities.DemandeSortie = { access: 'read', attributes: { motif: 'none' } }; });
       assert.match(attendre(r, { code: 'document-revele-membre', fichier: DOCUMENTS, chemin: CHAMP('motif', 'value'), gravite: 'avertissement' }), /le rôle « chef » peut obtenir le document « bon-de-sortie », qui affiche « motif »/);

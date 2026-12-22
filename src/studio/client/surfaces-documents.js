@@ -21,9 +21,9 @@ function optionsDeSource(d, champActuel) {
   const c = d.choixSources ?? {};
   const options = [
     ...(c.chemins ?? []).map((x) => ({ valeur: { value: x.chemin }, libelle: `Valeur : ${x.label}` })),
-    ...(c.etapes ?? []).flatMap((e) => [['by', 'nom de la personne qui a décidé'], ['at', 'date de la décision'], ['outcome', 'issue'], ['signature', 'signature']]
+    ...(c.etapes ?? []).flatMap((e) => [['by', 'nom de la personne qui a décidé'], ['onBehalfOf', 'nom de la personne remplacée'], ['at', 'date de la décision'], ['outcome', 'issue'], ['signature', 'signature']]
       .map(([show, quoi]) => ({ valeur: { step: e.ref, show }, libelle: `Étape « ${e.label} » : ${quoi}` }))),
-    ...(c.transitions ?? []).flatMap((t) => [['by', 'nom de la personne qui l\'a déclenchée'], ['at', 'date'], ['signature', 'signature']]
+    ...(c.transitions ?? []).flatMap((t) => [['by', 'nom de la personne qui l\'a déclenchée'], ['onBehalfOf', 'nom de la personne remplacée'], ['at', 'date'], ['signature', 'signature']]
       .map(([show, quoi]) => ({ valeur: { transition: t.id, show }, libelle: `Transition « ${t.label} » : ${quoi}` }))),
     { valeur: { status: true }, libelle: 'Mention « Document définitif » ou « non définitif »' },
     { valeur: { verification: true }, libelle: 'Code de vérification du document produit' },
