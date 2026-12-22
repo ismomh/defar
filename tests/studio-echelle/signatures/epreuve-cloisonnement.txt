@@ -1,4 +1,4 @@
-== accueil d73da1617df56ca1 (329 éléments)
+== accueil ce266ca5fcbe1a23 (341 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -46,6 +46,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -117,6 +121,14 @@ body [class="studio-app"]
        div
         h1 « Demandes d'accès aux locaux »
         p « Module Accès aux locaux · version 0.1.0 · catalogue rh-socle, business-lifecycle »
+      section [aria-labelledby="studio-dernier-bon" class="studio-bon-carte" data-carte-bon=""]
+       div [class="studio-bon-tete"]
+        h2 « Dernier bon de livraison »
+       p « Fabriquer vérifie l'application entière à partir du modèle, puis rend un bon à lire et à signer. »
+       div [class="studio-actions"]
+        wf-button [data-action="bon-fabriquer"]
+         button [class="wf-btn wf-btn-primary"]
+          span « Fabriquer »
       section [aria-labelledby="studio-a-traiter" class="studio-section"]
        h2 « À traiter »
        p [class="studio-petit"] « Rien à traiter : aucune proposition en attente, aucune erreur. Écrivez une demande à l'assistant pour faire évoluer l'application. »
@@ -328,7 +340,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin 2a80151644d47b3d (144 éléments)
+== besoin cd033c5c6ee44fef (148 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -378,6 +390,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -473,7 +489,7 @@ body [class="studio-app"]
       p
        a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 19 scénarios »
  noscript
-== anomalies cd5376a30f7bb289 (149 éléments)
+== anomalies 10f664630fd5b5f7 (153 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -523,6 +539,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -623,7 +643,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 95705a07bb8f23b4 (246 éléments)
+== objets 56d823c25ae5f7c0 (250 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -673,6 +693,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -870,7 +894,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 3e38841030637ca3 (193 éléments)
+== cycles 0b1434b19dd89407 (197 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -920,6 +944,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -1064,7 +1092,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans e821cf9d6f78bb99 (220 éléments)
+== ecrans c6b2997a3618f2fb (224 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1114,6 +1142,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -1285,7 +1317,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 71e9af5f80d32997 (297 éléments)
+== droits 45c2d6d78603c062 (304 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1335,6 +1367,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -1476,6 +1512,9 @@ body [class="studio-app"]
              strong
              span [class="studio-petit"]
       section [aria-label="Droits choisis" class="studio-revue-detail studio-fiche-modele" data-modele-detail=""]
+       nav [aria-label="Manière de lire les droits" class="studio-droits-onglets"]
+        a [aria-current="page" href="#/modele/droits"] « Matrice »
+        a [href="#/modele/droits/@expliquer"] « Expliquer un droit »
        div [class="studio-fiche" data-matrice-application=""]
         div [class="studio-detail-modele-tete"]
          div
@@ -1583,7 +1622,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 819dd0346dda61f9 (148 éléments)
+== automatismes d4620a0752b28db4 (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1633,6 +1672,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -1732,7 +1775,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 7278baa9653d094d (169 éléments)
+== parametres d1b73740f84d7e90 (173 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1782,6 +1825,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -1902,7 +1949,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 5b8fe9b779b79411 (216 éléments)
+== structures 5a89b4602c3d6f4e (220 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1952,6 +1999,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -2119,7 +2170,7 @@ body [class="studio-app"]
               a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
               a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
  noscript
-== assistant eee1f3f80346897d (149 éléments)
+== assistant e9b2f7ad6daf4818 (153 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2169,6 +2220,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -2269,7 +2324,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 83673a08ef5faee0 (132 éléments)
+== propositions 4e763fc569518a29 (136 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2319,6 +2374,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -2402,7 +2461,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 8ef26975b4860c0c (132 éléments)
+== brouillon 3729d5298e2bf6f7 (136 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2452,6 +2511,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -2535,7 +2598,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle abb86ebf9f260448 (160 éléments)
+== nouvelle 40fc32763d7ac9ce (164 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2587,6 +2650,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -2696,7 +2763,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 21712217947b4b76 (408 éléments)
+== ecran-choisi cb131e58e8d94632 (412 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2748,6 +2815,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -3105,7 +3176,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/acces/demander-acces/demande-list"] « Demandes d'accès »
             span [class="studio-petit"] « par lien vers l'écran · Accès aux locaux »
  noscript
-== propositions-en-attente b77e742f821f17a2 (147 éléments)
+== propositions-en-attente 26e7749c6417eb0d (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3155,6 +3226,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -3253,7 +3328,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 59e1338e22f88e47 (245 éléments)
+== revue 631598ce4851f32b (249 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3308,6 +3383,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -3499,7 +3578,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 300d15875bb0819c (191 éléments)
+== brouillon-ouvert 237a5169931b8c6a (195 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3549,6 +3628,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]
@@ -3691,7 +3774,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 2447ecf00a6fea45 (254 éléments)
+== relecture-brouillon 8b547bf933d2fa33 (258 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3746,6 +3829,10 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Anomalies »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [class="wf-sidebar-link" href="#/bon"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
          a [class="wf-sidebar-link" href="#/modele/application"]

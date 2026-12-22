@@ -1,0 +1,62 @@
+# Studio Web sur un petit serveur : le studio, et Caddy qui porte HTTPS (docs/studio-web.md, « Installer sur un serveur »).
+# Réglages dans un fichier .env à côté de celui-ci (modèle : reglages.env.exemple). Aucun autre service.
+name: defar-studio
+
+x-journaux: &journaux
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+services:
+  studio:
+    build:
+      context: ../..
+      dockerfile: deploiement/studio-web/Dockerfile
+      args:
+        DEFAR_IMAGE_NODE: ${DEFAR_IMAGE_NODE:-node:22-bookworm-slim}
+    image: ${DEFAR_IMAGE_STUDIO:-defar-studio-web}
+    environment:
+      DEFAR_STUDIO_ADRESSE: https://${DEFAR_NOM_STUDIO:?nom du studio à fournir, par exemple studio.exemple.org}
+      DEFAR_STUDIO_ADRESSE_ESSAI: https://${DEFAR_NOM_ESSAI:?nom de l'essai à fournir, par exemple essai-studio.exemple.org}
+      DEFAR_STUDIO_ADMINISTRATEUR: ${DEFAR_STUDIO_ADMINISTRATEUR:?identifiant de l'administrateur à fournir}
+      # Facultatifs : fournisseur d'identité, puis assistant (docs/usage-ia.md avant de poser une clé).
+      DEFAR_STUDIO_COMPTES: ${DEFAR_STUDIO_COMPTES:-}
+      DEFAR_STUDIO_OIDC_EMETTEUR: ${DEFAR_STUDIO_OIDC_EMETTEUR:-}
+      DEFAR_STUDIO_OIDC_CLIENT: ${DEFAR_STUDIO_OIDC_CLIENT:-}
+      DEFAR_STUDIO_OIDC_SECRET: ${DEFAR_STUDIO_OIDC_SECRET:-}
+      DEFAR_STUDIO_IA_CLE: ${DEFAR_STUDIO_IA_CLE:-}
+      DEFAR_STUDIO_IA_PLAFOND_MOIS: ${DEFAR_STUDIO_IA_PLAFOND_MOIS:-}
+      DEFAR_STUDIO_IA_PLAFOND_PROJET: ${DEFAR_STUDIO_IA_PLAFOND_PROJET:-}
+      DEFAR_STUDIO_IA_MODELE: ${DEFAR_STUDIO_IA_MODELE:-}
+    volumes:
+      - donnees:/donnees
+    # Rien n'est écrit hors des données et du dossier temporaire ; aucun privilège du noyau.
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: ${DEFAR_MEMOIRE:-6g}
+    pids_limit: 1024
+    stop_grace_period: 30s
+    logging: *journaux
+    restart: unless-stopped
+
+  mandataire:
+    image: ${DEFAR_IMAGE_MANDATAIRE:-caddy:2}
+    depends_on:
+      studio: { condition: service_healthy }
+    environment:
+      DEFAR_NOM_STUDIO: ${DEFAR_NOM_STUDIO}
+      DEFAR_NOM_ESSAI: ${DEFAR_NOM_ESSAI}
+      DEFAR_CERTIFICAT: ${DEFAR_CERTIFICAT:-acme}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data
+    ports: ["80:80", "443:443"]
+    security_opt: ["no-new-privileges:true"]
+    logging: *journaux
+    restart: unless-stopped
+
+volumes:
+  donnees:
+  certificats:

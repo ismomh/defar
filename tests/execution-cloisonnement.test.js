@@ -295,6 +295,39 @@ describe('cloisonnement : canal 9c, désignations réduites', () => {
     assert.equal(moteur.magasin.lire('acces:DemandeMateriel', r.corps.id).statut, 'ACCORDEE');
   });
 
+  test('une tâche porte la structure de son enregistrement, avec les droits de la personne', () => {
+    const taches = ({ appeler, demande }, persona) => {
+      assert.equal(appeler('lea', 'POST', `${D}/${demande('Gants de manutention').id}/transitions/soumettre`, {}).status, 200);
+      const r = appeler(persona, 'GET', '/api/tasks');
+      assert.equal(r.corps.items.length, 1, JSON.stringify(r.corps));
+      return r.corps.items[0];
+    };
+    const intact = preparer();
+    const { id } = intact.structure('ANT-LOG-N');
+    assert.deepEqual(taches(intact, 'yann').structure, { id, _display: 'Antenne logistique du site Nord' });
+
+    // Un membre du chemin que la personne ne lit pas : la clé est absente, comme fields=demandeur.structure sur la fiche.
+    const illisible = preparer((m) => { m.moduleRoles['acces:gestionnaire-materiel'].entities['rh-socle:Agent'] = { access: 'read', create: false, update: false, delete: false, attributes: { structure: 'none' } }; });
+    assert.equal('structure' in taches(illisible, 'yann'), false);
+    const fiche = illisible.appeler('yann', 'GET', D, null, { fields: 'demandeur.structure' }).corps.items[0];
+    assert.equal('structure' in fiche.demandeur, false);
+
+    // Un enregistrement sans structure, que décide un rôle à portée « all » : null.
+    const vide = preparer((m) => { m.workflows.find((w) => w.entity === 'acces:DemandeMateriel').approvals.accord.steps[0].approver = { role: 'acces:controleur-materiel' }; });
+    assert.equal(taches(vide, 'nora').structure.id, vide.structure('ANT-LOG-N').id);
+    vide.agent('N101').structure = null;
+    assert.equal(vide.appeler('nora', 'GET', '/api/tasks').corps.items[0].structure, null);
+  });
+
+  test('une tâche d\'une entité non cloisonnée n\'a pas de structure', () => {
+    const { appeler } = preparer();
+    const r = appeler('lea', 'POST', '/api/data/acces/DemandeAcces', { objet: 'Archives', zone: 'ENTREPOT', dateAcces: '2027-01-15' }, { transition: 'soumettre' });
+    assert.equal(r.status, 201, JSON.stringify(r.corps));
+    const [tache] = appeler('hugo', 'GET', '/api/tasks').corps.items;
+    assert.equal(tache.record.id, r.corps.id);
+    assert.equal('structure' in tache, false);
+  });
+
   test('un approbateur désigné ne décide plus si sa portée ne couvre plus l\'enregistrement', () => {
     const { appeler, demande, moteur, agent, structure } = preparer();
     const gants = demande('Gants de manutention');

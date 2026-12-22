@@ -19,6 +19,8 @@ import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
+import { choisirDansLaQuestion } from './vue-explication.js';
+import { marquerReserve, retenirSignataire } from './vue-bon.js';
 import { agirPlan, clavierDuPlan, cliquerRendu, glisserPlan } from './surfaces-ecrans.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { agirCreation, changerCreation, choisirForme, montrerEcranCree } from './vue-creation-ecran.js';
@@ -158,6 +160,9 @@ document.addEventListener('change', (ev) => {
     location.hash = adresseAnomalies(filtres);
     return;
   }
+  // « Expliquer un droit » : un choix de la question change l'adresse, donc la réponse.
+  const choixExplication = ev.target.closest('wf-select[data-explication-choix]');
+  if (choixExplication) { choisirDansLaQuestion(choixExplication.dataset.explicationChoix, ev.target.selectedIndex); return; }
   const personneStructures = ev.target.closest('wf-select[data-personne-structures]');
   if (personneStructures) {
     const id = personneStructures.dataset.ids.split(' ')[ev.target.selectedIndex];
@@ -206,6 +211,9 @@ document.addEventListener('change', (ev) => {
     if (texte) texte.textContent = `La page de revue montre chaque écran touché une fois${n ? ` · ${n > 1 ? `${n} personas ajoutés` : '1 persona ajouté'} à la page de revue` : ''}.`;
     return;
   }
+  // Bon de livraison : une réserve marquée lue, ou de nouveau à lire.
+  const reserve = ev.target.closest('wf-checkbox[data-reserve-lue]');
+  if (reserve) { marquerReserve(reserve.dataset.reserveLue, ev.target.checked); return; }
   const hote = ev.target.closest('wf-checkbox[data-indice]');
   if (!hote) return;
   const i = Number(hote.dataset.indice);
@@ -221,6 +229,8 @@ document.addEventListener('input', (ev) => {
   if (conv) etat.conv[conv.dataset.conv] = ev.target.value;
   const motif = ev.target.closest('[data-motif]');
   if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
+  const signataire = ev.target.closest('wf-input[data-signataire]');
+  if (signataire) retenirSignataire(signataire.dataset.signataire, ev.target.value);
   const parDocument = ev.target.closest('wf-input[data-document-par]');
   if (parDocument) retenirNom(ev.target.value);
   if (ev.target.matches('input[data-maj-valeur]')) saisirValeur(ev.target.dataset.majValeur, ev.target.value);
