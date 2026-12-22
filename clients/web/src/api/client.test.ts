@@ -129,6 +129,13 @@ describe('client HTTP', () => {
     expect((e as DOMException).name).toBe('AbortError');
   });
 
+  it('donne la référence d\'une panne du serveur, pas celle d\'un refus', async () => {
+    const panne = clientSimule(() => reponse(500, { code: 'internal', detail: 'erreur inattendue', requestId: '9f3c' }));
+    await expect(panne.http.get('/x')).rejects.toMatchObject({ detail: 'erreur inattendue. Référence à communiquer : 9f3c' });
+    const refus = clientSimule(() => reponse(403, { code: 'forbidden', detail: 'non', requestId: '9f3c' }));
+    await expect(refus.http.get('/x')).rejects.toMatchObject({ detail: 'non' });
+  });
+
   it('refuse une réponse 200 illisible', async () => {
     const { http } = clientSimule(() => reponse(200, '<html>', { 'content-type': 'text/html' }));
     await expect(http.get('/meta/app')).rejects.toMatchObject({ code: 'bad-response' });

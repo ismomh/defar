@@ -33,6 +33,7 @@ import defar.socle.api.Authentification;
 import defar.socle.api.ControleurApi;
 import defar.socle.api.InterfaceWeb;
 import defar.socle.api.Routeur;
+import defar.socle.api.SuiviDesRequetes;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.donnees.ReglagesFichiers;
@@ -101,6 +102,14 @@ public class SocleMoteurAutoConfiguration {
         // conteneur laisse passer le plus grand des deux, chaque route garde sa propre limite (413 au-delà).
         long fichier = Math.max(fichiers.tailleMaximale().toBytes(), defar.socle.tableur.LectureDuLot.TAILLE_MAX);
         return new MultipartConfigElement(null, fichier, fichier + MARGE_DU_FORMULAIRE, 0);
+    }
+
+    /** Référence de chaque requête, requêtes lentes et réponses 5xx (docs/cibles/spring-react.md, « Superviser »). */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnWebApplication
+    SuiviDesRequetes suiviDesRequetes(Environment environnement) {
+        return new SuiviDesRequetes(environnement.getProperty("defar.journal.requete-lente", Duration.class, Duration.ofSeconds(2)));
     }
 
     @Bean

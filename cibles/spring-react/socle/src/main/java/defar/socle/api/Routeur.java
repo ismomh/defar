@@ -769,11 +769,11 @@ public final class Routeur {
         } catch (RuntimeException erreur) {
             if (texteAvecNulRefuseParLaBase(erreur)) {
                 // Un texte reçu qui contient U+0000 et qu'aucun contrôle n'a arrêté avant la base (docs/contrat-api.md, « Textes »).
-                JOURNAL.warn("Texte avec U+0000 refusé par la base en traitant {} {}", appel.methode(), appel.chemin());
+                JOURNAL.warn("Texte avec U+0000 refusé par la base en traitant {} {}", appel.methode(), SuiviDesRequetes.sansValeur(appel.chemin()));
                 Probleme probleme = Probleme.mauvaiseRequete("le caractère " + NUL + " n'est pas admis");
                 return new Reponse(probleme.statut(), probleme.enJson(), Reponse.PROBLEME, null, null);
             }
-            JOURNAL.error("Erreur inattendue en traitant {} {}", appel.methode(), appel.chemin(), erreur);
+            JOURNAL.error("Erreur inattendue en traitant {} {}", appel.methode(), SuiviDesRequetes.sansValeur(appel.chemin()), erreur);
             Map<String, Object> json = new Probleme(500, "internal", moteur.modeEssai() ? String.valueOf(erreur.getMessage()) : "erreur inattendue").enJson();
             if (moteur.modeEssai()) {
                 json.put("trace", Arrays.stream(erreur.getStackTrace()).limit(8).map(StackTraceElement::toString).toList());

@@ -120,6 +120,40 @@ Chaque nuit, et un exercice chaque semaine sur la dernière sauvegarde (`crontab
 Ces scripts servent l'installation par compose. Avec une base gérée ailleurs, sauvegarder la base d'abord, le dossier
 des fichiers ensuite, dans cet ordre.
 
+## Superviser
+
+`exploitation/etat.sh` dit en une fois ce qui tourne et ce qui demande une intervention : conteneurs, version et modèle en
+service, connexion des utilisateurs, certificat, dernière sauvegarde, place sur les disques, traitements et appels sortants
+en échec. Il ne lit aucune donnée de l'application et ne modifie rien. Sortie `0` : tout va bien ; `1` : à surveiller (⚠) ;
+`2` : à traiter maintenant (✘).
+
+Toutes les quinze minutes, avec un courriel seulement s'il y a quelque chose à faire (le serveur doit savoir en envoyer) :
+
+```cron
+MAILTO=exploitation@exemple.org
+*/15 * * * *  cd /srv/{{nom}} && exploitation/etat.sh --silencieux
+```
+
+Un outil de supervision peut appeler la même commande et lire son code de sortie. Un serveur éteint n'envoie rien : faire
+aussi surveiller l'adresse publique (`/sante`) depuis une autre machine.
+
+| Variable | Défaut | Seuil |
+|---|---|---|
+| `DEFAR_ALERTE_CERTIFICAT` | `21` | Jours avant l'expiration du certificat |
+| `DEFAR_ALERTE_SAUVEGARDE` | `26` | Âge de la dernière sauvegarde, en heures |
+| `DEFAR_ALERTE_DISQUE` | `80` | Occupation d'un disque, en % (✘ à 95) |
+
+**Une personne signale une panne.** Le message d'erreur porte une « référence à communiquer ». Elle mène aux lignes de
+journal de sa requête :
+
+```bash
+docker compose logs --no-log-prefix application | grep 9f3c51d2a07be846
+```
+
+Les réponses en erreur du serveur (`5xx`) et les requêtes de plus de deux secondes (`DEFAR_REQUETE_LENTE`) sont
+journalisées, sans la personne, ni ce qu'elle a cherché, ni valeur métier. Chaque ligne porte la version de l'application et
+le nom de l'installation (`DEFAR_ENVIRONNEMENT`).
+
 ## Configuration
 
 Tout se règle par variables d'environnement (`src/main/resources/application.properties`).
@@ -153,6 +187,8 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_GESTION_PORT` | `8081` | Port de gestion (santé, métriques) ; à ne pas exposer publiquement |
 | `DEFAR_GESTION_DETAILS` | `never` | Détail de la santé (`always` sur un réseau d'exploitation) |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs` | Journaux JSON (`ecs`, `logstash`, `gelf`) |
+| `DEFAR_ENVIRONNEMENT` | `production` | Nom de l'installation dans chaque ligne de journal |
+| `DEFAR_REQUETE_LENTE` | `2s` | Durée au-delà de laquelle une requête est journalisée (`0` : jamais) |
 | `DEFAR_DELAI_ARRET` | `30s` | Délai laissé aux requêtes en cours à l'arrêt |
 | `DEFAR_EN_TETES_MANDATAIRE` | `none` | `native` derrière un mandataire inverse qui pose `X-Forwarded-*` |
 
@@ -197,8 +233,8 @@ version récente, ou restaurez la sauvegarde.
 
 ## Exploitation
 
-- Santé : `http://hôte:8081/actuator/health` (`/liveness`, `/readiness`) ; métriques :
-  `/actuator/metrics` ; informations : `/actuator/info`. Sonde simple sur le port public : `/sante`.
+- Santé : `http://hôte:8081/actuator/health` (`/liveness`, `/readiness`, et `/connexion` : le fournisseur
+  d'identité répond) ; métriques : `/actuator/metrics` ; versions et empreinte du modèle : `/actuator/info`. Sonde simple sur le port public : `/sante`.
 - Journaux : JSON sur la sortie standard (un objet par ligne).
 - Arrêt propre (`SIGTERM`) : les requêtes en cours se terminent, puis le traitement périodique.
 - Plusieurs instances : possible derrière un répartiteur, sans session collante (l'API est sans état).
