@@ -1164,6 +1164,10 @@ public final class Moteur {
         if (session.systeme()) {
             return Acces.SYSTEME;
         }
+        return acces(session, entite, enr, () -> processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)));
+    }
+
+    private Acces acces(Session session, Entite entite, Map<String, Object> enr, java.util.function.BooleanSupplier approbateur) {
         Vue vue = vue(entite, enr, session);
         // Cloisonnement (décision 1) : la portée de chaque rôle se compose par un « et » avec son filtre.
         boolean cloisonnee = cloisonnement.estCloisonnee(entite.ref());
@@ -1171,7 +1175,7 @@ public final class Moteur {
         List<RoleSur> roles = rolesSur(session, entite.ref()).stream()
                 .filter(role -> !cloisonnee || cloisonnement.ensemble(role.role(), session.login()).contient(structure))
                 .filter(role -> satisfait(filtreDuRole(role.droits().filtre(), session), vue, session)).toList();
-        return new Acces(roles, processus.estApprobateur(session, entite.ref(), (String) enr.get(Magasin.ID)), false);
+        return new Acces(roles, approbateur.getAsBoolean(), false);
     }
 
     /** Niveau d'accès à un attribut tous enregistrements confondus (pour les métadonnées et la création). */
@@ -1249,6 +1253,48 @@ public final class Moteur {
             }
         }
         return null;
+    }
+
+    /**
+     * Structure d'un enregistrement d'une entité cloisonnée, telle que la lit la session (tâches ;
+     * docs/conception-structure-des-taches.md).
+     *
+     * @param lien {@code { id, _display }}, ou {@code null} si l'enregistrement n'a pas de structure
+     */
+    public record StructureLue(Map<String, Object> lien) {
+    }
+
+    /**
+     * Structure de l'enregistrement si la session la lit ; {@code null} si l'entité n'est pas cloisonnée, ou si un
+     * membre du chemin n'est pas lisible : les droits sont ceux de {@code fields=demandeur.structure} sur la fiche.
+     * Portage de {@code structureLisible} du moteur de référence. L'enregistrement est celui d'une tâche de la session :
+     * elle en est donc approbatrice désignée, sans avoir à le redemander à la base.
+     */
+    public StructureLue structureLisible(Session session, Entite entite, Map<String, Object> enr) {
+        List<String> chemin = cloisonnement.cheminDe(entite.ref());
+        if (chemin == null || enr == null) {
+            return null;
+        }
+        Membre premier = entite.membre(chemin.get(0));
+        if (premier == null || premier.cache() || acces(session, entite, enr, () -> true).niveau(chemin.get(0)) == NiveauAcces.NONE
+                || suiteIllisible(session, entite.ref(), String.join(".", chemin), false) != null) {
+            return null;
+        }
+        String id = cloisonnement.structureDe(entite, enr);
+        Entite structures = modele.entite(modele.organisation().entite());
+        Map<String, Object> structure = id == null ? null : magasin.lire(structures, id);
+        if (structure == null) {
+            return new StructureLue(null);
+        }
+        Map<String, Object> lien = new LinkedHashMap<>();
+        lien.put("id", structure.get(Magasin.ID));
+        lien.put("_display", affichage(structures, structure));
+        return new StructureLue(lien);
+    }
+
+    /** Lit ensemble ce que {@link #structureLisible} lira pour ces enregistrements d'une entité cloisonnée. */
+    public void prechargerLesStructures(Entite entite, List<Map<String, Object>> enrs) {
+        prechargerLesLiens(entite, enrs, List.of(String.join(".", cloisonnement.cheminDe(entite.ref()))));
     }
 
     /** Fonctionnalités ouvertes à la session par ses rôles. */

@@ -380,6 +380,7 @@ const COMPOSANTS = {
     properties: {
       id: { type: 'string' }, entity: { type: 'string' }, record: REF('Lien'), transition: { type: 'string' }, transitionLabel: { type: 'string' },
       reject: { type: ['string', 'null'] }, step: { type: 'string' }, since: { type: 'string', format: 'date-time' }, dueAt: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, screen: { type: ['string', 'null'] },
+      structure: { anyOf: [REF('Lien'), { type: 'null' }] },
     },
   },
   Notification: {
