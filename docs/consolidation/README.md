@@ -10,7 +10,7 @@
 | A | [A-diagnostic.md](A-diagnostic.md) | vérifications lancées, cartographie, forces, risques R1–R12, maturité par pilier, contradictions | à relire |
 | B | [B-matrice-recommandations.md](B-matrice-recommandations.md) | les 96 recommandations, une fiche chacune : 12 couvertes, 51 partielles, 25 à faire, 2 à expérimenter, 6 à arbitrer | à relire |
 | C | [../../VISION.md](../../VISION.md) | vision consolidée, sept piliers, frontières | à valider |
-| D | [../feuille-de-route.md](../feuille-de-route.md) | feuille de route unique en lots L0–L12, rapprochée des rangs validés le 8 décembre | à valider |
+| D | [../feuille-de-route.md](../feuille-de-route.md) | feuille de route unique en lots L0–L12, rapprochée des rangs validés le 8 décembre | validée le 22 décembre 2026 |
 | E | [../decisions/registre.md](../decisions/registre.md) | décisions validées, déléguées à revoir, proposées DA-01 à DA-14, gabarit | à trancher |
 | F | [F-plan-ux-ui.md](F-plan-ux-ui.md) | plan UX/UI et briefs prêts à coller dans Claude Design | à valider |
 | G | [G-premier-lot.md](G-premier-lot.md) | premier lot recommandé et critères d'acceptation | à valider |
