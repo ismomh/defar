@@ -44,6 +44,9 @@ test('le planning montre la semaine de l\'horloge, salle par salle, et s\'ouvre 
 
   // Au clavier : l'élément est un lien, Entrée ouvre la fiche de la réservation.
   await calendrier(page).getByText('Semaine', { exact: true }).click();
+  // Le clic rend la main avant le changement de vue : sans cette attente, le lien visé peut être celui
+  // de la vue Liste, retiré du document avant la touche Entrée.
+  await expect(calendrier(page)).toHaveClass(/df-cal-vue-week/);
   const comite = calendrier(page).getByRole('link', { name: /^Comité de direction/ });
   await comite.focus();
   await expect(comite).toBeFocused();
