@@ -2,15 +2,17 @@
 // jeton que seule la passerelle connaît. Lancé par processus.js ; s'arrête avec la passerelle. Les calculs sur les
 // versions, que le studio local n'a pas, sont demandés par message : ils n'occupent que le processus de leur projet.
 import { avecActeur } from '../acteur.js';
+import { moteurApi } from '../assistant/moteurs/api.js';
 import { repartirDUneVersion } from '../assistant/brouillon.js';
 import { comparer } from '../comparaison.js';
 import { ouvrirEspace } from '../espace.js';
 import { demarrerStudio } from '../studio/serveur.js';
 
-const { dossier, catalogue, wf } = JSON.parse(process.argv[2]);
+const { dossier, catalogue, wf, assistant } = JSON.parse(process.argv[2]);
 
-// Assistant éteint (W9) : le moteur existe pour l'interface du studio, et ne lance rien.
-const moteur = {
+// Assistant (W9) : par le relais de la passerelle, seul à connaître la clé. Éteint, le moteur existe pour l'interface
+// du studio et ne lance rien.
+const moteur = assistant ? { ...moteurApi({ cle: assistant.cle, base: assistant.base, modele: assistant.modele }), libelle: 'Assistant du studio' } : {
   nom: 'absent',
   libelle: 'Assistant non activé',
   async disponibilite() { return { disponible: false, raison: 'l\'assistant n\'est pas activé sur ce studio' }; },

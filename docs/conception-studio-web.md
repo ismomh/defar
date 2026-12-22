@@ -1,6 +1,6 @@
 # Studio Web centralisé : conception (lot L7)
 
-> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1, P2 et P4 réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
+> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1, P2, P4 et P9 (éteint) réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
 > **Maquettes :** [UX-E](design/maquettes/UX-E/README.md) (connexion, accueil, membres, versions, administration) **validée par Ismaël le 22 décembre 2026** ; ce qui manque à la passerelle : [écarts](design/studio-web/ecarts-UX-E.md). UX-S (écrans et scénarios sans IA) : `docs/design/ux-s/`.
 
@@ -150,7 +150,7 @@ Ces droits portent sur la conception. Ils n'ont aucun lien avec les rôles de l'
 - Une fois autorisé : moteur `api`, clé d'un compte commercial gardée par la passerelle, qui relaie les appels et compte la dépense. Un processus de projet ne voit jamais la clé.
 - Plafonds : par conversation (3 USD aujourd'hui), par projet et par mois. Au plafond, l'assistant s'arrête et le dit.
 - Repère : le cadrage complet de `conges` a coûté 6,22 USD, une petite demande 0,39 USD.
-- [`usage-ia.md`](usage-ia.md) dit que chacun lance l'assistant sur son poste avec son propre accès. L'usage partagé demandera donc de modifier cette règle : c'est une décision d'Ismaël (section 10).
+- [`usage-ia.md`](usage-ia.md) dit que chacun lance l'assistant sur son poste avec son propre accès. L'usage partagé demande donc de modifier cette règle. Texte proposé : [`usage-ia-partage.md`](usage-ia-partage.md), **à valider par Ismaël avant de poser une clé**.
 
 ## 8. Le studio sans IA
 
@@ -203,7 +203,7 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 | **P6. Client sous un préfixe, essai séparé** | `src/studio/client/api.js`, `flux.js`, `src/studio/serveur.js` | P1 ; à faire quand P3 ne touche pas ces fichiers |
 | **P7. Accueil, membres, versions, prise en main** | `src/studio-web/client/` (neuf) | maquette UX-E **validée le 22 décembre 2026** ; accord d'Ismaël sur les [écarts](design/studio-web/ecarts-UX-E.md) |
 | **P8. Studio sans IA, seconde moitié** : écrans, scénarios | `src/studio/client/`, `src/edition.js` | **maquette UX-S**, P3 |
-| **P9. Assistant partagé** | `src/studio-web/relais-ia.js` (neuf) | **accord et compte**, P1 |
+| **P9. Assistant partagé** | `src/studio-web/relais-ia.js` (neuf) | code : rien ; allumage : **règles validées et clé** |
 
 **P1, P2, P3 et P4 avancent ensemble**, sans maquette ni dépense ; P3 est déjà lancé. P2 et P3 se croisent dans `src/assistant/` : P2 y ajoute l'auteur en premier, par une petite PR. P8 garde pour lui la déduction d'un écran (S1), qui peut se coder et se tester avant la maquette.
 
@@ -218,7 +218,7 @@ Rien ici ne touche L3, l'export Excel ni `clients/web/`.
 | **1** | **Maquettes** UX-S et UX-E dans Claude Design | UX-S d'abord : utile aussi au studio local, et condition d'un studio sans IA | aucun | P7 et P8 |
 | **2** | **Hébergement** (Ismaël cherche une offre peu chère, 22 décembre 2026 ; contenu fictif seulement hors de l'organisation) | construire et vérifier sans serveur (CI et Docker) ; demander dès maintenant un serveur à l'organisation, seule cible pour du réel ; ne louer que pour montrer le studio avant | rien, puis environ 9 € hors taxes par mois en location | la mise en ligne seulement |
 | **3** | **Connexion** | **tranché le 22 décembre 2026** : page et comptes du studio ; Keycloak ou le fournisseur de l'organisation en option | aucun | rien |
-| **4** | **Assistant partagé** | attendre : ouvrir le studio sans IA, décider après | clé d'un compte commercial, à l'usage ; plafond mensuel à fixer | P9 seulement |
+| **4** | **Assistant partagé** | souhaité par Ismaël (22 décembre 2026), avec des crédits dans sa console Claude ; le code est prêt et éteint. Valider [`usage-ia-partage.md`](usage-ia-partage.md), puis poser la clé | à l'usage ; plafond mensuel à fixer | l'allumage seulement |
 
 **À demander à l'organisation (points 2 et 3)**, en une fois :
 

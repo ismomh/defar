@@ -34,6 +34,13 @@ describe('Studio Web : réglages et briques', () => {
     assert.equal(lireConfiguration({ ...env, ...organisation, DEFAR_STUDIO_COMPTES: 'non' }).comptes, false);
     assert.throws(() => lireConfiguration({ ...env, DEFAR_STUDIO_COMPTES: 'non' }), /personne ne pourrait se connecter/);
   });
+  test('l\'assistant : éteint sans clé ; avec elle, un plafond et un modèle au tarif connu', () => {
+    assert.equal(lireConfiguration(env).ia, null);
+    const ia = { ...env, DEFAR_STUDIO_IA_CLE: 'cle-secrete' };
+    for (const v of [undefined, '', '0', '-1', 'x']) assert.throws(() => lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: v }), (e) => /PLAFOND_MOIS/.test(e.message) && !e.message.includes('cle-secrete'));
+    assert.throws(() => lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: '20', DEFAR_STUDIO_IA_MODELE: 'inconnu' }), /tarif/);
+    assert.deepEqual(lireConfiguration({ ...ia, DEFAR_STUDIO_IA_PLAFOND_MOIS: '20' }).ia.plafondProjet, 20);
+  });
   test('une session dure un temps borné, avec ou sans activité, et un billet ne sert qu\'une fois', () => {
     let t = 0;
     const m = creerMagasin({ duree: 100, inactivite: 30, maintenant: () => t });
