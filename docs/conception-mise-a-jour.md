@@ -70,7 +70,7 @@ releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
-- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. `defar_version` et l'étape de toute version dans l'historique : réalisés le même jour dans `spring-react`. Restent `update.json` (M6) et la migration de la cible.
+- **Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/versions.js`, `npm run mettre-a-jour`) : `release.json`, `model.json`, `renames.json`, les refus et la mise en service. `defar_version` et l'étape de toute version dans l'historique : réalisés le même jour dans `spring-react`. `update.json` : réalisé avec M6 dans l'outillage. Reste la migration de la cible.
 - L'outillage écrit ces fichiers, personne ne les retouche à la main. Les empreintes le vérifient.
 - **Une version « préparée » se refait** autant de fois qu'il le faut ; une seule existe à la fois, la suivante la remplace. **Déclarée « en service », elle ne bouge plus** ; une erreur se corrige par la version suivante.
 - Toute version a son étape dans l'historique, même si le schéma ne change pas. Aujourd'hui un changement de circuit seul n'y laisse rien.
@@ -131,6 +131,15 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage : c'est une décision (M6).
 
 ### M6. Des choix, pas du SQL
+
+**Réalisé le 22 décembre 2026 dans l'outillage** (`src/mise-a-jour/decisions.js`, `npm run mettre-a-jour -- <projet> --plan`, puis `--decider`) : chaque question du plan porte ses choix ; la réponse est contrôlée, puis enregistrée dans `update.json`. Précisions prises en réalisant :
+
+- Une réponse vaut pour la question posée. Une nouvelle préparation la garde si la question n'a pas changé et si la valeur retenue convient encore ; sinon la question revient.
+- `declarerEnService` refuse une version à laquelle il manque une réponse (`decisions-manquantes`).
+- Une valeur fixe est contrôlée comme une saisie. Elle n'est offerte ni pour un champ unique, ni pour une relation. La valeur calculée est différée, jusqu'à un cas.
+- Un changement que l'outil ne sait pas traduire offre un seul choix, le confier à un développeur ; un changement de droits ou de document se confirme.
+- L'assistant n'a aucun outil pour décider : rien à lui refuser pour l'instant.
+- **Reste :** la traduction de ces choix par `spring-react`, qui pose encore ses propres questions « À DÉCIDER » dans la migration. « Finir comme prévu » et « recommencer » attendent M7.
 
 | Changement | Choix offerts (le premier est proposé) |
 |---|---|

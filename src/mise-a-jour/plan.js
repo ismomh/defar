@@ -269,7 +269,7 @@ export function calculerPlan({ avant: livre, apres, renommages = [] }) {
     if (ancien.computed && !nouveau.computed) dire('calcul-retire', 'decision', 'n\'est plus calculé : quelle valeur pour les enregistrements existants ?');
     else if (!ancien.computed && nouveau.computed) dire('calcul-ajoute', 'decision', 'est désormais calculé : ses valeurs saisies ne servent plus.');
     else if (!egal(ancien.computed, nouveau.computed)) dire('calcul-change', 'none', 'se calcule autrement, à la prochaine lecture.');
-    if (ancien.kind !== nouveau.kind || ancien.type !== nouveau.type) { dire('type-change', 'decision', `change de type (${ancien.type ?? 'relation'} devient ${nouveau.type ?? 'relation'}) : comment convertir ses valeurs ?`); return; }
+    if (ancien.kind !== nouveau.kind || ancien.type !== nouveau.type) { ligne('type-change', 'member', element, 'decision', `${champ} change de type (${ancien.type ?? 'relation'} devient ${nouveau.type ?? 'relation'}) : comment convertir ses valeurs ?`, { type: ancien.type }); return; }
     if (ancien.enum !== nouveau.enum) dire('liste-changee', 'decision', 'prend ses valeurs dans une autre liste : comment remplacer les anciennes ?');
     if (ancien.relation !== nouveau.relation || Boolean(ancien.composition) !== Boolean(nouveau.composition)) dire('relation-changee', 'decision', 'relie les enregistrements autrement : que deviennent les liens existants ?');
     else if (nouveau.target && entiteDe(ancien.target) !== nouveau.target) dire('cible-changee', 'decision', `désigne maintenant ${dit(singulier(apres.entities[nouveau.target]))} : que deviennent les liens existants ?`);

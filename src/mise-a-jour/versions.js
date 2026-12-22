@@ -4,6 +4,7 @@
 //
 //   releases/<version>/release.json   version, statut (« prepared » ou « inService »), dates, départ, empreintes
 //   releases/<version>/model.json     modèle résolu livré
+//   releases/<version>/update.json    décisions de l'analyste pour y passer depuis la version en service (./decisions.js)
 //   releases/<version>/renames.json   trace des renommages à ce moment ; ce qui s'y ajoute ensuite concerne la version suivante
 //
 // Une version préparée se refait autant de fois qu'il le faut ; déclarée en service, elle ne bouge plus. Personne ne
@@ -18,10 +19,12 @@ import { resoudreProjet } from '../resolution.js';
 import { traceDesRenommages } from '../fabrication/renommages.js';
 import { verifierProjet } from '../validateur.js';
 import { comparer, lireVersion } from '../versions.js';
+import { decider, FORMAT_DECISIONS, plierLesDecisions } from './decisions.js';
 import { calculerPlan, renommagesDepuis } from './plan.js';
 
 export const FORMAT_VERSION = 'defar-version/1';
 const FICHIERS = { model: 'model.json', renames: 'renames.json' };
+const FICHIER_DECISIONS = 'update.json';
 
 export class ErreurMiseAJour extends Error {
   constructor(message, code, details = {}) {
@@ -62,6 +65,9 @@ function verifierArchive(racine, nom) {
     const chemin = join(racine, nom, fichier);
     if (!existsSync(chemin) || empreinte(readFileSync(chemin, 'utf8')) !== fiche.fingerprints?.[cle]) refuser(`a un ${fichier} absent ou modifié`);
   }
+  // Facultatif : aucune décision prise, ou une archive d'avant les décisions.
+  const decisions = join(racine, nom, FICHIER_DECISIONS);
+  if ((existsSync(decisions) ? empreinte(readFileSync(decisions, 'utf8')) : undefined) !== fiche.fingerprints.update) refuser(`a un ${FICHIER_DECISIONS} absent ou modifié`);
   return fiche;
 }
 
@@ -71,7 +77,44 @@ export const versionEnService = (versions) => versions.filter((v) => v.status ==
 /** Modèle résolu et trace des renommages d'une version archivée. */
 export function lireArchive(dossierProjet, version) {
   const lire = (fichier) => JSON.parse(readFileSync(join(dossierProjet, DOSSIER_VERSIONS, version, fichier), 'utf8'));
-  return { modele: lire(FICHIERS.model), renommages: lire(FICHIERS.renames).renommages };
+  const decisions = existsSync(join(dossierProjet, DOSSIER_VERSIONS, version, FICHIER_DECISIONS)) ? lire(FICHIER_DECISIONS).decisions : [];
+  return { modele: lire(FICHIERS.model), renommages: lire(FICHIERS.renames).renommages, decisions };
+}
+
+/** Plan d'une version à une autre, avec les choix offerts et les décisions déjà prises. */
+function planEntre(depart, arrivee, decisions) {
+  const modeles = { avant: depart.modele, apres: arrivee.modele };
+  const plan = calculerPlan({ ...modeles, renommages: renommagesDepuis(depart.renommages, arrivee.renommages) });
+  return { modeles, plan: plierLesDecisions(plan, decisions, modeles) };
+}
+
+/** Plan de la version préparée, depuis les seules archives : null si rien n'est préparé, ou si c'est la première version. */
+export function planPrepare(dossierProjet) {
+  const fiche = versionsArchivees(dossierProjet).find((v) => v.status === 'prepared');
+  if (!fiche?.from) return null;
+  const arrivee = lireArchive(dossierProjet, fiche.version);
+  return { fiche, decisions: arrivee.decisions, ...planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions) };
+}
+
+const texteDesDecisions = (fiche, decisions) => enTexte({ format: FORMAT_DECISIONS, from: fiche.from, to: fiche.version, decisions });
+
+/**
+ * Enregistre la réponse de l'analyste à une question de la version préparée ; elle remplace sa réponse précédente.
+ * Seul l'analyste décide : l'assistant n'a aucun outil qui mène ici.
+ * @param {{ question: string, choix: string, valeur?: *, confirmePerte?: boolean, par: string }} reponse
+ */
+export function deciderMiseAJour(dossierProjet, reponse, { maintenant = () => new Date() } = {}) {
+  return transaction(dossierProjet, (tx) => {
+    const prepare = planPrepare(dossierProjet);
+    if (!prepare) throw new ErreurMiseAJour('aucune mise à jour n\'est préparée', 'version-inconnue');
+    const decision = decider(prepare.plan, prepare.modeles, { ...reponse, instant: maintenant().toISOString() });
+    const decisions = [...prepare.decisions.filter((d) => d.question !== decision.question), decision];
+    const texte = texteDesDecisions(prepare.fiche, decisions);
+    const dossier = join(dossierProjet, DOSSIER_VERSIONS, prepare.fiche.version);
+    tx.ecrire(join(dossier, FICHIER_DECISIONS), texte);
+    tx.ecrire(join(dossier, 'release.json'), enTexte({ ...prepare.fiche, fingerprints: { ...prepare.fiche.fingerprints, update: empreinte(texte) } }));
+    return { decision, plan: plierLesDecisions(prepare.plan, decisions, prepare.modeles) };
+  }, { ecrivain: 'une décision de mise à jour' });
 }
 
 /** Modèle résolu d'un projet valide ; erreur projet-invalide sinon, avec les anomalies. */
@@ -84,7 +127,7 @@ async function modeleDuProjet(dossierProjet, catalogue) {
 
 /**
  * Prépare la version que déclare app.json : archive le modèle courant et sa trace de renommages. La version préparée
- * auparavant, jamais mise en service, est remplacée.
+ * auparavant, jamais mise en service, est remplacée ; ses décisions restent là où la même question se pose encore.
  * @returns {Promise<{ fiche: object, remplacees: string[], plan: object | null }>} plan depuis la version en service (./plan.js)
  */
 export async function preparerVersion(dossierProjet, { catalogue, maintenant = () => new Date() } = {}) {
@@ -109,23 +152,31 @@ export async function preparerVersion(dossierProjet, { catalogue, maintenant = (
       from: enService?.version ?? null,
       fingerprints: { model: empreinte(textes.model), renames: empreinte(textes.renames) },
     };
+    const depart = enService && lireArchive(dossierProjet, enService.version);
+    const precedente = versions.find((v) => v.status === 'prepared' && v.from === fiche.from);
+    const prises = depart && precedente ? lireArchive(dossierProjet, precedente.version).decisions : [];
+    const plan = depart ? planEntre(depart, { modele, renommages: trace.renommages }, prises).plan : null;
+    const gardees = plan ? plan.lines.flatMap((l) => l.decision ?? []) : [];
+    if (gardees.length) fiche.fingerprints.update = empreinte(texteDesDecisions(fiche, gardees));
     const remplacees = versions.filter((v) => v.status === 'prepared').map((v) => v.version);
     for (const v of remplacees) if (v !== version) tx.supprimer(join(dossierProjet, DOSSIER_VERSIONS, v));
     const dossier = join(dossierProjet, DOSSIER_VERSIONS, version);
     for (const [cle, fichier] of Object.entries(FICHIERS)) tx.ecrire(join(dossier, fichier), textes[cle]);
+    if (gardees.length) tx.ecrire(join(dossier, FICHIER_DECISIONS), texteDesDecisions(fiche, gardees));
+    else if (existsSync(join(dossier, FICHIER_DECISIONS))) tx.supprimer(join(dossier, FICHIER_DECISIONS));
     tx.ecrire(join(dossier, 'release.json'), enTexte(fiche));
-    const depart = enService && lireArchive(dossierProjet, enService.version);
-    const plan = depart && calculerPlan({ avant: depart.modele, apres: modele, renommages: renommagesDepuis(depart.renommages, trace.renommages) });
     return { fiche, remplacees: remplacees.filter((v) => v !== version), plan };
   }, { ecrivain: 'la préparation d\'une version' });
 }
 
-/** Déclare en service une version préparée : elle ne bouge plus. */
+/** Déclare en service une version préparée, dont toutes les décisions sont prises : elle ne bouge plus. */
 export function declarerEnService(dossierProjet, version, { maintenant = () => new Date() } = {}) {
   return transaction(dossierProjet, (tx) => {
     const fiche = versionsArchivees(dossierProjet).find((v) => v.version === version);
     if (!fiche) throw new ErreurMiseAJour(`la version ${version} n'est pas préparée`, 'version-inconnue');
     if (fiche.status === 'inService') throw new ErreurMiseAJour(`la version ${version} est déjà en service`, 'version-deja-en-service');
+    const attente = planPrepare(dossierProjet)?.plan.pending ?? 0;
+    if (attente) throw new ErreurMiseAJour(`la version ${version} attend encore ${attente} décision${attente > 1 ? 's' : ''} : répondez-y avant de la mettre en service`, 'decisions-manquantes');
     const declaree = { ...fiche, status: 'inService', inServiceAt: maintenant().toISOString() };
     tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), enTexte(declaree));
     return declaree;

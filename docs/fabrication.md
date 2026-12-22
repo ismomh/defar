@@ -375,6 +375,8 @@ Un projet garde ce qu'il a livré dans `releases/<version>/`, à sa racine et ve
 | Commande | Effet |
 |---|---|
 | `npm run mettre-a-jour -- <projet>` | dit ce qui est en service et ce qui est préparé |
+| `npm run mettre-a-jour -- <projet> --plan` | le plan de la version préparée et ses questions numérotées, avec leurs choix |
+| `npm run mettre-a-jour -- <projet> --decider <n>=<choix>[=<valeur>] --par "<nom>"` | répond à la question n ; `--perte-confirmee` si le choix supprime des valeurs |
 | `… --preparer [--catalogue <dossier>]` | archive la version que porte `app.json` : modèle résolu, renommages, empreintes. Se refait à volonté ; remplace une version préparée jamais mise en service. Affiche le plan depuis la version en service (`--json` pour le lire par programme) |
 | `… --en-service <version>` | déclare la version en service : son archive ne bouge plus |
 
