@@ -1,4 +1,4 @@
-// Préférences d'affichage des listes : où s'ouvre une fiche, à quelle largeur. Gardées dans le navigateur, par
+// Préférences d'affichage des listes : où s'ouvre une fiche, à quelle largeur, et les colonnes du tableau. Gardées dans le navigateur, par
 // application, par utilisateur et par écran ; jamais une valeur de donnée (décision DT-5).
 import { useSyncExternalStore } from 'react';
 import type { Reference } from '../api/types';
@@ -8,7 +8,15 @@ export type Conteneur = 'cote' | 'partage' | 'centre';
 export const CONTENEURS: readonly Conteneur[] = ['cote', 'partage', 'centre'];
 export type LargeurReglee = 'largeurDuPanneau' | 'largeurPartagee';
 
-export interface AffichageDEcran { conteneur: Conteneur }
+/** Colonnes d'un tableau, désignées par leur chemin dans le modèle : seuls les écarts à l'ordre de l'écran sont gardés. */
+export interface ColonnesReglees {
+  /** Ordre choisi ; vide : celui de l'écran. */
+  ordre: string[];
+  masquees: string[];
+  /** Largeur en pixels des colonnes tirées. */
+  largeurs: Record<string, number>;
+}
+export interface AffichageDEcran { conteneur: Conteneur; colonnes?: ColonnesReglees }
 export interface Affichage {
   /** Largeur du panneau latéral, en pixels ; null : celle que la page propose. */
   largeurDuPanneau: number | null;
@@ -18,10 +26,20 @@ export interface Affichage {
 }
 
 export const LARGEUR_MINIMALE = 400;
+export const LARGEUR_DE_COLONNE = { min: 72, max: 800 };
+export const COLONNES_DE_L_ECRAN: ColonnesReglees = { ordre: [], masquees: [], largeurs: {} };
 const ECRAN_PAR_DEFAUT: AffichageDEcran = { conteneur: 'cote' };
 const PAR_DEFAUT: Affichage = { largeurDuPanneau: null, largeurPartagee: null, ecrans: {} };
 
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+
+function relireColonnes(v: unknown): ColonnesReglees | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const lu = objet(v);
+  const chemins = (l: unknown) => (Array.isArray(l) ? [...new Set(l.filter((c): c is string => typeof c === 'string'))] : []);
+  const largeurs = Object.entries(objet(lu.largeurs)).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= LARGEUR_DE_COLONNE.min && e[1] <= LARGEUR_DE_COLONNE.max);
+  return { ordre: chemins(lu.ordre), masquees: chemins(lu.masquees), largeurs: Object.fromEntries(largeurs) };
+}
 
 /** Relit des préférences gardées : tout ce qui n'est pas reconnu revient au défaut, sans rien dire. */
 export function relireAffichage(brut: string | null): Affichage {
@@ -31,7 +49,8 @@ export function relireAffichage(brut: string | null): Affichage {
   const ecrans: Affichage['ecrans'] = {};
   for (const [ref, v] of Object.entries(objet(lu.ecrans))) {
     const conteneur = CONTENEURS.find((c) => c === objet(v).conteneur);
-    if (conteneur) ecrans[ref] = { conteneur };
+    const colonnes = relireColonnes(objet(v).colonnes);
+    if (conteneur || colonnes) ecrans[ref] = { ...ECRAN_PAR_DEFAUT, ...(conteneur ? { conteneur } : {}), ...(colonnes ? { colonnes } : {}) };
   }
   return { largeurDuPanneau: largeur(lu.largeurDuPanneau), largeurPartagee: largeur(lu.largeurPartagee), ecrans };
 }

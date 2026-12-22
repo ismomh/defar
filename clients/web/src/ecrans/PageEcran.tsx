@@ -185,7 +185,7 @@ interface ProprietesDEcran {
   id: string | null;
   creation: boolean;
   /** Fiche ouverte à côté de sa liste. */
-  panneau?: { fermer(): void };
+  panneau?: Pick<FicheEnPanneau, 'fermer' | 'traitee'>;
 }
 
 export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcran) {
@@ -226,7 +226,8 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   }, [lieu.search, lieu.state, naviguer, refEcran]);
   const [compte, setCompte] = useState<number | null>(null);
   const fermerLePanneau = panneau?.fermer;
-  const enPanneau = useMemo(() => (fermerLePanneau ? { quitter: () => garde.passer(fermerLePanneau), fermer: fermerLePanneau } : null), [fermerLePanneau, garde]);
+  const traitee = panneau?.traitee;
+  const enPanneau = useMemo(() => (fermerLePanneau ? { quitter: () => garde.passer(fermerLePanneau), fermer: fermerLePanneau, traitee } : null), [fermerLePanneau, garde, traitee]);
 
   const dessinerFiche = useCallback((f: FicheEnPanneau) => {
     const cible = meta.screens[f.ecran];

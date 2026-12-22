@@ -485,9 +485,17 @@ describe('index et fiches : cas relevés à la relecture des étapes 2 et 3', ()
     // Une écriture qui ne touche pas ce que montre la fiche la laisse telle quelle.
     const e4 = muter('gestion-salles', (lire) => { lire('modules/reservations/domain.json').entities.TypeSalle.attributes.libelle.label = 'Libellé du type'; });
     assert.equal(fiche(e4, salle).empreinte, avant.salle.empreinte);
-    // L'empreinte ne dépend pas d'elle-même : la fiche servie, empreintes retirées, hache à la même valeur.
-    const { empreinte, empreinteElement: _p, ...reste } = avant.salle;
+    // L'empreinte ne dépend pas d'elle-même : la fiche servie, cette empreinte retirée, hache à la même valeur.
+    const { empreinte, ...reste } = avant.salle;
     assert.equal(empreinteDocument(reste), empreinte);
+    // Un contenu changé que la fiche ne montre pas (les rôles d'app.json, page « Application ») la périme aussi : sans
+    // cela le serveur la dirait inchangée, et la saisie suivante partirait d'une empreinte dépassée.
+    const e5 = muter('gestion-salles', (lire) => { Object.values(lire('app.json').roles)[0].description = 'Autre description'; });
+    const application = { sorte: 'application' };
+    assert.notEqual(fiche(e5, application).empreinte, fiche(e0, application).empreinte);
+    // Un élément sans contenu (projet sans rôle applicatif) a la même empreinte, nulle, sur sa fiche et à la garde.
+    const e6 = muter('gestion-salles', (lire) => { delete lire('app.json').roles; });
+    assert.deepEqual([fiche(e6, { sorte: 'droitsApplication' }).empreinteElement, empreinteElement(e6, { sorte: 'droitsApplication' })], [null, null]);
   });
 
   test('un élément listé par l\'index s\'ouvre, même dans un projet invalide (mutations de gestion-salles)', () => {

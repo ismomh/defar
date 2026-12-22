@@ -86,10 +86,21 @@ export function elementsDuModele(espace) {
   return elements;
 }
 
+/** Scénarios du modèle, tenus à l'écart compris : [{ sorte, module, fonctionnalite, nom, label, tenu? }]. Pour la page seule. */
+export function scenariosDuModele(espace) {
+  const sortie = [];
+  for (const [f, doc] of espace.fichiers) {
+    const m = /^modules\/([^/]+)\/features\/([^/]+)\/scenarios\.json$/.exec(f);
+    for (const s of (m && doc?.scenarios) || []) if (typeof s?.id === 'string') sortie.push({ sorte: 'scenario', module: m[1], fonctionnalite: m[2], nom: s.id, label: s.label ?? s.id, ...(s.holdout ? { tenu: true } : {}) });
+  }
+  return sortie;
+}
+
 /**
  * Index du modèle (GET /api/modele/index) : { cible, brouillon, empreinte (de l'espace), modules, rolesApplicatifs,
  * entitesCatalogue? } ; entitesCatalogue (entitesDuCatalogue), présente seulement si une relation vise le catalogue,
- * n'entre ni dans les compteurs ni dans elementsDeLIndex.
+ * n'entre ni dans les compteurs ni dans elementsDeLIndex. `scenarios` : leur nombre ; leur liste est servie à part, avec
+ * l'état de leur dernier passage (GET /api/scenarios), pour que l'index garde sa taille.
  * Les éléments y sont rangés par module, puis par fonctionnalité pour ceux qui en ont une : la sorte se lit à la
  * liste qui porte l'élément, le module et la fonctionnalité à son rang, ce qui allège l'index de leurs
  * répétitions. Chaque élément garde son nom, son libellé et son empreinte courte ; elementsDeLIndex le remet à plat.
@@ -126,7 +137,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
     for (const r of m.roles) r.fonctionnalites = (r.fonctionnalites ?? []).map((f) => rangs.get(f) ?? f);
   }
   const catalogue = entitesDuCatalogue(espace, elements);
-  return { cible, brouillon, empreinte: empreinteEspace(espace), modules: [...modules.values()], rolesApplicatifs, ...(catalogue.length ? { entitesCatalogue: catalogue } : {}) };
+  return { cible, brouillon, empreinte: empreinteEspace(espace), modules: [...modules.values()], rolesApplicatifs, scenarios: scenariosDuModele(espace).length, ...(catalogue.length ? { entitesCatalogue: catalogue } : {}) };
 }
 
 /** Éléments à plat d'un index (inverse de indexDuModele) : [{ sorte, module?, fonctionnalite?, nom, label, … }]. */
@@ -170,7 +181,7 @@ export function compteursParModule(elements) {
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
   ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'],
-  ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
+  ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */
 export const PAR_SORTE = 6;
@@ -227,7 +238,7 @@ function candidats(espace, elements) {
       for (const [nom, r] of Object.entries(lire(`modules/${e.module}/features/${e.nom}/rules.json`)?.rules ?? {})) liste.push({ sorte: 'regle', module: e.module, fonctionnalite: e.nom, fonctionnaliteLabel: e.label, nom, label: r?.label ?? nom });
     }
   }
-  return [...liste, ...entitesDuCatalogue(espace, elements).map((x) => ({ sorte: 'entite', ...x, catalogue: true }))];
+  return [...liste, ...scenariosDuModele(espace), ...entitesDuCatalogue(espace, elements).map((x) => ({ sorte: 'entite', ...x, catalogue: true }))];
 }
 
 /**

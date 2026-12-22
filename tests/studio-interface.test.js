@@ -45,11 +45,14 @@ describe('menu latéral (wf-sidebar)', () => {
       '[list-check]Besoin@#/besoin{21 à confirmer}',
       '[warning]Anomalies@#/anomalies{2}',
       '# Modèle',
+      '[home]Application@#/modele/application',
       '[box]Objets gérés@#/modele/objets{0}',
       '[flow]Cycles de vie@#/modele/cycles{0}',
       '[monitor]Écrans@#/modele/ecrans{0}',
       '[shield]Droits@#/modele/droits{0}',
       '[settings]Paramètres@#/modele/parametres{0}',
+      '[check]Scénarios@#/modele/scenarios{0}',
+      '[users]Jeu d\'essai@#/modele/essai',
       '# Travail',
       '[message]Assistant@#/assistant{en cours}',
       '*[inbox]Propositions@#/propositions{!2}',
@@ -65,12 +68,12 @@ describe('menu latéral (wf-sidebar)', () => {
     assert.equal(vide[1], '*[grid]Vue d\'ensemble@#/');
     assert.equal(vide[2], '[list-check]Besoin@#/besoin');
     assert.equal(vide[3], '[warning]Anomalies@#/anomalies{0}');
-    assert.equal(vide[11], '[message]Assistant@#/assistant');
-    assert.equal(vide[12], '[inbox]Propositions@#/propositions');
-    assert.equal(vide[13], '[git-branch]Brouillon@#/brouillon');
+    assert.equal(vide[14], '[message]Assistant@#/assistant');
+    assert.equal(vide[15], '[inbox]Propositions@#/propositions');
+    assert.equal(vide[16], '[git-branch]Brouillon@#/brouillon');
     const erreurs = json(S.itemsMenu({ projet: { validation: { erreurs: 3, avertissements: 1 } }, vue: 'anomalies' }));
     assert.equal(erreurs[3], '*[warning]Anomalies@#/anomalies{!3}');
-    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[13], '[git-branch]Brouillon@#/brouillon{1 étape}');
+    assert.equal(json(S.itemsMenu({ projet: { brouillon: { etapes: 1 } } }))[16], '[git-branch]Brouillon@#/brouillon{1 étape}');
   });
 
   test('groupe « Modèle » : objets gérés, cycles de vie, écrans et droits, comptés dans le modèle actuel', () => {
@@ -83,8 +86,9 @@ describe('menu latéral (wf-sidebar)', () => {
     };
     assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 4, cycles: 1, ecrans: 9, droits: 3, parametres: 0 });
     const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'cycles' }));
-    assert.deepEqual(items.slice(4, 9), [
+    assert.deepEqual(items.slice(4, 10), [
       '# Modèle',
+      '[home]Application@#/modele/application',
       '[box]Objets gérés@#/modele/objets{4}',
       '*[flow]Cycles de vie@#/modele/cycles{1}',
       '[monitor]Écrans@#/modele/ecrans{9}',
@@ -102,10 +106,10 @@ describe('menu latéral (wf-sidebar)', () => {
     };
     assert.deepEqual(json(S.comptesModele(modeleActuel)), { objets: 0, cycles: 0, ecrans: 0, droits: 2, parametres: 1 });
     const items = json(S.itemsMenu({ projet: modeleActuel, vue: 'structures' }));
-    assert.deepEqual(items.slice(8, 11), ['[shield]Droits@#/modele/droits{2}', '[settings]Paramètres@#/modele/parametres{1}', '*[building]Structures@#/modele/structures']);
+    assert.deepEqual(items.slice(9, 12), ['[shield]Droits@#/modele/droits{2}', '[settings]Paramètres@#/modele/parametres{1}', '*[building]Structures@#/modele/structures']);
     const sans = json(S.itemsMenu({ projet: { ...modeleActuel, rolesApplicatifs: [], vues: { structures: false }, modules: [{ ...modeleActuel.modules[0], parametres: [] }] } }));
-    assert.equal(sans[8], '[shield]Droits@#/modele/droits{3}');
-    assert.equal(sans[9], '[settings]Paramètres@#/modele/parametres{0}');
+    assert.equal(sans[9], '[shield]Droits@#/modele/droits{3}');
+    assert.equal(sans[10], '[settings]Paramètres@#/modele/parametres{0}');
     assert.ok(!sans.some((x) => /Structures/.test(x)));
   });
 
@@ -347,6 +351,8 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     ['on-accent', 'accent'], ['on-primary', 'primary'], ['accent-ink', 'bg'], ['accent-ink', 'surface-detail'], ['accent-ink', 'accent-soft'], ['link', 'bg'],
     ['added', 'bg'], ['added', 'added-soft'], ['changed', 'bg'], ['changed', 'surface-muted'], ['changed', 'changed-soft'], ['changed-ink', 'changed-soft'],
     ['assumption', 'bg'], ['assumption', 'surface-muted'], ['removed', 'bg'], ['removed', 'surface-detail'],
+    // Ligne choisie d'une liste (DA-28) : un état vert, orange ou rouge s'y lit.
+    ['added', 'surface-control'], ['changed', 'surface-control'], ['removed', 'surface-control'],
   ];
   // Contour d'un champ de saisie (chantier 13, décision 3 ; WCAG 1.4.11) : 3:1 au moins sur le fond et chaque surface où
   // un formulaire de fiche se pose, dans les deux thèmes ; le contour des boutons (control-border) n'y suffit pas.
@@ -363,11 +369,12 @@ describe('thème « atelier » : jetons du système de design et contrastes (WCA
     assert.match(css, /\.studio-app \.wf-control \{ border-color: var\(--atelier-field-border\);/);
   });
   // Associations interdites (sous 4,5:1 dans au moins un thème) : la feuille du studio ne les emploie pas.
-  const INTERDITES = [['ink-secondary', 'surface-active']];
-  test('associations interdites : sous 4,5:1, et la ligne active (surface-active) passe son texte secondaire en ink-tertiary', () => {
+  const INTERDITES = [['ink-secondary', 'surface-active'], ['ink-secondary', 'surface-control'], ['added', 'surface-active'], ['removed', 'surface-active']];
+  test('associations interdites : sous 4,5:1, et la ligne choisie (surface-control) passe son texte secondaire en ink-tertiary', () => {
     for (const [texte, fond] of INTERDITES) assert.ok(Object.values(themes).some((j) => contraste(j[texte], j[fond]) < 4.5), `${texte} sur ${fond} n'est plus interdite`);
     const css = readFileSync(join(racine, 'src/studio/studio.css'), 'utf8');
     assert.match(css, /\.studio-lien-ligne\.est-actif \.studio-petit \{ color: var\(--atelier-ink-tertiary\); \}/);
+    for (const ligne of ['studio-lien-ligne', 'studio-ligne-objet']) assert.match(css, new RegExp(`\\.${ligne}\\.est-actif \\{ background: var\\(--atelier-surface-control\\); \\}`));
   });
   for (const [nom, jetons] of Object.entries(themes)) {
     for (const [texte, fond] of PAIRES) {
