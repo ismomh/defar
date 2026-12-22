@@ -3,7 +3,7 @@
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
 **Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import, l'assistant partagé (éteint sans clé).
-**Pas encore :** accueil et écrans des membres (maquette UX-E), image à déployer. À n'utiliser qu'avec du contenu fictif tant que ces points manquent.
+**Pas encore :** accueil et écrans des membres, des versions et de l'import (maquette UX-E) ; d'ici là, ils passent par l'API ci-dessous. **Contenu fictif seulement** tant que le studio n'est pas chez l'organisation.
 
 ## Lancer
 
@@ -19,6 +19,27 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 `inviter` et `admettre` affichent un lien à transmettre soi-même à la personne : elle y choisit son mot de passe.
 
 `installer` copie un projet existant, code compris : c'est un acte de l'exploitant, qui répond de ce code. Les fichiers cachés (`.defar`, `.git`) ne sont pas copiés.
+
+## Installer sur un serveur
+
+Il faut un serveur Linux (4 processeurs, 8 Go de mémoire et 50 Go de disque ; 2 processeurs et 4 Go suffisent pour deux ou trois personnes), les ports 80 et 443 ouverts, et **deux noms** qui mènent à son adresse. Rien d'autre : ni base de données, ni Keycloak, ni service payant. Fichiers : [`deploiement/studio-web/`](../deploiement/studio-web/).
+
+```bash
+curl -fsSL https://get.docker.com | sh
+git clone https://github.com/ismomh/defar.git && cd defar/deploiement/studio-web
+cp reglages.env.exemple .env && chmod 600 .env    # les deux noms, votre identifiant, la mémoire
+docker compose up -d --build --wait
+docker compose exec studio node bin/studio-web.js inviter vous@exemple.org   # le lien pour choisir votre mot de passe
+```
+
+Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, pour un essai, `studio.203-0-113-7.sslip.io` et `essai-studio.203-0-113-7.sslip.io` mènent à l'adresse `203.0.113.7` (service gratuit d'un tiers).
+
+- **Mettre à jour :** `./sauvegarder.sh`, puis `git pull` et `docker compose up -d --build --wait`. Les sessions sont fermées ; les brouillons restent.
+- **Sauvegarder :** `./sauvegarder.sh`, sans arrêt, 14 gardées. Tous les jours par `crontab -e` : `0 3 * * * /chemin/defar/deploiement/studio-web/sauvegarder.sh`. **Copier ces fichiers ailleurs** : sur le même disque, ils se perdent avec lui. Ils contiennent les empreintes des mots de passe et les conversations.
+- **Restaurer :** `./restaurer.sh <fichier> --remplacer`.
+- **Autres commandes :** `docker compose exec studio node bin/studio-web.js admettre|inviter|installer …`.
+
+`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue.
 
 ## Réglages
 
@@ -108,4 +129,4 @@ Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`),
 `src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `relais-ia.js` (assistant), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
-`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire avec l'image.
+`tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web-assistant.test.js` le relais et ses plafonds, contre un service simulé ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire.

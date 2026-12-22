@@ -1,6 +1,6 @@
 # Studio Web centralisé : conception (lot L7)
 
-> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1, P2, P4 et P9 (éteint) réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
+> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1, P2, P4, P5 et P9 (éteint) réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
 > **Maquettes :** [UX-E](design/maquettes/UX-E/README.md) (connexion, accueil, membres, versions, administration) **validée par Ismaël le 22 décembre 2026** ; ce qui manque à la passerelle : [écarts](design/studio-web/ecarts-UX-E.md). UX-S (écrans et scénarios sans IA) : `docs/design/ux-s/`.
 
