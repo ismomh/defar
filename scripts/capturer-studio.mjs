@@ -57,6 +57,8 @@ try {
   // Garder ou écarter une ligne à trancher (contrôle segmenté de wf 0.11).
   // Toutes les lignes à trancher sont décidées : celles de `garder` gardées, les autres écartées.
   const trancher = async (garder) => {
+    const tout = page.locator('wf-button[data-action="revue-tout-garder"]');
+    if (await tout.count()) await tout.click();
     for (const indice of await page.locator('[data-point]').evaluateAll((els) => els.map((e) => Number(e.dataset.point)))) {
       await page.locator(`[data-point="${indice}"] button`, { hasText: garder.includes(indice) ? 'Garder' : 'Écarter' }).click();
     }
@@ -64,7 +66,10 @@ try {
     await page.waitForResponse((r) => /\/vues\?indices=/.test(r.url()), { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
   };
-  const apercu = () => page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
+  const apercu = async () => {
+    await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Ce que verra' }).click();
+    await page.locator('[data-apercu-ecran]').first().waitFor({ timeout: 15000 });
+  };
 
   await page.goto(studio.adresse);
   await page.getByRole('heading', { name: 'À traiter' }).waitFor();

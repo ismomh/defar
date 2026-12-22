@@ -32,15 +32,20 @@ public final class DemarrageEssai implements SmartInitializingSingleton {
     private final Magasin magasin;
     private final Moteur moteur;
     private final List<String> historiques;
+    private final String reprendre;
 
     /**
      * @param historiqueFlyway table de l'historique de Flyway en production ({@code spring.flyway.table},
      *                         {@code flyway_schema_history} par défaut)
+     * @param reprendre        instant auquel figer l'horloge en gardant la base telle qu'elle est ({@code defar.essai.reprendre}) :
+     *                         elle vient d'une version précédente et la chaîne de fabrication l'a migrée, pour jouer la suite
+     *                         d'un scénario de mise à jour ; {@code null} : schéma recréé, jeu d'essai rechargé
      */
-    public DemarrageEssai(Magasin magasin, Moteur moteur, String historiqueFlyway) {
+    public DemarrageEssai(Magasin magasin, Moteur moteur, String historiqueFlyway, String reprendre) {
         this.magasin = magasin;
         this.moteur = moteur;
         this.historiques = List.of(historiqueFlyway, HISTORIQUE_DOTNET);
+        this.reprendre = reprendre;
     }
 
     @Override
@@ -52,6 +57,12 @@ public final class DemarrageEssai implements SmartInitializingSingleton {
                         + "et en effacerait toutes les données : pointez-le sur une base d'essai (spring.datasource.url, ou "
                         + "DEFAR_ESSAI_JDBC_URL pour les outils d'essai), ou démarrez sans le profil « essai ».");
             }
+        }
+        if (reprendre != null) {
+            magasin.exigerConforme();
+            moteur.reprendreLEssai(reprendre);
+            JOURNAL.info("Mode essai : base gardée après sa mise à jour, horloge figée sur {}", moteur.instant());
+            return;
         }
         magasin.recreerSchema();
         moteur.chargement().reinitialiser(null, List.of());

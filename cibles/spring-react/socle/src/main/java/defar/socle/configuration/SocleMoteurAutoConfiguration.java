@@ -29,6 +29,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -65,6 +67,7 @@ import defar.socle.processus.Expediteur;
 import defar.socle.processus.InstallationDesMinuteurs;
 import defar.socle.processus.ExpediteurDeCourriels;
 import defar.socle.processus.MoteurDeProcessus;
+import defar.socle.processus.Repetition;
 import defar.socle.processus.ReprisePeriodique;
 import defar.socle.securite.ReglagesOidc;
 
@@ -83,6 +86,11 @@ public class SocleMoteurAutoConfiguration {
 
     /** Profil Spring du mode essai. */
     public static final String PROFIL_ESSAI = "essai";
+    /** Profil Spring de la répétition d'une mise à jour sur une copie de la base : rien n'est envoyé, aucune échéance n'est traitée. */
+    public static final String PROFIL_REPETITION = "repetition";
+    private static final String EN_SERVICE = "!" + PROFIL_ESSAI + " & !" + PROFIL_REPETITION;
+    /** Ce que la répétition doit compter, écrit à la fabrication d'une mise à jour. */
+    public static final String FEUILLE_DE_REPETITION = "defar/repetition.json";
     /** Emplacement du jeu d'essai dans l'application. */
     public static final String RESSOURCE_DU_JEU_D_ESSAI = "defar/essai.json";
     /** Place laissée aux champs d'un formulaire de dépôt et à l'encodage base64 d'un dépôt en JSON. */
@@ -168,7 +176,7 @@ public class SocleMoteurAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    @Profile("!" + PROFIL_ESSAI)
+    @Profile(EN_SERVICE)
     ReprisePeriodique reprisePeriodique(Moteur moteur, JdbcTemplate jdbc, Environment environnement) {
         if (moteur.processus() instanceof MoteurDeProcessus processus) {
             processus.reglerConservationDesAppels(environnement.getProperty("defar.appels.conservation", Duration.class, Duration.ofDays(30)));
@@ -192,7 +200,7 @@ public class SocleMoteurAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    @Profile("!" + PROFIL_ESSAI)
+    @Profile(EN_SERVICE)
     Expediteur expediteur(Moteur moteur, Environment environnement, ConfigurationDesServices.Verifiee verifiee) {
         return new Expediteur(moteur, environnement::getProperty, environnement.getProperty("defar.appels.paralleles", Integer.class, 4));
     }
@@ -206,11 +214,12 @@ public class SocleMoteurAutoConfiguration {
 
     /**
      * Hors essai : expéditeur des courriels ({@code DEFAR_COURRIEL_…}, docs/cibles/spring-react.md, « Courriels ») ; sans
-     * serveur configuré, il n'envoie rien et n'écrit rien dans la file.
+     * serveur configuré, il n'envoie rien et n'écrit rien dans la file. Absent d'une répétition : la file de la base copiée
+     * porte des courriels destinés à de vraies personnes.
      */
     @Bean
     @ConditionalOnMissingBean
-    @Profile("!" + PROFIL_ESSAI)
+    @Profile(EN_SERVICE)
     ExpediteurDeCourriels expediteurDeCourriels(Moteur moteur, Environment environnement) {
         String adressePublique = environnement.getProperty("defar.web.adresse-publique", environnement.getProperty("DEFAR_ADRESSE_PUBLIQUE"));
         return new ExpediteurDeCourriels(moteur, ReglagesCourriel.lire(environnement::getProperty, adressePublique));
@@ -218,7 +227,7 @@ public class SocleMoteurAutoConfiguration {
 
     /** Suivi des courriels sur le port de gestion : nombre par état et âge du plus ancien en attente. */
     @Bean
-    @Profile("!" + PROFIL_ESSAI)
+    @Profile(EN_SERVICE)
     MeterBinder mesuresDesCourriels(ExpediteurDeCourriels expediteur) {
         return registre -> {
             if (!expediteur.active()) {
@@ -340,6 +349,23 @@ public class SocleMoteurAutoConfiguration {
         return new InterfaceWeb();
     }
 
+    /** Répétition d'une mise à jour (docs/conception-mise-a-jour.md, M9). */
+    @Bean
+    @Profile(PROFIL_REPETITION)
+    static Repetition repetition(Environment environnement, ResourceLoader ressources, ObjectProvider<Modele> modele, ObjectProvider<JdbcTemplate> jdbc, ObjectProvider<Routeur> routeur) {
+        Resource feuille = ressources.getResource(environnement.getProperty("defar.repetition.feuille", "classpath:" + FEUILLE_DE_REPETITION));
+        if (!feuille.exists()) {
+            throw new IllegalStateException("Cette version n'est pas une mise à jour préparée (npm run mettre-a-jour) : il n'y a rien à répéter.");
+        }
+        try (InputStream flux = feuille.getInputStream()) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> lue = (Map<String, Object>) defar.socle.json.Json.lire(flux);
+            return new Repetition(lue, () -> new Repetition.Moyens(modele.getObject(), jdbc.getObject(), routeur.getObject()));
+        } catch (IOException e) {
+            throw new UncheckedIOException("feuille de répétition illisible", e);
+        }
+    }
+
     /** Mode essai. */
     @Configuration(proxyBeanMethods = false)
     @Profile(PROFIL_ESSAI)
@@ -361,7 +387,8 @@ public class SocleMoteurAutoConfiguration {
 
         @Bean
         DemarrageEssai demarrageEssai(Magasin magasin, Moteur moteur, Environment environnement) {
-            return new DemarrageEssai(magasin, moteur, environnement.getProperty("spring.flyway.table", "flyway_schema_history"));
+            return new DemarrageEssai(magasin, moteur, environnement.getProperty("spring.flyway.table", "flyway_schema_history"),
+                    environnement.getProperty("defar.essai.reprendre"));
         }
     }
 }
