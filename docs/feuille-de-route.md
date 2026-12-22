@@ -79,7 +79,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L5 — Thème et expérience des applications (rang 11)
 
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
-- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6, à valider) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
+- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 et L5-3 à valider) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
 - **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
 

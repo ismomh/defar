@@ -91,10 +91,10 @@ export function BarreDEssai() {
         </span>
         {/* Indicateur d'attente dessiné ici plutôt que par la propriété loading d'Ant Design : celle-ci
             restait parfois active après la réponse, et le bouton ne répondait plus (trouvé par les scénarios). */}
-        <Button size="small" onClick={() => avance.mutate('PT1H')} icon={avance.isPending && avance.variables === 'PT1H' ? <LoadingOutlined /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'PT1H'}>+ 1 heure</Button>
-        <Button size="small" onClick={() => avance.mutate('P1D')} icon={avance.isPending && avance.variables === 'P1D' ? <LoadingOutlined /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'P1D'}>+ 1 jour</Button>
+        <Button size="small" onClick={() => avance.mutate('PT1H')} icon={avance.isPending && avance.variables === 'PT1H' ? <LoadingOutlined aria-hidden /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'PT1H'}>+ 1 heure</Button>
+        <Button size="small" onClick={() => avance.mutate('P1D')} icon={avance.isPending && avance.variables === 'P1D' ? <LoadingOutlined aria-hidden /> : undefined} disabled={avance.isPending} aria-busy={avance.isPending && avance.variables === 'P1D'}>+ 1 jour</Button>
       </span>
-      <Button size="small" icon={<ReloadOutlined />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button>
+      <Button size="small" icon={<ReloadOutlined aria-hidden />} onClick={() => avecAccord('Réinitialiser les données ?', reinitialiser)} loading={remise.isPending}>Réinitialiser les données</Button>
       {absentes.length ? (
         <Popover
           trigger="click"
@@ -115,7 +115,7 @@ export function BarreDEssai() {
             </div>
           )}
         >
-          <Button size="small" icon={<ToolOutlined />}>{absentes.length} partie{absentes.length > 1 ? 's' : ''} à implémenter</Button>
+          <Button size="small" icon={<ToolOutlined aria-hidden />}>{absentes.length} partie{absentes.length > 1 ? 's' : ''} à implémenter</Button>
         </Popover>
       ) : null}
     </section>

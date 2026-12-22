@@ -21,8 +21,9 @@ import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
 import { ressourceDuTheme } from './outils';
-import { apparence, useApparence, useThemeEffectif } from './theme/apparence';
-import { ACCENT_PAR_DEFAUT, POLICE, themeAntd, variablesCss } from './theme/jetons';
+import { apparence } from './theme/apparence';
+import { useThemeApplique } from './theme/appliquer';
+import { ACCENT_PAR_DEFAUT, POLICE } from './theme/jetons';
 import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
 
 dayjs.locale('fr');
@@ -113,19 +114,7 @@ export function App() {
 
   const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
   const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : POLICE;
-  const { densite } = useApparence();
-  const themeEffectif = useThemeEffectif();
-  const theme = useMemo(() => themeAntd(themeEffectif, couleur, densite, police), [couleur, densite, police, themeEffectif]);
-
-  // Avant le premier affichage : les feuilles de style ne lisent que ces variables.
-  useLayoutEffect(() => {
-    const racine = document.documentElement;
-    for (const [nom, valeur] of Object.entries(variablesCss(themeEffectif, couleur, densite))) racine.style.setProperty(nom, valeur);
-    racine.style.setProperty('--df-police', police);
-    racine.style.colorScheme = themeEffectif === 'sombre' ? 'dark' : 'light';
-    racine.dataset.theme = themeEffectif;
-    racine.dataset.densite = densite;
-  }, [couleur, densite, police, themeEffectif]);
+  const theme = useThemeApplique(couleur, police);
 
   useEffect(() => {
     if (etat.phase !== 'pret') return;

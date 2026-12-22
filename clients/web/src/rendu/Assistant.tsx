@@ -176,7 +176,7 @@ export default function Assistant({ c }: { c: Composant }) {
         <div className="df-assistant-pied">
           <div className="df-assistant-pied-gauche">
             {precedente !== null ? (
-              <Button icon={<LeftOutlined />} disabled={occupe} onClick={() => { focaliser.current = 'titre'; aller(precedente); }}>
+              <Button icon={<LeftOutlined aria-hidden />} disabled={occupe} onClick={() => { focaliser.current = 'titre'; aller(precedente); }}>
                 {texte(c, 'previous') ?? 'Précédent'}
               </Button>
             ) : null}
@@ -184,7 +184,7 @@ export default function Assistant({ c }: { c: Composant }) {
           </div>
           <div className="df-assistant-pied-droite">
             {estDerniere ? <Contenu noeuds={fin} /> : (
-              <Button type="primary" disabled={occupe} aria-busy={verification || undefined} icon={verification ? <LoadingOutlined /> : <RightOutlined />} iconPlacement="end" onClick={() => void suivant()} data-assistant="suivant">
+              <Button type="primary" disabled={occupe} aria-busy={verification || undefined} icon={verification ? <LoadingOutlined aria-hidden /> : <RightOutlined />} iconPlacement="end" onClick={() => void suivant()} data-assistant="suivant">
                 {texte(c, 'next') ?? 'Suivant'}
               </Button>
             )}

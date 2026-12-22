@@ -141,6 +141,14 @@ Points ouverts :
 - Limite : comme les jetons et l'historique, le parcours n'est pas rejoué contre `spring-react` ; le socle sert ce formulaire (`api.DocumentsALEssaiTest.leFormulaireDuRegistreSertLeChampDeDepotSeul`).
 - Relecture de l'étape 7 (15 décembre 2026) : aucun changement du client ; les remarques portaient sur l'outillage, le studio et la migration de `spring-react`.
 
+## Nouveaux écrans, lot L5-1 (22 décembre 2026)
+
+- Thèmes clair et sombre, densités, coquille allégée, listes (filtres en pastilles, adresse, menu de ligne, états), fiche à côté de la liste,
+  maître-détail sans fiche vide, selon la maquette UX-RT et les décisions DT-1 à DT-11 (registre, DA-18). Description : `docs/client-web.md`.
+- Aucun changement du modèle, du contrat ni des serveurs. `spring-react` sert le même client ; `dotnet-react`, en pause, n'a pas été rejouée.
+- Défaut trouvé sur les captures et corrigé : l'éditeur d'un filtre sur une relation montrait l'identifiant au lieu du nom.
+- Restent (L5-2 et L5-3) : colonnes, ordre et largeur, vues enregistrées, « ou », regroupement, Split View redimensionnable, Center Peek, Ctrl+K.
+
 ## En cours
 
 - Rien.

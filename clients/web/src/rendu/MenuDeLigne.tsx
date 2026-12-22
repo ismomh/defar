@@ -52,12 +52,12 @@ export function MenuDeLigne({ entite, appel, fermer, ouvrir, adresse, aCote, ple
   const documents = ligne ? documentsOfferts(meta, entite, ligne) : [];
   const items: NonNullable<MenuProps['items']> = [
     ...(lien ? [
-      { key: 'ouvrir', label: 'Ouvrir', icon: <FolderOpenOutlined /> },
-      ...(aCote ? [{ key: 'pleine-page', label: 'Ouvrir en pleine page', icon: <ExpandAltOutlined /> }] : []),
-      { key: 'lien', label: 'Copier le lien', icon: <LinkOutlined /> },
+      { key: 'ouvrir', label: 'Ouvrir', icon: <FolderOpenOutlined aria-hidden /> },
+      ...(aCote ? [{ key: 'pleine-page', label: 'Ouvrir en pleine page', icon: <ExpandAltOutlined aria-hidden /> }] : []),
+      { key: 'lien', label: 'Copier le lien', icon: <LinkOutlined aria-hidden /> },
     ] : []),
     ...(transitions.length ? [{ type: 'divider' as const, key: 's1' }, ...transitions.map((t) => ({ key: `t:${t}`, label: transitionDe(meta, entite, t)?.transition.label ?? t }))] : []),
-    ...(documents.length ? [{ type: 'divider' as const, key: 's2' }, ...documents.map((d) => ({ key: `d:${d.name}`, label: d.label, icon: <FileTextOutlined /> }))] : []),
+    ...(documents.length ? [{ type: 'divider' as const, key: 's2' }, ...documents.map((d) => ({ key: `d:${d.name}`, label: d.label, icon: <FileTextOutlined aria-hidden /> }))] : []),
   ];
 
   return (

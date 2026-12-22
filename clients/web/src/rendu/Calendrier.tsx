@@ -221,9 +221,9 @@ export default function Calendrier({ c }: { c: Composant }) {
       data-total={lecture.data ? total : undefined} aria-busy={lecture.isFetching || undefined}>
       <div className="df-cal-barre">
         <div className="df-cal-navigation">
-          <Button icon={<LeftOutlined />} aria-label={`${sens} précédent${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, -1))} />
+          <Button icon={<LeftOutlined aria-hidden />} aria-label={`${sens} précédent${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, -1))} />
           <Button onClick={() => naviguer(vueChoisie, null)}>Aujourd'hui</Button>
-          <Button icon={<RightOutlined />} aria-label={`${sens} suivant${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, 1))} />
+          <Button icon={<RightOutlined aria-hidden />} aria-label={`${sens} suivant${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, 1))} />
           <DatePicker
             className="df-cal-saut"
             picker={vueDeFenetre}

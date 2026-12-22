@@ -65,7 +65,7 @@ export function Titre({ c }: { c: Composant }) {
           <ContexteEmplacement.Provider value="titre">
             {rangees.length ? (
               <Popover trigger="click" placement="bottomRight" arrow={false} content={<div className="df-autres-actions"><Contenu noeuds={rangees} /></div>}>
-                <Button icon={<DownOutlined />} iconPlacement="end">Autres actions</Button>
+                <Button icon={<DownOutlined aria-hidden />} iconPlacement="end">Autres actions</Button>
               </Popover>
             ) : null}
             <Contenu noeuds={visibles} />

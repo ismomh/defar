@@ -58,7 +58,7 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-menu .ant-menu-item-group-title { font-weight: 500; padding: 14px 12px 4px; }
 .df-replier.ant-btn { flex: none; margin: 8px; justify-content: flex-start; color: var(--df-texte-discret); }
 .df-menu.ant-layout-sider-collapsed .df-marque { justify-content: center; padding: 0 4px; }
-.df-menu.ant-layout-sider-collapsed .df-marque-nom { display: none; }
+.df-menu.ant-layout-sider-collapsed .df-marque-nom { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .df-menu.ant-layout-sider-collapsed .df-logo { max-width: 44px; }
 .df-menu.ant-layout-sider-collapsed .ant-menu { padding: 4px; }
 .df-menu.ant-layout-sider-collapsed .ant-menu-item-group-title { height: 9px; padding: 0; margin: 4px 8px; overflow: hidden; color: transparent; border-bottom: 1px solid var(--df-bordure); }
@@ -312,7 +312,7 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 /* ---------- tablette et petits écrans */
 @media (max-width: 991px) {
   .df-contenu { padding: 12px 16px 24px; }
-  .df-entete-libelle { display: none; }
+  .df-entete-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .df-menu { position: absolute !important; z-index: 90; height: 100%; top: 0; left: 0; box-shadow: var(--df-ombre); }
   .df-menu.ant-layout-sider-collapsed { visibility: hidden; border: 0; }
   .df-voile { position: absolute; inset: 0; z-index: 80; background: var(--df-voile); border: 0; padding: 0; }

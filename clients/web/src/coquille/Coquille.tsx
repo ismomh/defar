@@ -169,15 +169,15 @@ export function Coquille() {
       if (administration) administration.children.push(entree);
       else groupes.push({ type: 'group', key: 'groupe-administration', label: GROUPE_ADMINISTRATION, children: [entree] });
     };
-    if (avecEntreeParametres(meta)) ajouter({ key: ENTREE_PARAMETRES, icon: <SettingOutlined />, title: 'Paramètres', label: <Link to={adresses.parametres}>Paramètres</Link> });
-    if (avecEntreeReprise(session)) ajouter({ key: ENTREE_REPRISE, icon: <CloudUploadOutlined />, title: 'Reprise de données', label: <Link to={adresses.reprises}>Reprise de données</Link> });
+    if (avecEntreeParametres(meta)) ajouter({ key: ENTREE_PARAMETRES, icon: <SettingOutlined aria-hidden />, title: 'Paramètres', label: <Link to={adresses.parametres}>Paramètres</Link> });
+    if (avecEntreeReprise(session)) ajouter({ key: ENTREE_REPRISE, icon: <CloudUploadOutlined aria-hidden />, title: 'Reprise de données', label: <Link to={adresses.reprises}>Reprise de données</Link> });
     return groupes;
   }, [meta, session]);
 
   const nom = meta.app.label ?? meta.app.name;
   const logo = ressourceDuTheme(meta.app.designSystem?.logo);
   const marque = (
-    <Link className="df-marque" to={adresses.accueil} aria-label={nom}>
+    <Link className="df-marque" to={adresses.accueil}>
       {logo ? <img className="df-logo" src={logo} alt="" /> : <span className="df-logo-lettre" aria-hidden="true">{nom.trim().charAt(0).toUpperCase()}</span>}
       <span className="df-marque-nom">{nom}</span>
     </Link>
@@ -196,7 +196,7 @@ export function Coquille() {
             <Button
               className="df-replier"
               type="text"
-              icon={replie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              icon={replie ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined />}
               aria-label={replie ? 'Déplier le menu' : 'Replier le menu'}
               aria-expanded={!replie}
               onClick={() => apparence.changer({ menuReplie: !replie })}
@@ -210,14 +210,14 @@ export function Coquille() {
           <Layout.Header className="df-entete">
             {etroit ? (
               <>
-                <Button className="df-bascule" type="text" icon={<MenuOutlined />} aria-label={replie ? 'Afficher le menu' : 'Masquer le menu'} aria-expanded={!replie} onClick={() => setMenuOuvert(replie)} />
+                <Button className="df-bascule" type="text" icon={<MenuOutlined aria-hidden />} aria-label={replie ? 'Afficher le menu' : 'Masquer le menu'} aria-expanded={!replie} onClick={() => setMenuOuvert(replie)} />
                 {marque}
               </>
             ) : null}
             <div className="df-entete-fil" id="df-entete-fil">{etroit ? null : <FilDAriane />}</div>
             <div className="df-entete-actions">
               <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
-                <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
+                <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined aria-hidden />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
                   <span className="df-entete-libelle">Mes tâches</span>
                 </Button>
               </Badge>
@@ -225,7 +225,7 @@ export function Coquille() {
               <Dropdown
                 trigger={['click']}
                 placement="bottomRight"
-                menu={{ items: [{ key: 'deconnexion', icon: <LogoutOutlined />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() }] }}
+                menu={{ items: [{ key: 'deconnexion', icon: <LogoutOutlined aria-hidden />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() }] }}
                 popupRender={(menu) => (
                   <div className="df-compte-carte df-surgissant">
                     <span className="df-utilisateur-detail">{session.label}<br /><span className="df-discret">{session.login}{session.roles.length ? ` · ${session.roles.join(', ')}` : ''}</span></span>
@@ -234,8 +234,9 @@ export function Coquille() {
                   </div>
                 )}
               >
-                <Button type="text" className="df-entete-bouton df-utilisateur" aria-label={`Compte de ${session.label}`}>
-                  <Avatar size="small" className="df-utilisateur-avatar">{initiales(session.label)}</Avatar>
+                <Button type="text" className="df-entete-bouton df-utilisateur">
+                  <Avatar size="small" className="df-utilisateur-avatar" aria-hidden>{initiales(session.label)}</Avatar>
+                  <span className="df-masque">Compte de </span>
                   <span className="df-entete-libelle">{session.label}</span>
                 </Button>
               </Dropdown>

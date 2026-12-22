@@ -516,7 +516,7 @@ function Affichage({ d }: { d: Donnees }) {
         </div>
       )}
     >
-      <Button className="df-bouton-affichage" icon={<SlidersOutlined />}>Affichage</Button>
+      <Button className="df-bouton-affichage" icon={<SlidersOutlined aria-hidden />}>Affichage</Button>
     </Popover>
   );
 }
@@ -604,7 +604,7 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
       type="text"
       size="small"
       className="df-actions-de-ligne"
-      icon={<MoreOutlined />}
+      icon={<MoreOutlined aria-hidden />}
       aria-label={`Actions sur ${ligne._display ?? 'la ligne'}`}
       aria-haspopup="menu"
       aria-expanded={appel?.ligne.id === ligne.id}

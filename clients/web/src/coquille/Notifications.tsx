@@ -53,7 +53,7 @@ function Element({ n, compact, fermer }: { n: Notification; compact?: boolean; f
         <span className="df-discret">{formaterInstant(n.at, region.fuseau)}</span>
       </div>
       {n.read ? null : (
-        <Button type="text" size="small" icon={<CheckOutlined />} loading={marquage.isPending} onClick={() => marquage.mutate(n.id)} aria-label={`Marquer comme lue : ${n.subject || n.label}`}>
+        <Button type="text" size="small" icon={<CheckOutlined aria-hidden />} loading={marquage.isPending} onClick={() => marquage.mutate(n.id)} aria-label={`Marquer comme lue : ${n.subject || n.label}`}>
           {compact ? null : 'Marquer comme lue'}
         </Button>
       )}
@@ -80,7 +80,7 @@ export function Cloche() {
   return (
     <Popover trigger="click" placement="bottomRight" open={ouverte} onOpenChange={setOuverte} title="Notifications" content={contenu}>
       <Badge count={compte.data ?? 0} size="small" offset={[-4, 4]}>
-        <Button type="text" className="df-entete-bouton" icon={<BellOutlined />} aria-label={`Notifications : ${compte.data ?? 0} non lue${(compte.data ?? 0) > 1 ? 's' : ''}`} />
+        <Button type="text" className="df-entete-bouton" icon={<BellOutlined aria-hidden />} aria-label={`Notifications : ${compte.data ?? 0} non lue${(compte.data ?? 0) > 1 ? 's' : ''}`} />
       </Badge>
     </Popover>
   );

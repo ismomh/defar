@@ -248,7 +248,7 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
             title: <span className="df-masque">Actions</span>,
             width: 48,
             render: (_: unknown, _ligne: Valeurs, rang: number) => (
-              <Button type="text" danger icon={<DeleteOutlined />} aria-label={`Retirer la ligne ${rang + 1}`} onClick={() => onChange(lignes.filter((__, i) => i !== rang))} />
+              <Button type="text" danger icon={<DeleteOutlined aria-hidden />} aria-label={`Retirer la ligne ${rang + 1}`} onClick={() => onChange(lignes.filter((__, i) => i !== rang))} />
             ),
           }]),
         ]}
@@ -261,7 +261,7 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
         }}
       />
       {lectureSeule ? null : (
-        <Button className="df-ajout-ligne" type="dashed" icon={<PlusOutlined />} onClick={() => { compteurDeLignes += 1; onChange([...lignes, { _cle: `nouvelle-${compteurDeLignes}` }]); }}>
+        <Button className="df-ajout-ligne" type="dashed" icon={<PlusOutlined aria-hidden />} onClick={() => { compteurDeLignes += 1; onChange([...lignes, { _cle: `nouvelle-${compteurDeLignes}` }]); }}>
           Ajouter une ligne
         </Button>
       )}

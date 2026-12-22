@@ -1,6 +1,6 @@
 // Barre d'une liste : recherche, « Filtrer », « Affichage », puis les filtres posés en pastilles modifiables.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Badge, Button, DatePicker, Dropdown, Input, InputNumber, Popover, Select } from 'antd';
 import { CloseOutlined, FilterOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -76,8 +76,9 @@ export function BarreDeListe(p: ProprietesDeBarre) {
         ) : null}
         {p.cheminsDeFiltre.length ? (
           <Dropdown trigger={['click']} menu={{ items: p.cheminsDeFiltre.map((chemin) => ({ key: chemin, label: libelle(chemin) })), onClick: ({ key }) => ajouter(key) }}>
-            <Button icon={<FilterOutlined />} aria-label={p.filtres.length ? `Filtrer, ${p.filtres.length} filtre${p.filtres.length > 1 ? 's' : ''} posé${p.filtres.length > 1 ? 's' : ''}` : 'Filtrer'}>
-              Filtrer{p.filtres.length ? <Badge className="df-nombre-de-filtres" count={p.filtres.length} size="small" /> : null}
+            <Button icon={<FilterOutlined aria-hidden />}>
+              Filtrer
+              {p.filtres.length ? <><Badge aria-hidden className="df-nombre-de-filtres" count={p.filtres.length} size="small" /><span className="df-masque">, {p.filtres.length} filtre{p.filtres.length > 1 ? 's' : ''} posé{p.filtres.length > 1 ? 's' : ''}</span></> : null}
             </Button>
           </Dropdown>
         ) : null}
@@ -144,18 +145,33 @@ function PastilleDeFiltre({ filtre, membre, libelle, ouvert, ouvrir, poser, reti
   );
 }
 
-/** Désignation d'un enregistrement lié : choisie à l'écran, ou lue (l'adresse n'en porte que l'identifiant). */
-function NomDuLien({ entite, lien }: { entite: Reference; lien: Lien }) {
+const INTROUVABLE = 'élément introuvable';
+
+/** Lecture d'un enregistrement lié dont seul l'identifiant est connu (l'adresse n'en porte pas la désignation). */
+function useLectureDeLien() {
   const { api } = useSocle();
   const { cle } = useApplication();
-  const { data, isError } = useQuery({
+  return (entite: Reference, lien: Lien) => ({
     queryKey: cles.enregistrement(cle, entite, lien.id),
-    queryFn: ({ signal }) => api.lire(entite, lien.id, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.lire(entite, lien.id, signal),
     enabled: !lien._display,
     retry: false,
     staleTime: 60_000,
   });
-  return <>{lien._display || data?._display || (isError ? 'élément introuvable' : '…')}</>;
+}
+
+/** Désignation d'un enregistrement lié : choisie à l'écran, ou lue. */
+function NomDuLien({ entite, lien }: { entite: Reference; lien: Lien }) {
+  const { data, isError } = useQuery(useLectureDeLien()(entite, lien));
+  return <>{lien._display || data?._display || (isError ? INTROUVABLE : '…')}</>;
+}
+
+/** Choix d'une ou plusieurs valeurs liées, désignées par leur nom et jamais par leur identifiant. */
+function ChoixDeLien({ cible, valeur, multiple, definir, nom }: { cible: Reference; valeur: Lien[]; multiple: boolean; definir(valeur: unknown): void; nom: string }) {
+  const lecture = useLectureDeLien();
+  const lus = useQueries({ queries: valeur.map((l) => lecture(cible, l)) });
+  const nommes = valeur.map((l, i): Lien => ({ ...l, _display: l._display || lus[i]?.data?._display || (lus[i]?.isError ? INTROUVABLE : '…') }));
+  return <SelectLien multiple={multiple} cible={cible} valeur={multiple ? nommes : (nommes[0] ?? null)} onChange={definir} videPermis aria-label={nom} />;
 }
 
 function ValeurDeFiltre({ filtre, membre }: { filtre: Filtre; membre: Membre }) {
@@ -200,7 +216,8 @@ function EditeurDeFiltre({ filtre, membre, libelle, poser, retirer, fermer }: Om
   let saisie: ReactNode = null;
   if (sansValeur(operateur)) saisie = null;
   else if (membre.kind === 'relation') {
-    saisie = <SelectLien multiple={operateur === 'parmi'} cible={membre.target ?? ''} valeur={(valeur as Lien | Lien[] | undefined) ?? (operateur === 'parmi' ? [] : null)} onChange={definir} videPermis aria-label={nom} />;
+    const liens = (Array.isArray(valeur) ? valeur : valeur ? [valeur] : []) as Lien[];
+    saisie = <ChoixDeLien multiple={operateur === 'parmi'} cible={membre.target ?? ''} valeur={liens} definir={definir} nom={nom} />;
   } else if (sorte === 'enumeration') {
     const options = (membre.enum ? meta.enums[membre.enum]?.values : undefined)?.map((v) => ({ value: v.code, label: v.label })) ?? [];
     saisie = operateur === 'parmi'

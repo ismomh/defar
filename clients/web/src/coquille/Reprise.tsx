@@ -118,7 +118,7 @@ export function PageDesReprises() {
                 <div className="df-reprise-corps">
                   <div className="df-reprise-ligne">
                     <h3><span className="df-masque">Étape {i + 1} : </span>{r.label}</h3>
-                    {r.lastApplied ? <Tag color="success" icon={<CheckCircleOutlined />}>Appliquée</Tag> : <Tag>Pas encore faite</Tag>}
+                    {r.lastApplied ? <Tag color="success" icon={<CheckCircleOutlined aria-hidden />}>Appliquée</Tag> : <Tag>Pas encore faite</Tag>}
                   </div>
                   {r.description ? <p className="df-texte">{r.description}</p> : null}
                   {prealables.length ? (
