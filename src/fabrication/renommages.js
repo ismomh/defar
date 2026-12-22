@@ -8,8 +8,9 @@
 // OutilMigrations --renommages). Le modèle résolu (defar-modele/1) n'en dit rien : il décrit un état, pas un historique.
 //
 // Retenu : les genres entite, membre, parametre (la valeur en service d'un paramètre applicatif,
-// docs/conception-parametres.md, section 12) et document (la marque des documents déjà figés,
-// docs/conception-documents.md, décision 20) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
+// docs/conception-parametres.md, section 12), document (la marque des documents déjà figés,
+// docs/conception-documents.md, décision 20), reprise (les lots déjà appliqués) et code (les valeurs d'une liste,
+// états compris) ; les rôles et règles ne touchent pas la base. La cible rapporte la trace
 // au modèle de la version précédente et écarte ce qui ne s'y applique pas sans ambiguïté.
 //
 // Avant renames.json, la trace n'était que dans les propositions acceptées (<projet>/.defar/propositions/, que Git
@@ -19,8 +20,8 @@ import { join } from 'node:path';
 import { ouvrirRegistre } from '../assistant/propositions.js';
 
 export const FORMAT_RENOMMAGES = 'defar-renommages/1';
-const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'code']);
-const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', code: 'code' };
+const GENRES = new Set(['entite', 'membre', 'parametre', 'document', 'reprise', 'code']);
+const GENRE_DE = { entity: 'entite', member: 'membre', setting: 'parametre', document: 'document', import: 'reprise', code: 'code' };
 const numero = (id) => Number(/^p(\d+)$/.exec(id ?? '')?.[1] ?? 0);
 
 /**

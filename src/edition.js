@@ -717,7 +717,7 @@ const FICHIER_SIGNOFFS = 'signoffs.json';
 const SCHEMA_RENOMMAGES = 'https://fabrique.local/schemas/renames/v1.json';
 const FICHIER_RENOMMAGES = 'renames.json';
 /** Genres de renommer que garde une base de production, et leur sorte dans renames.json (docs/conception-mise-a-jour.md, M2). */
-const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', code: 'code' };
+const SORTES_DE_RENOMMAGE = { entite: 'entity', membre: 'member', parametre: 'setting', document: 'document', reprise: 'import', code: 'code' };
 
 /**
  * Ajoute un renommage à renames.json : la ligne voyage avec le modèle qu'elle décrit, donc un brouillon abandonné ou

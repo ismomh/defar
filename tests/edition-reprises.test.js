@@ -127,6 +127,8 @@ describe('opérations de la reprise : aller et retour', () => {
 
   test('renommer une reprise met à jour ses autorisations et les étapes import de ses scénarios', async () => {
     const { espace } = await valide(epreuve, [{ op: 'renommer', genre: 'reprise', module: M, ancien: 'demandes', nouveau: 'demandes-anciennes' }]);
+    // La trace part à la base : les lots déjà appliqués suivent (Correspondance.reprises de spring-react).
+    assert.deepEqual(espace.fichiers.get('renames.json').renames, [{ kind: 'import', module: M, from: 'demandes', to: 'demandes-anciennes' }]);
     assert.ok(lire(espace, IMPORTS).imports['demandes-anciennes']);
     assert.ok(lire(espace, ROLES).roles.repreneur.imports.includes('demandes-anciennes'));
     const etapes = [...espace.fichiers].filter(([f]) => f.endsWith('/scenarios.json')).flatMap(([, d]) => d.scenarios.flatMap((s) => s.steps ?? [])).filter((e) => e.import);

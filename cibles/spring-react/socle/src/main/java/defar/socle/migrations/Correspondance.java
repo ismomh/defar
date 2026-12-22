@@ -9,6 +9,7 @@ import java.util.Objects;
 
 import defar.socle.donnees.Nommage;
 import defar.socle.modele.Entite;
+import defar.socle.modele.Enumeration;
 import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
 import defar.socle.modele.SorteRelation;
@@ -36,20 +37,22 @@ import defar.socle.modele.SorteRelation;
  *                   d'ambiguïté que les entités
  * @param documents  documents renommés : référence ancienne → nouvelle (« module:nom »), mêmes règles
  * @param reprises   reprises de données renommées : référence ancienne → nouvelle (« module:nom »), mêmes règles
+ * @param codes     codes renommés d'une liste de valeurs : référence de la liste (« module:nom ») → (ancien code → nouveau),
+ *                  mêmes règles
  * @param appliques renommages retenus, en clair
  * @param ecartes   renommages tracés mais écartés, avec la raison
  */
 public record Correspondance(Map<String, String> entites, Map<String, Map<String, String>> membres, Map<String, String> tables,
         Map<String, Map<String, String>> colonnes, Map<String, String> parametres, Map<String, String> documents, Map<String, String> reprises,
-        List<String> appliques, List<String> ecartes) {
+        Map<String, Map<String, String>> codes, List<String> appliques, List<String> ecartes) {
 
     /** Aucun renommage : chaque élément garde son nom. */
-    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of(),
-            List.of());
+    public static final Correspondance AUCUNE = new Correspondance(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+            List.of(), List.of());
 
     /** Vrai si rien ne change de nom. */
     public boolean vide() {
-        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty();
+        return tables.isEmpty() && colonnes.isEmpty() && entites.isEmpty() && codes.isEmpty();
     }
 
     /** Correspondance entre deux versions d'un modèle, d'après la trace des renommages. */
@@ -159,6 +162,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
                 Renommages.Operation::surDocument, "document", "document", sources, appliques, ecartes);
         Map<String, String> reprises = renommesSansAmbiguite(ancien.imports().keySet(), nouveau.imports().keySet(), renommages,
                 Renommages.Operation::surReprise, "reprise", "reprise", sources, appliques, ecartes);
+        Map<String, Map<String, String>> codes = codesRenommes(ancien, nouveau, renommages, appliques, ecartes);
 
         // Ce que cela donne dans la base.
         Map<String, String> tables = new LinkedHashMap<>();
@@ -189,7 +193,7 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
         }
         return new Correspondance(Collections.unmodifiableMap(entites), Collections.unmodifiableMap(membres), Collections.unmodifiableMap(tables),
                 Collections.unmodifiableMap(colonnes), Collections.unmodifiableMap(parametres), Collections.unmodifiableMap(documents),
-                Collections.unmodifiableMap(reprises), List.copyOf(appliques),
+                Collections.unmodifiableMap(reprises), Collections.unmodifiableMap(codes), List.copyOf(appliques),
                 List.copyOf(ecartes));
     }
 
@@ -229,6 +233,47 @@ public record Correspondance(Map<String, String> entites, Map<String, Map<String
             appliques.add(quoi + " « " + avant + " » renommé" + (feminin ? "e" : "") + " « " + apres + " »" + depuis(sources.get(cleSource + " " + avant)));
         }
         return retenus;
+    }
+
+    /** Codes renommés de chaque liste de valeurs, rejoués sur les codes de l'ancien modèle et retenus sans ambiguïté. */
+    private static Map<String, Map<String, String>> codesRenommes(Modele ancien, Modele nouveau, Renommages renommages, List<String> appliques,
+            List<String> ecartes) {
+        Map<String, Map<String, String>> retenus = new LinkedHashMap<>();
+        ancien.enumerations().forEach((ref, enumeration) -> {
+            Enumeration suivante = nouveau.enumerations().get(ref);
+            if (suivante == null) {
+                return;
+            }
+            Map<String, String> courant = new LinkedHashMap<>();
+            Map<String, String> sources = new LinkedHashMap<>();
+            enumeration.codes().forEach(code -> courant.put(code, code));
+            for (Renommages.Operation op : renommages.operations()) {
+                String code = op.surCode() && ref.equals(op.module() + ":" + op.enumeration()) ? cle(courant, op.ancien()) : null;
+                if (code != null) {
+                    courant.put(code, op.nouveau());
+                    sources.put(code, op.source());
+                }
+            }
+            courant.forEach((avant, apres) -> {
+                if (avant.equals(apres) || !suivante.codes().contains(apres)) {
+                    return;
+                }
+                if (enumeration.codes().contains(apres) || suivante.codes().contains(avant)) {
+                    ecartes.add("renommage tracé du code « " + avant + " » de la liste « " + ref + " » en « " + apres + " » écarté : "
+                            + (enumeration.codes().contains(apres) ? "« " + apres + " » existait déjà" : "« " + avant + " » existe encore")
+                            + depuis(sources.get(avant)));
+                    return;
+                }
+                retenus.computeIfAbsent(ref, r -> new LinkedHashMap<>()).put(avant, apres);
+                appliques.add("code « " + avant + " » de la liste « " + ref + " » renommé « " + apres + " »" + depuis(sources.get(avant)));
+            });
+        });
+        return retenus;
+    }
+
+    /** Codes renommés d'une liste de valeurs (référence « module:nom », ou {@code null}) : ancien code → nouveau. */
+    public Map<String, String> codesDe(String enumeration) {
+        return enumeration == null ? Map.of() : codes.getOrDefault(enumeration, Map.of());
     }
 
     /** Nouveau nom d'un membre d'une entité de l'ancien modèle. */

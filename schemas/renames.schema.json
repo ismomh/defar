@@ -15,7 +15,7 @@
     "renommage": {
       "type": "object",
       "properties": {
-        "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document", "code"] },
+        "kind": { "description": "Sorte de l'élément renommé : celles que garde une base de production.", "enum": ["entity", "member", "setting", "document", "import", "code"] },
         "module": { "description": "Module local de l'élément.", "type": "string", "minLength": 1 },
         "entity": { "description": "Entité du membre renommé, sous le nom qu'elle portait à ce moment.", "type": "string", "minLength": 1 },
         "enum": { "description": "Liste de valeurs du code renommé (un état de cycle de vie est un code).", "type": "string", "minLength": 1 },
