@@ -128,7 +128,7 @@ Une étape contient **une seule action**, éventuellement `as` (le persona qui a
 | `delete: <instance>` | — | `DELETE /api/data/…/{id}` | l'instance |
 | `transition: <id>` | `on`, `with` (attributs exigés) | `POST /api/data/…/{id}/transitions/{id}` corps `{ "values": with }` | l'instance de `on` |
 | `read: <instance>` | — | `GET /api/data/…/{id}` | l'instance |
-| `list: <Entité>` | `screen`, `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` | aucune |
+| `list: <Entité>` | `screen`, `view` (vue d'une liste de cet écran), `filter` (règle `filter`), `search` | `GET /api/data/{module}/{Entité}` avec `size=200`, `screen`, `q`, `filter={"rule":…}` ; la règle de la vue et celle de l'étape se composent par « et », le tri de la vue passe dans `sort` | aucune |
 | `aggregate: { screen, component }` ou `aggregate: { entity, group, measure, filter, sort, limit }` | — | `GET /api/data/{module}/{Entité}/aggregate` (voir ci-dessous) | aucune |
 | `calendar: { screen, component, period }` | — | `GET /api/meta/app` puis `GET /api/data/{module}/{Entité}` (voir ci-dessous) | aucune |
 | `export: { screen, table, filter, search }` | — | `GET /api/screens/{module}/{écran}/export?format=values` avec `table`, `q`, `filter={"rule":…}` | aucune |

@@ -5,6 +5,8 @@
 // voir à l'écran est fait par l'API, comme l'exécuteur de référence, et consigné comme tel : le
 // compte rendu dit, étape par étape, ce qui a été joué à l'écran et ce qui ne l'a pas été.
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+// @ts-expect-error module JavaScript de la fabrique, sans déclaration de types
+import { vueDeLEcran } from '../../../src/vues.js';
 import { cleDeLigne, fenetre, ordonnerLignes, requeteCalendrier } from '../src/modele/calendrier';
 
 // Le modèle résolu et les scénarios sont lus tels quels : leur forme est celle de la fabrique.
@@ -589,7 +591,9 @@ export class Joueur {
       instance = await this.cible(etape.read);
       r = await this.appel('GET', `${cheminDe(instance.entity)}/${instance.id}`, { persona });
     } else if (etape.list) {
-      r = await this.appel('GET', cheminDe(etape.list), { persona, requete: { size: 200, screen: etape.screen, q: etape.search, filter: etape.filter ? JSON.stringify({ rule: etape.filter }) : undefined } });
+      const vue = etape.view ? vueDeLEcran((await this.meta(etape.as!)).screens[etape.screen]?.content, etape.view) as Objet | null : null;
+      const regles = [vue?.filter, etape.filter].filter(Boolean).map((rule) => ({ rule }));
+      r = await this.appel('GET', cheminDe(etape.list), { persona, requete: { size: 200, screen: etape.screen, q: etape.search, sort: vue?.sort?.join(','), filter: regles.length ? JSON.stringify(regles.length > 1 ? { and: regles } : regles[0]) : undefined } });
     } else if (etape.wait) {
       r = await this.appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
     } else if (etape.setting) {
@@ -1459,10 +1463,16 @@ export class Joueur {
     await this.page.goto(adresseDe(ecran[0]));
     const tableau = this.racine().locator('.df-tableau:not(.df-agregat)').first();
     await expect(tableau).toBeVisible();
+    if (etape.view) {
+      const { label } = vueDeLEcran(ecran[1].content, etape.view) as Objet;
+      const onglet = tableau.getByRole('group', { name: 'Vues de la liste' }).getByRole('button', { name: label });
+      await onglet.click();
+      await expect(onglet).toHaveAttribute('aria-pressed', 'true');
+    }
     if (etape.search) {
       await tableau.getByRole('searchbox', { name: 'Rechercher dans la liste' }).or(tableau.locator('.df-recherche input')).first().fill(etape.search);
     }
-    this.note('action', 'ecran', `liste de l'écran « ${ecran[1].title} »${etape.search ? `, recherche « ${etape.search} »` : ''}`);
+    this.note('action', 'ecran', `liste de l'écran « ${ecran[1].title} »${etape.view ? `, vue « ${etape.view} »` : ''}${etape.search ? `, recherche « ${etape.search} »` : ''}`);
     const rangees = tableau.locator('tbody tr.ant-table-row');
     const total = async () => {
       if (await tableau.getAttribute('aria-busy') || await tableau.locator('.ant-spin-spinning').count()) return -1;

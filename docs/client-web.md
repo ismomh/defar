@@ -122,6 +122,9 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
 
 - **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
   filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
+- **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
+  de la vue part avec les filtres posés, qui restent quand on change d'onglet ; la page revient à 1 et le tri à celui de la vue. La vue choisie
+  est dans l'adresse (`vue=a-commander`) ; la première n'y est pas écrite, une vue inconnue est ignorée. L'export reprend la vue montrée.
 - **Opérateurs** (`modele/filtres.ts`), selon le type, dans la limite de ce que le serveur traduit en requête : texte (contient, est, n'est
   pas, vide), nombre, montant et date (=, ≠, <, ≤, >, ≥, entre, vide), période relative pour une date, énumération (est, n'est pas, parmi),
   relation (est, parmi), booléen. Pas de « commence par ».
@@ -151,6 +154,7 @@ conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu
 **La saisie suit la fiche** d'un conteneur à l'autre, bouton « Précédent » compris, sans question. Entre la liste et la pleine page, elle passe par la mémoire
 de la page (`emporter`, `ecrans/formulaire.ts`), jamais par l'adresse ni par le stockage du navigateur. Toute autre sortie garde sa confirmation.
 
+L'attribut `open` du tableau propose un conteneur de départ, ou la pleine page ; le choix de la personne l'emporte.
 Le conteneur choisi (par écran) et les largeurs (une pour le panneau, une pour la vue partagée) sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
 ne sont pas dans l'adresse : un lien partagé s'ouvre comme le préfère celui qui le reçoit.
 

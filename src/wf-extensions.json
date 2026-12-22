@@ -39,6 +39,23 @@
       },
       "search": { "description": "Attributs de texte dans lesquels la recherche du tableau cherche", "$ref": "#/$defs/chemins" },
       "filters": { "description": "Attributs et relations proposés comme filtres au-dessus du tableau", "$ref": "#/$defs/chemins" },
+      "views": {
+        "description": "Vues d'une liste, en onglets au-dessus d'elle ; la première est ouverte d'office",
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "$ref": "#/$defs/nom" },
+            "label": { "type": "string", "minLength": 1 },
+            "filter": { "$ref": "#/$defs/regle" },
+            "sort": { "type": "array", "items": { "type": "string", "pattern": "^-?[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*)*$" }, "minItems": 1, "uniqueItems": true }
+          },
+          "required": ["name", "label"],
+          "additionalProperties": false
+        }
+      },
       "when": { "description": "Règle de type condition : le composant n'est affiché que si elle est vraie", "$ref": "#/$defs/regle" },
       "group": {
         "description": "Agrégat : regroupements d'un tableau ou d'un graphique (1 ou 2) ; chemin, ou day:, month:, year: devant une date",
@@ -53,7 +70,9 @@
       "to": { "description": "Calendrier : attribut du même type qui donne la fin (incluse pour une date, exclue pour une date-heure)", "$ref": "#/$defs/chemin" },
       "lane": { "description": "Calendrier : une ligne par valeur de ce chemin (planning)", "$ref": "#/$defs/chemin" },
       "color": { "description": "Calendrier : énumération qui donne la couleur de l'élément", "$ref": "#/$defs/chemin" }
-    }
+    },
+    "table": { "open": { "description": "Où s'ouvre une ligne tant que la personne n'a rien choisi : à côté, en vue partagée, au centre, en pleine page", "enum": ["side", "split", "center", "page"] } },
+    "list": { "open": { "description": "Où s'ouvre une ligne tant que la personne n'a rien choisi : à côté, en vue partagée, au centre, en pleine page", "enum": ["side", "split", "center", "page"] } }
   },
   "components": {
     "field": {
