@@ -771,7 +771,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const espace = de === 'projet' && ouvert ? ouvrirEspace(session.dossier, { catalogue, tolerant: true }) : session.actualiser();
     const modele = await modeleResolu(espace, catalogue);
     if (!modele) throw new ErreurHttp(422, `${de === 'projet' ? 'le projet' : 'le brouillon'} a des erreurs : corrigez-les pour voir l'effet sur les données`, { code: 'projet-invalide' });
-    return { modele, ...(de === 'brouillon' ? { copie: dossierBrouillon(session.dossier) } : {}) };
+    return { modele, catalogue, ...(de === 'brouillon' ? { copie: dossierBrouillon(session.dossier) } : {}) };
   }
   const repondreMiseAJour = async (etat) => ({ ...vueMiseAJour(session.dossier, etat), acteur: acteurCourant()?.nom ?? null, brouillon: Boolean(session.brouillon()) });
 
@@ -799,7 +799,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         if (session.brouillon()) throw new ErreurHttp(409, 'un brouillon est ouvert : publiez-le ou abandonnez-le avant de changer le numéro de version', { code: 'brouillon-ouvert' });
         const enService = versionEnService(versionsArchivees(session.dossier));
         if (enService && comparerVersions(lireVersion(version), lireVersion(enService.version)) <= 0) throw new ErreurHttp(409, `la version ${enService.version} est en service : donnez un numéro plus grand`, { code: 'version-non-augmentee' });
-        const { plan } = miseAJourAVenir(session.dossier, { modele });
+        const { plan } = miseAJourAVenir(session.dossier, { modele, catalogue });
         if (plan?.pending) throw new ErreurHttp(409, 'il reste des décisions à prendre', { code: 'decisions-manquantes' });
         const p = await proposer({ demande: `Numéro de la prochaine version : ${version}`, perimetre: [{ application: true }], operations: [{ op: 'remplacer', fichier: 'app.json', chemin: '/version', valeur: version, pourquoi: 'numéro donné à la préparation de la version' }] }, { source: 'analyste' });
         await accepter(p.id, null);

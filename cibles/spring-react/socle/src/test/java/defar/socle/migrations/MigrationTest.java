@@ -864,6 +864,24 @@ class MigrationTest {
         assertEquals(List.of("colonne « reservations_salle.localisation » en trop (absente du modèle)"), verifier(v2).avertissements());
     }
 
+    /** Coupure au milieu d'une mise à jour : la connexion meurt une fois tout le SQL joué, avant la fin de la transaction. */
+    @Test
+    void uneCoupureAuMilieuDUneMigrationLaisseLaBaseIntacteEtLaSuivanteReussit(@TempDir Path dossier) throws Exception {
+        Modele v1 = gs().charger();
+        Modele v2 = gs().version("0.2.0").ajouterMembre("reservations:Salle", "etage", Map.of("type", "integer")).charger();
+        Path suivante = dossier.resolve("V2__version_0_2_0.sql");
+        Files.writeString(dossier.resolve("V1__initiale.sql"), Migration.initiale(Schema.de(v1), "v1").sql(), StandardCharsets.UTF_8);
+        String sql = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, "v2").sql();
+        Files.writeString(suivante, sql + "\nSELECT pg_terminate_backend(pg_backend_pid());\n", StandardCharsets.UTF_8);
+        assertThrows(FlywayException.class, () -> flyway(dossier).migrate());
+        assertTrue(verifier(v1).conforme(), verifier(v1).ecarts().toString());
+        assertEquals(List.of("1"), jdbc.queryForList("SELECT version FROM flyway_schema_history", String.class), "la tentative coupée ne laisse pas de trace");
+
+        Files.writeString(suivante, sql, StandardCharsets.UTF_8);
+        flyway(dossier).migrate();
+        assertTrue(verifier(v2).conforme(), verifier(v2).ecarts().toString());
+    }
+
     private Flyway flyway(Path dossier) {
         return Flyway.configure().dataSource(adresse, null, null).schemas(schema).defaultSchema(schema).createSchemas(false)
                 .locations("filesystem:" + dossier).callbacks(new DecisionsEnAttente()).load();

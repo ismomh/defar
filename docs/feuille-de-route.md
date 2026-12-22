@@ -15,7 +15,7 @@
 |---|---|---|
 | **L0** Gouvernance | **Fait** | — |
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel fait** | délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
-| **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
+| **L3** Évolution en service | **Fait le 22 décembre 2026** (DA-23, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), étapes 1 à 6) : décisions dans le studio, demandes en cours, répétition sur une copie, scénarios de mise à jour, montée d'un module du catalogue | l'étape 7 attend un cas : gabarit d'un document changé avec des demandes en cours, renommage d'un `job`, d'un `service` ou d'un événement |
 | **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) ; charge **faite** (DA-31, [`tenue-en-charge.md`](tenue-en-charge.md)) | contrôles plus larges, sécurité et journal probant, tests de panne des événements (DA-11), trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
 | **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel | retenus : délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
@@ -29,7 +29,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 | Ligne | Travaux, dans l'ordre | Code touché |
 |---|---|---|
-| **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
+| **A. Mise à jour** | L3, étapes 1 à 6 (**fait**) | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
 | **C. Écrans des applications** | fin de L5-2 (vues d'une liste) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |

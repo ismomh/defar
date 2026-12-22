@@ -373,7 +373,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     bon.reserves.push(...reprise.reserves);
     bon.horsChamp.push(...reprise.horsChamp);
     // Mise à jour de la version en service (docs/conception-mise-a-jour.md, M11) : section, réserves, hors du champ.
-    const miseAJour = decrireMiseAJour({ dossierProjet, modele, scenarios: misesAJour });
+    const miseAJour = decrireMiseAJour({ dossierProjet, catalogue, modele, scenarios: misesAJour });
     if (miseAJour.section) bon.miseAJour = miseAJour.section;
     bon.reserves.push(...miseAJour.reserves);
     bon.horsChamp.push(...miseAJour.horsChamp);
