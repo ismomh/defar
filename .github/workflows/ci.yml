@@ -12,6 +12,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Un dépôt Maven qui ne répond plus est relancé au bout d'une minute, au lieu de bloquer un job trente minutes ; un refus
+# passager (429, trop de demandes) est retenté six fois, en attendant à chaque fois cinq secondes de plus.
+env:
+  MAVEN_ARGS: -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=6
+
 jobs:
   fabrique:
     name: Fabrique (schémas, validateur, moteur de référence, chaîne, assistant, maquettes)
@@ -68,6 +73,9 @@ jobs:
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: node deploiement/studio-web/essai.mjs
+      - name: Programmes à l'écoute (un port déjà pris empêche l'essai de démarrer)
+        if: failure()
+        run: sudo ss -ltnp
 
   studio:
     # Sans wf ni Playwright, les parcours du studio dans un navigateur s'ignorent : ce job les exige.
@@ -293,6 +301,13 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # Le cache de setup-java est commun aux jobs et enregistré par le premier fini, qui ne construit pas d'image : jib y
+      # manque. Ce job garde le sien, pour ne pas le redemander au dépôt public à chaque passage.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-exploitation-${{ hashFiles('**/pom.xml', 'cibles/spring-react/gabarit/**') }}
+          restore-keys: maven-exploitation-
       - run: npm ci
       - name: Client web (clients/web/dist, servi par l'application)
         run: npm ci && npm run build
