@@ -1,15 +1,18 @@
-// Coquille de l'application : barre du haut, menu latéral par groupes, fil d'Ariane, contenu.
+// Coquille de l'application : menu latéral par groupes (rétractable en icônes), barre du haut avec le fil
+// d'Ariane, contenu, emplacement du panneau latéral d'une fiche.
 // Tout vient des métadonnées : nom, menu, utilisateur ; rien n'est propre à une application.
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
-import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu } from 'antd';
-import { CarryOutOutlined, CloudUploadOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
+import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu, Segmented } from 'antd';
+import { CarryOutOutlined, CloudUploadOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, SettingOutlined } from '@ant-design/icons';
 import type { EntreeDeMenu, GroupeDeMenu, MetaApplication, MetaSession, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { cles, initiales, ressourceDuTheme } from '../outils';
 import { icone } from '../rendu/icones';
 import { normaliserEcran, parcourir } from '../rendu/noeuds';
+import { apparence, useApparence, useMedia, type ThemeChoisi } from '../theme/apparence';
+import type { Densite } from '../theme/jetons';
 import { Cloche } from './Notifications';
 
 // La barre du mode essai n'est téléchargée que par une application à l'essai.
@@ -88,7 +91,7 @@ function FilDAriane() {
     elements.push({ key: 'reprise-courante', title: pathname.includes('/lots/') ? 'Compte rendu' : 'Reprise' });
   }
   else if (ecran && ref) {
-    // Un écran qui dessine son propre fil d'Ariane le garde.
+    // Un écran qui dessine son propre fil d'Ariane le garde : il prend cette place (rendu/statiques.tsx).
     let propre = false;
     parcourir(normaliserEcran(ecran.content), (c) => { if (c.nom === 'breadcrumb') propre = true; });
     if (propre) return null;
@@ -108,14 +111,40 @@ function FilDAriane() {
   return <Breadcrumb className="df-fil" items={elements} />;
 }
 
+/** Réglages d'apparence de la personne : ils ne changent rien pour les autres. */
+export function ReglagesDApparence() {
+  const { theme, densite } = useApparence();
+  return (
+    <>
+      <div className="df-reglage">
+        <span>Thème</span>
+        <Segmented<ThemeChoisi> size="small" aria-label="Thème" value={theme} onChange={(v) => apparence.changer({ theme: v })} options={[{ value: 'clair', label: 'Clair' }, { value: 'sombre', label: 'Sombre' }, { value: 'systeme', label: 'Système' }]} />
+      </div>
+      <ReglageDeDensite densite={densite} />
+    </>
+  );
+}
+
+function ReglageDeDensite({ densite }: { densite: Densite }) {
+  return (
+    <div className="df-reglage">
+      <span>Densité</span>
+      <Segmented<Densite> size="small" aria-label="Densité" value={densite} onChange={(v) => apparence.changer({ densite: v })} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} />
+    </div>
+  );
+}
+
 export function Coquille() {
   const { api, fournisseur, publique } = useSocle();
   const { cle, meta, session } = useApplication();
   const naviguer = useNavigate();
   const { pathname } = useLocation();
   const { ref } = useEcranCourant();
-  const [replie, setReplie] = useState(false);
-  const [etroit, setEtroit] = useState(false);
+  // Sur un écran étroit, le menu passe par-dessus le contenu et se referme ; ailleurs il se réduit en icônes.
+  const etroit = useMedia('(max-width: 991px)');
+  const { menuReplie } = useApparence();
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const replie = etroit ? !menuOuvert : menuReplie;
 
   const taches = useQuery({ queryKey: cles.nombreDeTaches(cle), queryFn: ({ signal }) => api.nombreDeTaches(signal), refetchInterval: RAFRAICHISSEMENT });
   const courante = pathname === adresses.parametres ? ENTREE_PARAMETRES
@@ -129,6 +158,7 @@ export function Coquille() {
       children: groupe.items.map((entree) => ({
         key: entree.id,
         icon: icone(entree.icon ?? 'file-text'),
+        title: entree.label,
         label: <Link to={adresses.ecran(entree.screen)}>{entree.label}</Link>,
       })),
     }));
@@ -139,78 +169,88 @@ export function Coquille() {
       if (administration) administration.children.push(entree);
       else groupes.push({ type: 'group', key: 'groupe-administration', label: GROUPE_ADMINISTRATION, children: [entree] });
     };
-    if (avecEntreeParametres(meta)) ajouter({ key: ENTREE_PARAMETRES, icon: <SettingOutlined />, label: <Link to={adresses.parametres}>Paramètres</Link> });
-    if (avecEntreeReprise(session)) ajouter({ key: ENTREE_REPRISE, icon: <CloudUploadOutlined />, label: <Link to={adresses.reprises}>Reprise de données</Link> });
+    if (avecEntreeParametres(meta)) ajouter({ key: ENTREE_PARAMETRES, icon: <SettingOutlined />, title: 'Paramètres', label: <Link to={adresses.parametres}>Paramètres</Link> });
+    if (avecEntreeReprise(session)) ajouter({ key: ENTREE_REPRISE, icon: <CloudUploadOutlined />, title: 'Reprise de données', label: <Link to={adresses.reprises}>Reprise de données</Link> });
     return groupes;
   }, [meta, session]);
 
   const nom = meta.app.label ?? meta.app.name;
   const logo = ressourceDuTheme(meta.app.designSystem?.logo);
+  const marque = (
+    <Link className="df-marque" to={adresses.accueil} aria-label={nom}>
+      {logo ? <img className="df-logo" src={logo} alt="" /> : <span className="df-logo-lettre" aria-hidden="true">{nom.trim().charAt(0).toUpperCase()}</span>}
+      <span className="df-marque-nom">{nom}</span>
+    </Link>
+  );
   return (
     <div className="df-application">
       {publique.trial ? <Suspense fallback={null}><BarreDEssai /></Suspense> : null}
       <a className="df-evitement" href="#df-contenu">Aller au contenu</a>
-      <Layout className="df-coquille">
-        <Layout.Header className="df-entete">
-          <Button
-            className="df-bascule"
-            type="text"
-            icon={replie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            aria-label={replie ? 'Afficher le menu' : 'Masquer le menu'}
-            aria-expanded={!replie}
-            onClick={() => setReplie(!replie)}
-          />
-          <Link className="df-marque" to={adresses.accueil}>
-            {logo ? <img className="df-logo" src={logo} alt="" /> : null}
-            <span className="df-marque-nom">{nom}</span>
-          </Link>
-          <div className="df-entete-actions">
-            <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
-              <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
-                <span className="df-entete-libelle">Tâches</span>
-              </Button>
-            </Badge>
-            <Cloche />
-            <Dropdown
-              trigger={['click']}
-              placement="bottomRight"
-              menu={{
-                items: [
-                  { key: 'qui', type: 'group', label: <span className="df-utilisateur-detail">{session.label}<br /><span className="df-discret">{session.login}{session.roles.length ? ` · ${session.roles.join(', ')}` : ''}</span></span> },
-                  { type: 'divider' },
-                  { key: 'deconnexion', icon: <LogoutOutlined />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() },
-                ],
-              }}
+      <Layout className="df-coquille" hasSider>
+        <Layout.Sider className="df-menu" width={248} theme="light" collapsedWidth={etroit ? 0 : 56} trigger={null} collapsed={replie}>
+          {marque}
+          <nav aria-label="Menu principal">
+            <Menu mode="inline" selectedKeys={courante ? [courante] : []} items={entrees} onClick={() => setMenuOuvert(false)} />
+          </nav>
+          {etroit ? null : (
+            <Button
+              className="df-replier"
+              type="text"
+              icon={replie ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              aria-label={replie ? 'Déplier le menu' : 'Replier le menu'}
+              aria-expanded={!replie}
+              onClick={() => apparence.changer({ menuReplie: !replie })}
             >
-              <Button type="text" className="df-entete-bouton df-utilisateur" aria-label={`Compte de ${session.label}`}>
-                <Avatar size="small" className="df-utilisateur-avatar">{initiales(session.label)}</Avatar>
-                <span className="df-entete-libelle">{session.label}</span>
-              </Button>
-            </Dropdown>
-          </div>
-        </Layout.Header>
+              {replie ? null : 'Replier'}
+            </Button>
+          )}
+        </Layout.Sider>
+        {etroit && !replie ? <button type="button" className="df-voile" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} /> : null}
         <Layout>
-          <Layout.Sider
-            className="df-menu"
-            width={248}
-            theme="light"
-            breakpoint="lg"
-            collapsedWidth={0}
-            trigger={null}
-            collapsed={replie}
-            onBreakpoint={(casse) => { setEtroit(casse); setReplie(casse); }}
-          >
-            <nav aria-label="Menu principal">
-              <Menu mode="inline" selectedKeys={courante ? [courante] : []} items={entrees} onClick={() => { if (etroit) setReplie(true); }} />
-            </nav>
-          </Layout.Sider>
-          <Layout.Content className="df-contenu">
-            <FilDAriane />
-            {/* Layout.Content est déjà le repère <main> : un second <main> imbriqué troublerait les lecteurs d'écran. */}
-            <div id="df-contenu" tabIndex={-1}>
-              <Outlet />
+          <Layout.Header className="df-entete">
+            {etroit ? (
+              <>
+                <Button className="df-bascule" type="text" icon={<MenuOutlined />} aria-label={replie ? 'Afficher le menu' : 'Masquer le menu'} aria-expanded={!replie} onClick={() => setMenuOuvert(replie)} />
+                {marque}
+              </>
+            ) : null}
+            <div className="df-entete-fil" id="df-entete-fil">{etroit ? null : <FilDAriane />}</div>
+            <div className="df-entete-actions">
+              <Badge count={taches.data ?? 0} size="small" offset={[-4, 4]}>
+                <Button type="text" className="df-entete-bouton" icon={<CarryOutOutlined />} aria-label={`Mes tâches : ${taches.data ?? 0} en attente`} aria-current={pathname === adresses.taches ? 'page' : undefined} onClick={() => void naviguer(adresses.taches)}>
+                  <span className="df-entete-libelle">Mes tâches</span>
+                </Button>
+              </Badge>
+              <Cloche />
+              <Dropdown
+                trigger={['click']}
+                placement="bottomRight"
+                menu={{ items: [{ key: 'deconnexion', icon: <LogoutOutlined />, label: 'Se déconnecter', onClick: () => void fournisseur.deconnecter() }] }}
+                popupRender={(menu) => (
+                  <div className="df-compte-carte df-surgissant">
+                    <span className="df-utilisateur-detail">{session.label}<br /><span className="df-discret">{session.login}{session.roles.length ? ` · ${session.roles.join(', ')}` : ''}</span></span>
+                    <ReglagesDApparence />
+                    <div className="df-compte-pied">{menu}</div>
+                  </div>
+                )}
+              >
+                <Button type="text" className="df-entete-bouton df-utilisateur" aria-label={`Compte de ${session.label}`}>
+                  <Avatar size="small" className="df-utilisateur-avatar">{initiales(session.label)}</Avatar>
+                  <span className="df-entete-libelle">{session.label}</span>
+                </Button>
+              </Dropdown>
             </div>
-          </Layout.Content>
+          </Layout.Header>
+          <div className="df-corps">
+            <Layout.Content className="df-contenu">
+              {/* Layout.Content est déjà le repère <main> : un second <main> imbriqué troublerait les lecteurs d'écran. */}
+              <div id="df-contenu" tabIndex={-1}>
+                <Outlet />
+              </div>
+            </Layout.Content>
+            {/* Place de la fiche ouverte à côté de sa liste (ecrans/Panneau.tsx). */}
+            <div id="df-emplacement-du-panneau" />
+          </div>
         </Layout>
       </Layout>
     </div>

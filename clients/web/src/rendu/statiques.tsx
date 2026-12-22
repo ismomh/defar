@@ -1,9 +1,10 @@
 // Dessin des composants du vocabulaire wf avec Ant Design. Les composants de pure maquette (notes de
 // conception, cadres d'appareil, carte des écrans…) se réduisent à leur contenu utile ou disparaissent.
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import {
-  Alert, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Dropdown, Empty, Form, Input, Modal, Progress, Radio,
+  Alert, Avatar, Badge, Breadcrumb, Button, Card, Checkbox, Collapse, DatePicker, Drawer, Dropdown, Empty, Form, Input, Modal, Popover, Progress, Radio,
   Segmented, Select, Skeleton, Statistic, Steps, Switch, Table, Tabs, Tag, Timeline, TimePicker,
 } from 'antd';
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
@@ -16,6 +17,7 @@ import { ContexteEmplacement, useEcran } from './contexte';
 import { Html, texteBrut } from './html';
 import { icone } from './icones';
 import { booleen, decouperCellules, entree, lignes, liste, nombre, texte, type Composant, type Noeud } from './noeuds';
+import { useMedia } from '../theme/apparence';
 import { Contenu, RenduDeNoeud, texteDeContenu } from './Rendu';
 import { initiales, useDecompte } from './Tableau';
 
@@ -37,23 +39,45 @@ function useLien(): (lien: string | null) => { interne?: string; externe?: strin
 // ---------------------------------------------------------------- structure
 
 export function Titre({ c }: { c: Composant }) {
+  const { compte, ecran, entite, panneau } = useEcran();
+  const { meta } = useApplication();
   const niveau = Math.min(Math.max(nombre(c, 'level', 1) ?? 1, 1), 4);
-  const Balise = `h${niveau}` as 'h1' | 'h2' | 'h3' | 'h4';
+  // Fiche à côté de sa liste : la page a déjà son titre de premier niveau.
+  const Balise = `h${Math.min(niveau + (panneau ? 1 : 0), 4)}` as 'h1' | 'h2' | 'h3' | 'h4';
   const sousTitre = texte(c, 'subtitle');
+  const deListe = ecran.template === 'list' || ecran.template === 'masterDetail';
+  const noms = entite ? meta.entities[entite]?.label : undefined;
+  // Liste : une seule action secondaire reste visible ; au-delà, elles se rangent dans un menu.
+  const secondaires = ecran.template === 'list' ? c.contenu.filter((n) => estComposant(n, 'button') && !booleen(n, 'primary') && texte(n, 'operation') !== 'create') : [];
+  const rangees = secondaires.length > 1 ? secondaires : [];
+  const visibles = rangees.length ? c.contenu.filter((n) => !rangees.includes(n)) : c.contenu;
   return (
     <div className={`df-titre df-titre-${niveau}`}>
       <div className="df-titre-textes">
-        <Balise>{texte(c, 'title') ?? ''}</Balise>
+        <div className="df-titre-ligne">
+          <Balise>{texte(c, 'title') ?? ''}</Balise>
+          {niveau === 1 && deListe && compte !== null && noms ? <span className="df-compte">{compte} {minuscule(compte > 1 ? noms.plural : noms.singular)}</span> : null}
+        </div>
         {sousTitre ? <p className="df-sous-titre">{sousTitre}</p> : null}
       </div>
       {c.contenu.length ? (
         <div className="df-titre-actions">
-          <ContexteEmplacement.Provider value="titre"><Contenu noeuds={c.contenu} /></ContexteEmplacement.Provider>
+          <ContexteEmplacement.Provider value="titre">
+            {rangees.length ? (
+              <Popover trigger="click" placement="bottomRight" arrow={false} content={<div className="df-autres-actions"><Contenu noeuds={rangees} /></div>}>
+                <Button icon={<DownOutlined />} iconPlacement="end">Autres actions</Button>
+              </Popover>
+            ) : null}
+            <Contenu noeuds={visibles} />
+          </ContexteEmplacement.Provider>
         </div>
       ) : null}
     </div>
   );
 }
+
+/** Nom commun au milieu d'une phrase : première lettre en minuscule, sauf sigle. */
+const minuscule = (nom: string): string => (/^\p{Lu}{2}/u.test(nom) ? nom : nom.charAt(0).toLocaleLowerCase('fr') + nom.slice(1));
 
 const ALIGNEMENTS: Record<string, CSSProperties['justifyContent']> = { start: 'flex-start', left: 'flex-start', center: 'center', end: 'flex-end', right: 'flex-end', between: 'space-between', 'space-between': 'space-between' };
 
@@ -398,7 +422,7 @@ export function Vide({ c }: { c: Composant }) {
  */
 export function Etapes({ c }: { c: Composant }) {
   const { meta } = useApplication();
-  const { entite, formulaire } = useEcran();
+  const { entite, formulaire, panneau } = useEcran();
   const etapes = liste(c, 'steps');
   // « current » compte à partir de 1, comme dans wf.
   let courante = Math.min(Math.max((nombre(c, 'current', 1) ?? 1) - 1, 0), Math.max(etapes.length - 1, 0));
@@ -412,7 +436,8 @@ export function Etapes({ c }: { c: Composant }) {
     const libelle = libelles.find((v) => v.code === code)?.label;
     courante = libelle === undefined ? -1 : etapes.findIndex((e) => simple(e) === simple(libelle));
   }
-  return <Steps className="df-etapes" size="small" orientation={booleen(c, 'vertical') ? 'vertical' : 'horizontal'} current={courante} items={etapes.map((e) => ({ title: e }))} />;
+  // Dans un panneau, le libellé passe sous son étape : six étapes y tiennent sans couper les mots.
+  return <Steps className="df-etapes" size="small" titlePlacement={panneau ? 'vertical' : 'horizontal'} orientation={booleen(c, 'vertical') ? 'vertical' : 'horizontal'} current={courante} items={etapes.map((e) => ({ title: e }))} />;
 }
 
 export function Progression({ c }: { c: Composant }) {
@@ -460,10 +485,16 @@ export function Menu({ c }: { c: Composant }) {
   );
 }
 
+/** Fil d'Ariane écrit dans l'écran : il prend la place de celui de la coquille ; sans place (écran étroit, fiche en panneau), il ne se dessine pas. */
 export function FilDAriane({ c }: { c: Composant }) {
   const lienDe = useLien();
+  const { panneau } = useEcran();
+  const etroit = useMedia('(max-width: 991px)');
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+  useEffect(() => setPlace(document.getElementById('df-entete-fil')), []);
   const entrees = liste(c, 'items').map((e) => entree(e));
-  return (
+  if (panneau || etroit) return null;
+  const fil = (
     <Breadcrumb
       className="df-fil"
       items={entrees.map((e, i) => {
@@ -472,6 +503,7 @@ export function FilDAriane({ c }: { c: Composant }) {
       })}
     />
   );
+  return place ? createPortal(fil, place) : fil;
 }
 
 const TAILLES_DE_PORTRAIT: Record<string, number> = { xs: 20, sm: 24, md: 32, lg: 40, xl: 56 };

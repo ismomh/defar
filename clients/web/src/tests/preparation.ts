@@ -7,9 +7,15 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+/** Largeur d'écran des requêtes de média : celle de la fenêtre (1024 px dans jsdom), que les tests règlent. */
+const largeurRespectee = (requete: string): boolean => {
+  const bornes = [...requete.matchAll(/\((min|max)-width: (\d+)px\)/g)];
+  return bornes.length > 0 && bornes.every(([, sens, px]) => (sens === 'min' ? window.innerWidth >= Number(px) : window.innerWidth <= Number(px)));
+};
+
 if (typeof window.matchMedia !== 'function') {
   window.matchMedia = (requete: string): MediaQueryList => ({
-    matches: false,
+    matches: largeurRespectee(requete),
     media: requete,
     onchange: null,
     addListener: () => undefined,

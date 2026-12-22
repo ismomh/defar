@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ErreurApi } from './api/client';
 import type { MetaApplication } from './api/types';
-import { couleurPrimaire, creerFournisseur, familleDePolice, PILE_SYSTEME, regionalisation, regleDePolice, teinte } from './App';
+import { couleurPrimaire, creerFournisseur, familleDePolice, regionalisation, regleDePolice } from './App';
+import { POLICE } from './theme/jetons';
 import { ressourceDuTheme } from './outils';
 import { adresses } from './contexte';
 import { adresseDeNotification } from './coquille/Notifications';
@@ -36,8 +37,6 @@ describe('réglages servis par meta/public', () => {
     expect(couleurPrimaire({ designSystem: { primaryColor: '#14532D' } })).toBe('#14532D');
     expect(couleurPrimaire({ designSystem: { primaryColor: 'red; background:url(x)' } })).toBe('#1F4E79');
     expect(couleurPrimaire({})).toBe('#1F4E79');
-    expect(teinte('#000000', 0.5)).toBe('#808080');
-    expect(teinte('#fff', 0.2)).toBe('#ffffff');
   });
 
   it('applique le logo et la police servis par le serveur, jamais une autre adresse', () => {
@@ -48,11 +47,11 @@ describe('réglages servis par meta/public', () => {
     expect(ressourceDuTheme(`/api/meta/assets/${empreinte}?x`)).toBeNull();
     expect(ressourceDuTheme("/api/meta/assets/a') ; x")).toBeNull();
     expect(ressourceDuTheme(undefined)).toBeNull();
-    expect(familleDePolice({ designSystem: { font: chemin } })).toBe(`'df-police-du-theme', ${PILE_SYSTEME}`);
+    expect(familleDePolice({ designSystem: { font: chemin } })).toBe(`'df-police-du-theme', ${POLICE}`);
     expect(regleDePolice({ designSystem: { font: chemin } })).toBe(`@font-face { font-family: 'df-police-du-theme'; src: url('${chemin}'); font-display: swap; }`);
-    // Sans police déclarée (ou avec une valeur qui n'est pas un chemin du serveur), la pile système reste.
-    expect(familleDePolice({})).toBe(PILE_SYSTEME);
-    expect(familleDePolice({ designSystem: { font: 'assets/polices/texte.ttf' } })).toBe(PILE_SYSTEME);
+    // Sans police déclarée (ou avec une valeur qui n'est pas un chemin du serveur), Inter reste.
+    expect(familleDePolice({})).toBe(POLICE);
+    expect(familleDePolice({ designSystem: { font: 'assets/polices/texte.ttf' } })).toBe(POLICE);
     expect(regleDePolice({ designSystem: { font: 'https://exemple.invalid/p.ttf' } })).toBeNull();
   });
 

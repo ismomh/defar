@@ -2,19 +2,21 @@
 // maître-détail. L'adresse dit l'écran et, s'il y a lieu, l'enregistrement.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { Alert, App, Form, Skeleton } from 'antd';
+import { LeftOutlined } from '@ant-design/icons';
 import type { Ecran as DefinitionDEcran, MetaApplication, Reference, Valeurs } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { formaterInstant } from '../formats/dates';
 import { membresDeFormulaire } from '../modele/champs';
-import { estFormulaire, membresLies, reglesDAffichage } from '../modele/modele';
+import { estFormulaire, membresLies, reglesDAffichage, tableauPrincipal } from '../modele/modele';
 import { versEcriture } from '../modele/valeurs';
 import { cles, saisieEnCours, useDiffere } from '../outils';
 // Le registre des composants (../rendu) s'enregistre avec cette page, chargée à la demande.
 import { Contenu } from '../rendu';
-import { ContexteEcran, type ContexteDEcran, type ListeExportable } from '../rendu/contexte';
-import { normaliserContenu, normaliserEcran, type Noeud } from '../rendu/noeuds';
+import { ContexteEcran, type ContexteDEcran, type FicheEnPanneau, type ListeExportable } from '../rendu/contexte';
+import { PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/etatDeListe';
+import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
 import { PanneauDApprobation } from './Approbation';
 import { PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
@@ -78,34 +80,46 @@ function useConditions(ref: Reference, contenu: Noeud[], f: Formulaire | null): 
     queryKey: cles.conditions(cle, ref, differe),
     queryFn: ({ signal }) => api.conditions(ref, JSON.parse(differe) as Valeurs, signal),
     // Rien à demander pour un enregistrement illisible (introuvable, refusé) : la page d'erreur s'affiche.
-    enabled: regles.length > 0 && !(f?.chargement ?? false) && !f?.erreur,
+    enabled: regles.length > 0 && !(f?.chargement ?? false) && !f?.erreur && f?.occupation !== 'delete',
     placeholderData: keepPreviousData,
     retry: false,
   });
   return regles.length === 0 ? {} : data ?? null;
 }
 
-/** Garde contre la perte d'une saisie non enregistrée : changement de page, fermeture de l'onglet. */
-function useGarde(actif: boolean): { passer(action: () => void): void } {
+interface Lieu { pathname: string; search: string }
+const ficheOuverte = (lieu: Lieu): string | null => new URLSearchParams(lieu.search).get(PARAMETRE_OUVERT);
+
+/**
+ * Retient une navigation qui perdrait la saisie. Monté seulement par un écran qui porte un formulaire : le
+ * routeur n'admet qu'une garde à la fois, et la fiche en panneau vit à côté de sa liste.
+ */
+function Garde({ etat, panneau }: { etat: { current: { actif: boolean; passe: boolean } }; panneau: boolean }) {
   const { modal } = App.useApp();
-  const etat = useRef({ actif, passe: false });
-  etat.current.actif = actif;
-  const bloqueur = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: { pathname: string }; nextLocation: { pathname: string } }) => (
-    etat.current.actif && !etat.current.passe && currentLocation.pathname !== nextLocation.pathname
-  ), []));
+  const bloqueur = useBlocker(useCallback(({ currentLocation, nextLocation }: { currentLocation: Lieu; nextLocation: Lieu }) => (
+    etat.current.actif && !etat.current.passe
+    && (currentLocation.pathname !== nextLocation.pathname || (panneau && ficheOuverte(currentLocation) !== ficheOuverte(nextLocation)))
+  ), [etat, panneau]));
 
   useEffect(() => {
     if (bloqueur.state !== 'blocked') return;
     modal.confirm({
       title: 'Quitter sans enregistrer ?',
-      content: 'Votre saisie n\'est pas enregistrée : elle sera perdue si vous quittez cette page.',
+      content: `Votre saisie n'est pas enregistrée : elle sera perdue si vous quittez cette ${panneau ? 'fiche' : 'page'}.`,
       okText: 'Quitter sans enregistrer',
-      cancelText: 'Rester sur la page',
+      cancelText: panneau ? 'Rester sur la fiche' : 'Rester sur la page',
       okButtonProps: { danger: true },
       onOk: () => bloqueur.proceed(),
       onCancel: () => bloqueur.reset(),
     });
-  }, [bloqueur, modal]);
+  }, [bloqueur, modal, panneau]);
+  return null;
+}
+
+/** Garde contre la perte d'une saisie non enregistrée : fermeture de l'onglet ici, changement de page par <Garde />. */
+function useGarde(actif: boolean): { etat: { current: { actif: boolean; passe: boolean } }; passer(action: () => void): void } {
+  const etat = useRef({ actif, passe: false });
+  etat.current.actif = actif;
 
   useEffect(() => {
     if (!actif) return undefined;
@@ -119,6 +133,7 @@ function useGarde(actif: boolean): { passer(action: () => void): void } {
   }, [actif]);
 
   return useMemo(() => ({
+    etat,
     passer(action: () => void) {
       etat.current.passe = true;
       action();
@@ -127,17 +142,41 @@ function useGarde(actif: boolean): { passer(action: () => void): void } {
   }), []);
 }
 
+/**
+ * Écran maître-détail sans ligne choisie : la partie qui montre l'enregistrement laisse place à une invite,
+ * au lieu d'une fiche pleine de tirets. Le tableau garde son nœud, donc sa page, son tri et ses filtres.
+ */
+export function sansSelection(contenu: Noeud[], tableau: Composant | null): Noeud[] {
+  if (!tableau) return contenu;
+  const porte = (n: Noeud): boolean => n === tableau || (n.type === 'composant' && [...n.contenu, ...Object.values(n.slots).flat()].some(porte));
+  const deLaFiche = (n: Noeud): boolean => n.type === 'composant' && (membresLies([n]).size > 0 || texte(n, 'transition') !== undefined || ['save', 'delete', 'cancel'].includes(texte(n, 'operation') ?? '')
+    || [...n.contenu, ...Object.values(n.slots).flat()].some(deLaFiche));
+  let invite = false;
+  const remplacer = (noeuds: Noeud[]): Noeud[] => noeuds.map((n) => {
+    if (n === tableau || n.type !== 'composant') return n;
+    if (porte(n)) return { ...n, contenu: remplacer(n.contenu), slots: Object.fromEntries(Object.entries(n.slots).map(([k, v]) => [k, remplacer(v)])) };
+    if (n.nom === 'heading' || !deLaFiche(n)) return n;
+    if (invite) return { type: 'texte', html: '' };
+    invite = true;
+    return normaliserContenu([{ empty: { title: 'Aucun élément choisi', content: 'Choisissez une ligne de la liste : sa fiche s\'affichera ici.' } }])[0]!;
+  });
+  return remplacer(contenu);
+}
+
 interface ProprietesDEcran {
   refEcran: Reference;
   ecran: DefinitionDEcran;
   id: string | null;
   creation: boolean;
+  /** Fiche ouverte à côté de sa liste. */
+  panneau?: { fermer(): void };
 }
 
-function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
+export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcran) {
   const { meta } = useApplication();
   const { region } = useSocle();
   const naviguer = useNavigate();
+  const lieu = useLocation();
   const entite = ecran.entity ?? null;
   const fiche = estFormulaire(ecran);
   const maitreDetail = ecran.template === 'masterDetail';
@@ -155,13 +194,21 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
   const listePrincipale = useRef<ListeExportable | null>(null);
   const [ouverts, setOuverts] = useState<ReadonlySet<string>>(new Set());
 
-  const aller = useCallback((adresse: string, options?: { remplacer?: boolean }) => {
-    garde.passer(() => { void naviguer(adresse, { replace: options?.remplacer }); });
+  const aller = useCallback((adresse: string, options?: { remplacer?: boolean; etat?: unknown }) => {
+    garde.passer(() => { void naviguer(adresse, { replace: options?.remplacer, state: options?.etat }); });
   }, [garde, naviguer]);
   const choisir = useCallback((nouvel: string | null) => {
-    void naviguer(nouvel ? adresses.enregistrement(refEcran, nouvel) : adresses.ecran(refEcran), { replace: true });
-  }, [naviguer, refEcran]);
+    // La liste du maître-détail garde sa page, son tri et ses filtres quand on change de ligne.
+    void naviguer({ pathname: nouvel ? adresses.enregistrement(refEcran, nouvel) : adresses.ecran(refEcran), search: lieu.search }, { replace: true, state: lieu.state });
+  }, [lieu.search, lieu.state, naviguer, refEcran]);
+  const [compte, setCompte] = useState<number | null>(null);
+  const fermerLePanneau = panneau?.fermer;
+  const enPanneau = useMemo(() => (fermerLePanneau ? { quitter: () => garde.passer(fermerLePanneau), fermer: fermerLePanneau } : null), [fermerLePanneau, garde]);
 
+  const dessinerFiche = useCallback((f: FicheEnPanneau) => {
+    const cible = meta.screens[f.ecran];
+    return cible ? <Ecran key={`${f.ecran}|${f.id}`} refEcran={f.ecran} ecran={cible} id={f.id} creation={false} panneau={f} /> : null;
+  }, [meta.screens]);
   const contexte = useMemo<ContexteDEcran>(() => ({
     ref: refEcran,
     ecran,
@@ -171,19 +218,23 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
     conditions,
     selection: maitreDetail ? { id: enCreation ? null : id, choisir } : null,
     listePrincipale,
+    compte,
+    compter: setCompte,
+    panneau: enPanneau,
+    dessinerFiche: panneau ? undefined : dessinerFiche,
     ouverts,
     ouvrir: (cible) => setOuverts((avant) => new Set(avant).add(cible)),
     fermer: (cible) => setOuverts((avant) => { const apres = new Set(avant); apres.delete(cible); return apres; }),
     aller,
-  }), [aller, choisir, conditions, contenu, ecran, enCreation, entite, formulaire, id, maitreDetail, ouverts, refEcran]);
+  }), [aller, choisir, compte, conditions, contenu, dessinerFiche, ecran, enCreation, enPanneau, entite, formulaire, id, maitreDetail, ouverts, panneau, refEcran]);
 
   const nomDeLApplication = meta.app.label ?? meta.app.name;
   const designation = formulaire?.enregistrement?._display;
   // Un assistant écrit lui-même le titre de la page : il y met l'étape affichée.
   const assistant = ecran.template === 'wizard';
   useEffect(() => {
-    if (!assistant) document.title = `${designation ? `${designation} — ` : ''}${ecran.title} — ${nomDeLApplication}`;
-  }, [assistant, designation, ecran.title, nomDeLApplication]);
+    if (!assistant && !fermerLePanneau) document.title = `${designation ? `${designation} — ` : ''}${ecran.title} — ${nomDeLApplication}`;
+  }, [assistant, designation, ecran.title, fermerLePanneau, nomDeLApplication]);
 
   if (formulaire?.erreur) {
     // Maître-détail : la ligne choisie n'existe plus ; on revient à la liste seule.
@@ -192,13 +243,14 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
   }
   if (formulaire?.chargement && !maitreDetail) return <div className="df-ecran" aria-busy="true"><Skeleton active paragraph={{ rows: 8 }} /></div>;
 
+  const affiche = maitreDetail && id === null && !enCreation ? sansSelection(contenu, entite ? tableauPrincipal(ecran, entite, contenu) : null) : contenu;
   const audit = formulaire?.enregistrement?._audit;
   const approbation = formulaire?.enregistrement?._approval ?? null;
   // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.
   const enregistre = formulaire?.enregistrement ?? null;
   const historique = enregistre && entite && meta.entities[entite]?.workflows?.length ? enregistre : null;
   // Le titre de l'écran d'abord, puis ce que la plateforme ajoute (erreurs, circuit), puis le reste.
-  const fin = contenu.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
+  const fin = affiche.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
   return (
     <ContexteEcran.Provider value={contexte}>
       <Form
@@ -209,7 +261,9 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
         data-enregistrement={formulaire?.enregistrement?.id}
         aria-busy={formulaire ? formulaire.chargement || formulaire.occupation !== null : undefined}
       >
-        <Contenu noeuds={contenu.slice(0, fin)} bloc />
+        {formulaire ? <Garde etat={garde.etat} panneau={panneau !== undefined} /> : null}
+        {(fiche || genere) && !panneau && ecran.template !== 'wizard' ? <RetourALaListe /> : null}
+        <Contenu noeuds={affiche.slice(0, fin)} bloc />
         {formulaire?.alertes.length ? (
           <Alert
             className="df-alerte-de-tete"
@@ -224,7 +278,7 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
         {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
         {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
         {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
-        <Contenu noeuds={contenu.slice(fin)} bloc />
+        <Contenu noeuds={affiche.slice(fin)} bloc />
         {audit && (fiche || genere) ? (
           <p className="df-audit">
             Créé par {audit.createdBy.label} le {formaterInstant(audit.createdAt, region.fuseau)}
@@ -234,6 +288,13 @@ function Ecran({ refEcran, ecran, id, creation }: ProprietesDEcran) {
       </Form>
     </ContexteEcran.Provider>
   );
+}
+
+/** Ramène à la liste telle qu'on l'a quittée : même page, mêmes filtres, même ligne en vue. */
+function RetourALaListe() {
+  const { adresse, etat, titre } = useRetourALaListe();
+  if (!titre) return null;
+  return <Link className="df-retour" to={adresse} state={etat}><LeftOutlined aria-hidden /> {titre}<span className="df-masque">, retour à la liste</span></Link>;
 }
 
 function LigneDisparue({ revenir }: { revenir: () => void }) {

@@ -1,5 +1,5 @@
 // Barre du mode essai : changement de persona, horloge, réinitialisation ; pages d'erreur ; tablette ; clavier.
-import { champ, changerDePersona, connecter, expect, lignes, menu, message, test } from './outils';
+import { champ, changerDePersona, connecter, expect, lignes, menu, message, test, panneau } from './outils';
 
 test('changement de persona : l\'utilisateur, le menu et les données suivent', async ({ page }) => {
   await connecter(page, 'awa');
@@ -93,6 +93,7 @@ test('adresse partageable : la connexion ramène à la page demandée', async ({
   await expect(page).toHaveURL(/\/e\/reservations\/salle-list$/);
   // Fil d'Ariane : groupe du menu, entrée, enregistrement.
   await lignes(page).filter({ hasText: 'Teranga' }).getByRole('link').click();
+  await panneau(page).getByRole('link', { name: 'Ouvrir en pleine page' }).click();
   const fil = page.locator('.df-fil');
   await expect(fil).toContainText('Administration');
   await expect(fil).toContainText('Salles');
@@ -131,11 +132,14 @@ test('au clavier : connexion, lien d\'évitement, ouverture d\'une ligne, saisie
   const evitement = page.getByRole('link', { name: 'Aller au contenu' });
   await evitement.focus();
   await expect(evitement).toBeInViewport();
-  // La première cellule de chaque ligne est un lien : Entrée ouvre l'enregistrement.
+  // La première cellule de chaque ligne est un lien : Entrée ouvre la fiche à côté, une seconde fois y mène.
   const lien = lignes(page).filter({ hasText: 'Fromager' }).getByRole('link');
   await lien.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/salle-detail\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/salle-list\?ouvert=[0-9a-f-]{36}$/);
+  await expect(panneau(page)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(panneau(page)).toBeFocused();
   const capacite = champ(page, 'capacite').locator('input');
   await capacite.focus();
   await page.keyboard.press('ControlOrMeta+a');

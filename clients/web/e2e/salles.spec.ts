@@ -1,7 +1,7 @@
 // Parcours d'administration : salles (création, modification, photo), listes (tri, recherche,
 // filtres, export), liste de référence sans écran de saisie.
 import { readFile } from 'node:fs/promises';
-import { champ, choisirLien, connecter, expect, lignes, menu, message, test } from './outils';
+import { champ, choisirLien, connecter, expect, lignes, menu, message, test, filtrer } from './outils';
 
 /** Image PNG d'un pixel. */
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -63,7 +63,7 @@ test('suppression avec confirmation ; refus du serveur affiché quand la salle e
   await confirmation.getByRole('button', { name: 'Supprimer' }).click();
   // La salle porte des réservations : le serveur refuse (409), le détail est affiché tel quel.
   await expect(page.locator('.ant-notification-notice')).toContainText('Suppression');
-  await expect(page).toHaveURL(/\/salle-detail\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/salle-list\?ouvert=[0-9a-f-]{36}$/);
   // Le navigateur consigne lui-même la réponse 409 : c'est la seule ligne admise dans la console.
   expect(messages.filter((m) => !m.includes('409'))).toEqual([]);
   messages.length = 0;
@@ -94,27 +94,19 @@ test('tri, recherche et filtres d\'une liste', async ({ page }) => {
   await expect(lignes(page)).toHaveCount(4);
 
   // Filtres proposés : une relation (type) et un booléen (active).
-  const filtreType = page.getByRole('combobox', { name: 'Filtrer par type' });
-  await filtreType.click();
-  await filtreType.fill('réunion');
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Salle de réunion' }).click();
+  await filtrer(page, 'Type', 'Salle de réunion', 'réunion');
   await expect(lignes(page).locator('td:first-child')).toHaveText(['Baobab', 'Fromager']);
-  await page.getByRole('combobox', { name: 'Filtrer par active' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Active : non' }).click();
+  await filtrer(page, 'Active', 'Non');
   await expect(page.getByText('Aucun résultat pour ces critères')).toBeVisible();
 });
 
 test('filtre sur une énumération et sur une relation dans « Mes réservations »', async ({ page }) => {
   await connecter(page, 'awa');
-  await page.getByRole('combobox', { name: 'Filtrer par statut' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Soumise' }).click();
+  await filtrer(page, 'Statut', 'Soumise');
   await expect(lignes(page)).toHaveCount(1);
   await expect(lignes(page).nth(0)).toContainText('Point projet SI');
   const requete = page.waitForRequest((r) => r.url().includes('/api/data/reservations/Reservation?') && r.url().includes('Fromager') === false && new URL(r.url()).searchParams.get('filter')?.includes('"salle"') === true);
-  const filtreSalle = page.getByRole('combobox', { name: 'Filtrer par salle' });
-  await filtreSalle.click();
-  await filtreSalle.fill('from');
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Fromager' }).click();
+  await filtrer(page, 'Salle', 'Fromager', 'from');
   const parametres = new URL((await requete).url()).searchParams;
   // Le tableau principal renvoie à l'écran : le serveur applique lui-même filtre, tri et recherche du modèle.
   expect(parametres.get('screen')).toBe('reservations:reservation-list');
