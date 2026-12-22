@@ -45,7 +45,6 @@ final class EtatsDeplaces {
         String concernes = "FROM " + citer(Nommage.table(e)) + " t WHERE t." + citer(Nommage.colonne(champ)) + " = " + SchemaSql.litteral(depart)
                 + (e.comportements().suppressionLogique() ? " AND NOT t." + citer(Nommage.SUPPRIME) : "");
         String historique = citer(Nommage.TABLE_HISTORIQUE);
-        String approbations = citer(Nommage.TABLE_APPROBATIONS);
         String ouverts = "a.\"statut\" = 'open' AND a.\"entite\" = " + SchemaSql.litteral(e.ref()) + " AND a.\"workflow\" IN (" + SchemaSql.litteraux(cycles)
                 + ") AND a.\"enregistrement\" IN (SELECT t." + citer(Nommage.ID) + " " + concernes + ")";
         List<String> instructions = new ArrayList<>();
@@ -53,6 +52,16 @@ final class EtatsDeplaces {
                 + "\"libelles\", \"source\") SELECT gen_random_uuid(), " + SchemaSql.litteral(e.ref()) + ", t." + citer(Nommage.ID) + ", 'migrated', now(), " + acteur + ", "
                 + SchemaSql.litteral(depart) + ", " + SchemaSql.litteral(arrivee) + ", jsonb_build_object('fromLabel', " + SchemaSql.litteral(libelle(ancien, champ, depart))
                 + ", 'toLabel', " + SchemaSql.litteral(libelle(nouveau, champ, arrivee)) + "), 'update' " + concernes);
+        instructions.addAll(clore(ouverts, libelles, nouveau));
+        return instructions;
+    }
+
+    /** Clôture, par la mise à jour, des circuits que désigne {@code ouverts} (condition sur {@code a}), avec leur entrée à l'historique. */
+    private static List<String> clore(String ouverts, Map<List<String>, String> libelles, Modele nouveau) {
+        String acteur = SchemaSql.litteral("Mise à jour " + nouveau.app().version());
+        String historique = citer(Nommage.TABLE_HISTORIQUE);
+        String approbations = citer(Nommage.TABLE_APPROBATIONS);
+        List<String> instructions = new ArrayList<>();
         StringBuilder nom = new StringBuilder();
         libelles.forEach((cle, libelle) -> nom.append(nom.isEmpty() ? "CASE" : "").append(" WHEN a.\"workflow\" = ").append(SchemaSql.litteral(cle.get(0)))
                 .append(" AND a.\"circuit\" = ").append(SchemaSql.litteral(cle.get(1))).append(" THEN ").append(SchemaSql.litteral(libelle)));
@@ -62,6 +71,21 @@ final class EtatsDeplaces {
                 + ", 'update', a.\"circuit\", a.\"id\", 'cancelled', jsonb_build_object('circuitLabel', " + libelleDuCircuit + "), 'update' FROM " + approbations + " a WHERE " + ouverts);
         instructions.add("UPDATE " + approbations + " a SET \"statut\" = 'cancelled', \"close_le\" = now() WHERE " + ouverts);
         return instructions;
+    }
+
+    /** Circuits ouverts d'une transition : ceux de la version de départ, ou ceux que garde une version d'avant. */
+    static String circuitsOuverts(String cycle, String transition) {
+        return "a.\"statut\" = 'open' AND a.\"workflow\" = " + SchemaSql.litteral(cycle) + " AND a.\"transition\" = " + SchemaSql.litteral(transition);
+    }
+
+    /** Recommencer (M7) : le circuit ouvert est clos ; l'application ouvre celui de la nouvelle version à son démarrage. */
+    static List<String> recommencer(Modele ancien, Modele nouveau, String cycle, String ouverts) {
+        Map<List<String>, String> libelles = new LinkedHashMap<>();
+        for (Modele m : List.of(nouveau, ancien)) {
+            m.workflows().stream().filter(w -> cycle.equals(w.get("id")))
+                    .forEach(w -> circuits(m, String.valueOf(w.get("entity")), String.valueOf(w.get("stateField")), new LinkedHashSet<>(), libelles));
+        }
+        return clore(ouverts, libelles, nouveau);
     }
 
     private static void circuits(Modele modele, String entite, String champ, Set<String> cycles, Map<List<String>, String> libelles) {

@@ -30,8 +30,8 @@ import defar.socle.modele.SorteRelation;
  * {@link Migration} les traduit. Une question que la comparaison des schémas pose et à laquelle aucune décision ne répond
  * reste « À DÉCIDER » : la base ne perd jamais rien parce que le plan de l'outillage aurait oublié une ligne.
  *
- * <p>Un circuit modifié et ce que l'analyste confie à un développeur ne sont pas traduits ici : la question
- * reste posée.
+ * <p>Ce que l'analyste confie à un développeur n'est pas traduit ici : la question reste posée. Un circuit modifié ne se
+ * voit pas dans le schéma : l'outillage passe sa question même sans réponse ({@code pending}).
  *
  * @param tables       tables retirées : nom → vrai pour supprimer, faux pour garder
  * @param colonnes     colonnes retirées : « table.colonne » → vrai pour supprimer, faux pour garder
@@ -40,15 +40,18 @@ import defar.socle.modele.SorteRelation;
  * @param uniques      colonnes dont les doublons sont corrigés avant la mise à jour
  * @param suppressions suppression logique retirée : table → vrai pour supprimer pour de bon, faux pour rendre visibles
  * @param remplis      membres (« module:Entité.membre ») qui reçoivent une même valeur partout où ils sont vides
- * @param valeurs      instructions qui donnent leur valeur aux enregistrements existants
+ * @param valeurs      instructions qui donnent leur valeur aux enregistrements existants, ou leur suite aux circuits ouverts
+ * @param annonces     ce que l'analyste a tranché pour les circuits, en clair
+ * @param questions    questions sur les circuits encore sans réponse
  */
 record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map<String, Map<String, String>> codes, Set<String> conversions,
-        Set<String> uniques, Map<String, Boolean> suppressions, Set<String> remplis, List<String> valeurs) {
+        Set<String> uniques, Map<String, Boolean> suppressions, Set<String> remplis, List<String> valeurs,
+        List<String> annonces, List<String> questions) {
 
     static final String FORMAT = "defar-decisions/1";
 
     /** Aucune décision : tout ce qui en demande une reste « À DÉCIDER ». */
-    static final Decisions AUCUNE = new Decisions(Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), Map.of(), Set.of(), List.of());
+    static final Decisions AUCUNE = new Decisions(Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), Map.of(), Set.of(), List.of(), List.of(), List.of());
 
     /** Une réponse de l'analyste, telle que l'outillage l'a enregistrée. */
     record Reponse(String code, String element, String choix, Object valeur) {
@@ -74,7 +77,7 @@ record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map
     /** Rapporte les réponses à la base : les éléments retirés portent leur ancien nom, les autres leur nom d'aujourd'hui. */
     static Decisions de(List<Reponse> reponses, Modele ancien, Modele nouveau, Correspondance c) {
         Decisions d = new Decisions(new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new HashMap<>(), new HashSet<>(),
-                new ArrayList<>());
+                new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (Reponse r : reponses) {
             boolean supprimer = "delete".equals(r.choix());
             switch (r.code()) {
@@ -90,6 +93,7 @@ record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map
                 });
                 case "code-retire" -> d.codeRetire(nouveau, r);
                 case "etat-retire" -> d.etatRetire(ancien, nouveau, r);
+                case "circuit-change", "circuit-garde-bloque" -> d.circuit(ancien, nouveau, r);
                 case "type-change" -> membre(nouveau, r.element(), (e, m) -> {
                     if ("convert".equals(r.choix())) {
                         d.conversions.add(cle(e, m));
@@ -173,6 +177,33 @@ record Decisions(Map<String, Boolean> tables, Map<String, Boolean> colonnes, Map
             }
         }
         codeRetire(nouveau, r);
+    }
+
+    /**
+     * Demandes en cours d'un circuit modifié (M7), sous l'identifiant d'aujourd'hui de son cycle de vie et de son action :
+     * elles suivent la définition gardée de la version de départ, ou recommencent. {@code …@version} : celles que gardait
+     * déjà une version d'avant.
+     */
+    private void circuit(Modele ancien, Modele nouveau, Reponse r) {
+        if ("pending".equals(r.choix())) {
+            questions.add(String.valueOf(r.valeur()));
+            return;
+        }
+        int arobase = "circuit-garde-bloque".equals(r.code()) ? r.element().lastIndexOf('@') : -1;
+        String element = arobase < 0 ? r.element() : r.element().substring(0, arobase);
+        int point = element.lastIndexOf('.');
+        String cycle = element.substring(0, point);
+        String ouverts = EtatsDeplaces.circuitsOuverts(cycle, element.substring(point + 1));
+        String definition = "a." + citer("definition");
+        if ("finish".equals(r.choix())) {
+            valeurs.add("UPDATE " + citer(Nommage.TABLE_APPROBATIONS) + " a SET " + citer("definition") + " = " + litteral(ancien.app().version()) + " WHERE " + ouverts
+                    + " AND " + definition + " IS NULL");
+            annonces.add("« " + element + " » : les demandes en cours finissent selon le circuit de la version " + ancien.app().version());
+        } else if ("restart".equals(r.choix())) {
+            valeurs.addAll(EtatsDeplaces.recommencer(ancien, nouveau, cycle,
+                    arobase < 0 ? ouverts : ouverts + " AND " + definition + " = " + litteral(r.element().substring(arobase + 1))));
+            annonces.add("« " + r.element() + " » : les demandes en cours recommencent leur circuit");
+        }
     }
 
     /** Structure des enregistrements qui n'en ont pas, quand l'entité porte elle-même la relation qui la donne. */

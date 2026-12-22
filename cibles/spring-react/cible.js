@@ -218,14 +218,13 @@ function retirerLaMigrationAReprendre({ historique, livraison, modele, numeros, 
  * depuis la version que sert l'historique ; tant qu'elle n'est pas en service, sa migration se refait comme elle.
  * @returns {{ fichier: string|null, automatiques: number, aDecider: string[], renommages: string[], aSavoir: string[], versions: string[] }}
  */
-function ecrireMigrations({ dossierProjet, historique, modeleResolu, chemin, trace }) {
+function ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace }) {
   mkdirSync(historique, { recursive: true });
   const numeros = readdirSync(historique).map((f) => /^V(\d+)\.modele\.json$/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
   const modele = JSON.parse(readFileSync(modeleResolu, 'utf8'));
   const { version } = modele.app;
   const versionsSql = () => readdirSync(historique).filter((f) => /^V\d+__.*\.sql$/.test(f)).sort((a, b) => Number(/^V(\d+)/.exec(a)[1]) - Number(/^V(\d+)/.exec(b)[1]));
   const sqlDe = (n) => versionsSql().find((f) => f.startsWith(`V${n}__`));
-  const livraison = livraisonArchivee(dossierProjet, modele);
   retirerLaMigrationAReprendre({ historique, livraison, modele, numeros, sqlDe });
   const derniere = numeros.at(-1);
   const numero = (derniere ?? 0) + 1;
@@ -246,8 +245,9 @@ function ecrireMigrations({ dossierProjet, historique, modeleResolu, chemin, tra
         writeFileSync(join(echanges, 'renommages.json'), `${JSON.stringify(aRejouer, null, 2)}\n`);
         args.push('--renommages', join(echanges, 'renommages.json'));
       }
-      if (suitLaLivraison && livraison.decisions.length) {
-        writeFileSync(join(echanges, 'update.json'), `${JSON.stringify({ format: FORMAT_DECISIONS, decisions: livraison.decisions }, null, 2)}\n`);
+      const reponses = suitLaLivraison ? [...livraison.decisions, ...livraison.enAttente] : [];
+      if (reponses.length) {
+        writeFileSync(join(echanges, 'update.json'), `${JSON.stringify({ format: FORMAT_DECISIONS, decisions: reponses }, null, 2)}\n`);
         args.push('--decisions', join(echanges, 'update.json'));
       }
       bilan = outilMigrations(chemin, args);
@@ -383,7 +383,7 @@ const cible = {
    * Personnes écartées des approbateurs d'un circuit (docs/conception-exclusion-approbateurs.md) : à l'ouverture, à
    * l'escalade et à chaque décision.
    */
-  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de
@@ -466,8 +466,10 @@ const cible = {
 
     // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
     // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).
+    // Livré par une mise à jour préparée, le modèle porte aussi les circuits que ses demandes en cours suivent encore.
+    const livraison = livraisonArchivee(dossierProjet, resolu.modele);
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
-    ecrire(relative(sortie, modeleResolu), `${JSON.stringify(resolu.modele, null, 2)}\n`);
+    ecrire(relative(sortie, modeleResolu), `${JSON.stringify(livraison?.modele ?? resolu.modele, null, 2)}\n`);
     if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
     // Ressources du modèle (gabarits, logos, polices ; fichiers d'essai seulement avec le jeu d'essai), sous
     // <empreinte>.<extension> : le socle les vérifie au démarrage (docs/modele-resolu.md, « Ressources »).
@@ -493,7 +495,7 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ dossierProjet, historique, modeleResolu, chemin, trace: traceDesRenommages(dossierProjet, renommages) });
+    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: traceDesRenommages(dossierProjet, renommages) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }

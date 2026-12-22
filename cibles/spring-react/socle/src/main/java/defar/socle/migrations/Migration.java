@@ -769,6 +769,8 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             this.nouveau = nouveau;
             this.reponses = reponses;
             ecritures.addAll(reponses.valeurs());
+            prises.addAll(reponses.annonces());
+            reponses.questions().forEach(q -> decider(q, "réponse à donner sur la mise à jour, puis refaire la fabrication", null));
         }
 
         /**

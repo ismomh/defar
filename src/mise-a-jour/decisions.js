@@ -45,6 +45,10 @@ function valeurManquante(ligne, { avant, apres }) {
   return [membre?.required ? SANS_VALEUR : { ...SANS_VALEUR, label: 'Laisser vide' }, ...(fixe ? [{ choice: 'fixed', label: 'Donner la même valeur à tous', value: 'literal' }] : [])];
 }
 
+const recommencer = (ligne) => ({ choice: 'restart', label: ligne.noCircuit
+  ? 'Arrêter le circuit : la demande garde son état, les visas déjà donnés ne comptent plus'
+  : 'Recommencer avec le nouveau circuit : les visas déjà donnés ne comptent plus' });
+
 const CHOIX = {
   'membre-retire': () => [GARDER, { choice: 'delete', label: 'Supprimer ses valeurs', loss: true }],
   'entite-retiree': () => [{ ...GARDER, label: 'Garder ses enregistrements en base' }, { choice: 'delete', label: 'Supprimer ses enregistrements', loss: true }],
@@ -68,7 +72,8 @@ const CHOIX = {
   'suppression-logique-retiree': () => [{ choice: 'delete', label: 'Les supprimer pour de bon', loss: true }, { choice: 'show', label: 'Les rendre visibles' }],
   // Une structure lue plus loin (« demandeur.structure ») se corrige là-bas : l'entité n'a pas de champ à remplir.
   'entite-cloisonnee': (ligne, { apres }) => (apres.entities[ligne.element]?.behaviors?.dataScope?.length === 1 ? [{ choice: 'path', label: 'Lire la structure à travers une relation', value: 'path' }, { choice: 'structure', label: 'Les rattacher tous à une même structure', value: 'text' }] : []).concat({ choice: 'leaveEmpty', label: 'Les laisser sans structure : seuls les rôles qui voient tout les verront' }),
-  'circuit-change': () => [{ choice: 'finish', label: 'Finir comme prévu', proposed: true }, { choice: 'restart', label: 'Recommencer avec le nouveau circuit : les visas déjà donnés ne comptent plus' }],
+  'circuit-change': (ligne) => [...(ligne.cannotFinish ? [] : [{ choice: 'finish', label: 'Finir comme prévu', proposed: true }]), recommencer(ligne)],
+  'circuit-garde-bloque': (ligne) => [recommencer(ligne)],
   'cloisonnement-change': () => [COMPRIS],
   'etat-sans-sortie': () => [COMPRIS],
   'langue-changee': () => [COMPRIS],

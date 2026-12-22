@@ -73,7 +73,7 @@ final class MoteurDeWorkflow {
     }
 
     private Definition definition(Approbation a) {
-        TransitionDe td = workflows.transition(a.entite, a.transition);
+        TransitionDe td = workflows.transitionDe(a);
         return new Definition(td.workflow(), td.transition(), td.workflow().circuits().get(a.circuit));
     }
 
@@ -275,7 +275,7 @@ final class MoteurDeWorkflow {
         if (!deLEntite.isEmpty()) {
             Entite e = moteur.modele().entite(ref);
             List<Approbation> enCours = session.systeme() ? List.of() : enCoursSur((String) enr.get(Magasin.ID));
-            for (Workflow w : deLEntite) {
+            for (Workflow w : workflows.de(ref, enCours)) {
                 for (Transition t : w.transitions()) {
                     if (t.systeme() && !session.systeme()) {
                         continue; // absente de _allowed : ni permise, ni motif
@@ -882,7 +882,8 @@ final class MoteurDeWorkflow {
         Entite e = moteur.entite(ref);
         Lecture.Visible visible = moteur.lecture().visible(session, e, id);
         Map<String, Object> enr = visible.enr();
-        TransitionDe td = workflows.transition(ref, idTransition);
+        List<Approbation> ouvertes = approbations.ouvertes(id, false);
+        TransitionDe td = workflows.transition(ref, idTransition, ouvertes);
         if (td == null) {
             throw Probleme.introuvable("« " + idTransition + " » n'est pas une transition de « " + e.nom() + " »");
         }
@@ -894,7 +895,7 @@ final class MoteurDeWorkflow {
             throw new Probleme(409, "transition-not-available", "« " + t.libelle() + " » n'est pas possible dans l'état "
                     + (lisible ? "« " + libelleEtat(e, w, enr) + " »" : "actuel"));
         }
-        List<Approbation> enCours = session.systeme() ? List.of() : approbations.ouvertes(id, false);
+        List<Approbation> enCours = session.systeme() ? List.of() : ouvertes;
         if (!autorise(session, w, t, visible.acces(), enCours)) {
             throw new Probleme(403, "transition-forbidden", "vous ne pouvez pas déclencher « " + t.libelle() + " » sur « " + moteur.affichage(e, enr) + " »");
         }

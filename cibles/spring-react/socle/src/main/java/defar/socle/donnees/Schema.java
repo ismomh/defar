@@ -119,9 +119,12 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * d'un circuit (GIN sur {@code etapes}), notifications d'une personne dans leur ordre, et non lues.</li>
      * <li>11 : version servie (22 décembre 2026, docs/conception-mise-a-jour.md, M1) : plus {@code defar_version}, une ligne
      * par migration jouée (application, version, empreinte du modèle), écrite par la migration elle-même.</li>
+     * <li>12 : circuits gardés (22 décembre 2026, docs/conception-mise-a-jour.md, M7) : colonne {@code definition} de
+     * {@code defar_approbation}, la version dont le circuit suit encore la définition ({@code formerCircuits} du modèle),
+     * vide pour un circuit de la version servie.</li>
      * </ul>
      */
-    public static final int VERSION_SYSTEME = 11;
+    public static final int VERSION_SYSTEME = 12;
 
     /** Schéma complet d'un modèle, avec les tables du système de la version courante. */
     public static Schema de(Modele modele) {
@@ -284,6 +287,9 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 // Circuit ouvert par une reprise de données : l'auteur d'origine déclaré par le fichier, écarté des
                 // approbateurs comme l'auteur de la demande (docs/conception-reprise.md, décision 6).
                 approbations.add(facultatif("auteur_declare", "text"));
+            }
+            if (version >= 12) {
+                approbations.add(facultatif("definition", "text"));
             }
             List<Index> indexDesApprobations = new java.util.ArrayList<>(List.of(
                     index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")));

@@ -217,19 +217,28 @@ function parcoursDecide() {
   mettreAJour('--preparer', '-c', CATALOGUE);
   appliquer(fabriquerVersion(1));
   mettreAJour('--en-service', '1.0.0');
-  if (avecBase) requete("INSERT INTO reservations_salle (id, nom, etage, plan) VALUES (gen_random_uuid(), 'Salle témoin', '2', 'croquis')");
+  if (avecBase) {
+    requete("INSERT INTO reservations_salle (id, nom, etage, plan) VALUES (gen_random_uuid(), 'Salle témoin', '2', 'croquis')");
+    requete("INSERT INTO defar_approbation (id, entite, enregistrement, workflow, transition, circuit, statut, ouverte_le, etapes) VALUES (gen_random_uuid(), 'reservations:Reservation', "
+      + "gen_random_uuid(), 'reservations:reserver-salle/workflow', 'valider', 'circuit-validation', 'open', now(), '[]')");
+  }
 
-  etape('Version suivante : étage devient un nombre, plan est retiré ; aucune réponse');
+  etape('Version suivante : étage devient un nombre, plan est retiré, un visa s\'ajoute ; aucune réponse');
+  const cycle = join(projet, 'modules', 'reservations', 'features', 'reserver-salle', 'workflow.json');
+  const w = JSON.parse(readFileSync(cycle, 'utf8'));
+  Object.values(w.approvals)[0].steps.unshift({ label: 'Sécurité', approver: { role: 'gestionnaire' } });
+  writeFileSync(cycle, `${JSON.stringify(w, null, 2)}\n`);
   modifierSalle((a) => { a.etage = { type: 'integer', label: 'Étage' }; delete a.plan; });
   passerEn('1.1.0');
   const plan = mettreAJour('--preparer', '-c', CATALOGUE);
-  verifier(/À décider \(2 sans réponse sur 2\)/.test(plan), 'deux questions posées', plan);
-  verifier(fabriquerVersion(2, '--strict').code === 3 && enAttente().length === 2, 'sans réponse, la migration attend deux décisions', enAttente());
+  verifier(/À décider \(3 sans réponse sur 3\)/.test(plan), 'trois questions posées', plan);
+  verifier(fabriquerVersion(2, '--strict').code === 3 && enAttente().length === 3, 'sans réponse, la migration attend trois décisions', enAttente());
 
   etape('L\'analyste répond : la même migration est refaite');
   const numero = (motif) => Number(new RegExp(`^ +(\\d+)\\. .*${motif}`, 'm').exec(plan)[1]);
   mettreAJour('--decider', `${numero('Étage')}=convert`, '--par', 'Awa Exemple');
   mettreAJour('--decider', `${numero('Plan')}=delete`, '--par', 'Awa Exemple', '--perte-confirmee');
+  mettreAJour('--decider', `${numero('Le circuit')}=finish`, '--par', 'Awa Exemple');
   const v2 = fabriquerVersion(2, '--strict');
   verifier(v2.code === 0 && enAttente().length === 0, 'V2 refaite, plus rien à décider', enAttente());
   verifier(migration(3) === null, 'aucune V3 : la version préparée n\'a qu\'une migration');
@@ -237,6 +246,7 @@ function parcoursDecide() {
   if (avecBase) {
     verifier(requete("SELECT etage + 1 FROM reservations_salle WHERE nom = 'Salle témoin'") === '3', 'base : « 2 » est devenu un nombre');
     verifier(!colonnesSalle().includes('plan'), 'base : la colonne « plan » est supprimée', colonnesSalle());
+    verifier(requete('SELECT definition FROM defar_approbation') === '1.0.0', 'base : la demande en cours suit le circuit de la 1.0.0');
   }
 
   etape('Une migration complétée à la main n\'est jamais effacée');

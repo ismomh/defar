@@ -187,7 +187,7 @@ final class Historique {
      * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement.
      */
     void etape(Session session, Approbation a, int i, String issue, String ouverteLe) {
-        TransitionDe td = workflows.transition(a.entite, a.transition);
+        TransitionDe td = workflows.transitionDe(a);
         Circuit circuit = td.workflow().circuits().get(a.circuit);
         Workflows.Etape def = circuit.etapes().get(i);
         Entree entree = new Entree(ETAPE);
@@ -210,7 +210,7 @@ final class Historique {
 
     /** Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}. */
     void cloture(Session session, Approbation a, String issue, String closePar) {
-        Circuit circuit = workflows.transition(a.entite, a.transition).workflow().circuits().get(a.circuit);
+        Circuit circuit = workflows.transitionDe(a).workflow().circuits().get(a.circuit);
         Entree entree = new Entree(CLOTURE);
         entree.circuit = circuit.id();
         entree.run = a.id;

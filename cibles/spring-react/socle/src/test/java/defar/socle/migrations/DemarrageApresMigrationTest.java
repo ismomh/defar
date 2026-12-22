@@ -429,6 +429,88 @@ class DemarrageApresMigrationTest {
         }
     }
 
+    /**
+     * Un visa ajouté pendant qu'une demande est en cours (docs/conception-mise-a-jour.md, M7) : elle finit avec les visas de
+     * sa version, et la demande suivante passe par le nouveau. L'action de refus gardée vaut aussi.
+     */
+    @Test
+    void uneDemandeEnCoursFinitCommePrevu() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        String id = demandeEnCours(v1);
+        Versions securite = salles("0.2.0").avec(m -> {
+            garder(m, "0.1.0");
+            etapes(m).add(0, new HashMap<>(Map.of("label", "Sécurité", "approver", Map.of("user", "gestion"))));
+        });
+        Modele v2 = securite.charger();
+        Migration sansReponse = migrer(v1, v2, new Decisions.Reponse("circuit-change", CIRCUIT, "pending", "Le circuit change : finir ou recommencer ?"));
+        assertEquals(List.of("Le circuit change : finir ou recommencer ?"), sansReponse.aDecider());
+        Migration migration = migrer(v1, v2, new Decisions.Reponse("circuit-change", CIRCUIT, "finish", null));
+        assertEquals(List.of(), migration.aDecider());
+        ecrire("V2__version_0_2_0.sql", migration.sql());
+        try (ConfigurableApplicationContext application = demarrer(v2)) {
+            Moteur moteur = application.getBean(Moteur.class);
+            Session gestion = moteur.session("gestion");
+            assertEquals("0.1.0", jdbc.queryForObject("SELECT definition FROM defar_approbation", String.class));
+            moteur.transition(gestion, RESERVATION, id, "valider", Map.of());
+            assertThrows(Exception.class, () -> moteur.transition(gestion, RESERVATION, id, "valider", Map.of()));
+            moteur.transition(moteur.session("direction"), RESERVATION, id, "valider", Map.of());
+            assertEquals("VALIDEE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+            assertEquals(List.of("Chef de service", "Gestionnaire des salles", "Directeur"),
+                    jdbc.queryForList("SELECT libelles ->> 'stepLabel' FROM defar_historique WHERE sorte = 'step' ORDER BY rang", String.class));
+
+            String suivante = demande(moteur, "2099-02-05");
+            assertEquals(List.of("gestion"), moteur.processus().attendus(suivante), "la demande suivante commence par la sécurité");
+            assertEquals(1, compter("SELECT count(*) FROM defar_approbation WHERE statut = 'open' AND definition IS NULL"));
+        }
+        // Un modèle livré sans la définition gardée ne peut pas servir une demande qui la suit encore.
+        jdbc.update("UPDATE defar_approbation SET statut = 'open' WHERE definition IS NOT NULL");
+        jdbc.update("UPDATE reservations_reservation SET statut = 'SOUMISE'");
+        Exception refus = assertThrows(Exception.class, () -> demarrer(salles("0.2.0").avec(m -> etapes(m).add(0,
+                new HashMap<>(Map.of("label", "Sécurité", "approver", Map.of("user", "gestion"))))).charger()).close());
+        assertTrue(cause(refus).contains("le circuit de la version 0.1.0, que ces demandes suivent encore, n'est pas dans le modèle"), cause(refus));
+    }
+
+    /** Recommencer (M7) : le circuit ouvert est clos, celui de la nouvelle version s'ouvre une seule fois ; les visas donnés ne comptent plus. */
+    @Test
+    void uneDemandeEnCoursRecommence() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        String id = demandeEnCours(v1);
+        jdbc.update("UPDATE defar_approbation SET auteur_declare = 'direction'");
+        Modele v2 = salles("0.2.0").avec(m -> etapes(m).add(0, new HashMap<>(Map.of("label", "Sécurité", "approver", Map.of("user", "gestion"))))).charger();
+        Migration migration = migrer(v1, v2, new Decisions.Reponse("circuit-change", CIRCUIT, "restart", null));
+        ecrire("V2__version_0_2_0.sql", migration.sql());
+        for (int demarrage = 1; demarrage <= 2; demarrage++) {
+            demarrer(v2).close();
+            assertEquals(List.of("cancelled awa direction", "open awa direction"), jdbc.queryForList(
+                    "SELECT concat_ws(' ', statut, ouverte_par, auteur_declare) FROM defar_approbation ORDER BY rang", String.class), "démarrage " + demarrage);
+        }
+        assertEquals(List.of("closed cancelled update"), jdbc.queryForList("SELECT concat_ws(' ', sorte, issue, source) FROM defar_historique WHERE source = 'update'", String.class));
+        try (ConfigurableApplicationContext application = demarrer(v2)) {
+            Moteur moteur = application.getBean(Moteur.class);
+            assertEquals("SOUMISE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+            assertEquals(List.of("gestion"), moteur.processus().attendus(id));
+            moteur.transition(moteur.session("gestion"), RESERVATION, id, "valider", Map.of());
+            assertEquals(List.of("chef"), moteur.processus().attendus(id), "le visa donné avant la mise à jour ne compte plus");
+        }
+    }
+
+    private static final String CIRCUIT = "reservations:reserver-salle/workflow.valider";
+
+    private static Migration migrer(Modele v1, Modele v2, Decisions.Reponse reponse) {
+        return Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, Renommages.AUCUN, List.of(reponse), "v2");
+    }
+
+    /** Garde le circuit tel que le modèle le décrit à cet instant, comme le fait la livraison d'une mise à jour. */
+    @SuppressWarnings("unchecked")
+    private static void garder(Map<String, Object> m, String version) {
+        Object copie = Json.lire(Json.ecrire(Map.of("version", version, "workflow", workflow(m).get("id"), "transition", transition(m),
+                "reject", ((List<Map<String, Object>>) workflow(m).get("transitions")).stream().filter(t -> "rejeter".equals(t.get("id"))).findFirst().orElseThrow(),
+                "approval", Versions.objet(Versions.objet(workflow(m), "approvals"), "circuit-validation"))));
+        m.put("format", "defar-modele/2");
+        m.put("capabilities", List.of("formerCircuits/1"));
+        m.put("formerCircuits", List.of(copie));
+    }
+
     /** Base du modèle {@code v1}, où une réservation de 60 personnes a reçu le visa du chef et attend les deux suivants : son identifiant. */
     private String demandeEnCours(Modele v1) throws Exception {
         ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").sql());
@@ -441,15 +523,22 @@ class DemarrageApresMigrationTest {
             jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite) SELECT gen_random_uuid(), 'Baobab', id, 100 FROM reservations_type_salle WHERE code = 'REUNION'");
             Moteur moteur = application.getBean(Moteur.class);
             Session chef = moteur.inscrire("chef", "chef", "Chef", List.of("agent"));
-            Session awa = moteur.inscrire("awa", "awa", "Awa", List.of("agent"));
+            moteur.inscrire("awa", "awa", "Awa", List.of("agent"));
             moteur.inscrire("gestion", "gestion", "Gestion", List.of("gestionnaire-salles"));
             moteur.inscrire("direction", "direction", "Direction", List.of("directeur"));
-            String id = (String) moteur.ecriture().creer(awa, RESERVATION, Map.of("objet", "Séminaire", "debut", "2099-01-05T09:00:00Z",
-                    "fin", "2099-01-05T11:00:00Z", "participants", 60, "salle", jdbc.queryForObject("SELECT id::text FROM reservations_salle", String.class))).get("id");
-            moteur.transition(awa, RESERVATION, id, "soumettre", Map.of());
+            String id = demande(moteur, "2099-01-05");
             moteur.transition(chef, RESERVATION, id, "valider", Map.of());
             return id;
         }
+    }
+
+    /** Réservation de 60 personnes, saisie et soumise par Awa : son identifiant. */
+    private String demande(Moteur moteur, String jour) {
+        Session awa = moteur.session("awa");
+        String id = (String) moteur.ecriture().creer(awa, RESERVATION, Map.of("objet", "Séminaire", "debut", jour + "T09:00:00Z", "fin", jour + "T11:00:00Z",
+                "participants", 60, "salle", jdbc.queryForObject("SELECT id::text FROM reservations_salle", String.class))).get("id");
+        moteur.transition(awa, RESERVATION, id, "soumettre", Map.of());
+        return id;
     }
 
     private static final String RESERVATION = "reservations:Reservation";

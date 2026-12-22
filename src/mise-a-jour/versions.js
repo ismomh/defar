@@ -19,6 +19,7 @@ import { resoudreProjet } from '../resolution.js';
 import { traceDesRenommages } from '../fabrication/renommages.js';
 import { verifierProjet } from '../validateur.js';
 import { comparer, lireVersion } from '../versions.js';
+import { avecCircuitsGardes, circuitsGardes } from './circuits.js';
 import { decider, FORMAT_DECISIONS, plierLesDecisions } from './decisions.js';
 import { calculerPlan, renommagesDepuis } from './plan.js';
 
@@ -81,10 +82,24 @@ export function lireArchive(dossierProjet, version) {
   return { modele: lire(FICHIERS.model), renommages: lire(FICHIERS.renames).renommages, decisions };
 }
 
+/**
+ * Circuits que garde une version archivée pour ses demandes en cours (./circuits.js) : recalculés depuis les archives,
+ * de version en version, jamais enregistrés.
+ */
+function gardesDe(dossierProjet, version) {
+  const depuis = JSON.parse(readFileSync(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), 'utf8')).from;
+  if (!depuis) return [];
+  const [depart, arrivee] = [lireArchive(dossierProjet, depuis), lireArchive(dossierProjet, version)];
+  return circuitsGardes({
+    avant: depart.modele, apres: arrivee.modele, renommages: renommagesDepuis(depart.renommages, arrivee.renommages),
+    gardes: gardesDe(dossierProjet, depuis), decisions: arrivee.decisions,
+  });
+}
+
 /** Plan d'une version à une autre, avec les choix offerts et les décisions déjà prises. */
-function planEntre(depart, arrivee, decisions) {
+function planEntre(depart, arrivee, decisions, gardes) {
   const modeles = { avant: depart.modele, apres: arrivee.modele };
-  const plan = calculerPlan({ ...modeles, renommages: renommagesDepuis(depart.renommages, arrivee.renommages) });
+  const plan = calculerPlan({ ...modeles, renommages: renommagesDepuis(depart.renommages, arrivee.renommages), gardes });
   return { modeles, plan: plierLesDecisions(plan, decisions, modeles) };
 }
 
@@ -93,17 +108,23 @@ export function planPrepare(dossierProjet) {
   const fiche = versionsArchivees(dossierProjet).find((v) => v.status === 'prepared');
   if (!fiche?.from) return null;
   const arrivee = lireArchive(dossierProjet, fiche.version);
-  return { fiche, decisions: arrivee.decisions, ...planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions) };
+  return { fiche, decisions: arrivee.decisions, ...planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions, gardesDe(dossierProjet, fiche.from)) };
 }
 
 /**
- * Mise à jour archivée qui livre exactement ce modèle : sa version de départ, son statut et ses décisions. Null si le
- * modèle n'est pas celui d'une archive, ou si c'est la première version : la cible pose alors elle-même ses questions.
+ * Mise à jour archivée qui livre exactement ce modèle : sa version de départ, son statut, ses décisions, les questions
+ * sur les circuits encore sans réponse et le modèle à livrer, avec les circuits gardés. Null si le modèle n'est pas celui
+ * d'une archive, ou si c'est la première version : la cible pose alors elle-même ses questions.
  */
 export function livraisonArchivee(dossierProjet, modele) {
   const fiche = versionsArchivees(dossierProjet).find((v) => v.version === modele.app.version);
   if (!fiche?.from || fiche.fingerprints.model !== empreinte(enTexte(modele))) return null;
-  return { depuis: fiche.from, statut: fiche.status, decisions: lireArchive(dossierProjet, fiche.version).decisions };
+  const arrivee = lireArchive(dossierProjet, fiche.version);
+  const { plan } = planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions, gardesDe(dossierProjet, fiche.from));
+  return {
+    depuis: fiche.from, statut: fiche.status, decisions: arrivee.decisions, modele: avecCircuitsGardes(modele, gardesDe(dossierProjet, fiche.version)),
+    enAttente: plan.lines.filter((l) => l.kind === 'approval' && l.question && !l.decision).map(({ code, element, text }) => ({ code, element, choice: 'pending', value: text })),
+  };
 }
 
 const texteDesDecisions = (fiche, decisions) => enTexte({ format: FORMAT_DECISIONS, from: fiche.from, to: fiche.version, decisions });
@@ -165,7 +186,7 @@ export async function preparerVersion(dossierProjet, { catalogue, maintenant = (
     const depart = enService && lireArchive(dossierProjet, enService.version);
     const precedente = versions.find((v) => v.status === 'prepared' && v.from === fiche.from);
     const prises = depart && precedente ? lireArchive(dossierProjet, precedente.version).decisions : [];
-    const plan = depart ? planEntre(depart, { modele, renommages: trace.renommages }, prises).plan : null;
+    const plan = depart ? planEntre(depart, { modele, renommages: trace.renommages }, prises, gardesDe(dossierProjet, enService.version)).plan : null;
     const gardees = plan ? plan.lines.flatMap((l) => l.decision ?? []) : [];
     if (gardees.length) fiche.fingerprints.update = empreinte(texteDesDecisions(fiche, gardees));
     const remplacees = versions.filter((v) => v.status === 'prepared').map((v) => v.version);

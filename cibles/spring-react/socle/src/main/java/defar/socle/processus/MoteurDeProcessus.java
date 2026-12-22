@@ -188,8 +188,8 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public void ouvrirCircuitsDeLaMiseAJour(String entite, String id, String auteur) {
-        workflow.ouvrirCircuits(entite, id, Session.SYSTEME, true, 0, true, auteur);
+    public void ouvrirCircuitsDeLaMiseAJour(String entite, String id, String auteur, String auteurDeclare) {
+        workflow.ouvrirCircuits(entite, id, Session.SYSTEME, true, 0, true, auteur, auteurDeclare);
     }
 
     @Override

@@ -140,7 +140,6 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 - Un changement que l'outil ne sait pas traduire offre un seul choix, le confier à un développeur ; un changement de droits ou de document se confirme.
 - L'assistant n'a aucun outil pour décider : rien à lui refuser pour l'instant.
 - **Dans `spring-react`** (`defar.socle.migrations.Decisions`), les réponses deviennent les instructions de la migration, refaite tant que la version n'est pas en service. Une question sans réponse y reste « À DÉCIDER » : la base ne perd rien parce que le plan aurait oublié une ligne.
-- **Reste :** « finir comme prévu » et « recommencer », avec M7. Leur réponse est enregistrée, pas encore appliquée.
 
 | Changement | Choix offerts (le premier est proposé) |
 |---|---|
@@ -164,6 +163,14 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 ## 6. Les demandes en cours
 
 ### M7. Un circuit finit comme il a commencé
+
+**Réalisé le 22 décembre 2026 dans l'outillage et `spring-react`** (`src/mise-a-jour/circuits.js`). Trois précisions à la réalisation :
+
+- la ligne du circuit ne retient une version que si l'analyste l'y laisse finir ; vide, elle suit la version servie. Les définitions gardées se recalculent depuis les archives, de version en version, et suivent les renommages ;
+- les champs qu'une action exige sont ceux de la nouvelle version, puisque c'est son écran qui les demande ;
+- « finir comme prévu » demande aussi que l'action et l'action de refus existent encore : sans elles, aucun écran ne permettrait de viser. Un circuit gardé que la version suivante bloque à son tour pose sa propre question.
+
+Limites : renommer un rôle ou une règle ne laisse pas de trace ; un circuit qui les cite est donc vu comme changé, et ne peut pas finir comme prévu. Une définition gardée n'est pas encore retirée quand plus aucune demande ne la suit : il faut le compte de la répétition (M9).
 
 *Ce qu'on voit.* Lundi, l'analyste ajoute le visa « Sécurité ». Les 12 demandes déjà soumises passent par le chef, le gestionnaire et le directeur, comme prévu à leur soumission. La treizième, soumise mardi, passe aussi par la sécurité.
 
@@ -271,13 +278,13 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. La part de M1 dans la base l'est aussi. Restent les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
-3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
-4. **Finir comme prévu** (M7), référence puis `spring-react`.
+3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
+4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
 5. **Répéter et prouver** (M9 à M11).
 6. **Studio** (M12), après la maquette UX-D.
 7. **Sur un cas :** gabarits (M13), renommage de `job`, `service` et événements.
 
-**Risque à lever en premier à l'étape 4 :** la table des références (`REFERENCES_NOYAU` et `references` d'un type) sait renommer dans les sources, pas dans la forme résolue d'un ancien circuit. Si elle ne s'y applique pas simplement, `releases/` gardera aussi la source des circuits.
+**Risque levé à l'étape 4 :** la forme résolue d'un ancien circuit suit les renommages sans sa source (`src/mise-a-jour/noms.js`).
 
 ### Preuves attendues
 
