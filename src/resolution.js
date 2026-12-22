@@ -616,6 +616,7 @@ function contenuEcran(contenu, module, qualifierRegle) {
       else if (cle === 'entity') resolu.entity = `${module}:${valeur}`;
       else if (cle === 'roles') resolu.roles = valeur.map((r) => `${module}:${r}`);
       else if (cle === 'filter' || cle === 'when') resolu[cle] = qualifierRegle(module, valeur);
+      else if (cle === 'views' && Array.isArray(valeur)) resolu.views = valeur.map((v) => (v.filter === undefined ? v : { ...v, filter: qualifierRegle(module, v.filter) }));
       else resolu[cle] = valeur;
     }
     return { [nom]: resolu };

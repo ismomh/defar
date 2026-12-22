@@ -94,7 +94,7 @@ const MUTATIONS = [
   ['condition de la réaction', 'achats:fournisseur-desactive', (s) => { s.steps[3].expect.notified = [{ to: 'fatou', template: 'fournisseur-desactive' }]; }, 4, 'produites : aucune'],
   ['livraison partielle qui solderait', 'achats:reception-partielle', (s) => { s.steps[0].expect.values['demande.statut'] = 'RECUE'; }, 1, 'demande.statut : attendu "RECUE", obtenu "COMMANDEE"'],
   ['événement de solde non attendu', 'achats:reception-complete', (s) => { s.steps[0].expect.emitted = ['ReceptionEnregistree']; }, 1, 'émis : achats:ReceptionEnregistree, achats:DemandeSoldee'],
-  ['avance de l\'horloge : retard de livraison', 'achats:pilotage-des-achats', (s) => { s.steps[5].wait = 'P5D'; }, 7, "nombre d'instances : attendu 0, obtenu 1"],
+  ['avance de l\'horloge : retard de livraison', 'achats:pilotage-des-achats', (s) => { s.steps[6].wait = 'P5D'; }, 8, "nombre d'instances : attendu 0, obtenu 1"],
   ['persona sans le droit', 'achats:listes-de-reference', (s) => { s.steps[0].as = 'awa'; }, 1, 'forbidden'],
   ['périmètre du responsable trop large', 'achats:perimetre-du-responsable', (s) => { delete s.steps[3].expect; }, 4, "l'action a été refusée : not-found"],
   ['engagement non compté', 'budget:engagement-a-l-approbation', (s) => { s.steps[5].expect.values.engage = 2250000; }, 6, 'engage : attendu 2250000, obtenu 2850000'],

@@ -7,6 +7,7 @@ import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
 import { accesProjet, composantParId } from './validateur-agregats.js';
 import { tableauAExporter } from './tableaux-exportes.js';
+import { vueDeLEcran } from './vues.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
 import { parcourirEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametresDuScenario } from './validateur-parametres.js';
@@ -656,6 +657,8 @@ export function verifierScenarios(v, m) {
           const ecran = v.ecrans(m)?.get(etape.screen);
           if (v.ecrans(m) && !ecran) {
             v.erreur('ecran-introuvable', fichier, pointeur(...cheminEtape, 'screen'), `l'écran « ${etape.screen} » n'existe dans aucune fonctionnalité du module`);
+          } else if (ecran && etape.view !== undefined && !vueDeLEcran(ecran.document.content, etape.view)) {
+            v.erreur('vue-introuvable', fichier, pointeur(...cheminEtape, 'view'), `aucune liste de l'écran « ${etape.screen} » ne déclare la vue « ${etape.view} » (views)`);
           }
         }
         if (etape.filter !== undefined) {

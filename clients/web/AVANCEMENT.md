@@ -156,10 +156,11 @@ Points ouverts :
 - Deuxième partie : vue partagée, où la liste se rétrécit, et maître-détail à bord réglable, circuit et historique avec la fiche.
 - Troisième partie : colonnes visibles, ordre et largeur, gardés dans le navigateur (`rendu/ReglageDesColonnes.tsx`).
 - Quatrième partie : liste serrée et ouverture du dossier suivant en vue partagée (`LignesSerrees` et `noterTraitee` de `rendu/Tableau.tsx`).
+- Cinquième partie : vues d'une liste en onglets et ouverture proposée par l'écran (`views` et `open`, DA-29, `rendu/vues.ts`).
 
 ## En cours
 
-- L5-2, suite : fiche EXT-02 de `views` et `open`.
+- Rien : L5-2 est fait côté client ; L5-3 reste à valider.
 
 ## Reste à faire
 

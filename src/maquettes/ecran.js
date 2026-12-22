@@ -12,7 +12,7 @@ import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 import { fenetre, ordonnerLignes, requeteCalendrier, valeurDuChemin as valeurServie } from '../calendrier.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
-export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color'];
+export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color'];
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const TAILLE_LISTE = 20;
@@ -263,6 +263,7 @@ function generique(nom, corps, ctx, ajouts = {}) {
   const sortie = {};
   for (const [k, v] of Object.entries(corps)) {
     if (k === 'content' || k === 'slots' || AJOUTS_PLATEFORME.includes(k) || v === undefined) continue;
+    if (k === 'open' && (nom === 'table' || nom === 'list')) continue; // mode d'ouverture proposé, sans rendu propre
     if (def && !connus.has(k) && !/^(data|aria)-/.test(k)) {
       ctx.avertir(`écran ${ctx.ecran.id} : attribut « ${k} » inconnu de <${tag}>, ignoré`);
       continue;
@@ -531,11 +532,18 @@ function tableau(nom, corps, ctx) {
     total = total || lignes.length;
   } else {
     const parametres = { size: TAILLE_LISTE, fields: champs };
+    // Une liste à vues s'ouvre sur la première : son filtre s'ajoute, son tri remplace celui du composant.
+    const vue = corps.views?.[0];
+    const regles = [];
     if (!corps.entity || refEntite === ctx.ecran.entity) parametres.screen = `${ctx.ecran.module}:${ctx.ecran.id}`;
     else {
-      if (corps.filter) parametres.filter = JSON.stringify({ rule: corps.filter.includes(':') ? corps.filter : `${ctx.ecran.module}:${corps.filter}` });
+      if (corps.filter) regles.push(corps.filter);
       if (corps.sort) parametres.sort = corps.sort.join(',');
     }
+    if (vue?.filter) regles.push(vue.filter);
+    if (vue?.sort) parametres.sort = vue.sort.join(',');
+    const appels = regles.map((r) => ({ rule: r.includes(':') ? r : `${ctx.ecran.module}:${r}` }));
+    if (appels.length) parametres.filter = JSON.stringify(appels.length > 1 ? { and: appels } : appels[0]);
     const page = ctx.source.lister(refEntite, parametres);
     lignes = page?.items ?? [];
     total = page?.total ?? 0;
@@ -544,6 +552,7 @@ function tableau(nom, corps, ctx) {
   // Annotation : d'où viennent les lignes.
   const detail = [];
   if (corps.filter) detail.push(`filtre « ${libelleDeRegle(ctx.modele, corps.filter.includes(':') ? corps.filter : `${ctx.ecran.module}:${corps.filter}`)} »`);
+  if (corps.views) detail.push(`vues en onglets : ${corps.views.map((v) => `« ${v.label} »`).join(', ')} (la première est montrée)`);
   const portee = porteeDuPersona(ctx, refEntite);
   if (portee.length) detail.push(`périmètre du persona : ${portee.join(' ; ')}`);
   if (corps.sort) detail.push(`tri : ${corps.sort.map((s) => (s.startsWith('-') ? `${libelle(ctx, refEntite, s.slice(1))} décroissant` : libelle(ctx, refEntite, s))).join(', ')}`);
