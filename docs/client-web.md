@@ -200,7 +200,7 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
 | `modal`, `drawer` | Fenêtre et panneau, fermés tant qu'un bouton `opens` ne les ouvre pas |
 | `input`, `select`, `checkbox`, `radio`, `switch` sans `bind` | Saisie de maquette, sans effet sur les données |
 | `table`, `list` sans `bind` | Rangées écrites dans l'écran ; pour `list`, à défaut de contenu, `rows` écrites dans une chaîne (« Simple\|Liste » : un élément par segment) ou une liste de lignes ; un `rows` numérique (lignes fictives de la maquette) ne dessine rien |
-| `badge`, `alert`, `toast`, `note`, `kpi`, `empty`, `stepper`, `progress`, `timeline`, `dropdown`, `avatar`, `icon` | Équivalent Ant Design |
+| `badge`, `alert`, `toast` (sauf un message flottant sans `when`, qui annoncerait un acte non fait), `note`, `kpi`, `empty`, `stepper`, `progress`, `timeline`, `dropdown`, `avatar`, `icon` | Équivalent Ant Design |
 | `placeholder` | Zone réservée (graphique, image, carte) avec son libellé |
 | `layout`, `device`, `marker`, `states`/`state` | Contenu seul : la coquille tient lieu de squelette |
 | `nav`, `sidebar`, `toolbar`, `specs`, `flow` | Rien : éléments de pure maquette |

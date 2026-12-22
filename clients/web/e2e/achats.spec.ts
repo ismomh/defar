@@ -21,7 +21,9 @@ test('tableau de bord : indicateurs comptés, liste liée, zone réservée', asy
 test('demande en brouillon : étapes du workflow, radio liée, validation croisée, lignes et total', async ({ page }) => {
   await connecter(page, 'fatou');
   await lignes(page).filter({ hasText: 'Ramettes de papier' }).getByRole('link').first().click();
-  await expect(page.getByRole('heading', { name: 'Demande d\'achat' })).toBeVisible();
+  // La fiche porte le nom de la demande, sous sa nature et son état.
+  await expect(page.getByRole('heading', { name: 'Ramettes de papier' })).toBeVisible();
+  await expect(page.locator('.df-surtitre')).toContainText('Demande d\'achat');
   await expect(page.locator('.df-champ-titre .df-etat')).toHaveText('Brouillon');
   await expect(page.locator('.df-etapes .ant-steps-item-process')).toContainText('Brouillon');
 
@@ -76,7 +78,7 @@ test('circuit à plusieurs étapes : la tâche du contrôle budgétaire, le visa
   await expect(tache).toContainText('Contrôle budgétaire');
   await tache.getByRole('button', { name: /Traiter/ }).click();
   const circuit = page.locator('.df-approbation');
-  await expect(circuit).toContainText('Votre décision est attendue');
+  await expect(page.locator('.df-decision')).toContainText('Votre décision est attendue');
   await expect(circuit).toContainText('Contrôle budgétaire');
   await expect(circuit).toContainText('En attente de Mariama Ba');
   // La condition « devis manquant » est vraie pour cette demande : l'alerte de l'écran s'affiche.

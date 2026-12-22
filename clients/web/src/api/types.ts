@@ -223,6 +223,8 @@ export interface EtapeDApprobation {
   status: StatutDEtape;
   /** Échéance de l'étape attendue, seulement si elle déclare un délai. */
   dueAt?: string;
+  /** Échéance dépassée ; servi avec dueAt. */
+  late?: boolean;
   by?: Acteur;
   at?: string;
   since?: string;
