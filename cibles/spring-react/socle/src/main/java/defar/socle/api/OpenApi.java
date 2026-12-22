@@ -788,13 +788,13 @@ final class OpenApi {
         s.put("EntreeHistorique", o("type", "object",
                 "required", List.of("kind", "at", "by", "source"),
                 "properties", o(
-                        "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed")),
+                        "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed", "migrated")),
                         "transition", chaine, "transitionLabel", chaine, "from", chaine, "fromLabel", chaine, "to", chaine, "toLabel", chaine,
                         "circuit", chaine, "circuitLabel", chaine, "run", chaine, "round", o("type", "integer", "minimum", 1), "step", chaine, "rank", o("type", "integer", "minimum", 1),
                         "stepLabel", chaine, "openedAt", o("type", List.of("string", "null")),
                         "outcome", o("type", "string", "enum", List.of("approved", "rejected", "skipped", "cancelled")),
                         "closedBy", chaine, "values", o("type", "object"),
-                        "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue")))));
+                        "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue", "import", "update")))));
         s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
         Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));
         s.put("Tache", o("type", "object",

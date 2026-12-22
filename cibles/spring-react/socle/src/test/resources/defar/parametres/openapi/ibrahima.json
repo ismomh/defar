@@ -2531,7 +2531,8 @@
               "created",
               "transition",
               "step",
-              "closed"
+              "closed",
+              "migrated"
             ]
           },
           "transition": {
@@ -2606,7 +2607,9 @@
             "type": "string",
             "enum": [
               "engine",
-              "reconstitue"
+              "reconstitue",
+              "import",
+              "update"
             ]
           }
         }

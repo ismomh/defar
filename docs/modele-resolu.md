@@ -63,6 +63,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
 | `excludedApprovers/1` | un circuit d'approbation porte `excludeApprovers` ; pas de rubrique nouvelle ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), décision 11) |
+| `formerCircuits/1` | le modèle est livré par une mise à jour qui laisse finir des demandes en cours ; ajoute la rubrique `formerCircuits` (`spring-react` ; jamais demandée par un projet, ni connue du moteur de référence, qui n'a pas de version précédente) |
 | `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
 | `exports/1` | un bouton `"operation": "export"` désigne son tableau par `target` ; pas de rubrique nouvelle. Un bouton sans `target` ne la demande pas : le modèle reste identique à l'octet ([`conception-rapports.md`](conception-rapports.md), « Modèle, capacité, versions ») |
 | `stepDurations/1` | un composant agrégé d'un écran compte les étapes décidées (`source: "steps"`) ; pas de rubrique nouvelle. Un socle qui ignorerait l'attribut compterait des enregistrements à la place ([`conception-rapports.md`](conception-rapports.md), R6) |
@@ -526,6 +527,17 @@ Documents d'un enregistrement ([`metamodele.md`](metamodele.md), « Documents d'
 - `template.resource` : empreinte du gabarit, qui voyage dans `ressources/` (« Ressources » ci-dessus) ; `template.name` : son nom de fichier ; `template.inventory` : l'inventaire lu à la résolution (pages, et pour chaque champ son nom complet, sa sorte `text`, `checkbox`, `radio`, `dropdown`, `list` ou `button`, sa page, son rectangle `[x, y, largeur, hauteur]`, et selon le cas `maxLength`, `multiline`, `options`). Une cible n'a pas à relire le PDF pour savoir quoi remplir.
 - `specimens` : `{ entity, attribute }` qualifié, absent sans registre. `fields` et `blank` sont recopiés tels quels (les chemins `value`, les étapes `<circuit>.<nom>` et les transitions restent relatifs à l'entité du document) ; `description` est absente si elle n'est pas déclarée.
 - Les droits à la demande vivent dans `moduleRoles[…].documents` ; l'action `produce` dans `onComplete` de sa transition.
+
+### `formerCircuits`
+
+Ajoutée à la livraison d'une mise à jour, jamais par `npm run resoudre` ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M7). Une liste : les circuits d'une version précédente que des demandes en cours suivent encore, sous les noms d'aujourd'hui.
+
+| Clé | Contenu |
+|---|---|
+| `version` | version dont le circuit garde la définition, celle que retient chaque circuit ouvert |
+| `workflow` | identifiant du cycle de vie |
+| `transition`, `reject` | l'action que le circuit franchit et son action de refus (`null` sans refus), comme dans `workflows` |
+| `approval` | le circuit, comme dans `approvals` |
 
 ### `imports`
 

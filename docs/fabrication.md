@@ -383,6 +383,8 @@ Un projet garde ce qu'il a livré dans `releases/<version>/`, à sa racine et ve
 | Commande | Effet |
 |---|---|
 | `npm run mettre-a-jour -- <projet>` | dit ce qui est en service et ce qui est préparé |
+| `npm run mettre-a-jour -- <projet> --plan` | le plan de la version préparée et ses questions numérotées, avec leurs choix |
+| `npm run mettre-a-jour -- <projet> --decider <n>=<choix>[=<valeur>] --par "<nom>"` | répond à la question n ; `--perte-confirmee` si le choix supprime des valeurs |
 | `… --preparer [--catalogue <dossier>]` | archive la version que porte `app.json` : modèle résolu, renommages, empreintes. Se refait à volonté ; remplace une version préparée jamais mise en service. Affiche le plan depuis la version en service (`--json` pour le lire par programme) |
 | `… --en-service <version>` | déclare la version en service : son archive ne bouge plus |
 
@@ -393,8 +395,8 @@ Un projet garde ce qu'il a livré dans `releases/<version>/`, à sa racine et ve
 | `decision` | l'analyste doit dire ce qu'il veut | champ retiré ou devenu obligatoire, type changé, état retiré, visa ajouté |
 | `automatic` | appliqué sans perte | champ facultatif ajouté, renommage tracé |
 | `none` | les données ne changent pas | libellé d'un écran, borne d'un champ |
-| `loss` | des valeurs disparaissent, après une décision qui le demande | pas encore produit (M6) |
+| `loss` | des valeurs disparaissent, après une décision qui le demande | supprimer les valeurs d'un champ retiré |
 
-Les renommages sont suivis dans l'ordre : chaîne, noms échangés et nom réutilisé donnent le bon élément, et une expression réécrite par un renommage n'est pas un changement. Les décisions sont posées, mais pas encore enregistrées. Tests : `tests/plan-mise-a-jour.test.js`.
+Les renommages sont suivis dans l'ordre : chaîne, noms échangés et nom réutilisé donnent le bon élément, et une expression réécrite par un renommage n'est pas un changement. Chaque ligne à décider porte ses choix ; les réponses vont dans `releases/<version>/update.json` (M6, `src/mise-a-jour/decisions.js`), et une version à laquelle il en manque ne se déclare pas en service. Tests : `tests/plan-mise-a-jour.test.js`, `tests/decisions-mise-a-jour.test.js`.
 
 Refus : `projet-invalide`, `nom-d-application-change` (le nom d'une application en service ne change pas), `version-non-augmentee`, `version-deja-en-service`, `version-inconnue`, `archive-alteree` (fichier retouché à la main). L'archive ne fait pas partie du modèle : ni l'espace d'édition, ni un brouillon, ni l'assistant ne la voient. La fabrication d'une cible ne la lit pas encore : ses migrations gardent leur propre historique. Tests : `tests/versions-livrees.test.js`.

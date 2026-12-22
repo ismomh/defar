@@ -624,6 +624,13 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Mesure** : saisies de la fiche sur `epreuve-reprise` en médiane 21 ms, la plus lente 49 ms (cible de 300 ms de l'édition directe) ; jugée par `tests/studio-reprises.test.js` quand `DEFAR_MESURES` est posé.
 - **Tests** : `tests/studio-reprises.test.js` (quatre tests du serveur et un parcours dans le navigateur à 1 360 et 390 px : menu, fiche, fichier tenu à l'écart proposé et marqué, compte rendu filtré par onglet et par colonne, saisie d'un rôle, création d'une reprise), joué par le job « Studio dans un navigateur ».
 
+### Mise à jour d'une application en service (chantier 8, étape 6)
+
+Une fois une version en service, la relecture d'un brouillon a un troisième onglet, « Effet sur les données » : les questions auxquelles seul l'analyste répond, puis ce qui est automatique et ce qui ne touche pas les données. Une perte se confirme à part. On peut publier le brouillon sans répondre : seule la version attend.
+
+La page « Versions livrées » (`#/livrees`, à ne pas confondre avec les « Versions » du Studio Web, une par publication) prépare la mise à jour en cinq étapes ; les deux dernières, l'essai sur une copie et la mise en service, se font hors du studio. Le studio n'a pas accès à la base en service : il dit qu'il ignore combien d'enregistrements sont touchés, tant que la répétition n'existe pas. Règles et fichiers : [`conception-mise-a-jour.md`](conception-mise-a-jour.md), M12.
+
+
 ### Studio sans l'assistant, première moitié
 
 **Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; la création d'un écran a suivi (section suivante) ; celle d'un scénario reste à l'assistant jusqu'à la seconde livraison de [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md).

@@ -87,6 +87,13 @@ public interface Processus {
     void ouvrirCircuitsALaReprise(String entite, String id, Session session, String auteurDeclare);
 
     /**
+     * Ouvre, sans notification, les circuits d'un enregistrement qu'une mise à jour a déplacé d'un état retiré, ou dont
+     * elle fait recommencer le circuit (docs/conception-mise-a-jour.md, M7 et M8) ; {@code auteur}, celui de la demande, et
+     * {@code auteurDeclare}, celui d'une reprise de données, sont écartés des approbateurs.
+     */
+    void ouvrirCircuitsDeLaMiseAJour(String entite, String id, String auteur, String auteurDeclare);
+
+    /**
      * Les circuits qu'ouvrirait une reprise sur l'enregistrement s'ouvriraient-ils sans passage automatique ?
      * {@code null}, ou {@code circuit-franchi}, ou {@code circuit-sans-approbateur}.
      */

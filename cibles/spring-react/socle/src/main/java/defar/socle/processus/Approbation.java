@@ -29,6 +29,11 @@ final class Approbation {
      * approbateurs comme l'auteur de la demande ; {@code null} hors d'une reprise (docs/conception-reprise.md, décision 6).
      */
     String auteurDeclare;
+    /**
+     * Version dont le circuit suit encore la définition ({@code formerCircuits} du modèle), ou {@code null} pour celle de
+     * la version servie (docs/conception-mise-a-jour.md, M7). Écrite par la migration seule.
+     */
+    String definition;
     String statut;
     String closePar;
     String closeLe;

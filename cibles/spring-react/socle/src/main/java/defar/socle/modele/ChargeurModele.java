@@ -123,6 +123,9 @@ public final class ChargeurModele {
         verifierDelais((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
+        if (racine.a("formerCircuits") != capacites.contains("formerCircuits/1")) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : la rubrique « formerCircuits » et la capacité formerCircuits/1 vont ensemble");
+        }
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
         List<String> refuses = SchemaJson.motifsRefuses((Map<String, Object>) (Map<String, ?>) services);
         if (!refuses.isEmpty()) {
@@ -148,7 +151,7 @@ public final class ChargeurModele {
                 racine.elements("toImplement", ChargeurModele::partieAImplementer),
                 format, capacites, racine.objetsBruts("timers"), services, racine.tableBrute("settings"),
                 avecOrganisation ? organisation(racine.objet("organization")) : null, racine.tableBrute("documents"),
-                racine.tableBrute("imports"), empreinte(document));
+                racine.tableBrute("imports"), racine.objetsBruts("formerCircuits"), empreinte(document));
     }
 
     /** Empreinte SHA-256 du document lu (ordre des clés du fichier), en hexadécimal minuscule. */
@@ -347,7 +350,7 @@ public final class ChargeurModele {
     private static final java.util.Set<String> RUBRIQUES_1 = java.util.Set.of("format", "app", "modules", "roles", "menu", "enums", "entities",
             "rules", "moduleRoles", "features", "screens", "workflows", "events", "subscriptions", "notifications", "elements", "seed", "toImplement");
     /** Rubriques ajoutées par {@code defar-modele/2}. */
-    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports");
+    private static final java.util.Set<String> RUBRIQUES_2 = java.util.Set.of("capabilities", "organization", "timers", "services", "settings", "documents", "imports", "formerCircuits");
 
     /** Rubrique {@code organization} : l'arbre des structures et le rattachement des personnes. */
     private static Organisation organisation(Lecture o) {

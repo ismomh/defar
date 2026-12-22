@@ -20,6 +20,9 @@ describe("entrées de l'historique d'un enregistrement", () => {
     const close: EntreeDHistorique = { ...commun, kind: 'closed', circuit: 'visa', circuitLabel: 'Visa', run: 'r1', outcome: 'rejected', closedBy: 'refuser' };
     expect(phraseDeLEntree(close, [close])).toBe('Circuit « Visa » clos : rejeté');
     expect(phraseDeLEntree({ ...close, outcome: 'cancelled', closedBy: 'annuler' })).toBe('Circuit « Visa » clos : annulé');
+    expect(phraseDeLEntree({ ...close, outcome: 'cancelled', closedBy: 'update' })).toBe("Circuit « Visa » annulé : l'application a été mise à jour");
+    expect(phraseDeLEntree({ ...commun, kind: 'migrated', from: 'SUSPENDUE', fromLabel: 'Suspendue', to: 'ANNULEE', toLabel: 'Annulée' }))
+      .toBe("Mise à jour de l'application : l'état « Suspendue » devient « Annulée »");
   });
 
   it("à défaut de libellé sur la clôture, le prend aux étapes du même tour, et dit une suppression", () => {
