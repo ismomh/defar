@@ -19,7 +19,8 @@ import { elementDeLaFiche, ouvrirSession, SaisieDepassee } from '../assistant/ou
 import { RefusSaisie } from '../assistant/saisies.js';
 import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
-import { empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
+import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
+import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
 import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
@@ -35,10 +36,13 @@ import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from '.
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
 import { verificationPartagee } from './verification.js';
-import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele } from './index-modele.js';
+import { SORTES_RECHERCHE, chercher, compteursParModule, elementsDuModele, indexDuModele, scenariosDuModele } from './index-modele.js';
 import { elementVise, indexDesUtilisations, segmentsDuPointeur } from '../utilisations.js';
 import { sorteDeFichier } from '../references.js';
-import { etatDuBesoin, jouerLesScenarios } from './besoin.js';
+import { etatDuBesoin } from './besoin.js';
+import { creerPassages } from './passages.js';
+import { vocabulaireDuScenario } from './vocabulaire-scenario.js';
+import { phrasesDuPassage } from './phrases-scenario.js';
 import { CDN_WF } from '../maquettes/index.js';
 import { FICHIERS_RACINE, MODULES_CLIENT, pageStudio, politiqueStudio } from './page.js';
 import { nomFichierRevue, nomFichierRevueBrouillon, pageDeRevue, pageDeRevueBrouillon, POLITIQUE } from './revue.js';
@@ -59,12 +63,6 @@ import { choixDeLApercu } from './fiche-document.js';
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const TAILLE_MAX = 2 * 1024 * 1024;
-
-/**
- * Empreinte qui décide si les scénarios joués valent encore : le modèle sans le besoin (requirements.json),
- * qui ne change pas le comportement (confirmer une hypothèse ne rend pas les résultats caducs).
- */
-const empreinteDuJeu = (espace) => empreinteEspace({ fichiers: new Map([...espace.fichiers].filter(([f]) => f !== 'requirements.json')), ressources: espace.ressources });
 
 const fermerServeur = (s) => {
   const ferme = new Promise((ok) => s.close(ok));
@@ -294,7 +292,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     racine: session.dossier, catalogue, section: session.section, publier: () => diffuseur.publier('bon', {}),
     etat: () => { const espace = session.actualiser(); return { espace, empreinte: empreinteEspace(espace), cible: session.cible(), brouillon: session.brouillon()?.id ?? null }; },
   });
-  let jeu = null; // derniers scénarios joués : { empreinte, date, resultats, … }
+  const passages = creerPassages(); // derniers passages des scénarios, tant que le studio tourne
   const libLocale = libWfLocale(wf);
   if (wf && !libLocale) throw new Error(`wf.js et wf.css introuvables dans ${resolve(wf)} (ni dans son dossier lib/)`);
   const baseWf = libLocale ? '/wf/' : CDN_WF;
@@ -641,6 +639,22 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * POST /api/ecrans/preparer (docs/conception-ecrans-scenarios.md, section 4) : ce que donneraient les choix de la page
+   * « Créer un écran », sans rien écrire (src/studio/creation-ecran.js), avec l'empreinte de la fonctionnalité qui
+   * gardera la saisie.
+   */
+  async function preparerUnEcran(corps) {
+    const espace = session.actualiser();
+    try {
+      const r = await preparerEcran(espace, corps, { catalogue });
+      return { ...r, empreinteElement: empreinteElement(espace, { sorte: 'fonctionnalite', module: r.module, nom: r.fonctionnalite }) };
+    } catch (e) {
+      if (e instanceof DemandeInvalide) throw new ErreurHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
+  /**
    * « Demander une revue » d'une proposition en attente : une page HTML autonome, en lecture seule (revue.js),
    * enregistrée sous <projet>/.defar/revues/<proposition>-<horodatage>.html ; la proposition est notée « en
    * revue » dans le registre (attribut `revue`, elle reste acceptable ou refusable). La page reprend la
@@ -790,6 +804,43 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     session.proposition(id);
     const revue = await session.noterRetour(id, { auteur, texte });
     return { revue, proposition: session.proposition(id) };
+  }
+
+  // ---- Scénarios (docs/conception-ecrans-scenarios.md, sections 6 et 7) : à la seule page du studio, tenus à l'écart compris.
+
+  /** Ce qui a périmé un passage, en clair : la saisie qui a suivi, si le journal la connaît ; sinon, le modèle a changé. */
+  function causeDuPerime(e) {
+    if (e.cause === 'scenario') return 'le scénario a changé';
+    const lignes = session.brouillon() ? session.journalDesSaisies()?.lignes ?? [] : [];
+    const suite = lignes.find((l) => l.statut === 'active' && String(l.date) > e.date && !['scenario', 'besoin'].includes(l.element?.sorte));
+    return suite ? `avant la modification de « ${suite.libelle} »` : 'le modèle a changé';
+  }
+
+  /** GET /api/scenarios : les scénarios du modèle et l'état du dernier passage de chacun, sans son compte rendu. */
+  function listeDesScenarios() {
+    const { espace, empreinte } = etatCourant();
+    const etats = passages.etats(espace);
+    return { empreinte, personnes: Object.keys(espace.fichiers.get('trial.json')?.personas ?? {}).length, scenarios: scenariosDuModele(espace).map(({ sorte, ...s }) => {
+      const e = etats.get(`${s.module}:${s.nom}`);
+      return { ...s, etat: e?.etat ?? 'non joué', ...(e?.etat === 'rouge' && e.resultat.etape ? { etape: e.resultat.etape } : {}) };
+    }) };
+  }
+
+  /**
+   * GET /api/scenarios/passage?module=&fonctionnalite=&nom= : dernier passage d'un scénario, rangé comme les étapes de
+   * sa fiche. Un résultat périmé dit seulement ce qu'il valait et ce qui l'a dépassé : il n'est plus présenté comme vrai.
+   */
+  function passageDuScenario(req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    let element;
+    try { element = elementDemande({ sorte: 'scenario', module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), nom: q.get('nom') }); } catch (x) { throw new ErreurHttp(400, x.message); }
+    const { espace } = etatCourant();
+    const s = contenuElement(espace, element);
+    if (!s) throw new ErreurHttp(404, `le scénario « ${element.nom} » n'existe pas`);
+    const e = passages.etats(espace).get(`${element.module}:${element.nom}`) ?? { etat: 'non joué' };
+    if (e.etat === 'non joué') return { etat: e.etat };
+    if (e.etat === 'périmé') return { etat: e.etat, date: e.date, avant: e.resultat.ok ? 'vert' : 'rouge', cause: causeDuPerime(e) };
+    return { etat: e.etat, date: e.date, ...(e.resultat.etape ? { etape: e.resultat.etape } : {}), ...(e.resultat.erreur ? { erreur: e.resultat.erreur } : {}), etapes: phrasesDuPassage(espace, element.module, s, e.resultat) };
   }
 
   /** Décision de l'analyste sur une hypothèse : une proposition de source « analyste », acceptée aussitôt. */
@@ -1022,7 +1073,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
-   * POST /api/saisies { operation, suite?, element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5) ;
+   * POST /api/saisies { operation, suite? (une opération, ou une liste), element, empreinteElement, aBlanc?, cible? } : une saisie de l'analyste (section 5) ;
    * `suite`, seconde opération du même geste, écrite dans la même ligne du journal.
    * L'élément est celui de la fiche ouverte, gardé par son empreinte (sinon 409 avec la fiche à jour). Avec `aBlanc`
    * (confirmation d'une suppression, décision 6), rien n'est écrit : la réponse chiffre « Utilisé par » de `cible`
@@ -1156,6 +1207,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
+    if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
     if (methode === 'GET' && chemin === '/api/documents/apercu') return apercuDuDocument(req);
     if (methode === 'GET' && chemin === '/api/apercu/historique') return historiqueDeLApercu(req);
     if (methode === 'GET' && chemin === '/api/reprises/essai') return essaiDeReprise(req);
@@ -1247,17 +1299,21 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/besoin') {
       const espace = session.actualiser();
       // L'empreinte du besoin garde les saisies de la page Besoin (POST /api/saisies, élément « besoin »).
-      return { ...etatDuBesoin(espace, jeu && jeu.empreinte === empreinteDuJeu(espace) ? jeu : null), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
+    if (methode === 'GET' && chemin === '/api/scenarios') return listeDesScenarios();
+    if (methode === 'GET' && chemin === '/api/scenarios/vocabulaire') {
+      const module = new URL(req.url, 'http://studio').searchParams.get('module');
+      const espace = session.actualiser();
+      if (!module || !espace.fichiers.has(`modules/${module}/module.json`)) throw new ErreurHttp(404, `module inconnu du projet : ${module ?? '(aucun)'}`);
+      return vocabulaireDuScenario(espace, module);
+    }
+    if (methode === 'GET' && chemin === '/api/scenarios/passage') return passageDuScenario(req);
     if (methode === 'POST' && chemin === '/api/scenarios/jouer') {
       const corps = await lireCorps(req);
       const espace = session.actualiser();
-      const empreinte = empreinteDuJeu(espace);
-      const r = await jouerLesScenarios(espace, { scenario: typeof corps.scenario === 'string' ? corps.scenario : undefined });
-      // Un seul scénario rejoué complète les résultats précédents du même état du modèle.
-      const resultats = corps.scenario && jeu?.empreinte === empreinte ? new Map([...jeu.resultats, ...r.resultats]) : r.resultats;
-      jeu = { ...r, resultats, empreinte, date: new Date().toISOString() };
-      return { ...etatDuBesoin(espace, jeu), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
+      await passages.jouer(espace, typeof corps.scenario === 'string' ? corps.scenario : undefined);
+      return { ...etatDuBesoin(espace, passages.aJour(espace)), empreinteElement: empreinteElement(espace, { sorte: 'besoin' }) };
     }
     m = /^\/api\/hypotheses\/([A-Za-z][A-Za-z0-9-]*)\/(confirmer|rejeter)$/.exec(chemin);
     if (methode === 'POST' && m) {

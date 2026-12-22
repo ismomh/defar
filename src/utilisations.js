@@ -428,7 +428,7 @@ function cleDuContexte(espace, { reglesLocales, ecransParId, workflowsParModule,
 }
 
 /** Éléments cités par un chemin d'élément (entities.Salle.attributes.nom, rules.x, roles.y, settings.z). */
-function ciblesDUnCheminDElement(texte, module) {
+export function ciblesDUnCheminDElement(texte, module) {
   const p = texte.split('.');
   if (!module) return [];
   if (p[0] === 'entities' && p[1]) {

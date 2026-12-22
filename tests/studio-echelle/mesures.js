@@ -4,7 +4,7 @@
 import {
   FENETRE, PARCOURS, PROPOSITIONS, TELEPHONE, VUES,
   atteindre, debordements, ecransDeLIndex, mesurerApercus, mesurerApi, mesurerApresEcriture, mesurerAssistant, mesurerRedessin,
-  mesurerRevueBrouillon, mesurerRevueExportee, mesurerRevueStudio, mesurerScenarios, mesurerTas, mesurerVues, ouvrirStudio, preparerPage,
+  mesurerRevueBrouillon, mesurerRevueExportee, mesurerRevueStudio, mesurerSansAssistant, mesurerScenarios, mesurerTas, mesurerVues, ouvrirStudio, preparerPage,
 } from './banc.js';
 import { mesurerEditionDansNavigateur, mesurerEditionSansNavigateur } from './edition.js';
 
@@ -37,6 +37,8 @@ export async function mesurerSansNavigateur({ projet, dossier, catalogue, demarr
     });
     journal('Scénarios joués depuis le studio…');
     v['scenarios.jouer.ms'] = (await mesurerScenarios(studio)).ms;
+    const sans = await mesurerSansAssistant(studio);
+    Object.assign(v, { 'scenarios.un.ms': sans.scenario, 'ecrans.preparer.ms': sans.preparer });
   } finally { await studio.fermer(); }
   if (assistant && PARCOURS[projet]) {
     journal('Parcours de l\'assistant…');

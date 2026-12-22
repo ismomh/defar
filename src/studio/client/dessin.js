@@ -18,6 +18,8 @@ import { vueBrouillon } from './vue-brouillon.js';
 import { fichesCycles, vueCycles } from './vue-cycles.js';
 import { fichesDroitsALire, vueDroits } from './vue-droits.js';
 import { chargerApercuModele, fichesEcrans, vueEcrans } from './vue-ecrans.js';
+import { poserLePlan } from './surfaces-ecrans.js';
+import { chargerCreation } from './vue-creation-ecran.js';
 import { fichesObjets, vueObjets } from './vue-objets.js';
 import { fichesParametres, vueParametres } from './vue-parametres.js';
 import { chargerApercuDocument, fichesDocuments, vueDocuments } from './vue-documents.js';
@@ -27,16 +29,20 @@ import { fichesRegles, vueRegles } from './vue-regles.js';
 import { chargerApercu, lireVues, vueRevue } from './vue-revue.js';
 import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
+import { chargerScenarios, fichesScenarios, vueScenarios } from './vue-scenarios.js';
 import { vueStructures } from './vue-structures.js';
+// Après les autres vues : leurs surfaces s'inscrivent dans saisie.js (derivations, constructeurs), qui doit être évalué.
+import { fichesApplication, vueApplication } from './vue-application.js';
+import { fichesEssai, vueEssai } from './vue-essai.js';
 
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
   accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon,
-  objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles,
+  objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai, scenarios: vueScenarios,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
-const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, documents: fichesDocuments, reprises: fichesReprises, structures: () => [], regles: fichesRegles };
+const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, documents: fichesDocuments, reprises: fichesReprises, structures: () => [], regles: fichesRegles, application: fichesApplication, essai: fichesEssai, scenarios: fichesScenarios };
 /**
  * Fiches que lit la vue de la route ; plus, quand un formulaire de création de règle est ouvert près d'un champ de
  * condition (etat.panneauRegle, chantier 13, étape 8), la fiche de la fonctionnalité qui porte ses choix.
@@ -185,6 +191,7 @@ export function dessiner() {
     if (aRendre.some(Boolean)) requestAnimationFrame(() => { if (document.activeElement === document.body) rendreTout(); });
     Object.assign(dessinees, z, { route: cleRoute, vue: r.vue });
   }
+  if (r.vue === 'ecrans') poserLePlan();
   document.title = `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
   nommerReperes();
   requestAnimationFrame(nommerReperes);
@@ -250,7 +257,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
     const q = new URLSearchParams(Object.entries(r.filtres).filter(([, v]) => v)).toString();
     etat.anomalies = await appeler('GET', `/api/anomalies${q ? `?${q}` : ''}`);
   }
-  const projet = { ...reduit, modules: S.modulesDuModele(index), rolesApplicatifs: (index.rolesApplicatifs ?? []).map((x) => ({ nom: x.nom, label: x.label })), validation: { ...reduit.validation, anomalies: r.vue === 'anomalies' ? etat.anomalies.anomalies : [] } };
+  const projet = { ...reduit, modules: S.modulesDuModele(index), nombreDeScenarios: index.scenarios ?? 0, rolesApplicatifs: (index.rolesApplicatifs ?? []).map((x) => ({ nom: x.nom, label: x.label })), validation: { ...reduit.validation, anomalies: r.vue === 'anomalies' ? etat.anomalies.anomalies : [] } };
   etat.index = index;
   // Fiches de la vue du groupe « Modèle » (l'élément ouvert, ou le résumé d'un module) : relues seulement si
   // l'empreinte de l'espace a changé, et alors par leur empreinte (304 si ce qu'elles montrent n'a pas changé).
@@ -258,6 +265,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (fiches.length) await lireFiches(fiches, index.empreinte);
   // Vue « Structures » : l'arbre du jeu d'essai, relu seulement quand l'empreinte de l'espace change.
   if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
+  if (r.vue === 'scenarios') await chargerScenarios(r);
   // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
   if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
   let proposition = null;
@@ -316,7 +324,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
   Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
@@ -327,6 +335,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   dessiner();
   chargerApercu();
   chargerApercuModele();
+  chargerCreation();
   chargerApercuDocument();
   chargerEssaiReprise();
 }

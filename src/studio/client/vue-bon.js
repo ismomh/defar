@@ -79,7 +79,7 @@ function sectionReserves(b, fige) {
 function sectionEchecs(b) {
   const e = b.echecs;
   const suite = e.rang < 3 ? ' La fabrication s\'est arrêtée là : les vérifications suivantes n\'ont pas été faites.' : '';
-  const lien = e.rang === 0 ? '<a href="#/anomalies">Voir les anomalies</a>' : [1, 3].includes(e.rang) ? '<a href="#/besoin">Voir les scénarios dans Besoin</a>' : '';
+  const lien = e.rang === 0 ? '<a href="#/anomalies">Voir les anomalies</a>' : [1, 3].includes(e.rang) ? '<a href="#/modele/scenarios">Ouvrir les scénarios</a>' : '';
   return section('echecs', 'Ce qui a échoué', `<p class="studio-petit">${echapper(`Vérification « ${e.verification} ».${suite}`)}</p>
 <div class="studio-liste">${e.lignes.slice(0, 50).map((l) => `<div class="studio-bon-ligne"><span><strong>${echapper(l.titre)}</strong>${l.detail ? `<span class="studio-petit">${echapper(l.detail)}</span>` : ''}</span>${l.tenuAEcart ? '<span class="studio-petit">Tenu à l\'écart</span>' : ''}</div>`).join('')}</div>${e.lignes.length > 50 ? `<p class="studio-petit">et ${pluriel(e.lignes.length - 50, 'autre')}, dans le bon détaillé.</p>` : ''}${lien ? `<p>${lien}</p>` : ''}`, pluriel(e.lignes.length, 'échec'));
 }

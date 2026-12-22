@@ -9,7 +9,7 @@ const seg = (v) => encodeURIComponent(String(v));
 const lireSeg = (v) => { try { return decodeURIComponent(v); } catch { return null; } };
 
 /** Vues du groupe « Modèle » où un module s'ouvre par `#/modele/<vue>/<module>` (résumé du module). */
-const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'parametres', 'regles', 'documents', 'reprises']);
+const VUES_MODULE = new Set(['objets', 'cycles', 'ecrans', 'automatismes', 'parametres', 'regles', 'documents', 'reprises', 'scenarios']);
 
 /** Préfixe des rôles applicatifs : « @ » ne peut pas commencer un nom de module (kebabName). */
 export const APPLICATION = '@application';
@@ -44,6 +44,10 @@ export function adresseDe(e) {
       const q = new URLSearchParams(CHOIX_EXPLICATION.filter((k) => e[k]).map((k) => [k, e[k]])).toString();
       return `#/modele/droits/${EXPLIQUER}${q ? `?${q}` : ''}`;
     }
+    // Page « Application » (modules, capacités, menu, connexion), jeu d'essai, et données d'essai d'un objet.
+    case 'application': return '#/modele/application';
+    case 'jeuEssai': return '#/modele/essai';
+    case 'donnees': return `#/modele/essai/${seg(module)}/${seg(nom)}`;
     case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;
     case 'roleApplicatif': return `#/modele/droits/${APPLICATION}/${seg(nom)}`;
     case 'parametre': return `#/modele/parametres/${seg(module)}/${seg(nom)}`;
@@ -51,6 +55,8 @@ export function adresseDe(e) {
     case 'document': return `#/modele/documents/${seg(module)}/${seg(nom)}`;
     // Reprise de données (docs/conception-reprise.md, étape 5).
     case 'reprise': return `#/modele/reprises/${seg(module)}/${seg(nom)}`;
+    // Scénario (docs/conception-ecrans-scenarios.md, section 6.1).
+    case 'scenario': return fonctionnalite ? `#/modele/scenarios/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     case 'structure': return `#/modele/structures/${seg(nom)}`;
     case 'automatisme': return `#/modele/automatismes/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}`;
     case 'fonctionnalite': return module ? `#/modele/regles/${seg(module)}/${seg(nom)}` : null;
@@ -88,6 +94,8 @@ export function elementDeLAdresse(adresse) {
   if (vue === 'parametres' && p.length === 2) return { sorte: 'parametre', module: p[0], nom: p[1] };
   if (vue === 'documents' && p.length === 2) return { sorte: 'document', module: p[0], nom: p[1] };
   if (vue === 'reprises' && p.length === 2) return { sorte: 'reprise', module: p[0], nom: p[1] };
+  if (vue === 'scenarios' && p.length === 3) return { sorte: 'scenario', module: p[0], fonctionnalite: p[1], nom: p[2] };
+  if (vue === 'essai' && p.length === 2) return { sorte: 'donnees', module: p[0], nom: p[1] };
   if (vue === 'structures' && p.length === 1) return { sorte: 'structure', nom: p[0] };
   if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'regles') {

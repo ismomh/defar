@@ -1,4 +1,4 @@
-== accueil a4405650fa14884a (345 éléments)
+== accueil 31cafd4cfa37a32f (359 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -52,6 +52,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -76,6 +80,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -342,9 +355,10 @@ body [class="studio-app"]
               wf-badge
                span [class="wf-badge wf-badge-neutral"] « disponible, non activée »
              td « — »
-       p [class="studio-petit"] « Une capacité s'active ou se désactive par une ligne de proposition (activerCapacite, desactiverCapacite), que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
+       p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). 2 notions acceptées sans effet dans l'application de référence : voir les informations du validateur. »
+        a [href="#/modele/application"] « Application »
  noscript
-== besoin 1ecf90b8413d327d (589 éléments)
+== besoin dc39c065af10ce05 (140 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -400,6 +414,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -424,6 +442,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -469,472 +496,10 @@ body [class="studio-app"]
         svg [aria-hidden="true" class="wf-ico"]
         div « Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas. »
          strong « Scénarios non joués »
-      section [aria-labelledby="studio-scenarios" class="studio-section"]
-       h2 « Scénarios · 45 »
-       wf-table
-        div [class="wf-table"]
-         div [class="wf-table-scroll"]
-          table
-           thead
-            tr
-             th « Scénario »
-             th « Fonctionnalité »
-             th « Résultat »
-             th « Action »
-           tbody
-            tr
-             td « L'administrateur tient les unités de mesure et les catégories d'achat ; tous les consultent »
-              span [class="studio-petit"] « achats:listes-de-reference »
-             td « administrer-referentiels »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:listes-de-reference"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le visa exige l'accord de tous les approbateurs sollicités, dans n'importe quel ordre »
-              span [class="studio-petit"] « achats:visa-de-tous »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:visa-de-tous"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Pour la décision d'achat, l'accord d'un seul des approbateurs sollicités suffit »
-              span [class="studio-petit"] « achats:decision-au-choix »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:decision-au-choix"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le circuit d'approbation dépend du montant de la demande »
-              span [class="studio-petit"] « achats:etapes-selon-le-montant »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:etapes-selon-le-montant"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une étape sans approbateur possible est passée dans le circuit de visa »
-              span [class="studio-petit"] « achats:demande-du-directeur »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:demande-du-directeur"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « La décision d'achat attend tant que personne ne peut la prendre »
-              span [class="studio-petit"] « achats:sans-referent »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:sans-referent"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Personne n'approuve sa propre demande, à aucune étape »
-              span [class="studio-petit"] « achats:pas-d-auto-approbation »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:pas-d-auto-approbation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Un chef de service suit les demandes des agents de son service »
-              span [class="studio-petit"] « achats:perimetre-du-responsable »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:perimetre-du-responsable"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le périmètre d'un responsable descend dans l'organigramme et suit les changements de responsable »
-              span [class="studio-petit"] « achats:perimetre-a-tous-les-niveaux · tenu à l'écart »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:perimetre-a-tous-les-niveaux"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Un approbateur ou le directeur refuse une demande en motivant son refus »
-              span [class="studio-petit"] « achats:refus »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:refus"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le chef de service est relancé tous les deux jours ; après trois jours, le contrôle budgétaire est aussi confié au directeur »
-              span [class="studio-petit"] « achats:relance-et-escalade »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:relance-et-escalade"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'escalade ne confie pas au directeur le visa de sa propre demande »
-              span [class="studio-petit"] « achats:escalade-sans-auto-approbation »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:escalade-sans-auto-approbation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Chaque approbateur retrouve les demandes qui attendent sa décision »
-              span [class="studio-petit"] « achats:demandes-a-approuver »
-             td « approuver-demandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:demandes-a-approuver"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une demande saisie ligne par ligne est chiffrée, soumise, visée par le chef de service et le contrôle budgétaire, puis approuvée »
-              span [class="studio-petit"] « achats:demande-nominale »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:demande-nominale"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les montants des lignes et le total se calculent sans erreur d'arrondi »
-              span [class="studio-petit"] « achats:calculs-exacts »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:calculs-exacts"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les contrôles de saisie d'une demande et de ses lignes »
-              span [class="studio-petit"] « achats:saisie-controlee »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:saisie-controlee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Deux lignes d'une demande ne portent pas la même désignation »
-              span [class="studio-petit"] « achats:lignes-en-double »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:lignes-en-double"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « La comparaison des désignations ignore la casse et les espaces superflus »
-              span [class="studio-petit"] « achats:lignes-en-double-a-la-casse-pres · tenu à l'écart »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:lignes-en-double-a-la-casse-pres"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Sauf urgence, une demande se soumet au moins cinq jours ouvrés avant le besoin »
-              span [class="studio-petit"] « achats:delai-de-prevenance »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:delai-de-prevenance"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les samedis et dimanches ne comptent pas dans le délai, et le délai se réduit avec le temps »
-              span [class="studio-petit"] « achats:jours-ouvres-et-week-ends · tenu à l'écart »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:jours-ouvres-et-week-ends"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Chacun voit les demandes que ses rôles lui ouvrent »
-              span [class="studio-petit"] « achats:chacun-ses-demandes »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:chacun-ses-demandes"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une demande en brouillon ou refusée se corrige ; une demande soumise ne se modifie plus »
-              span [class="studio-petit"] « achats:demande-refusee-corrigee »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:demande-refusee-corrigee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le statut, le demandeur et les champs de la commande ne se saisissent pas dans une demande »
-              span [class="studio-petit"] « achats:champs-proteges »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:champs-proteges"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le demandeur annule sa demande tant qu'elle n'est pas approuvée »
-              span [class="studio-petit"] « achats:annulation »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:annulation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « La liste des demandes se filtre et se parcourt par mots »
-              span [class="studio-petit"] « achats:recherche-et-filtres »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:recherche-et-filtres"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Un utilisateur dont la fiche d'agent a disparu ne voit et ne dépose plus rien »
-              span [class="studio-petit"] « achats:agent-sans-fiche »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:agent-sans-fiche"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'assistant de demande d'achat vérifie chaque étape avant de passer à la suivante, sans rien enregistrer »
-              span [class="studio-petit"] « achats:assistant-etapes »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:assistant-etapes"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'assistant crée la demande et la soumet d'un seul geste ; au moindre refus, rien n'est créé »
-              span [class="studio-petit"] « achats:assistant-soumission »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:assistant-soumission"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Créer et soumettre d'un seul geste applique tous les contrôles de la soumission »
-              span [class="studio-petit"] « achats:assistant-limites · tenu à l'écart »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:assistant-limites"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une règle à implémenter ne se juge qu'à la dernière étape de l'assistant »
-              span [class="studio-petit"] « achats:assistant-doublon-a-la-fin · tenu à l'écart »
-             td « demander-achat »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:assistant-doublon-a-la-fin"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une livraison partielle est enregistrée sans solder la demande »
-              span [class="studio-petit"] « achats:reception-partielle »
-             td « receptionner »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:reception-partielle"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une livraison complète solde la demande »
-              span [class="studio-petit"] « achats:reception-complete »
-             td « receptionner »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:reception-complete"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le solde ne change rien quand la livraison n'est pas complète ou que la demande n'est pas à solder »
-              span [class="studio-petit"] « achats:solde-sans-objet · tenu à l'écart »
-             td « receptionner »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:solde-sans-objet"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « On ne réceptionne qu'une demande commandée, sous un numéro de bon unique »
-              span [class="studio-petit"] « achats:reception-controlee »
-             td « receptionner »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:reception-controlee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'acheteuse passe la commande d'une demande approuvée, puis la solde »
-              span [class="studio-petit"] « achats:commande-nominale »
-             td « traiter-commandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:commande-nominale"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le fournisseur retenu est actif et fournit la catégorie ; le bon de commande est unique ; la livraison suit la soumission »
-              span [class="studio-petit"] « achats:commande-controlee »
-             td « traiter-commandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:commande-controlee"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « L'administrateur crée et supprime les fournisseurs ; l'acheteuse les tient à jour ; les autres les consultent »
-              span [class="studio-petit"] « achats:fichier-des-fournisseurs »
-             td « traiter-commandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:fichier-des-fournisseurs"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les acheteurs sont prévenus quand un fournisseur cesse d'être actif, et seulement alors »
-              span [class="studio-petit"] « achats:fournisseur-desactive »
-             td « traiter-commandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:fournisseur-desactive"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les indicateurs du pilotage comptent les demandes à chaque stade, et les retards de livraison »
-              span [class="studio-petit"] « achats:pilotage-des-achats »
-             td « traiter-commandes »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="achats:pilotage-des-achats"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une demande approuvée engage la ligne budgétaire de sa catégorie et de la structure du demandeur »
-              span [class="studio-petit"] « budget:engagement-a-l-approbation »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:engagement-a-l-approbation"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Faute de ligne pour la structure, l'engagement remonte à la structure parente la plus proche ; une demande n'est engagée qu'une fois »
-              span [class="studio-petit"] « budget:engagement-sur-la-structure-parente · tenu à l'écart »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:engagement-sur-la-structure-parente"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Les gestionnaires du budget sont prévenus quand un engagement met une ligne en dépassement »
-              span [class="studio-petit"] « budget:depassement-signale »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:depassement-signale"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Une demande approuvée de 5 000 000 F CFA et plus ouvre une alerte que le contrôle budgétaire traite »
-              span [class="studio-petit"] « budget:alerte-gros-engagement »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:alerte-gros-engagement"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « La gestionnaire tient les exercices et les lignes ; elle solde ou annule les engagements sans en changer le montant »
-              span [class="studio-petit"] « budget:gestion-du-budget »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:gestion-du-budget"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-            tr
-             td « Le tableau de bord montre les lignes des exercices ouverts, de la plus engagée à la moins engagée »
-              span [class="studio-petit"] « budget:tableau-de-bord-budget »
-             td « suivre-budget »
-             td « — »
-             td
-              wf-button [data-action="scenario-jouer" data-scenario="budget:tableau-de-bord-budget"]
-               button [class="wf-btn wf-btn-ghost"]
-                svg [aria-hidden="true" class="wf-ico"]
-                span « Jouer »
-       p [class="studio-petit"] « Y compris les scénarios tenus à l'écart de l'assistant. »
+      p
+       a [data-vers-scenarios="" href="#/modele/scenarios"] « Voir les 45 scénarios »
  noscript
-== anomalies 28242e59c8063291 (133 éléments)
+== anomalies aac24a3250e40ad4 (146 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -990,6 +555,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1014,6 +583,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1068,7 +646,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets 0261d42befa4f5ab (258 éléments)
+== objets e19a7d62ad586316 (271 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1124,6 +702,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-current="page" aria-label="Objets gérés (10)" class="wf-sidebar-link is-active" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1148,6 +730,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1327,7 +918,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles 9111cec10447e9aa (155 éléments)
+== cycles 3b9733d83a10fa9a (168 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1383,6 +974,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1407,6 +1002,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1483,7 +1087,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 367b42f6197f0cbb (210 éléments)
+== ecrans da673dace33965a0 (243 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1539,6 +1143,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1563,6 +1171,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -1667,21 +1284,37 @@ body [class="studio-app"]
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/achats/administrer-referentiels/categorie-list"] « Catégories d'achat »
           a [href="#/modele/ecrans/achats/administrer-referentiels/unite-list"] « Unités de mesure »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:administrer-referentiels" href="#/modele/ecrans?nouveau=achats/administrer-referentiels"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Administrer les listes de référence »
          li « : »
           strong « Approuver les demandes »
           span [class="studio-petit"] « 1 écran »
           a [href="#/modele/ecrans/achats/approuver-demandes/demande-approbation"] « Demandes à approuver »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:approuver-demandes" href="#/modele/ecrans?nouveau=achats/approuver-demandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Approuver les demandes »
          li « : , , »
           strong « Demander un achat »
           span [class="studio-petit"] « 3 écrans »
           a [href="#/modele/ecrans/achats/demander-achat/demande-assistant"] « Nouvelle demande d'achat »
           a [href="#/modele/ecrans/achats/demander-achat/demande-detail"] « Demande d'achat »
           a [href="#/modele/ecrans/achats/demander-achat/demande-list"] « Mes demandes d'achat »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:demander-achat" href="#/modele/ecrans?nouveau=achats/demander-achat"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Demander un achat »
          li « : , »
           strong « Réceptionner les livraisons »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/achats/receptionner/reception-detail"] « Réception »
           a [href="#/modele/ecrans/achats/receptionner/reception-list"] « Réceptions »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:receptionner" href="#/modele/ecrans?nouveau=achats/receptionner"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Réceptionner les livraisons »
          li « : , , , »
           strong « Traiter les commandes »
           span [class="studio-petit"] « 4 écrans »
@@ -1689,12 +1322,16 @@ body [class="studio-app"]
           a [href="#/modele/ecrans/achats/traiter-commandes/fournisseur-detail"] « Fournisseur »
           a [href="#/modele/ecrans/achats/traiter-commandes/fournisseur-list"] « Fournisseurs »
           a [href="#/modele/ecrans/achats/traiter-commandes/pilotage-achats"] « Pilotage des achats »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:traiter-commandes" href="#/modele/ecrans?nouveau=achats/traiter-commandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Traiter les commandes »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 3ff88835983bfc19 (309 éléments)
+== droits fe93dec338c95bab (322 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1750,6 +1387,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -1774,6 +1415,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2004,7 +1654,7 @@ body [class="studio-app"]
            strong « Socle RH (catalogue) »
            span [class="studio-petit"] « 3 fonctionnalités »
  noscript
-== automatismes 03db85c15625bfe1 (135 éléments)
+== automatismes 2d504b67aae51547 (148 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2060,6 +1710,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2084,6 +1738,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2140,7 +1803,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres 1d3101aa43b5e0cd (138 éléments)
+== parametres ec8cc0394a360cf8 (151 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2196,6 +1859,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2220,6 +1887,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2279,7 +1955,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 5b03280ac51aff53 (117 éléments)
+== structures ac2ea395a8510fed (130 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2335,6 +2011,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2359,6 +2039,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2397,7 +2086,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 46ecbb4e5df9165a (132 éléments)
+== assistant 7fa5a59e3d5c6275 (145 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2453,6 +2142,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2477,6 +2170,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [aria-current="page" class="wf-sidebar-link is-active" href="#/assistant"]
@@ -2530,7 +2232,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 684a7a6c364ea7ff (115 éléments)
+== propositions c4cec8d1191f788b (128 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2586,6 +2288,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2610,6 +2316,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2646,7 +2361,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon fa9cd0b530fc7994 (115 éléments)
+== brouillon ff93e9b7b6bcbe52 (128 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2702,6 +2417,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2726,6 +2445,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2762,7 +2490,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle ab2db31ebf83b16c (143 éléments)
+== nouvelle de0ecc4ad0aab917 (156 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2820,6 +2548,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2844,6 +2576,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -2906,7 +2647,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi c589d9b493458113 (387 éléments)
+== ecran-choisi 915e3a521b7f3d5c (325 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2964,6 +2705,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -2988,6 +2733,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3080,17 +2834,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Administrer les listes de référence · Liste · objet »
            a [href="#/modele/objets/achats/CategorieAchat"] « Catégorie d'achat »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="achats:administrer-referentiels" href="#/modele/ecrans?nouveau=achats/administrer-referentiels"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:achats:categorie-list"]
            summary [aria-label="Actions sur « Écran « Catégories d'achat » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Catégories d'achat » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:achats:categorie-list" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:categorie-list\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"achats\",\"ecran\":\"categorie-list\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"titre\":\"Supprimer l'écran « Catégories d'achat » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"achats\",\"vue\":\"ecrans\"}}" data-menu="ecran:achats:categorie-list"]
               wf-icon
@@ -3117,174 +2869,101 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-             option
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="achats:categorie-list"]
-          p [class="studio-petit"] « Catégories d'achat · tel que le voit Ibrahima Sow, directeur général et administrateur »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Catégories d'achat » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Catégories d'achat »
-              div [class="wf-heading-actions"]
-               wf-button
-                button [class="wf-btn wf-btn-primary"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 span « Ajouter »
-            wf-row
-             div [class="wf-row" data-align="start" data-valign="end"]
-              wf-input
-               div [class="wf-field"]
-                span [class="wf-input-wrap has-icon"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 input [class="wf-control"]
-            wf-table
-             div [class="wf-table"]
-              div [class="wf-table-scroll"]
-               table
-                thead
-                 tr
-                  th « Code »
-                  th « Libellé »
-                  th « Plafond par demande »
-                  th « Référent »
-                tbody
-                 tr
-                  td
-                   span « FOUR »
-                  td « Fournitures de bureau »
-                  td « 3 000 000 F CFA »
-                  td
-                 tr
-                  td
-                   span « INFO »
-                  td « Matériel informatique »
-                  td « 20 000 000 F CFA »
-                  td « Fatou Ndiaye »
-                 tr
-                  td
-                   span « MOB »
-                  td « Mobilier de bureau »
-                  td « 10 000 000 F CFA »
-                  td « Fatou Ndiaye »
-                 tr
-                  td
-                   span « PREST »
-                  td « Prestations de service »
-                  td
-                  td « Moussa Fall »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-categorie-list" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (3) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Catégories d'achat »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="achats:categorie-list"]
+           p [class="studio-petit"] « Catégories d'achat · tel que le voit Ibrahima Sow, directeur général et administrateur »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Catégories d'achat » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/0"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Catégories d'achat »
+               div [class="wf-heading-actions"]
+                wf-button [data-noeud="/content/0/heading/content/0"]
+                 button [class="wf-btn wf-btn-primary"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  span « Ajouter »
+             wf-row
+              div [class="wf-row" data-align="start" data-valign="end"]
+               wf-input
+                div [class="wf-field"]
+                 span [class="wf-input-wrap has-icon"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  input [class="wf-control"]
+             wf-table [data-noeud="/content/1"]
+              div [class="wf-table"]
+               div [class="wf-table-scroll"]
+                table
+                 thead
+                  tr
+                   th « Code »
+                   th « Libellé »
+                   th « Plafond par demande »
+                   th « Référent »
+                 tbody
+                  tr
+                   td
+                    span « FOUR »
+                   td « Fournitures de bureau »
+                   td « 3 000 000 F CFA »
+                   td
+                  tr
+                   td
+                    span « INFO »
+                   td « Matériel informatique »
+                   td « 20 000 000 F CFA »
+                   td « Fatou Ndiaye »
+                  tr
+                   td
+                    span « MOB »
+                   td « Mobilier de bureau »
+                   td « 10 000 000 F CFA »
+                   td « Fatou Ndiaye »
+                  tr
+                   td
+                    span « PREST »
+                   td « Prestations de service »
+                   td
+                   td « Moussa Fall »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"] « Catégories d'achat »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/0"]
-             summary [aria-label="Actions sur « En-tête « Catégories d'achat » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Catégories d'achat » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:categorie-list:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Catégories d'achat » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/0/heading/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Ajouter »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/0/heading/content/0"]
-             summary [aria-label="Actions sur « Bouton « Ajouter » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Ajouter » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0/heading/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0/heading/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Ajouter » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/0/heading/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « code »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-groupe"] « Boutons »
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/0/heading/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0/heading/content/0"] « Ajouter »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-tableau" data-composant="/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1"] « Code, Libellé, Plafond par demande »
              span [class="studio-petit"] « Tableau »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/1"]
-             summary [aria-label="Actions sur « Tableau « code » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Tableau « code » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:categorie-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"table\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"table\",\"geste\":\"retirer\"},\"titre\":\"Retirer Tableau « code » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="fonctionnalite"]
@@ -3294,7 +2973,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/achats/administrer-referentiels"] « Administrer les listes de référence »
             span [class="studio-petit"] « par entrée de menu · Achats »
  noscript
-== propositions-en-attente 3ee36235f4b6753e (130 éléments)
+== propositions-en-attente e3d36c587d086e05 (143 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3350,6 +3029,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3374,6 +3057,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3425,7 +3117,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue bd94ff89c18a1795 (189 éléments)
+== revue 17348471751e67a4 (202 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3486,6 +3178,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3510,6 +3206,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3615,7 +3320,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert e80b8cb8be9343dc (174 éléments)
+== brouillon-ouvert 15bc6ea739f4c066 (187 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3671,6 +3376,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3695,6 +3404,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]
@@ -3790,7 +3508,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 082efb5bbae2983f (198 éléments)
+== relecture-brouillon eab0fe92bfc4c5c3 (211 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3851,6 +3569,10 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Bon de livraison »
         li [class="wf-sidebar-group"] « Modèle »
         li
+         a [class="wf-sidebar-link" href="#/modele/application"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Application »
+        li
          a [aria-label="Objets gérés (10)" class="wf-sidebar-link" href="#/modele/objets"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Objets gérés »
@@ -3875,6 +3597,15 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Paramètres »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 0 »
+        li
+         a [aria-label="Scénarios (45)" class="wf-sidebar-link" href="#/modele/scenarios"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Scénarios »
+          span [aria-hidden="true" class="wf-sidebar-badge"] « 45 »
+        li
+         a [class="wf-sidebar-link" href="#/modele/essai"]
+          svg [aria-hidden="true" class="wf-ico"]
+          span [class="wf-sidebar-label"] « Jeu d'essai »
         li [class="wf-sidebar-group"] « Travail »
         li
          a [class="wf-sidebar-link" href="#/assistant"]

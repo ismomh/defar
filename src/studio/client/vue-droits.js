@@ -29,7 +29,8 @@ export function fichesDroits(r) {
   if (e?.sorte === 'droits') return [{ sorte: 'droits', module: e.module }];
   if (r.adresseInvalide) return [];
   if (applicatifs().length) return [{ sorte: 'droitsApplication' }];
-  const m = modulesIndex().find((x) => x.roles.length);
+  // Sans rôle nulle part, le premier module local : sa matrice, vide, offre « Ajouter un rôle ».
+  const m = modulesIndex().find((x) => x.roles.length) ?? modulesIndex().find((x) => !x.catalogue);
   return m ? [{ sorte: 'droits', module: m.nom }] : [];
 }
 
@@ -42,6 +43,8 @@ export function fichesDroitsALire(r) {
   const fiches = fichesDroits(r);
   const droits = fiches.find((f) => f.sorte === 'droits');
   const [, role] = etat.panneau?.startsWith('acces:') ? etat.panneau.split(':') : [];
+  // Sans rôle applicatif, la matrice d'un module offre de créer le premier : la fiche de leur matrice donne ses choix.
+  if (droits && !applicatifs().length) fiches.push({ sorte: 'droitsApplication' });
   return droits && role ? [...fiches, { sorte: 'role', module: droits.module, nom: role }] : fiches;
 }
 
@@ -64,7 +67,7 @@ export function vueDroits() {
   const ouvert = e?.sorte === 'roleApplicatif' ? APPLICATION : e?.module ?? (app.length ? APPLICATION : modulesIndex()[0]?.nom);
   const colonne = colonneObjets({
     vue: 'droits', titre: 'Droits', compte: `${app.length ? `${pluriel(app.length, 'rôle applicatif', 'rôles applicatifs')}, ` : ''}${pluriel(roles, 'rôle')} de module`, groupes, ouvert,
-    vide: '<wf-empty title="Aucun rôle" icon="shield">Le modèle ne déclare encore aucun rôle.</wf-empty>',
+    vide: '<wf-empty title="Aucun rôle" icon="shield">Le modèle ne déclare encore aucun rôle : ajoutez le premier depuis la matrice du module.</wf-empty>',
   });
   return listeEtFiche('droits', colonne, `${ongletsDroits('matrice')}${detailDroits(r)}`, 'Droits choisis');
 }
@@ -80,6 +83,20 @@ function detailDroits(r) {
     return { role: ficheRole, roleApplicatif: ficheRoleApplicatif, droits: carteDroits, droitsApplication: matriceApplication }[f.sorte](x);
   };
   return fiches.length > 1 ? `<div class="studio-vues">${fiches.map(rendu).join('\n')}</div>` : rendu(fiches[0]);
+}
+
+/** Modules locaux sans rôle, où en ajouter un : la colonne ne liste que ceux qui en ont. */
+function autresModules(module) {
+  const autres = modulesIndex().filter((x) => x.nom !== module && !x.roles.length && !x.catalogue);
+  return autres.length ? `<p class="studio-petit" data-autres-modules-droits>Modules encore sans rôle : ${autres.map((x) => lienElement({ sorte: 'droits', module: x.nom }, x.label)).join(', ')}.</p>` : '';
+}
+
+/** Section « Rôles applicatifs » d'un projet qui n'en a pas encore : ce qu'ils sont, et de quoi créer le premier. */
+function premierRoleApplicatif(d) {
+  if (!d || d.erreur) return '';
+  return `<wf-heading level="3" title="Rôles applicatifs" subtitle="Ce que porte une personne : un rôle applicatif réunit des rôles de module"></wf-heading>
+  <p class="studio-petit">Aucun pour l'instant : sans eux, aucune personne du jeu d'essai n'a de droit.</p>
+  ${surfacesRolesApplicatifs(d)}`;
 }
 
 /** Module déplié dans la matrice des rôles applicatifs : celui que l'analyste a choisi, sinon le premier. */
@@ -154,6 +171,8 @@ ${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => 
   ${s ? s.surfaceAcces(e.entite) : ''}
 </div>`).join('\n');
   const retour = applicatifs().length ? `<p class="studio-petit">${lienElement({ sorte: 'droitsApplication' }, 'Qui fait quoi : matrice des rôles applicatifs')}</p>` : '';
+  // Le premier rôle applicatif se crée ici, tant que la matrice qui les réunit n'a pas de quoi s'ouvrir.
+  const premier = !applicatifs().length && m.lignes.length && s ? premierRoleApplicatif(ficheDe({ sorte: 'droitsApplication' })) : '';
   return `<wf-card title="${echapper(`Droits : ${d.label}`)}" subtitle="${echapper(`module ${d.module} : rôles de module et ce qu'ils ouvrent`)}" data-modele-droits="${echapper(d.module)}">
   ${retour}
   ${s ? `<div class="studio-actions-fiche est-droite">${s.menu}</div>${s.tete}` : ''}
@@ -161,6 +180,9 @@ ${e.lignes.map((l) => `    ${cellule(l.label)} | ${COLONNES_DROITS.map(([k]) => 
   <wf-table columns="${echapper(colonnes.map(elementListe).join('|'))}" data-matrice-modele>
 ${matrice.join('\n')}
   </wf-table>
+  ${s && !m.lignes.length ? `<div class="studio-actions">${s.premierRole}</div>` : ''}
+  ${premier}
+  ${autresModules(d.module)}
   ${s?.tableParametres ?? ''}
   <wf-heading level="3" title="Niveaux d'accès aux objets" subtitle="Accès, opérations permises, données visibles et attributs masqués, pour chaque rôle"></wf-heading>
   ${entites || '<p class="studio-petit">Aucun objet dans ce module.</p>'}

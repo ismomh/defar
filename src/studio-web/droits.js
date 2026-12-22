@@ -26,7 +26,10 @@ export const ROUTES = [
   ['GET', /^\/api\/revues\/[^/]+$/, 'lire'],
   ['GET', /^\/api\/flux$/, 'lire', { flux: true }],
   ['POST', /^\/api\/flux\/ticket$/, 'lire'],
+  ['GET', /^\/api\/scenarios(\/(passage|vocabulaire))?$/, 'lire'],
   ['POST', /^\/api\/scenarios\/jouer$/, 'lire'],
+  // « Créer un écran » : les choix appliqués en mémoire, rien d'écrit.
+  ['POST', /^\/api\/ecrans\/preparer$/, 'lire'],
   ['POST', /^\/api\/maquettes$/, 'lire', { adapter: 'maquettes' }],
   ['POST', /^\/api\/essayer$/, 'lire', { adapter: 'essai' }],
   ['POST', /^\/api\/saisies(\/(annuler|refaire))?$/, 'modifier'],

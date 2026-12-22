@@ -1,0 +1,129 @@
+BRIEF UX-S — Créer un écran et un scénario sans l'assistant (studio defar)
+Version du 22 décembre 2026. À coller tel quel dans Claude Design, avec les pièces jointes ci-dessous.
+
+==================================================================
+PIÈCES À JOINDRE (dossier docs/captures/studio/ du dépôt defar)
+==================================================================
+ 1. 16-modele-ecrans.png            vue « Écrans » : liste à gauche, fiche et rendu de l'écran à droite
+ 2. 14-modele-objets.png            forme commune d'une vue du groupe « Modèle » (liste et fiche)
+ 3. 23-saisie-fiche-objet.png       saisie directe : champs et formulaire de fiche
+ 4. 24-confirmation-suppression.png confirmation avec « Utilisé par »
+ 5. 7-besoin.png, 20-besoin-tracabilite.png  page « Besoin » : exigences, hypothèses, scénarios
+ 6. 13-theme-sombre.png             thème sombre
+Système de design à reprendre (pas à réinventer) :
+ 7. Atelier : https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY
+
+==================================================================
+PROMPT
+==================================================================
+
+Contexte
+Le Studio « Atelier » est l'outil d'un analyste qui décrit une application de gestion interne sans écrire de code ni de JSON. Le modèle comprend des objets, des écrans, des circuits d'approbation, des droits et des scénarios. L'analyste modifie déjà presque tout lui-même par des formulaires. Deux gestes lui échappent encore et l'obligent à passer par l'assistant IA : CRÉER UN ÉCRAN et ÉCRIRE UN SCÉNARIO. Je veux qu'il les fasse seul, l'assistant restant une aide facultative.
+
+Utilisateur
+Un analyste métier, ni développeur ni graphiste. Il connaît son formulaire papier et ses règles. Il crée quelques écrans par semaine et une dizaine de scénarios par fonctionnalité.
+
+Préserver
+- Système de design Atelier : jetons, composants Arbre, Champ, Formulaire de fiche, Liste groupée, Menu d'actions, Confirmation, Étiquette, Segmenté. Dis-moi s'il faut un composant nouveau, et pourquoi.
+- Liste à gauche, fiche à droite, une adresse par élément. Une seule action d'accent par vue.
+- Une saisie est enregistrée dès qu'on quitte le champ ; un formulaire composé s'enregistre par son bouton. Tout va dans un brouillon, et tout s'annule.
+- Aucun JSON, aucun nom technique imposé : le nom technique se déduit du libellé et se corrige dans un détail replié.
+- Aucune donnée inventée : objets, champs, rôles, personnes et résultats viennent du modèle ou du jeu d'essai.
+- Thèmes clair et sombre, contrastes AA, tout au clavier.
+
+------------------------------------------------------------------
+PARTIE A — CRÉER UN ÉCRAN
+------------------------------------------------------------------
+
+Principe
+L'analyste ne part jamais d'une page blanche : il choisit une forme et un objet, coche ce qu'il veut montrer, et obtient un écran complet et valide qu'il retouche ensuite. La création tient en trois décisions, visibles ensemble si possible, avec le rendu de l'écran à côté qui suit chaque choix.
+
+A1. Point de départ
+Depuis la vue « Écrans » ou la fiche d'une fonctionnalité : « Créer un écran ». Il donne un titre et la fonctionnalité où l'écran se range.
+
+A2. Choisir la forme (six, dites par leur usage, avec une vignette schématique)
+   - Liste : retrouver et ouvrir des enregistrements
+   - Formulaire : saisir ou consulter un enregistrement
+   - Liste et fiche côte à côte : traiter des demandes à la chaîne
+   - Tableau de bord : compter et suivre (seule forme possible sans objet)
+   - Assistant de saisie : saisir en plusieurs étapes
+   - Calendrier : placer des enregistrements sur des jours (demande un objet qui a une date)
+   Une forme impossible pour l'objet choisi reste visible, avec sa raison en clair.
+
+A3. Choisir ce que l'écran montre
+   - Liste : colonnes (champs de l'objet ou d'un objet lié, « Demandeur › Structure »), ordre, filtres proposés, tri, données visibles (toutes, ou une règle nommée comme « Mes demandes »), écran ouvert par une ligne, bouton « Nouvelle demande » ou non.
+   - Formulaire : champs, regroupés en sections que l'analyste nomme ; lignes répétées (les dépenses) ; boutons du cycle de vie (Envoyer, Accorder, Refuser…), proposés d'office quand l'objet en a un.
+   - Tableau de bord : indicateurs et graphiques, chacun dit en une phrase (« Nombre de demandes par structure »).
+   - Assistant de saisie : étapes nommées, champs de chaque étape.
+   - Calendrier : date de début, date de fin, ligne du planning (facultative).
+   Les champs obligatoires de l'objet non montrés dans un formulaire de saisie sont signalés avant la création.
+
+A4. « Créer aussi l'écran qui va avec »
+   Une liste a besoin d'un formulaire à ouvrir, et inversement. Une case crée le second avec les mêmes choix. Une autre ajoute une entrée au menu de l'application.
+
+A5. Après la création : organiser l'écran dans le studio
+   Aujourd'hui, un écran créé se retouche par une liste de composants (libellé, rôles, condition, monter, descendre, retirer, ajouter un champ) placée sous un rendu figé. Propose comment l'analyste, sans quitter le studio :
+   - ajoute une section, un onglet, un tableau, un bouton ;
+   - déplace un champ d'une section à l'autre, au clavier comme à la souris ;
+   - sélectionne un composant en cliquant dans le rendu, et retrouve son réglage.
+   Ne dessine pas un outil de mise en page au pixel : on travaille par blocs, la position fine reste à l'éditeur de wireframes.
+
+A6. « Voir comme » : le rendu se regarde pour une personne du jeu d'essai, puisque ses rôles changent les onglets et les boutons.
+
+------------------------------------------------------------------
+PARTIE B — ÉCRIRE UN SCÉNARIO
+------------------------------------------------------------------
+
+Principe
+Un scénario est une petite histoire vérifiable : qui fait quoi, et ce qu'on doit constater. Il se lit comme un texte et s'écrit avec des listes de choix. La même page sert à le lire, l'écrire et le jouer. Le studio sait le jouer en quelques secondes sur le moteur de référence.
+
+B1. Page d'un scénario
+   En tête : ce qu'il démontre (une phrase), la fonctionnalité, les exigences qu'il vérifie, l'état du dernier passage (vert, rouge, non joué, dépassé parce que le modèle a changé), « Jouer ».
+   Marque « Tenu à l'écart » : l'analyste le voit, l'assistant jamais. Explique cette marque à celui qui la découvre.
+   Au-dessous, les étapes, en phrases :
+   « 1. Awa Diop crée une demande de formation : Intitulé = Gestion de projet, Organisme = Institut Horizon, Du = 11/01/2027. Elle s'appelle “la demande”. »
+   «    → l'état est Brouillon ; Awa peut Envoyer ; Awa ne peut pas Accorder »
+   « 2. Awa Diop envoie “la demande”. »
+   «    → l'état est Envoyée ; décision attendue de Moussa Fall ; Moussa Fall est prévenu »
+   « 3. Fatou Ndiaye essaie d'accorder “la demande”. → refusé »
+
+B2. Ajouter ou modifier une étape
+   Qui : une personne du jeu d'essai (avec ses rôles), ou « le temps passe » (3 jours).
+   Fait quoi, dans l'ordre de fréquence : déclencher une action du cycle de vie, créer, consulter une liste, consulter une fiche, modifier, laisser passer du temps, supprimer. Le reste (indicateurs, calendrier, étape d'un assistant de saisie, paramètre, reprise de données, événement) derrière « Autres gestes ».
+   Sur quoi : un enregistrement nommé plus haut dans le scénario, ou un enregistrement du jeu d'essai.
+   Les valeurs se saisissent par des champs du bon type (date, liste de valeurs, personne, montant, lignes répétées) ; les champs obligatoires d'abord.
+
+B3. Dire ce qu'on attend
+   Par ordre de fréquence : valeurs de certains champs ; refusé (avec la raison, choisie en clair) ; de qui une décision est attendue ; qui est prévenu ; nombre d'éléments d'une liste, présents ou absents ; ce que la personne peut ou ne peut pas faire ; champs invisibles pour elle.
+   Aide décisive : après avoir joué une étape, le studio PROPOSE ce qu'il a constaté (« l'état est Envoyée », « Moussa Fall est prévenu »), et l'analyste coche ce qui était bien voulu. Montre clairement que constater n'est pas approuver : rien n'est coché d'office, et ce qu'il coche devient l'attente.
+
+B4. Jouer et lire un échec
+   Étapes vertes jusqu'à l'échec ; à l'étape rouge, « attendu : Envoyée ; obtenu : Brouillon », avec la raison du refus si l'application a refusé ; les étapes suivantes sont « non jouées ». Trois suites possibles : corriger l'attente, corriger l'étape, ouvrir l'élément du modèle en cause. Un résultat rouge n'offre jamais « mettre l'attente à jour » en un seul geste : ce serait approuver sans avoir relu.
+
+B5. Gagner du temps
+   - Dupliquer un scénario puis changer une étape (le cas refusé à côté du cas nominal).
+   - Insérer, déplacer, supprimer une étape ; une étape qui nomme un enregistrement utilisé plus bas ne se supprime pas sans le dire.
+   - Pour une fonctionnalité sans scénario, une amorce : parcours nominal, refus, personne sans droit. Ce sont des titres à remplir, jamais des résultats supposés.
+
+B6. Où vivent les scénarios
+   Aujourd'hui, un tableau dans l'onglet « Scénarios » de la page Besoin. Propose leur place : rester là, ou avoir une vue du groupe « Modèle » comme les écrans. Dis ce que tu recommandes et pourquoi.
+
+------------------------------------------------------------------
+ÉTATS À MONTRER
+------------------------------------------------------------------
+Écran : module sans objet (on ne peut créer qu'un tableau de bord, et le lien vers « Ajouter un objet ») ; objet sans date (calendrier impossible) ; objet à 40 champs ; champ obligatoire oublié ; titre déjà pris ; écran que personne ne peut ouvrir, faute de rôle qui y ait accès (le dire, et proposer de donner l'accès) ; composant que le studio ne sait pas encore modifier (il reste affiché, et protégé).
+Scénario : aucun scénario ; aucune personne dans le jeu d'essai (lien pour en ajouter) ; en cours d'exécution ; tout vert ; rouge à l'étape 3 ; résultat dépassé ; un scénario de 15 étapes ; étape qui emploie un geste rare, écrite par l'assistant, lisible en phrase même si elle ne se modifie pas ici.
+Communs : saisies en lecture pendant que l'assistant prépare des changements ; modèle avec erreurs (le scénario ne peut pas se jouer) ; thème sombre ; largeur 1440 et 1024 px.
+
+Données fictives (à reprendre)
+Application « Formulaires internes », module « Formulaires », fonctionnalité « Demander une formation ».
+Objet « Demande de formation » : Intitulé, Organisme, Du, Au, Demandeur (personne), Structure, Dépenses (lignes : Nature — Inscription, Transport, Hébergement — et Montant), Total (calculé), Motif du refus, État.
+États : Brouillon → Envoyée → Accordée → Inscrite et close ; Refusée ; Retirée.
+Personnes : Awa Diop, agent des études ; Moussa Fall, chef du service des études ; Fatou Ndiaye, Service budget ; Mariama Ba, Service formation.
+Règle nommée : « Mes demandes de formation ».
+
+Livrables
+Un prototype navigable : (1) création d'une liste et de son formulaire, du premier clic au rendu ; (2) organisation du formulaire créé ; (3) écriture d'un scénario de trois étapes, passage, constats proposés, puis échec corrigé ; (4) planche des états. Clair et sombre. Si tu hésites entre deux dispositions pour la création d'un écran, montre les deux et recommande.
+
+Hors du champ
+La mise en page au pixel, l'édition de code ou de JSON, l'assistant IA lui-même, les écrans de l'application fabriquée (ils ont leur propre système de design).

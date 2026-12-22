@@ -185,7 +185,7 @@ function droitsEntite(avant, apres, module, entite, La, Lb) {
  * qui a des rôles, avec sa matrice entière et une table par entité du domaine (niveaux d'accès de chaque rôle).
  * `filtre(module)` restreint à certains modules (droits d'un module, docs/conception-studio-echelle.md, section 6).
  */
-export function vuesDroits(avant, apres, { tout = false, filtre = null } = {}) {
+export function vuesDroits(avant, apres, { tout = false, filtre = null, vides = false } = {}) {
   const La = libelles(lecteurEspace(avant));
   const Lb = libelles(lecteurEspace(apres));
   const resultats = [];
@@ -197,7 +197,8 @@ export function vuesDroits(avant, apres, { tout = false, filtre = null } = {}) {
     if (!tout && !rolesChanges && !fonctionnalitesChangent) continue;
     const ra = roles(avant, module);
     const rb = roles(apres, module);
-    if (tout && !Object.keys(rb).length) continue;
+    // `vides` : la matrice d'un module sans rôle est rendue aussi (sa fiche offre d'ajouter le premier).
+    if (tout && !vides && !Object.keys(rb).length) continue;
     const entitesDuDomaine = tout ? Object.keys(apres.fichiers.get(`modules/${module}/domain.json`)?.entities ?? {}) : [];
     const entitesCitees = union(entitesDuDomaine, union(
       [...new Set(Object.values(rb).flatMap((r) => Object.keys(r?.entities ?? {})))],

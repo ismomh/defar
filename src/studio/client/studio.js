@@ -21,7 +21,9 @@ import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
 import { choisirDansLaQuestion } from './vue-explication.js';
 import { marquerReserve, retenirSignataire } from './vue-bon.js';
+import { agirPlan, clavierDuPlan, cliquerRendu, glisserPlan } from './surfaces-ecrans.js';
 import { chargerApercuModele } from './vue-ecrans.js';
+import { agirCreation, changerCreation, choisirForme, montrerEcranCree } from './vue-creation-ecran.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
@@ -31,6 +33,8 @@ import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, rem
 document.addEventListener('click', (ev) => {
   // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
   if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
+  // Le rendu d'un écran du modèle : un clic choisit un composant, il ne navigue pas.
+  if (cliquerRendu(ev)) { ev.preventDefault(); return; }
   const voir = ev.target.closest('button[data-deplier]');
   if (voir) { deplier(voir); return; }
   if (ev.target.closest('a[data-ligne-objet]')) etat.focusFiche = true;
@@ -47,9 +51,13 @@ document.addEventListener('click', (ev) => {
   const cible = ev.target.closest('[data-action]');
   if (!cible || cible.hasAttribute('disabled')) return;
   ev.preventDefault();
+  if (cible.dataset.action.startsWith('creation-')) { agirCreation(cible.dataset.action, cible); return; }
+  if (cible.dataset.action.startsWith('plan-')) { agirPlan(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
+for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
 document.addEventListener('wf-change', (ev) => {
+  if (ev.target.closest('wf-segmented[data-creation-montre]')) { montrerEcranCree(ev.detail.index); return; }
   const seg = ev.target.closest('wf-segmented[data-decision]');
   if (seg) { decider(Number(seg.dataset.decision), ev.detail.index === 0 ? 'garder' : 'ecarter'); return; }
   if (ev.target.closest('wf-segmented[data-conv-mode]')) { etat.conv.suite = ev.detail.index === 1; return; }
@@ -94,6 +102,7 @@ const fermerMenuEtroit = (menuOuvert) => {
   menuOuvert.querySelector('.wf-sidebar-toggle')?.focus();
 };
 document.addEventListener('keydown', (ev) => {
+  if (clavierDuPlan(ev)) return;
   // Entrée dans « Chercher une personne » : la première personne qui correspond devient le persona montré.
   const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
   if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }
@@ -119,6 +128,10 @@ document.addEventListener('click', (ev) => {
 }, true);
 etroit?.addEventListener?.('change', () => { etat.menuEtroitDeplie = false; if (etat.projet && !saisieEnCours()) dessiner(); });
 document.addEventListener('change', (ev) => {
+  // Page « Créer un écran » : chaque choix est préparé, rien n'est écrit.
+  if (ev.target.matches('[data-creation-forme]')) { choisirForme(ev.target.value); return; }
+  const creation = ev.target.closest('[data-creation-ecran] [data-cle-champ]');
+  if (creation) { changerCreation(creation); return; }
   // Surfaces de saisie (chantier 13) : un champ simple s'enregistre à sa sortie ; la sorte d'une contrainte à ajouter
   // montre ses champs.
   const sorteContrainte = ev.target.closest('[data-formulaire-contrainte] [data-nom="regle"]');
@@ -204,6 +217,8 @@ document.addEventListener('change', (ev) => {
   if (!suivreLiens(i, ev.target.checked)) majSelection();
 });
 document.addEventListener('input', (ev) => {
+  const creation = ev.target.closest('[data-creation-ecran] wf-input[data-cle-champ]');
+  if (creation) { changerCreation(creation, { frappe: true }); return; }
   const hote = ev.target.closest('[data-champ]');
   if (hote) etat.formulaire[hote.dataset.champ] = ev.target.value;
   const conv = ev.target.closest('wf-input[data-conv]');
