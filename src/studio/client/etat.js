@@ -69,6 +69,7 @@ export const etat = {
   statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
+  composantChoisi: null, // composant choisi dans le plan d'un écran : { ecran (clé de sa fiche), pointeur }
   creation: null, // écran en cours de création (vue-creation-ecran.js) : choix faits et dernière préparation du serveur
 };
 

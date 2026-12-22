@@ -19,6 +19,7 @@ import { chercherALier } from './surfaces-besoin.js';
 import { adresseAnomalies, optionsFiltres } from './vue-anomalies.js';
 import { changerMode } from './vue-assistant.js';
 import { deplier } from './vue-besoin.js';
+import { agirPlan, clavierDuPlan, cliquerRendu, glisserPlan } from './surfaces-ecrans.js';
 import { chargerApercuModele } from './vue-ecrans.js';
 import { agirCreation, changerCreation, choisirForme, montrerEcranCree } from './vue-creation-ecran.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
@@ -30,6 +31,8 @@ import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, rem
 document.addEventListener('click', (ev) => {
   // L'aperçu se regarde : aucun lien n'y mène nulle part (le serveur les retire déjà).
   if (ev.target.closest('[data-apercu] .studio-fenetre a, [data-apercu] .studio-fenetre [href]')) { ev.preventDefault(); return; }
+  // Le rendu d'un écran du modèle : un clic choisit un composant, il ne navigue pas.
+  if (cliquerRendu(ev)) { ev.preventDefault(); return; }
   const voir = ev.target.closest('button[data-deplier]');
   if (voir) { deplier(voir); return; }
   if (ev.target.closest('a[data-ligne-objet]')) etat.focusFiche = true;
@@ -47,8 +50,10 @@ document.addEventListener('click', (ev) => {
   if (!cible || cible.hasAttribute('disabled')) return;
   ev.preventDefault();
   if (cible.dataset.action.startsWith('creation-')) { agirCreation(cible.dataset.action, cible); return; }
+  if (cible.dataset.action.startsWith('plan-')) { agirPlan(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
+for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
 document.addEventListener('wf-change', (ev) => {
   if (ev.target.closest('wf-segmented[data-creation-montre]')) { montrerEcranCree(ev.detail.index); return; }
   const seg = ev.target.closest('wf-segmented[data-decision]');
@@ -95,6 +100,7 @@ const fermerMenuEtroit = (menuOuvert) => {
   menuOuvert.querySelector('.wf-sidebar-toggle')?.focus();
 };
 document.addEventListener('keydown', (ev) => {
+  if (clavierDuPlan(ev)) return;
   // Entrée dans « Chercher une personne » : la première personne qui correspond devient le persona montré.
   const cherche = ev.key === 'Enter' ? ev.target.closest?.('wf-input[data-cherche-persona]') : null;
   if (cherche && choisirPremierePersona(cherche)) { ev.preventDefault(); return; }

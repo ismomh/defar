@@ -20,7 +20,7 @@ import { capaciteActive } from '../capacites.js';
 import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
-import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
+import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
@@ -312,7 +312,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
     }
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
-      const [e] = rendusEcrans(espace, espace, [], { tout: true, filtre: (f) => f === fichier });
+      const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
       const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants, proprietes, ...reste } = e;
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
@@ -323,6 +323,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
         description: typeof contenu.description === 'string' ? contenu.description : null,
         composants: composantsDeLEcran(espace, module, contenu),
+        ajouts: ajoutsDeLEcran(espace, module, contenu),
         chemins: cheminsDeLEcran(espace, module, contenu.entity),
         rolesModule: rolesDuModule(espace, module),
         reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),

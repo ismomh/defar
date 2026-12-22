@@ -2777,7 +2777,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans d992bc989323369a (200 éléments)
+== ecrans 5b053e6ee7010501 (216 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2957,22 +2957,38 @@ body [class="studio-app"]
           a [href="#/modele/ecrans/conges/gerer-soldes/jour-ferie-list"] « Jours fériés »
           a [href="#/modele/ecrans/conges/gerer-soldes/solde-detail"] « Solde de congé annuel »
           a [href="#/modele/ecrans/conges/gerer-soldes/solde-list"] « Soldes de congé annuel »
+          a [class="studio-bouton-lien" data-creer-ecran="conges:gerer-soldes" href="#/modele/ecrans?nouveau=conges/gerer-soldes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Gérer les soldes »
          li « : , »
           strong « Saisir ses demandes »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/conges/saisir-demandes/demande-detail"] « Demande de congé »
           a [href="#/modele/ecrans/conges/saisir-demandes/demande-list"] « Mes demandes de congé »
+          a [class="studio-bouton-lien" data-creer-ecran="conges:saisir-demandes" href="#/modele/ecrans?nouveau=conges/saisir-demandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Saisir ses demandes »
          li « : , »
           strong « Tableau de bord des absences »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/conges/tableau-de-bord/calendrier-absences"] « Calendrier des absences »
           a [href="#/modele/ecrans/conges/tableau-de-bord/tableau-absences"] « Absences du mois »
+          a [class="studio-bouton-lien" data-creer-ecran="conges:tableau-de-bord" href="#/modele/ecrans?nouveau=conges/tableau-de-bord"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Tableau de bord des absences »
          li « : , , »
           strong « Valider les demandes »
           span [class="studio-petit"] « 3 écrans »
           a [href="#/modele/ecrans/conges/valider-demandes/demande-fiche"] « Demande de congé »
           a [href="#/modele/ecrans/conges/valider-demandes/demande-service-list"] « Demandes du service »
           a [href="#/modele/ecrans/conges/valider-demandes/demande-validation"] « Demandes à valider »
+          a [class="studio-bouton-lien" data-creer-ecran="conges:valider-demandes" href="#/modele/ecrans?nouveau=conges/valider-demandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Valider les demandes »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue) ^1.4, business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -4246,7 +4262,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 9d5c4f6409cdb612 (511 éléments)
+== ecran-choisi 0d19dbe418afe7bb (291 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4412,17 +4428,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Gérer les soldes · Fiche · objet »
            a [href="#/modele/objets/conges/JourFerie"] « Jour férié »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="conges:gerer-soldes" href="#/modele/ecrans?nouveau=conges/gerer-soldes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:conges:jour-ferie-detail"]
            summary [aria-label="Actions sur « Écran « Jour férié » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Jour férié » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:conges:jour-ferie-detail" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:jour-ferie-detail\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"conges\",\"ecran\":\"jour-ferie-detail\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"titre\":\"Supprimer l'écran « Jour férié » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"conges\",\"vue\":\"ecrans\"}}" data-menu="ecran:conges:jour-ferie-detail"]
               wf-icon
@@ -4449,306 +4463,88 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-             option
-             option
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="conges:jour-ferie-detail"]
-          p [class="studio-petit"] « Jour férié — Jour de l'an · tel que le voit Khady Sarr, DRH, cheffe du service des ressources humaines »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Jour férié » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Jour férié »
-              div [class="wf-heading-actions"]
-            wf-row
-             div [class="wf-row" data-align="start" data-valign="end"]
-              wf-input
-               div [class="wf-field"]
-                label [class="wf-label"] « Date »
-                 span [class="wf-req"] « * »
-                span [class="wf-input-wrap"]
-                 input [class="wf-control"]
-              wf-input
-               div [class="wf-field"]
-                label [class="wf-label"] « Libellé »
-                 span [class="wf-req"] « * »
-                span [class="wf-input-wrap"]
-                 input [class="wf-control"]
-            wf-row
-             div [class="wf-row" data-align="end" data-valign="end"]
-              wf-button
-               button [class="wf-btn wf-btn-ghost"]
-                span « Supprimer »
-              wf-button
-               button [class="wf-btn wf-btn-primary"]
-                span « Enregistrer »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-jour-ferie-detail" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (7) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Jour férié »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="conges:jour-ferie-detail"]
+           p [class="studio-petit"] « Jour férié — Jour de l'an · tel que le voit Khady Sarr, DRH, cheffe du service des ressources humaines »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Jour férié » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/0"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Jour férié »
+               div [class="wf-heading-actions"]
+             wf-row [data-noeud="/content/1"]
+              div [class="wf-row" data-align="start" data-valign="end"]
+               wf-input [data-noeud="/content/1/row/content/0"]
+                div [class="wf-field"]
+                 label [class="wf-label"] « Date »
+                  span [class="wf-req"] « * »
+                 span [class="wf-input-wrap"]
+                  input [class="wf-control"]
+               wf-input [data-noeud="/content/1/row/content/1"]
+                div [class="wf-field"]
+                 label [class="wf-label"] « Libellé »
+                  span [class="wf-req"] « * »
+                 span [class="wf-input-wrap"]
+                  input [class="wf-control"]
+             wf-row [data-noeud="/content/2"]
+              div [class="wf-row" data-align="end" data-valign="end"]
+               wf-button [data-noeud="/content/2/row/content/0"]
+                button [class="wf-btn wf-btn-ghost"]
+                 span « Supprimer »
+               wf-button [data-noeud="/content/2/row/content/1"]
+                button [class="wf-btn wf-btn-primary"]
+                 span « Enregistrer »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"] « Jour férié »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/0"]
-             summary [aria-label="Actions sur « En-tête « Jour férié » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Jour férié » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Jour férié » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « Rangée »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1"]
-             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1" data-panneau="composant:/content/1:champ"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/row/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Date »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1/row/content/0"]
-             summary [aria-label="Actions sur « Champ « Date » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Date » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-panneau="composant:/content/1/row/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/0\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Date » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1/row/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/row/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Libellé »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/1/row/content/1"]
-             summary [aria-label="Actions sur « Champ « Libellé » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Libellé » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-panneau="composant:/content/1/row/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/1/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/1\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/row/content/1\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Libellé » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/1/row/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « Rangée »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2"]
-             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2" data-panneau="composant:/content/2:champ"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2/row/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Supprimer »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2/row/content/0"]
-             summary [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Supprimer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2/row/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2/row/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Enregistrer »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:jour-ferie-detail:/content/2/row/content/1"]
-             summary [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:jour-ferie-detail:/content/2/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Enregistrer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:jour-ferie-detail:/content/2/row/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/row/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/row/content/0"] « Date »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/row/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/row/content/1"] « Libellé »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-groupe"] « Boutons »
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/2/row/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2/row/content/0"] « Supprimer »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/2/row/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2/row/content/1"] « Enregistrer »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]

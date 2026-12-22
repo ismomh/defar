@@ -41,7 +41,7 @@ export const MODULES_CLIENT = [
   'vue-automatismes',
   'vue-besoin',
   'vue-brouillon',
-  'vue-creation-ecran',
+  'plan-ecran', 'vue-creation-ecran',
   'vue-cycles',
   'vue-droits',
   'vue-ecrans',

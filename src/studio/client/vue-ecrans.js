@@ -13,7 +13,7 @@ import {
 import * as S from '../interface.js';
 import { champRecherchePersona, libellePersona, panneauPersonne } from './personne.js';
 import { moduleCourant } from './vue-objets.js';
-import { surfacesEcran } from './surfaces-ecrans.js';
+import { rendreLePlanAuRendu, surfacesEcran } from './surfaces-ecrans.js';
 import { lienCreation, vueCreationEcran } from './vue-creation-ecran.js';
 
 const aDesEcrans = (m) => fonctionnalitesAvec(m, 'ecrans').length > 0;
@@ -63,13 +63,12 @@ function detailEcrans(r, f) {
 function detailEcranModele(el, e) {
   const element = { sorte: 'ecran', module: e.module, fonctionnalite: e.fonctionnalite, nom: e.nom, libelle: `Écran ${e.label}` };
   const objet = e.entite ? ` · objet ${lienElement({ sorte: 'entite', ...entiteDe(e.entite, e.module) }, libelleEntite(e.module, e.entite))}` : '';
-  // Saisies (chantier 13, étape 8, section 7) : titre et description, composants sous le rendu, supprimer l'écran.
+  // Saisies (chantier 13, étape 8, section 7) : titre et description, plan de l'écran à côté du rendu, supprimer l'écran.
   const s = surfacesEcran(e);
   return `<div class="studio-fiche" data-modele-ecran-fiche="${echapper(`${e.module}:${e.fonctionnalite}:${e.nom}`)}">
 <div class="studio-detail-modele-tete"><div><h2 tabindex="-1" data-titre-fiche data-titre-ecran>${echapper(`Écran « ${e.label} »`)}</h2><p class="studio-petit">${echapper([e.fonctionnaliteLabel ?? e.fonctionnalite, MODELES_ECRAN[e.modele] ?? e.modele].filter(Boolean).join(' · '))}${objet}</p></div><div class="studio-actions-fiche">${lienCreation(e.module, e.fonctionnalite)}${s?.menu ?? ''}${boutonProposer(element)}</div></div>
 ${s ? `${s.tete}${s.proprietes}` : ''}
-<div data-modele-apercu aria-live="polite">${zoneApercuModele(el, e)}</div>
-${s?.composants ?? ''}
+<div class="studio-ecran-organise" data-ecran-organise><div data-modele-apercu aria-live="polite">${zoneApercuModele(el, e)}</div>${s?.plan ?? ''}</div>
 ${blocUtilisePar(e.utilisePar)}
 </div>`;
 }
@@ -127,7 +126,7 @@ export async function chargerApercuModele() {
   etat.modeleApercu = { ...a, pour: cleFiche(el) };
   if (a.persona) etat.personaModele = a.persona;
   const zone = document.querySelector('[data-modele-apercu]');
-  if (zone) { zone.innerHTML = zoneApercuModele(el, e); rouvrirHistoriques(zone); contenuPerime(); }
+  if (zone) { zone.innerHTML = zoneApercuModele(el, e); rouvrirHistoriques(zone); contenuPerime(); rendreLePlanAuRendu(); }
   if (etat.amenerEcran) {
     etat.amenerEcran = false;
     amenerEnHaut(document.querySelector('[data-titre-fiche]'));

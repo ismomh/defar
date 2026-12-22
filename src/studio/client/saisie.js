@@ -339,7 +339,11 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     const elementFiche = elementDeLaFiche(element);
     const cle = cleFiche(elementFiche);
     // Une opération construite dans la file (constructeurs) : sur la fiche que la page tient maintenant.
-    const operation = typeof operationDonnee === 'function' ? operationDonnee(ficheDe(elementFiche)) : operationDonnee;
+    // Un constructeur rend une opération, ou { operations, choisir? } : plusieurs dans la même saisie (tout ou rien, une
+    // annulation), et le composant à montrer choisi dans le plan de l'écran une fois la saisie écrite.
+    const construit = typeof operationDonnee === 'function' ? operationDonnee(ficheDe(elementFiche)) : operationDonnee;
+    const operation = construit?.operations ? construit.operations[0] : construit;
+    if (construit?.operations?.length > 1) suite = construit.operations.slice(1);
     if (operation?.erreur) {
       if (aBlanc) throw new Error(operation.erreur);
       // Une case refusée sur place (contrôle local) reprend l'état qu'elle avait.
@@ -388,6 +392,7 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     }
     // Redessin depuis la réponse (décision 16) : la fiche à jour et son empreinte, puis l'état du projet et l'index
     // du seul module touché ; les événements du flux qui portent cette écriture sont ignorés (etat.ecritures).
+    if (construit?.choisir !== undefined) etat.composantChoisi = construit.choisir && { ecran: cle, pointeur: construit.choisir };
     if (r.fiche) etat.fiches.set(cle, { empreinte: r.empreinte, fiche: r.fiche });
     if (elementFiche.sorte === 'besoin' && etat.besoin) etat.besoin.empreinteElement = r.empreinteElement ?? null;
     if (hote?.dataset?.cleChamp) marquerChamp(hote, null);

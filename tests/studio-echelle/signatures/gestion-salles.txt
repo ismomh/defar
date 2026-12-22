@@ -1169,7 +1169,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans f545604444211a5f (175 éléments)
+== ecrans 27b59a9ec855cd7b (187 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1330,16 +1330,28 @@ body [class="studio-app"]
           a [href="#/modele/ecrans/reservations/gerer-salles/salle-detail"] « Salle »
           a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
           a [href="#/modele/ecrans/reservations/gerer-salles/type-salle-list"] « Types de salle »
+          a [class="studio-bouton-lien" data-creer-ecran="reservations:gerer-salles" href="#/modele/ecrans?nouveau=reservations/gerer-salles"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Gérer les salles »
          li « : , »
           strong « Réserver une salle »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/reservations/reserver-salle/reservation-detail"] « Réservation »
           a [href="#/modele/ecrans/reservations/reserver-salle/reservation-list"] « Mes réservations »
+          a [class="studio-bouton-lien" data-creer-ecran="reservations:reserver-salle" href="#/modele/ecrans?nouveau=reservations/reserver-salle"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Réserver une salle »
          li « : , »
           strong « Valider une réservation »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/reservations/valider-reservation/planning-salles"] « Planning des salles »
           a [href="#/modele/ecrans/reservations/valider-reservation/reservation-validation"] « Réservations à valider »
+          a [class="studio-bouton-lien" data-creer-ecran="reservations:valider-reservation" href="#/modele/ecrans?nouveau=reservations/valider-reservation"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Valider une réservation »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2488,7 +2500,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi 4e00de1d864ace9e (756 éléments)
+== ecran-choisi cb3e00835fa818ba (341 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2639,17 +2651,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Gérer les salles · Fiche · objet »
            a [href="#/modele/objets/reservations/Salle"] « Salle »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="reservations:gerer-salles" href="#/modele/ecrans?nouveau=reservations/gerer-salles"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:reservations:salle-detail"]
            summary [aria-label="Actions sur « Écran « Salle » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Salle » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:reservations:salle-detail" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:salle-detail\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"reservations\",\"ecran\":\"salle-detail\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"titre\":\"Supprimer l'écran « Salle » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"reservations\",\"vue\":\"ecrans\"}}" data-menu="ecran:reservations:salle-detail"]
               wf-icon
@@ -2676,566 +2686,153 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-             option
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="reservations:salle-detail"]
-          p [class="studio-petit"] « Salle — Baobab · tel que le voit Fatou Ndiaye, gestionnaire des salles »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Salle » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Salle »
-              div [class="wf-heading-actions"]
-            wf-columns
-             div [class="wf-columns"]
-              wf-card
-               section [class="wf-card"]
-                header [class="wf-card-head"]
-                 div
-                  h3 [class="wf-card-title"] « Identité »
-                div [class="wf-card-body"]
-                 wf-input
-                  div [class="wf-field"]
-                   label [class="wf-label"] « Nom »
-                    span [class="wf-req"] « * »
-                   span [class="wf-input-wrap"]
-                    input [class="wf-control"]
-                 wf-select
-                  div [class="wf-field"]
-                   label [class="wf-label"] « Type »
-                    span [class="wf-req"] « * »
-                   select [class="wf-control"]
-                    option
-                    option
-                    option
-                    option
-                 wf-input
-                  div [class="wf-field"]
-                   label [class="wf-label"] « Capacité »
-                    span [class="wf-req"] « * »
-                   span [class="wf-input-wrap"]
-                    input [class="wf-control"]
-                 wf-switch
-                  label [class="wf-switch"]
-                   input [role="switch"]
-                   span [class="wf-switch-track"]
-                   span « Active »
-              wf-card
-               section [class="wf-card"]
-                header [class="wf-card-head"]
-                 div
-                  h3 [class="wf-card-title"] « Emplacement »
-                div [class="wf-card-body"]
-                 wf-input
-                  div [class="wf-field"]
-                   label [class="wf-label"] « Localisation »
-                   span [class="wf-input-wrap is-area"]
-                    textarea [class="wf-control"] « Bâtiment A, 2e étage »
-                 wf-placeholder
-                  div [class="wf-ph wf-ph-image"]
-                   svg [aria-hidden="true" class="wf-ph-x"]
-                   span [class="wf-ph-label"] « Photo : aucune image »
-                    svg [aria-hidden="true" class="wf-ico"]
-            wf-row
-             div [class="wf-row" data-align="end" data-valign="end"]
-              wf-button
-               button [class="wf-btn wf-btn-ghost"]
-                span « Supprimer »
-              wf-button
-               button [class="wf-btn wf-btn-primary"]
-                span « Enregistrer »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-salle-detail" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (13) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Salle »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="reservations:salle-detail"]
+           p [class="studio-petit"] « Salle — Baobab · tel que le voit Fatou Ndiaye, gestionnaire des salles »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Salle » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/0"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Salle »
+               div [class="wf-heading-actions"]
+             wf-columns [data-noeud="/content/1"]
+              div [class="wf-columns"]
+               wf-card [data-noeud="/content/1/columns/content/0"]
+                section [class="wf-card"]
+                 header [class="wf-card-head"]
+                  div
+                   h3 [class="wf-card-title"] « Identité »
+                 div [class="wf-card-body"]
+                  wf-input [data-noeud="/content/1/columns/content/0/card/content/0"]
+                   div [class="wf-field"]
+                    label [class="wf-label"] « Nom »
+                     span [class="wf-req"] « * »
+                    span [class="wf-input-wrap"]
+                     input [class="wf-control"]
+                  wf-select [data-noeud="/content/1/columns/content/0/card/content/1"]
+                   div [class="wf-field"]
+                    label [class="wf-label"] « Type »
+                     span [class="wf-req"] « * »
+                    select [class="wf-control"]
+                     option
+                     option
+                     option
+                     option
+                  wf-input [data-noeud="/content/1/columns/content/0/card/content/2"]
+                   div [class="wf-field"]
+                    label [class="wf-label"] « Capacité »
+                     span [class="wf-req"] « * »
+                    span [class="wf-input-wrap"]
+                     input [class="wf-control"]
+                  wf-switch [data-noeud="/content/1/columns/content/0/card/content/3"]
+                   label [class="wf-switch"]
+                    input [role="switch"]
+                    span [class="wf-switch-track"]
+                    span « Active »
+               wf-card [data-noeud="/content/1/columns/content/1"]
+                section [class="wf-card"]
+                 header [class="wf-card-head"]
+                  div
+                   h3 [class="wf-card-title"] « Emplacement »
+                 div [class="wf-card-body"]
+                  wf-input [data-noeud="/content/1/columns/content/1/card/content/0"]
+                   div [class="wf-field"]
+                    label [class="wf-label"] « Localisation »
+                    span [class="wf-input-wrap is-area"]
+                     textarea [class="wf-control"] « Bâtiment A, 2e étage »
+                  wf-placeholder [data-noeud="/content/1/columns/content/1/card/content/1"]
+                   div [class="wf-ph wf-ph-image"]
+                    svg [aria-hidden="true" class="wf-ph-x"]
+                    span [class="wf-ph-label"] « Photo : aucune image »
+                     svg [aria-hidden="true" class="wf-ico"]
+             wf-row [data-noeud="/content/2"]
+              div [class="wf-row" data-align="end" data-valign="end"]
+               wf-button [data-noeud="/content/2/row/content/0"]
+                button [class="wf-btn wf-btn-ghost"]
+                 span « Supprimer »
+               wf-button [data-noeud="/content/2/row/content/1"]
+                button [class="wf-btn wf-btn-primary"]
+                 span « Enregistrer »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"] « Salle »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/0"]
-             summary [aria-label="Actions sur « En-tête « Salle » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Salle » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/0" data-panneau="composant:/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Salle » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « Colonnes »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1"]
-             summary [aria-label="Actions sur « Colonnes »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Colonnes »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"columns\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"columns\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"columns\",\"geste\":\"retirer\"},\"titre\":\"Retirer Colonnes de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Identité »
-             span [class="studio-petit"] « Carte »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/0"]
-             summary [aria-label="Actions sur « Carte « Identité » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Carte « Identité » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0" data-panneau="composant:/content/1/columns/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0" data-panneau="composant:/content/1/columns/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0" data-panneau="composant:/content/1/columns/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0" data-panneau="composant:/content/1/columns/content/0:champ"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0\",\"type\":\"card\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0\",\"type\":\"card\",\"geste\":\"retirer\"},\"titre\":\"Retirer Carte « Identité » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/0/card/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Nom »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/0/card/content/0"]
-             summary [aria-label="Actions sur « Champ « Nom » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Nom » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/0" data-panneau="composant:/content/1/columns/content/0/card/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/0" data-panneau="composant:/content/1/columns/content/0/card/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/0" data-panneau="composant:/content/1/columns/content/0/card/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/0\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/0/card/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Nom » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/0/card/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Type »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/0/card/content/1"]
-             summary [aria-label="Actions sur « Champ « Type » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Type » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1" data-panneau="composant:/content/1/columns/content/0/card/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1" data-panneau="composant:/content/1/columns/content/0/card/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1" data-panneau="composant:/content/1/columns/content/0/card/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/1\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/1\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/0/card/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/1\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Type » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/0/card/content/2"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Capacité »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/0/card/content/2"]
-             summary [aria-label="Actions sur « Champ « Capacité » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Capacité » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2" data-panneau="composant:/content/1/columns/content/0/card/content/2:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2" data-panneau="composant:/content/1/columns/content/0/card/content/2:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2" data-panneau="composant:/content/1/columns/content/0/card/content/2:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/2\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/2\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/0/card/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/2\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Capacité » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/2"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/0/card/content/3"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Active »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/0/card/content/3"]
-             summary [aria-label="Actions sur « Champ « Active » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Active » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/3" data-panneau="composant:/content/1/columns/content/0/card/content/3:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/3" data-panneau="composant:/content/1/columns/content/0/card/content/3:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/3" data-panneau="composant:/content/1/columns/content/0/card/content/3:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/3" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/3\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/0/card/content/3\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/0/card/content/3\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Active » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/0/card/content/3"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Emplacement »
-             span [class="studio-petit"] « Carte »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/1"]
-             summary [aria-label="Actions sur « Carte « Emplacement » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Carte « Emplacement » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1" data-panneau="composant:/content/1/columns/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1" data-panneau="composant:/content/1/columns/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1" data-panneau="composant:/content/1/columns/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1" data-panneau="composant:/content/1/columns/content/1:champ"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1\",\"type\":\"card\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1\",\"type\":\"card\",\"geste\":\"retirer\"},\"titre\":\"Retirer Carte « Emplacement » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/1/card/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Localisation »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/1/card/content/0"]
-             summary [aria-label="Actions sur « Champ « Localisation » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Localisation » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/0" data-panneau="composant:/content/1/columns/content/1/card/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/0" data-panneau="composant:/content/1/columns/content/1/card/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/0" data-panneau="composant:/content/1/columns/content/1/card/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1/card/content/0\",\"type\":\"field\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/1/card/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1/card/content/0\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Localisation » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1/columns/content/1/card/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Photo »
-             span [class="studio-petit"] « Champ »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/1/columns/content/1/card/content/1"]
-             summary [aria-label="Actions sur « Champ « Photo » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Champ « Photo » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/1" data-panneau="composant:/content/1/columns/content/1/card/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/1" data-panneau="composant:/content/1/columns/content/1/card/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/1" data-panneau="composant:/content/1/columns/content/1/card/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1/card/content/1\",\"type\":\"field\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1/columns/content/1/card/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1/columns/content/1/card/content/1\",\"type\":\"field\",\"geste\":\"retirer\"},\"titre\":\"Retirer Champ « Photo » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/1/columns/content/1/card/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « Rangée »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/2"]
-             summary [aria-label="Actions sur « Rangée »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Rangée »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2" data-panneau="composant:/content/2:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2" data-panneau="composant:/content/2:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2" data-panneau="composant:/content/2:champ"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"row\",\"geste\":\"retirer\"},\"titre\":\"Retirer Rangée de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/2"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2/row/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Supprimer »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/2/row/content/0"]
-             summary [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Supprimer » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/0" data-panneau="composant:/content/2/row/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/2/row/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Supprimer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/2/row/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2/row/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Enregistrer »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:salle-detail:/content/2/row/content/1"]
-             summary [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Enregistrer » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:salle-detail:/content/2/row/content/1" data-panneau="composant:/content/2/row/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:salle-detail:/content/2/row/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2/row/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2/row/content/1\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Enregistrer » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:salle-detail:/content/2/row/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-section" data-composant="/content/1/columns/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/0"] « Identité »
+             span [class="wf-sr"] « Section »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/0/card/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/0/card/content/0"] « Nom »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/0/card/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/0/card/content/1"] « Type »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/0/card/content/2"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/0/card/content/2"] « Capacité »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/0/card/content/3"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/0/card/content/3"] « Active »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-section" data-composant="/content/1/columns/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/1"] « Emplacement »
+             span [class="wf-sr"] « Section »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/1/card/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/1/card/content/0"] « Localisation »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-champ" data-composant="/content/1/columns/content/1/card/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1/columns/content/1/card/content/1"] « Photo »
+             span [class="wf-sr"] « Champ »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-groupe"] « Boutons »
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/2/row/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2/row/content/0"] « Supprimer »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/2/row/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2/row/content/1"] « Enregistrer »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="ecran"]

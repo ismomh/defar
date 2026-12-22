@@ -6,6 +6,7 @@
 // Module pur : les données arrivent par ctx.source (lectures synchrones de l'API du moteur) et les liens
 // par ctx.liens (le plan des pages). Rien n'est écrit ici.
 import { arobaseDeLien, cellule, echapper, elementDeListe, etiqueter } from './html.js';
+import { reperer } from './reperes.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
 import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 import { fenetre, ordonnerLignes, requeteCalendrier, valeurDuChemin as valeurServie } from '../calendrier.js';
@@ -139,8 +140,11 @@ function traduire(contenu, ctx) {
 function traduireNoeud(n, ctx) {
   if (typeof n === 'string' || typeof n === 'number') return n;
   const d = decomposer(n);
-  if (!d) return null;
-  const [nom, corps] = d;
+  // Studio : le repère du composant (son pointeur dans l'écran), s'il en porte un, passe à ce qu'il devient.
+  return d ? reperer(d[1], traduireComposant(d, ctx)) : null;
+}
+
+function traduireComposant([nom, corps], ctx) {
 
   // Aperçu du studio (option `etiquettes` des pages, docs/conception-studio-echelle.md, section 9) : un composant
   // réservé ou conditionné porte son étiquette au lieu d'une note ; masqué par sa condition, il est compté.

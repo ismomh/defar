@@ -77,9 +77,6 @@ async function agirSurSaisie(action, element) {
   if (action === 'saisie-envoyer') {
     const s = JSON.parse(element.dataset.saisie);
     const r = await envoyer({ element: s.element, operation: operationDuBouton(s) });
-    // Un composant monté ou descendu change de pointeur : le panneau ouvert, indexé par pointeur, se referme (sans quoi il
-    // passait au composant voisin ; relecture de l'étape 9, remarque 7).
-    if (r && !r.sansEffet && s.construire === 'composant' && ['monter', 'descendre'].includes(s.args?.geste) && etat.panneau?.startsWith('composant:')) etat.panneau = null;
     if (r && !saisieEnCours()) dessiner();
     return true;
   }

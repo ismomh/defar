@@ -1496,7 +1496,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans 363175e98cd2ddb8 (214 éléments)
+== ecrans f85e82bb58e79e5b (234 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1684,21 +1684,37 @@ body [class="studio-app"]
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/achats/administrer-referentiels/categorie-list"] « Catégories d'achat »
           a [href="#/modele/ecrans/achats/administrer-referentiels/unite-list"] « Unités de mesure »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:administrer-referentiels" href="#/modele/ecrans?nouveau=achats/administrer-referentiels"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Administrer les listes de référence »
          li « : »
           strong « Approuver les demandes »
           span [class="studio-petit"] « 1 écran »
           a [href="#/modele/ecrans/achats/approuver-demandes/demande-approbation"] « Demandes à approuver »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:approuver-demandes" href="#/modele/ecrans?nouveau=achats/approuver-demandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Approuver les demandes »
          li « : , , »
           strong « Demander un achat »
           span [class="studio-petit"] « 3 écrans »
           a [href="#/modele/ecrans/achats/demander-achat/demande-assistant"] « Nouvelle demande d'achat »
           a [href="#/modele/ecrans/achats/demander-achat/demande-detail"] « Demande d'achat »
           a [href="#/modele/ecrans/achats/demander-achat/demande-list"] « Mes demandes d'achat »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:demander-achat" href="#/modele/ecrans?nouveau=achats/demander-achat"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Demander un achat »
          li « : , »
           strong « Réceptionner les livraisons »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/achats/receptionner/reception-detail"] « Réception »
           a [href="#/modele/ecrans/achats/receptionner/reception-list"] « Réceptions »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:receptionner" href="#/modele/ecrans?nouveau=achats/receptionner"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Réceptionner les livraisons »
          li « : , , , »
           strong « Traiter les commandes »
           span [class="studio-petit"] « 4 écrans »
@@ -1706,6 +1722,10 @@ body [class="studio-app"]
           a [href="#/modele/ecrans/achats/traiter-commandes/fournisseur-detail"] « Fournisseur »
           a [href="#/modele/ecrans/achats/traiter-commandes/fournisseur-list"] « Fournisseurs »
           a [href="#/modele/ecrans/achats/traiter-commandes/pilotage-achats"] « Pilotage des achats »
+          a [class="studio-bouton-lien" data-creer-ecran="achats:traiter-commandes" href="#/modele/ecrans?nouveau=achats/traiter-commandes"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Traiter les commandes »
         p [class="studio-petit" data-dependances=""] « Dépend de : rh-socle (catalogue), business-lifecycle (catalogue) »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2952,7 +2972,7 @@ body [class="studio-app"]
          p [class="studio-petit"] « Aucune capacité activée n'apporte d'opération. »
          p [class="studio-petit"] « Capacités disponibles non activées, dont les opérations ne sont pas montrées : Appels sortants (integrations), Traitements planifiés (planification). Pour en utiliser une, la proposition l'active d'abord par une ligne activerCapacite (capacite, module, version). »
  noscript
-== ecran-choisi b0128afa194f0ee4 (391 éléments)
+== ecran-choisi 7895c9c7ee00bdca (316 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3130,17 +3150,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Administrer les listes de référence · Liste · objet »
            a [href="#/modele/objets/achats/CategorieAchat"] « Catégorie d'achat »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="achats:administrer-referentiels" href="#/modele/ecrans?nouveau=achats/administrer-referentiels"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:achats:categorie-list"]
            summary [aria-label="Actions sur « Écran « Catégories d'achat » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Catégories d'achat » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:achats:categorie-list" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:categorie-list\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"achats\",\"ecran\":\"categorie-list\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"titre\":\"Supprimer l'écran « Catégories d'achat » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"achats\",\"vue\":\"ecrans\"}}" data-menu="ecran:achats:categorie-list"]
               wf-icon
@@ -3167,174 +3185,101 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-             option
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="achats:categorie-list"]
-          p [class="studio-petit"] « Catégories d'achat · tel que le voit Ibrahima Sow, directeur général et administrateur »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Catégories d'achat » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Catégories d'achat »
-              div [class="wf-heading-actions"]
-               wf-button
-                button [class="wf-btn wf-btn-primary"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 span « Ajouter »
-            wf-row
-             div [class="wf-row" data-align="start" data-valign="end"]
-              wf-input
-               div [class="wf-field"]
-                span [class="wf-input-wrap has-icon"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 input [class="wf-control"]
-            wf-table
-             div [class="wf-table"]
-              div [class="wf-table-scroll"]
-               table
-                thead
-                 tr
-                  th « Code »
-                  th « Libellé »
-                  th « Plafond par demande »
-                  th « Référent »
-                tbody
-                 tr
-                  td
-                   span « FOUR »
-                  td « Fournitures de bureau »
-                  td « 3 000 000 F CFA »
-                  td
-                 tr
-                  td
-                   span « INFO »
-                  td « Matériel informatique »
-                  td « 20 000 000 F CFA »
-                  td « Fatou Ndiaye »
-                 tr
-                  td
-                   span « MOB »
-                  td « Mobilier de bureau »
-                  td « 10 000 000 F CFA »
-                  td « Fatou Ndiaye »
-                 tr
-                  td
-                   span « PREST »
-                  td « Prestations de service »
-                  td
-                  td « Moussa Fall »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-categorie-list" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (3) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Catégories d'achat »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="achats:categorie-list"]
+           p [class="studio-petit"] « Catégories d'achat · tel que le voit Ibrahima Sow, directeur général et administrateur »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Catégories d'achat » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/0"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Catégories d'achat »
+               div [class="wf-heading-actions"]
+                wf-button [data-noeud="/content/0/heading/content/0"]
+                 button [class="wf-btn wf-btn-primary"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  span « Ajouter »
+             wf-row
+              div [class="wf-row" data-align="start" data-valign="end"]
+               wf-input
+                div [class="wf-field"]
+                 span [class="wf-input-wrap has-icon"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  input [class="wf-control"]
+             wf-table [data-noeud="/content/1"]
+              div [class="wf-table"]
+               div [class="wf-table-scroll"]
+                table
+                 thead
+                  tr
+                   th « Code »
+                   th « Libellé »
+                   th « Plafond par demande »
+                   th « Référent »
+                 tbody
+                  tr
+                   td
+                    span « FOUR »
+                   td « Fournitures de bureau »
+                   td « 3 000 000 F CFA »
+                   td
+                  tr
+                   td
+                    span « INFO »
+                   td « Matériel informatique »
+                   td « 20 000 000 F CFA »
+                   td « Fatou Ndiaye »
+                  tr
+                   td
+                    span « MOB »
+                   td « Mobilier de bureau »
+                   td « 10 000 000 F CFA »
+                   td « Fatou Ndiaye »
+                  tr
+                   td
+                    span « PREST »
+                   td « Prestations de service »
+                   td
+                   td « Moussa Fall »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"] « Catégories d'achat »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/0"]
-             summary [aria-label="Actions sur « En-tête « Catégories d'achat » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Catégories d'achat » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:categorie-list:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Catégories d'achat » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/0/heading/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Ajouter »
-             span [class="studio-petit"] « Bouton »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/0/heading/content/0"]
-             summary [aria-label="Actions sur « Bouton « Ajouter » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Bouton « Ajouter » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/0/heading/content/0" data-panneau="composant:/content/0/heading/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0/heading/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0/heading/content/0\",\"type\":\"button\",\"geste\":\"retirer\"},\"titre\":\"Retirer Bouton « Ajouter » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/0/heading/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « code »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-groupe"] « Boutons »
+           li [class="studio-plan-ligne est-bouton" data-composant="/content/0/heading/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0/heading/content/0"] « Ajouter »
+             span [class="wf-sr"] « Bouton »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-tableau" data-composant="/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1"] « Code, Libellé, Plafond par demande »
              span [class="studio-petit"] « Tableau »
-            details [class="studio-menu-actions" data-menu-actions="composant:categorie-list:/content/1"]
-             summary [aria-label="Actions sur « Tableau « code » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Tableau « code » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:categorie-list:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:categorie-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"table\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"achats\",\"fonctionnalite\":\"administrer-referentiels\",\"nom\":\"categorie-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"table\",\"geste\":\"retirer\"},\"titre\":\"Retirer Tableau « code » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:categorie-list:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="fonctionnalite"]

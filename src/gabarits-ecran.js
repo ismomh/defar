@@ -328,7 +328,7 @@ export function remarquesDeLEcran(espace, module, ecran) {
   return remarques;
 }
 
-const nomDeRegle = (titre, pris) => {
+export const nomDeRegle = (titre, pris) => {
   const mots = (nomDEcran(titre) ?? 'filtre').split('-');
   const base = mots.map((m, i) => (i ? m.charAt(0).toUpperCase() + m.slice(1) : m)).join('');
   let nom = base;

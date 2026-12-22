@@ -1418,7 +1418,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans c539a47e20682914 (169 éléments)
+== ecrans 6c0d17574ee51125 (177 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1578,11 +1578,19 @@ body [class="studio-app"]
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/fournitures/commander-fournitures/demande-commande-list"] « Demandes à commander »
           a [href="#/modele/ecrans/fournitures/commander-fournitures/demande-commande"] « Commande de fournitures »
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:commander-fournitures" href="#/modele/ecrans?nouveau=fournitures/commander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Commander les fournitures »
          li « : , »
           strong « Demander des fournitures »
           span [class="studio-petit"] « 2 écrans »
           a [href="#/modele/ecrans/fournitures/demander-fournitures/demande-detail"] « Demande de fournitures »
           a [href="#/modele/ecrans/fournitures/demander-fournitures/demande-list"] « Demandes de fournitures »
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:demander-fournitures" href="#/modele/ecrans?nouveau=fournitures/demander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
+           span [class="wf-sr"] « dans Demander des fournitures »
         p [class="studio-petit" data-dependances=""] « Dépend de : business-lifecycle (catalogue) ^2.0, planification (catalogue) ^1.0, integrations (catalogue) ^1.0 »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par »
@@ -2810,7 +2818,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 925074ceeba3bea6 (345 éléments)
+== ecran-choisi a032b0efd86f0d90 (264 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2959,17 +2967,15 @@ body [class="studio-app"]
           p [class="studio-petit"] « Commander les fournitures · Liste · objet »
            a [href="#/modele/objets/fournitures/DemandeFourniture"] « Demande de fournitures »
          div [class="studio-actions-fiche"]
+          a [class="studio-bouton-lien" data-creer-ecran="fournitures:commander-fournitures" href="#/modele/ecrans?nouveau=fournitures/commander-fournitures"] « Créer un écran »
+           wf-icon
+            svg [aria-hidden="true" class="wf-ico"]
           details [class="studio-menu-actions" data-menu-actions="ecran:fournitures:demande-commande-list"]
            summary [aria-label="Actions sur « Écran « Demandes à commander » »" class="studio-menu-bouton"]
             wf-icon
              svg [aria-hidden="true" class="wf-ico"]
             span « Actions »
            ul [aria-label="Actions sur « Écran « Demandes à commander » »" class="studio-menu-liste"]
-            li
-             button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="ecran:fournitures:demande-commande-list" data-panneau="composant::champ"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span
             li
              button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"ecran:demande-commande-list\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"op\":{\"op\":\"supprimerEcran\",\"module\":\"fournitures\",\"ecran\":\"demande-commande-list\"},\"cible\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"titre\":\"Supprimer l'écran « Demandes à commander » ?\",\"ouvrir\":{\"sorte\":\"module\",\"module\":\"fournitures\",\"vue\":\"ecrans\"}}" data-menu="ecran:fournitures:demande-commande-list"]
               wf-icon
@@ -2996,157 +3002,78 @@ body [class="studio-app"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
-        div [aria-live="polite" data-modele-apercu=""]
-         div [class="studio-vu-par"]
-          wf-select [data-persona-modele=""]
-           div [class="wf-field"]
-            label [class="wf-label"] « Vu par »
-            select [class="wf-control"]
-             option
-             option
-          span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
-         section [class="studio-apercu-ecran" data-apercu-ecran="fournitures:demande-commande-list"]
-          p [class="studio-petit"] « Demandes à commander · tel que le voit Fatou Ndiaye, acheteuse »
-          p [class="wf-sr"] « Aperçu figé de l'écran « Demandes à commander » : ses champs et ses boutons ne sont pas utilisables ici. »
-          div [class="studio-fenetre"]
-           div [aria-hidden="true"]
-            wf-heading
-             div [class="wf-heading"]
-              div
-               h3 [class="wf-heading-title"] « Demandes à commander »
-               p [class="wf-heading-sub"] « Les demandes soumises par les agents »
-              div [class="wf-heading-actions"]
-            wf-row
-             div [class="wf-row" data-align="start" data-valign="end"]
-              wf-input
-               div [class="wf-field"]
-                span [class="wf-input-wrap has-icon"]
-                 svg [aria-hidden="true" class="wf-ico"]
-                 input [class="wf-control"]
-            wf-table
-             div [class="wf-table"]
-              div [class="wf-table-scroll"]
-               table
-                thead
-                 tr
-                  th « Article »
-                  th « Quantité »
-                  th « Date de besoin »
-                  th « Service demandeur »
-                tbody
-                 tr
-                  td « Ramettes de papier A4 »
-                  td
-                   span « 20 »
-                  td
-                   span « 15/01/2027 »
-                  td
-                   span « Études »
-         p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
-        section [aria-labelledby="composants-demande-commande-list" class="studio-surface studio-composants-ecran" data-composants-ecran=""]
-         h3 « Composants de l'écran (3) »
-         p [class="studio-petit"] « Le rendu ci-dessus est une image figée : chaque composant se règle ici, par son menu « Actions ». »
-         ul [class="studio-arbre-composants"]
-          li [class="studio-composant" data-composant="/content/0"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"]
-             span [class="studio-petit"] « breadcrumb »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/0"]
-             summary [aria-label="Actions sur « breadcrumb »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « breadcrumb »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/0" data-panneau="composant:/content/0:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/0" data-panneau="composant:/content/0:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/0\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/0\",\"type\":\"breadcrumb\",\"geste\":\"retirer\"},\"titre\":\"Retirer breadcrumb de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/0"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/1"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « Demandes à commander »
+        div [class="studio-ecran-organise" data-ecran-organise=""]
+         div [aria-live="polite" data-modele-apercu=""]
+          div [class="studio-vu-par"]
+           wf-select [data-persona-modele=""]
+            div [class="wf-field"]
+             label [class="wf-label"] « Vu par »
+             select [class="wf-control"]
+              option
+              option
+           span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+          section [class="studio-apercu-ecran" data-apercu-ecran="fournitures:demande-commande-list"]
+           p [class="studio-petit"] « Demandes à commander · tel que le voit Fatou Ndiaye, acheteuse »
+           p [class="wf-sr"] « Aperçu figé de l'écran « Demandes à commander » : ses champs et ses boutons ne sont pas utilisables ici. »
+           div [class="studio-fenetre"]
+            div [aria-hidden="true"]
+             wf-heading [data-noeud="/content/1"]
+              div [class="wf-heading"]
+               div
+                h3 [class="wf-heading-title"] « Demandes à commander »
+                p [class="wf-heading-sub"] « Les demandes soumises par les agents »
+               div [class="wf-heading-actions"]
+             wf-row
+              div [class="wf-row" data-align="start" data-valign="end"]
+               wf-input
+                div [class="wf-field"]
+                 span [class="wf-input-wrap has-icon"]
+                  svg [aria-hidden="true" class="wf-ico"]
+                  input [class="wf-control"]
+             wf-table [data-noeud="/content/2"]
+              div [class="wf-table"]
+               div [class="wf-table-scroll"]
+                table
+                 thead
+                  tr
+                   th « Article »
+                   th « Quantité »
+                   th « Date de besoin »
+                   th « Service demandeur »
+                 tbody
+                  tr
+                   td « Ramettes de papier A4 »
+                   td
+                    span « 20 »
+                   td
+                    span « 15/01/2027 »
+                   td
+                    span « Études »
+          p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. »
+         aside [aria-labelledby="titre-plan" class="studio-plan" data-plan-ecran=""]
+          div [class="studio-plan-tete"]
+           h3 « Plan de l'écran »
+           wf-button [data-action="panneau-ouvrir" data-panneau="plan:ajout"]
+            button [class="wf-btn"]
+             svg [aria-hidden="true" class="wf-ico"]
+             span « Ajouter »
+          ul [class="studio-plan-lignes" data-plan-lignes=""]
+           li [class="studio-plan-ligne est-autre est-absent" data-composant="/content/0"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/0"]
+             span [class="studio-petit"] « Fil d'Ariane »
+             span [class="wf-sr" data-absent=""] « (pas montré ici) »
+           li [class="studio-plan-ligne est-autre" data-composant="/content/1"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/1"] « Demandes à commander »
              span [class="studio-petit"] « En-tête »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/1"]
-             summary [aria-label="Actions sur « En-tête « Demandes à commander » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « En-tête « Demandes à commander » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:libelle"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/1" data-panneau="composant:/content/1:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/1" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"descendre\"}}"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/1\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/1\",\"type\":\"heading\",\"geste\":\"retirer\"},\"titre\":\"Retirer En-tête « Demandes à commander » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/1"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-          li [class="studio-composant" data-composant="/content/2"]
-           div [class="studio-composant-tete"]
-            span [class="studio-composant-nom"] « article »
+             span [class="wf-sr" data-absent=""]
+           li [class="studio-plan-ligne est-tableau" data-composant="/content/2"]
+            span [aria-hidden="true" class="studio-plan-poignee"]
+            button [data-action="plan-choisir" data-element="/content/2"] « Article, Quantité, Date de besoin »
              span [class="studio-petit"] « Tableau »
-            details [class="studio-menu-actions" data-menu-actions="composant:demande-commande-list:/content/2"]
-             summary [aria-label="Actions sur « Tableau « article » »" class="studio-menu-bouton"]
-              wf-icon
-               svg [aria-hidden="true" class="wf-ico"]
-              span « Actions »
-             ul [aria-label="Actions sur « Tableau « article » »" class="studio-menu-liste"]
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/2" data-panneau="composant:/content/2:roles"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="panneau-ouvrir" data-menu="composant:demande-commande-list:/content/2" data-panneau="composant:/content/2:when"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste" data-action="saisie-envoyer" data-menu="composant:demande-commande-list:/content/2" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"table\",\"geste\":\"monter\"}}" data-sens="monter"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
-              li
-               button [class="studio-menu-geste est-danger" data-action="saisie-geste" data-geste="{\"cle\":\"composant:/content/2\",\"element\":{\"sorte\":\"ecran\",\"module\":\"fournitures\",\"fonctionnalite\":\"commander-fournitures\",\"nom\":\"demande-commande-list\"},\"construire\":\"composant\",\"args\":{\"pointeur\":\"/content/2\",\"type\":\"table\",\"geste\":\"retirer\"},\"titre\":\"Retirer Tableau « article » de l'écran ?\",\"verbe\":\"Retirer\",\"sansUtilise\":true}" data-menu="composant:demande-commande-list:/content/2"]
-                wf-icon
-                 svg [aria-hidden="true" class="wf-ico"]
-                span
+             span [class="wf-sr" data-absent=""]
+          p [class="studio-petit"] « Glissez une ligne, ou Alt + ↑ ↓ au clavier. Un clic sur l'écran choisit aussi. »
         section [class="studio-utilise" data-utilise-par=""]
          h3 « Utilisé par (1) »
          div [class="studio-utilise-groupe" data-utilise-sorte="fonctionnalite"]
