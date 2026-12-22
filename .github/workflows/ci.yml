@@ -12,6 +12,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Un dépôt Maven qui ne répond plus est relancé au bout d'une minute, au lieu de bloquer un job trente minutes.
+env:
+  MAVEN_ARGS: -Daether.connector.requestTimeout=60000 -Daether.connector.http.retryHandler.count=3
+
 jobs:
   fabrique:
     name: Fabrique (schémas, validateur, moteur de référence, chaîne, assistant, maquettes)

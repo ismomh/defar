@@ -545,7 +545,8 @@ const cible = {
     const buts = ['package'];
     const reglages = [];
     if (image) {
-      buts.push('jib:buildTar');
+      // Nom complet : le préfixe « jib » ferait chercher le plugin dans tous les groupes, et cacherait un téléchargement échoué.
+      buts.push('com.google.cloud.tools:jib-maven-plugin:buildTar');
       if (image.base) reglages.push(`-Ddefar.image.base=${image.base}`);
       if (image.nom) reglages.push(`-Ddefar.image.nom=${image.nom}`);
     }
