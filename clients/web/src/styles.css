@@ -94,6 +94,16 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-titre-ligne { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 /* Au-dessus du nom d'un enregistrement : sa nature et son état. */
 .df-surtitre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; font-size: 13px; color: var(--df-texte-discret); }
+/* En-tête déclaré d'une fiche : référence, marques, sous-titre, valeurs mises en avant. */
+.df-reference { font-variant-numeric: tabular-nums; }
+.df-marque-de-fiche { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--df-attention); border-radius: 11px; color: var(--df-attention); font-size: 12px; font-weight: 500; }
+.df-suite { display: flex; flex-wrap: wrap; align-items: center; margin: 2px 0 0; color: var(--df-texte-discret); font-size: 13px; }
+.df-suite > span + span::before { content: '·'; margin: 0 6px; }
+.df-valeurs-en-avant { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin: 10px 0 0; }
+.df-valeurs-en-avant > div { min-width: 0; }
+.df-valeurs-en-avant dt { color: var(--df-texte-discret); font-size: 12px; }
+.df-valeurs-en-avant dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.df-valeurs-en-avant > div:first-child dd { font-size: 18px; }
 .df-compte { color: var(--df-texte-discret); font-size: 13px; font-variant-numeric: tabular-nums; }
 .df-autres-actions { display: flex; flex-direction: column; gap: 4px; }
 .df-autres-actions .ant-btn { justify-content: flex-start; }

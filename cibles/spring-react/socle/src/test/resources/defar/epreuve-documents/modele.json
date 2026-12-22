@@ -1100,6 +1100,21 @@
       "title": "Demande de sortie",
       "template": "form",
       "entity": "materiel:DemandeSortie",
+      "header": {
+        "reference": "numero",
+        "subtitle": [
+          "demandeur",
+          "beneficiaire"
+        ],
+        "values": [
+          "quantite",
+          "equipement",
+          "dateSortie"
+        ],
+        "marks": [
+          "urgent"
+        ]
+      },
       "content": [
         {
           "breadcrumb": {
@@ -1301,6 +1316,21 @@
       "title": "Sortie à viser",
       "template": "form",
       "entity": "materiel:DemandeSortie",
+      "header": {
+        "reference": "numero",
+        "subtitle": [
+          "demandeur",
+          "beneficiaire"
+        ],
+        "values": [
+          "quantite",
+          "equipement",
+          "dateSortie"
+        ],
+        "marks": [
+          "urgent"
+        ]
+      },
       "content": [
         {
           "breadcrumb": {

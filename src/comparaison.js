@@ -84,6 +84,7 @@ const PROPRIETES_NOTIFICATION = {
   ...COMMUNES, entity: ['entité', 'f'], channels: ['canaux', 'mp'], subject: ['objet', 'm'], body: ['texte', 'm'], screen: ['écran ouvert', 'm'], to: ['destinataires', 'mp'],
 };
 const PROPRIETES_ECRAN = { ...COMMUNES, template: ['gabarit', 'm'], entity: ['entité', 'f'], id: ['identifiant', 'm'], roles: ['rôles autorisés', 'mp'] };
+const PROPRIETES_EN_TETE = { reference: ['référence de l\'en-tête', 'f'], subtitle: ['sous-titre de l\'en-tête', 'm'], values: ['valeurs mises en avant', 'fp'], marks: ['marques de l\'en-tête', 'fp'] };
 const PROPRIETES_COMPOSANT = {
   ...COMMUNES, subtitle: ['sous-titre', 'm'], content: ['texte', 'm'], hint: ['indication', 'f'], placeholder: ['texte indicatif', 'm'],
   bind: ['donnée affichée', 'f'], transition: ['transition', 'f'], operation: ['opération', 'f'], screen: ['écran ouvert', 'm'],
@@ -1016,7 +1017,13 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const marquer = ctx.marquer ?? (() => {});
   const titre = titreEcran(apres.title ? apres : avant, fichier, ctx);
   const lisibleEcran = (k, v) => (k === 'entity' ? L.entite(module, v) : k === 'roles' && Array.isArray(v) ? v.map((r) => L.role(module, r)) : v);
-  const proprietes = phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content'], lisible: lisibleEcran });
+  // L'en-tête d'une fiche, partie par partie, ses attributs par leur libellé.
+  const membreDeLEcran = (doc) => (x) => (doc.entity ? L.membre(module, doc.entity, x) : x);
+  const lisibleEnTete = (_k, v) => (Array.isArray(v) ? v.map(membreDeLEcran(apres.entity ? apres : avant)) : membreDeLEcran(apres.entity ? apres : avant)(v));
+  const proprietes = [
+    ...phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content', 'header'], lisible: lisibleEcran }),
+    ...phrasesProprietes(PROPRIETES_EN_TETE, avant.header, apres.header, { lisible: lisibleEnTete }),
+  ];
   if (proprietes.length) {
     sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Écran ${titre} : ${proprietes.join(' ; ')}.`,
       technique: technique({ ...avant, content: undefined }, { ...apres, content: undefined }) });

@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { Api } from '../api/api';
 import { ClientHttp } from '../api/client';
-import type { Ecran, Enregistrement, FormatDExport, MetaPublique, MetaSession, ModeleDEcran, Reference } from '../api/types';
+import type { Ecran, EnTeteDEcran, Enregistrement, FormatDExport, MetaPublique, MetaSession, ModeleDEcran, Reference } from '../api/types';
 import { ContexteApplication, ContexteSocle } from '../contexte';
 import type { Formulaire } from '../ecrans/formulaire';
 import { Contenu } from '../rendu';
@@ -26,6 +26,8 @@ export interface OptionsDeBanc {
   reponses?: Record<string, unknown>;
   /** Modèle d'écran (défaut : form avec un formulaire, dashboard sinon). */
   template?: ModeleDEcran;
+  /** En-tête déclaré par l'écran. */
+  header?: EnTeteDEcran;
   /** Adresse de départ du routeur (« /?etape=2 »). */
   adresse?: string;
   /** Délai des réponses de l'API simulée, en millisecondes. */
@@ -77,7 +79,7 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
   const contenu = normaliserContenu(contenuBrut);
   const entite = options.entite === undefined ? 'atelier:Commande' : options.entite;
   const formulaire = options.enregistrement !== undefined || options.formulaire ? formulaireFactice(options.enregistrement ?? null, options.formulaire) : null;
-  const ecran: Ecran = { module: 'atelier', feature: 'atelier:commander', id: 'banc', title: 'Banc', template: options.template ?? (formulaire ? 'form' : 'dashboard'), entity: entite, content: [] };
+  const ecran: Ecran = { module: 'atelier', feature: 'atelier:commander', id: 'banc', title: 'Banc', template: options.template ?? (formulaire ? 'form' : 'dashboard'), entity: entite, header: options.header, content: [] };
   const contexte: ContexteDEcran = {
     ref: 'atelier:banc', ecran, entite, contenu, formulaire,
     conditions: options.conditions === undefined ? {} : options.conditions,

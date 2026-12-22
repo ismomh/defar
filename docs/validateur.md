@@ -68,6 +68,8 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `role-sans-acces` ⚠ | screens/*.json | Le rôle d'un composant a accès à la fonctionnalité de l'écran |
 | `vues-sans-liste` | screens/*.json | `views` va sur un `table` ou un `list` relié par `bind`, sans `relation` ni `selectable` |
 | `vue-en-double` | screens/*.json | Les `name` des vues d'une liste sont uniques ; leur `filter` et leur `sort` sont vérifiés comme ceux du composant |
+| `en-tete-sans-fiche` | screens/*.json | `header` va sur un écran `form` |
+| `en-tete-incompatible` | screens/*.json | Une valeur de l'en-tête se lit en une ligne (ni fichier, ni image, ni texte long, ni relation multiple) ; une marque est un booléen. Un chemin inconnu donne `reference-inconnue` |
 | `ouverture-invalide`, `ouverture-sans-fiche` | screens/*.json | `open` d'un tableau ou d'une liste vaut `side`, `split`, `center` ou `page`, et la ligne ouvre un écran `form` de la même entité ou la fiche générée |
 | `vue-introuvable` | scenarios.json | La `view` d'une étape `list` est déclarée par une liste de l'écran cité |
 | `export-sans-tableau` | screens/*.json | Le `target` d'un bouton `"operation": "export"` est l'`id` d'un tableau exportable de l'écran (liste ou synthèse, sans `relation`) ; en avertissement ⚠ quand le bouton n'a pas de `target` et que l'écran n'a aucun tableau à exporter |

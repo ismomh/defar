@@ -115,6 +115,12 @@ Le contenu d'un écran est au format JSON de wf : une chaîne (HTML, assaini ava
 répondu « vrai » pour la règle (`POST /api/screens/…/conditions`, réévalué pendant la saisie). Un
 composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin ne casse que son composant.
 
+### En-tête d'une fiche
+
+`ecrans/EnTete.tsx` dessine l'attribut `header` de l'écran autour du titre principal : référence et marques à côté de l'état, sous-titre, valeurs
+mises en avant. Les valeurs sont celles de l'enregistrement, pas de la saisie en cours ; une valeur vide ou que la personne ne lit pas n'y paraît
+pas. `sansRepetition` retire du reste de la fiche les champs en lecture seule déjà montrés, et les blocs devenus vides.
+
 ### Listes
 
 `rendu/Tableau.tsx`, sur le `Table` d'Ant Design (décisions DT-1 à DT-11, [registre](decisions/registre.md), DA-18). Rien de nouveau dans le

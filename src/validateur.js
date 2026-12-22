@@ -2,6 +2,7 @@
 // Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
 // valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
 import { verifierCourriels } from './validateur-courriels.js';
+import { verifierEnTete } from './validateur-en-tete.js';
 import { tableauAExporter } from './tableaux-exportes.js';
 import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
@@ -1314,6 +1315,7 @@ class Verification {
         verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
         verifierModeleEcran(this, ecran, fichier, contexte);
+        verifierEnTete(this, m, ecran, fichier);
       }
     }
   }

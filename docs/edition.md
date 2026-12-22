@@ -61,7 +61,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierDroits` | `module`, `role` (existant), `entite`, `acces` (`read`, `write`, `none`), `attributs` (`{ membre: accès }`, `null` retire l'exception), `filtre` (`{ rule, … }`, `null` le retire), `creation`, `modification`, `suppression` (`false` retire ce droit à un accès `write`, `null` le rétablit) — droits d'un rôle existant ; forme courte (`"read"`) quand il ne reste que l'accès |
 | `retirerDroits` | `module`, `role`, `entite` |
 | `ajouterEcran` | `module`, `fonctionnalite`, `ecran` (identifiant, nom du fichier), `titre`, `gabarit` (`form`), `entite`, `description`, `contenu` (composants wf) |
-| `modifierEcran` | `module`, `ecran`, `changements` (`title`, `description`, `template`, `entity`) |
+| `modifierEcran` | `module`, `ecran`, `changements` (`title`, `description`, `template`, `entity`, `header` donné en entier, `null` pour le retirer) |
 | `ajouterComposant` | `module`, `ecran`, `parent` (pointeur JSON du composant parent dans l'écran ; vide = racine), `slot` (emplacement nommé du parent), `position` (défaut : à la fin), `composant` (objet à une clé), `parentAttendu` |
 | `retirerComposant` | `module`, `ecran`, `composant` (pointeur JSON, ex. `/content/1/card/content/0`), `attendu` |
 | `deplacerComposant` | `module`, `ecran`, `composant`, `parent`, `slot`, `position` (rang dans la liste de destination, le composant une fois retiré), `attendu`, `parentAttendu` |

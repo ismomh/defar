@@ -14,6 +14,7 @@
       "enum": ["list", "form", "masterDetail", "dashboard", "wizard", "calendar"]
     },
     "entity": { "description": "Entité du module affichée par l'écran ; les bind s'y rapportent.", "$ref": "../domain/v1.json#/$defs/typeName" },
+    "header": { "$ref": "#/$defs/header" },
     "content": { "$ref": "#/$defs/content" }
   },
   "required": ["id", "title", "template", "content"],
@@ -27,6 +28,18 @@
   ],
 
   "$defs": {
+    "header": {
+      "description": "En-tête d'une fiche (template form) : ce qui se lit d'abord, au-dessus de son contenu (docs/conception-en-tete-de-fiche.md). Des attributs de l'entité, ou des chemins à travers ses relations ; de la présentation seulement, sans effet sur les droits.",
+      "type": "object",
+      "properties": {
+        "reference": { "description": "Référence du dossier, avant son état.", "$ref": "#/$defs/bindPath" },
+        "subtitle": { "description": "Valeurs lues à la suite sous le titre (demandeur, site, catégorie).", "type": "array", "items": { "$ref": "#/$defs/bindPath" }, "minItems": 1, "maxItems": 4, "uniqueItems": true },
+        "values": { "description": "Valeurs mises en avant avec leur libellé ; la première est la plus grande.", "type": "array", "items": { "$ref": "#/$defs/bindPath" }, "minItems": 1, "maxItems": 4, "uniqueItems": true },
+        "marks": { "description": "Attributs booléens : leur libellé s'affiche à côté de l'état quand ils sont vrais.", "type": "array", "items": { "$ref": "#/$defs/bindPath" }, "minItems": 1, "maxItems": 3, "uniqueItems": true }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
     "content": {
       "description": "Chaîne (HTML), nœud, ou liste de nœuds et de lignes de tableau.",
       "anyOf": [

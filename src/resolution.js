@@ -367,6 +367,7 @@ export function resoudreProjet(projet) {
           module: M, feature: F, id, title: s.document.title, description: s.document.description,
           template: s.document.template,
           entity: s.document.entity ? `${M}:${s.document.entity}` : null,
+          header: s.document.header,
           content: contenuEcran(s.document.content, M, qualifierRegle),
         });
       }

@@ -146,6 +146,10 @@ export const REFERENCES_NOYAU = {
   ],
   screen: [
     ref('/entity', 'entite'),
+    ref('/header/reference', 'chemin', { entite: '@/entity' }),
+    ref('/header/subtitle', 'chemin', { entite: '@/entity' }),
+    ref('/header/values', 'chemin', { entite: '@/entity' }),
+    ref('/header/marks', 'chemin', { entite: '@/entity' }),
     ref('/content/**/bind', 'chemin', { entite: '~composant' }),
     ref('/content/**/roles/*', 'role'),
     ref('/content/**/entity', 'entite'),

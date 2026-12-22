@@ -68,7 +68,33 @@ export function traduireEcran(ctx) {
   const { ecran } = ctx;
   const etat = { ...ctx, modales: modalesDeTransition(ecran.content), dansModale: false, dansEntete: false };
   etat.conditions = evaluerConditions(etat);
-  return traduire(ecran.content, etat);
+  const contenu = traduire(ecran.content, etat);
+  const enTete = enTeteDeFiche(ctx);
+  if (!enTete.length || !Array.isArray(contenu)) return contenu;
+  const titre = contenu.findIndex((n) => estObjet(n) && n.heading);
+  return [...contenu.slice(0, titre + 1), ...enTete, ...contenu.slice(titre + 1)];
+}
+
+/** En-tête déclaré d'une fiche (header), sous son titre : référence, marques et sous-titre, puis valeurs mises en avant. */
+function enTeteDeFiche(ctx) {
+  const { ecran, enr } = ctx;
+  if (!ecran.header || !enr || enr._nouveau) return [];
+  const lire = (chemin) => {
+    const membres = membresDuChemin(ctx, ecran.entity, chemin);
+    if (!membres) return null;
+    const v = valeurDuChemin(ctx, enr, chemin, membres);
+    const membre = membres.at(-1);
+    const ecrit = v === null || v === '' ? '' : texte(ctx, v, membre);
+    return ecrit ? { v, ecrit: echapper(ecrit), libelle: echapper(membre.label ?? membre.name) } : null;
+  };
+  const lus = (chemins) => (chemins ?? []).map(lire).filter(Boolean);
+  const { reference, marks, subtitle, values } = ecran.header;
+  const phrase = [...lus(reference ? [reference] : []).map((x) => x.ecrit), ...lus(marks).filter((x) => x.v === true).map((x) => `<strong>${x.libelle}</strong>`), ...lus(subtitle).map((x) => x.ecrit)];
+  const valeurs = lus(values);
+  return [
+    ...(phrase.length ? [`<p>${phrase.join(' · ')}</p>`] : []),
+    ...(valeurs.length ? [{ row: { content: valeurs.map((x) => `<span><small>${x.libelle}</small><br><strong>${x.ecrit}</strong></span>`) } }] : []),
+  ];
 }
 
 /**

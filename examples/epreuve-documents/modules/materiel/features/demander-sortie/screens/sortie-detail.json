@@ -4,6 +4,7 @@
   "title": "Demande de sortie",
   "template": "form",
   "entity": "DemandeSortie",
+  "header": {"reference": "numero", "subtitle": ["demandeur", "beneficiaire"], "values": ["quantite", "equipement", "dateSortie"], "marks": ["urgent"]},
   "content": [
     { "breadcrumb": { "items": ["Magasin", "Demandes de sortie", "Demande"] } },
     { "heading": { "title": "Demande de sortie", "content": [{ "field": { "bind": "statut" } }] } },
