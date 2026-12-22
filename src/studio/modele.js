@@ -13,7 +13,7 @@ export class ElementInconnu extends Error {
 
 // Étendu au chantier 13, étape 8 (docs/conception-edition-directe.md, section 14) : paramètre, rôle applicatif,
 // fonctionnalité, règle, module, et l'entité, la fonctionnalité ou l'écran d'un module du catalogue.
-const SORTES = ['entite', 'cycle', 'transition', 'ecran', 'role', 'droits', 'automatisme', 'parametre', 'roleApplicatif', 'fonctionnalite', 'regle', 'module'];
+const SORTES = ['entite', 'cycle', 'transition', 'ecran', 'role', 'droits', 'automatisme', 'parametre', 'roleApplicatif', 'fonctionnalite', 'regle', 'module', 'scenario'];
 const SANS_MODULE = new Set(['roleApplicatif']);
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 
@@ -36,7 +36,7 @@ export function decrireElement(espace, element) {
   const exigees = {
     ...(SANS_MODULE.has(sorte) ? {} : { module }),
     ...(sorte === 'module' ? {} : { nom }),
-    ...(['cycle', 'transition', 'ecran', 'automatisme'].includes(sorte) ? { fonctionnalite } : {}),
+    ...(['cycle', 'transition', 'ecran', 'automatisme', 'scenario'].includes(sorte) ? { fonctionnalite } : {}),
     ...(sorte === 'transition' ? { cycle } : {}),
     ...(sorte === 'regle' && fonctionnalite !== undefined && fonctionnalite !== null ? { fonctionnalite } : {}),
   };
@@ -120,6 +120,13 @@ export function decrireElement(espace, element) {
     if (!d || typeof d.type !== 'string' || d.type === 'workflow') throw new ElementInconnu(`l'automatisme « ${nom} » n'existe pas dans la fonctionnalité « ${fonctionnalite} »`);
     const l = d.label ?? nom;
     return { ...base, libelle: l, texte: `l'élément « ${l} » de type ${d.type} (fonctionnalité « ${L.fonctionnalite(module, fonctionnalite)} », fichier modules/${module}/features/${fonctionnalite}/${nom}.json ; il se modifie par les opérations de son type)` };
+  }
+  if (sorte === 'scenario') {
+    // Tenu à l'écart, il est inconnu ici : ce que rend cette fonction part vers l'assistant.
+    const s = lire(`modules/${module}/features/${fonctionnalite}/scenarios.json`)?.scenarios?.find((x) => x?.id === nom && !x.holdout);
+    if (!s) throw new ElementInconnu(`le scénario « ${nom} » n'existe pas dans la fonctionnalité « ${fonctionnalite} »`);
+    const l = s.label ?? nom;
+    return { ...base, libelle: `Scénario ${l}`, texte: `le scénario « ${l} » (fonctionnalité « ${L.fonctionnalite(module, fonctionnalite)} », fichier modules/${module}/features/${fonctionnalite}/scenarios.json, scénario ${nom} ; il se modifie par les opérations de scénario)` };
   }
   // ecran
   const e = lire(`modules/${module}/features/${fonctionnalite}/screens/${nom}.json`);
