@@ -21,7 +21,7 @@ import { SORTES_DE_RESSOURCES, decrireExtraction, extraireRessource, sorteDeRess
 import { ROUTES_GARDEES } from './fabrication/bon-capacites.js';
 import { lireCatalogueDisponible } from './projet.js';
 import { explicationNiveau, lecteurAvecCatalogue, texteChemin, texteCondition, textePortee } from './phrases-cloisonnement.js';
-import { contexteDesSources, phraseAvecArticle } from './phrases-documents.js';
+import { contexteDesSources, phraseAvecArticle, phraseDesRangees } from './phrases-documents.js';
 import { attenteChangee } from './etapes-scenario.js';
 import {
   lexiqueDesSources, phraseDeLaReprise, phraseDeLaSource, phraseDeColonne, phraseDeValeurFixe, phraseDesEtats, phraseDeLIdentite,
@@ -57,7 +57,7 @@ const OPTIONS = {
 };
 const PROPRIETES_RELATION = {
   ...COMMUNES, kind: ['cardinalité', 'f'], target: ['entité cible', 'f'], inverse: ['relation inverse', 'f'], composition: ['composition', 'f'],
-  default: ['valeur par défaut', 'f'], onDelete: ['effet d\'une suppression', 'm'],
+  maxItems: ['nombre de lignes au plus', 'm'], default: ['valeur par défaut', 'f'], onDelete: ['effet d\'une suppression', 'm'],
 };
 const PROPRIETES_REGLE = {
   ...COMMUNES, usage: ['usage', 'm'], entity: ['entité', 'f'], expr: ['expression', 'f'], message: ['message', 'm'],
@@ -524,7 +524,7 @@ const COMPARATEURS = {
         });
         parCle(a.relations, b.relations, {
           ajout: (n, r) => emettre({ nature: 'ajout', chemin: pointeur('entities', nom, 'relations', n),
-            resume: `Ajout de la relation ${guillemets(r.label ?? n)} de ${guillemets(libelle)} vers ${guillemets(L.entite(module, r.target))} (${CARDINALITES[r.kind] ?? r.kind}${r.composition ? ', composition' : ''}${r.required ? ', obligatoire' : ''}).` }),
+            resume: `Ajout de la relation ${guillemets(r.label ?? n)} de ${guillemets(libelle)} vers ${guillemets(L.entite(module, r.target))} (${CARDINALITES[r.kind] ?? r.kind}${r.composition ? ', composition' : ''}${r.maxItems ? `, ${pluriel(r.maxItems, 'ligne')} au plus` : ''}${r.required ? ', obligatoire' : ''}).` }),
           suppression: (n, r) => emettre({ nature: 'suppression', chemin: pointeur('entities', nom, 'relations', n),
             resume: `Suppression de la relation ${guillemets(r.label ?? n)} de ${guillemets(libelle)}.` }),
           modification: (n, x, y) => {
@@ -666,7 +666,7 @@ const COMPARATEURS = {
     };
     parCle(avant.documents, apres.documents, {
       ajout: (nom, d) => emettre({ nature: 'ajout', chemin: pointeur('documents', nom),
-        resume: `Ajout du document ${guillemets(d.label ?? nom)} sur ${guillemets(L.entite(module, d.entity))}, gabarit ${guillemets(d.template)}${d.specimens ? `, signatures tirées du registre ${guillemets(d.specimens)}` : ''}${Object.keys(d.fields ?? {}).length ? `, ${pluriel(Object.keys(d.fields).length, 'champ lié', 'champs liés')}` : ''}${(d.blank ?? []).length ? `, ${pluriel(d.blank.length, 'champ laissé vide', 'champs laissés vides')}` : ''}.` }),
+        resume: `Ajout du document ${guillemets(d.label ?? nom)} sur ${guillemets(L.entite(module, d.entity))}, gabarit ${guillemets(d.template)}${d.specimens ? `, signatures tirées du registre ${guillemets(d.specimens)}` : ''}${Object.keys(d.fields ?? {}).length ? `, ${pluriel(Object.keys(d.fields).length, 'champ lié', 'champs liés')}` : ''}${Object.entries(d.rows ?? {}).map(([, r]) => `, ${pluriel(r.count, 'rangée de lignes', 'rangées de lignes')}`).join('')}${(d.blank ?? []).length ? `, ${pluriel(d.blank.length, 'champ laissé vide', 'champs laissés vides')}` : ''}.` }),
       suppression: (nom, d) => emettre({ nature: 'suppression', chemin: pointeur('documents', nom), resume: `Suppression du document ${guillemets(d.label ?? nom)}.` }),
       modification: (nom, a, b) => {
         const D = guillemets(b.label ?? nom);
@@ -686,6 +686,13 @@ const COMPARATEURS = {
             emettre({ nature: 'suppression', chemin: pointeur('documents', nom, 'fields', champ), resume: `Document ${D} : le champ ${guillemets(champ)} n'est plus lié.` });
           },
           modification: (champ, x, y) => emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'fields', champ), resume: `Document ${D} : le champ ${guillemets(champ)} montre désormais ${phraseSource(y)} (au lieu de ${phraseSource(x)}).` }),
+        });
+        const ctxLignes = ctx.espace ? contexteDesSources(ctx.espace, module, b, nom) : null;
+        const lignes = (r) => (ctxLignes ? phraseDesRangees(r, ctxLignes) : `les lignes de ${guillemets(r.relation)}`);
+        parCle(a.rows, b.rows, {
+          ajout: (prefixe, r) => emettre({ nature: 'ajout', chemin: pointeur('documents', nom, 'rows', prefixe), resume: `Document ${D} : les champs ${guillemets(`${prefixe}.…`)} montrent ${lignes(r)}.` }),
+          suppression: (prefixe) => emettre({ nature: 'suppression', chemin: pointeur('documents', nom, 'rows', prefixe), resume: `Document ${D} : les champs ${guillemets(`${prefixe}.…`)} ne montrent plus de lignes.` }),
+          modification: (prefixe, x, y) => emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'rows', prefixe), resume: `Document ${D} : les champs ${guillemets(`${prefixe}.…`)} montrent désormais ${lignes(y)} (au lieu de ${lignes(x)}).` }),
         });
         for (const champ of (b.blank ?? []).filter((x) => !(a.blank ?? []).includes(x))) {
           emettre({ nature: 'modification', chemin: pointeur('documents', nom, 'blank', b.blank.indexOf(champ)), resume: `Document ${D} : le champ ${guillemets(champ)} est laissé vide.` });

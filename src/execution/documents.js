@@ -121,6 +121,24 @@ function imageDeLAttribut(moteur, valeur) {
 }
 
 /**
+ * Lignes répétées (rows ; docs/conception-rapports.md, décision R7) : par composition citée, l'entité des lignes et les
+ * lignes de l'enregistrement, dans l'ordre de l'écran. Un enregistrement qui a plus de lignes que de rangées (écrit
+ * avant la borne) est refusé (422) : rien n'est omis en silence.
+ */
+function lignesDesRangees(moteur, doc, ref, enr) {
+  const lignes = new Map();
+  for (const { relation, count } of Object.values(doc.rows ?? {})) {
+    const m = moteur.modele.entities[ref].members[relation];
+    const liste = moteur.lies(ref, enr, relation, m);
+    if (liste.length > count) {
+      invalide([{ path: relation, code: 'document', message: `« ${doc.label} » ne peut pas être produit : « ${m.label} » compte ${liste.length} lignes, le gabarit en contient ${count} au plus` }]);
+    }
+    lignes.set(relation, { ref: m.target, liste });
+  }
+  return lignes;
+}
+
+/**
  * Valeur d'un champ : { canon, rendu, image } où canon entre dans les valeurs canoniques, rendu est ce qu'on écrit
  * dans le champ (texte, booléen, option) et image les octets posés dans un bouton.
  */
@@ -130,7 +148,10 @@ function valeurDuChamp(moteur, contexte, champ, source) {
   if (source.status) return { canon: definitif ? MENTION_DEFINITIF : MENTION_NON_DEFINITIF };
   if (source.verification) return { canon: code ?? null };
   if (source.value !== undefined) {
-    const { valeur, membre } = valeurAuChemin(moteur, ref, enr, source.value, session, roles);
+    // Champ d'une rangée : lu depuis la ligne de ce rang ; une rangée sans ligne reste vide.
+    const rangee = source.row ? contexte.lignes.get(source.row.relation) : null;
+    const depart = rangee ? { ref: rangee.ref, enr: rangee.liste[source.row.index - 1] } : { ref, enr };
+    const { valeur, membre } = depart.enr ? valeurAuChemin(moteur, depart.ref, depart.enr, source.value, session, roles) : { valeur: null, membre: null };
     if (type === 'checkbox') return { canon: typeof valeur === 'boolean' ? valeur : null };
     if (type === 'radio' || type === 'dropdown' || type === 'list') {
       if (valeur === null || valeur === undefined || valeur === '') return { canon: null };
@@ -174,7 +195,7 @@ function valeurDuChamp(moteur, contexte, champ, source) {
 export function valeursCanoniques(moteur, refDoc, ref, enr, { session = moteur.SYSTEME, roles = [], definitif = false, code = null, producedAt = moteur.instant() } = {}) {
   const doc = moteur.modele.documents[refDoc];
   const inventaire = new Map(doc.template.inventory.fields.map((c) => [c.name, c]));
-  const contexte = { ref, enr, session, roles, definitif, code, doc };
+  const contexte = { ref, enr, session, roles, definitif, code, doc, lignes: lignesDesRangees(moteur, doc, ref, enr) };
   const fields = {};
   const champs = [];
   const images = {};

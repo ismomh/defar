@@ -137,6 +137,7 @@ final class Documents {
         for (Object c : (List<?>) objet(objet(doc.get("template")).get("inventory")).getOrDefault("fields", List.of())) {
             inventaire.put((String) objet(c).get("name"), objet(c));
         }
+        Map<String, Rangees> lignes = lignesDesRangees(doc, e, enr);
         Map<String, Object> fields = new LinkedHashMap<>();
         List<Pdf.Valeur> champs = new ArrayList<>();
         Map<String, byte[]> images = new LinkedHashMap<>();
@@ -148,7 +149,7 @@ final class Documents {
             }
             String type = (String) champ.get("type");
             Object[] image = new Object[1];
-            Object canon = valeurDuChamp(doc, e, enr, session, roles, definitif, code, type, objet(entree.getValue()), image);
+            Object canon = valeurDuChamp(doc, e, enr, lignes, session, roles, definitif, code, type, objet(entree.getValue()), image);
             fields.put(nom, canon);
             if ("button".equals(type)) {
                 if (image[0] != null) {
@@ -174,9 +175,34 @@ final class Documents {
         return new Calcul(valeurs, champs, images);
     }
 
+    /** Lignes d'une composition montrée par des rangées, dans l'ordre de l'écran. */
+    private record Rangees(Entite entite, List<Map<String, Object>> lignes) {
+    }
+
+    /**
+     * Lignes répétées ({@code rows} ; docs/conception-rapports.md, décision R7), par composition citée. Un enregistrement
+     * qui a plus de lignes que de rangées (écrit avant la borne) est refusé (422) : rien n'est omis en silence.
+     */
+    private Map<String, Rangees> lignesDesRangees(Map<String, Object> doc, Entite e, Map<String, Object> enr) {
+        Map<String, Rangees> lignes = new LinkedHashMap<>();
+        for (Object o : objet(doc.get("rows")).values()) {
+            Map<String, Object> rangees = objet(o);
+            String relation = (String) rangees.get("relation");
+            int nombre = ((Number) rangees.get("count")).intValue();
+            Membre m = e.membre(relation);
+            List<Map<String, Object>> liste = moteur.lies(e, enr, m);
+            if (liste.size() > nombre) {
+                throw Probleme.invalide(List.of(Probleme.erreur(relation, "document", "« " + doc.get("label") + " » ne peut pas être produit : « "
+                        + m.libelle() + " » compte " + liste.size() + " lignes, le gabarit en contient " + nombre + " au plus")));
+            }
+            lignes.put(relation, new Rangees(moteur.modele().entite(m.cible()), liste));
+        }
+        return lignes;
+    }
+
     /** Valeur canonique d'un champ ; {@code image[0]} reçoit les octets posés dans un bouton. */
-    private Object valeurDuChamp(Map<String, Object> doc, Entite e, Map<String, Object> enr, Session session, List<Acces.RoleSur> roles,
-            boolean definitif, String code, String type, Map<String, Object> source, Object[] image) {
+    private Object valeurDuChamp(Map<String, Object> doc, Entite e, Map<String, Object> enr, Map<String, Rangees> lignes, Session session,
+            List<Acces.RoleSur> roles, boolean definitif, String code, String type, Map<String, Object> source, Object[] image) {
         if (Boolean.TRUE.equals(source.get("status"))) {
             return definitif ? MENTION_DEFINITIF : MENTION_NON_DEFINITIF;
         }
@@ -184,7 +210,15 @@ final class Documents {
             return code;
         }
         if (source.get("value") instanceof String chemin) {
-            Lu lu = valeurAuChemin(e, enr, chemin, session, roles);
+            Lu lu;
+            if (source.get("row") instanceof Map<?, ?> rangee) {
+                // Champ d'une rangée : lu depuis la ligne de ce rang ; une rangée sans ligne reste vide.
+                Rangees r = lignes.get((String) rangee.get("relation"));
+                int rang = ((Number) rangee.get("index")).intValue();
+                lu = rang > r.lignes().size() ? Lu.VIDE : valeurAuChemin(r.entite(), r.lignes().get(rang - 1), chemin, session, roles);
+            } else {
+                lu = valeurAuChemin(e, enr, chemin, session, roles);
+            }
             Object valeur = lu.valeur();
             switch (type) {
                 case "checkbox" -> {

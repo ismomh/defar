@@ -49,13 +49,14 @@ public final class Ecriture {
      * @param technique    le lien masqué d'un enfant vers son parent se reçoit
      * @param sansControle chargement de jeux de données : ni validation ni événement
      * @param id           identifiant imposé au nouvel enregistrement, ou {@code null}
+     * @param parLaListe   ligne écrite par la liste de son parent, qui juge elle-même son nombre de lignes
      */
-    record Options(boolean interne, boolean technique, boolean sansControle, String id, Session auteur) {
+    record Options(boolean interne, boolean technique, boolean sansControle, String id, Session auteur, boolean parLaListe) {
         static final Options UTILISATEUR = new Options(false, false, false, null);
         static final Options INTERNE = new Options(true, false, false, null);
 
         Options(boolean interne, boolean technique, boolean sansControle, String id) {
-            this(interne, technique, sansControle, id, null);
+            this(interne, technique, sansControle, id, null, false);
         }
     }
 
@@ -474,7 +475,7 @@ public final class Ecriture {
             return enr;
         }
         // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
-        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, null, enr, session, Set.of(), options.auteur()), erreursEnfants);
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, null, enr, session, Set.of(), options.auteur(), options.parLaListe()), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }
@@ -514,14 +515,14 @@ public final class Ecriture {
                 valeurs.remove(m.inverse());
                 try {
                     if (id != null && existants.containsKey(id)) {
-                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true, auteur);
+                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true, auteur, true);
                         existants.remove(id);
                     } else {
                         valeurs.put(m.inverse(), parent.get(Magasin.ID));
                         // Un identifiant reçu ne se garde que pour un jeu de données (chargement sans contrôle, identifiant
                         // déterministe dérivé du parent par Chargement) : un client de l'API ne choisit jamais le sien.
                         String impose = sansControle && id instanceof String texte ? texte : null;
-                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose, auteur));
+                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose, auteur, true));
                     }
                 } catch (Probleme probleme) {
                     if (!probleme.code().equals(Probleme.VALIDATION)) {
@@ -571,11 +572,11 @@ public final class Ecriture {
 
     /** Modification dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
     Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne) {
-        return modifier(session, e, id, entree, interne, null);
+        return modifier(session, e, id, entree, interne, null, false);
     }
 
     /** @param auteur qui écrit vraiment un enfant de composition (écrit au nom du système), ou {@code null} */
-    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur) {
+    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur, boolean parLaListe) {
         String ref = e.ref();
         Map<String, Object> avant = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, avant);
@@ -655,7 +656,7 @@ public final class Ecriture {
         auditer(apres, session, false);
         moteur.magasin.remplacer(e, apres);
         List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false, auteurDes(session, auteur));
-        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet(), auteur), erreursEnfants);
+        List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet(), auteur, parLaListe), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
         }

@@ -86,6 +86,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         correspondance.ecartes().forEach(ecarte -> remarques.add(new Remarque(ecarte, List.of())));
         remarques.addAll(obligatoires(ancien, nouveau, correspondance, decisions));
         remarques.addAll(cloisonnements(ancien, nouveau, correspondance));
+        remarques.addAll(listesBornees(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
         remarques.addAll(periodesDeNumerotation(ancien, nouveau, correspondance));
         remarques.addAll(codesEnAttente(systemeAncien, correspondance));
@@ -403,6 +404,47 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                         + (m.etat() ? " (état du workflow)" : "") + " : les enregistrements existants sans valeur restent tels quels ; le moteur n'exige la valeur "
                         + "qu'à la création et quand l'attribut est modifié (docs/execution.md, « Validation »)"
                         + (m.etat() ? " ; sans état, un enregistrement existant ne peut suivre aucune transition : donnez-lui l'état initial" : ""), sql));
+            }
+        }
+        return remarques;
+    }
+
+    /**
+     * Listes nouvellement bornées, ou bornées plus bas ({@code maxItems} ; docs/conception-rapports.md, décision R7) : les
+     * enregistrements existants qui dépassent la borne gardent leurs lignes. La remarque donne la requête qui les compte.
+     */
+    private static List<Remarque> listesBornees(Modele ancien, Modele nouveau, Correspondance c) {
+        Map<String, String> anciennes = new HashMap<>();
+        c.entites().forEach((avant, apres) -> anciennes.put(apres, avant));
+        List<Remarque> remarques = new ArrayList<>();
+        for (Entite e : nouveau.entites().values()) {
+            Entite avant = ancien.entites().get(anciennes.getOrDefault(e.ref(), e.ref()));
+            if (avant == null) {
+                continue;
+            }
+            for (Membre m : e.membres().values()) {
+                if (!(m.option("maxItems") instanceof Number borne) || !m.composition()) {
+                    continue;
+                }
+                Entite lignes = nouveau.entite(m.cible());
+                Membre lien = lignes.membre(m.inverse());
+                Entite lignesAvant = ancien.entites().get(anciennes.getOrDefault(lignes.ref(), lignes.ref()));
+                if (lien == null || lignesAvant == null) {
+                    continue; // aucune ligne n'existe encore
+                }
+                // La borne d'avant se lit sur la liste qui désigne les mêmes lignes : un renommage ne la fait pas oublier.
+                boolean dejaTenue = avant.membres().values().stream().anyMatch(x -> x.composition() && lignesAvant.ref().equals(x.cible())
+                        && x.option("maxItems") instanceof Number precedente && precedente.intValue() <= borne.intValue());
+                if (dejaTenue) {
+                    continue;
+                }
+                String colonne = citer(Nommage.colonne(lien));
+                String vivantes = lignes.comportements().suppressionLogique() ? " AND NOT " + citer(Nommage.SUPPRIME) : "";
+                remarques.add(new Remarque("« " + m.libelle() + " » (" + e.ref() + "." + m.nom() + ") : " + borne.intValue()
+                        + " lignes au plus. Un enregistrement qui en a davantage les garde, mais sa liste ne s'enregistre plus sans en retirer, "
+                        + "et un document qui la montre est refusé. La requête compte ces enregistrements.",
+                        List.of("SELECT count(*) FROM (SELECT " + colonne + " FROM " + citer(Nommage.table(lignes)) + " WHERE " + colonne + " IS NOT NULL"
+                                + vivantes + " GROUP BY " + colonne + " HAVING count(*) > " + borne.intValue() + ") t"), true));
             }
         }
         return remarques;

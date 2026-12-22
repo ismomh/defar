@@ -172,6 +172,7 @@ public final class ChargeurModele {
      */
     @SuppressWarnings("unchecked")
     private static void verifierDocuments(Map<String, Object> document, List<String> capacites, String origine) {
+        verifierLesListesBornees(document, capacites, origine);
         if (capacites.contains("documents/1")) {
             return;
         }
@@ -212,6 +213,40 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : documents sans la capacité documents/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Nombre de lignes au plus et lignes répétées d'un document (docs/conception-rapports.md, décision R7) : refusés
+     * sans leur capacité, comme le fait le moteur de référence. Un socle qui les ignorerait laisserait passer une liste
+     * trop longue, ou des rangées vides.
+     */
+    private static void verifierLesListesBornees(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> bornees = new ArrayList<>();
+        if (document.get("entities") instanceof Map<?, ?> entites) {
+            entites.forEach((ref, e) -> {
+                if (e instanceof Map<?, ?> entite && entite.get("members") instanceof Map<?, ?> membres) {
+                    membres.forEach((nom, m) -> {
+                        if (m instanceof Map<?, ?> membre && membre.get("maxItems") != null) {
+                            bornees.add(ref + "." + nom);
+                        }
+                    });
+                }
+            });
+        }
+        if (!capacites.contains("maxItems/1") && !bornees.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : nombre de lignes au plus (maxItems) sans la capacité maxItems/1 : " + String.join(", ", bornees));
+        }
+        List<String> repetees = new ArrayList<>();
+        if (document.get("documents") instanceof Map<?, ?> documents) {
+            documents.forEach((ref, d) -> {
+                if (d instanceof Map<?, ?> definition && definition.get("rows") != null) {
+                    repetees.add(String.valueOf(ref));
+                }
+            });
+        }
+        if (!capacites.contains("documentRows/1") && !repetees.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : lignes répétées d'un document (rows) sans la capacité documentRows/1 : " + String.join(", ", repetees));
         }
     }
 

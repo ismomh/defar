@@ -302,6 +302,33 @@ describe('opérations des documents : refus codés', () => {
     refus(documents, { op: 'laisserChampVide', module: M, document: D, champ: 'cadre_reserve_magasin' }, 'deja-vide');
   });
 
+  test('lignes répétées : composition seule, colonnes liées depuis la ligne, retrait', async () => {
+    const L = { module: M, document: D, prefixe: 'complements' };
+    refus(documents, { op: 'repeterLignes', ...L, relation: 'absente', rangees: 10 }, 'relation-inconnue');
+    refus(documents, { op: 'repeterLignes', ...L, relation: 'equipement', rangees: 10 }, 'relation-incompatible', /n'est pas une composition/);
+    refus(documents, { op: 'repeterLignes', ...L, relation: 'complements', rangees: 0 }, 'parametres-invalides');
+    refus(documents, { op: 'lierColonneDeLignes', ...L, prefixe: 'autres', colonne: 'quantite', source: { value: 'quantite' } }, 'lignes-inconnues');
+    refus(documents, { op: 'lierColonneDeLignes', ...L, colonne: 'absente', source: null }, 'champ-non-lie');
+    refus(documents, { op: 'lierColonneDeLignes', ...L, colonne: 'quantite', source: { status: true } }, 'parametres-invalides', /valeur de la ligne/);
+    refus(documents, { op: 'retirerLignesRepetees', ...L, prefixe: 'autres' }, 'lignes-inconnues');
+    refus(documents, { op: 'modifierDocument', module: M, document: D, changements: { rows: null } }, 'propriete-reservee', /repeterLignes/);
+    const sans = preparer(documents, [{ op: 'retirerLignesRepetees', ...L }]);
+    assert.equal(lire(sans, DOCS).documents[D].rows, undefined);
+    const operations = [
+      { op: 'repeterLignes', ...L, relation: 'complements', rangees: 10 },
+      ...['equipement', 'quantite', 'fragile'].map((colonne) => ({ op: 'lierColonneDeLignes', ...L, colonne, source: { value: colonne === 'equipement' ? 'equipement.libelle' : colonne } })),
+    ];
+    const p = await valide(sans, operations);
+    assert.deepEqual(lire(p.espace ?? preparer(sans, operations), DOCS).documents[D].rows, lire(documents, DOCS).documents[D].rows, 'les mêmes lignes répétées que le projet');
+    assert.match(p.resumes.join('\n'), /Équipements complémentaires/);
+    // Même composition, plus de rangées : les colonnes restent.
+    const relu = lire(preparer(documents, [{ op: 'repeterLignes', ...L, relation: 'complements', rangees: 12 }]), DOCS).documents[D].rows.complements;
+    assert.deepEqual([relu.count, Object.keys(relu.fields)], [12, ['equipement', 'quantite', 'fragile']]);
+    const delie = lire(preparer(documents, [{ op: 'lierColonneDeLignes', ...L, colonne: 'fragile', source: null }]), DOCS).documents[D].rows.complements;
+    assert.deepEqual(Object.keys(delie.fields), ['equipement', 'quantite']);
+    verifierEntree({ operations: operations.map((o) => ({ ...o, pourquoi: 'p' })) });
+  });
+
   test('production à la clôture', () => {
     const produire = { op: 'produireALaCloture', module: M, fonctionnalite: F, transition: 'valider', document: D, attribut: 'bonSigne' };
     refus(documents, produire, 'deja-produit');
@@ -536,7 +563,7 @@ describe('renommer un document', () => {
   test('résumé du renommage : le document par son libellé et sa clé, bloc « documents », sans anomalie', async () => {
     const p = await proposer(documents, [{ op: 'renommer', genre: 'document', module: M, ancien: D, nouveau: 'bon-sortie' }]);
     assert.deepEqual(p.introduites, []);
-    assert.deepEqual(p.changements.map((c) => [c.bloc, c.resume]), [['documents', 'Renommage du document « Bon de sortie de matériel » (bon-de-sortie) en « bon-sortie » (24 références mises à jour).']]);
+    assert.deepEqual(p.changements.map((c) => [c.bloc, c.resume]), [['documents', 'Renommage du document « Bon de sortie de matériel » (bon-de-sortie) en « bon-sortie » (27 références mises à jour).']]);
   });
 
   test('trace des renommages : le renommage d\'un document accepté entre dans la trace des migrations', async () => {

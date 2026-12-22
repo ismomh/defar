@@ -939,6 +939,12 @@ function verifierNomDeChamp(champ) {
   if (typeof champ !== 'string' || !champ || champ.length > 200) echec('le nom d\'un champ du gabarit est un texte non vide (tel que l\'inventaire le lit)', 'parametres-invalides');
 }
 
+/** Lignes répétées « prefixe » d'un document, ou refus. */
+function rangeesDe(d, nom, prefixe) {
+  if (!Object.hasOwn(d.rows ?? {}, prefixe)) echec(`le document « ${nom} » n'a pas de lignes répétées « ${prefixe} »`, 'lignes-inconnues');
+  return d.rows[prefixe];
+}
+
 /** Dossier du projet (où vivent les dépôts, .defar/depots/) : l'espace peut être la copie de travail du brouillon. */
 function dossierDuProjet(espace) {
   if (espace.dossierProjet) return espace.dossierProjet;
@@ -2386,6 +2392,7 @@ const OPERATIONS = {
       entity: 'un document ne change pas d\'entité : supprimez-le puis ajoutez-en un autre',
       fields: 'un champ se lie par lierChampDeDocument et se délie par delierChampDeDocument',
       blank: 'un champ se laisse vide par laisserChampVide',
+      rows: 'des lignes répétées se posent par repeterLignes, se lient par lierColonneDeLignes et se retirent par retirerLignesRepetees',
     });
     if (changements.label === null || (changements.label !== undefined && (typeof changements.label !== 'string' || !changements.label.trim()))) echec('le libellé d\'un document est un texte non vide', 'parametres-invalides');
     if (changements.template === null) echec('un document a toujours un gabarit : déposez-en un autre (deposerGabarit) puis citez-le', 'parametres-invalides');
@@ -2428,6 +2435,39 @@ const OPERATIONS = {
     verifierNomDeChamp(champ);
     if (!Object.hasOwn(d.fields ?? {}, champ)) echec(`le champ « ${champ} » du document « ${nom} » n'est pas lié`, 'champ-non-lie');
     delete d.fields[champ];
+  },
+  // Lignes répétées (rows ; docs/conception-rapports.md, décision R7) : le préfixe des champs numérotés du gabarit, la
+  // composition qu'ils montrent et le nombre de rangées. Changer de composition vide les colonnes, qui n'ont plus de sens.
+  repeterLignes(espace, { module, document: nom, prefixe, relation, rangees }) {
+    exigerDocuments(espace, 'Des lignes répétées');
+    const { d } = documentDe(espace, module, nom);
+    verifierNomDeChamp(prefixe);
+    const r = entite(espace, module, d.entity).relations?.[relation];
+    if (!r) echec(`« ${d.entity} » n'a pas de relation « ${relation} »`, 'relation-inconnue');
+    if (!r.composition) echec(`« ${relation} » n'est pas une composition de « ${d.entity} » : des lignes répétées montrent les lignes d'une composition`, 'relation-incompatible');
+    if (!Number.isInteger(rangees) || rangees < 1 || rangees > 1000) echec('le nombre de rangées est un entier de 1 à 1000, celui du gabarit', 'parametres-invalides');
+    const avant = d.rows?.[prefixe];
+    (d.rows ??= {})[prefixe] = { relation, count: rangees, fields: avant?.relation === relation ? avant.fields : {} };
+  },
+  lierColonneDeLignes(espace, { module, document: nom, prefixe, colonne, source }) {
+    const { d } = documentDe(espace, module, nom);
+    const r = rangeesDe(d, nom, prefixe);
+    verifierNomDeChamp(colonne);
+    if (source === null) {
+      if (!Object.hasOwn(r.fields, colonne)) echec(`la colonne « ${colonne} » des lignes « ${prefixe} » n'est pas liée`, 'champ-non-lie');
+      delete r.fields[colonne];
+      return;
+    }
+    exigerDocuments(espace, 'Une colonne de lignes répétées');
+    verifierSource(source);
+    if (source.value === undefined) echec('une colonne de lignes répétées montre une valeur de la ligne : { value: "chemin" } (et options)', 'parametres-invalides');
+    r.fields[colonne] = structuredClone(source);
+  },
+  retirerLignesRepetees(espace, { module, document: nom, prefixe }) {
+    const { d } = documentDe(espace, module, nom);
+    rangeesDe(d, nom, prefixe);
+    delete d.rows[prefixe];
+    if (!Object.keys(d.rows).length) delete d.rows;
   },
   laisserChampVide(espace, { module, document: nom, champ }) {
     // Écrit le document (blank) comme lierChampDeDocument : demande « documents » ; délier, un retrait, passe sans.

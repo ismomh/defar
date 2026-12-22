@@ -118,6 +118,15 @@ export function controlerModele(modele) {
       if (probleme) throw new Error(`référence séquentielle ${ref}.${nom} : ${probleme}`);
     }
   }
+  // Nombre de lignes au plus et lignes répétées d'un document (docs/conception-rapports.md, décision R7).
+  if (!(modele.capabilities ?? []).includes('maxItems/1')) {
+    const usages = Object.entries(modele.entities ?? {}).flatMap(([ref, e]) => Object.entries(e?.members ?? {}).filter(([, m]) => m?.maxItems !== undefined).map(([nom]) => `${ref}.${nom}`));
+    if (usages.length) throw new Error(`nombre de lignes au plus (maxItems) sans la capacité maxItems/1 : ${usages.join(', ')}`);
+  }
+  if (!(modele.capabilities ?? []).includes('documentRows/1')) {
+    const usages = Object.entries(modele.documents ?? {}).filter(([, d]) => d?.rows !== undefined).map(([ref]) => ref);
+    if (usages.length) throw new Error(`lignes répétées d'un document (rows) sans la capacité documentRows/1 : ${usages.join(', ')}`);
+  }
   // Export d'un tableau désigné (docs/conception-rapports.md, décision R1) : un moteur qui l'ignorerait exporterait un autre tableau.
   if (!(modele.capabilities ?? []).includes('exports/1')) {
     const usages = Object.entries(modele.screens ?? {}).filter(([, s]) => designeUnTableauAExporter(s.content)).map(([ref]) => `écran ${ref}`);
@@ -143,6 +152,9 @@ const TOUT = '*';
  * propriété cachée, liste de membres enregistrés, ou null s'ils sont inconnus (règle à implémenter…).
  */
 export const CITES = Symbol('membres cités');
+
+/** Refus d'une liste trop longue (maxItems ; docs/conception-rapports.md, décision R7). */
+const tropDeLignes = (m, lignes) => `« ${m.label} » compte ${lignes} lignes : ${m.maxItems} au plus`;
 
 /** Nombre de chiffres de la partie entière d'un nombre (0 pour une valeur inférieure à 1 en valeur absolue). */
 function chiffresEntiers(v) {
@@ -1051,6 +1063,12 @@ export class Moteur {
     return [...variablesDe(m.computed.expr)].flatMap((n) => this.dependances(ref, n, vus));
   }
 
+  /** Composition bornée (maxItems) de l'entité parente dont les lignes sont de l'entité ref et la désignent par inverse, ou null. */
+  listeDuParent(parente, inverse, ref) {
+    return Object.values(this.modele.entities[parente]?.members ?? {})
+      .find((m) => m.maxItems !== undefined && m.composition && m.target === ref && m.inverse === inverse) ?? null;
+  }
+
   /**
    * Contrôles d'un enregistrement déjà écrit dans le magasin : options des attributs, contraintes du
    * domaine et règles de validation de l'entité. Un contrôle n'est évalué qu'à la création ou quand un
@@ -1059,7 +1077,7 @@ export class Moteur {
    * d'elle : exemptions { notInPast: Set, rules: Set } retire ces seuls contrôles ; unicite, juge d'unicité par index
    * (prise(ref, noms, apres) → booléen), remplace le parcours de la table et rend le même résultat.
    */
-  valider(ref, avant, apres, session = SYSTEME, { ecrites = [], auteur = null, exemptions = null, unicite = null } = {}) {
+  valider(ref, avant, apres, session = SYSTEME, { ecrites = [], auteur = null, exemptions = null, unicite = null, parLaListe = false } = {}) {
     const e = this.modele.entities[ref];
     // Ont changé : les membres enregistrés qui diffèrent, et les compositions reçues avec la modification.
     const change = new Set([...this.changements(ref, avant, apres), ...ecrites]);
@@ -1084,9 +1102,22 @@ export class Moteur {
       const v = apres[nom] ?? null;
       const L = `« ${m.label} »`;
       if (m.required && vide(v)) { refus(nom, 'required', `${L} est obligatoire`); continue; }
+      // Nombre de lignes au plus (docs/conception-rapports.md, décision R7) : jugé quand la liste est écrite ; les lignes
+      // sont déjà dans le magasin, et la valeur du membre est vide (le lien est porté par la ligne).
+      if (m.maxItems !== undefined) {
+        const lignes = this.lies(ref, apres, nom, m).length;
+        if (lignes > m.maxItems) refus(nom, 'maxItems', tropDeLignes(m, lignes));
+      }
       if (vide(v)) continue;
       if (m.kind === 'relation') {
         if (m.composition) continue;
+        // Une ligne écrite pour elle-même (son lien vers le parent est visible) : la liste du parent garde sa borne.
+        const liste = parLaListe || Array.isArray(v) ? null : this.listeDuParent(m.target, nom, ref);
+        const parent = liste ? this.magasin.lire(m.target, v) : null;
+        if (parent) {
+          const lignes = this.lies(m.target, parent, liste.name, liste).length;
+          if (lignes > liste.maxItems) refus(nom, 'maxItems', tropDeLignes(liste, lignes));
+        }
         // Une cible nouvelle doit être visible de qui écrit (décision 9a) : sinon, même refus qu'une cible inexistante.
         const deja = new Set([].concat(avant?.[nom] ?? []));
         for (const id of Array.isArray(v) ? v : [v]) {
@@ -1234,7 +1265,7 @@ export class Moteur {
       const erreursEnfants = this.ecrireCompositions(session, ref, enr, enfants, options);
       if (options.sansControle) return enr;
       // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
-      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session, { auteur: options.auteur ?? null })), ...erreursEnfants];
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session, { auteur: options.auteur ?? null, parLaListe: options.parLaListe })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme) {
         const acces = this.acces(session, ref, enr);
@@ -1300,10 +1331,10 @@ export class Moteur {
         const { id, [m.inverse]: _lien, ...valeurs } = enfant;
         try {
           if (id && existants.has(id)) {
-            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, auteur });
+            this.modifier(SYSTEME, m.target, id, valeurs, { interne: true, auteur, parLaListe: true });
             existants.delete(id);
           } else {
-            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle, auteur });
+            this.creer(SYSTEME, m.target, { ...valeurs, [m.inverse]: parent.id }, { interne: true, technique: true, sansControle: options.sansControle, auteur, parLaListe: true });
           }
         } catch (erreur) {
           if (!(erreur instanceof Probleme) || erreur.code !== 'validation') throw erreur;
@@ -1372,7 +1403,7 @@ export class Moteur {
       this.auditer(apres, session, false);
       this.magasin.remplacer(ref, apres);
       const erreursEnfants = this.ecrireCompositions(session, ref, apres, enfants, { auteur: options.auteur ?? null });
-      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants), auteur: options.auteur ?? null })), ...erreursEnfants];
+      const erreurs = [...Moteur.ensemble(formats, this.valider(ref, avant, apres, session, { ecrites: Object.keys(enfants), auteur: options.auteur ?? null, parLaListe: options.parLaListe })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
       if (!session.systeme && !this.acces(session, ref, apres).update) interdit('cet enregistrement sortirait de votre périmètre');
       faits.cycleDeVie(this, ref, 'updated', avant, apres);

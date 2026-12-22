@@ -35,10 +35,10 @@ describe('projet d\'épreuve des documents', () => {
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
   });
 
-  test('résolu en defar-modele/2 avec delegation/1, documents/1, excludedApprovers/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
+  test('résolu en defar-modele/2 avec delegation/1, documentRows/1, documents/1, excludedApprovers/1, maxItems/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
     const { modele } = await preparer();
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['delegation/1', 'documents/1', 'excludedApprovers/1', 'sequences/1']);
+    assert.deepEqual(modele.capabilities, ['delegation/1', 'documentRows/1', 'documents/1', 'excludedApprovers/1', 'maxItems/1', 'sequences/1']);
     // Référence séquentielle (étape 8) : unique et en lecture seule d'office, attribuée à la soumission.
     const numero = modele.entities['materiel:DemandeSortie'].members.numero;
     assert.deepEqual([numero.sequence, numero.readOnly, numero.unique, numero.required], [{ format: 'DS-{year}-{n:4}' }, true, true, undefined]);
@@ -49,6 +49,10 @@ describe('projet d\'épreuve des documents', () => {
     assert.match(d.template.resource, /^[0-9a-f]{64}$/);
     assert.equal(d.template.name, 'bon-de-sortie.pdf');
     assert.equal(d.template.inventory.fields.length, Object.keys(d.fields).length + d.blank.length);
+    // Lignes répétées (docs/conception-rapports.md, décision R7) : une source par champ de rangée, lue depuis la ligne.
+    assert.deepEqual(d.rows, { complements: { relation: 'complements', count: 10 } });
+    assert.deepEqual(d.fields['complements.10.equipement'], { row: { relation: 'complements', index: 10 }, value: 'equipement.libelle' });
+    assert.equal(modele.entities['materiel:DemandeSortie'].members.complements.maxItems, 10);
     assert.deepEqual(modele.moduleRoles['materiel:chef'].documents, ['materiel:bon-de-sortie']);
     assert.deepEqual(modele.entities['materiel:Specimen'].members.image.renderOnly, { holder: 'titulaire' });
   });
@@ -56,7 +60,7 @@ describe('projet d\'épreuve des documents', () => {
   test('tous les scénarios sont verts sur la référence, celui tenu à l\'écart compris', async () => {
     const { modele, essai, transport } = await preparer();
     const bilan = await jouerScenarios({ modele, essai, transport });
-    assert.equal(bilan.total, 23);
+    assert.equal(bilan.total, 26);
     assert.ok(bilan.resultats.some((r) => r.ok && r.id === 'materiel:bon-de-mariama-sans-specimen'));
     assert.ok(bilan.resultats.some((r) => r.ok && r.id === 'materiel:inventaire-a-la-creation'));
     assert.ok(bilan.ok, JSON.stringify(bilan.resultats.filter((r) => !r.ok), null, 2));

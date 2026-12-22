@@ -8,6 +8,16 @@ import { inventaireGabarit } from './pdf/pont.js';
 /** Chemin du gabarit dans le projet : « modules/<module>/templates/<nom>.pdf ». */
 export const cheminDuGabarit = (module, template) => `modules/${module}/${template}`;
 
+/**
+ * Lignes répétées d'un document déclaré (rows ; docs/conception-rapports.md, décision R7) : un champ du gabarit par
+ * rangée et par colonne, « <préfixe>.<rang>.<colonne> », dans l'ordre des rangées. Rend
+ * [{ nom, prefixe, rang, colonne, relation, source }].
+ */
+export function champsDesRangees(document) {
+  return Object.entries(document?.rows ?? {}).flatMap(([prefixe, r]) => Array.from({ length: r.count }, (_, i) => i + 1)
+    .flatMap((rang) => Object.entries(r.fields ?? {}).map(([colonne, source]) => ({ nom: `${prefixe}.${rang}.${colonne}`, prefixe, rang, colonne, relation: r.relation, source }))));
+}
+
 /** Mentions de la source status (décision 7). */
 export const MENTION_DEFINITIF = 'Document définitif';
 export const MENTION_NON_DEFINITIF = 'Document non définitif';

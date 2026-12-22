@@ -128,8 +128,8 @@ export const CAPACITES_DU_NOYAU = {
     label: 'Documents',
     level: 'onDemand',
     description: 'Remplir un gabarit PDF à champs depuis un enregistrement : à la demande (« non définitif ») ou figé à une transition, avec un code de vérification.',
-    // documents/1 : rubrique documents, rubrique documents des rôles, renderOnly et action produce (décision 19).
-    execution: ['documents/1'],
+    // documentRows/1 : lignes répétées (rows). documents/1 : rubrique documents, rubrique documents des rôles, renderOnly et action produce (décision 19).
+    execution: ['documentRows/1', 'documents/1'],
     exploitation: [
       'Les documents produits sont conservés comme des fichiers de l\'application : leur volume compte dans le stockage et les sauvegardes.',
       'Un spécimen de signature n\'est jamais téléchargeable ; il est visible dans chaque document produit.',

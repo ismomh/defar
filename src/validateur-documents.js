@@ -146,6 +146,101 @@ function sortesAdmises(source, feuille) {
 
 const NOMS_DES_SORTES = { text: 'texte', checkbox: 'case à cocher', radio: 'boutons radio', dropdown: 'liste déroulante', list: 'liste', button: 'bouton (image)', signature: 'signature numérique', inconnu: 'inconnu' };
 
+/**
+ * Source value d'un champ, lue depuis l'entité nomEntite (celle du document, ou celle de la ligne) : chemin, spécimen lu
+ * hors du rendu, correspondance options. Rend { feuille } (dernier membre du chemin, ou null s'il n'est pas lisible), ou
+ * { refusee: true } quand l'anomalie est déjà dite.
+ */
+function verifierValeur(v, m, nomEntite, source, fichier, cheminChamp) {
+  const suivi = suivreChemin(v, m, nomEntite, source.value);
+  if (suivi.probleme) {
+    v.erreur('reference-inconnue', fichier, pointeur(...cheminChamp, 'value'), suivi.probleme);
+    return { refusee: true };
+  }
+  const feuille = suivi.incomplet ? null : suivi.membres.at(-1);
+  if (feuille && !feuille.relation && feuille.def.renderOnly) {
+    v.erreur('specimen-lu-hors-rendu', fichier, pointeur(...cheminChamp, 'value'),
+      `« ${source.value} » est un spécimen de signature : il ne se place dans un document que par une source signature (step ou transition), à travers specimens`);
+    return { refusee: true };
+  }
+  if (source.options !== undefined) {
+    if (feuille?.def?.type !== 'enum') {
+      v.erreur('source-incompatible', fichier, pointeur(...cheminChamp, 'options'), 'options ne vaut que pour un attribut de type énumération');
+    } else {
+      const codes = codesDeLEnumeration(v, feuille.m, feuille.def.enum);
+      for (const code of Object.keys(source.options)) {
+        if (codes && !codes.includes(code)) v.erreur('reference-inconnue', fichier, pointeur(...cheminChamp, 'options', code), `« ${code} » n'est pas un code de l'énumération « ${feuille.def.enum} »`);
+      }
+    }
+  }
+  return { feuille };
+}
+
+/** Pourquoi cette source ne peut pas remplir ce champ du gabarit (sorte, option manquante), ou null. */
+function incompatibilite(v, champ, source, feuille) {
+  const admises = sortesAdmises(source, feuille);
+  if (!admises.includes(champ.type)) {
+    return `le champ « ${champ.name} » du gabarit est de sorte « ${NOMS_DES_SORTES[champ.type] ?? champ.type} » : cette source ne peut remplir que ${admises.map((s) => `« ${NOMS_DES_SORTES[s]} »`).join(' ou ')}`;
+  }
+  // Énumération dans une liste ou des boutons radio : chaque code doit avoir son option dans le gabarit.
+  if (LISTES.has(champ.type) && feuille?.def?.type === 'enum') {
+    const codes = codesDeLEnumeration(v, feuille.m, feuille.def.enum) ?? [];
+    const manquantes = codes.map((c) => String(source.options?.[c] ?? c)).filter((o) => !(champ.options ?? []).includes(o));
+    if (manquantes.length) {
+      return `le champ « ${champ.name} » n'a pas d'option ${manquantes.map((o) => `« ${o} »`).join(', ')} (options du gabarit : ${(champ.options ?? []).join(', ') || 'aucune'}) : donnez la correspondance par options`;
+    }
+  }
+  return null;
+}
+
+/** Composition citée par des lignes répétées : { relation, entite: { m, entite, nom } }, ou null. */
+function compositionDesRangees(m, d, rangees) {
+  const relation = m.domain?.entities?.[d.entity]?.relations?.[rangees.relation];
+  const entite = relation?.composition ? m.domain.entities[relation.target] : null;
+  return entite ? { relation, entite: { m, entite, nom: relation.target } } : null;
+}
+
+/**
+ * Lignes répétées d'un document (rows ; docs/conception-rapports.md, décision R7) : la composition existe et sa borne
+ * (maxItems) tient dans les rangées du gabarit, chaque rangée a son champ, chaque colonne une source que tous ses champs
+ * admettent. Une anomalie par colonne, jamais par rangée. Rend les noms des champs que les rangées remplissent.
+ */
+function verifierRangees(v, m, d, { fichier, base, champs, vides }) {
+  const noms = new Set();
+  for (const [prefixe, r] of Object.entries(d.rows ?? {})) {
+    const cheminRangees = [...base, 'rows', prefixe];
+    const composition = compositionDesRangees(m, d, r);
+    if (!composition) {
+      const relation = m.domain.entities[d.entity].relations?.[r.relation];
+      v.erreur('reference-inconnue', fichier, pointeur(...cheminRangees, 'relation'), relation
+        ? `« ${r.relation} » n'est pas une composition de « ${d.entity} » : des lignes répétées montrent les lignes d'une composition`
+        : `« ${r.relation} » n'est pas une relation de « ${d.entity} »`);
+    } else if (composition.relation.maxItems === undefined || composition.relation.maxItems > r.count) {
+      v.erreur('composition-non-bornee', fichier, pointeur(...cheminRangees, 'count'), composition.relation.maxItems === undefined
+        ? `« ${d.entity}.${r.relation} » n'a pas de nombre de lignes au plus (maxItems) : le gabarit n'a que ${r.count} rangée(s), une liste plus longue n'y tiendrait pas`
+        : `« ${d.entity}.${r.relation} » admet ${composition.relation.maxItems} lignes (maxItems), le gabarit n'a que ${r.count} rangée(s)`);
+    }
+    for (const [colonne, source] of Object.entries(r.fields)) {
+      const cheminColonne = [...cheminRangees, 'fields', colonne];
+      const attendus = Array.from({ length: r.count }, (_, i) => `${prefixe}.${i + 1}.${colonne}`);
+      attendus.forEach((n) => noms.add(n));
+      const doubles = attendus.filter((n) => Object.hasOwn(d.fields ?? {}, n) || vides.has(n));
+      if (doubles.length) v.erreur('champ-de-gabarit-double', fichier, pointeur(...cheminColonne), `${doubles.map((n) => `« ${n} »`).join(', ')} : rempli par une rangée (rows) et par fields ou blank à la fois`);
+      const absents = champs ? attendus.filter((n) => !champs.has(n)) : [];
+      if (absents.length) {
+        v.erreur('champ-de-gabarit-inconnu', fichier, pointeur(...cheminColonne),
+          `le gabarit n'a pas de champ ${absents.slice(0, 3).map((n) => `« ${n} »`).join(', ')}${absents.length > 3 ? ` (et ${absents.length - 3} autre(s))` : ''} : une rangée numérotée de 1 à ${r.count} a un champ « ${prefixe}.<rang>.${colonne} »`);
+      }
+      if (!composition) continue;
+      const lue = verifierValeur(v, m, composition.entite.nom, source, fichier, cheminColonne);
+      if (lue.refusee || !champs) continue;
+      const probleme = attendus.filter((n) => champs.has(n)).map((n) => incompatibilite(v, champs.get(n), source, lue.feuille)).find(Boolean);
+      if (probleme) v.erreur('source-incompatible', fichier, pointeur(...cheminColonne), probleme);
+    }
+  }
+  return noms;
+}
+
 /** Vérifie documents.json, la rubrique documents de roles.json et les actions produce d'un module. */
 export function verifierDocuments(v, m) {
   verifierRegistres(v, m);
@@ -190,27 +285,9 @@ export function verifierDocuments(v, m) {
       }
       let feuille = null;
       if (source.value !== undefined) {
-        const suivi = suivreChemin(v, m, d.entity, source.value);
-        if (suivi.probleme) {
-          v.erreur('reference-inconnue', fichier, pointeur(...cheminChamp, 'value'), suivi.probleme);
-          continue;
-        }
-        feuille = suivi.incomplet ? null : suivi.membres.at(-1);
-        if (feuille && !feuille.relation && feuille.def.renderOnly) {
-          v.erreur('specimen-lu-hors-rendu', fichier, pointeur(...cheminChamp, 'value'),
-            `« ${source.value} » est un spécimen de signature : il ne se place dans un document que par une source signature (step ou transition), à travers specimens`);
-          continue;
-        }
-        if (source.options !== undefined) {
-          if (feuille?.def?.type !== 'enum') {
-            v.erreur('source-incompatible', fichier, pointeur(...cheminChamp, 'options'), 'options ne vaut que pour un attribut de type énumération');
-          } else {
-            const codes = codesDeLEnumeration(v, feuille.m, feuille.def.enum);
-            for (const code of Object.keys(source.options)) {
-              if (codes && !codes.includes(code)) v.erreur('reference-inconnue', fichier, pointeur(...cheminChamp, 'options', code), `« ${code} » n'est pas un code de l'énumération « ${feuille.def.enum} »`);
-            }
-          }
-        }
+        const lue = verifierValeur(v, m, d.entity, source, fichier, cheminChamp);
+        if (lue.refusee) continue;
+        feuille = lue.feuille;
       } else if (source.step !== undefined) {
         const [circuit, nomEtape] = source.step.split('.');
         const porteurs = workflows.filter((w) => w.entity === d.entity && w.approvals?.[circuit]);
@@ -241,26 +318,14 @@ export function verifierDocuments(v, m) {
         v.erreur('registre-de-specimens-invalide', fichier, pointeur(...cheminChamp, 'show'), 'un emplacement de signature demande un registre de spécimens (specimens) au document');
       }
       if (!champ) continue;
-      const admises = sortesAdmises(source, feuille);
-      if (!admises.includes(champ.type)) {
-        v.erreur('source-incompatible', fichier, pointeur(...cheminChamp),
-          `le champ « ${nomChamp} » du gabarit est de sorte « ${NOMS_DES_SORTES[champ.type] ?? champ.type} » : cette source ne peut remplir que ${admises.map((s) => `« ${NOMS_DES_SORTES[s]} »`).join(' ou ')}`);
-        continue;
-      }
-      // Énumération dans une liste ou des boutons radio : chaque code doit avoir son option dans le gabarit.
-      if (LISTES.has(champ.type) && feuille?.def?.type === 'enum') {
-        const codes = codesDeLEnumeration(v, feuille.m, feuille.def.enum) ?? [];
-        const manquantes = codes.map((c) => String(source.options?.[c] ?? c)).filter((o) => !(champ.options ?? []).includes(o));
-        if (manquantes.length) {
-          v.erreur('source-incompatible', fichier, pointeur(...cheminChamp),
-            `le champ « ${nomChamp} » n'a pas d'option ${manquantes.map((o) => `« ${o} »`).join(', ')} (options du gabarit : ${(champ.options ?? []).join(', ') || 'aucune'}) : donnez la correspondance par options`);
-        }
-      }
+      const probleme = incompatibilite(v, champ, source, feuille);
+      if (probleme) v.erreur('source-incompatible', fichier, pointeur(...cheminChamp), probleme);
     }
+    const desRangees = verifierRangees(v, m, d, { fichier, base, champs, vides });
     signalerLesRemplacementsTus(v, fichier, base, d, workflows.filter((w) => w.entity === d.entity));
     if (champs) {
       for (const n of champs.keys()) {
-        if (!Object.hasOwn(d.fields ?? {}, n) && !vides.has(n)) {
+        if (!Object.hasOwn(d.fields ?? {}, n) && !vides.has(n) && !desRangees.has(n)) {
           v.avertissement('champ-de-gabarit-libre', fichier, pointeur(...base), `le champ « ${n} » du gabarit n'est ni lié (fields) ni déclaré vide (blank) : il restera tel que le gabarit le porte`);
         }
       }
@@ -341,7 +406,7 @@ function rolesTenusAvec(v, m, nomRole) {
 export function suiteCachee(v, m, nomRole, x) {
   return rolesTenusAvec(v, m, nomRole).some((liste) => {
     const niveaux = liste.filter(({ module }) => module === x.m.nom).map(({ role }) => niveauDuRole(role, x.nomEntite, x.nom)).filter((n) => n !== null);
-    if (!niveaux.length) return !(x.relation || x.entite.display === x.nom);
+    if (!niveaux.length) return !x.deLaLigne && !(x.relation || x.entite.display === x.nom);
     return niveaux.every((n) => n === 'none');
   });
 }
@@ -365,24 +430,39 @@ export function verifierDocumentsApresModules(v) {
         if ((r.documents ?? []).includes(nom)) return true;
         return produit.some((attribut) => (niveauDuRole(r, d.entity, attribut) ?? 'none') !== 'none');
       });
-      for (const [nomChamp, source] of Object.entries(d.fields ?? {})) {
-        if (source.value === undefined) continue;
-        const { membres, probleme } = suivreChemin(v, m, d.entity, source.value);
-        if (probleme) continue;
-        const cheminChamp = pointeur('documents', nom, 'fields', nomChamp, 'value');
+      const juger = (membres, chemin, source) => {
         if (produit.length) {
-          const traverse = membres.slice(0, -1).find((x) => x.relation && cloisonnees.has(qualifier(x.m, x.def.target)));
+          // Les lignes d'une composition sont de l'enregistrement : les lire n'est pas traverser une entité cloisonnée.
+          const traverse = membres.slice(0, -1).find((x) => x.relation && !x.liste && cloisonnees.has(qualifier(x.m, x.def.target)));
           if (traverse) {
-            v.erreur('document-chemin-cloisonne', fichier, cheminChamp,
+            v.erreur('document-chemin-cloisonne', fichier, chemin,
               `le document « ${nom} » est produit (produce) et lu par d'autres que son producteur : « ${source.value} » traverse « ${traverse.nom} », vers une entité cloisonnée ; recopiez la valeur sur l'enregistrement par un set de la transition`);
           }
         }
         for (const [nomRole, r] of roles) {
           const cache = membres.find((x, i) => (i === 0 ? niveauDuRole(r, x.nomEntite, x.nom) === 'none' : suiteCachee(v, m, nomRole, x)));
           if (cache) {
-            v.avertissement('document-revele-membre', fichier, cheminChamp,
+            v.avertissement('document-revele-membre', fichier, chemin,
               `le rôle « ${nomRole} » peut obtenir le document « ${nom} », qui affiche « ${source.value} », alors qu'il ne lit pas « ${cache.nomEntite}.${cache.nom} » (à « none », ou sans droit sur « ${cache.nomEntite} »)`);
           }
+        }
+      };
+      for (const [nomChamp, source] of Object.entries(d.fields ?? {})) {
+        if (source.value === undefined) continue;
+        const { membres, probleme } = suivreChemin(v, m, d.entity, source.value);
+        if (!probleme) juger(membres, pointeur('documents', nom, 'fields', nomChamp, 'value'), source);
+      }
+      // Lignes répétées : la liste elle-même se lit par le rôle, puis la suite du chemin depuis la ligne.
+      for (const [prefixe, r] of Object.entries(d.rows ?? {})) {
+        const composition = compositionDesRangees(m, d, r);
+        if (!composition) continue;
+        const entite = m.domain.entities[d.entity];
+        const liste = { m, entite, nomEntite: d.entity, nom: r.relation, def: composition.relation, relation: true, liste: true };
+        for (const [colonne, source] of Object.entries(r.fields)) {
+          const { membres, probleme } = suivreChemin(v, m, composition.entite.nom, source.value);
+          if (probleme) continue;
+          if (membres[0]) membres[0].deLaLigne = true; // sans droit propre sur l'entité des lignes, une ligne se lit avec son parent
+          juger([liste, ...membres], pointeur('documents', nom, 'rows', prefixe, 'fields', colonne, 'value'), source);
         }
       }
     }

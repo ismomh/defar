@@ -211,6 +211,11 @@ export function renommerCodeDansEspace(espace, { module, enumeration, ancien, no
         for (const [champ, s] of Object.entries(d.fields ?? {})) {
           if (s.value && s.options && Object.hasOwn(s.options, ancien) && visee(enumDuChemin(resoudre(d.entity, m), s.value))) noter(['documents', nom, 'fields', champ, 'options', ancien], true);
         }
+        for (const [prefixe, r] of Object.entries(d.rows ?? {})) {
+          for (const [colonne, s] of Object.entries(r.fields ?? {})) {
+            if (s.options && Object.hasOwn(s.options, ancien) && visee(enumDuChemin(resoudre(d.entity, m), `${r.relation}.${s.value}`))) noter(['documents', nom, 'rows', prefixe, 'fields', colonne, 'options', ancien], true);
+          }
+        }
       }
     },
     data(doc, m) { (doc.rows ?? []).forEach((l, i) => valeurs(l, resoudre(doc.entity, m), ['rows', String(i)])); },

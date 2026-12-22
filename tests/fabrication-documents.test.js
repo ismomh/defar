@@ -345,6 +345,30 @@ describe('famille « documents »', () => {
     assert.ok(echoue(bilan, /dernier-tour-apres-un-refus .* calculées comme le système, sont celles de l'exécution de référence/), echecs(bilan).join('\n'));
   });
 
+  test('mutant « lignes répétées dans le désordre » : les rangées ne suivent pas l\'ordre de la liste', async () => {
+    const bilan = await controlerDocuments({
+      alterer: (moteur) => {
+        const lies = Object.getPrototypeOf(moteur).lies;
+        moteur.lies = function (ref, enr, nom, m) { const l = lies.call(this, ref, enr, nom, m); return nom === 'complements' && /documents\.js/.test(new Error().stack) ? [...l].reverse() : l; };
+      },
+    });
+    assert.ok(echoue(bilan, /calculées comme le système, sont celles de l'exécution de référence/), echecs(bilan).join('\n'));
+  });
+
+  test('mutant « nombre de lignes au plus ignoré » : une liste trop longue passe (famille « validation »)', async () => {
+    const jouer = async (modele) => {
+      const moteur = creerMoteur(modele, { implementations: epreuve.implementations, essai: epreuve.essai, ressources: epreuve.ressources });
+      moteur.reinitialiser();
+      return jouerControles({ modele: epreuve.modele, essai: epreuve.essai, transport: transportLocal(creerApi(moteur)), familles: ['validation'] });
+    };
+    const sain = await jouer(epreuve.modele);
+    assert.deepEqual(echecs(sain), []);
+    assert.ok(sain.controles.some((c) => /plus de 10 lignes/.test(c.description)), sain.controles.map((c) => c.description).join('\n'));
+    const sansBorne = structuredClone(epreuve.modele);
+    delete sansBorne.entities['materiel:DemandeSortie'].members.complements.maxItems;
+    assert.ok(echoue(await jouer(sansBorne), /plus de 10 lignes/));
+  });
+
   test('mutant « code qui ne se résout pas » : la vérification ne trouve pas le document figé', async () => {
     const bilan = await controlerDocuments({
       envelopper: (traiter) => (appel) => (appel.chemin.startsWith('/api/documents/verification/') ? { status: 404, corps: { code: 'not-found', detail: 'code de vérification inconnu' } } : traiter(appel)),
@@ -524,9 +548,11 @@ describe('section « Documents » du bon et approbation du rendu', async () => {
     assert.deepEqual(d.roles.map((r) => r.role), ['materiel:demandeur', 'materiel:chef', 'materiel:magasinier']);
     assert.deepEqual(d.productions, [{ transition: 'valider', libelle: 'Valider', attribut: 'bonSigne' }]);
     assert.deepEqual(d.signatures, ['signature_demandeur', 'visa_chef_signature', 'visa_magasin_signature']);
+    assert.deepEqual(d.gabarit.rangees, [{ liste: 'Équipements complémentaires', nombre: 10 }]);
     assert.deepEqual({ lies: d.gabarit.lies, vides: d.gabarit.vides }, { lies: 21, vides: 1 });
     const md = documentsEnMarkdown(section).join('\n');
     assert.match(md, /## Documents/);
+    assert.match(md, /21 champ\(s\) lié\(s\), 1 laissé\(s\) vide\(s\), 10 ligne\(s\) prévue\(s\) pour « Équipements complémentaires »/);
     assert.match(md, /approuvé, par Analyste fictif le 2026-12-15/);
   });
 

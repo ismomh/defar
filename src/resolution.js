@@ -6,7 +6,7 @@
 import { REGLES_PLATEFORME } from './regles.js';
 import { traducteurCharge } from './types.js';
 import { extensionDuTransport } from './ressources.js';
-import { cheminDuGabarit, inventaireDe, inventaireResolu } from './documents.js';
+import { champsDesRangees, cheminDuGabarit, inventaireDe, inventaireResolu } from './documents.js';
 import {
   qualifier, reecritures, contexteDeTraduction, traduireElement, versionDeLElement, empreinte, empreinteDesLectures,
   nomDeConfig, capacitesRequises,
@@ -200,6 +200,7 @@ export function resoudreProjet(projet) {
           required: r.required || undefined,
           readOnly: r.readOnly || undefined,
           composition: r.composition || undefined,
+          maxItems: r.maxItems,
           inverse: r.inverse,
           default: r.default ? { expr: expression(M, r.default.expr) } : undefined,
         });
@@ -245,7 +246,8 @@ export function resoudreProjet(projet) {
         entity: `${M}:${d.entity}`,
         template: { resource: r.empreinte, name: rel.split('/').at(-1), inventory: inventaireResolu(inventaireDe(r.octets, r.empreinte)) },
         specimens: d.specimens ? { entity: `${M}:${entiteSpecimens}`, attribute: attributSpecimens } : undefined,
-        fields: structuredClone(d.fields ?? {}),
+        fields: { ...structuredClone(d.fields ?? {}), ...Object.fromEntries(champsDesRangees(d).map((c) => [c.nom, { row: { relation: c.relation, index: c.rang }, ...structuredClone(c.source) }])) },
+        rows: d.rows ? Object.fromEntries(Object.entries(d.rows).map(([prefixe, r]) => [prefixe, { relation: r.relation, count: r.count }])) : undefined,
         blank: [...(d.blank ?? [])],
       });
     }

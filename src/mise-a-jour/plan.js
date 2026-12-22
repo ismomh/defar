@@ -37,7 +37,7 @@ export function renommagesDepuis(avant, apres) {
 
 /** Propriétés d'un membre qui ne touchent pas les valeurs déjà saisies : présentation, ou contrôle à la prochaine modification. */
 const PRESENTATION = ['label', 'help', 'description', 'multiline', 'readOnly', 'hidden', 'unit'];
-const CONTROLES = ['maxLength', 'minLength', 'min', 'max', 'pattern', 'accept', 'maxSize', 'notInPast', 'notInFuture'];
+const CONTROLES = ['maxLength', 'minLength', 'min', 'max', 'pattern', 'accept', 'maxSize', 'notInPast', 'notInFuture', 'maxItems'];
 const TRAITEES = ['kind', 'name', 'type', 'enum', 'state', 'required', 'unique', 'default', 'computed', 'sequence', 'renderOnly', 'relation', 'target', 'composition', 'inverse', 'reference', 'scale', 'precision', 'currency'];
 
 /**
@@ -218,7 +218,14 @@ export function calculerPlan({ avant: livre, apres, renommages = [], gardes = []
   comparerNommes({ kind: 'document', a: avant.documents, b: apres.documents, vers: (k) => suivi.documents.get(k), mot: 'Le document',
     retire: 'n\'est plus produit ; ceux déjà figés restent.', renomme: 'change de nom technique : ceux déjà figés suivent.', ajoute: 's\'ajoute.', retireEffet: 'none',
     change: (x, y) => {
-      const champs = Object.fromEntries(Object.entries(x.fields ?? {}).map(([champ, s]) => [champ, typeof s.value === 'string' ? { ...s, value: suivreChemin(x.entity, s.value.split('.')).join('.') } : s]));
+      // Un champ d'une rangée (row) se lit depuis la ligne : la composition et le chemin suivent leurs renommages ensemble.
+      const suivreSource = (s) => {
+        if (typeof s.value !== 'string') return s;
+        if (!s.row) return { ...s, value: suivreChemin(x.entity, s.value.split('.')).join('.') };
+        const [relation, ...chemin] = suivreChemin(x.entity, [s.row.relation, ...s.value.split('.')]);
+        return { ...s, row: { ...s.row, relation }, value: chemin.join('.') };
+      };
+      const champs = Object.fromEntries(Object.entries(x.fields ?? {}).map(([champ, s]) => [champ, suivreSource(s)]));
       const specimens = x.specimens && { entity: entiteDe(x.specimens.entity), attribute: suivreChemin(x.specimens.entity, [x.specimens.attribute])[0] };
       if (egal(champs, y.fields ?? {}) && egal(specimens, y.specimens) && ['template', 'blank'].every((p) => egal(x[p], y[p]))) return null;
       const produit = avant.workflows.some((w) => JSON.stringify(w.transitions).includes(JSON.stringify(cleDocument(x))));

@@ -101,6 +101,24 @@ export function phraseDeLaSource(source, ctx) {
   return 'source illisible';
 }
 
+/** Contexte des phrases d'une ligne : l'entité devient celle des lignes de la composition. */
+function contexteDeLaLigne(ctx, relation) {
+  const r = ctx.entite ? ctx.lc(`modules/${ctx.entite.module}/domain.json`)?.entities?.[ctx.entite.nom]?.relations?.[relation] : null;
+  return { ...ctx, entite: typeof r?.target === 'string' ? resoudre(r.target, ctx.entite.module) : null };
+}
+
+/** Phrase d'une colonne de lignes répétées : ce que montre le champ de chaque rangée, lu depuis la ligne. */
+export const phraseDeLaColonne = (source, rangees, ctx) => phraseDeLaSource(source, contexteDeLaLigne(ctx, rangees.relation));
+
+/** Libellé de la composition montrée par des lignes répétées (rows). */
+export const libelleDeLaListe = (rangees, ctx) => libelleDuChemin(ctx.lc, ctx.module, ctx.entite, rangees.relation);
+
+/** Phrase de lignes répétées, avec ses colonnes : « les lignes de « Lignes », de 1 à 10 : designation (valeur « Article ») ». */
+export function phraseDesRangees(rangees, ctx) {
+  const colonnes = Object.entries(rangees.fields ?? {}).map(([c, s]) => `${c} (${phraseDeLaColonne(s, rangees, ctx)})`);
+  return `les lignes de ${guillemets(libelleDeLaListe(rangees, ctx))}, rangées 1 à ${rangees.count} : ${colonnes.join(', ')}`;
+}
+
 /** Article de chaque début de phrase, pour l'insérer dans une phrase (« le champ « x » montre la valeur … »). */
 const ARTICLES = [['valeur', 'la '], ['nom', 'le '], ['date', 'la '], ['issue', 'l\''], ['signature', 'la '], ['mention', 'la '], ['code', 'le '], ['source', 'une ']];
 

@@ -131,7 +131,7 @@ const PARAMETRES = {
   // Liste fermée de l'édition directe (docs/conception-edition-directe.md, section 8) : opérations aussi envoyées par
   // les surfaces de saisie du studio. Un élément désigné par sa position porte le contenu attendu (position-perimee).
   modifierEntite: { module: MODULE, entite: texte('Entité'), changements: objet('Seules label ({ singular, plural }, fusionné), description, display (attribut d\'affichage), referenceList, behaviors ({ audit, softDelete, optimisticLock, history } : true, false, ou null pour le défaut) ; null retire. La clé (key), les attributs, relations, contraintes et le cloisonnement (behaviors.dataScope : cloisonnerEntite) ont leurs opérations') },
-  modifierRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, readOnly…) ; null retire') },
+  modifierRelation: { module: MODULE, entite: texte('Entité'), relation: texte('Relation'), changements: objet('Propriétés à changer (label, required, composition, maxItems, readOnly…) ; null retire') },
   ajouterContrainte: { module: MODULE, entite: texte('Entité'), contrainte: objet('Contrainte, forme de domain.json : { rule: after | before | greaterThan | lessThan | between | requiredIf | unique | expr, field, than | value, min, max, when, fields, expr, message }'), position: { type: 'integer', minimum: 0, description: 'Rang parmi les contraintes (défaut : à la fin)' } },
   modifierContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)'), changements: objet('Propriétés à changer (message, field, than, value, min, max, when…) ; null retire') },
   retirerContrainte: { module: MODULE, entite: texte('Entité'), position: { type: 'integer', minimum: 0, description: 'Rang de la contrainte (0 pour la première)' }, attendue: objet('La contrainte telle qu\'elle est à cette position (si elle a changé : refus position-perimee)') },
@@ -166,6 +166,9 @@ const PARAMETRES = {
   supprimerDocument: { module: MODULE, document: texte('Document ; ses autorisations et son approbation partent avec lui') },
   lierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Nom du champ du gabarit, tel que l\'inventaire le lit (projet_fichiers)'), source: objet('Source du champ : { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, { transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }') },
   delierChampDeDocument: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit') },
+  repeterLignes: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe des champs numérotés du gabarit (« lignes » pour lignes.1.quantite)'), relation: texte('Composition, bornée par maxItems'), rangees: { type: 'integer', description: 'Nombre de rangées du gabarit' } },
+  lierColonneDeLignes: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe'), colonne: texte('Colonne (« quantite » pour lignes.1.quantite)'), source: { type: ['object', 'null'], description: '{ value: "chemin depuis la ligne" } (et options) ; null délie' } },
+  retirerLignesRepetees: { module: MODULE, document: texte('Document'), prefixe: texte('Préfixe') },
   laisserChampVide: { module: MODULE, document: texte('Document'), champ: texte('Champ du gabarit laissé vide, déclaré comme tel') },
   produireALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité qui porte le cycle de vie'), transition: texte('Transition à la clôture de laquelle le document est produit, figé'), document: texte('Document'), attribut: texte('Attribut fichier de l\'entité où le document figé est joint') },
   retirerProductionALaCloture: { module: MODULE, fonctionnalite: texte('Fonctionnalité'), transition: texte('Transition'), document: texte('Document') },
@@ -260,6 +263,7 @@ const OBLIGATOIRES = {
   nommerEtape: ['module', 'fonctionnalite', 'circuit', 'position', 'libelle', 'nom'],
   ajouterDocument: ['module', 'document', 'label', 'entite', 'gabarit'], modifierDocument: ['module', 'document', 'changements'], supprimerDocument: ['module', 'document'],
   lierChampDeDocument: ['module', 'document', 'champ', 'source'], delierChampDeDocument: ['module', 'document', 'champ'], laisserChampVide: ['module', 'document', 'champ'],
+  repeterLignes: ['module', 'document', 'prefixe', 'relation', 'rangees'], lierColonneDeLignes: ['module', 'document', 'prefixe', 'colonne', 'source'], retirerLignesRepetees: ['module', 'document', 'prefixe'],
   produireALaCloture: ['module', 'fonctionnalite', 'transition', 'document', 'attribut'], retirerProductionALaCloture: ['module', 'fonctionnalite', 'transition', 'document'],
   autoriserDocument: ['module', 'role', 'document'], retirerAutorisationDeDocument: ['module', 'role', 'document'],
   reserverAuRendu: ['module', 'entite', 'attribut', 'titulaire'], leverReserveAuRendu: ['module', 'entite', 'attribut'],
@@ -345,7 +349,7 @@ const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'aj
 const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'supprimerPersona', 'definirHorloge']);
 const OPERATIONS_ENREGISTREMENT = new Set(['ajouterEnregistrement', 'modifierEnregistrement', 'supprimerEnregistrement']);
 const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
-const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide']);
+const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide', 'repeterLignes', 'lierColonneDeLignes', 'retirerLignesRepetees']);
 const OPERATIONS_REPRISE = new Set(['ajouterReprise', 'modifierReprise', 'supprimerReprise', 'lierColonne', 'delierColonne', 'definirCorrespondanceDeValeurs', 'fixerValeur', 'retirerValeurFixe', 'admettreEtat', 'retirerEtat', 'ouvrirCircuitsALaReprise', 'nePasOuvrirCircuitsALaReprise', 'exempterDeControle', 'leverExemption']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
 
@@ -473,7 +477,7 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   // Liste fermée de l'édition directe (section 8) : les retraits.
   'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
   // Documents et ressources (docs/conception-documents.md, section 11).
-  'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
+  'supprimerDocument', 'delierChampDeDocument', 'retirerLignesRepetees', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
   // Gestion des remplacements retirée à un rôle.
   'retirerRemplacements',
   // Références séquentielles (étape 8).

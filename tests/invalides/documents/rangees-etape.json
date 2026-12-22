@@ -1,0 +1,27 @@
+{
+  "$schema": "https://fabrique.local/schemas/documents/v1.json",
+  "documents": {
+    "fiche": {
+      "label": "Fiche",
+      "entity": "Demande",
+      "template": "templates/fiche.pdf",
+      "fields": {
+        "reference": {
+          "value": "reference"
+        }
+      },
+      "rows": {
+        "lignes": {
+          "relation": "lignes",
+          "count": 10,
+          "fields": {
+            "visa": {
+              "step": "visas.chef",
+              "show": "by"
+            }
+          }
+        }
+      }
+    }
+  }
+}

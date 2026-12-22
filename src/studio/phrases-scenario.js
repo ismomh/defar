@@ -47,7 +47,7 @@ const REFUS = {
   'transition-forbidden': 'ne peut pas déclencher cette action', forbidden: 'n\'a pas ce droit', 'not-found': 'ne voit pas cet enregistrement',
   'transition-not-available': 'l\'état ne le permet pas', 'not-editable': 'l\'état ne permet pas de modifier', required: 'un champ obligatoire est vide', requiredIf: 'un champ devenu obligatoire est vide',
   'attribute-not-writable': 'un champ ne lui est pas ouvert à la saisie', unique: 'cette valeur existe déjà', 'in-use': 'l\'enregistrement est encore utilisé ailleurs', reference: 'l\'élément désigné n\'existe pas',
-  min: 'une valeur est trop petite', max: 'une valeur est trop grande', minLength: 'un texte est trop court', maxLength: 'un texte est trop long', pattern: 'un texte n\'a pas la forme demandée', format: 'une valeur n\'a pas la forme demandée',
+  min: 'une valeur est trop petite', max: 'une valeur est trop grande', minLength: 'un texte est trop court', maxLength: 'un texte est trop long', maxItems: 'une liste a trop de lignes', pattern: 'un texte n\'a pas la forme demandée', format: 'une valeur n\'a pas la forme demandée',
   after: 'une date vient trop tôt par rapport à une autre', before: 'une date vient trop tard par rapport à une autre', notInPast: 'une date est passée', between: 'une valeur est hors des limites', greaterThan: 'une valeur est trop petite par rapport à une autre',
   expr: 'un contrôle de l\'objet n\'est pas respecté', rule: 'une règle n\'est pas respectée', cycle: 'l\'enregistrement dépendrait de lui-même', range: 'la valeur est hors des bornes', conflict: 'quelqu\'un d\'autre l\'a modifié entre-temps',
   self: 'une personne ne se remplace pas elle-même', noEffect: 'le remplaçant n\'est admis par aucun circuit',

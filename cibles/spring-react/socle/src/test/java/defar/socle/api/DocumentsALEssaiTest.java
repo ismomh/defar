@@ -76,8 +76,7 @@ class DocumentsALEssaiTest {
     static void demarrer() {
         socle = SocleDeTest.de(PROJET, modele(DocumentsALEssaiTest::photoEtCondition), new Ilots(List.of()));
         echec = SocleDeTest.de(PROJET, modele(m -> options(m).put("HAUTE", "Inexistante")), new Ilots(List.of()));
-        deuxRoles = SocleDeTest.de(PROJET, modele(m -> {
-        }), new Ilots(List.of()), essai -> objet(objet(essai, "personas"), "awa").put("roles", List.of("demandeur", "controleur")));
+        deuxRoles = SocleDeTest.de(PROJET, modele(DocumentsALEssaiTest::lignesEcritesPourElles), new Ilots(List.of()), essai -> objet(objet(essai, "personas"), "awa").put("roles", List.of("demandeur", "controleur")));
         cloisonnes = SocleDeTest.de(PROJET, modele(DocumentsALEssaiTest::cloisonner), new Ilots(List.of()), DocumentsALEssaiTest::structuresDesEquipements);
     }
 
@@ -304,9 +303,77 @@ class DocumentsALEssaiTest {
                 "le chef de service, de portée all, le voit");
     }
 
+    // ---------------------------------------------------------------- lignes répétées (docs/conception-rapports.md, R7)
+
+    /** Une liste ne dépasse pas sa borne, qu'on l'écrive par la demande ou une ligne à la fois ; à la borne, une ligne se modifie. */
+    @Test
+    void uneListeGardeSonNombreDeLignesAuPlus() {
+        String id = demande(deuxRoles, "awa", "DS-2027-0201", false);
+        ok(deuxRoles.appeler("PATCH", D + "/" + id, "awa", Map.of("complements", lignes(deuxRoles, 9))));
+        Reponse trop = deuxRoles.appeler("PATCH", D + "/" + id, "awa", Map.of("complements", lignes(deuxRoles, 11)));
+        refus(trop, 422, "validation", null);
+        assertEquals("[{\"path\":\"complements\",\"code\":\"maxItems\",\"message\":\"« Équipements complémentaires » compte 11 lignes : 10 au plus\"}]",
+                Json.ecrire(valeur(trop, "errors")));
+        assertEquals(9, ((List<?>) valeur(deuxRoles.lire(D + "/" + id, "awa"), "complements")).size(), "rien n'est écrit");
+        Map<String, Object> ligne = new LinkedHashMap<>(lignes(deuxRoles, 1).get(0));
+        ligne.put(LIEN, id);
+        String dixieme = (String) valeur(ok(deuxRoles.appeler("POST", L, "awa", ligne)), "id");
+        ok(deuxRoles.appeler("PATCH", L + "/" + dixieme, "awa", Map.of("quantite", 7)));
+        Reponse onzieme = deuxRoles.appeler("POST", L, "awa", ligne);
+        refus(onzieme, 422, "validation", null);
+        assertEquals("maxItems", valeur(onzieme, "errors.0.code"), () -> Json.ecrire(onzieme.corps()));
+        assertEquals(LIEN, valeur(onzieme, "errors.0.path"));
+    }
+
+    /** Plus de lignes que de rangées (écrites avant la borne) : le document est refusé, sans rien omettre ; corrigée, la demande le produit. */
+    @Test
+    void plusDeLignesQueDeRangeesRefuseLeDocument() {
+        String id = demande(cloisonnes, "awa", "DS-2027-0202", false);
+        ok(cloisonnes.appeler("PATCH", D + "/" + id, "awa", Map.of("complements", lignes(cloisonnes, 11))));
+        Reponse r = cloisonnes.lire(D + "/" + id + BON, "awa", Map.of("format", "values"));
+        refus(r, 422, "validation", null);
+        assertEquals("« Bon de sortie de matériel » ne peut pas être produit : « Équipements complémentaires » compte 11 lignes, le gabarit en contient 10 au plus",
+                valeur(r, "errors.0.message"));
+        ok(cloisonnes.appeler("PATCH", D + "/" + id, "awa", Map.of("complements", lignes(cloisonnes, 2))));
+        Map<?, ?> champs = (Map<?, ?>) valeur(cloisonnes.lire(D + "/" + id + BON, "awa", Map.of("format", "values")), "fields");
+        assertEquals("1", champs.get("complements.1.quantite"));
+        assertEquals("2", champs.get("complements.2.quantite"));
+        assertTrue(champs.containsKey("complements.10.fragile"));
+        assertNull(champs.get("complements.3.quantite"));
+    }
+
     // ---------------------------------------------------------------- outils
 
+    private static final String L = "/api/data/materiel/LigneComplement";
+    private static final String LIEN = "demande";
+
+    private static List<Map<String, Object>> lignes(SocleDeTest s, int nombre) {
+        List<Map<String, Object>> lignes = new ArrayList<>();
+        for (int i = 1; i <= nombre; i++) {
+            lignes.add(Map.of("equipement", s.id("materiel:Equipement", "VID-01"), "quantite", i));
+        }
+        return lignes;
+    }
+
+    /** La ligne désigne sa demande par un membre visible, et le demandeur écrit les lignes elles-mêmes. */
+    @SuppressWarnings("unchecked")
+    private static void lignesEcritesPourElles(Map<String, Object> m) {
+        Map<String, Object> membres = objet(objet(objet(m, "entities"), "materiel:LigneComplement"), "members");
+        Map<String, Object> lien = (Map<String, Object>) membres.remove("_DemandeSortie_complements");
+        lien.keySet().removeAll(List.of("hidden", "inverse"));
+        lien.put("name", LIEN);
+        membres.put(LIEN, lien);
+        objet(objet(objet(objet(m, "entities"), "materiel:DemandeSortie"), "members"), "complements").put("inverse", LIEN);
+        Map<String, Object> droits = objet(objet(objet(m, "moduleRoles"), "materiel:demandeur"), "entities");
+        droits.put("materiel:LigneComplement", copie((Map<?, ?>) droits.get("materiel:DemandeSortie")));
+        objet(droits, "materiel:LigneComplement").remove("filter");
+    }
+
     private static String demande(SocleDeTest s, String persona, String reference) {
+        return demande(s, persona, reference, true);
+    }
+
+    private static String demande(SocleDeTest s, String persona, String reference, boolean soumettre) {
         Map<String, Object> corps = new LinkedHashMap<>();
         corps.put("reference", reference);
         corps.put("equipement", s.id("materiel:Equipement", "VID-01"));
@@ -316,7 +383,9 @@ class DocumentsALEssaiTest {
         corps.put("dateSortie", "2027-01-15");
         corps.put("motif", "Essai fictif");
         String id = (String) valeur(ok(s.appeler("POST", D, persona, corps)), "id");
-        ok(s.appeler("POST", D + "/" + id + "/transitions/soumettre", persona, Map.of()));
+        if (soumettre) {
+            ok(s.appeler("POST", D + "/" + id + "/transitions/soumettre", persona, Map.of()));
+        }
         return id;
     }
 
@@ -392,6 +461,8 @@ class DocumentsALEssaiTest {
         structure.put("label", "Structure");
         objet(equipement, "members").put("structure", structure);
         objet(equipement, "behaviors").put("dataScope", List.of("structure"));
+        // Borne plus haute que les rangées du gabarit : une demande écrite avant la borne.
+        objet(objet(objet(objet(m, "entities"), "materiel:DemandeSortie"), "members"), "complements").put("maxItems", 12);
         objet(m, "moduleRoles").forEach((nom, r) -> {
             Map<String, Object> role = (Map<String, Object>) r;
             if (role.get("entities") instanceof Map<?, ?> entites && entites.containsKey("materiel:Equipement")) {

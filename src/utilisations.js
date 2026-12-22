@@ -86,7 +86,7 @@ export function elementDuLieu(espace, fichier, chemin = []) {
  * Chaque utilisation brute : { source (elementDuLieu), cause (genre de la référence), fichier, chemin, via? }.
  */
 export function indexDesUtilisations(espace, { precedent = null, changes = null } = {}) {
-  const { champsDe, cibleDe, entiteDuComposant } = outilsDesReferences(espace);
+  const { champsDe, cibleDe, entiteDuComposant, entiteDeLaLigne } = outilsDesReferences(espace);
   // Utilisations de chaque fichier (premier saut) : [clé de l'élément cité, utilisation], dans l'ordre de lecture.
   const parFichier = new Map();
   let courantes = null;
@@ -139,7 +139,7 @@ export function indexDesUtilisations(espace, { precedent = null, changes = null 
         if (!source) continue;
         const u = { source, cause: d.genre, fichier, chemin: `/${c.chemin.join('/')}` };
         const noter = (cible) => { if (cible) ajouter(cible, u); };
-        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : contexte(d.entite, document, c);
+        const ctx = d.entite === '~composant' ? entiteDuComposant(document, c, moduleFichier) : d.entite === '~ligne' ? entiteDeLaLigne(document, c, moduleFichier) : contexte(d.entite, document, c);
         const entite = typeof ctx === 'string' ? resoudre(ctx, moduleFichier) : (ctx ?? null);
         const membre = (ent, nom) => (ent && typeof nom === 'string' ? noter({ sorte: 'membre', module: ent.module, entite: ent.nom, nom }) : null);
         /** Chemin « relation.….attribut » : chaque maillon est un membre de l'entité où il est lu. */
