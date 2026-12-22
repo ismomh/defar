@@ -18,7 +18,7 @@ services:
       DEFAR_STUDIO_ADRESSE: https://${DEFAR_NOM_STUDIO:?nom du studio à fournir, par exemple studio.exemple.org}
       DEFAR_STUDIO_ADRESSE_ESSAI: https://${DEFAR_NOM_ESSAI:?nom de l'essai à fournir, par exemple essai-studio.exemple.org}
       DEFAR_STUDIO_ADMINISTRATEUR: ${DEFAR_STUDIO_ADMINISTRATEUR:?identifiant de l'administrateur à fournir}
-      # Facultatifs : fournisseur d'identité, puis assistant (docs/usage-ia-partage.md avant de poser une clé).
+      # Facultatifs : fournisseur d'identité, puis assistant (docs/usage-ia.md avant de poser une clé).
       DEFAR_STUDIO_COMPTES: ${DEFAR_STUDIO_COMPTES:-}
       DEFAR_STUDIO_OIDC_EMETTEUR: ${DEFAR_STUDIO_OIDC_EMETTEUR:-}
       DEFAR_STUDIO_OIDC_CLIENT: ${DEFAR_STUDIO_OIDC_CLIENT:-}

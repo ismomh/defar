@@ -105,7 +105,7 @@ Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`),
 
 ## Assistant partagé
 
-**Ne pas poser de clé avant qu'Ismaël ait validé [`usage-ia-partage.md`](usage-ia-partage.md).** Le reste du studio s'en passe.
+Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 décembre 2026, avec **20 USD par mois**. Créer dans la console Claude une clé pour ce seul usage, avec la même limite de dépense, puis poser `DEFAR_STUDIO_IA_CLE` et `DEFAR_STUDIO_IA_PLAFOND_MOIS=20`. Le reste du studio se passe de l'assistant.
 
 - La clé reste dans la passerelle. Un processus de projet reçoit un jeton qui ne vaut que pour lui, sur un relais local ; il ne peut choisir ni le modèle, ni un outil payant du fournisseur.
 - Un responsable autorise chaque personne, projet par projet. Personne ne l'est au départ, pas même lui. Il faut aussi pouvoir modifier le projet.
