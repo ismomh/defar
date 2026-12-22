@@ -71,7 +71,7 @@ describe('décision attendue', () => {
     label: 'Validation', transitionLabel: 'Valider', since: '2026-12-01T09:00:00Z', canDecide,
     steps: [{ label: 'Chef de service', status: 'pending', ...(dueAt ? { dueAt } : {}) }],
   }) as unknown as Approbation;
-  const dessinerPanneau = (a: Approbation) => render(<QueryClientProvider client={new QueryClient()}><ContexteSocle.Provider value={socle()}><BandeauDeDecision approbation={a} /></ContexteSocle.Provider></QueryClientProvider>).container.textContent;
+  const dessinerPanneau = (a: Approbation) => render(<QueryClientProvider client={new QueryClient()}><ContexteSocle.Provider value={socle()}><BandeauDeDecision approbation={a} login="A001" /></ContexteSocle.Provider></QueryClientProvider>).container.textContent;
 
   it('nomme l\'étape à la seule personne qui décide, avec la date limite si l\'étape a un délai', () => {
     expect(dessinerPanneau(circuit(true, '2026-12-03T09:00:00Z'))).toMatch(/Étape qui vous attend : Chef de service · .*À décider avant le /);

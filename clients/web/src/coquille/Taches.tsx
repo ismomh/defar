@@ -11,6 +11,7 @@ import { formaterInstant } from '../formats/dates';
 import { ecransDeLEntite } from '../modele/modele';
 import { cles } from '../outils';
 import { anciennete, useAujourdhui } from '../rendu/aujourdhui';
+import { BandeauDesRemplacements } from './BandeauDesRemplacements';
 import { useMedia } from '../theme/apparence';
 
 /** Adresse où traiter une tâche : l'écran indiqué par le serveur, à défaut un formulaire de l'entité. */
@@ -36,16 +37,18 @@ export function PageTaches() {
   const nature = (t: Tache) => meta.entities[t.entity]?.label.singular ?? '';
   const titre = (t: Tache) => {
     const adresse = adresseDeTache(meta, t);
-    return adresse ? <Link className="df-lien-de-ligne" to={adresse}>{t.record._display}</Link> : t.record._display;
+    return adresse ? <Link className="df-lien-de-ligne" to={adresse}>{t.record._display}</Link> : <>{t.record._display}<div className="df-discret">Aucun écran de votre profil ne montre cette demande.</div></>;
   };
   const echeance = (t: Tache) => (t.dueAt ? <>{formaterInstant(t.dueAt, region.fuseau)}{t.late ? <div><Tag color="red">En retard</Tag></div> : null}</> : null);
   const depuis = (t: Tache) => <span title={formaterInstant(t.since, region.fuseau)}>{formaterInstant(t.since, region.fuseau)}<span className="df-discret"> · {anciennete(t.since, aujourdhui, region.fuseau)}</span></span>;
+  const etape = (t: Tache) => <>{t.step}{t.onBehalfOf ? <div className="df-discret">En remplacement de {t.onBehalfOf.label}</div> : null}</>;
   document.title = `Mes tâches — ${meta.app.label ?? meta.app.name}`;
   return (
     <div className="df-ecran">
       <div className="df-titre df-titre-1">
         <div className="df-titre-textes"><h1>Mes tâches</h1><p className="df-sous-titre">Les demandes qui attendent votre décision, les plus anciennes d'abord</p></div>
       </div>
+      <BandeauDesRemplacements />
       {lecture.isError ? (
         <Alert type="error" showIcon title="Les tâches n'ont pas pu être lues" description={estErreurApi(lecture.error) ? lecture.error.detail : undefined} action={<Button size="small" onClick={() => void lecture.refetch()}>Réessayer</Button>} />
       ) : (
@@ -58,7 +61,7 @@ export function PageTaches() {
                   <dl>
                     <div><dt>Nature</dt><dd>{nature(t)}</dd></div>
                     {t.structure ? <div><dt>Structure</dt><dd>{t.structure._display}</dd></div> : null}
-                    <div><dt>Étape qui vous attend</dt><dd>{t.step}</dd></div>
+                    <div><dt>Étape qui vous attend</dt><dd>{etape(t)}</dd></div>
                     <div><dt>Décision attendue</dt><dd>{t.transitionLabel}</dd></div>
                     <div><dt>En attente depuis</dt><dd>{depuis(t)}</dd></div>
                     {t.dueAt ? <div><dt>Échéance</dt><dd>{echeance(t)}</dd></div> : null}
@@ -80,7 +83,7 @@ export function PageTaches() {
             columns={[
               { key: 'objet', title: 'Demande', render: (_, t) => <>{titre(t)}<div className="df-discret">{nature(t)}</div></> },
               ...(avecStructure ? [{ key: 'structure', title: 'Structure', render: (_: unknown, t: Tache) => t.structure?._display ?? '' }] : []),
-              { key: 'etape', title: 'Étape qui vous attend', dataIndex: 'step' },
+              { key: 'etape', title: 'Étape qui vous attend', render: (_, t) => etape(t) },
               { key: 'action', title: 'Décision attendue', render: (_, t) => t.transitionLabel },
               { key: 'depuis', title: 'En attente depuis', render: (_, t) => depuis(t) },
               ...(avecEcheance ? [{ key: 'echeance', title: 'Échéance', render: (_: unknown, t: Tache) => echeance(t) }] : []),

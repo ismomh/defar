@@ -42,6 +42,10 @@ export const adresses = {
   taches: '/taches',
   notifications: '/notifications',
   parametres: '/parametres',
+  /** Remplacements ; miens : ceux de la personne, même si elle en gère d'autres ; nommer : le formulaire est ouvert. */
+  remplacements: '/remplacements',
+  mesRemplacements: '/remplacements?vue=miens',
+  nommerUnRemplacant: '/remplacements?vue=miens&nommer=1',
   reprises: '/reprise',
   /** Page d'une reprise de données (« module:nom »). */
   reprise(id: string): string {
