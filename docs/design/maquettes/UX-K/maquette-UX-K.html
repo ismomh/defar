@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette UX-K : aller à (Ctrl+K)</title>
+<meta name="claude:search" content="Maquette utilisable de la fenêtre « Aller à » d'une application de gestion interne : ouverte par Ctrl+K, elle mène à un écran, à une vue, à un dossier ouvert récemment, ou lance une recherche dans une liste. Données fictives, thèmes clair et sombre, format téléphone.">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:light;--fond:#F6F7F9;--pan:#fff;--surv:#F1F3F5;--t:#1A1D23;--d:#5B6270;--b:#E3E6EA;--bc:#868E9B;--foc:#2563EB;--ac:#14532D;--acd:#E8EFEA;--act:#fff;--er:#C42B1C;--at:#8A5A00;--atd:#FDF3DC;--in:#0B5CAD;--ind:#E6F0FA;--ok:#16752F;--okd:#E8F5EC;--voile:rgba(16,24,40,.32);--omb:0 8px 24px rgba(16,24,40,.12),0 2px 6px rgba(16,24,40,.08)}
+:root[data-theme=dark]{color-scheme:dark;--fond:#0F1115;--pan:#16181D;--surv:#1F2228;--t:#E7E9EC;--d:#A2A9B4;--b:#2A2E35;--bc:#737B88;--foc:#7AA7FF;--ac:#7CC096;--acd:#1B2A21;--act:#0F1115;--er:#F2837A;--at:#E5B454;--atd:#2B2312;--in:#7DB4F0;--ind:#142235;--ok:#5CC27A;--okd:#15271B;--voile:rgba(0,0,0,.6);--omb:0 12px 32px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--t);font:14px/1.5 Inter,system-ui,'Segoe UI',Roboto,sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--foc);outline-offset:2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none}
+.barre{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 16px;background:var(--surv);border-bottom:1px solid var(--b)}
+.barre b{margin-right:4px}.barre button{border:0;background:none;padding:5px 10px;border-radius:6px;min-height:32px}
+.barre button[aria-pressed=true]{background:var(--pan);font-weight:600;box-shadow:0 0 0 1px var(--b)}.barre .fin{margin-left:auto}
+.cadre{position:relative;height:720px;overflow:hidden;background:var(--fond)}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);height:100%}
+aside{background:var(--pan);border-right:1px solid var(--b)}
+.marque{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:600;border-bottom:1px solid var(--b)}
+.marque i{width:24px;height:24px;border-radius:5px;background:var(--ac);color:var(--act);display:grid;place-items:center;font-style:normal;font-size:12px}
+aside p{margin:16px 20px 4px;color:var(--d);font-size:13px}aside a{display:flex;gap:10px;align-items:center;margin:0 12px;padding:5px 8px 5px 22px;border-radius:6px}
+aside .ici{background:var(--acd);color:var(--ac);font-weight:500}
+.haut{height:48px;display:flex;gap:8px;align-items:center;padding:0 16px;background:var(--pan);border-bottom:1px solid var(--b)}
+.fil{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--d)}.fil b{font-weight:400;color:var(--t)}
+.aller{display:inline-flex;align-items:center;gap:8px;height:32px;width:300px;padding:0 8px;border:1px solid var(--bc);border-radius:6px;background:var(--pan);color:var(--d);text-align:left}
+.aller span{flex:1;white-space:nowrap}.aller:hover{background:var(--surv)}
+kbd{font:inherit;font-size:12px;line-height:18px;min-width:20px;padding:0 5px;border:1px solid var(--b);border-bottom-width:2px;border-radius:4px;background:var(--pan);color:var(--d);display:inline-block;text-align:center}
+.plat{display:flex;gap:8px;align-items:center;padding:0 8px;white-space:nowrap}.cpt{background:var(--er);color:var(--pan);border-radius:9px;padding:0 6px;font-size:12px}
+.av{width:24px;height:24px;border-radius:50%;background:var(--ac);color:var(--act);display:grid;place-items:center;font-size:11px;flex:none}
+main{padding:20px 24px}h1{font-size:20px;line-height:1.3;margin:0 0 14px}
+.carte{background:var(--pan);border:1px solid var(--b);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--b);white-space:nowrap}th{font-weight:600;color:var(--d);background:var(--fond)}tr:last-child td{border:0}
+.tg{border-radius:10px;padding:1px 8px;font-size:12.5px;white-space:nowrap}.tg.at{background:var(--atd);color:var(--at)}.tg.in{background:var(--ind);color:var(--in)}.tg.ok{background:var(--okd);color:var(--ok)}
+.voile{position:absolute;inset:0;background:var(--voile)}
+.fen{position:absolute;left:50%;top:88px;transform:translateX(-50%);width:min(640px,calc(100% - 32px));max-height:560px;display:flex;flex-direction:column;background:var(--pan);border:1px solid var(--b);border-radius:10px;box-shadow:var(--omb);overflow:hidden}
+.ch{display:flex;align-items:center;gap:10px;padding:0 16px;height:52px;border-bottom:1px solid var(--b);color:var(--d);flex:none}
+.ch input{flex:1;border:0;outline:0;background:none;color:var(--t);font-size:16px;height:100%}.ch input::placeholder{color:var(--d);opacity:1}
+.ch:focus-within{box-shadow:inset 0 -2px 0 var(--foc)}
+.ch button{border:0;background:none;padding:6px 8px;border-radius:6px;color:var(--d);min-height:32px}.ch button:hover{background:var(--surv)}
+.res{overflow:auto;padding:6px 8px 10px}.res h2{font-size:13px;font-weight:500;color:var(--d);margin:10px 8px 4px}
+.o{display:flex;align-items:center;gap:12px;padding:8px;border-radius:6px;cursor:pointer;min-height:38px}.o svg{color:var(--d)}
+.o[aria-selected=true]{background:var(--acd)}.o[aria-selected=true] svg{color:var(--ac)}
+.o>span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.o mark{background:none;color:inherit;font-weight:700}
+.o small{font-size:13px;color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.o .dr{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+.o .dr kbd{visibility:hidden}.o[aria-selected=true] .dr kbd{visibility:visible}
+.vide{padding:22px 16px 14px}.vide b{display:block}.vide span{color:var(--d)}
+.pied{display:flex;gap:16px;padding:8px 16px;border-top:1px solid var(--b);color:var(--d);font-size:13px;flex:none}
+.fait{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:var(--pan);border:1px solid var(--b);box-shadow:var(--omb);border-radius:8px;padding:10px 16px;width:max-content;max-width:calc(100% - 32px)}
+.tel .cadre{width:390px;margin:16px auto;border:1px solid var(--bc);border-radius:16px}.tel .app{grid-template-columns:minmax(0,1fr)}.tel aside,.tel .aller span,.tel .aller kbd,.tel .plat .n,.tel .pied,.tel .o .dr kbd,.tel th:nth-child(n+3),.tel td:nth-child(n+3){display:none}
+.tel .aller{width:40px;height:40px;justify-content:center;border-color:transparent}.tel .fen{inset:0;transform:none;width:auto;max-height:none;border:0;border-radius:0}.tel .o{min-height:44px}.tel main{padding:16px}.tel td{white-space:normal}
+@media(max-width:760px){body:not(.tel) .app{grid-template-columns:minmax(0,1fr)}body:not(.tel) aside,body:not(.tel) .fil{display:none}.aller{width:auto;flex:1}.plat .n{display:none}td:nth-child(n+3),th:nth-child(n+3){display:none}td{white-space:normal}.pied{flex-wrap:wrap;gap:4px 12px}}
+.note{padding:16px 24px 40px;max-width:80ch}.note h2{font-size:16px;margin:0 0 6px}.note li{margin:4px 0}
+</style></head><body>
+<div class="barre"><b>UX-K</b><span id="etats"></span><button class="fin" id="theme" aria-pressed="false">Sombre</button><button id="tel" aria-pressed="false">Téléphone</button></div>
+<div class="cadre" id="cadre">
+ <div class="app"><aside><div class="marque"><i>S</i>Suivi des achats</div><div id="menu"></div></aside>
+ <div><div class="haut"><div class="fil" id="fil"></div>
+  <button class="aller" id="ouvrir" aria-haspopup="dialog" aria-label="Rechercher ou aller à, Ctrl K"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Rechercher ou aller à…</span><kbd>Ctrl</kbd><kbd>K</kbd></button>
+  <div class="plat"><span class="n">Mes tâches</span><span class="cpt">1</span></div><div class="plat"><span class="av">FN</span><span class="n">Fatou Ndiaye</span></div></div>
+  <main><h1 id="titre"></h1><div class="carte"><table><thead><tr><th>Objet</th><th>Statut</th><th>Catégorie</th><th>Total</th></tr></thead><tbody>
+  <tr><td>Renouvellement de cinq ordinateurs portables</td><td><span class="tg ok">Approuvée</span></td><td>Matériel informatique</td><td>2 250 000 F CFA</td></tr>
+  <tr><td>Fauteuils de bureau ergonomiques</td><td><span class="tg in">Commandée</span></td><td>Mobilier de bureau</td><td>340 000 F CFA</td></tr></tbody></table></div></main></div></div>
+ <div id="couche"></div>
+</div>
+<div class="note"><h2>Ce que fait la fenêtre</h2><ul>
+<li>Elle ne montre que ce que la personne a déjà le droit de voir : les entrées de son menu, leurs vues, « Mes tâches ».</li>
+<li>« Ouverts récemment » garde les dix derniers dossiers ouverts, le temps que l'onglet reste ouvert. Rien ne reste après la fermeture ou la déconnexion.</li>
+<li>Elle ne fouille pas toutes les données à la fois. Elle propose de chercher le texte saisi dans une liste, qui s'ouvre avec cette recherche.</li>
+<li>Au clavier : Ctrl+K (ou ⌘K), flèches, Entrée, Échap. Une saisie non enregistrée demande confirmation, comme partout.</li></ul><p>Données fictives.</p></div>
+<script>{
+const I={e:'<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>',v:'<path d="M2 4h12M4.5 8h7M6.5 12h3"/>',r:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',c:'<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',t:'<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="m5.5 8 2 2 3.5-4"/>'};
+const svg=k=>`<svg viewBox="0 0 16 16" aria-hidden="true">${I[k]}</svg>`;
+const MENU=[['Achats',['Mes demandes','Demandes à approuver','Commandes','Réceptions']],['Pilotage',['Pilotage des achats']],['Administration',['Fournisseurs','Agents','Structures']]];
+const LISTES=['Commandes','Mes demandes','Demandes à approuver','Fournisseurs','Agents','Structures'];
+const ecrans=[{k:'t',l:'Mes tâches',s:'1 en attente'},...MENU.flatMap(([g,e])=>e.map(l=>({k:'e',l,s:g})))];
+const vues=['À commander','En livraison','En retard'].map(l=>({k:'v',l,s:'Vue de Commandes'}));
+const recents=[{k:'r',l:'Fauteuils de bureau ergonomiques',s:'Commandes',tg:['in','Commandée']},{k:'r',l:'Renouvellement de cinq ordinateurs portables',s:'Commandes',tg:['ok','Approuvée']},{k:'r',l:'Bureau Plus',s:'Fournisseurs'}];
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const net=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let ici='Commandes',q='',n=0,ouverte=true,plats=[],mot='';
+const fort=l=>{const i=q?net(l).indexOf(net(q.trim())):-1,f=q.trim().length;return i<0||!f?esc(l):esc(l.slice(0,i))+'<mark>'+esc(l.slice(i,i+f))+'</mark>'+esc(l.slice(i+f))};
+function groupes(){const m=net(q.trim());if(!m)return[['Ouverts récemment',recents],['Écrans',ecrans]];
+ const ok=o=>net(o.l).split(/\s+/).some((_,i,a)=>a.slice(i).join(' ').startsWith(m)),rs=recents.filter(ok),es=ecrans.filter(ok),vs=vues.filter(ok);
+ const l=[ici,...LISTES.filter(x=>x!==ici)].filter(x=>LISTES.includes(x)).slice(0,3).map(x=>({k:'c',l:`Chercher « ${q.trim()} » dans ${x}`,ch:x}));
+ return[['Écrans et vues',[...es,...vs]],['Ouverts récemment',rs],['Chercher dans une liste',l]].filter(g=>g[1].length)}
+function liste(){const g=groupes();plats=g.flatMap(x=>x[1]);n=Math.min(n,plats.length-1);let i=0;
+ const rien=q.trim()&&!g.some(x=>x[0]!=='Chercher dans une liste');
+ $('res').innerHTML=(rien?`<div class="vide"><b>Aucun écran ni dossier récent ne s'appelle ainsi.</b><span>Cherchez ce texte dans une liste :</span></div>`:'')+g.map(([t,os])=>`<div role="group" aria-label="${t}">${rien?'':`<h2>${t}</h2>`}`+os.map(o=>{const s=i===n,r=`<div class="o" role="option" id="o${i}" data-i="${i}" aria-selected="${s}">${svg(o.k)}<span>${o.ch?esc(o.l):fort(o.l)}</span>${o.s?`<small>${o.s}</small>`:''}<span class="dr">${o.tg?`<span class="tg ${o.tg[0]}">${o.tg[1]}</span>`:''}<kbd>Entrée</kbd></span></div>`;i++;return r}).join('')+'</div>').join('');
+ $('q').setAttribute('aria-activedescendant','o'+n);$('o'+n)?.scrollIntoView({block:'nearest'})}
+function dessine(){
+ $('menu').innerHTML=MENU.map(([g,e])=>`<p>${g}</p>`+e.map(l=>`<a class="${l===ici?'ici':''}">${svg('e')}${l}</a>`).join('')).join('');
+ $('titre').textContent=ici;$('fil').innerHTML=`${(MENU.find(g=>g[1].includes(ici))||['Suivi des achats'])[0]} / <b>${esc(ici)}</b>`;
+ $('couche').innerHTML=ouverte?`<div class="voile" id="voile"></div><div class="fen" role="dialog" aria-modal="true" aria-label="Aller à"><div class="ch">${svg('c')}<input id="q" role="combobox" aria-expanded="true" aria-controls="res" aria-label="Aller à" autocomplete="off" placeholder="Un écran, une vue, un dossier récent…"><button id="fermer">Fermer</button></div><div class="res" id="res" role="listbox" aria-label="Résultats"></div><div class="pied"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span></div></div>`:mot?`<div class="fait" role="status">${esc(mot)}</div>`:'';
+ if(ouverte){const c=$('q');c.value=q;c.focus({preventScroll:true});c.oninput=()=>{q=c.value;n=0;liste()};$('voile').onclick=$('fermer').onclick=fermer;
+  $('res').onmousemove=e=>{const o=e.target.closest('.o');if(o&&+o.dataset.i!==n){$('o'+n).setAttribute('aria-selected',false);n=+o.dataset.i;o.setAttribute('aria-selected',true)}};
+  $('res').onclick=e=>{const o=e.target.closest('.o');if(o)va(plats[+o.dataset.i])};liste()}
+ $('etats').innerHTML=[['À l\'ouverture',''],['Un mot saisi','com'],['Rien trouvé','ordinateur dell']].map(([l,t])=>`<button data-q="${t}" aria-pressed="${ouverte&&q===t}">${l}</button>`).join('')}
+function fermer(){ouverte=false;mot='';dessine();$('ouvrir').focus()}
+function va(o){ouverte=false;mot=o.ch?`La liste « ${o.ch} » s'ouvre avec la recherche « ${q.trim()} ».`:o.k==='r'?`Le dossier « ${o.l} » s'ouvre.`:o.k==='v'?`« Commandes » s'ouvre sur la vue « ${o.l} ».`:`« ${o.l} » s'ouvre.`;ici=o.ch||(o.k==='v'?'Commandes':o.k==='r'?o.s:o.l);q='';n=0;dessine()}
+const ouvrir=()=>{ouverte=true;q='';n=0;mot='';dessine()};$('ouvrir').onclick=ouvrir;
+$('etats').onclick=e=>{const b=e.target.closest('button');if(b){ouverte=true;ici='Commandes';q=b.dataset.q;n=0;dessine()}};
+$('theme').onclick=e=>{const s=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=s?'dark':'light';e.target.setAttribute('aria-pressed',s)};
+$('tel').onclick=e=>e.target.setAttribute('aria-pressed',document.body.classList.toggle('tel'));
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();ouverte?fermer():ouvrir()}else if(ouverte){if(e.key==='Escape')fermer();else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();n=(n+(e.key==='ArrowDown'?1:plats.length-1))%plats.length;liste()}else if(e.key==='Enter'&&e.target.id==='q')va(plats[n])}});
+dessine();
+}</script></body></html>
