@@ -11,7 +11,7 @@ Canevas navigable : <https://claude.ai/artifact/6ZVyFQMqaMgJkiChx9wNAB> (une pag
 | UX-C | `Revue.dc.html` | Revue d'une proposition : quatre changements sensibles à trancher un par un, scénarios rejoués selon les choix |
 | UX-L5 | `Automatismes.dc.html` | Traitements planifiés, services externes et numéros automatiques, en liste et fiche |
 
-Chaque maquette a ses moments clés, un thème sombre, une largeur de 1024 px et une planche d'états (`Etats*.dc.html`, clair et sombre). Captures dans [`captures/`](captures/).
+Chaque maquette a ses moments clés, un thème sombre, une largeur de 1024 px et une planche d'états (`Etats*.dc.html`, clair et sombre). Captures dans [`captures/`](captures/), prises en vue étroite (sauf la revue) : le canevas fait foi.
 
 ## D'où viennent les données
 
