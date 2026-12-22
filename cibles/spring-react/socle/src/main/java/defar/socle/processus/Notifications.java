@@ -168,14 +168,24 @@ final class Notifications {
 
     // ---------------------------------------------------------------- boîte de l'utilisateur
 
-    /** Notifications d'un utilisateur affichées dans l'application, les plus récentes d'abord. */
-    List<Map<String, Object>> de(Session session, boolean nonLues) {
+    private static String boite(boolean nonLues) {
+        return " FROM " + TABLE + " WHERE \"destinataire\" = ? AND \"canaux\" @> CAST(? AS jsonb)" + (nonLues ? " AND NOT \"lue\"" : "");
+    }
+
+    /** Notifications d'un utilisateur affichées dans l'application, les plus récentes d'abord : {@code nombre} au plus, après les {@code debut} premières. */
+    List<Map<String, Object>> de(Session session, boolean nonLues, int nombre, long debut) {
         if (session.login() == null) {
             return List.of();
         }
-        return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE \"destinataire\" = ? AND \"canaux\" @> CAST(? AS jsonb)"
-                + (nonLues ? " AND NOT \"lue\"" : "") + " ORDER BY \"rang\" DESC",
-                (ligne, n) -> notification(ligne, false, true), session.login(), Json.ecrire(List.of(CANAL_APPLICATION)));
+        return jdbc.query("SELECT " + COLONNES + boite(nonLues) + " ORDER BY \"rang\" DESC LIMIT ? OFFSET ?",
+                (ligne, n) -> notification(ligne, false, true), session.login(), Json.ecrire(List.of(CANAL_APPLICATION)), nombre, debut);
+    }
+
+    /** Nombre de notifications d'un utilisateur affichées dans l'application. */
+    int nombre(Session session, boolean nonLues) {
+        Integer nombre = session.login() == null ? null
+                : jdbc.queryForObject("SELECT count(*)" + boite(nonLues), Integer.class, session.login(), Json.ecrire(List.of(CANAL_APPLICATION)));
+        return nombre == null ? 0 : nombre;
     }
 
     /** Une notification de l'utilisateur, quel que soit son canal ; celle d'autrui n'existe pas pour lui ({@code 404}). */

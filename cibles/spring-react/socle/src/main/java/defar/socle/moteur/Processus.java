@@ -21,6 +21,9 @@ public interface Processus {
     /** Condition SQL « l'utilisateur est approbateur d'un circuit de cette ligne », ou {@code null} s'il ne l'est d'aucune. */
     Fragment conditionApprobateur(Session session, Requete requete);
 
+    /** Même condition, que la base évalue sur les seules lignes parcourues, sans la calculer d'avance pour toute la table. */
+    Fragment conditionApprobateurLigneALigne(Session session, Requete requete);
+
     /**
      * Transitions de l'enregistrement pour l'utilisateur : {@code { transitions, unavailable }}, celles qu'il
      * peut déclencher maintenant et le motif de chacune des autres ({@code { code, message, rule? }}).
@@ -167,8 +170,19 @@ public interface Processus {
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);
 
-    /** Notifications de l'utilisateur, les plus récentes d'abord. */
-    List<Map<String, Object>> notifications(Session session, boolean nonLues);
+    /** Nombre d'étapes que rend {@link #taches}. */
+    int nombreDeTaches(Session session);
+
+    /** Notifications de l'utilisateur, les plus récentes d'abord : {@code nombre} au plus, après les {@code debut} premières. */
+    List<Map<String, Object>> notifications(Session session, boolean nonLues, int nombre, long debut);
+
+    int nombreDeNotifications(Session session, boolean nonLues);
+
+    /**
+     * Lit en une requête les circuits en cours de plusieurs enregistrements, avant de les présenter (page d'une liste).
+     * Gardés jusqu'à la première écriture de la transaction.
+     */
+    void prechargerLesCircuits(List<String> ids);
 
     /** Une notification de l'utilisateur, tous canaux ; {@code 404} si elle est à un autre. */
     Map<String, Object> notification(Session session, String idNotification);

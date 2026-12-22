@@ -65,8 +65,16 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
         }
     }
 
-    /** Index sur une colonne ; {@code condition} est la clause {@code WHERE} d'un index partiel, ou vide. */
-    public record Index(String nom, String colonne, boolean unique, String condition) {
+    /**
+     * Index sur une colonne ; {@code condition} est la clause {@code WHERE} d'un index partiel, ou vide ;
+     * {@code definition}, vide pour un index ordinaire, est ce qui suit {@code ON table} pour un index d'une autre forme
+     * (méthode, plusieurs colonnes) : réservée aux tables du système, qu'aucun renommage ne touche.
+     */
+    public record Index(String nom, String colonne, boolean unique, String condition, String definition) {
+
+        public Index(String nom, String colonne, boolean unique, String condition) {
+            this(nom, colonne, unique, condition, "");
+        }
     }
 
     /** Clé étrangère vers l'identifiant d'une table ; {@code cascade} : supprimée avec la ligne désignée. */
@@ -107,6 +115,8 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
      * avertissements, avec l'enregistrement et sa version écrite pour une ligne écrite d'un lot appliqué), écrites dans la
      * transaction du lot, hors du point de reprise annulé du jugement ; colonne {@code auteur_declare} de
      * {@code defar_approbation} (auteur d'origine d'un circuit ouvert par une reprise, écarté des approbateurs).</li>
+     * <li>10 : tenue en charge (22 décembre 2026, docs/tenue-en-charge.md) : index seuls, aucune colonne. Approbateurs
+     * d'un circuit (GIN sur {@code etapes}), notifications d'une personne dans leur ordre, et non lues.</li>
      * <li>11 : envoi des courriels (22 décembre 2026, docs/conception-courriels.md, C6) : plus {@code defar_courriel}, une
      * ligne par notification à envoyer, sans texte ni adresse.</li>
      * </ul>
@@ -275,16 +285,27 @@ public record Schema(String langueDuTri, Map<String, Table> tables) {
                 // approbateurs comme l'auteur de la demande (docs/conception-reprise.md, décision 6).
                 approbations.add(facultatif("auteur_declare", "text"));
             }
+            List<Index> indexDesApprobations = new java.util.ArrayList<>(List.of(
+                    index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")));
+            if (version >= 10) {
+                // « Est-il approbateur désigné ? » se demande à chaque liste : sans index, tous les circuits seraient relus.
+                indexDesApprobations.add(new Index("ix_" + Nommage.TABLE_APPROBATIONS + "_etapes", "etapes", false, "",
+                        "USING gin (" + Nommage.citer("etapes") + " jsonb_path_ops)"));
+            }
             ajouter(new Table(Nommage.TABLE_APPROBATIONS, approbations,
                     List.of(Nommage.ID),
-                    List.of(index(Nommage.TABLE_APPROBATIONS, "enregistrement", false, ""), index(Nommage.TABLE_APPROBATIONS, "statut", false, "")),
-                    List.of()));
+                    indexDesApprobations, List.of()));
             ajouter(new Table(Nommage.TABLE_NOTIFICATIONS, List.of(id, rang,
                     requis("destinataire", "text"), requis("modele", "text"), facultatif("libelle", "text"), requis("canaux", "jsonb"),
                     facultatif("sujet", "text"), facultatif("corps", "text"), facultatif("entite", "text"), facultatif("enregistrement", "text"),
                     facultatif("ecran", "text"), requis("emise_le", "timestamptz"), new Colonne("lue", "boolean", true, "false", null)),
                     List.of(Nommage.ID),
-                    List.of(index(Nommage.TABLE_NOTIFICATIONS, "destinataire", false, "")),
+                    version < 10 ? List.of(index(Nommage.TABLE_NOTIFICATIONS, "destinataire", false, "")) : List.of(
+                            // La boîte se lit par pages, la plus récente d'abord ; le compteur des non lues, toutes les 30 secondes.
+                            new Index("ix_" + Nommage.TABLE_NOTIFICATIONS + "_boite", "destinataire", false, "",
+                                    "(" + Nommage.citer("destinataire") + ", " + Nommage.citer("rang") + ")"),
+                            new Index("ix_" + Nommage.TABLE_NOTIFICATIONS + "_non_lues", "destinataire", false, "NOT " + Nommage.citer("lue"),
+                                    "(" + Nommage.citer("destinataire") + ", " + Nommage.citer("rang") + ") INCLUDE (" + Nommage.citer("canaux") + ")")),
                     List.of()));
             if (version >= 4) {
                 // Un échec de minuteur n'a ni abonnement ni événement ; une chaîne trop longue n'a pas d'abonnement.

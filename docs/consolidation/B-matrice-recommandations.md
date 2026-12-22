@@ -16,9 +16,9 @@
 
 | Statut | Nombre | Identifiants |
 |---|---:|---|
-| Couverte | 12 | ARCH-02, ARCH-04, PERF-06, MIG-02, ASYNC-01, IA-01, VER-01, VER-03, UX-08, SEC-02, VER-02, UX-12 |
-| Partielle | 51 | POS-01, POS-03, POS-04, POS-05, ARCH-01, ARCH-03, PERF-03, PERF-04, EXT-01, EXT-02, EXT-03, MIG-01, MIG-04, SEC-01, SEC-03, SEC-04, SEC-06, ASYNC-02, INT-01, INT-03, INT-04, INT-05, VER-04, UX-01, UX-02, UX-06, UX-09, UX-10, UX-11, UX-13, UX-14, UX-15, UX-16, UX-17, OPS-01, OPS-02, ANA-01, ANA-06, DEL-01, DEL-02, DEL-04, DEL-05, GOV-03, DAT-01, DAT-03, BUS-01, BUS-03, IA-02, IA-03, IA-04, PILOT-01 |
-| À faire | 25 | POS-02, PERF-01, PERF-02, PERF-05, EXT-04, MIG-03, ASYNC-03, INT-02, INT-06, INT-07, VER-05, UX-03, UX-04, UX-05, UX-07, OPS-03, OPS-04, OPS-05, DEL-03, DEL-06, GOV-01, GOV-02, DAT-02, BUS-02, OPS-07 |
+| Couverte | 14 | ARCH-02, ARCH-04, PERF-06, MIG-02, ASYNC-01, IA-01, VER-01, VER-03, UX-08, SEC-02, VER-02, UX-12, PERF-02, PERF-05 |
+| Partielle | 52 | POS-01, POS-03, POS-04, POS-05, ARCH-01, ARCH-03, PERF-01, PERF-03, PERF-04, EXT-01, EXT-02, EXT-03, MIG-01, MIG-04, SEC-01, SEC-03, SEC-04, SEC-06, ASYNC-02, INT-01, INT-03, INT-04, INT-05, VER-04, UX-01, UX-02, UX-06, UX-09, UX-10, UX-11, UX-13, UX-14, UX-15, UX-16, UX-17, OPS-01, OPS-02, ANA-01, ANA-06, DEL-01, DEL-02, DEL-04, DEL-05, GOV-03, DAT-01, DAT-03, BUS-01, BUS-03, IA-02, IA-03, IA-04, PILOT-01 |
+| À faire | 22 | POS-02, EXT-04, MIG-03, ASYNC-03, INT-02, INT-06, INT-07, VER-05, UX-03, UX-04, UX-05, UX-07, OPS-03, OPS-04, OPS-05, DEL-03, DEL-06, GOV-01, GOV-02, DAT-02, BUS-02, OPS-07 |
 | À expérimenter | 2 | EXT-05, OPS-06 |
 | À arbitrer | 6 | SEC-05, SEC-07, ANA-02, ANA-03, ANA-04, ANA-05 |
 | Non pertinente à ce stade | 0 | — |
@@ -136,19 +136,21 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 ## 3. Performance et rang de charge
 
 ### PERF-01 — Mesurer le coût d'interprétation et de construction du SQL (P0)
-- **Statut :** à faire.
+- **Statut :** partielle.
 - **Preuves :** « Performances et tenue en charge » dans `HORS_CHAMP` (`src/fabrication/chaine.js`) ; chantier 10 au rang 10.
 - **Écarts et actions :** profil par couche (métadonnées, règles, SQL, base, sérialisation) sur `guichet-epreuve` chargé ; cache de gabarits seulement si la mesure le justifie.
 - **Dépendances et risques :** PERF-05 ; risque de cache non borné ou mêlant des portées.
+- **Réalisé le 22 décembre 2026** ([`tenue-en-charge.md`](../tenue-en-charge.md)) : coût mesuré par opération et par requête SQL sur trois ans de demandes ; l'essentiel du temps est dans la base, pas dans la construction du SQL. Aucun cache de gabarits : rien ne le justifie. Pas de profil séparé des règles et de la sérialisation.
 - **Principes :** P-02, P-13, P-16.
 - **Acceptation :** celle de la revue.
 - **Rattachement :** L4 (chantier 10).
 
 ### PERF-02 — Prévenir les requêtes N+1 (P0)
-- **Statut :** à faire (risque confirmé par inspection, non mesuré).
+- **Statut :** couverte.
 - **Preuves :** `Moteur.vue` (`cibles/spring-react/socle/.../moteur/Moteur.java`, l. 700-720) charge chaque relation d'un enregistrement de façon paresseuse par `magasin.lire` ; `Lecture.presenter` est appelé par ligne. Une liste qui affiche `salle.nom` fait donc probablement une lecture par ligne. Les filtres et tris par chemin passent, eux, par des jointures (`docs/cibles/spring-react.md`, « Filtres »).
 - **Écarts et actions :** compter les requêtes par opération (instrumentation), puis grouper les lectures de liens d'une page.
 - **Dépendances et risques :** PERF-01 ; risque de divergence des droits si le groupement contourne `visible`.
+- **Réalisé le 22 décembre 2026** ([`tenue-en-charge.md`](../tenue-en-charge.md)) : liens, circuits et tours d'une page lus ensemble, droits jugés ensuite ligne par ligne ; `TenueEnChargeTest` vérifie que le nombre de requêtes ne dépend pas de la taille de la page et qu'une ligne dit la même chose que la fiche.
 - **Principes :** P-13, P-16.
 - **Acceptation :** nombre de requêtes indépendant de la taille de page pour les liens, résultats identiques sur les scénarios.
 - **Rattachement :** L4 (chantier 10).
@@ -158,6 +160,7 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 - **Preuves :** coût mesuré à l'étape 5 du cloisonnement : 10 000 demandes, 4 000 agents, 2 000 structures ; fiche +6 ms au plus (`docs/conception-cloisonnement.md`, l. 410-427) ; portée en une condition SQL `WITH RECURSIVE` avant pagination (`docs/cibles/spring-react.md`, « Cloisonnement des données par structure »).
 - **Écarts et actions :** plans PostgreSQL non archivés ; pas d'essai à 10 000 structures ni sous concurrence. Site et pays : voir SEC-05.
 - **Dépendances et risques :** PERF-05.
+- **Réalisé le 22 décembre 2026** ([`tenue-en-charge.md`](../tenue-en-charge.md)) : les quatre formes de portée mesurées à dix personnes sur 294 000 demandes, 3 000 agents et 107 structures. Reste un organigramme de 10 000 structures.
 - **Principes :** P-13.
 - **Acceptation :** plans et latences sur organigrammes larges et profonds, aucun accès hors portée après mutation.
 - **Rattachement :** L4.
@@ -171,10 +174,11 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 - **Rattachement :** L4.
 
 ### PERF-05 — Construire un rang de charge reproductible (P0 avant production)
-- **Statut :** à faire.
+- **Statut :** couverte.
 - **Preuves :** chantier 10 au rang 10 (`docs/programme-version-utilisable.md`) ; constats 10 (repli en mémoire borné à 10 000 candidats, `/api/tasks` sans plafond, index manquants sur l'état).
 - **Écarts et actions :** banc k6 ou Gatling (aucun outil présent) sur `guichet-epreuve` et le pilote, seuils fixés avant exécution, preuves jointes au bon sans nouveau numéro de rang avant arbitrage.
 - **Dépendances et risques :** OPS-02 (Compose éprouvé) ; risque de comparer à une application traditionnelle sans droits.
+- **Réalisé le 22 décembre 2026** ([`tenue-en-charge.md`](../tenue-en-charge.md)) : banc `cibles/spring-react/outils/banc-charge` en Node, sans k6 ni Gatling, sur `pilote-formulaires` et `epreuve-cloisonnement`, seuils fixés avant la première mesure. Preuves dans le document, pas encore jointes au bon.
 - **Principes :** P-16, P-20.
 - **Acceptation :** celle de la revue.
 - **Rattachement :** L4 (chantier 10).

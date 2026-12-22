@@ -22,6 +22,8 @@
 #     DEFAR_ADRESSE_ECOUTE      adresse de l'hôte où ce port est publié (défaut : 127.0.0.1, l'hôte seul : le
 #                               public passe par un mandataire HTTPS, qui ne doit pas pouvoir être contourné)
 #     DEFAR_EN_TETES_MANDATAIRE « native » derrière un mandataire inverse qui pose X-Forwarded-*
+#     DEFAR_ENVIRONNEMENT       nom de l'installation dans les journaux (défaut : production)
+#     DEFAR_REQUETE_LENTE       durée au-delà de laquelle une requête est journalisée (défaut : 2s ; 0 : jamais)
 #     DEFAR_JAVA_OPTIONS        options de la JVM (magasin de confiance d'une autorité interne, par exemple)
 #   Mandataire HTTPS fourni (profil « https », COMPOSE_PROFILES=https ; mandataire/Caddyfile) :
 #     DEFAR_DOMAINE             nom public de l'application (obligatoire avec ce profil)
@@ -90,6 +92,8 @@ services:
       DEFAR_COURRIEL_DETOURNER_VERS: ${DEFAR_COURRIEL_DETOURNER_VERS:-}
       DEFAR_FICHIERS_STOCKAGE: disque
       DEFAR_FICHIERS_DOSSIER: /fichiers
+      DEFAR_ENVIRONNEMENT: ${DEFAR_ENVIRONNEMENT:-production}
+      DEFAR_REQUETE_LENTE: ${DEFAR_REQUETE_LENTE:-2s}
       JAVA_TOOL_OPTIONS: ${DEFAR_JAVA_OPTIONS:-}
     volumes:
       - fichiers:/fichiers
