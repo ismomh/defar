@@ -243,5 +243,10 @@
   "renames/code-sans-liste.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/membre-sans-entite.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/sorte-inconnue.json": { "chemin": "/renames/0/kind", "motCle": "enum" },
-  "renames/sans-nouveau-nom.json": { "chemin": "/renames/0", "motCle": "required" }
+  "renames/sans-nouveau-nom.json": { "chemin": "/renames/0", "motCle": "required" },
+  "roles/remplacements-lecture.json": { "chemin": "/roles/gestion-absences/replacements", "motCle": "const" },
+  "scenarios/remplacement-date-mal-forme.json": { "chemin": "/scenarios/0/steps/0/replace/from", "motCle": "pattern" },
+  "scenarios/remplacement-sans-fin.json": { "chemin": "/scenarios/0/steps/0/replace", "motCle": "required" },
+  "workflow/remplacement-par-une-personne.json": { "chemin": "/approvals/circuit/delegation", "motCle": "additionalProperties" },
+  "workflow/remplacement-sans-role.json": { "chemin": "/approvals/circuit/delegation", "motCle": "required" }
 }

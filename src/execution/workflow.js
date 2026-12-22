@@ -8,6 +8,7 @@ import * as faits from './evenements.js';
 import * as historique from './historique.js';
 import * as documents from './documents.js';
 import * as numerotation from './numerotation.js';
+import * as remplacements from './remplacements.js';
 
 const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
@@ -46,7 +47,7 @@ const definition = (moteur, a) => {
   return { w, t, circuit: w.approvals[a.circuit] };
 };
 /**
- * L'étape i du circuit a attend-elle une décision de l'utilisateur de la session ? La liste de ses
+ * L'étape i du circuit a attend-elle une décision de l'utilisateur de la session, en son nom ? La liste de ses
  * approbateurs est figée à son ouverture (ou complétée par l'escalade) ; quand l'étape ne désigne ses
  * approbateurs que par des rôles de module (approver: { role } et, après escalade, escalateTo: { role }),
  * l'utilisateur doit encore porter l'un d'eux dans la session de la requête : un rôle réservé à une structure
@@ -55,7 +56,7 @@ const definition = (moteur, a) => {
  * (excludeApprovers ; docs/execution.md, « Approbateur désigné par rôle » et « Personne écartée » ; même
  * règle que MoteurDeWorkflow.attend(session, a, i) de spring-react).
  */
-function attend(moteur, session, a, i) {
+function attendEnPropre(moteur, session, a, i) {
   const etape = a.steps[i];
   if (!session || session.systeme || !attendLogin(etape, session.login ?? null)) return false;
   const { circuit } = definition(moteur, a);
@@ -76,18 +77,94 @@ function attend(moteur, session, a, i) {
   }
   return autreDesignation;
 }
+/**
+ * L'utilisateur de la session peut-il décider l'étape i à la place de absent, un de ses approbateurs, qu'il remplace
+ * aujourd'hui (docs/conception-remplacements.md, D3, D4 et D8) ? Le circuit doit l'admettre (delegation), et le
+ * remplaçant porter le rôle exigé, sa portée couvrant l'enregistrement. L'auteur et les personnes écartées le restent.
+ * La personne absente doit pouvoir décider elle-même : un remplacement ne donne jamais plus que ce qu'elle avait, et
+ * il n'y a pas de chaîne (D7).
+ */
+function peutRemplacer(moteur, session, a, i, absent) {
+  const { w, circuit } = definition(moteur, a);
+  const moi = session.login;
+  if (!circuit.delegation || absent === moi || !remplacements.remplacantsDe(moteur, absent, w.module).includes(moi)) return false;
+  if (ecarte(circuit, a, moi)) return false;
+  const enr = moteur.magasin.lire(a.entity, a.record);
+  if (circuit.excludeApprovers && exclus(moteur, circuit, moteur.vue(a.entity, enr)).has(moi)) return false;
+  const { role } = circuit.delegation;
+  if (role && !(moteur.rolesPourDecider(session).includes(role) && moteur.couvre(session, role, a.entity, enr))) return false;
+  return moteur.annuaire.has(absent) && attendEnPropre(moteur, moteur.session(absent), a, i);
+}
+
+/**
+ * À quel titre l'utilisateur de la session est-il attendu à l'étape i du circuit a ? { pour: null } en son nom,
+ * { pour: login } en remplacement de cette personne, null s'il ne l'est pas. Son nom propre l'emporte. Une seule
+ * décision par tour pour qui remplace (D9) : { bloque: "remplacement" } s'il a déjà décidé une étape en remplacement,
+ * { bloque: "nom" } s'il a déjà décidé en son nom et n'est attendu ici qu'en remplacement.
+ */
+function titre(moteur, session, a, i) {
+  if (!session || session.systeme || !session.login || a.steps[i].status !== 'pending') return null;
+  const siennes = a.steps.filter((s) => s.by === session.login);
+  const aRemplace = siennes.some((s) => s.onBehalfOf);
+  if (attendEnPropre(moteur, session, a, i)) return aRemplace ? { bloque: 'remplacement' } : { pour: null };
+  if (!definition(moteur, a).circuit.delegation) return null;
+  const absent = a.steps[i].approvers.find((login) => peutRemplacer(moteur, session, a, i, login));
+  if (absent === undefined) return null;
+  if (siennes.length) return { bloque: aRemplace ? 'remplacement' : 'nom' };
+  return { pour: absent };
+}
+
+/** L'étape i du circuit a attend-elle une décision de l'utilisateur de la session, en son nom ou en remplacement ? */
+function attend(moteur, session, a, i) {
+  const x = titre(moteur, session, a, i);
+  return x !== null && !x.bloque;
+}
+
+/**
+ * Étapes que décide un geste de l'utilisateur (accord ou refus), et à quel titre : Map(rang → login remplacé, ou null).
+ * En séquence, une seule étape est en cours ; en parallèle, une décision en son nom vaut pour toutes ses étapes, une
+ * décision en remplacement pour une seule (D9).
+ */
+function etapesDecidees(moteur, session, a) {
+  const titres = a.steps.map((s, i) => [i, titre(moteur, session, a, i)]).filter(([, x]) => x && !x.bloque);
+  const enPropre = titres.filter(([, x]) => x.pour === null);
+  const parallele = definition(moteur, a).circuit.mode === 'parallel';
+  const retenues = enPropre.length ? (parallele ? enPropre : enPropre.slice(0, 1)) : titres.slice(0, 1);
+  return new Map(retenues.map(([i, x]) => [i, x.pour]));
+}
+
+/** Personnes que l'utilisateur remplace dans la décision qu'il prend (la première, s'il en remplace), ou null. */
+const remplaceDans = (decidees) => [...decidees.values()].find((pour) => pour !== null) ?? null;
+
+/** Pourquoi l'utilisateur, attendu à une étape, ne peut plus décider dans ce tour (D9) ; null sinon. */
+function messageDuCumul(moteur, session, a) {
+  const bloque = a.steps.map((s, i) => titre(moteur, session, a, i)?.bloque).find(Boolean);
+  if (!bloque) return null;
+  return bloque === 'remplacement'
+    ? 'Vous avez déjà décidé une étape de cette demande en remplacement'
+    : 'Vous avez déjà décidé une étape de cette demande : vous ne pouvez plus en décider une autre en remplacement';
+}
+
 /** Une étape du circuit attend-elle une décision de l'utilisateur de la session ? */
 const attendUneEtape = (moteur, session, a) => a.steps.some((s, i) => attend(moteur, session, a, i));
 
-/** Identifiants des enregistrements qui attendent une décision de l'utilisateur. */
-function enAttenteDe(moteur, login) {
-  return [...new Set(approbations(moteur).filter((a) => a.status === 'open' && a.steps.some((s) => attendLogin(s, login))).map((a) => a.record))];
+/**
+ * Identifiants des enregistrements qui attendent une décision de l'utilisateur : ceux dont il est approbateur désigné, et
+ * ceux qu'il peut décider en remplacement ; moins ceux où il ne peut plus décider dans ce tour (D9).
+ */
+function enAttenteDe(moteur, session) {
+  const login = session.login ?? null;
+  const attendu = (a) => a.steps.some((s, i) => {
+    if (!attendLogin(s, login)) return attend(moteur, session, a, i);
+    return !a.steps.some((x) => x.by === login && x.onBehalfOf);
+  });
+  return [...new Set(approbations(moteur).filter((a) => a.status === 'open' && attendu(a)).map((a) => a.record))];
 }
 
 /** Parties à implémenter que le moteur de workflow fournit lui-même. */
 export const ILOTS_INTEGRES = new Map([
   // Règle de filtre : les instances pour lesquelles une décision de l'utilisateur connecté est attendue.
-  ['business-lifecycle:rules.awaitingDecision', ({ moteur, session }) => ({ in: [{ var: 'id' }, enAttenteDe(moteur, session.login ?? null)] })],
+  ['business-lifecycle:rules.awaitingDecision', ({ moteur, session }) => ({ in: [{ var: 'id' }, enAttenteDe(moteur, session)] })],
 ]);
 
 // ---------------------------------------------------------------- lecture
@@ -100,10 +177,12 @@ export function modifiable(moteur, ref, enr) {
 /**
  * L'utilisateur est-il, ou a-t-il été, approbateur désigné d'un circuit de cet enregistrement ? Le
  * circuit doit porter sur cette entité : la règle ne dépend pas de l'unicité des identifiants entre entités.
+ * Un remplaçant lit la demande tant qu'une étape l'attend, puis celles qu'il a décidées (D10).
  */
 export function estApprobateur(moteur, session, ref, id) {
   if (session.systeme || !session.login) return false;
-  return approbations(moteur).some((a) => a.entity === ref && a.record === id && a.steps.some((s) => s.approvers.includes(session.login)));
+  return approbations(moteur).some((a) => a.entity === ref && a.record === id
+    && a.steps.some((s, i) => s.approvers.includes(session.login) || s.by === session.login || (a.status === 'open' && attend(moteur, session, a, i))));
 }
 
 /** Identifiants de connexion dont une décision est attendue sur l'enregistrement. */
@@ -190,6 +269,8 @@ function indisponibilite(moteur, session, ref, enr, w, t, acces) {
   if (!autorise(moteur, session, enr, w, t, acces)) {
     const circuit = t.approval ? ouvertes(moteur, enr.id).find((a) => a.transition === t.id) : null;
     if (circuit) {
+      const cumul = messageDuCumul(moteur, session, circuit);
+      if (cumul) return { code: 'approval', message: cumul };
       const etapes = circuit.steps.filter((s) => s.status === 'pending').map((s) => `« ${s.label} »`);
       return { code: 'approval', message: etapes.length ? `En attente d'approbation : ${etapes.join(', ')}` : 'En attente d\'approbation' };
     }
@@ -251,6 +332,23 @@ export function transitionsPossibles(moteur, session, ref, enr, acces = moteur.a
   return transitionsPermises(moteur, session, ref, enr, acces).transitions;
 }
 
+/** Remplaçants qui peuvent décider l'étape i à la place de l'approbateur absent aujourd'hui, avec la session de chacun. */
+function remplacantsPossibles(moteur, a, i, absent) {
+  const { w, circuit } = definition(moteur, a);
+  if (!circuit.delegation) return [];
+  return remplacements.remplacantsDe(moteur, absent, w.module).filter((login) => {
+    if (!moteur.annuaire.has(login)) return false;
+    const session = moteur.session(login);
+    return Boolean(titre(moteur, session, a, i)?.pour) && peutRemplacer(moteur, session, a, i, absent);
+  });
+}
+
+/** replacedBy d'un approbateur attendu : à qui s'adresser en son absence ; ni dates, ni modules (D11). */
+function remplacePar(moteur, a, i, absent) {
+  const logins = remplacantsPossibles(moteur, a, i, absent);
+  return logins.length ? { replacedBy: logins.map((login) => ({ login, label: moteur.nomDe(login) })) } : {};
+}
+
 /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur (_approval), ou null. */
 export function approbationEnCours(moteur, session, ref, id) {
   const a = ouvertes(moteur, id)[0];
@@ -269,10 +367,11 @@ export function approbationEnCours(moteur, session, ref, id) {
       label: s.label,
       status: s.status,
       by: s.by ? { login: s.by, label: moteur.nomDe(s.by) } : undefined,
+      onBehalfOf: s.onBehalfOf ? { login: s.onBehalfOf, label: moteur.nomDe(s.onBehalfOf) } : undefined,
       at: s.at ?? undefined,
       since: s.status === 'pending' ? s.openedAt : undefined,
       ...(s.status === 'pending' ? echeanceDe(moteur, circuit.steps[i], s.openedAt) : {}),
-      approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,
+      approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login), ...remplacePar(moteur, a, i, login) })) : undefined,
     })),
     canDecide: !session.systeme && attendUneEtape(moteur, session, a),
     // Circuit ouvert par une reprise de données avec un auteur d'origine déclaré par le fichier, écarté des approbateurs.
@@ -306,7 +405,8 @@ export function taches(moteur, session) {
     if (!enr || enr._deleted) continue;
     const { t, circuit } = definition(moteur, a);
     a.steps.forEach((s, i) => {
-      if (!attend(moteur, session, a, i)) return;
+      const vient = titre(moteur, session, a, i);
+      if (!vient || vient.bloque) return;
       const { dueAt, late = false } = echeanceDe(moteur, circuit.steps[i], s.openedAt);
       liste.push(sansVide({
         id: `${a.id}.${i}`,
@@ -316,6 +416,7 @@ export function taches(moteur, session) {
         transitionLabel: t.label,
         reject: circuit.onReject ?? null,
         step: s.label,
+        onBehalfOf: vient.pour ? { login: vient.pour, label: moteur.nomDe(vient.pour) } : undefined,
         since: s.openedAt,
         dueAt,
         late,
@@ -399,17 +500,30 @@ export function previsionDesCircuits(moteur, ref, enr, { openedBy = null, declar
   return null;
 }
 
+/**
+ * Demande une décision aux approbateurs donnés d'une étape, puis à ceux qui les remplacent aujourd'hui (D12) : même
+ * modèle, une seule fois par personne, avec {{_onBehalfOf}} ; un modèle qui ne le cite pas est complété d'une phrase.
+ */
 function demander(moteur, a, etape, enr, logins, modele = 'approval-requested') {
   const e = moteur.modele.entities[a.entity];
-  for (const login of logins) {
-    faits.notifier(moteur, {
-      to: login,
-      template: modele,
-      donnees: moteur.vue(a.entity, enr),
-      entity: a.entity,
-      record: enr,
-      extra: { _step: etape.label, _entity: e.label.singular, _since: etape.openedAt },
-    });
+  const envoyer = (to, pour) => faits.notifier(moteur, {
+    to,
+    template: modele,
+    donnees: moteur.vue(a.entity, enr),
+    entity: a.entity,
+    record: enr,
+    extra: { _step: etape.label, _entity: e.label.singular, _since: etape.openedAt, _onBehalfOf: pour ? moteur.nomDe(pour) : null },
+    complement: pour ? { chemin: '_onBehalfOf', texte: 'En remplacement de {{_onBehalfOf}}.' } : null,
+  });
+  for (const login of logins) envoyer(login, null);
+  const i = a.steps.indexOf(etape);
+  const prevenus = new Set();
+  for (const absent of logins) {
+    for (const login of remplacantsPossibles(moteur, a, i, absent)) {
+      if (prevenus.has(login)) continue;
+      prevenus.add(login);
+      envoyer(login, absent);
+    }
   }
 }
 
@@ -452,7 +566,7 @@ export function ouvrirCircuits(moteur, ref, id, session, { chargement = false, p
  * Fait avancer un circuit : ouvre l'étape suivante (ou toutes, en parallèle), passe celles qui ne
  * s'appliquent pas, et franchit la transition quand le circuit est complet.
  */
-function avancer(moteur, idApprobation, session, { silencieux = false, profondeur = 0 } = {}) {
+function avancer(moteur, idApprobation, session, { silencieux = false, profondeur = 0, pour = null } = {}) {
   const a = structuredClone(moteur.magasin.lire('_approvals', idApprobation));
   const { w, t, circuit } = definition(moteur, a);
   const enr = moteur.magasin.lire(a.entity, a.record);
@@ -492,7 +606,7 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
   }
   moteur.magasin.remplacer('_approvals', a);
   if (complet) {
-    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1, auteur: a.openedBy });
+    franchir(moteur, session, a.entity, enr, w, t, {}, { parApprobation: true, profondeur: profondeur + 1, auteur: a.openedBy, pour });
   } else if (!silencieux) {
     for (const etape of nouvelles) demander(moteur, a, etape, enr, etape.approvers);
   }
@@ -501,12 +615,9 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
 /** Accord d'un approbateur : son étape est approuvée, puis le circuit avance. */
 function approuver(moteur, session, ref, enr, w, t, valeurs) {
   const a = structuredClone(ouvertes(moteur, enr.id).find((x) => x.transition === t.id));
-  const circuit = w.approvals[a.circuit];
-  const siennes = a.steps.map((s, i) => i).filter((i) => attend(moteur, session, a, i));
-  // En séquence, une seule étape est en cours ; en parallèle, un accord vaut pour toutes les étapes de l'approbateur.
-  const approuvees = circuit.mode === 'parallel' ? siennes : siennes.slice(0, 1);
-  for (const i of approuvees) {
-    Object.assign(a.steps[i], { status: 'approved', by: session.login, at: moteur.instant() });
+  const decidees = etapesDecidees(moteur, session, a);
+  for (const [i, pour] of decidees) {
+    Object.assign(a.steps[i], { status: 'approved', by: session.login, ...(pour ? { onBehalfOf: pour } : {}), at: moteur.instant() });
   }
   moteur.magasin.remplacer('_approvals', a);
   let courant = enr;
@@ -519,8 +630,8 @@ function approuver(moteur, session, ref, enr, w, t, valeurs) {
     faits.cycleDeVie(moteur, ref, 'updated', enr, courant);
   }
   // Historique : chaque étape approuvée, avec les valeurs de l'accord (attributs exigés, lus sur l'enregistrement).
-  for (const i of approuvees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt });
-  avancer(moteur, a.id, session);
+  for (const [i, pour] of decidees) historique.etape(moteur, session, a, i, 'approved', { openedAt: a.steps[i].openedAt, pour });
+  avancer(moteur, a.id, session, { pour: remplaceDans(decidees) });
 }
 
 /**
@@ -535,6 +646,7 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
     const login = session.systeme ? null : session.login;
     const maintenant = moteur.instant();
     const decisions = []; // étapes passées ou rejetées à la clôture, pour l'historique
+    const refusees = issue === 'rejected' ? etapesDecidees(moteur, session, a) : new Map();
     moteur.magasin.remplacer('_approvals', {
       ...a,
       status: issue,
@@ -543,20 +655,30 @@ export function fermerCircuits(moteur, ref, id, statut, { transition = null, ses
       steps: a.steps.map((s, i) => {
         if (s.status !== 'pending' && s.status !== 'waiting') return s;
         if (issue === 'approved') { decisions.push([i, 'skipped', s.openedAt]); return { ...s, status: 'skipped' }; }
-        if (issue === 'rejected' && attend(moteur, session, a, i)) { decisions.push([i, 'rejected', s.openedAt]); return { ...s, status: 'rejected', by: login, at: maintenant }; }
+        if (refusees.has(i)) {
+          const pour = refusees.get(i);
+          decisions.push([i, 'rejected', s.openedAt, pour]);
+          return { ...s, status: 'rejected', by: login, ...(pour ? { onBehalfOf: pour } : {}), at: maintenant };
+        }
         return { ...s, status: 'cancelled' };
       }),
     });
     // Historique : les étapes décidées à la clôture (refus, étapes passées), puis la clôture et ce qui l'a faite.
-    for (const [i, issueDEtape, ouverte] of decisions) historique.etape(moteur, session, a, i, issueDEtape, { openedAt: ouverte ?? null });
+    for (const [i, issueDEtape, ouverte, pour = null] of decisions) historique.etape(moteur, session, a, i, issueDEtape, { openedAt: ouverte ?? null, pour });
     historique.cloture(moteur, suppression ?? session, a, issue, suppression ? 'deleted' : transition);
   }
 }
 
 // ---------------------------------------------------------------- transitions
 
+/** Personne que l'utilisateur remplace en refusant par la transition t un circuit ouvert de l'enregistrement, ou null. */
+function remplaceEnRefusant(moteur, session, w, t, id) {
+  const a = ouvertes(moteur, id).find((x) => w.approvals[x.circuit]?.onReject === t.id);
+  return a ? remplaceDans(etapesDecidees(moteur, session, a)) : null;
+}
+
 /** Change l'état de l'enregistrement, exécute les actions de la transition et ouvre les circuits du nouvel état. */
-function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0, auteur = null } = {}) {
+function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = false, profondeur = 0, auteur = null, pour = null } = {}) {
   if (profondeur > MAX_TRANSITIONS_AUTOMATIQUES) throw new Error(`workflow « ${w.id} » : les transitions s'enchaînent sans fin`);
   const ecrire = (avant, changements) => {
     const apres = { ...avant, ...changements, _version: avant._version + 1 };
@@ -566,9 +688,11 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
     if (erreurs.length) invalide(erreurs);
     return apres;
   };
+  // Refus en remplacement (transition onReject d'un circuit ouvert) : la transition porte aussi le nom remplacé (D11).
+  const enRemplacement = pour ?? (parApprobation ? null : remplaceEnRefusant(moteur, session, w, t, enr.id));
   let courant = ecrire(enr, { ...valeurs, [w.stateField]: t.to });
   // Historique : la transition (avec ses attributs exigés, dont le motif d'un refus), puis la clôture des circuits.
-  historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant);
+  historique.transition(moteur, session, ref, w, t, enr[w.stateField], courant, { pour: enRemplacement });
   fermerCircuits(moteur, ref, enr.id, null, { transition: t.id, session });
   for (const action of t.onComplete) {
     if (action.set) {

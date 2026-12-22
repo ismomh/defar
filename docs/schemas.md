@@ -234,6 +234,15 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`workflow`** (`business-lifecycle` 2.6.0) : `excludeApprovers` d'un circuit, liste non vide et sans doublon de noms de membres ; le module déclare sa référence (genre `membre`, `/approvals/*/excludeApprovers/*`). Une contrainte du projet qui s'en sert s'écrit `^2.6`. Cas : `tests/valides/workflow/personnes-ecartees.json` ; `tests/invalides/workflow/exclusion-vide.json` (`minItems`).
 - **`primitives`** : `excludedApprovers/1` entre dans le motif des capacités d'exécution.
 
+## Remplacement d'un approbateur absent (22 décembre 2026)
+
+[`conception-remplacements.md`](conception-remplacements.md), étape 1.
+
+- **`workflow`** (`business-lifecycle` 2.7.0) : `delegation` d'un circuit, booléen ou `{ "role" }` ; le module déclare sa référence (`/approvals/*/delegation/role`). Une contrainte du projet qui s'en sert s'écrit `^2.7`.
+- **`roles`** : rubrique `replacements`, seule valeur `"write"`.
+- **`scenarios`** : étape `replace` (`by`, puis `from` et `to`, ou `stop`) et `onBehalfOf` d'une entrée d'historique.
+- **`primitives`** : `delegation/1` entre dans le motif des capacités d'exécution.
+
 ## Vues d'une liste et mode d'ouverture
 
 [`conception-vues-et-ouverture.md`](conception-vues-et-ouverture.md) (22 décembre 2026).

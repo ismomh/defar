@@ -230,6 +230,10 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
             const persona = o.by?.login === null || o.by?.login === undefined ? null : personaDe.get(o.by.login) ?? o.by.login;
             egal = v.system === true ? o.by?.login === null : persona === v.persona;
             montre = persona === null ? { system: true } : { persona };
+          } else if (champ === 'onBehalfOf') {
+            const persona = o.onBehalfOf ? personaDe.get(o.onBehalfOf.login) ?? o.onBehalfOf.login : null;
+            egal = persona === (v?.persona ?? null);
+            montre = persona === null ? null : { persona };
           } else if (champ === 'values') {
             egal = estObjet(o.values) && Object.entries(v).every(([nom, x]) => Object.hasOwn(o.values, nom) && conforme(x, o.values[nom]));
           } else egal = conforme(v, o[champ]);
@@ -617,6 +621,26 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           reponse = await appel('POST', `${chemin}/runs/${reponse.corps.id}/apply`, { persona, corps: { ...depot, plan: reponse.corps.plan?.sha256 }, multipart: true });
         }
         if (reponse.status < 300) lot = { chemin: `${chemin}/runs/${reponse.corps.id}`, corps: reponse.corps };
+      } else if (etape.replace) {
+        // Remplacement d'un approbateur absent (docs/scenarios.md, « Remplacement ») : déclaré ou arrêté par l'API.
+        const r = etape.replace;
+        const loginDuPersona = (id) => essai.personas?.[id]?.login ?? id;
+        const [absent, remplacant] = [loginDuPersona(r.for ?? persona), loginDuPersona(r.by)];
+        action = `replace ${r.for ? `${r.for} ` : ''}par ${r.by}${r.stop ? ' (arrêt)' : ''}`;
+        if (r.stop) {
+          const trouver = async (requete) => {
+            for (let page = 1; ; page++) {
+              const lus = await exiger('GET', '/api/replacements', { persona, requete: { size: 200, page, ...requete } }, 'lecture des remplacements');
+              const x = lus.items.find((y) => y.absent.login === absent && y.replacement.login === remplacant && ['active', 'upcoming'].includes(y.status));
+              if (x || page * lus.size >= lus.total) return x;
+            }
+          };
+          const x = await trouver({}) ?? (r.for && r.for !== persona ? await trouver({ scope: 'managed' }) : undefined);
+          if (!x) throw new Error(`${persona} ne voit aucun remplacement en cours ou à venir de ${r.for ?? persona} par ${r.by}`);
+          reponse = await appel('POST', `/api/replacements/${x.id}/stop`, { persona });
+        } else {
+          reponse = await appel('POST', '/api/replacements', { persona, corps: { ...(r.for ? { absent } : {}), replacement: remplacant, from: r.from, to: r.to, ...(r.modules ? { modules: r.modules } : {}) } });
+        }
       } else if (etape.wait) {
         action = `wait ${etape.wait}`;
         reponse = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.wait } });
@@ -771,7 +795,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       try {
         resultat = await jouerEtape(etape);
       } catch (e) {
-        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
+        resultat = { action: Object.keys(etape).find((k) => ['create', 'update', 'delete', 'transition', 'read', 'list', 'aggregate', 'calendar', 'export', 'validate', 'setting', 'import', 'replace', 'wait', 'emit'].includes(k)), erreurs: [e.message] };
       }
       etapes.push({ index: index + 1, label: etape.label ?? null, as: etape.as ?? null, action: resultat.action, ok: resultat.erreurs.length === 0, erreurs: resultat.erreurs,
         ...(detail ? { attentes: resultat.attentes ?? [], ...(resultat.refus ? { refus: resultat.refus } : {}), ...(resultat.constats ? { constats: resultat.constats } : {}) } : {}) });
