@@ -697,7 +697,7 @@ function franchir(moteur, session, ref, enr, w, t, valeurs, { parApprobation = f
   for (const action of t.onComplete) {
     if (action.set) {
       const valeur = moteur.evaluer(action.set.value, moteur.vue(ref, courant, session), session);
-      courant = ecrire(courant, moteur.normaliser(ref, { [action.set.field]: valeur }, { session, id: enr.id }));
+      courant = ecrire(courant, moteur.normaliser(ref, { [action.set.field]: valeur }, { session, id: enr.id, confiance: true }));
     } else if (action.notify) {
       const vue = moteur.vue(ref, courant, session);
       for (const login of faits.destinataires(moteur, action.notify.to, vue, session)) {

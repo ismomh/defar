@@ -1102,7 +1102,7 @@ final class MoteurDeWorkflow {
                 Object valeur = moteur.evaluer(Expression.de(set.get("value")), moteur.vue(e, courant, session), session, null);
                 Map<String, Object> champ = new LinkedHashMap<>();
                 champ.put((String) set.get("field"), valeur);
-                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, moteur.ecriture().normaliser(e, champ, session, id));
+                courant = moteur.ecriture().ecrireParLeProcessus(session, e, courant, moteur.ecriture().normaliserCalculee(e, champ, session, id));
             } else if (action.get("notify") instanceof Map<?, ?> notify) {
                 Vue vue = moteur.vue(e, courant, session);
                 for (String login : notifications.destinataires(notify.get("to"), vue, session)) {

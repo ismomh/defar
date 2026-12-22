@@ -161,7 +161,44 @@ class FichiersDesApprobateursTest {
         assertEquals(200, achats.lire("/api/files/" + f1.get("id"), "moussa").statut());
     }
 
+    /** Matrice des voies d'accès (docs/matrice-acces.md) : mêmes attendus que tests/voies-acces.test.js. */
+    @Test
+    void unFichierNeSeRattacheQueLuEtAdmisParLAttribut() {
+        String d1 = demande("Écran", depot("devis-1.pdf"));
+        Map<?, ?> dAutrui = depot("prive.pdf", "application/pdf", 8, "fatou");
+        Reponse vole = rattacher(d1, dAutrui);
+        refus(vole, 422, "validation", null);
+        assertTrue(Json.ecrire(vole.corps()).contains("fichier inconnu"), () -> Json.ecrire(vole.corps()));
+        refus(achats.lire("/api/files/" + dAutrui.get("id"), "awa"), 404, "not-found", "fichier inconnu");
+
+        Reponse type = rattacher(d1, depot("note.txt", "text/plain", 8, "awa"));
+        refus(type, 422, "validation", null);
+        assertTrue(Json.ecrire(type.corps()).contains("type de fichier non admis (application/pdf)"), () -> Json.ecrire(type.corps()));
+        Reponse taille = rattacher(d1, depot("gros.pdf", "application/pdf", 200 * 1024 + 1, "awa"));
+        refus(taille, 422, "validation", null);
+        assertTrue(Json.ecrire(taille.corps()).contains("le fichier dépasse 200KB"), () -> Json.ecrire(taille.corps()));
+
+        assertEquals(200, rattacher(d1, depot("bon.pdf", "application/pdf", 200 * 1024, "awa")).statut(), "un fichier admis, déposé sans nommer l'attribut");
+        // Le fichier déjà porté se renvoie avec la fiche sans être rejugé.
+        assertEquals(200, rattacher(d1, (Map<?, ?>) valeur(achats.lire(D + "/" + d1, "awa"), "devis")).statut());
+    }
+
     // ---------------------------------------------------------------- outils
+
+    private static Reponse rattacher(String demande, Map<?, ?> fichier) {
+        return achats.appeler("PATCH", D + "/" + demande, "awa", Map.of("devis", fichier));
+    }
+
+    /** Dépôt d'un fichier d'une taille donnée, sans nommer l'attribut qui le portera. */
+    private static Map<?, ?> depot(String nom, String type, int taille, String persona) {
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("name", nom);
+        corps.put("contentType", type);
+        corps.put("content", Base64.getEncoder().encodeToString(new byte[taille]));
+        Reponse depose = achats.appeler("POST", "/api/files", persona, corps);
+        assertEquals(201, depose.statut(), () -> Json.ecrire(depose.corps()));
+        return (Map<?, ?>) depose.corps();
+    }
 
     private static Map<?, ?> depot(String nom) {
         Map<String, Object> corps = new LinkedHashMap<>();

@@ -166,6 +166,17 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
       charge.reprisesPresentes = true;
     }
 
+    // Renommages d'un module du catalogue (docs/conception-mise-a-jour.md, M2), lus par src/fabrication/renommages.js : ici,
+    // leur format et leur module. Ceux d'un module local sont dans le renames.json du projet.
+    const cheminDesRenommages = join(dossierModule, 'renames.json');
+    if (origine === 'catalogue' && existsSync(cheminDesRenommages)) {
+      const fichier = `${affiche}/renames.json`;
+      const trace = lire(cheminDesRenommages, 'renames', fichier);
+      if (trace.valide) trace.document.renames.forEach((r, i) => {
+        if (r.module !== nom) anomalies.push({ gravite: 'erreur', code: 'renommage-d-un-autre-module', fichier, chemin: pointeur('renames', i, 'module'), message: `le module « ${nom} » du catalogue ne peut tracer que ses propres renommages, pas ceux de « ${r.module} »` });
+      });
+    }
+
     const cheminNotifications = join(dossierModule, 'notifications.json');
     if (existsSync(cheminNotifications)) {
       const notifications = lire(cheminNotifications, 'notifications', fichiers.notifications);
@@ -187,7 +198,7 @@ export async function chargerProjet(dossier, { catalogue, fs = disque } = {}) {
     // Les liens symboliques sont ignorés (un lien cassé, en boucle ou vers l'extérieur du module ne
     // fait ni planter le chargement ni lire hors du module) ; un dossier ou un fichier illisible aussi :
     // le contrat qui y manquerait est alors signalé par le validateur du type (contrat-illisible).
-    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'documents.json', 'imports.json', 'notifications.json', 'features', 'data', 'implementations', 'templates', 'imports']);
+    const ANNEXES_EXCLUES = new Set(['module.json', 'domain.json', 'roles.json', 'events.json', 'settings.json', 'documents.json', 'imports.json', 'notifications.json', 'renames.json', 'features', 'data', 'implementations', 'templates', 'imports']);
     const lireAnnexes = (rep, prefixe) => {
       let noms;
       try {

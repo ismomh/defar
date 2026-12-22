@@ -151,8 +151,11 @@ test('navigateur : choix, cause d\'un échec, ajout au brouillon malgré un scé
       assert.equal(await debordement(), 0, 'pas de défilement horizontal au téléphone');
       await page.setViewportSize({ width: 1440, height: 900 });
 
+      // Accepter aussitôt après un choix, sur un serveur lent : le recalcul prévu n'interroge pas une proposition acceptée.
+      await page.route('**/accepter', async (r) => { const reponse = await r.fetch(); await new Promise((ok) => { setTimeout(ok, 800); }); await r.fulfill({ response: reponse }); });
+      await choisir(1, 'Garder');
       await ajouter.click();
-      await page.getByText('4 lignes écrites dans le brouillon b1').waitFor();
+      await page.getByText('5 lignes écrites dans le brouillon b1').waitFor();
       assert.equal(await page.locator('.wf-broken').count(), 0);
       assert.deepEqual(problemes, []);
     } finally { await nav.close(); }

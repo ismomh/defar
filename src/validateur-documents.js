@@ -6,6 +6,7 @@
 // ne le lit pas (document-revele-membre), spécimen lu hors du rendu (specimen-lu-hors-rendu).
 import { pointeur } from './anomalies.js';
 import { controlerRessource } from './ressources.js';
+import { typeAdmis } from './fichiers-admis.js';
 import { cheminDuGabarit, inventaireDe } from './documents.js';
 import { entitesCloisonnees } from './validateur-organisation.js';
 import { indexDesUtilisations } from './utilisations.js';
@@ -292,9 +293,9 @@ export function verifierDocuments(v, m) {
         `« ${p.produce.attachTo} » doit être un attribut de type file en lecture seule (readOnly) de « ${p.entity} » : le document produit y est attaché`);
       continue;
     }
-    // Le PDF produit est attaché sans passer par le dépôt (POST /api/files), qui seul contrôle accept et maxSize : un
+    // Le PDF produit est attaché par le système, sans les contrôles d'accept et de maxSize que subit une personne : un
     // attribut qui n'admet pas le PDF, ou qui borne une taille que le modèle ne borne pas, est refusé.
-    if (Array.isArray(a.accept) && !a.accept.includes('application/pdf')) {
+    if (!typeAdmis(a.accept, { name: 'document.pdf', contentType: 'application/pdf' })) {
       v.erreur('document-attache-invalide', p.fichier, pointeur(...p.chemin, 'attachTo'),
         `« ${p.produce.attachTo} » n'admet pas le PDF (accept : ${a.accept.join(', ')}) : ajoutez application/pdf, ou retirez accept`);
       continue;

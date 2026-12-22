@@ -167,7 +167,7 @@ test('moussa voit la tâche, ouvre la réservation et valide ; le gestionnaire t
 
   // L'enregistrement s'ouvre dans l'écran indiqué par la tâche ; l'approbateur ne le modifie pas.
   await expect(page).toHaveURL(/\/e\/reservations\/reservation-detail\/[0-9a-f-]{36}$/);
-  await expect(page.locator('.df-approbation')).toContainText('Votre décision est attendue');
+  await expect(page.locator('.df-decision')).toContainText('Votre décision est attendue');
   await expect(champ(page, 'objet').locator('input')).toHaveCount(0);
   await page.getByRole('button', { name: 'Valider' }).click();
   await expect(message(page, 'votre accord est enregistré')).toBeVisible();

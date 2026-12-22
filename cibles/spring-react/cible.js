@@ -22,6 +22,7 @@ import { chargerProjet } from '../../src/projet.js';
 import { verifierProjet } from '../../src/validateur.js';
 import { resoudreProjet } from '../../src/resolution.js';
 import { traceDesRenommages } from '../../src/fabrication/renommages.js';
+import { controlerIlot } from '../../src/ilots-admis.js';
 import { FORMAT_DECISIONS } from '../../src/mise-a-jour/decisions.js';
 import { livraisonArchivee } from '../../src/mise-a-jour/versions.js';
 import { ecrireRessourcesDuTransport } from '../../src/ressources.js';
@@ -70,7 +71,8 @@ celles d'un autre module par « module:Entite »), maintenant (instant ISO), auj
 l'application), utilisateur (enregistrement de l'utilisateur connecté, ou null) et roles (ses rôles de module). Un
 enregistrement est une Map dont les clés sont les attributs et les relations du modèle (une relation vers un enregistrement
 donne cet enregistrement) ; les nombres sont des BigDecimal, les dates et instants des textes ISO. La classe est sans état et
-sans effet de bord : pas de réseau, de disque ni d'horloge du système ; aucune dépendance autre que le socle. Elle reprend
+sans effet de bord : pas de réseau, de disque ni d'horloge du système ; aucune dépendance autre que le socle, ni hasard, ni réflexion,
+ni écriture au journal : un fichier qui en emploie est refusé (docs/code-specifique.md). Elle reprend
 exactement le comportement de l'implémentation de référence (implementations/reference/*.js) quand elle existe.`,
   validation: 'Implémente IlotValidation : boolean valider(ContexteIlot contexte) — contexte.enregistrement(), contexte.params(). Vrai si l\'enregistrement respecte la règle.',
   condition: 'Implémente IlotCondition : boolean estVraie(ContexteIlot contexte).',
@@ -335,6 +337,7 @@ function ilotsDuModule(dossierModule) {
       const source = join(f.parentPath ?? f.path, f.name);
       const paquetage = /^\s*package\s+([\w.]+)\s*;/m.exec(readFileSync(source, 'utf8'))?.[1];
       if (!paquetage?.startsWith('defar.ilots')) throw new Error(`${source} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)`);
+      controlerIlot(source, readFileSync(source, 'utf8'));
       return { source, cible: join(...paquetage.split('.'), f.name) };
     });
 }
@@ -471,6 +474,11 @@ const cible = {
     if (!existsSync(fichier)) return { ok: false, sortie: `${fichier} n'existe pas` };
     const source = readFileSync(fichier, 'utf8');
     if (!/^\s*package\s+defar\.ilots(\.[\w.]+)?\s*;/m.test(source)) return { ok: false, sortie: `${fichier} : un îlot vit dans le paquetage defar.ilots (ou un sous-paquetage)` };
+    try {
+      controlerIlot(fichier, source);
+    } catch (e) {
+      return { ok: false, sortie: e.message };
+    }
     const chemin = preparerSocle();
     const classes = mkdtempSync(join(tmpdir(), 'defar-ilot-'));
     try {
@@ -568,7 +576,7 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages) });
+    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages, { catalogue, modele: resolu.modele }) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }

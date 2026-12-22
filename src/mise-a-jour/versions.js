@@ -185,18 +185,19 @@ function decisionsConnues(dossierProjet, versions) {
 
 /**
  * Mise à jour qu'apporterait un modèle, sans rien écrire.
- * @param {{ modele: object, copie?: string }} etat modèle résolu du projet ou de son brouillon ; copie : dossier de ce brouillon
+ * @param {{ modele: object, copie?: string, catalogue?: string }} etat modèle résolu du projet ou de son brouillon ; copie : dossier de ce brouillon ;
+ *   catalogue : son dossier, dont les modules tracent aussi leurs renommages
  * @returns {{ enService, preparee, aJour, plan, modeles, decisions }} aJour : la version préparée porte ce modèle et ces réponses ;
  *   plan null sans version en service
  */
-export function miseAJourAVenir(dossierProjet, { modele, copie }) {
+export function miseAJourAVenir(dossierProjet, { modele, copie, catalogue }) {
   const versions = versionsArchivees(dossierProjet);
   const enService = versionEnService(versions);
   const preparee = versions.find((v) => v.status === 'prepared') ?? null;
   const aJour = preparee?.fingerprints.model === empreinte(enTexte(modele)) && !decisionsAVenir(dossierProjet, enService).length;
   if (!enService) return { enService, preparee, aJour, plan: null, modeles: null, decisions: [] };
   const decisions = decisionsConnues(dossierProjet, versions);
-  const arrivee = { modele, renommages: renommagesDuProjet(dossierProjet, { copie }).renommages };
+  const arrivee = { modele, renommages: renommagesDuProjet(dossierProjet, { copie, catalogue, modele }).renommages };
   return { enService, preparee, aJour, decisions, ...planEntre(lireArchive(dossierProjet, enService.version), arrivee, decisions, gardesDe(dossierProjet, enService.version)) };
 }
 
@@ -264,7 +265,7 @@ async function resoudreLeProjet(dossierProjet, catalogue) {
  */
 export async function preparerVersion(dossierProjet, { catalogue, complete: entiere = false, maintenant = () => new Date() } = {}) {
   const { modele, essai } = await resoudreLeProjet(dossierProjet, catalogue);
-  const trace = traceDesRenommages(dossierProjet);
+  const trace = traceDesRenommages(dossierProjet, null, { catalogue, modele });
   const { scenarios: _, ...donneesDEssai } = essai;
   const textes = { model: enTexte(modele), renames: enTexte(trace), trial: enTexte(donneesDEssai) };
   const { name, version } = modele.app;

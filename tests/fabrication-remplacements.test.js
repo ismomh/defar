@@ -43,7 +43,7 @@ describe('famille « remplacements »', () => {
     assert.ok(FAMILLES.remplacements);
     const bilan = await controler(sorties);
     assert.deepEqual(echecs(bilan), [], rapportControles(bilan));
-    assert.equal(bilan.total, 9);
+    assert.equal(bilan.controles.filter((c) => / circuit « /.test(c.description)).length, 9);
   });
 
   test('en parallèle, et avec un rôle exigé du remplaçant', async () => {
@@ -54,6 +54,23 @@ describe('famille « remplacements »', () => {
     }
   });
 
+  test('accès : la gestion par un rôle, sur le projet cloisonné', async () => {
+    const bilan = await controler(await resoudre('epreuve-cloisonnement'));
+    assert.deepEqual(echecs(bilan), [], rapportControles(bilan));
+    assert.ok(bilan.controles.some((c) => /^nora voit les remplacements des modules à gérer/.test(c.description)));
+    assert.ok(bilan.controles.some((c) => /^nora, qui gère les remplacements, arrête/.test(c.description)));
+  });
+
+  test('mutants D5 : liste ouverte à tous, arrêt et déclaration pour autrui par n\'importe qui', async () => {
+    const vus = echecs(await controler(sorties, { apres: ({ requete: q, reponse: r, moteur }) => {
+      if (q.methode === 'GET' && q.chemin === '/api/replacements' && r.status === 200) return { ...r, corps: { ...r.corps, items: moteur.magasin.tous('_replacements') } };
+      if (q.methode === 'GET' && q.chemin === '/api/replacements/candidates' && r.status === 403) return { status: 200, corps: { items: [] } };
+      if (/^\/api\/replacements/.test(q.chemin) && q.methode === 'POST' && [403, 404].includes(r.status)) return { status: 200, corps: {} };
+      return null;
+    } }));
+    for (const motif of [/ne voit pas le remplacement de .* parmi les siens/, /ne peut pas chercher \(403\) une personne/, /ne nomme pas de remplaçant pour .* \(403\)/, /n'arrête pas le remplacement/]) pris(vus, motif);
+  });
+
   test('un circuit sans remplaçant n\'a aucun contrôle', async () => {
     assert.equal((await controler(salles)).total, 0);
   });
@@ -61,7 +78,7 @@ describe('famille « remplacements »', () => {
   test('personne ne peut remplacer : dit en échec, au lieu de se taire', async () => {
     const bilan = await controler({ ...sorties, modele: modifie(sorties, (a) => { a.visas.delegation = { role: 'materiel:chef' }; }) });
     assert.equal(bilan.ok, false);
-    assert.match(bilan.controles[0].detail, /aucun persona ne peut remplacer moussa : donnez à un autre le rôle materiel:chef/);
+    assert.match(bilan.controles.find((c) => !c.ok).detail, /aucun persona ne peut remplacer moussa : donnez à un autre le rôle materiel:chef/);
   });
 
   test('mutant D3 « demande déjà en attente ignorée » : le remplaçant n\'est attendu que plus tard', async () => {

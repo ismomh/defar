@@ -8,7 +8,7 @@ import { Api } from '../api/api';
 import { ClientHttp } from '../api/client';
 import type { Approbation, MetaPublique, Tache } from '../api/types';
 import { ContexteApplication, ContexteSocle } from '../contexte';
-import { PanneauDApprobation } from '../ecrans/Approbation';
+import { BandeauDeDecision } from '../ecrans/Approbation';
 import { SessionDEssai } from '../session/essai';
 import { META, REGION } from '../tests/modele';
 import { PageTaches } from './Taches';
@@ -66,18 +66,18 @@ describe('« Mes tâches »', () => {
   });
 });
 
-describe('panneau du circuit', () => {
+describe('décision attendue', () => {
   const circuit = (canDecide: boolean, dueAt?: string) => ({
     label: 'Validation', transitionLabel: 'Valider', since: '2026-12-01T09:00:00Z', canDecide,
     steps: [{ label: 'Chef de service', status: 'pending', ...(dueAt ? { dueAt } : {}) }],
   }) as unknown as Approbation;
-  const dessinerPanneau = (a: Approbation) => render(<ContexteSocle.Provider value={socle()}><PanneauDApprobation approbation={a} /></ContexteSocle.Provider>).container.textContent;
+  const dessinerPanneau = (a: Approbation) => render(<QueryClientProvider client={new QueryClient()}><ContexteSocle.Provider value={socle()}><BandeauDeDecision approbation={a} /></ContexteSocle.Provider></QueryClientProvider>).container.textContent;
 
   it('nomme l\'étape à la seule personne qui décide, avec la date limite si l\'étape a un délai', () => {
-    expect(dessinerPanneau(circuit(true, '2026-12-03T09:00:00Z'))).toMatch(/Étape qui vous attend : Chef de service, à décider avant le /);
+    expect(dessinerPanneau(circuit(true, '2026-12-03T09:00:00Z'))).toMatch(/Étape qui vous attend : Chef de service · .*À décider avant le /);
     cleanup();
-    expect(dessinerPanneau(circuit(true))).not.toContain('à décider avant');
+    expect(dessinerPanneau(circuit(true))).not.toContain('À décider avant');
     cleanup();
-    expect(dessinerPanneau(circuit(false, '2026-12-03T09:00:00Z'))).not.toContain('Étape qui vous attend');
+    expect(dessinerPanneau(circuit(false, '2026-12-03T09:00:00Z'))).toBe('');
   });
 });
