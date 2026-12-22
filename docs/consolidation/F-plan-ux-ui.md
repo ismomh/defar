@@ -171,12 +171,14 @@ Vue « Reprises », fiche en trois colonnes avec saisie en cours, colonnes ignor
 
 ## 6. Brief UX-D — Impact sur les données et plan de migration (L3, après la conception du chantier 8)
 
+> Corrigé le 22 décembre 2026 d'après [`conception-mise-a-jour.md`](../conception-mise-a-jour.md) (M6, M7, M12) : une décision en attente bloque la préparation de la version, pas la publication du brouillon ; circuits ouverts ajoutés. À lancer après la relecture du pilote.
+
 ```text
 Contexte
 Le Studio Atelier (système de design joint) permet à un analyste de modifier le modèle d'une application déjà en service. Avant de publier une nouvelle version, il doit voir ce que le changement fait aux données en base : colonnes ajoutées, renommées (suivies), retirées, valeurs d'énumération renommées, états devenus inconnus, enregistrements à reprendre, décisions à prendre (« À DÉCIDER » : par exemple que faire des 37 demandes à l'état Suspendue que le modèle retire).
 
 Écran demandé
-Dans la revue d'un brouillon, un onglet « Effet sur les données » : liste des changements par entité, chacun avec son effet (aucun / automatique / décision à prendre / perte), le nombre d'enregistrements touchés si une base de recette est connue, et pour chaque décision un choix guidé (ex. « Passer ces 37 demandes à l'état Annulée »). Une décision non prise bloque la publication, avec la raison. Un résumé en tête : « 3 changements automatiques, 1 décision à prendre, aucune perte ».
+Dans la revue d'un brouillon, un onglet « Effet sur les données » : liste des changements par entité, chacun avec son effet (aucun / automatique / décision à prendre / perte), le nombre d'enregistrements touchés si une base de recette est connue, et pour chaque décision un choix guidé (ex. « Passer ces 37 demandes à l'état Annulée »). Pour un circuit d'approbation modifié : « 12 demandes en cours finiront comme prévu » ou « recommencer leur circuit ». Une décision non prise ne bloque pas le brouillon ; elle bloque la préparation de la version à livrer, avec la raison. Le même contenu sert à la page de préparation d'une version. Un résumé en tête : « 3 changements automatiques, 1 décision à prendre, aucune perte ».
 
 États : aucune application en service (onglet absent ou phrase) ; aucune base connue (pas de chiffres, le dire) ; perte de données (avertissement fort, confirmation) ; tout automatique.
 Préserver : FicheAvantApres, PointATrancher, Confirmation, « Garder / Écarter », pas de SQL ni de JSON à l'écran.
