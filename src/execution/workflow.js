@@ -308,6 +308,15 @@ export function taches(moteur, session) {
   return liste.sort((x, y) => (x.since < y.since ? -1 : Number(x.since > y.since)));
 }
 
+/**
+ * Structure de chaque tâche d'une page (docs/conception-structure-des-taches.md), quand la session la lit ; ajoutée
+ * après la pagination, pour ne lire que les enregistrements servis.
+ */
+export function avecStructures(moteur, session, page) {
+  const items = page.items.map((t) => sansVide({ ...t, structure: moteur.structureLisible(session, t.entity, moteur.magasin.lire(t.entity, t.record.id)) }));
+  return { ...page, items };
+}
+
 // ---------------------------------------------------------------- circuits d'approbation
 
 /** Identifiants de connexion désignés par un approbateur : rôle du module, personne nommée ou règle approver. */

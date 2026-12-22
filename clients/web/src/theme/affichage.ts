@@ -16,7 +16,8 @@ export interface ColonnesReglees {
   /** Largeur en pixels des colonnes tirées. */
   largeurs: Record<string, number>;
 }
-export interface AffichageDEcran { conteneur: Conteneur; colonnes?: ColonnesReglees }
+/** `conteneur` absent : la personne n'a rien choisi, l'écran propose (attribut open du modèle). */
+export interface AffichageDEcran { conteneur?: Conteneur; colonnes?: ColonnesReglees }
 export interface Affichage {
   /** Largeur du panneau latéral, en pixels ; null : celle que la page propose. */
   largeurDuPanneau: number | null;
@@ -28,7 +29,7 @@ export interface Affichage {
 export const LARGEUR_MINIMALE = 400;
 export const LARGEUR_DE_COLONNE = { min: 72, max: 800 };
 export const COLONNES_DE_L_ECRAN: ColonnesReglees = { ordre: [], masquees: [], largeurs: {} };
-const ECRAN_PAR_DEFAUT: AffichageDEcran = { conteneur: 'cote' };
+const ECRAN_PAR_DEFAUT: AffichageDEcran = {};
 const PAR_DEFAUT: Affichage = { largeurDuPanneau: null, largeurPartagee: null, ecrans: {} };
 
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -50,7 +51,7 @@ export function relireAffichage(brut: string | null): Affichage {
   for (const [ref, v] of Object.entries(objet(lu.ecrans))) {
     const conteneur = CONTENEURS.find((c) => c === objet(v).conteneur);
     const colonnes = relireColonnes(objet(v).colonnes);
-    if (conteneur || colonnes) ecrans[ref] = { ...ECRAN_PAR_DEFAUT, ...(conteneur ? { conteneur } : {}), ...(colonnes ? { colonnes } : {}) };
+    if (conteneur || colonnes) ecrans[ref] = { ...(conteneur ? { conteneur } : {}), ...(colonnes ? { colonnes } : {}) };
   }
   return { largeurDuPanneau: largeur(lu.largeurDuPanneau), largeurPartagee: largeur(lu.largeurPartagee), ecrans };
 }
@@ -75,7 +76,7 @@ export const affichage = {
     for (const f of abonnes) f();
   },
   changerLEcran(ref: Reference, changement: Partial<AffichageDEcran>): void {
-    garder({ ...courant, ecrans: { ...courant.ecrans, [ref]: { ...ECRAN_PAR_DEFAUT, ...courant.ecrans[ref], ...changement } } });
+    garder({ ...courant, ecrans: { ...courant.ecrans, [ref]: { ...courant.ecrans[ref], ...changement } } });
   },
   changerLaLargeur(sorte: LargeurReglee, largeur: number): void {
     garder({ ...courant, [sorte]: Math.round(largeur) });

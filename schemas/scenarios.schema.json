@@ -134,6 +134,7 @@
         "with": { "description": "Valeurs saisies (create, update, transition, validate) ou charge utile (emit).", "$ref": "#/$defs/values" },
         "name": { "description": "Nom donné à l'instance créée, pour la désigner dans les étapes suivantes.", "$ref": "#/$defs/name" },
         "screen": { "description": "Avec list : la liste telle que l'affiche le tableau de cet écran (filtre et tri compris).", "$ref": "../module/v1.json#/$defs/kebabName" },
+        "view": { "description": "Avec list et screen : vue de cette liste (name d'une entrée de views), dont le filtre s'ajoute.", "$ref": "../module/v1.json#/$defs/kebabName" },
         "filter": { "description": "Avec list : règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
         "search": { "description": "Avec list : texte cherché.", "type": "string" },
         "aggregate": {
@@ -208,7 +209,7 @@
         { "required": ["import", "file"] }
       ],
       "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, export, validate, wait, emit, setting (avec value), import (avec file)",
-      "dependentRequired": { "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"] },
+      "dependentRequired": { "view": ["list", "screen"], "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"] },
       "additionalProperties": false
     },
     "expect": {

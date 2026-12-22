@@ -51,6 +51,13 @@
           "fournisseur"
         ],
         "screen": "demande-detail",
+        "open": "split",
+        "views": [
+          { "name": "tout-le-suivi", "label": "Tout le suivi" },
+          { "name": "a-commander", "label": "À commander", "filter": "aCommander", "sort": ["dateBesoin"] },
+          { "name": "en-livraison", "label": "En livraison", "filter": "commandesEnCours" },
+          { "name": "en-retard", "label": "En retard", "filter": "enRetard" }
+        ],
         "paged": true,
         "empty": "Aucune commande à traiter"
       }

@@ -4,6 +4,7 @@
 import { lireHeure, lireInstant } from '../operateurs.js';
 import { estObjet } from './commun.js';
 import { composantParId } from '../agregats.js';
+import { vueDeLEcran } from '../vues.js';
 import { lirePeriode, requeteCalendrier, ordonnerLignes, valeurDuChemin } from '../calendrier.js';
 
 /** Transport direct : appelle le routeur du moteur de référence. */
@@ -509,7 +510,10 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
         reponse = await appel('GET', `${cheminDe(observee.entity)}/${observee.id}`, { persona });
       } else if (etape.list) {
         action = `list ${etape.list}`;
-        const requete = { size: 200, screen: etape.screen, q: etape.search, filter: etape.filter ? ecrire({ rule: etape.filter }) : undefined };
+        const vue = etape.view ? vueDeLEcran(modele.screens[etape.screen]?.content, etape.view) : null;
+        if (etape.view && !vue) throw new Error(`« ${etape.view} » n'est pas une vue de l'écran ${etape.screen}`);
+        const regles = [vue?.filter, etape.filter].filter(Boolean).map((rule) => ({ rule }));
+        const requete = { size: 200, screen: etape.screen, q: etape.search, sort: vue?.sort?.join(','), filter: regles.length ? ecrire(regles.length > 1 ? { and: regles } : regles[0]) : undefined };
         reponse = await appel('GET', cheminDe(etape.list), { persona, requete });
       } else if (etape.aggregate) {
         const a = etape.aggregate;

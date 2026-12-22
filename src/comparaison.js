@@ -87,7 +87,7 @@ const PROPRIETES_ECRAN = { ...COMMUNES, template: ['gabarit', 'm'], entity: ['en
 const PROPRIETES_COMPOSANT = {
   ...COMMUNES, subtitle: ['sous-titre', 'm'], content: ['texte', 'm'], hint: ['indication', 'f'], placeholder: ['texte indicatif', 'm'],
   bind: ['donnée affichée', 'f'], transition: ['transition', 'f'], operation: ['opération', 'f'], screen: ['écran ouvert', 'm'],
-  roles: ['rôles autorisés', 'mp'], when: ['condition d\'affichage', 'f'], filter: ['filtre', 'm'], sort: ['tri', 'm'], search: ['recherche', 'f'],
+  views: ['vues', 'fp'], open: ['ouverture des lignes', 'f'], roles: ['rôles autorisés', 'mp'], when: ['condition d\'affichage', 'f'], filter: ['filtre', 'm'], sort: ['tri', 'm'], search: ['recherche', 'f'],
   filters: ['filtres', 'mp'], entity: ['entité', 'f'], relation: ['relation', 'f'], required: ['obligatoire', 'm'], readOnly: ['lecture seule', 'f'],
   primary: ['style principal', 'm'], danger: ['style danger', 'm'], empty: ['message si vide', 'm'], selectable: ['sélection des lignes', 'f'],
   cols: ['nombre de colonnes', 'm'], icon: ['icône', 'f'], variant: ['variante', 'f'], rows: ['nombre de lignes', 'm'], value: ['valeur', 'f'],
