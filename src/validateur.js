@@ -26,6 +26,7 @@ import { verifierRessources, verifierSystemeDeDesign } from './validateur-ressou
 import { verifierDocuments, verifierDocumentsApresModules, noterProduction } from './validateur-documents.js';
 import { verifierReprises } from './validateur-reprises.js';
 import { verifierNumerotation, noterAttribution } from './validateur-numerotation.js';
+import { verifierFiltres, problemeDuChampUtilisateur, problemeDePersonne, estUtilisateurCourant } from './validateur-filtres.js';
 
 /** Le fuseau est-il connu de la base IANA (celle d'ICU, embarquée par Node), avec sa casse exacte ? */
 function fuseauConnu(fuseau) {
@@ -122,6 +123,7 @@ class Verification {
       verifierReprises(this, m);
       verifierNumerotation(this, m);
       verifierParametres(this, m);
+      verifierFiltres(this, m);
       this.verifierEcrans(m);
       verifierDonnees(this, m);
       verifierScenarios(this, m);
@@ -813,6 +815,18 @@ class Verification {
         this.erreur('reference-inconnue', fichier, ptr(chemin), `« ${nom} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
         return false;
       },
+      // Relation de l'entité vers une seule personne, l'entité des utilisateurs (excludeApprovers, business-lifecycle 2.6.0).
+      verifierPersonne: (nomEntite, nom, chemin, { code, usage }) => {
+        const entite = entites[nomEntite];
+        if (!entite) return false;
+        if (!this.membre(entite, nom)) {
+          this.erreur('reference-inconnue', fichier, ptr(chemin), `« ${nom} » n'est ni un attribut ni une relation de « ${nomEntite} »`);
+          return false;
+        }
+        const probleme = problemeDePersonne(this, m, nomEntite, nom);
+        if (probleme) this.erreur(code, fichier, ptr(chemin), `${probleme} : ${usage}`);
+        return !probleme;
+      },
       verifierRole: (role, chemin) => {
         if (m.rolesPresents && !m.roles) return true; // roles.json invalide : déjà signalé
         if (m.roles?.roles?.[role]) return true;
@@ -1129,6 +1143,9 @@ class Verification {
         const def2 = this.courant?.domain.entities[entite] ?? m.domain.entities[entite];
         if (def2 && !this.membre(def2, valeur)) {
           this.erreur('reference-inconnue', fichier, cheminDe(nom), `« ${valeur} » n'est ni un attribut ni une relation de « ${entite} »`);
+        } else if (def2 && estUtilisateurCourant(def)) {
+          const probleme = problemeDuChampUtilisateur(this, this.courant ?? m, entite, valeur);
+          if (probleme) this.erreur(probleme.code, fichier, cheminDe(nom), probleme.message);
         }
       }
     }

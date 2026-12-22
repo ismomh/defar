@@ -175,6 +175,13 @@
           "type": "boolean",
           "default": false
         },
+        "excludeApprovers": {
+          "description": "Personnes écartées des approbateurs de tout le circuit (business-lifecycle 2.6.0 ; docs/conception-exclusion-approbateurs.md) : relations de l'entité vers une personne, par exemple le bénéficiaire d'une demande faite pour un tiers. Vaut pour toute désignation (rôle, personne, règle, escalade), même avec allowSelfApproval, et se revérifie à chaque décision. Une étape que cette exclusion vide attend un autre approbateur, même avec onNoApprover skip.",
+          "type": "array",
+          "items": { "$ref": "https://fabrique.local/schemas/domain/v1.json#/$defs/memberName" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "steps": {
           "type": "array",
           "items": { "$ref": "#/$defs/step" },

@@ -99,7 +99,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierCycle` | `module`, `fonctionnalite`, `changements` (`label`, `description`, `initial`, état connu) |
 | `modifierEtat` | `module`, `fonctionnalite`, `code`, `changements` (`label` : libellé de la valeur de la liste d'état ; `final`, `modifiable` : présence dans `final` et `editableStates`) |
 | `supprimerTransition` | `module`, `fonctionnalite`, `transition` — les boutons et scénarios qui la citent deviennent des anomalies introduites |
-| `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation`, `allowSelfApproval`) |
+| `modifierCircuit` | `module`, `fonctionnalite`, `circuit`, `changements` (`label`, `mode`, `quorum`, `onReject`, `onNoApprover`, `delegation`, `allowSelfApproval`, `excludeApprovers` : relations vers les personnes à écarter) |
 | `modifierEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` (libellé attendu de l'étape à cette position), `changements` (`label`, `approver`, `when`, `timeout`, `onTimeout`, `escalateTo`) |
 | `retirerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle` — refusée pour la dernière étape |
 | `deplacerEtapeApprobation` | `module`, `fonctionnalite`, `circuit`, `position`, `libelle`, `nouvellePosition` |

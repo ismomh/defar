@@ -92,6 +92,12 @@ export function controlerModele(modele) {
     ];
     if (usages.length) throw new Error(`références séquentielles sans la capacité sequences/1 : ${usages.join(', ')}`);
   }
+  // Personnes écartées des approbateurs (docs/conception-exclusion-approbateurs.md, décision 11) : une séparation des
+  // tâches promise n'est jamais ignorée, y compris dans un modèle /1.
+  if (!(modele.capabilities ?? []).includes('excludedApprovers/1')) {
+    const usages = (modele.workflows ?? []).flatMap((w) => Object.entries(w.approvals ?? {}).filter(([, c]) => c?.excludeApprovers !== undefined).map(([id]) => `circuit ${w.id}/${id}`));
+    if (usages.length) throw new Error(`personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : ${usages.join(', ')}`);
+  }
   for (const [ref, e] of Object.entries(modele.entities ?? {})) {
     for (const [nom, m] of Object.entries(e?.members ?? {})) {
       if (m?.sequence === undefined) continue;
@@ -672,6 +678,7 @@ export class Moteur {
       const r = this.modele.rules[ref];
       if (!r) mauvaiseRequete(`filtre : la règle « ${ref} » a échoué : règle inconnue : ${ref}`);
       if (ref === 'currentUser' && typeof params?.field !== 'string') mauvaiseRequete('filtre : la règle « currentUser » attend le nom d\'un attribut dans son paramètre « field »');
+      if (ref === 'currentUser' && refListee) this.refuserCheminsVersPlusieurs(refListee, [params.field], 'filtre');
       if (vues.has(ref)) return;
       vues.add(ref);
       if (r.kind === 'toImplement' && r.usage !== 'filter') {
@@ -681,6 +688,8 @@ export class Moteur {
         // Cloisonnement (décision 9b) : une règle dont l'expression traverse une relation vers une entité cloisonnée.
         const traverse = refListee ? [...cheminsDe(r.expr)].find((c) => this.traverseCloisonnement(refListee, c)) : undefined;
         if (traverse) mauvaiseRequete(`filtre : la règle « ${ref} » lit « ${traverse} », au-delà d'une relation vers une entité cloisonnée`);
+        // Une relation vers plusieurs ne se suit pas plus à travers une règle qu'écrite dans le filtre.
+        if (refListee) this.refuserCheminsVersPlusieurs(refListee, [...cheminsDe(r.expr)].filter((c) => !Object.hasOwn(r.params ?? {}, c.split('.')[0])), 'filtre');
         visiter(r.expr, profondeur + 1);
       }
       if (r.kind === 'call') regle(r.rule, profondeur + 1, r.with);

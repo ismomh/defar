@@ -1024,6 +1024,85 @@
       "feature": "materiel:viser-sorties"
     },
     {
+      "id": "materiel:beneficiaire-jamais-approbateur",
+      "label": "Une demande faite pour Moussa n'est pas visée par Moussa : elle attend un autre chef de service ; faite pour Mariama, il la vise",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef"
+      ],
+      "steps": [
+        {
+          "label": "Awa demande un équipement pour Moussa, seul chef de service : l'étape attend, sans être passée",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "pour-moussa",
+          "with": {
+            "reference": "DS-2027-0031",
+            "beneficiaire": "A002",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Réunion fictive"
+          },
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
+            },
+            "awaiting": []
+          }
+        },
+        {
+          "label": "Moussa ne peut pas viser",
+          "as": "moussa",
+          "transition": "valider",
+          "on": "pour-moussa",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Fatou non plus : le visa du chef manque",
+          "as": "fatou",
+          "transition": "valider",
+          "on": "pour-moussa",
+          "expect": {
+            "refused": "transition-forbidden"
+          }
+        },
+        {
+          "label": "Témoin : la même demande pour Mariama",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "pour-mariama",
+          "with": {
+            "reference": "DS-2027-0032",
+            "beneficiaire": "A005",
+            "equipement": "VID-01",
+            "dateSortie": "2027-01-15",
+            "motif": "Réunion fictive"
+          },
+          "expect": {
+            "awaiting": [
+              "moussa"
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "pour-mariama",
+          "expect": {
+            "awaiting": [
+              "fatou"
+            ]
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
       "id": "materiel:equipement-renomme-dans-l-apercu",
       "label": "Un équipement renommé paraît sous son nouveau libellé dans l'aperçu, lu au moment du rendu",
       "covers": [

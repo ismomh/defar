@@ -2,6 +2,7 @@
   "format": "defar-modele/2",
   "capabilities": [
     "documents/1",
+    "excludedApprovers/1",
     "sequences/1"
   ],
   "app": {
@@ -55,7 +56,7 @@
       "name": "business-lifecycle",
       "label": "Cycle de vie métier",
       "description": "Module du catalogue : moteur de workflow et circuits d'approbation (extrait pour les tests).",
-      "version": "2.5.0",
+      "version": "2.6.0",
       "origin": "catalog"
     }
   },
@@ -397,6 +398,14 @@
               "currentUser": []
             }
           }
+        },
+        "beneficiaire": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "rh-socle:Agent",
+          "name": "beneficiaire",
+          "label": "Bénéficiaire",
+          "description": "Personne pour qui l'équipement sort, si ce n'est pas le demandeur ; elle ne vise jamais la demande."
         },
         "equipement": {
           "kind": "relation",
@@ -1044,6 +1053,11 @@
                 "field": {
                   "bind": "demandeur"
                 }
+              },
+              {
+                "field": {
+                  "bind": "beneficiaire"
+                }
               }
             ]
           }
@@ -1234,6 +1248,11 @@
               {
                 "field": {
                   "bind": "demandeur"
+                }
+              },
+              {
+                "field": {
+                  "bind": "beneficiaire"
                 }
               }
             ]
@@ -1713,8 +1732,11 @@
           "mode": "sequential",
           "quorum": "all",
           "onReject": "refuser",
-          "onNoApprover": "block",
+          "onNoApprover": "skip",
           "allowSelfApproval": false,
+          "excludeApprovers": [
+            "beneficiaire"
+          ],
           "steps": [
             {
               "name": "chef",

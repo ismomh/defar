@@ -1819,7 +1819,7 @@ const OPERATIONS = {
     const [, w] = workflowDe(espace, module, fonctionnalite);
     const c = w.approvals?.[circuit];
     if (!c) echec(`le circuit d'approbation « ${circuit} » n'existe pas (${Object.keys(w.approvals ?? {}).join(', ') || 'aucun'})`, 'circuit-inconnu');
-    verifierChangements(changements, ['label', 'mode', 'quorum', 'onReject', 'onNoApprover', 'delegation', 'allowSelfApproval'], 'd\'un circuit d\'approbation', {
+    verifierChangements(changements, ['label', 'mode', 'quorum', 'onReject', 'onNoApprover', 'delegation', 'allowSelfApproval', 'excludeApprovers'], 'd\'un circuit d\'approbation', {
       steps: 'une étape s\'ajoute, se modifie, se retire et se déplace par ses opérations (ajouterEtapeApprobation, modifierEtapeApprobation, retirerEtapeApprobation, deplacerEtapeApprobation)',
     });
     fusionner(c, structuredClone(changements));

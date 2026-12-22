@@ -21,6 +21,8 @@
       "label": "Visas de la sortie",
       "mode": "sequential",
       "onReject": "refuser",
+      "onNoApprover": "skip",
+      "excludeApprovers": ["beneficiaire"],
       "steps": [
         { "name": "chef", "label": "Visa du chef de service", "approver": { "role": "chef" } },
         { "name": "magasin", "label": "Visa du magasin", "approver": { "role": "magasinier" } }

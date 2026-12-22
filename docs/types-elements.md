@@ -56,6 +56,7 @@ Contexte `ctx` (les chemins sont des listes de segments dans l'élément, ex. `[
 | `enumeration(nom)` | Codes d'une énumération du module, ou `null` |
 | `verifierEntite(nom, chemin)` | Entité, ou `null` après avoir signalé `reference-inconnue` |
 | `verifierMembre(entite, nom, chemin)` | Attribut ou relation existant ? (sinon `reference-inconnue`) |
+| `verifierPersonne(entite, nom, chemin, { code, usage })` | Relation de l'entité (désignée par son nom) vers une seule personne, l'entité des utilisateurs (`auth.user`) ? `reference-inconnue` si le membre n'existe pas, `code` sinon, suivi de `usage` |
 | `verifierRole(role, chemin)` | Rôle déclaré dans `roles.json` ? |
 | `verifierExpression(entite, expr, chemin)` | Expression JSON Logic : opérateurs autorisés, variables existantes |
 | `verifierRegle(ref, chemin, { usage, params, entity })` | Règle du module, de la plateforme ou exportée par une dépendance ; vérifie l'usage attendu, les noms de paramètres passés et, avec `entity`, que la règle porte sur cette entité (`entite-regle-incompatible`) |

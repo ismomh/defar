@@ -673,6 +673,8 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
       onReject: c.onReject ?? null,
       onNoApprover: c.onNoApprover ?? 'block',
       allowSelfApproval: Boolean(c.allowSelfApproval),
+      // Personnes écartées (business-lifecycle 2.6.0) : présent seulement si le circuit en déclare ; requiert excludedApprovers/1.
+      excludeApprovers: c.excludeApprovers,
       steps: c.steps.map((s) => sansVide({
         name: s.name,
         label: s.label,

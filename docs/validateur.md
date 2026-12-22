@@ -101,11 +101,14 @@ Chaque fichier est d'abord validé contre son schéma (code `schema`, erreurs si
 | `transition-inconnue` | screens/*.json, feature.json, subscriptions.json | Une transition citée par un bouton, une API ou une réaction `transition` est déclarée par un workflow du module, pour la même entité (celle de l'événement écouté, pour une réaction) |
 | `transition-en-double` | élément | Une transition n'est déclarée que par un seul workflow |
 | `etape-en-double` | workflow.json (validateur du type, `business-lifecycle` 2.3.0) | Un nom d'étape (`name`) est unique dans son circuit |
+| `exclusion-invalide` | workflow.json (`…/approvals/<circuit>/excludeApprovers/<i>`, `business-lifecycle` 2.6.0) | Chaque personne écartée des approbateurs est une relation vers une seule personne, l'entité des utilisateurs (`auth.user`) ; un attribut, une liste ou une autre entité sont refusés |
 | `etape-ambigue` | workflow.json | Deux workflows d'une même entité ne déclarent pas le même identifiant de circuit si l'un d'eux nomme ses étapes : `<circuit>.<nom>` doit désigner une seule étape (chantier 18 ; [`conception-documents.md`](conception-documents.md), décision 3). Le refus vaut dès qu'un des circuits homonymes nomme ses étapes, que l'entité ait un document ou non : plus strict que la décision 3, qui ne le demande que pour l'entité d'un document, il n'aura pas à être étendu à l'étape 4, sauf pour exiger le nom d'une étape citée par un document |
 | `regle-non-exportee` | partout | Une règle `module:règle` est exportée par son module |
 | `regle-inconnue` | partout | Une règle appelée existe dans le module, la plateforme ou (préfixée) une dépendance |
 | `regle-en-double` | rules.json | Nom de règle unique dans le module |
 | `usage-regle-incompatible` | partout | La règle appelée a l'usage attendu à cet endroit |
+| `filtre-non-traduisible` | roles.json, rules.json, minuteur `forEach` | Un filtre (de rôle, d'usage `filter`, de minuteur), règles appelées comprises, reste dans le sous-ensemble traduisible d'[`expressions.md`](expressions.md) : opérateurs et formes admis, relations vers un seul enregistrement, pas d'appel d'une règle à implémenter qui n'est pas un filtre ; pas d'attribut calculé dans le filtre d'un rôle ou d'un minuteur |
+| `champ-sans-personne` | partout où `currentUser` est appelée | Le champ donné à `currentUser` mène à l'entité des utilisateurs (`auth.user`) |
 | `entite-regle-incompatible` | partout | Une règle du module portant sur une entité est appelée sur la même entité |
 | `parametre-inconnu`, `parametre-manquant` | partout | Paramètres passés déclarés par la règle, paramètres obligatoires fournis |
 | `cycle-regles` | rules.json | Les règles du module ne s'appellent pas en boucle |

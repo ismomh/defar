@@ -204,6 +204,18 @@ async function controlerRolesReserves({ modele, essai, personas, organigramme, a
     }
     return null;
   };
+  /** Logins des personas que désignent les relations excludeApprovers du circuit sur l'enregistrement servi. */
+  const personnesEcartees = async (circuit, x) => {
+    const ids = new Set((circuit.excludeApprovers ?? []).map((nom) => x[nom]?.id ?? x[nom]).filter(Boolean));
+    const logins = new Set();
+    const { entity, login: champ } = modele.app.auth?.user ?? {};
+    for (const p of ids.size ? personas : []) {
+      const cle = lignesDuJeu(modele, essai).lignes(entity).find((l) => String(l[champ]) === String(loginDe(p)))?.[modele.entities[entity].key];
+      const r = cle === undefined ? null : await appel('POST', '/api/essai/resoudre', { corps: { entity, key: cle } });
+      if (ids.has(r?.corps?.id)) logins.add(loginDe(p));
+    }
+    return logins;
+  };
   const ecrivainDesRattachements = personas.find((p) => transverses(p).some((r) => ecritLeMembre(modele.moduleRoles[r].entities?.[o.members.entity], o.members.structure)));
   for (const w of modele.workflows) {
     for (const ta of w.transitions.filter((x) => x.approval)) {
@@ -221,7 +233,9 @@ async function controlerRolesReserves({ modele, essai, personas, organigramme, a
         continue;
       }
       const { x, persona, t0 } = ouvert;
-      const sauf = (logins) => logins.filter((l) => a.allowSelfApproval || l !== loginDe(persona));
+      // Personnes écartées par le circuit (excludeApprovers), lues sur la fiche servie.
+      const ecartes = await personnesEcartees(a, x);
+      const sauf = (logins) => logins.filter((l) => (a.allowSelfApproval || l !== loginDe(persona)) && !ecartes.has(l));
       const designes = role ? sauf(porteurs(role, w.entity, x)) : null;
       if (role && reduit(role, w.entity)) {
         const vu = await observer(w, x);
@@ -251,7 +265,8 @@ async function controlerRolesReserves({ modele, essai, personas, organigramme, a
         if (encore) {
           // Les attendus d'avant l'escalade se calculent du jeu d'essai quand l'approbateur est un rôle ; sinon (désignation
           // par une personne ou une règle propre), on les lit, puisqu'ils ne sont pas ce que ce contrôle vérifie.
-          const saufLui = (logins) => logins.filter((l) => a.allowSelfApproval || l !== loginDe(encore.persona));
+          const alors = await personnesEcartees(a, encore.x);
+          const saufLui = (logins) => logins.filter((l) => (a.allowSelfApproval || l !== loginDe(encore.persona)) && !alors.has(l));
           const avant = role ? saufLui(porteurs(role, w.entity, encore.x)) : ((await observer(w, encore.x)).corps?.awaiting ?? []);
           const r = await appel('POST', '/api/essai/horloge', { corps: { avancer: etape.timeout } });
           const vu = await observer(w, encore.x);

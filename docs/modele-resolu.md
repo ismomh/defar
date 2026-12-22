@@ -62,6 +62,7 @@ La résolution écrit `"format": "defar-modele/1"` quand le modèle n'utilise au
 | `dataScope/1` | une entité porte `behaviors.dataScope`, ou un rôle `scope` ; requiert `organization/1`, ajoutée avec elle (moteur de référence depuis l'étape 4 du cloisonnement, `spring-react` depuis son étape 5) |
 | `documents/1` | `documents` n'est pas vide, un attribut porte `renderOnly` ou une transition l'action `produce` ; ajoute la rubrique `documents` (moteur de référence depuis l'étape 4 du chantier des documents, `spring-react` depuis son étape 5) |
 | `sequences/1` | un attribut porte `sequence` (une action `assign` n'existe pas sans lui) ; pas de rubrique nouvelle (moteur de référence et `spring-react` depuis l'étape 8 du chantier des documents) |
+| `excludedApprovers/1` | un circuit d'approbation porte `excludeApprovers` ; pas de rubrique nouvelle ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), décision 11) |
 | `import/1` | `imports` n'est pas vide (au moins une reprise de données déclarée) ; ajoute la rubrique `imports` (moteur de référence depuis l'étape 2 du chantier de la reprise ; pas encore `spring-react`, étape 3) |
 
 Un socle qui lit `/2` connaît une liste de capacités et **refuse de démarrer** si le modèle en requiert une autre, en la nommant ; il refuse aussi une rubrique de premier niveau inconnue. Les socles qui ne lisent que `/1` refusent déjà tout autre format. Les rubriques des primitives d'un modèle `/2` sont décrites par `schemas/primitives.schema.json` (`$defs/resolved`). Code : `capacitesRequises` (`src/primitives.js`).
@@ -415,6 +416,7 @@ Valeurs posées par la résolution :
 | circuit `onReject` | `null` |
 | circuit `onNoApprover` | `block` (ou `skip`) |
 | circuit `allowSelfApproval` | `false` |
+| circuit `excludeApprovers` | absent s'il n'est pas déclaré ; relations de l'entité vers une personne (`business-lifecycle` 2.6.0, requiert `excludedApprovers/1`) |
 | étape `name` | absent s'il n'est pas déclaré (`business-lifecycle` 2.3.0) |
 
 - Approbateur d'une étape (et `escalateTo`) : `{ "role": "module:rôle" }`, `{ "user": "login" }` ou `{ "rule": réf, "with": { … } }`.

@@ -178,11 +178,12 @@ export function creerContexte({ modele, essai, transport, oracle = null, ressour
   // Corps de la réinitialisation : chaque clé nommée n'est envoyée que si elle est donnée (docs/fabrication.md,
   // « Ajouter une famille ») ; services : simulations propres au contrôle ; settings : valeurs des paramètres
   // applicatifs ({ "module:nom": valeur }, famille « parametres-applicatifs ») ; given : lignes chargées en plus du jeu
-  // d'essai, comme le given d'un scénario ([{ entity, rows }], famille « numerotation »).
+  // d'essai, comme le given d'un scénario ([{ entity, rows }], familles « numerotation » et « exclusions »).
   const corpsDeReinitialisation = ({ services = null, settings = null, given = null } = {}) => ({ ...(services ? { services } : {}), ...(settings ? { settings } : {}), ...(given ? { given } : {}) });
   const reinitialiser = async (options = {}) => {
     const r = await appel('POST', '/api/essai/reinitialiser', { corps: corpsDeReinitialisation(options) });
     if (r.status >= 400 || r.status === 0) throw new Error(`réinitialisation du jeu d'essai impossible : ${dire(r)}`);
+    return r.corps; // { instant, refs : nom _ref d'une ligne → { entity, id } }
   };
   const reinitialiserReference = async ({ settings = null } = {}) => {
     const r = await reference('POST', '/api/essai/reinitialiser', { corps: corpsDeReinitialisation({ settings }) });

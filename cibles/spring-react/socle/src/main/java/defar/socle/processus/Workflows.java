@@ -40,9 +40,11 @@ final class Workflows {
      * @param refus       transition de refus ({@code onReject}), ou {@code null}
      * @param passerSansApprobateur une étape sans approbateur est passée ({@code onNoApprover: skip}) plutôt que bloquée
      * @param autoApprobation l'auteur de la demande peut l'approuver ({@code allowSelfApproval})
+     * @param ecartees    relations vers les personnes écartées des approbateurs ({@code excludeApprovers},
+     *                    docs/conception-exclusion-approbateurs.md)
      */
     record Circuit(String id, String libelle, boolean parallele, boolean unSuffit, String refus, boolean passerSansApprobateur,
-            boolean autoApprobation, List<Etape> etapes) {
+            boolean autoApprobation, List<String> ecartees, List<Etape> etapes) {
     }
 
     /**
@@ -99,7 +101,8 @@ final class Workflows {
                         texte(e.get("onTimeout")), objetOuNul(e.get("escalateTo"))))
                 .toList();
         return new Circuit(texte(c.get("id")), texte(c.get("label")), "parallel".equals(c.get("mode")), "any".equals(c.get("quorum")),
-                texte(c.get("onReject")), "skip".equals(c.get("onNoApprover")), Boolean.TRUE.equals(c.get("allowSelfApproval")), etapes);
+                texte(c.get("onReject")), "skip".equals(c.get("onNoApprover")), Boolean.TRUE.equals(c.get("allowSelfApproval")),
+                textes(c.get("excludeApprovers")), etapes);
     }
 
     /** Expression d'une propriété ; {@code null} si la propriété est absente (l'expression {@code null} reste une expression). */

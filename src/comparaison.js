@@ -94,7 +94,7 @@ const PROPRIETES_WORKFLOW = {
 };
 const PROPRIETES_TRANSITION = { ...COMMUNES, id: ['identifiant', 'm'] };
 const PROPRIETES_CIRCUIT = {
-  ...COMMUNES, mode: ['mode', 'm'], onReject: ['transition en cas de refus', 'f'], onNoApprover: ['conduite sans approbateur', 'f'], steps: ['étapes', 'fp'],
+  ...COMMUNES, mode: ['mode', 'm'], onReject: ['transition en cas de refus', 'f'], onNoApprover: ['conduite sans approbateur', 'f'], excludeApprovers: ['personnes écartées des approbateurs', 'fp'], steps: ['étapes', 'fp'],
 };
 const PROPRIETES_ETAPE = {
   ...COMMUNES, approver: ['approbateur', 'm'], timeout: ['délai', 'm'], onTimeout: ['conduite à l\'échéance', 'f'], when: ['condition', 'f'],
@@ -1245,7 +1245,8 @@ function comparerWorkflow(L, module, fichier, avant, apres, sortie, ctx = {}) {
     suppression: (nom, c) => emettre({ nature: 'suppression', chemin: pointeur('approvals', nom), resume: `Suppression du circuit d'approbation ${guillemets(c.label ?? nom)}.` }),
     modification: (nom, a, b) => {
       const C = guillemets(b.label ?? nom);
-      const lisible = (k, v) => (k === 'onReject' ? (apres.transitions ?? []).find((t) => t.id === v)?.label ?? v : v);
+      const lisible = (k, v) => (k === 'onReject' ? (apres.transitions ?? []).find((t) => t.id === v)?.label ?? v
+        : k === 'excludeApprovers' ? (v ?? []).map((r) => L.membre(module, entite, r)) : v);
       const proprietes = phrasesProprietes(PROPRIETES_CIRCUIT, a, b, { ignorer: ['steps'], lisible });
       if (proprietes.length) {
         emettre({ nature: 'modification', chemin: pointeur('approvals', nom), resume: `Circuit d'approbation ${C} : ${proprietes.join(' ; ')}.`,
