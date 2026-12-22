@@ -17,6 +17,7 @@ import { respecte } from './versions.js';
 import { ErreurDepot, placerDepot } from './depots.js';
 import { cheminDeLaSorte, sorteDeRessource } from './ressources.js';
 import { analyserFormat } from './numerotation.js';
+import { dependanceRompue, nomCree, renommerDansLEtape } from './etapes-scenario.js';
 
 /** Erreur levée quand une opération ne peut pas s'appliquer ; le message est destiné à l'analyste. */
 /**
@@ -202,13 +203,22 @@ function regleDe(espace, module, regle) {
   return trouve;
 }
 
-/** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités. */
-function scenarioDe(espace, module, id) {
-  for (const [, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
+/** Scénario d'un module, cherché dans les scenarios.json de ses fonctionnalités : [scénario, chemin, document]. */
+function scenarioEtFichier(espace, module, id) {
+  for (const [chemin, , doc] of fichiersDesFonctionnalites(espace, module, /^scenarios\.json$/)) {
     const s = (doc.scenarios ?? []).find((x) => x.id === id);
-    if (s) return s;
+    if (s) return [s, chemin, doc];
   }
   return echec(`le scénario « ${id} » n'existe pas dans le module « ${module} »`);
+}
+const scenarioDe = (espace, module, id) => scenarioEtFichier(espace, module, id)[0];
+
+/** Étape d'un scénario désignée par son rang et son contenu attendu : la liste des étapes du scénario. */
+function etapesGardees(espace, { module, scenario, position, attendue }) {
+  const { steps } = scenarioDe(espace, module, scenario);
+  verifierPosition(position, 'd\'une étape');
+  exigerAttendu(steps?.[position], attendue, `l'étape ${position + 1} du scénario`);
+  return steps;
 }
 
 function verifierObjet(valeur, quoi, code = undefined) {
@@ -1550,6 +1560,59 @@ const OPERATIONS = {
     const s = scenarioDe(espace, module, scenario);
     verifierObjet(etape, 'l\'étape');
     inserer((s.steps ??= []), structuredClone(etape), position);
+  },
+  // Une étape est désignée par son rang (0 pour la première) et par `attendue`, l'étape telle qu'elle a été lue.
+  modifierScenario(espace, { module, scenario, changements }) {
+    const s = scenarioDe(espace, module, scenario);
+    verifierChangements(changements, ['label', 'description', 'covers', 'holdout'], 'd\'un scénario', {
+      id: 'l\'identifiant d\'un scénario ne change pas',
+      steps: 'une étape s\'ajoute, se modifie, se déplace et se retire par ses opérations (ajouterEtape, modifierEtape, deplacerEtape, retirerEtape)',
+    });
+    const { holdout, ...reste } = structuredClone(changements);
+    if (Object.hasOwn(reste, 'label') && (typeof reste.label !== 'string' || !reste.label.trim())) echec('un scénario garde un titre (label)', 'parametres-invalides');
+    if (Array.isArray(reste.covers) && !reste.covers.length) reste.covers = null;
+    fusionner(s, reste);
+    if (holdout === undefined) return;
+    if (holdout !== null && typeof holdout !== 'boolean') echec('« holdout » vaut true, false ou null', 'parametres-invalides');
+    // Absent vaut faux : la marque retirée ne laisse pas de trace dans le fichier.
+    if (holdout) s.holdout = true; else delete s.holdout;
+  },
+  supprimerScenario(espace, { module, scenario }) {
+    const [s, chemin, doc] = scenarioEtFichier(espace, module, scenario);
+    doc.scenarios.splice(doc.scenarios.indexOf(s), 1);
+    // scenarios.json demande au moins un scénario : vide, le fichier est retiré.
+    if (!doc.scenarios.length) espace.fichiers.delete(chemin);
+  },
+  modifierEtape(espace, { module, scenario, position, attendue, etape }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    verifierObjet(etape, 'l\'étape', 'parametres-invalides');
+    const ancien = nomCree(steps[position]);
+    const nouveau = nomCree(etape);
+    steps[position] = structuredClone(etape);
+    if (!ancien || !nouveau || ancien === nouveau) return;
+    if (steps.some((e, i) => i !== position && nomCree(e) === nouveau)) echec(`une autre étape nomme déjà son enregistrement « ${nouveau} »`, 'parametres-invalides');
+    // Les étapes suivantes suivent le nouveau nom, jusqu'à celle qui redonnerait l'ancien à un autre enregistrement.
+    for (let i = position; i < steps.length; i += 1) {
+      if (i > position && nomCree(steps[i]) === ancien) break;
+      steps[i] = renommerDansLEtape(steps[i], ancien, nouveau);
+    }
+  },
+  deplacerEtape(espace, { module, scenario, position, attendue, nouvellePosition }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    if (!Number.isInteger(nouvellePosition) || nouvellePosition < 0 || nouvellePosition >= steps.length) {
+      echec(`nouvelle position ${nouvellePosition} hors du scénario (0 à ${steps.length - 1})`, 'position-invalide');
+    }
+    if (nouvellePosition === position) echec('l\'étape est déjà à cette position', 'parametres-invalides');
+    const avant = [...steps];
+    const [etape] = steps.splice(position, 1);
+    steps.splice(nouvellePosition, 0, etape);
+    const rompue = dependanceRompue(avant, steps);
+    if (rompue) echec(`l'étape ${avant.indexOf(rompue.etape) + 1} se sert de « ${rompue.nom} », que crée l'étape ${avant.indexOf(rompue.createur) + 1} : elle doit rester après elle`, 'etape-dependante');
+  },
+  retirerEtape(espace, { module, scenario, position, attendue }) {
+    const steps = etapesGardees(espace, { module, scenario, position, attendue });
+    if (steps.length === 1) echec('un scénario garde au moins une étape : supprimez le scénario', 'derniere-etape');
+    steps.splice(position, 1);
   },
 
   // ---- Données d'essai et de référence, personas

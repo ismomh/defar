@@ -75,6 +75,11 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `modifierRegle` | `module`, `regle`, `changements` — la règle est cherchée dans toutes les fonctionnalités |
 | `ajouterScenario` | `module`, `fonctionnalite`, `scenario` (au moins une étape), `position` — crée `scenarios.json` au besoin ; identifiant unique dans le module |
 | `ajouterEtape` | `module`, `scenario`, `etape`, `position` |
+| `modifierScenario` | `module`, `scenario`, `changements` (`label`, `description`, `covers`, `holdout` ; `null` retire) — jamais l'identifiant ni les étapes (`propriete-reservee`) |
+| `supprimerScenario` | `module`, `scenario` — le dernier emporte `scenarios.json` ; les liens d'exigence se retirent par `delierExigence` |
+| `modifierEtape` | `module`, `scenario`, `position` (0 pour la première), `attendue` (l'étape telle que lue), `etape` (l'étape entière) — un `name` changé est suivi par les étapes suivantes |
+| `deplacerEtape` | même désignation, `nouvellePosition` — `etape-dependante` si une étape passait avant celle qui crée l'enregistrement qu'elle cite |
+| `retirerEtape` | même désignation — `derniere-etape` pour la seule étape d'un scénario ; une étape suivante qui citait son enregistrement devient une anomalie |
 | `ajouterEnregistrement` | `module`, `jeu` (fichier `data/<jeu>.json`), `entite` (pour créer le jeu), `sorte` (`sample` par défaut, ou `seed`), `valeurs` ; sans `module`, une ligne des données propres du jeu d'essai (`trial.json`, `data`), `entite` qualifiée (`rh-socle:Agent`) |
 | `ajouterPersona`, `modifierPersona` | `persona`, `label`, `login`, `roles` (rôles applicatifs connus) ; `changements` pour la modification |
 | `modifierEnregistrement` | l'enregistrement désigné par `module` et `jeu`, ou sans `module` par `entite` qualifiée (données de `trial.json`), `position` (0 pour le premier) et `attendu` (l'enregistrement tel que lu) ; `changements`, `null` retire une valeur |

@@ -129,7 +129,8 @@ const OPERATIONS = {
   confirmerHypothese: 'Confirmer une hypothèse', rejeterHypothese: 'Rejeter une hypothèse', ajouterEcran: 'Ajouter un écran',
   ajouterComposant: 'Ajouter un composant d\'écran', modifierComposant: 'Modifier un composant d\'écran', ajouterTransition: 'Ajouter une transition',
   modifierTransition: 'Modifier une transition', ajouterEtat: 'Ajouter un état', ajouterRegle: 'Ajouter une règle', modifierRegle: 'Modifier une règle',
-  ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierDroits: 'Modifier des droits',
+  ajouterScenario: 'Ajouter un scénario', ajouterEtape: 'Ajouter une étape de scénario', modifierScenario: 'Modifier un scénario', supprimerScenario: 'Supprimer un scénario',
+  modifierEtape: 'Modifier une étape de scénario', deplacerEtape: 'Déplacer une étape de scénario', retirerEtape: 'Retirer une étape de scénario', modifierDroits: 'Modifier des droits',
   ajouterParametre: 'Ajouter un paramètre applicatif', modifierParametre: 'Modifier un paramètre applicatif', supprimerParametre: 'Supprimer un paramètre applicatif',
   accorderParametre: 'Permettre de modifier un paramètre', retirerParametre: 'Retirer le droit de modifier un paramètre',
   cloisonnerEntite: 'Cloisonner une entité par structure', decloisonnerEntite: 'Décloisonner une entité',
@@ -144,6 +145,7 @@ const OPERATIONS = {
 const SIGNALEMENTS = {
   'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
   'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
+  'attente modifiée': { classe: 'est-hypothese', texte: 'Résultat attendu changé', aide: 'le scénario n\'attend plus la même chose : vérifiez que c\'est bien le besoin qui a changé' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
 const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio' };

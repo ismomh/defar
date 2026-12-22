@@ -15,7 +15,8 @@ import { effetsDesLignes, empreinteEspace, empreintesEcrites, fichiersPerimes, l
 import { empreinteElement as empreinteDElement, empreintesFichiers } from '../empreintes.js';
 import { randomBytes } from 'node:crypto';
 import { cloreSaisiesEnCours, defaireOuRefaire, enregistrerSaisie, etapeDeSaisiesOuverte, libelleElement, lireJournal, pileDesSaisies, saisiesDepuis } from './saisies.js';
-import { jouerScenariosEspace, ressourcesMasquees, resumesPourLAssistant } from './scenarios.js';
+import { attenteChangee } from '../etapes-scenario.js';
+import { jouerScenariosEspace, OPERATIONS_SUR_UN_SCENARIO, ressourcesMasquees, resumesPourLAssistant } from './scenarios.js';
 import { extraireRessource, sorteDeRessource } from '../ressources.js';
 import { inventaireDe } from '../documents.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
@@ -89,6 +90,11 @@ const PARAMETRES = {
   modifierRegle: { module: texte('Module local'), regle: texte('Nom de la règle'), changements: objet('Propriétés à changer ; null retire') },
   ajouterScenario: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), scenario: objet('Scénario, forme de scenarios.json (id, label, covers, given, steps)'), position: { type: 'integer', minimum: 0 } },
   ajouterEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), etape: objet('Étape, forme de scenarios.json (as, create | update | transition | read | list…, expect)'), position: { type: 'integer', minimum: 0 } },
+  modifierScenario: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), changements: objet('label, description, covers (éléments couverts) ; null retire. L\'identifiant ne change pas') },
+  supprimerScenario: { module: texte('Module local'), scenario: texte('Identifiant du scénario ; retirez aussi les liens d\'exigence qui le citent (delierExigence)') },
+  modifierEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), etape: objet('L\'étape entière qui la remplace ; un name changé est suivi par les étapes suivantes. Une attente (expect) changée ou retirée est signalée à l\'analyste') },
+  deplacerEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)'), nouvellePosition: { type: 'integer', minimum: 0, description: 'Nouveau rang ; une étape reste après celle qui crée l\'enregistrement qu\'elle cite' } },
+  retirerEtape: { module: texte('Module local'), scenario: texte('Identifiant du scénario'), position: { type: 'integer', minimum: 0, description: 'Rang de l\'étape (0 pour la première)' }, attendue: objet('L\'étape telle qu\'elle est à ce rang (si elle a changé : refus position-perimee)') },
   ajouterEnregistrement: { module: texte('Module local du jeu de données ; absent : données propres du jeu d\'essai (trial.json)'), jeu: texte('Nom du jeu de données (fichier data/<jeu>.json)'), entite: texte('Entité (obligatoire pour créer le jeu ; qualifiée, ex. rh-socle:Agent, sans module)'), sorte: { type: 'string', enum: ['sample', 'seed'], description: 'sample : données d\'essai (défaut) ; seed : données de référence livrées' }, valeurs: objet('Valeurs de la ligne (relations par clé métier ou { ref }, _ref pour la nommer)') },
   ajouterPersona: { persona: texte('Identifiant du persona (kebab-case)'), label: texte('Qui est cette personne'), login: texte('Identifiant de connexion (clé de l\'entité des utilisateurs)'), roles: { type: 'array', items: { type: 'string' }, description: 'Rôles applicatifs' } },
   modifierPersona: { persona: texte('Identifiant du persona'), changements: objet('label, login ou roles') },
@@ -212,6 +218,8 @@ const OBLIGATOIRES = {
   ajouterEtapeApprobation: ['module', 'fonctionnalite', 'circuit', 'etape'],
   ajouterRegle: ['module', 'fonctionnalite', 'regle', 'definition'], modifierRegle: ['module', 'regle', 'changements'],
   ajouterScenario: ['module', 'fonctionnalite', 'scenario'], ajouterEtape: ['module', 'scenario', 'etape'],
+  modifierScenario: ['module', 'scenario', 'changements'], supprimerScenario: ['module', 'scenario'], modifierEtape: ['module', 'scenario', 'position', 'attendue', 'etape'],
+  deplacerEtape: ['module', 'scenario', 'position', 'attendue', 'nouvellePosition'], retirerEtape: ['module', 'scenario', 'position', 'attendue'],
   ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
   ajouterNotification: ['module', 'notification', 'definition'], ajouterEntreeMenu: ['module', 'fonctionnalite', 'entree'],
   supprimerPersona: ['persona'], modifierEnregistrement: ['position', 'attendu', 'changements'], supprimerEnregistrement: ['position', 'attendu'],
@@ -350,7 +358,7 @@ export function cibleDe(op, espace = null) {
   if (OPERATIONS_BESOIN.has(op.op)) return { module: null, fichier: 'requirements.json' };
   if (OPERATIONS_ECRAN.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f) => f === `screens/${op.ecran}.json`) };
   if (op.op === 'modifierRegle' || op.op === 'supprimerRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
-  if (op.op === 'ajouterEtape') return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
+  if (OPERATIONS_SCENARIO.has(op.op)) return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
   if (op.op === 'ajouterNotification') return { module: op.module, fichier: 'notifications.json' };
   if (OPERATIONS_ENREGISTREMENT.has(op.op) && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
   if (op.op === 'ajouterRegle') return { module: op.module, fonctionnalite: op.fonctionnalite, regle: op.regle };
@@ -440,6 +448,9 @@ export function dansPerimetre(op, perimetre, espace = null) {
   });
 }
 
+/** Opérations qui désignent un scénario existant par son identifiant. */
+const OPERATIONS_SCENARIO = new Set(OPERATIONS_SUR_UN_SCENARIO);
+
 const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimerRelation', 'retirerFonctionnalite', 'retirerDroits', 'retirerComposant', 'supprimer', 'rejeterHypothese', 'supprimerParametre', 'retirerParametre', 'decloisonnerEntite',
   // Liste fermée de l'édition directe (section 8) : les retraits.
   'retirerContrainte', 'supprimerEnumeration', 'supprimerTransition', 'retirerEtapeApprobation', 'supprimerCircuit', 'supprimerRole', 'supprimerRoleApplication', 'supprimerEcran', 'supprimerRegle', 'delierExigence',
@@ -448,7 +459,9 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   // Références séquentielles (étape 8).
   'retirerReferenceSequentielle', 'retirerAttributionDeReference',
   // Menu et jeu d'essai.
-  'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerPersona', 'supprimerEnregistrement']);
+  'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerPersona', 'supprimerEnregistrement',
+  // Scénarios (docs/conception-ecrans-scenarios.md, section 3.2).
+  'supprimerScenario', 'retirerEtape']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
 const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
   // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
@@ -487,6 +500,8 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
     if (!dansPerimetre(operation, perimetre, avant)) signalements.push('hors périmètre');
     if (operation.hypothese) signalements.push('ajouté par hypothèse');
     if (estSuppression(operation)) signalements.push('suppression');
+    // Un scénario passerait au vert en changeant ce qu'on en attendait : l'analyste tranche.
+    if (operation.op === 'modifierEtape' && attenteChangee(operation.attendue, operation.etape)) signalements.push('attente modifiée');
     return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
   });
   // Lignes d'activation et lignes qui s'en servent (conception-capacites.md, section 9) : le studio les coche
