@@ -1411,7 +1411,8 @@ récente (« La base est en version 3 (« V3__version_0_3_0.sql »), l'applicati
 migrations que jusqu'à la version 2 : … Redéployez la version de l'application qui a appliqué ces
 migrations, ou restaurez la sauvegarde faite avant elles ; n'écrivez pas de migration pour cela. »). Si la
 base lui reste conforme (une migration qui n'a fait qu'ajouter), elle démarre avec un avertissement.
-Revenir en arrière, c'est donc :
+Avec une livraison installée par compose, `exploitation/installer-version.sh` fait ce qui suit et le retour en une
+commande ([livraison.md](../livraison.md)). Sinon, revenir en arrière, c'est donc :
 
 1. **Avant** chaque mise à jour, `exploitation/sauvegarder.sh --a-garder` (base et fichiers), et garder l'artefact de
    la version en service (image, ou copie du jar).
