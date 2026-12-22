@@ -25,6 +25,8 @@ Le manifeste est à côté de l'image, pas dedans : l'empreinte d'une image ne p
 
 **Une version livrée ne change plus.** Tout changement, même du seul socle, demande une nouvelle `version` dans `app.json`. Le socle et le client portent leur version et le commit de la fabrique (`0.1.0-a1b2c3d4e5f6`) : une version, un contenu. Le dossier `migrations/` du projet est à garder avec lui dans Git : c'est l'historique de la base.
 
+Le projet garde aussi le modèle de chaque version, dans `releases/` ([`fabrication.md`](fabrication.md), « Versions livrées ») : `npm run mettre-a-jour -- <projet> --preparer` avant de livrer dit ce que la nouvelle version change aux données ; `--en-service <version>` après l'installation en production. `livrer` ne le fait pas encore d'office.
+
 ## Environnements
 
 La même livraison, aux mêmes empreintes, va de la recette à la production. On ne reconstruit jamais entre les deux ; seuls `.env` et `local/` diffèrent.
@@ -46,18 +48,18 @@ Recette et production sont de préférence deux serveurs. Sur un même serveur, 
 
 | Étape | Qui | Fait | Preuve |
 |---|---|---|---|
-| 1. Livrer | Celui qui tient la fabrique | `npm run livrer` ; note l'empreinte affichée | Dossier de livraison |
+| 1. Livrer | Celui qui tient la fabrique | `npm run mettre-a-jour -- <projet> --preparer`, plan lu ; `npm run livrer` ; note l'empreinte affichée | Dossier de livraison |
 | 2. Installer en recette | Exploitant | `installer-version.sh <livraison> --controler`, puis `--confirmer` | `local/versions/journal.log` |
 | 3. Recetter | Structure propriétaire | Rejoue ses cas, lit le bon et **chaque réserve** | Fiche d'approbation |
 | 4. Approuver | Structure propriétaire, puis responsable de l'exploitation | Signent la fiche, qui porte l'empreinte | Fiche d'approbation |
 | 5. Installer en production | Exploitant, autre que l'approbateur si possible | `--controler` : l'empreinte affichée doit être celle de la fiche ; puis `--confirmer`, à l'heure convenue | `local/versions/journal.log` |
-| 6. Vérifier | Exploitant et une personne de la structure | `exploitation/etat.sh`, une connexion, un cas réel | Fiche complétée |
+| 6. Vérifier | Exploitant et une personne de la structure ; puis celui qui tient la fabrique | `exploitation/etat.sh`, une connexion, un cas réel ; puis `mettre-a-jour -- <projet> --en-service <version>` | Fiche complétée |
 
 `--confirmer` sauvegarde d'abord. Si la version ne démarre pas, ou si l'étape 6 échoue, `installer-version.sh --revenir --confirmer` remet la version d'avant et les données de cette sauvegarde : **ce qui a été saisi entre-temps est perdu**, donc décider vite.
 
 Une correction urgente suit le même chemin. La recette peut être réduite au cas corrigé, jamais l'approbation ni la sauvegarde.
 
-Tant que la reprise des demandes en cours n'est pas réalisée (lot L3, [`conception-mise-a-jour.md`](conception-mise-a-jour.md)), ne pas installer une version qui modifie un circuit dont des demandes sont ouvertes.
+Tant que la reprise des demandes en cours n'est pas réalisée (lot L3, [`conception-mise-a-jour.md`](conception-mise-a-jour.md)), ne pas installer une version qui modifie un circuit dont des demandes sont ouvertes : l'application refuse de démarrer si une demande ne retrouve plus son circuit, mais un approbateur changé sous le même libellé d'étape ne se voit pas.
 
 ### Fiche d'approbation
 
