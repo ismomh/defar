@@ -1,6 +1,7 @@
 // Studio, client : besoin et hypothèses (exigences et leur traçabilité, hypothèses à confirmer, scénarios).
 import * as S from '../interface.js';
-import { cellule, date, echapper, entete, page } from './commun.js';
+import { adresseDe } from '../adresses.js';
+import { date, echapper, entete, page } from './commun.js';
 import { contenuPerime } from './dessin.js';
 import { etat } from './etat.js';
 import { ajoutExigence, ajoutHypothese, surfacesExigence, teteBesoin } from './surfaces-besoin.js';
@@ -11,7 +12,9 @@ const VERDICTS = { couverte: 'success', 'en échec': 'error', 'non couverte': 'w
 const pastilleScenario = (s) => {
   const variante = !s.existe && s.existe !== undefined ? 'warning' : s.ok === true ? 'success' : s.ok === false ? 'error' : 'neutral';
   const etatTexte = s.existe === false ? 'introuvable' : s.ok === true ? 'vert' : s.ok === false ? 'rouge' : 'non joué';
-  return `<wf-badge variant="${variante}">${echapper(s.label)}${s.holdout ? ' · tenu à l\'écart' : ''} : ${etatTexte}</wf-badge>`;
+  const lien = adresseDe({ sorte: 'scenario', module: s.id.split(':')[0], fonctionnalite: s.fonctionnalite, nom: s.id.split(':')[1] });
+  const nom = lien ? `<a href="${echapper(lien)}">${echapper(s.label)}</a>` : echapper(s.label);
+  return `<wf-badge variant="${variante}">${nom}${s.holdout ? ' · tenu à l\'écart' : ''} : ${etatTexte}</wf-badge>`;
 };
 const STATUTS_HYPOTHESE = { 'à confirmer': '', confirmée: 'est-confirmee', rejetée: 'est-rejetee' };
 const VERDICTS_CLASSES = { couverte: 'est-couverte', 'en échec': 'est-en-echec', 'non couverte': '', 'non jouée': 'est-non-jouee' };
@@ -50,7 +53,7 @@ function ligneTrace(e, joue) {
   const ouvert = l.detail && etat.tracesDepliees.has(e.id);
   const cible = idDom('studio-trace-detail', e.id);
   const groupe = (g) => `<span class="studio-trace-groupe${g.alerte ? ' est-alerte' : ''}" data-trace-groupe="${g.cle}">${echapper(g.entete)}</span>`;
-  const item = (x) => `<li>${insecables(echapper(x.texte))}${x.etat ? ` <span class="studio-trace-etat ${ETATS_SCENARIO[x.etat] ?? ''}">(${echapper([x.holdout && 'tenu à l\'écart', x.etat].filter(Boolean).join(', '))})</span>` : ''}</li>`;
+  const item = (x) => `<li>${x.element ? `<a href="${echapper(adresseDe(x.element))}">${insecables(echapper(x.texte))}</a>` : insecables(echapper(x.texte))}${x.etat ? ` <span class="studio-trace-etat ${ETATS_SCENARIO[x.etat] ?? ''}">(${echapper([x.holdout && 'tenu à l\'écart', x.etat].filter(Boolean).join(', '))})</span>` : ''}</li>`;
   const detail = l.detail ? `<div class="studio-trace-detail" id="${cible}" data-trace-detail="${echapper(e.id)}"${ouvert ? '' : ' hidden'}>${l.groupes.filter((g) => g.items.length).map((g) => `<p class="studio-petit">${echapper(g.titre)}</p><ul class="studio-trace-liste studio-petit">${g.items.map(item).join('')}</ul>`).join('')}</div>` : '';
   const bouton = l.detail ? `<span aria-hidden="true"> · </span><button type="button" class="studio-voir-autres" data-deplier="trace" data-cle="${echapper(e.id)}" data-voir="${echapper(l.voir)}" data-masquer="${echapper(l.masquer)}" aria-expanded="${ouvert}" aria-controls="${cible}" aria-label="${echapper(l.nomBouton)}">${echapper(ouvert ? l.masquer : l.voir)}</button>` : '';
   return `<span class="studio-petit studio-trace" data-trace="${echapper(e.id)}">${l.groupes.map(groupe).join('<span aria-hidden="true"> · </span>')}${bouton}</span>${detail}`;
@@ -79,17 +82,15 @@ export function vueBesoin() {
       ? `<wf-alert variant="${b.scenarios.some((s) => s.ok === false) ? 'warning' : 'success'}" title="Scénarios joués le ${echapper(date(j.date))}">${b.scenarios.filter((s) => s.ok === true).length} verts, ${b.scenarios.filter((s) => s.ok === false).length} rouges${b.scenarios.some((s) => s.ok === null) ? `, ${b.scenarios.filter((s) => s.ok === null).length} non joués` : ''}, sur le moteur de référence${etat.projet.brouillon ? ` (brouillon ${echapper(etat.projet.brouillon.id)})` : ''}.</wf-alert>`
       : `<wf-alert variant="error" title="Les scénarios n'ont pas pu être joués">${echapper(j.erreurs.join(' ; '))}</wf-alert>`)
     : '<wf-alert variant="info" title="Scénarios non joués">Jouez-les pour voir quelles exigences sont couvertes. Les résultats restent valables tant que le modèle ne change pas.</wf-alert>';
-  const scenarios = `<wf-table columns="Scénario|Fonctionnalité|Résultat|Action" empty="Aucun scénario">
-${b.scenarios.map((s) => `    ${cellule(s.label)} <span class="studio-petit">${cellule(s.id)}${s.holdout ? ' · tenu à l\'écart' : ''}</span> | ${cellule(s.fonctionnalite)} | ${s.ok === true ? '<wf-badge variant="success">vert</wf-badge>' : s.ok === false ? `<wf-badge variant="error">rouge</wf-badge> <span class="studio-petit">${cellule([s.etape !== undefined ? `étape ${s.etape + 1}` : '', s.erreur ?? '', ...(s.ecarts ?? [])].filter(Boolean).join(' ; '))}</span>` : '—'} | <wf-button ghost icon="play" data-action="scenario-jouer" data-scenario="${echapper(s.id)}">Jouer</wf-button>`).join('\n')}
-</wf-table>
-<p class="studio-petit">Y compris les scénarios tenus à l'écart de l'assistant.</p>`;
+  // La liste des scénarios est une vue du groupe « Modèle » : cette page garde la traçabilité, les verdicts et le lien.
+  const versScenarios = `<p><a href="#/modele/scenarios" data-vers-scenarios>${echapper(b.scenarios.length ? `Voir ${b.scenarios.length > 1 ? `les ${b.scenarios.length} scénarios` : 'le scénario'}` : 'Aucun scénario : ouvrir la page des scénarios')}</a></p>`;
   if (!b.present) {
     return page(`${entete('Besoin', 'Ce projet ne décrit pas encore son besoin (exigences et hypothèses)', actions)}
 ${teteBesoin()}
 <wf-alert variant="info" title="Pas de besoin décrit">L'assistant peut le rédiger lors du cadrage : exigences, éléments qui les réalisent, scénarios qui les vérifient, hypothèses à confirmer. Vous pouvez aussi écrire la première exigence.</wf-alert>
 ${ajoutExigence(b)}
 ${jeu}
-<section class="studio-section" aria-labelledby="studio-scenarios"><h2 id="studio-scenarios">${echapper(`Scénarios · ${b.scenarios.length}`)}</h2>${scenarios}</section>`);
+${versScenarios}`);
   }
   const k = b.compteurs;
   // Les sept premières exigences, puis « Voir les N autres » en pied de liste (Besoin.dc.html), sur place.
@@ -119,9 +120,9 @@ ${teteBesoin()}
   ${tuile(`${k.aConfirmer}/${k.hypotheses}`, 'Hypothèses à confirmer')}
 </div>
 ${jeu}
+${versScenarios}
 <wf-tabs label="Besoin" data-onglets="besoin">
   <wf-tab label="${echapper(`Exigences (${k.exigences})`)}"${ouvert === 0 ? ' active' : ''}>${exigences}</wf-tab>
   <wf-tab label="${echapper(`Hypothèses (${k.hypotheses})`)}"${ouvert === 1 ? ' active' : ''}><p class="studio-petit">${echapper(`${k.aConfirmer} à confirmer. Confirmer ou rejeter est une décision de l'analyste, tracée comme une proposition d'origine « analyste ». Une hypothèse rejetée reste visible, avec son motif.`)}</p>${hypotheses}</wf-tab>
-  <wf-tab label="${echapper(`Scénarios (${b.scenarios.length})`)}"${ouvert === 2 ? ' active' : ''}>${scenarios}</wf-tab>
 </wf-tabs>`);
 }

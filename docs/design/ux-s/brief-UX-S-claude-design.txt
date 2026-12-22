@@ -98,7 +98,7 @@ B3. Dire ce qu'on attend
    Aide décisive : après avoir joué une étape, le studio PROPOSE ce qu'il a constaté (« l'état est Envoyée », « Moussa Fall est prévenu »), et l'analyste coche ce qui était bien voulu. Montre clairement que constater n'est pas approuver : rien n'est coché d'office, et ce qu'il coche devient l'attente.
 
 B4. Jouer et lire un échec
-   Étapes vertes jusqu'à l'échec ; à l'étape rouge, « attendu : Envoyée ; obtenu : Brouillon », avec la raison du refus si l'application a refusé ; les étapes suivantes sont « non jouées ». Trois suites possibles : corriger l'attente, corriger l'étape, ouvrir l'élément du modèle en cause.
+   Étapes vertes jusqu'à l'échec ; à l'étape rouge, « attendu : Envoyée ; obtenu : Brouillon », avec la raison du refus si l'application a refusé ; les étapes suivantes sont « non jouées ». Trois suites possibles : corriger l'attente, corriger l'étape, ouvrir l'élément du modèle en cause. Un résultat rouge n'offre jamais « mettre l'attente à jour » en un seul geste : ce serait approuver sans avoir relu.
 
 B5. Gagner du temps
    - Dupliquer un scénario puis changer une étape (le cas refusé à côté du cas nominal).
@@ -111,7 +111,7 @@ B6. Où vivent les scénarios
 ------------------------------------------------------------------
 ÉTATS À MONTRER
 ------------------------------------------------------------------
-Écran : module sans objet (on ne peut créer qu'un tableau de bord, et le lien vers « Ajouter un objet ») ; objet sans date (calendrier impossible) ; objet à 40 champs ; champ obligatoire oublié ; titre déjà pris ; écran créé dont un rôle ne voit rien.
+Écran : module sans objet (on ne peut créer qu'un tableau de bord, et le lien vers « Ajouter un objet ») ; objet sans date (calendrier impossible) ; objet à 40 champs ; champ obligatoire oublié ; titre déjà pris ; écran que personne ne peut ouvrir, faute de rôle qui y ait accès (le dire, et proposer de donner l'accès) ; composant que le studio ne sait pas encore modifier (il reste affiché, et protégé).
 Scénario : aucun scénario ; aucune personne dans le jeu d'essai (lien pour en ajouter) ; en cours d'exécution ; tout vert ; rouge à l'étape 3 ; résultat dépassé ; un scénario de 15 étapes ; étape qui emploie un geste rare, écrite par l'assistant, lisible en phrase même si elle ne se modifie pas ici.
 Communs : saisies en lecture pendant que l'assistant prépare des changements ; modèle avec erreurs (le scénario ne peut pas se jouer) ; thème sombre ; largeur 1440 et 1024 px.
 

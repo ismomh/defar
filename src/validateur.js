@@ -44,7 +44,11 @@ function fuseauConnu(fuseau) {
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
 const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
-export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color']);
+export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color']);
+/** Attributs propres à un tableau ou à une liste ; open existe aussi dans wf, avec un autre sens, sur d'autres composants. */
+export const ATTRIBUTS_LISTE = new Set(['open']);
+const COMPOSANTS_LISTE = new Set(['wf-table', 'wf-list']);
+const OUVERTURES = ['side', 'split', 'center', 'page'];
 /** Attributs du composant field, propre à la plateforme (le reste se déduit du domaine). */
 export const ATTRIBUTS_FIELD = new Set(['bind', 'roles', 'label', 'hint', 'placeholder', 'rows', 'disabled']);
 /** Composants dont bind peut être une liste (une colonne par chemin). */
@@ -1344,7 +1348,7 @@ class Verification {
       if (attribut === 'content' || attribut === 'slots') continue;
       const connu = nom === 'field'
         ? ATTRIBUTS_FIELD.has(attribut)
-        : ATTRIBUTS_PLATEFORME.has(attribut) || wf.attributs.includes(attribut)
+        : ATTRIBUTS_PLATEFORME.has(attribut) || (ATTRIBUTS_LISTE.has(attribut) && COMPOSANTS_LISTE.has(nomWf)) || wf.attributs.includes(attribut)
           || REGISTRE_WF.attributsGlobaux.includes(attribut) || /^(data|aria)-/.test(attribut);
       if (!connu) {
         this.avertissement('attribut-inconnu', fichier, pointeur(...chemin, attribut),
@@ -1377,6 +1381,8 @@ class Verification {
     const triVerifie = nom !== 'field' && verifierAgregat(this, nom, nomWf, corps, chemin, ctx, local);
     if (nom !== 'field') verifierCalendrier(this, nomWf.slice(3), corps, chemin, ctx, local);
     this.verifierAjoutsEcran(corps, chemin, ctx, local, triVerifie);
+    this.verifierVues(nomWf, corps, chemin, ctx, local);
+    if (COMPOSANTS_LISTE.has(nomWf)) this.verifierOuverture(corps, chemin, ctx, local);
 
     if (corps.transition && ctx.entite) this.verifierTransition(ctx.m, ctx.nomEntite, corps.transition, fichier, pointeur(...chemin, 'transition'));
 
@@ -1455,6 +1461,47 @@ class Verification {
         const probleme = this.problemeDeChemin(local.m, local.entite, local.nomEntite, attribut === 'sort' ? valeur.replace(/^-/, '') : valeur);
         if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (${attribut} « ${valeur} »)`);
       });
+    }
+  }
+
+  /** Vues d'une liste (docs/conception-vues-et-ouverture.md, section 3). */
+  verifierVues(nomWf, corps, chemin, ctx, local) {
+    if (!Array.isArray(corps.views)) return;
+    const { m, fichier } = ctx;
+    const ici = pointeur(...chemin, 'views');
+    const refus = !COMPOSANTS_LISTE.has(nomWf) || !Array.isArray(corps.bind) ? 'des vues vont sur un tableau ou une liste reliés aux données (bind)'
+      : corps.relation !== undefined ? "les lignes liées d'une fiche (relation) n'ont pas de vues"
+        : ![undefined, false, 'false'].includes(corps.selectable) ? "un tableau où l'on choisit une ligne (selectable) n'a pas de vues"
+          : null;
+    if (refus) { this.erreur('vues-sans-liste', fichier, ici, refus); return; }
+    const noms = new Set();
+    corps.views.forEach((vue, i) => {
+      if (noms.has(vue.name)) this.erreur('vue-en-double', fichier, pointeur(...chemin, 'views', i, 'name'), `la vue « ${vue.name} » est déjà déclarée dans cette liste`);
+      noms.add(vue.name);
+      if (vue.filter !== undefined) {
+        this.verifierAppelRegle(m, vue.filter, fichier, pointeur(...chemin, 'views', i, 'filter'), { usages: new Set(['filter']), entite: local.m === m ? local.nomEntite : null });
+      }
+      if (!local.entite) return;
+      (vue.sort ?? []).forEach((tri, j) => {
+        const probleme = this.problemeDeChemin(local.m, local.entite, local.nomEntite, tri.replace(/^-/, ''));
+        if (probleme) this.erreur('reference-inconnue', fichier, pointeur(...chemin, 'views', i, 'sort', j), `${probleme} (sort « ${tri} »)`);
+      });
+    });
+  }
+
+  /** Mode d'ouverture proposé (open) : sans fiche à ouvrir, il ne ferait rien. */
+  verifierOuverture(corps, chemin, ctx, local) {
+    if (corps.open === undefined) return;
+    const ptr = pointeur(...chemin, 'open');
+    if (!OUVERTURES.includes(corps.open)) {
+      this.erreur('ouverture-invalide', ctx.fichier, ptr, `« ${corps.open} » n'est pas une ouverture : ${OUVERTURES.join(', ')}`);
+      return;
+    }
+    const ecran = corps.screen === undefined ? null : this.ecrans(ctx.m)?.get(corps.screen)?.document;
+    if (corps.screen !== undefined && !ecran) return; // écran introuvable, déjà signalé
+    const sansFiche = !Array.isArray(corps.bind) || corps.relation !== undefined || ![undefined, false, 'false'].includes(corps.selectable);
+    if (sansFiche || (ecran && (ecran.template !== 'form' || ecran.entity !== local.nomEntite))) {
+      this.erreur('ouverture-sans-fiche', ctx.fichier, ptr, "open n'a d'effet que si la ligne ouvre la fiche de l'enregistrement : un écran form de la même entité, ou la fiche générée");
     }
   }
 

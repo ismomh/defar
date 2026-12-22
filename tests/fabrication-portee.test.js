@@ -373,6 +373,16 @@ describe('famille « portee » sur dataScope', () => {
     assert.deepEqual(e, DESIGNATIONS_9C);
   });
 
+  test('mutants : la tâche ne porte pas la structure de la ligne, ou en porte une autre', async () => {
+    const attendu = /^acces:DemandeMateriel : la tâche de \w+ sur l'étape .* porte la structure de la ligne \(.+\)$/;
+    const intact = (await controler()).controles.filter((c) => attendu.test(c.description));
+    assert.equal(intact.length, 1);
+    for (const fausse of [undefined, { id: 'x', _display: 'Site Sud' }]) {
+      const e = echecs(await controler({ alterer: (moteur) => { moteur.structureLisible = () => fausse; } }));
+      assert.deepEqual(e, [intact[0].description]);
+    }
+  });
+
   test('mutant 9d : la fiche sert toutes les cibles d\'une relation multiple', async () => {
     const e = echecs(await controler({
       alterer: (moteur) => {

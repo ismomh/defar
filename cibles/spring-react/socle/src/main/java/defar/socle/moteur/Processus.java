@@ -170,6 +170,9 @@ public interface Processus {
     /** Étapes d'approbation qui attendent une décision de l'utilisateur, les plus anciennes d'abord. */
     List<Map<String, Object>> taches(Session session);
 
+    /** Ajoute à chaque tâche d'une page la structure de son enregistrement, quand la session la lit. */
+    List<Map<String, Object>> avecStructures(Session session, List<Map<String, Object>> taches);
+
     /** Nombre d'étapes que rend {@link #taches}. */
     int nombreDeTaches(Session session);
 

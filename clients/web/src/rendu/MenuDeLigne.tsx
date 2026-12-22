@@ -8,7 +8,8 @@ import { useApplication } from '../contexte';
 import { documentsOfferts, useDocuments } from '../ecrans/Documents';
 import { useFormulaire } from '../ecrans/formulaire';
 import { transitionDe } from '../modele/modele';
-import { affichage, CONTENEURS, useAffichageDEcran, type Conteneur } from '../theme/affichage';
+import { affichage, CONTENEURS, type Conteneur } from '../theme/affichage';
+import { useOuverture } from './vues';
 import { BoutonDeTransition } from './Bouton';
 import { LIBELLES_DE_CONTENEUR } from './Conteneurs';
 import { ContexteEcran, useEcran } from './contexte';
@@ -38,7 +39,7 @@ export function MenuDeLigne({ entite, appel, fermer, ouvrir, adresse, aCote, ple
   const { message } = App.useApp();
   const { obtenir } = useDocuments(meta, entite);
   const { ref } = useEcran();
-  const { conteneur } = useAffichageDEcran(ref);
+  const conteneur = useOuverture(ref);
   const [action, setAction] = useState<{ id: string; transition: string } | null>(null);
 
   const copier = async (lien: string) => {

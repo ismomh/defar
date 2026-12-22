@@ -122,6 +122,9 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
 
 - **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
   filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
+- **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
+  de la vue part avec les filtres posés, qui restent quand on change d'onglet ; la page revient à 1 et le tri à celui de la vue. La vue choisie
+  est dans l'adresse (`vue=a-commander`) ; la première n'y est pas écrite, une vue inconnue est ignorée. L'export reprend la vue montrée.
 - **Opérateurs** (`modele/filtres.ts`), selon le type, dans la limite de ce que le serveur traduit en requête : texte (contient, est, n'est
   pas, vide), nombre, montant et date (=, ≠, <, ≤, >, ≥, entre, vide), période relative pour une date, énumération (est, n'est pas, parmi),
   relation (est, parmi), booléen. Pas de « commence par ».
@@ -151,6 +154,7 @@ conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu
 **La saisie suit la fiche** d'un conteneur à l'autre, bouton « Précédent » compris, sans question. Entre la liste et la pleine page, elle passe par la mémoire
 de la page (`emporter`, `ecrans/formulaire.ts`), jamais par l'adresse ni par le stockage du navigateur. Toute autre sortie garde sa confirmation.
 
+L'attribut `open` du tableau propose un conteneur de départ, ou la pleine page ; le choix de la personne l'emporte.
 Le conteneur choisi (par écran) et les largeurs (une pour le panneau, une pour la vue partagée) sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
 ne sont pas dans l'adresse : un lien partagé s'ouvre comme le préfère celui qui le reçoit.
 
@@ -208,7 +212,9 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   `lignes.2.quantite`), celles sans champ affiché vont dans l'alerte de tête. `409 conflict` propose de recharger.
 - Quitter une saisie en cours demande confirmation.
 - Un enregistrement en cours d'approbation montre son circuit (`_approval`) ; « Mes tâches » et son
-  compteur mènent aux décisions attendues ; les états sont des pastilles colorées d'après le workflow.
+  compteur mènent aux décisions attendues, avec l'étape qui attend la personne, la structure de la demande et
+  l'échéance (deux colonnes qui ne paraissent que si une tâche de la page les remplit) ; une carte par tâche sur
+  téléphone ; les états sont des pastilles colorées d'après le workflow.
 - **Historique** (`src/ecrans/Historique.tsx`) : sous le panneau d'approbation, un enregistrement d'une entité
   qui a un workflow porte un panneau repliable « Historique ». Le journal (`GET …/{id}/_history`, 50 entrées
   par page) est lu **à l'ouverture du panneau**, pas avec l'enregistrement, puis relu quand `_version` change

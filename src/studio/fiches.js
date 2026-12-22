@@ -3,8 +3,8 @@
 // de vues.js restreintes à cet élément, avec « Utilisé par » (index src/utilisations.js) et l'empreinte complète.
 // Seul un écran porte un rendu HTML. Seule la fiche porte son adresse : les éléments qu'elle cite (Utilisé par,
 // relations entrantes, rôles…) donnent sorte, module et nom, et le client en calcule l'adresse (adresses.js), comme
-// pour l'index. Rien n'est inventé : un élément introuvable est refusé ; le jeu d'essai et
-// les scénarios tenus à l'écart ne sont jamais lus.
+// pour l'index. Rien n'est inventé : un élément introuvable est refusé ; les scénarios tenus à l'écart ne sont jamais
+// lus, et le jeu d'essai ne l'est que par ses propres fiches (`jeuEssai`, `donnees`, fiche-application.js).
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
 import { lecturesDuParametre, resoudre } from '../references.js';
@@ -19,15 +19,17 @@ import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
 import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
-import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
+import { ficheDuScenario } from './fiche-scenario.js';
+import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
+import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'scenario', 'application', 'jeuEssai', 'donnees'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
-const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication']);
-const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme']);
+const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication', 'application', 'jeuEssai']);
+const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme', 'scenario']);
 
 /** Élément désigné par la requête (sorte, module, nom, fonctionnalite, cycle), contrôlé. */
 export function elementDemande(q) {
@@ -41,7 +43,7 @@ export function elementDemande(q) {
     e[cle] = v;
   };
   if (!SANS_MODULE.has(sorte)) exiger('module');
-  if (sorte === 'droitsApplication') { e.nom = 'application'; return e; }
+  if (sorte === 'droitsApplication' || sorte === 'application' || sorte === 'jeuEssai') { e.nom = sorte === 'jeuEssai' ? 'essai' : 'application'; return e; }
   if (sorte !== 'droits' && sorte !== 'module') exiger('nom');
   if (sorte === 'module') e.nom = e.module;
   if (AVEC_FONCTIONNALITE.has(sorte)) exiger('fonctionnalite');
@@ -151,7 +153,7 @@ const introuvable = (message) => { throw new ElementIntrouvable(message); };
  * Fiche d'un élément. `index` : index des utilisations de l'espace (indexDesUtilisations). Rend
  * { sorte, module?, fonctionnalite?, nom, label, adresse, …contenu de la sorte, utilisePar, empreinte,
  * empreinteElement }.
- * - `empreinte` : SHA-256 de la fiche servie (sans ses deux empreintes). Une fiche montre aussi ce que d'autres
+ * - `empreinte` : SHA-256 de la fiche servie (avec `empreinteElement`). Une fiche montre aussi ce que d'autres
  *   fichiers disent de l'élément (« Utilisé par », relations entrantes, accès des rôles, rendu d'un écran avec
  *   les libellés du domaine) : c'est cette empreinte qui dit si la fiche ouverte est périmée (le serveur la sert
  *   aussi en ETag, et répond 304 à une demande qui la porte déjà).
@@ -160,9 +162,13 @@ const introuvable = (message) => { throw new ElementIntrouvable(message); };
  */
 export function ficheElement(espace, element, { index, modele = null }) {
   const fiche = calculerFiche(espace, element, { index, modele });
-  const contenu = fiche.catalogue ? fiche.contenuCatalogue : contenuElement(espace, element);
+  // `catalogue` ne dit « lu dans le catalogue » que d'un objet : la page « Application » en fait la liste de ses modules.
+  const contenu = fiche.catalogue && element.sorte === 'entite' ? fiche.contenuCatalogue : contenuElement(espace, element);
   delete fiche.contenuCatalogue;
-  return { ...fiche, empreinte: empreinteDocument(fiche), empreinteElement: contenu == null ? null : empreinteDocument(contenu) };
+  const empreinteElement = contenu == null ? null : empreinteDocument(contenu);
+  // L'empreinte de la fiche couvre celle de l'élément : un contenu changé sans effet sur ce que la fiche montre (les
+  // rôles d'app.json pour la page « Application ») la ferait dire « inchangée », et la saisie suivante serait refusée.
+  return { ...fiche, empreinte: empreinteDocument({ ...fiche, empreinteElement }), empreinteElement };
 }
 
 /** Module décrit par le projet : module.json, ou à défaut un fichier sous son dossier (module incomplet). */
@@ -183,6 +189,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
     // Matrice transverse des rôles applicatifs (décision 8, forme 8a) : sans élément choisi, la vue « Droits ».
     return { ...entete('Qui fait quoi : rôles applicatifs', { nom: 'application' }), ...matriceDesRolesApplicatifs(espace), rolesDisponibles: rolesDisponibles(espace, []) };
   }
+  // Page « Application », jeu d'essai et données d'un objet (qui peut être celui d'un module du catalogue).
+  if (sorte === 'application') return { ...entete('Application'), ...ficheDeLApplication(espace) };
+  if (sorte === 'jeuEssai') return { ...entete('Jeu d\'essai'), ...ficheDuJeuDEssai(espace) };
+  if (sorte === 'donnees') {
+    const donnees = ficheDesDonnees(espace, module, nom);
+    if (!donnees) introuvable(`l'objet « ${nom} » n'existe pas dans le module « ${module} »`);
+    return { ...entete(donnees.label), ...donnees };
+  }
   if (sorte !== 'roleApplicatif' && !local) {
     // Élément d'un module du catalogue : seule une entité a une fiche, lue dans le catalogue, en lecture.
     const lc = lecteurAvecCatalogue(espace);
@@ -201,7 +215,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
   // Une fonctionnalité sans feature.json (dossier absent de module.json) a une fiche minimale, comme un module
   // sans module.json : l'index la liste, le validateur la signale.
   const orpheline = sorte === 'fonctionnalite' && contenu == null && [...espace.fichiers.keys()].some((f) => f.startsWith(`modules/${module}/features/${nom}/`));
-  if (contenu == null && sorte !== 'module' && !orpheline) introuvable(`${sorte === 'droits' ? `le module « ${module} » n'a pas de rôles` : `l'élément ${sorte} « ${nom} » n'existe pas${module ? ` dans le module « ${module} »` : ''}`}`);
+  // Un module qui n'a encore aucun rôle a sa matrice, vide : c'est d'elle que s'ajoute le premier.
+  const sansRole = sorte === 'droits' && contenu == null && espace.fichiers.has(`modules/${module}/module.json`);
+  if (contenu == null && sorte !== 'module' && !orpheline && !sansRole) introuvable(`${sorte === 'droits' ? `le module « ${module} » n'a pas de rôles` : `l'élément ${sorte} « ${nom} » n'existe pas${module ? ` dans le module « ${module} »` : ''}`}`);
 
   switch (sorte) {
     case 'module': {
@@ -245,6 +261,10 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Saisie (chantier 13, étape 8) : de quoi créer une règle (objets du module et leurs champs, règles de la
         // bibliothèque, rôles du module).
         ...choixDesRegles(espace, module),
+        // Ses entrées de menu, avec les groupes du menu de l'application qui les montrent.
+        menu: (contenu?.menu ?? []).map((e) => ({ ...e, groupes: entreesDeMenu(espace).find((x) => x.cle === `${module}:${e.id}`)?.groupes ?? [] })),
+        entreesDuModule: entreesDeMenu(espace).filter((x) => x.module === module).map((x) => x.cle.split(':')[1]),
+        groupesDuMenu: (lire('app.json')?.menu ?? []).filter((g) => g.items).map((g) => g.group),
         utilisePar: utilisePar(),
       };
     }
@@ -296,7 +316,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
     }
     case 'ecran': {
       const fichier = `modules/${module}/features/${fonctionnalite}/screens/${nom}.json`;
-      const [e] = rendusEcrans(espace, espace, [], { tout: true, filtre: (f) => f === fichier });
+      const [e] = rendusEcrans(espace, espace, [], { tout: true, reperes: true, filtre: (f) => f === fichier });
       const { fichier: _f, module: _m, fonctionnalite: _fct, ecran: _e, titre, nature, avant, apres, composants, proprietes, ...reste } = e;
       // Surfaces de saisie (chantier 13, étape 8, section 7) : titre et description écrits, composants (pointeur,
       // composant attendu, libellé, rôles, condition), chemins qu'un champ peut lier, rôles et règles de condition du
@@ -307,6 +327,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         titreEcrit: typeof contenu.title === 'string' ? contenu.title : null,
         description: typeof contenu.description === 'string' ? contenu.description : null,
         composants: composantsDeLEcran(espace, module, contenu),
+        ajouts: ajoutsDeLEcran(espace, module, contenu),
         chemins: cheminsDeLEcran(espace, module, contenu.entity),
         rolesModule: rolesDuModule(espace, module),
         reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),
@@ -376,7 +397,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
       };
     }
     case 'droits': {
-      const [d] = vuesDroits(espace, espace, { tout: true, filtre: (m) => m === module });
+      const [d] = vuesDroits(espace, espace, { tout: true, vides: true, filtre: (m) => m === module });
       if (!d) introuvable(`le module « ${module} » n'a pas de rôles`);
       // Surfaces de saisie (chantier 13, étape 7) : chaque ligne porte la portée écrite et les paramètres du rôle.
       const defs = contenu?.roles ?? {};
@@ -388,7 +409,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
       // de 22 Ko de la section 4 du chantier 14).
       const org = organisationPourSaisie(espace);
       return {
-        ...entete(d.label, { nom: module }), fonctionnalites: { ...d.fonctionnalites, lignes }, entites: d.entites, saisissable: Boolean(contenu),
+        ...entete(d.label, { nom: module }), fonctionnalites: { ...d.fonctionnalites, lignes }, entites: d.entites, saisissable: Boolean(contenu) || sansRole,
         parametresModule: parametresDuModule(lecteurEspace(espace), module),
         organisation: org?.active ? org : null,
       };
@@ -448,6 +469,11 @@ function calculerFiche(espace, element, { index, modele = null }) {
       // de ses surfaces ; les fichiers d'essai et le compte rendu sont servis à part (GET /api/reprises/essai).
       const label = typeof contenu.label === 'string' ? contenu.label : nom;
       return { ...entete(label), ...ficheDeLaReprise(espace, module, nom, contenu), utilisePar: utilisePar() };
+    }
+    case 'scenario': {
+      // Fiche d'un scénario (docs/conception-ecrans-scenarios.md, section 6) : lu en phrases ; l'état de son dernier
+      // passage est servi à part (GET /api/scenarios/passage), pour la seule page du studio.
+      return { ...entete(contenu.label ?? nom, { fonctionnaliteLabel: L.fonctionnalite(module, fonctionnalite) }), ...ficheDuScenario(espace, module, contenu) };
     }
     case 'enumeration': {
       const longue = contenu && typeof contenu === 'object' && !Array.isArray(contenu);
@@ -720,12 +746,13 @@ function choixDesRegles(espace, module) {
 
 /**
  * Rôles de module qu'un rôle applicatif peut réunir : ceux des modules locaux, puis ceux du catalogue qu'il réunit
- * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), catalogue? }].
+ * déjà (pour pouvoir les retirer) : [{ module, moduleLabel, nom, label, cle (module:rôle), aExporter?, catalogue? }].
+ * `aExporter` : le module ne l'exporte pas encore, le réunir l'exporte dans la même saisie.
  */
 function rolesDisponibles(espace, inclus = []) {
   const lc = lecteurAvecCatalogue(espace);
   const L = libelles(lc);
-  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}` })));
+  const locaux = (espace.fichiers.get('app.json')?.modules?.local ?? []).flatMap((m) => rolesDuModule(espace, m).map((r) => ({ module: m, moduleLabel: L.module(m), nom: r.nom, label: r.label, cle: `${m}:${r.nom}`, ...((espace.fichiers.get(`modules/${m}/module.json`)?.exports?.roles ?? []).includes(r.nom) ? {} : { aExporter: true }) })));
   const vus = new Set(locaux.map((r) => r.cle));
   const autres = (inclus ?? []).filter((x) => typeof x === 'string' && x.includes(':') && !vus.has(x)).map((x) => {
     const r = resoudre(x, null);

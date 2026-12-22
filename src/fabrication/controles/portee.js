@@ -180,6 +180,21 @@ async function controlerRolesReserves({ modele, essai, personas, organigramme, a
     const ligne = jeu.lignes(ref).find((l) => signatureDeLigne(modele, ref, l) === signatureServie(modele, ref, x));
     return ligne ? structureDeLaLigne(modele, jeu, ref, ligne) : null;
   };
+  /** Libellé de la structure de l'enregistrement servi, lu sur le jeu d'essai ; null s'il ne s'y lit pas (aucune structure, libellé calculé). */
+  const structureAttendue = (ref, x) => {
+    const cle = structureDe(ref, x);
+    return cle ? jeu.ligneDe(o.entity, cle)?.[modele.entities[o.entity].display] ?? null : null;
+  };
+  /** Le persona lit-il à coup sûr la structure au bout du chemin : sans rôle sur les entités traversées, seul le lien se lit, et il suffit. */
+  const litLaStructure = (p, ref) => {
+    let entite = ref;
+    return cheminDeCloisonnement(modele, ref).every((segment, i) => {
+      if (i > 0 && (cheminDeCloisonnement(modele, entite) || p.module.some((r) => modele.moduleRoles[r]?.entities?.[entite]))) return false;
+      const m = modele.entities[entite].members[segment];
+      entite = m.target;
+      return !m.hidden;
+    });
+  };
   const aPortee = (role, ref) => Boolean(cheminDeCloisonnement(modele, ref)) && modele.moduleRoles[role]?.scope !== undefined;
   const reduit = (role, ref) => reserves.has(role) || aPortee(role, ref);
   const porteurs = (role, ref = null, x = null) => personas.filter((p) => p.inclus.includes(role) && roleVaut(modele, organigramme, role, loginDe(p))
@@ -241,6 +256,15 @@ async function controlerRolesReserves({ modele, essai, personas, organigramme, a
         const vu = await observer(w, x);
         noter(`${w.entity} : après ${t0.id} par ${persona.id}, ${nom} attend les porteurs de ${role} ${pourQui(role, w.entity)} (${court(designes)})`,
           vu.status === 200 && court(vu.corps?.awaiting ?? []) === court(designes), vu.status === 200 ? `attendus reçus : ${court(vu.corps?.awaiting ?? [])}` : `réponse : ${dire(vu)}`);
+        // Tâche d'un approbateur sur une entité cloisonnée : elle porte la structure de la ligne (docs/conception-structure-des-taches.md).
+        const attendue = structureAttendue(w.entity, x);
+        const approbateur = attendue ? personas.find((p) => designes.includes(loginDe(p)) && litLaStructure(p, w.entity)) : null;
+        if (approbateur) {
+          const r = await appel('GET', '/api/tasks', { persona: approbateur.id });
+          const tache = (r.corps?.items ?? []).find((t) => t.record?.id === x.id);
+          noter(`${w.entity} : la tâche de ${approbateur.id} sur ${nom} porte la structure de la ligne (${attendue})`, tache?.structure?._display === attendue,
+            tache ? `structure reçue : ${JSON.stringify(tache.structure)}` : `aucune tâche sur l'enregistrement ; réponse : ${dire(r)}`);
+        }
         // Un approbateur désigné par le seul rôle réservé, muté hors de sa structure après l'ouverture du circuit,
         // ne décide plus : la tâche lui est retirée, canDecide est faux et la décision lui est refusée (403).
         const ecrivain = reserves.has(role) ? ecrivainDesRattachements : null;
