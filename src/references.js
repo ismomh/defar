@@ -402,6 +402,24 @@ export function nomsDesDonnees(espace) {
   return noms;
 }
 
+/** Entité dont parle chaque étape d'un scénario du module (null : aucune, ou non déduite), dans l'ordre des étapes. */
+export function entitesDesEtapes(espace, scenario, module) {
+  const noms = new Map(nomsDesDonnees(espace));
+  for (const jeu of scenario.given ?? []) for (const l of jeu.rows ?? []) if (l?._ref) noms.set(l._ref, resoudre(jeu.entity, module));
+  const entiteDe = (d) => (typeof d === 'string' ? noms.get(d) ?? null : d?.entity ? resoudre(d.entity, module) : null);
+  const ecran = (id) => [...espace.fichiers].find(([f, d]) => sorteDeFichier(f).sorte === 'screen' && sorteDeFichier(f).module === module && d?.id === id)?.[1];
+  return (scenario.steps ?? []).map((etape) => {
+    if (etape.setting || etape.aggregate || etape.emit !== undefined) return null;
+    if (etape.validate && etape.on === undefined) { const doc = ecran(etape.validate.screen); return doc?.entity ? resoudre(doc.entity, module) : null; }
+    if (etape.create ?? etape.list) {
+      const e = resoudre(etape.create ?? etape.list, module);
+      if (etape.create && etape.name) noms.set(etape.name, e);
+      return e;
+    }
+    return entiteDe(etape.update ?? etape.delete ?? etape.read ?? etape.on);
+  });
+}
+
 /**
  * Chemin d'élément (entities.Salle, entities.Salle.attributes, entities.Salle.attributes.nom,
  * rules.capaciteMax, roles.gestionnaire, roles.responsable.DemandeAchat…) après renommage de la

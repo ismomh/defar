@@ -300,25 +300,7 @@ class DemarrageApresMigrationTest {
     @Test
     void unCircuitOuvertQuiNeRetrouvePasSaDefinitionEmpecheDeDemarrer() throws Exception {
         Modele v1 = salles("0.1.0").charger();
-        ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").sql());
-        String id;
-        try (ConfigurableApplicationContext application = demarrer(v1)) {
-            jdbc.update("INSERT INTO rh_socle_structure (id, code, libelle) VALUES (gen_random_uuid(), 'S1', 'Structure fictive')");
-            for (String matricule : List.of("chef", "awa", "gestion", "direction")) {
-                jdbc.update("INSERT INTO rh_socle_agent (id, matricule, nom_complet, structure_id) SELECT gen_random_uuid(), ?, ?, id FROM rh_socle_structure",
-                        matricule, matricule);
-            }
-            jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite) SELECT gen_random_uuid(), 'Baobab', id, 100 FROM reservations_type_salle WHERE code = 'REUNION'");
-            Moteur moteur = application.getBean(Moteur.class);
-            Session chef = moteur.inscrire("chef", "chef", "Chef", List.of("agent"));
-            Session awa = moteur.inscrire("awa", "awa", "Awa", List.of("agent"));
-            moteur.inscrire("gestion", "gestion", "Gestion", List.of("gestionnaire-salles"));
-            moteur.inscrire("direction", "direction", "Direction", List.of("directeur"));
-            id = (String) moteur.ecriture().creer(awa, RESERVATION, Map.of("objet", "Séminaire", "debut", "2099-01-05T09:00:00Z",
-                    "fin", "2099-01-05T11:00:00Z", "participants", 60, "salle", jdbc.queryForObject("SELECT id::text FROM reservations_salle", String.class))).get("id");
-            moteur.transition(awa, RESERVATION, id, "soumettre", Map.of());
-            moteur.transition(chef, RESERVATION, id, "valider", Map.of());
-        }
+        String id = demandeEnCours(v1);
 
         // Un visa inséré : c'est le cas où un visa faux serait donné sans aucun signe.
         Versions securite = salles("0.2.0").avec(m -> etapes(m).add(1, Map.of("label", "Sécurité", "approver", Map.of("role", "reservations:gestionnaire"))));
@@ -351,6 +333,52 @@ class DemarrageApresMigrationTest {
         jdbc.update("UPDATE defar_approbation SET statut = 'open'");
         jdbc.update("UPDATE reservations_reservation SET _supprime = true");
         demarrer(securite.charger()).close();
+    }
+
+    /** Un état, une transition et un circuit renommés pendant qu'une demande attend son dernier visa : elle finit normalement. */
+    @Test
+    void uneDemandeEnCoursSuitLesNomsDeSonCycleDeVie() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        String id = demandeEnCours(v1);
+        Modele v2 = salles("0.2.0").renommer("SOUMISE", "DEPOSEE").renommer("valider", "approuver").renommer("circuit-validation", "circuit-accord").charger();
+        List<Renommages.Operation> trace = new java.util.ArrayList<>(Versions.traceDuCode("StatutReservation", "SOUMISE", "DEPOSEE").operations());
+        trace.addAll(Versions.trace("transition", "reservations", "Reservation", "valider", "approuver",
+                "circuit", "reservations", "Reservation", "circuit-validation", "circuit-accord").operations());
+        Migration migration = Migration.suivante(v1, Schema.VERSION_SYSTEME, v2, new Renommages(trace), "v2");
+        assertEquals(List.of(), migration.aDecider());
+        ecrire("V2__version_0_2_0.sql", migration.sql());
+        try (ConfigurableApplicationContext application = demarrer(v2)) {
+            Moteur moteur = application.getBean(Moteur.class);
+            moteur.transition(moteur.session("gestion"), RESERVATION, id, "approuver", Map.of());
+            assertEquals("DEPOSEE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+            moteur.transition(moteur.session("direction"), RESERVATION, id, "approuver", Map.of());
+            assertEquals("VALIDEE", jdbc.queryForObject("SELECT statut FROM reservations_reservation", String.class));
+        }
+        assertEquals(List.of("circuit-accord"), jdbc.queryForList("SELECT DISTINCT circuit FROM defar_historique WHERE circuit IS NOT NULL", String.class));
+        assertEquals(0, compter("SELECT count(*) FROM defar_historique WHERE transition = 'valider' OR 'SOUMISE' IN (etat_depart, etat_arrivee)"));
+    }
+
+    /** Base du modèle {@code v1}, où une réservation de 60 personnes a reçu le visa du chef et attend les deux suivants : son identifiant. */
+    private String demandeEnCours(Modele v1) throws Exception {
+        ecrire("V1__initiale.sql", Migration.initiale(Schema.de(v1), "v1").sql());
+        try (ConfigurableApplicationContext application = demarrer(v1)) {
+            jdbc.update("INSERT INTO rh_socle_structure (id, code, libelle) VALUES (gen_random_uuid(), 'S1', 'Structure fictive')");
+            for (String matricule : List.of("chef", "awa", "gestion", "direction")) {
+                jdbc.update("INSERT INTO rh_socle_agent (id, matricule, nom_complet, structure_id) SELECT gen_random_uuid(), ?, ?, id FROM rh_socle_structure",
+                        matricule, matricule);
+            }
+            jdbc.update("INSERT INTO reservations_salle (id, nom, type_id, capacite) SELECT gen_random_uuid(), 'Baobab', id, 100 FROM reservations_type_salle WHERE code = 'REUNION'");
+            Moteur moteur = application.getBean(Moteur.class);
+            Session chef = moteur.inscrire("chef", "chef", "Chef", List.of("agent"));
+            Session awa = moteur.inscrire("awa", "awa", "Awa", List.of("agent"));
+            moteur.inscrire("gestion", "gestion", "Gestion", List.of("gestionnaire-salles"));
+            moteur.inscrire("direction", "direction", "Direction", List.of("directeur"));
+            String id = (String) moteur.ecriture().creer(awa, RESERVATION, Map.of("objet", "Séminaire", "debut", "2099-01-05T09:00:00Z",
+                    "fin", "2099-01-05T11:00:00Z", "participants", 60, "salle", jdbc.queryForObject("SELECT id::text FROM reservations_salle", String.class))).get("id");
+            moteur.transition(awa, RESERVATION, id, "soumettre", Map.of());
+            moteur.transition(chef, RESERVATION, id, "valider", Map.of());
+            return id;
+        }
     }
 
     private static final String RESERVATION = "reservations:Reservation";

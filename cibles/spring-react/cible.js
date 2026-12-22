@@ -143,7 +143,7 @@ export function decisionsEnAttente(historique) {
 }
 
 /** Ce que renomme une ligne de trace. Un même renommage peut revenir (le nom a été repris) : les lignes se comptent. */
-const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau]);
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? r.enumeration ?? null, r.circuit ?? null, r.ancien, r.nouveau]);
 
 /**
  * Lignes de la trace des renommages que l'historique n'a pas encore consommées. Chaque migration écrite garde la

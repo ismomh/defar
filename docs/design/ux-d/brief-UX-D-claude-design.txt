@@ -1,0 +1,88 @@
+BRIEF UX-D — Studio : effet d'une mise à jour sur les données
+Version du 22 décembre 2026. À coller dans Claude Design avec les pièces jointes. Ne dépend ni de UX-S ni de UX-E.
+
+==================================================================
+PIÈCES À JOINDRE
+==================================================================
+Dossier docs/captures/studio/ du dépôt defar :
+ 1. 2-revue-proposition.png          la revue actuelle : lignes, « À trancher », Garder / Écarter, onglets à droite
+ 2. 25-brouillon-saisies.png         les étapes d'un brouillon (extrait de la page Brouillon)
+ 3. 24-confirmation-suppression.png  la confirmation d'un geste qui détruit
+ 4. 13-theme-sombre.png              thème sombre
+Système de design :
+ 5. https://claude.ai/artifact/Ey9kyvygnhvuV35GQzNsZY   (« defar Atelier », à utiliser tel quel)
+
+==================================================================
+PROMPT
+==================================================================
+
+Contexte
+Le Studio « Atelier » sert à concevoir des applications de gestion interne sans code. Une application est déjà en service : des gens y ont saisi des données, et des demandes attendent un visa. L'analyste prépare la version suivante. Il ajoute un visa, retire un état, retire un champ. Avant de livrer, il doit savoir ce que deviennent les données et les demandes en cours, et trancher ce que l'outil ne peut pas décider à sa place. Je veux l'écran qui le lui dit et qui recueille ses choix.
+
+Utilisateurs
+- Analyste : une personne du métier, qui ne développe pas. Elle décide.
+- Exploitant : installe la version. Il essaie d'abord la mise à jour sur une copie des données et rend un compte rendu qui ne contient que des nombres.
+
+Trois moments à ne pas confondre
+1. Le brouillon : je travaille. Une décision en attente ne m'empêche pas de publier mon brouillon.
+2. La version à livrer : je la prépare. Une décision en attente l'empêche, et l'écran dit laquelle.
+3. La mise en service : l'exploitant la fait, hors du studio. Le studio en garde la date.
+
+Les quatre effets, toujours en toutes lettres (jamais la couleur seule)
+- Sans effet : rien ne change pour les données.
+- Automatique : les données suivent d'elles-mêmes.
+- À décider : il faut un choix.
+- Perte : des données seront supprimées, parce que quelqu'un l'a choisi. L'outil ne propose jamais une perte.
+
+Écrans
+1. Onglet « Effet sur les données », dans la revue d'un brouillon, à côté de « Ce que verra l'utilisateur » et « Modèle » (pièce 1).
+   - En tête, un résumé en une phrase : « 4 décisions à prendre, 2 changements automatiques, aucune perte ».
+   - Puis les décisions, en premier et ouvertes. Puis les changements automatiques. Puis le reste, replié.
+   - Chaque ligne : la phrase, l'objet concerné, l'effet, le nombre d'enregistrements touchés s'il est connu.
+2. Une décision. Une question, puis deux ou trois choix en phrases, avec ce que chacun entraîne. Trois cas à dessiner :
+   - un choix est proposé, il reste à confirmer ;
+   - aucun choix n'est proposé, il faut répondre ;
+   - pas de choix possible : il faut corriger dans l'application en service avant la mise à jour (exemple : deux salles portent le même nom, et le nom doit devenir unique).
+   Après réponse : le choix, qui l'a fait, quand, et « Modifier ». On peut répondre dès le brouillon.
+3. Les demandes en cours, le cas le plus délicat. Un visa « Sécurité » est ajouté au circuit et 12 demandes attendent déjà.
+   - « Finir comme prévu » (proposé) : ces 12 demandes gardent leurs trois visas ; les suivantes en auront quatre.
+   - « Recommencer » : les 12 demandes repartent du premier visa ; les visas déjà donnés restent à l'historique mais ne comptent plus ; 3 personnes devront viser de nouveau.
+   Montrer les deux circuits, l'ancien et le nouveau, l'un au-dessus de l'autre, avec le visa ajouté repéré. Montrer aussi le cas où « Finir comme prévu » n'est plus possible, avec la raison.
+4. Une question sur un nom : « « Places » remplace-t-il « Capacité » ? ». Oui : les valeurs suivent. Non : ce sont deux champs différents, l'un est retiré et l'autre ajouté. L'outil ne devine jamais.
+5. Une perte. L'analyste a choisi « Supprimer les valeurs » : confirmation à part, avec le nombre de valeurs et le fait que seule la sauvegarde permet de revenir en arrière.
+6. Page « Préparer une version » : la version en service et sa date, la version à préparer, tout ce que les brouillons publiés depuis ont changé, les décisions prises et à prendre, l'essai sur une copie (fait ou non), puis le bouton « Préparer la version 0.2.0 ». Inactif tant qu'une décision manque : dire laquelle, avec un lien. Expliquer une fois que préparer ne met RIEN en service.
+7. L'essai sur une copie des données : jamais fait ; fait le 12/01/2027, 4 minutes, tout est conforme ; fait, avec un écart ; périmé, parce que le modèle a changé depuis. L'analyste dépose le compte rendu reçu de l'exploitant. Aucune donnée réelle n'y figure, seulement des nombres : le dire.
+8. États : aucune application en service (une phrase, pas d'onglet vide) ; aucun essai connu (pas de nombre, le dire, ne rien inventer) ; tout est automatique ; aucun effet ; calcul en cours ; un changement que l'outil ne sait pas juger (« à examiner ») ; un lecteur, qui voit tout et ne décide rien.
+
+À préserver
+Système de design joint ; menu latéral et barre du haut tels quels ; une seule action d'accent par vue ; « À trancher » et la confirmation existants ; aucun SQL, aucun JSON, aucun mot de Git ni de base de données (ni « table », ni « colonne », ni « migration ») ; aucun nombre sans sa source. L'assistant peut expliquer une décision, jamais la prendre ; l'écran doit rester complet sans assistant.
+
+Données à utiliser (fictives, telles quelles)
+Application « Gestion des salles », version 0.1.0 en service depuis le 04/01/2027 ; version 0.2.0 à préparer. Analyste : Awa Exemple. Exploitant : Oumar Exemple. Lectrice : Fatou Exemple.
+À décider :
+- « L'état « Suspendue » de « Statut d'une réservation » est retiré : où vont les enregistrements qui l'ont ? » 37 réservations. Aucun choix proposé. Réponse d'Awa : « Annulée ».
+- « Le circuit « Validation d'une réservation » change (visa ajouté : « Sécurité ») : les demandes en cours finissent-elles comme prévu, ou recommencent-elles ? » 12 demandes en cours. Ancien circuit : Chef de service, Gestionnaire des salles, Directeur. Nouveau : Chef de service, Sécurité, Gestionnaire des salles, Directeur.
+- « Le champ obligatoire « Motif » s'ajoute à « Réservation » : quelle valeur pour les enregistrements existants ? » 214 réservations. Choix : laisser vide, il sera exigé à la prochaine modification (proposé) ; une même valeur pour toutes ; une valeur tirée d'un autre champ.
+- « Le champ « Localisation » de « Salle » est retiré : que deviennent ses valeurs ? » 9 salles. Choix : garder les valeurs, sans les montrer (proposé) ; les supprimer.
+Automatique :
+- « Le champ « Capacité » de « Salle » change de nom technique (capacite devient places) : ses valeurs suivent. »
+- « Le champ « Téléphone du demandeur » s'ajoute à « Réservation », vide pour les enregistrements existants. »
+Sans effet : « 1 écran change. »
+
+Livrables
+1. Un prototype navigable : revue du brouillon → onglet « Effet sur les données » → répondre aux quatre décisions → préparer la version.
+2. Tous les états de 7 et de 8, et la perte (5).
+3. Clair et sombre ; 1440 px et 1024 px.
+4. Pour chaque composant nouveau : son nom, son usage, ses états, son comportement au clavier.
+Commence par 1, 2 et 3 ; je validerai avant la suite.
+
+==================================================================
+CRITÈRES DE VALIDATION (pour Ismaël, ne pas coller)
+==================================================================
+- En dix secondes, on sait s'il y a quelque chose à décider et si des données seront perdues.
+- On comprend ce que deviennent les 12 demandes en cours sans connaître le mot « circuit ouvert ».
+- Personne ne peut supprimer des données sans l'avoir confirmé à part.
+- Personne ne peut croire que « Préparer la version » met l'application en service.
+- Aucun nombre inventé : sans essai sur une copie, l'écran le dit.
+- Tout reste utilisable sans l'assistant.
+Une fois validé : déposer le lien ou les fichiers dans le fil. Claude Code les range sous docs/design/maquettes/UX-D/ avant de coder.
