@@ -120,6 +120,8 @@ composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin
 `rendu/Tableau.tsx`, sur le `Table` d'Ant Design (décisions DT-1 à DT-11, [registre](decisions/registre.md), DA-18). Rien de nouveau dans le
 modèle ni dans le contrat : tri, page, filtre et compte restent faits par le serveur.
 
+- **Liste principale** (`listePrincipale`, `modele/modele.ts`) : une seule par écran, celle de son entité, à défaut la première. Elle donne le
+  compte du titre et garde page, tri, filtres et fiche ouverte dans l'adresse ; une autre liste du même écran garde son état pour elle.
 - **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
   filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
 - **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
