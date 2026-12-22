@@ -96,6 +96,16 @@ export function planPrepare(dossierProjet) {
   return { fiche, decisions: arrivee.decisions, ...planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions) };
 }
 
+/**
+ * Mise à jour archivée qui livre exactement ce modèle : sa version de départ, son statut et ses décisions. Null si le
+ * modèle n'est pas celui d'une archive, ou si c'est la première version : la cible pose alors elle-même ses questions.
+ */
+export function livraisonArchivee(dossierProjet, modele) {
+  const fiche = versionsArchivees(dossierProjet).find((v) => v.version === modele.app.version);
+  if (!fiche?.from || fiche.fingerprints.model !== empreinte(enTexte(modele))) return null;
+  return { depuis: fiche.from, statut: fiche.status, decisions: lireArchive(dossierProjet, fiche.version).decisions };
+}
+
 const texteDesDecisions = (fiche, decisions) => enTexte({ format: FORMAT_DECISIONS, from: fiche.from, to: fiche.version, decisions });
 
 /**

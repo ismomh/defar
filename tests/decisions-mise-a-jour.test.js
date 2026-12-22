@@ -86,9 +86,13 @@ describe('les choix offerts (* proposé, ! perte)', () => {
     const q = question(() => {}, nom, (m) => { delete m.entities[cle].behaviors.dataScope; });
     assert.deepEqual(q.choix, ['path', 'structure', 'leaveEmpty']);
     const [relation] = modeles[nom].entities[cle].behaviors.dataScope;
-    assert.equal(q.repondre('path', { valeur: relation }).value, relation);
+    // Le parent de la structure, à défaut d'un autre chemin dans cet exemple ; la relation à remplir ne dit rien.
+    assert.equal(q.repondre('path', { valeur: `${relation}.parent` }).value, `${relation}.parent`);
+    assert.throws(() => q.repondre('path', { valeur: relation }), refus('valeur-refusee'));
+    const [loin] = Object.entries(modeles[nom].entities).find(([, e]) => e.behaviors?.dataScope?.length === 2);
+    assert.deepEqual(question(() => {}, nom, (m) => { delete m.entities[loin].behaviors.dataScope; }).choix, ['leaveEmpty']);
     assert.throws(() => q.repondre('path', { valeur: 'absente' }), refus('valeur-refusee'));
-    assert.throws(() => q.repondre('path', { valeur: `${relation}.${relation}` }), refus('valeur-refusee'));
+    assert.throws(() => q.repondre('path', { valeur: `${relation}.responsable` }), refus('valeur-refusee'));
   });
   test('ce que l\'outil ne sait pas faire va à un développeur', () => {
     assert.deepEqual(question(membres((s) => { s.type.target = SALLE; })).choix, ['developer']);

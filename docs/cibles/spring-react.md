@@ -819,6 +819,26 @@ La base de production est menée par **Flyway** (`classpath:db/migration`). Les 
   préfixées par le fichier (`V3__version_0_3_0.sql : la colonne …`), les renommages appliqués et les
   remarques « À SAVOIR ».
 
+**Décisions de l'analyste.** Si le projet a une mise à jour préparée (`npm run mettre-a-jour`, `releases/<version>/`) et
+que l'historique sert bien sa version de départ, ses réponses sont traduites (`defar.socle.migrations.Decisions`) : la
+migration les écrit en `-- DÉCIDÉ : …`, suivies de leurs instructions, au lieu d'attendre.
+
+| Réponse | Migration |
+|---|---|
+| garder, supprimer (champ, entité) | rien, ou `DROP COLUMN` et `DROP TABLE` |
+| une même valeur | `UPDATE … WHERE … IS NULL` |
+| remplacer ou vider une valeur de liste | contrainte levée, `UPDATE`, contrainte refaite |
+| convertir | contrôle, puis `ALTER COLUMN … TYPE … USING` ; une seule valeur qui ne se convertit pas arrête tout |
+| doublons corrigés avant | contrôle, puis index unique |
+| suppression logique retirée | `DELETE` des enregistrements supprimés ou rien, puis `DROP COLUMN` |
+| structure d'une entité cloisonnée | `UPDATE` par le chemin choisi, ou par le code de la structure |
+
+Un état retiré, un circuit modifié et ce qui est confié à un développeur restent « À DÉCIDER », comme toute question que
+la comparaison des schémas pose sans qu'une réponse la couvre. Tant que la version n'est pas en service, sa migration est
+refaite si le modèle ou les réponses changent (`V<n>.livraison.json` garde de quoi le savoir) ; une migration complétée à
+la main n'est jamais effacée, la fabrication s'arrête et le dit. Tests : `MigrationDecideeTest`, et la seconde partie de
+`outils/renommages-bout-en-bout.mjs`.
+
 ### Cas d'évolution
 
 Chaque cas est éprouvé sur PostgreSQL, base en version N avec des données puis migrée en N+1, et suivi de
@@ -916,7 +936,7 @@ sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
   ignore : tant qu'une migration ne les a pas consommés, fabriquer sur le poste qui les a, ou les passer par
   `--renommages`. Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
 - L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
-  `V<n>.modele.json` et `V<n>.renommages.json`.
+  `V<n>.modele.json`, `V<n>.renommages.json` et `V<n>.livraison.json`.
 
 ### Codes, états et cycles de vie renommés
 

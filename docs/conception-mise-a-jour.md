@@ -139,7 +139,8 @@ Un code retiré puis rajouté, ou deux codes fusionnés, n'est pas un renommage 
 - Une valeur fixe est contrôlée comme une saisie. Elle n'est offerte ni pour un champ unique, ni pour une relation. La valeur calculée est différée, jusqu'à un cas.
 - Un changement que l'outil ne sait pas traduire offre un seul choix, le confier à un développeur ; un changement de droits ou de document se confirme.
 - L'assistant n'a aucun outil pour décider : rien à lui refuser pour l'instant.
-- **Reste :** la traduction de ces choix par `spring-react`, qui pose encore ses propres questions « À DÉCIDER » dans la migration. « Finir comme prévu » et « recommencer » attendent M7.
+- **Dans `spring-react`** (`defar.socle.migrations.Decisions`), les réponses deviennent les instructions de la migration, refaite tant que la version n'est pas en service. Une question sans réponse y reste « À DÉCIDER » : la base ne perd rien parce que le plan aurait oublié une ligne.
+- **Reste :** l'état retiré (M8) ; « finir comme prévu » et « recommencer », avec M7. Leur réponse est enregistrée, pas encore appliquée.
 
 | Changement | Choix offerts (le premier est proposé) |
 |---|---|

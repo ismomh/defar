@@ -75,10 +75,16 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
      * {@code systemeAncien} ; les renommages tracés sont rapportés à l'ancien modèle.
      */
     public static Migration suivante(Modele ancien, int systemeAncien, Modele nouveau, Renommages renommages, String entete) {
+        return suivante(ancien, systemeAncien, nouveau, renommages, List.of(), entete);
+    }
+
+    /** La même, avec les réponses de l'analyste ({@link Decisions}) : ce qu'il a tranché est écrit, le reste attend. */
+    static Migration suivante(Modele ancien, int systemeAncien, Modele nouveau, Renommages renommages, List<Decisions.Reponse> reponses, String entete) {
         Correspondance correspondance = Correspondance.de(ancien, nouveau, renommages);
+        Decisions decisions = reponses.isEmpty() ? Decisions.AUCUNE : Decisions.de(reponses, ancien, nouveau, correspondance);
         List<Remarque> remarques = new ArrayList<>();
         correspondance.ecartes().forEach(ecarte -> remarques.add(new Remarque(ecarte, List.of())));
-        remarques.addAll(obligatoires(ancien, nouveau, correspondance));
+        remarques.addAll(obligatoires(ancien, nouveau, correspondance, decisions));
         remarques.addAll(cloisonnements(ancien, nouveau, correspondance));
         remarques.addAll(donneesDeReference(ancien, nouveau, correspondance));
         remarques.addAll(periodesDeNumerotation(ancien, nouveau, correspondance));
@@ -98,11 +104,11 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         marques.addAll(compteursRenommes(ancien, systemeAncien, correspondance));
         marques.addAll(reprisesRenommees(systemeAncien, correspondance));
         return suivante(Schema.de(ancien, systemeAncien), Schema.de(nouveau), CodesEnMigration.de(ancien, systemeAncien, nouveau, correspondance),
-                correspondance, remarques, valeurs, instructionsDesParametres, marques, reconstitution, entete);
+                correspondance, decisions, remarques, valeurs, instructionsDesParametres, marques, reconstitution, entete);
     }
 
     private static Migration suivante(Schema ancien, Schema nouveau, Correspondance correspondance, List<Remarque> remarques, String entete) {
-        return suivante(ancien, nouveau, CodesEnMigration.AUCUN, correspondance, remarques, List.of(), 0, List.of(), List.of(), entete);
+        return suivante(ancien, nouveau, CodesEnMigration.AUCUN, correspondance, Decisions.AUCUNE, remarques, List.of(), 0, List.of(), List.of(), entete);
     }
 
     /**
@@ -112,21 +118,23 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
      * séquentielles et lots de reprise suivis par un renommage ;
      * {@code reconstitution} : reconstitution des circuits clos dans l'historique des actes, écrite en dernier.
      */
-    private static Migration suivante(Schema ancien, Schema nouveau, CodesEnMigration codes, Correspondance correspondance, List<Remarque> remarques,
-            List<String> valeurs, int parametres, List<String> documents, List<String> reconstitution, String entete) {
+    private static Migration suivante(Schema ancien, Schema nouveau, CodesEnMigration codes, Correspondance correspondance, Decisions decisions,
+            List<Remarque> remarques, List<String> valeurs, int parametres, List<String> documents, List<String> reconstitution, String entete) {
         Renommage renommage = new Renommage(ancien, correspondance, codes);
-        Comparaison comparaison = new Comparaison(renommage.schema, nouveau);
+        Comparaison comparaison = new Comparaison(renommage.schema, nouveau, decisions);
         comparaison.comparer();
+        List<String> tranchees = comparaison.instructionsTranchees();
         List<Remarque> toutes = new ArrayList<>(comparaison.remarques);
         toutes.addAll(remarques);
         List<String> aSavoir = toutes.stream().map(Remarque::texte).toList();
-        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size() + documents.size() + reconstitution.size();
+        int automatiques = renommage.instructions.size() + comparaison.automatiques.size() + valeurs.size() + documents.size() + reconstitution.size()
+                + tranchees.size();
         boolean aGarder = toutes.stream().anyMatch(Remarque::aGarder);
-        if (automatiques == 0 && comparaison.decisions.isEmpty() && !aGarder) {
+        if (automatiques == 0 && comparaison.decisions.isEmpty() && comparaison.prises.isEmpty() && !aGarder) {
             return new Migration("", 0, List.of(), List.of(), aSavoir);
         }
         StringBuilder sql = new StringBuilder(entete(entete));
-        if (automatiques == 0 && comparaison.decisions.isEmpty()) {
+        if (automatiques == 0 && comparaison.decisions.isEmpty() && comparaison.prises.isEmpty()) {
             sql.append("--\n-- Schéma inchangé : cette migration n'a aucune instruction ; elle garde dans l'historique les remarques « À SAVOIR »\n")
                     .append("-- et leurs requêtes, en commentaire, à passer à la main avant la mise en service.\n");
         }
@@ -142,6 +150,11 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             sql.append('\n').append(SchemaSql.script(renommage.instructions));
         }
         sql.append('\n').append(SchemaSql.script(comparaison.automatiques));
+        if (!comparaison.prises.isEmpty() || !tranchees.isEmpty()) {
+            sql.append("\n-- Décisions de l'analyste (update.json de la version) :\n");
+            comparaison.prises.forEach(p -> sql.append("-- DÉCIDÉ : ").append(p).append(".\n"));
+            sql.append(SchemaSql.script(tranchees));
+        }
         if (parametres > 0) {
             sql.append("\n-- Paramètres applicatifs : renommages tracés, et valeurs en service devenues invalides ou laissées par un paramètre retiré ramenées au défaut\n")
                     .append("-- (journalisé « Système », voir « À SAVOIR »).\n");
@@ -358,7 +371,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
      * gardent leur valeur vide, et le moteur ne l'exige qu'à la création ou quand l'attribut change
      * ({@code docs/execution.md}, « Validation », « Moment »).
      */
-    private static List<Remarque> obligatoires(Modele ancien, Modele nouveau, Correspondance c) {
+    private static List<Remarque> obligatoires(Modele ancien, Modele nouveau, Correspondance c, Decisions decisions) {
         Map<String, String> anciennes = new HashMap<>();
         c.entites().forEach((avant, apres) -> anciennes.put(apres, avant));
         List<Remarque> remarques = new ArrayList<>();
@@ -375,7 +388,7 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     continue;
                 }
                 Membre precedent = avant.membre(anciensMembres.getOrDefault(m.nom(), m.nom()));
-                if (precedent != null && precedent.obligatoire()) {
+                if ((precedent != null && precedent.obligatoire()) || decisions.remplis().contains(e.ref() + "." + m.nom())) {
                     continue;
                 }
                 String table = citer(Nommage.table(e));
@@ -743,10 +756,36 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
         private final List<String> commentaires = new ArrayList<>();
         private final List<String> decisions = new ArrayList<>();
         private final List<Remarque> remarques = new ArrayList<>();
+        private final Decisions reponses;
+        /** Ce que l'analyste a tranché, en clair. */
+        private final List<String> prises = new ArrayList<>();
+        /** Ce qui précède les écritures sur les valeurs (contraintes levées, conversions), ces écritures, puis ce qui les suit. */
+        private final List<String> leveesAvant = new ArrayList<>();
+        private final List<String> ecritures = new ArrayList<>();
+        private final List<String> poseesApres = new ArrayList<>();
 
-        Comparaison(Schema ancien, Schema nouveau) {
+        Comparaison(Schema ancien, Schema nouveau, Decisions reponses) {
             this.ancien = ancien;
             this.nouveau = nouveau;
+            this.reponses = reponses;
+            ecritures.addAll(reponses.valeurs());
+        }
+
+        /**
+         * Instructions des décisions prises. Entre une écriture et un {@code ALTER TABLE} de la même transaction, les
+         * vérifications différées des clés étrangères sont jouées, sans quoi PostgreSQL refuse le second.
+         */
+        List<String> instructionsTranchees() {
+            List<String> toutes = new ArrayList<>(leveesAvant);
+            toutes.addAll(ecritures);
+            if (!ecritures.isEmpty() && !poseesApres.isEmpty()) {
+                toutes.add("SET CONSTRAINTS ALL IMMEDIATE");
+            }
+            toutes.addAll(poseesApres);
+            if (!ecritures.isEmpty() && !poseesApres.isEmpty()) {
+                toutes.add("SET CONSTRAINTS ALL DEFERRED");
+            }
+            return toutes;
         }
 
         void comparer() {
@@ -768,10 +807,18 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             }
             for (Schema.Table table : ancien.tables().values()) {
                 if (!nouveau.tables().containsKey(table.nom())) {
-                    String remplacante = remplacante(table);
+                    Boolean supprimer = reponses.tables().get(table.nom());
+                    String remplacante = supprimer == null ? remplacante(table) : null;
                     if (remplacante == null) {
                         // Table gardée (ses données restent) : ses clés étrangères ne doivent plus empêcher de supprimer ce qu'elle désigne.
                         table.clesEtrangeres().forEach(cle -> automatiques.add("ALTER TABLE " + citer(table.nom()) + " DROP CONSTRAINT " + citer(cle.nom())));
+                    }
+                    if (supprimer != null) {
+                        prises.add("la table « " + table.nom() + " » n'est plus dans le modèle ; ses données sont " + (supprimer ? "supprimées" : "gardées"));
+                        if (supprimer) {
+                            poseesApres.add("DROP TABLE " + citer(table.nom()));
+                        }
+                        continue;
                     }
                     decider("la table « " + table.nom() + " » n'est plus dans le modèle ; ses données restent tant que la table n'est pas supprimée" + (remplacante == null ? ""
                             : " ; si « " + remplacante + " » la remplace (renommage non tracé), supprimer plutôt la nouvelle table vide et renommer l'ancienne"),
@@ -793,7 +840,12 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     automatiques.add("ALTER TABLE " + t + " ADD COLUMN " + SchemaSql.colonne(apres.nom(), colonne, false));
                     continue;
                 }
-                if (!precedente.type().equals(colonne.type())) {
+                List<String> conversion = precedente.type().equals(colonne.type()) || !reponses.conversions().contains(Decisions.cle(apres.nom(), colonne.nom()))
+                        ? List.of() : Decisions.convertir(apres.nom(), colonne.nom(), precedente.type(), colonne.type());
+                if (!conversion.isEmpty()) {
+                    prises.add("« " + apres.nom() + "." + colonne.nom() + " » passe de " + precedente.type() + " à " + colonne.type() + " ; ses valeurs sont converties");
+                    leveesAvant.addAll(conversion);
+                } else if (!precedente.type().equals(colonne.type())) {
                     decider("le type de « " + apres.nom() + "." + colonne.nom() + " » passe de " + precedente.type() + " à " + colonne.type()
                             + " : conversion des valeurs existantes à écrire (l'application refuse de démarrer d'ici là)",
                             "ALTER TABLE " + t + " ALTER COLUMN " + citer(colonne.nom()) + " TYPE " + colonne.type() + " USING "
@@ -813,6 +865,25 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                     continue;
                 }
                 colonnesRetirees.add(colonne.nom());
+                Boolean supprimer = colonne.nom().equals(Nommage.SUPPRIME) ? reponses.suppressions().get(apres.nom())
+                        : reponses.colonnes().get(Decisions.cle(apres.nom(), colonne.nom()));
+                if (supprimer != null) {
+                    String retrait = "ALTER TABLE " + t + " DROP COLUMN " + citer(colonne.nom());
+                    if (colonne.nom().equals(Nommage.SUPPRIME)) {
+                        prises.add("la suppression logique est retirée de « " + apres.nom() + " » ; les enregistrements supprimés "
+                                + (supprimer ? "le sont pour de bon" : "redeviennent visibles"));
+                        if (supprimer) {
+                            ecritures.add("DELETE FROM " + t + " WHERE " + citer(Nommage.SUPPRIME));
+                        }
+                        poseesApres.add(retrait);
+                    } else {
+                        prises.add("la colonne « " + apres.nom() + "." + colonne.nom() + " » n'est plus dans le modèle ; ses valeurs sont " + (supprimer ? "supprimées" : "gardées"));
+                        if (supprimer) {
+                            poseesApres.add(retrait);
+                        }
+                    }
+                    continue;
+                }
                 if (colonne.nom().equals(Nommage.SUPPRIME)) {
                     decider("la suppression logique est retirée de « " + apres.nom() + " » : les enregistrements supprimés logiquement redeviendraient visibles "
                             + "(l'application refuse de démarrer tant qu'il en reste et que la colonne est là)",
@@ -847,6 +918,18 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
             } else {
                 List<String> retires = avant.codes() == null ? List.of() : avant.codes().stream().filter(c -> !apres.codes().contains(c)).toList();
                 String c = citer(apres.nom());
+                Map<String, String> remplacants = reponses.codes().getOrDefault(Decisions.cle(table, apres.nom()), Map.of());
+                if (!retires.isEmpty() && remplacants.keySet().containsAll(retires)) {
+                    prises.add("codes retirés de « " + table + "." + apres.nom() + " » : " + String.join(", ", retires.stream()
+                            .map(code -> code + (remplacants.get(code) == null ? " est vidé" : " devient " + remplacants.get(code))).toList()));
+                    leveesAvant.add("ALTER TABLE " + t + " DROP CONSTRAINT " + contrainte);
+                    StringBuilder cas = new StringBuilder("CASE ").append(c);
+                    retires.forEach(code -> cas.append(" WHEN ").append(SchemaSql.litteral(code)).append(" THEN ")
+                            .append(remplacants.get(code) == null ? "NULL" : SchemaSql.litteral(remplacants.get(code))));
+                    ecritures.add("UPDATE " + t + " SET " + c + " = " + cas + " END WHERE " + c + " IN (" + SchemaSql.litteraux(retires) + ")");
+                    poseesApres.add("ALTER TABLE " + t + " ADD CONSTRAINT " + contrainte + " " + SchemaSql.verification(apres));
+                    return;
+                }
                 String anciens = retires.stream().map(SchemaSql::litteral).collect(java.util.stream.Collectors.joining(", "));
                 decider("les codes permis de « " + table + "." + apres.nom() + " » changent" + (retires.isEmpty() ? " (la colonne devient une énumération)"
                         : " (retirés : " + String.join(", ", retires) + ")") + " : les valeurs existantes sont à reprendre (l'application refuse de démarrer d'ici là)",
@@ -912,8 +995,15 @@ public record Migration(String sql, int automatiques, List<String> aDecider, Lis
                 // suppression logique la supprime ; il reste si elle est gardée. Les deux lectures s'appliquent.
                 instructions.add("DROP INDEX IF EXISTS " + citer(precedent.nom()));
             }
-            instructions.add("DO $defar$ BEGIN IF EXISTS (" + requete + ") THEN RAISE EXCEPTION '%', " + SchemaSql.litteral(message) + "; END IF; END $defar$");
+            instructions.add(Decisions.garde("EXISTS (" + requete + ")", message));
             instructions.add(SchemaSql.index(table, index));
+            // La suppression logique tranchée emporte l'index qui ne valait que pour les vivants.
+            boolean desVivants = precedent != null && precedent.unique() && reponses.suppressions().containsKey(table);
+            if (desVivants || reponses.uniques().contains(Decisions.cle(table, index.colonne()))) {
+                prises.add("« " + table + "." + index.colonne() + " » est unique ; un doublon restant arrête la mise à jour");
+                poseesApres.addAll(instructions);
+                return;
+            }
             decider("« " + table + "." + index.colonne() + " » devient unique (refusé si des enregistrements existants portent la même valeur) : "
                     + "corriger d'abord les doublons, puis décommenter " + (precedent == null ? "" : "le retrait de l'index remplacé, ")
                     + "la garde et l'index (l'application refuse de démarrer d'ici là)",

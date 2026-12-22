@@ -66,7 +66,8 @@ const CHOIX = {
   'devenu-unique': () => [CORRIGER],
   'unicite-ajoutee': () => [CORRIGER],
   'suppression-logique-retiree': () => [{ choice: 'delete', label: 'Les supprimer pour de bon', loss: true }, { choice: 'show', label: 'Les rendre visibles' }],
-  'entite-cloisonnee': () => [{ choice: 'path', label: 'Lire la structure à travers une relation', value: 'path' }, { choice: 'structure', label: 'Les rattacher tous à une même structure', value: 'text' }, { choice: 'leaveEmpty', label: 'Les laisser sans structure : seuls les rôles qui voient tout les verront' }],
+  // Une structure lue plus loin (« demandeur.structure ») se corrige là-bas : l'entité n'a pas de champ à remplir.
+  'entite-cloisonnee': (ligne, { apres }) => (apres.entities[ligne.element]?.behaviors?.dataScope?.length === 1 ? [{ choice: 'path', label: 'Lire la structure à travers une relation', value: 'path' }, { choice: 'structure', label: 'Les rattacher tous à une même structure', value: 'text' }] : []).concat({ choice: 'leaveEmpty', label: 'Les laisser sans structure : seuls les rôles qui voient tout les verront' }),
   'circuit-change': () => [{ choice: 'finish', label: 'Finir comme prévu', proposed: true }, { choice: 'restart', label: 'Recommencer avec le nouveau circuit : les visas déjà donnés ne comptent plus' }],
   'cloisonnement-change': () => [COMPRIS],
   'etat-sans-sortie': () => [COMPRIS],
@@ -141,6 +142,7 @@ function controler(ligne, choisi, valeur, apres, refuser) {
   } else if (choisi.value === 'path') {
     // Des relations vers un seul enregistrement, de l'entité jusqu'à l'organisation.
     let ici = ligne.element;
+    if (valeur === apres.entities[ici].behaviors.dataScope.join('.')) inconnue(`« ${valeur} » est la relation à remplir : indiquez où lire la structure`);
     for (const m of String(valeur).split('.')) {
       const relation = apres.entities[ici]?.members[m];
       if (!relation?.target || !['manyToOne', 'oneToOne'].includes(relation.relation)) inconnue(`« ${valeur} » : « ${m} » n'est pas une relation vers un seul enregistrement de ${ici}`);
