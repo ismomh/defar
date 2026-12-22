@@ -19,7 +19,7 @@
 | **L4** Maturité pour la production | À faire | charge, contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) | L5-2, L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
-| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), conception lancée | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
+| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** (DA-25), réalisation possible dès maintenant sans maquette pour ses premières parties | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
 | **L8 à L12** | Après le produit | portail des applications (L10) compris |
 
@@ -32,19 +32,20 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
 | **C. Écrans des applications** | L5-2 → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
-| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, après maquette → L7, étapes 1 et 2 | `src/studio/`, `src/studio/client/` |
+| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, après maquette | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | banc et seuils → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
-| **H. Conceptions, sans code** | L7 (lancée), délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
+| **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, après maquette | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
+| **H. Conceptions, sans code** | délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
 
-**Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export passe d'abord) ; A et G dans les circuits et l'historique (A d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
+**Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export passe d'abord) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
 
 ### Ce qui attend Ismaël
 
 | Sujet | Attendu | Bloque |
 |---|---|---|
-| Studio Web (L7) | où il sera hébergé, et maquette UX-E de l'accueil à plusieurs projets ; questions précises à la fin de sa conception | la réalisation du L7, pas sa conception |
+| Studio Web (L7) | maquette UX-E de l'accueil à plusieurs projets, et les points de la section 10 de sa conception (DA-25) | l'accueil et la mise à disposition, pas les premiers travaux |
 | Écrans et scénarios sans IA | maquette UX-S (brief à écrire) | la seconde moitié de la ligne D |
 | Effet d'une mise à jour sur les données | maquette UX-D | l'étape 6 de L3 |
 | Vue du bon, explication des droits, revue des nouveaux scénarios | maquettes UX-A, UX-B, UX-C | les trois vues du studio de L4 |
@@ -157,7 +158,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Objectif :** un analyste travaille depuis un navigateur seul, sur plusieurs projets, avec d'autres, sans installer Node.js ni Git (UX-04 à UX-09).
 - **Approche :** faire évoluer le serveur du studio actuel (DA-06) : authentification OIDC, espaces de travail par projet côté serveur, fichiers canoniques sous Git géré par le serveur, droits de conception distincts des droits des applications, isolation des aperçus et de l'assistant par projet ; mode local conservé.
 - **Étapes :** (1) un projet à distance, SSO, export ; (2) plusieurs projets, droits de conception, brouillons persistants, révisions Git guidées ; (3) collaboration asynchrone et revue, création assistée, demande de fabrication ; (4) qualification multi-utilisateurs.
-- **Dépendances :** conception possible dès maintenant, sans code (DA-24, qui avance le calendrier de DA-06). Réalisation des étapes 1 et 2 avant le pilote, sur décision d'Ismaël ; elle suit la ligne D du studio, pour ne pas changer le serveur et ses surfaces en même temps. Étapes 3 et 4 après le pilote.
+- **Dépendances :** aucune pour commencer (DA-24, qui avance le calendrier de DA-06 ; conception DA-25). Réalisation des étapes 1 et 2 avant le pilote, sur décision d'Ismaël ; elle avance à côté de la ligne D, sauf le passage du client sous une adresse par projet, qui attend que D ne touche plus au serveur du studio. Étapes 3 et 4 après le pilote.
 - **Sortie :** critères d'UX-04, UX-05 et UX-08 de la revue.
 - **Arbitrages :** stockage des brouillons, forge Git, hébergement ; maquettes (briefs UX-E et UX-F).
 
@@ -192,11 +193,12 @@ L0, L1 (reprise), L5-1 et conception de L3 : faits
       ├─ A. L3 ► G. journal probant
       ├─ B. export Excel ► tâches ► reste des rapports
       ├─ C. L5-2 ► thème ► L5-3 et sélection de lignes
-      ├─ D. studio sans IA ► L7, étapes 1 et 2
+      ├─ D. studio sans IA
+      ├─ I. Studio Web (L7), étapes 1 et 2
       ├─ E. exploitation et livraison (L4)
       ├─ F. charge (L4)
       ├─ G. matrice des accès, contrôles (L4)
-      └─ H. conceptions L7, 20, 17 ► leur réalisation
+      └─ H. conceptions 20, 17 ► leur réalisation
       │
       ▼
 produit fini ─► L2 pilote ─► confrontation au réel ─► première mise en production

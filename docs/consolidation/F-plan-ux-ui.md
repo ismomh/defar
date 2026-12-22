@@ -35,9 +35,9 @@ Acquis à ne pas perdre, à rappeler dans chaque brief :
 | 5 | **UX-B** Explication des droits (« pourquoi peut-il ? ») | L4 | Studio | recommandations UX-04, SEC-03 |
 | 6 | **UX-C** Revue des changements sensibles et nouveaux scénarios | L4 | Studio | UX-07, VER-03 |
 | 7 | **UX-L5** Automatismes et numérotation | L5 | Studio | restes des chantiers 13 et 2 |
+| 7 bis | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | studio utilisable sans IA (DA-24) ; brief à écrire |
 | 8 | **UX-RT** Expérience des applications (jetons, DataGrid, fiche et conteneurs, thèmes ; remplace UX-T) | L5 | client web | chantier 16 ; brief prêt : [`../design/runtime-ux-brief-claude-design.md`](../design/runtime-ux-brief-claude-design.md), proposé au rang 3 ([analyse](../design/runtime-ux-analyse.md), section 6) |
-| 8 bis | **UX-S** Créer un écran et un scénario sans l'assistant | L5 | Studio | studio utilisable sans IA (DA-24) ; brief à écrire |
-| 9 | **UX-E** Accueil multi-projets (Studio Web) | L7 | Studio | DA-06 ; avancé avant le pilote (DA-24), brief à écrire avec la conception |
+| 9 | **UX-E** Accueil multi-projets (Studio Web) | L7 | Studio | DA-06, à arbitrer |
 | 10 | **UX-F** Assistant contextuel dans la fiche | L7 | Studio | UX-10, IA-02 |
 
 Les briefs 1 et 2 sont détaillés et prêts. Les briefs 3 à 6 sont prêts à coller mais dépendent d'une conception encore à écrire (chantier 8, rang 10) : à relancer une fois cette conception validée. Les briefs 7 à 10 sont des amorces.
