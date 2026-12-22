@@ -1,0 +1,36 @@
+# Mandataire HTTPS de référence de {{libelle}} (compose.yaml, profil « https »). Écrit par la fabrication defar.
+#
+# Il reçoit HTTPS sur DEFAR_DOMAINE, renvoie HTTP vers HTTPS, et pose X-Forwarded-For, -Proto et -Host : ceux
+# qu'enverrait un client sont écartés (l'application les croit, DEFAR_EN_TETES_MANDATAIRE=native).
+# Certificat selon DEFAR_CERTIFICAT :
+#   fournis  local/certificats/serveur.crt (chaîne complète, PEM) et serveur.key : cas d'une autorité interne ;
+#   acme     demandé et renouvelé tout seul (Let's Encrypt) ; domaine public et ports 80 et 443 joignables ;
+#   interne  autorité créée par Caddy, pour un essai : le navigateur avertit tant qu'on ne l'a pas admise.
+# D'autres sites se déclarent dans local/sites/*.caddy.
+{
+	admin localhost:2019
+	# La sonde de santé interroge cette adresse toutes les dix secondes : hors du journal.
+	log {
+		exclude admin.api
+	}
+}
+
+(certificat-fournis) {
+	tls /certificats/serveur.crt /certificats/serveur.key
+}
+
+(certificat-acme) {
+	tls {$DEFAR_ACME_COURRIEL:exploitation@exemple.org}
+}
+
+(certificat-interne) {
+	tls internal
+}
+
+{$DEFAR_DOMAINE} {
+	import certificat-{$DEFAR_CERTIFICAT:fournis}
+	encode zstd gzip
+	reverse_proxy application:8080
+}
+
+import /etc/caddy/sites/*.caddy
