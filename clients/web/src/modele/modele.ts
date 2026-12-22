@@ -124,6 +124,23 @@ export function reglesDAffichage(contenu: Noeud[]): string[] {
   return [...regles];
 }
 
+/**
+ * Un chemin que l'utilisateur ne peut pas lire : le serveur retire de /api/meta/app le membre sans droit
+ * et l'omet des enregistrements. Une valeur servie l'emporte : l'approbateur désigné d'un circuit reçoit
+ * l'enregistrement entier, même sans rôle sur l'entité. Au-delà d'une relation, l'attribut d'affichage se
+ * lit toujours, et rien ne se conclut d'une entité cible qui n'est pas servie.
+ */
+export function horsDeVue(meta: MetaApplication, entite: Reference | null | undefined, chemin: string, enregistrements: readonly (Record<string, unknown> | null | undefined)[]): boolean {
+  const { etapes } = resoudreChemin(meta, entite, chemin);
+  const rang = etapes.findIndex((e) => e.membre === null);
+  if (rang === -1) return false;
+  if (rang === 0) return !enregistrements.some((e) => e && Object.hasOwn(e, etapes[0]!.nom));
+  const cible = etapes[rang - 1]!.membre?.target;
+  const definition = cible ? meta.entities[cible] : undefined;
+  if (!definition || definition.display === etapes[rang]!.nom) return false;
+  return !enregistrements.some((e) => (valeurAuChemin(e, chemin) ?? null) !== null);
+}
+
 /** Membres de l'entité auxquels un champ du contenu est lié (premier segment des bind simples). */
 export function membresLies(contenu: Noeud[]): Set<string> {
   const membres = new Set<string>();

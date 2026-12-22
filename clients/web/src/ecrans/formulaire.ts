@@ -72,7 +72,7 @@ export function repartirErreurs(erreurs: ErreurDeChamp[], definition: Entite | u
   for (const e of erreurs) {
     const premier = e.path.split('.')[0] ?? '';
     if (e.path === '') alertes.push(e.message);
-    else if (!affiches.has(premier)) {
+    else if (!affiches.has(premier) || (definition && !definition.members[premier])) { // un membre hors de vue n'a pas de champ à l'écran
       const libelle = definition?.members[premier]?.label ?? libelleParDefaut(premier);
       // Les messages du serveur citent souvent déjà le champ (« Salle » est obligatoire).
       alertes.push(e.message.includes(libelle) ? e.message : `${libelle} : ${e.message}`);

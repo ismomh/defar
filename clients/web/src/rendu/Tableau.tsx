@@ -12,7 +12,7 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
-import { colonnesLiees, estFormulaire, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
+import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
@@ -326,14 +326,16 @@ function useDonnees(c: Composant): Donnees {
   // Le tableau principal est celui qu'exporte le bouton « export » de l'écran.
   const exporter = useCallback(async () => {
     if (!entite) return;
-    const lignes: string[][] = [colonnes.map((col) => col.libelle)];
+    const lus: Enregistrement[] = [];
     let total = Infinity;
-    for (let p = 1; lignes.length - 1 < Math.min(total, EXPORT_MAXIMAL); p += 1) {
+    for (let p = 1; lus.length < Math.min(total, EXPORT_MAXIMAL); p += 1) {
       const reponse = await api.lister(entite, { ...parametres, page: p, size: 200 });
       total = reponse.total;
-      for (const e of reponse.items) lignes.push(colonnes.map((col) => texteDeValeur(meta, col.resolu.membre, valeurAuChemin(e, col.chemin), region)));
+      lus.push(...reponse.items);
       if (reponse.items.length === 0) break;
     }
+    const visibles = colonnes.filter((col) => !horsDeVue(meta, entite, col.chemin, lus));
+    const lignes = [visibles.map((col) => col.libelle), ...lus.map((e) => visibles.map((col) => texteDeValeur(meta, col.resolu.membre, valeurAuChemin(e, col.chemin), region)))];
     telecharger(new Blob([enCsv(lignes)], { type: 'text/csv;charset=utf-8' }), `${ecran.ecran.title}.csv`);
     if (total > EXPORT_MAXIMAL) message.warning(`L'export est limité aux ${EXPORT_MAXIMAL} premières lignes`);
     else message.success(`${lignes.length - 1} ligne${lignes.length > 2 ? 's' : ''} exportée${lignes.length > 2 ? 's' : ''}`);
@@ -349,7 +351,8 @@ function useDonnees(c: Composant): Donnees {
   return {
     entite,
     principale,
-    colonnes,
+    // Une colonne que l'utilisateur ne peut pas lire disparaît, sauf si une ligne la porte (approbateur désigné).
+    colonnes: colonnes.filter((col) => !horsDeVue(meta, entite, col.chemin, lignes)),
     page: pageLue,
     taille,
     total,

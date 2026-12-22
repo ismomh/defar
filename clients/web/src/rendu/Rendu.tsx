@@ -2,6 +2,8 @@
 // vocabulaire wf, dessiné par le composant enregistré sous son nom. Un composant inconnu ou de pure
 // maquette a un rendu de repli discret : jamais une page cassée.
 import { Component, type ComponentType, type ReactNode } from 'react';
+import { useApplication } from '../contexte';
+import { horsDeVue } from '../modele/modele';
 import { useEcran } from './contexte';
 import { Html } from './html';
 import { booleen, texte, type Composant, type Noeud } from './noeuds';
@@ -41,12 +43,22 @@ class Barriere extends Component<{ nom: string; children: ReactNode }, { casse: 
   }
 }
 
+/** Chemin de l'enregistrement de l'écran que montre un composant ; null s'il n'en montre pas (colonnes d'un tableau, textes d'un calendrier). */
+function cheminMontre(c: Composant): string | null {
+  if (c.nom === 'calendar') return null;
+  return (Array.isArray(c.attributs.bind) ? undefined : texte(c, 'bind')) ?? texte(c, 'relation') ?? null;
+}
+
 function RenduDeComposant({ c }: { c: Composant }) {
-  const { conditions } = useEcran();
+  const { meta } = useApplication();
+  const { conditions, entite, formulaire } = useEcran();
   if (booleen(c, 'hidden')) return null;
   // Condition d'affichage : masqué tant que la règle n'est pas connue vraie.
   const regle = texte(c, 'when');
   if (regle && conditions?.[regle] !== true) return null;
+  // Ce que l'utilisateur n'a pas le droit de lire disparaît, au lieu de s'afficher vide.
+  const chemin = cheminMontre(c);
+  if (chemin && horsDeVue(meta, entite, chemin, [formulaire?.valeurs])) return null;
   const Dessin = registre.get(c.nom) ?? Repli;
   return <Barriere nom={c.nom}><Dessin c={c} /></Barriere>;
 }
