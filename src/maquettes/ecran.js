@@ -8,11 +8,12 @@
 import { arobaseDeLien, cellule, echapper, elementDeListe, etiqueter } from './html.js';
 import { reperer } from './reperes.js';
 import { libelleDeRegle, libelleDeRoleModule, lireExpression } from './lecture.js';
+import { dureeEnClair } from '../delais.js';
 import { analyserTri, estAgrege, listeDe } from '../agregats.js';
 import { fenetre, ordonnerLignes, requeteCalendrier, valeurDuChemin as valeurServie } from '../calendrier.js';
 
 /** Attributs propres à la plateforme, retirés des composants wf. */
-export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color'];
+export const AJOUTS_PLATEFORME = ['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'source', 'limit', 'from', 'to', 'lane', 'color'];
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const TAILLE_LISTE = 20;
@@ -703,7 +704,7 @@ function agregat(nom, corps, ctx) {
   }
   const regle = corps.filter ? (corps.filter.includes(':') ? corps.filter : `${ctx.ecran.module}:${corps.filter}`) : null;
   const joindre = (v) => (v === undefined ? undefined : listeDe(v).join(','));
-  const parametres = { group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit };
+  const parametres = { source: corps.source, group: joindre(corps.group), measure: joindre(corps.measure), sort: joindre(corps.sort), limit: corps.limit };
   if (regle) parametres.filter = JSON.stringify({ rule: regle });
   const reponse = ctx.source.agreger(e.ref, parametres);
   const rangees = reponse?.rows ?? [];
@@ -715,6 +716,7 @@ function agregat(nom, corps, ctx) {
     if (c.granularity === 'day') return ctx.format.date(v);
     if (c.granularity === 'month') return `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}`;
     if (c.granularity) return String(v);
+    if (c.unit === 'hours') return dureeEnClair(v);
     if (c.type === 'relation') return ctx.format.valeur(v, { kind: 'relation' });
     return ctx.format.valeur(v, { kind: 'attribute', type: c.type, enum: c.enum, currency: c.currency });
   };

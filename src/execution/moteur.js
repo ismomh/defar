@@ -19,6 +19,7 @@ import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
+import { calculeDesDelais } from '../delais.js';
 import { designeUnTableauAExporter } from '../tableaux-exportes.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
@@ -110,6 +111,11 @@ export function controlerModele(modele) {
   if (!(modele.capabilities ?? []).includes('exports/1')) {
     const usages = Object.entries(modele.screens ?? {}).filter(([, s]) => designeUnTableauAExporter(s.content)).map(([ref]) => `écran ${ref}`);
     if (usages.length) throw new Error(`export d'un tableau désigné (target) sans la capacité exports/1 : ${usages.join(', ')}`);
+  }
+  // Délais par étape (docs/conception-rapports.md, décision R6) : un moteur qui l'ignorerait compterait les enregistrements.
+  if (!(modele.capabilities ?? []).includes('stepDurations/1')) {
+    const usages = Object.entries(modele.screens ?? {}).filter(([, s]) => calculeDesDelais(s.content)).map(([ref]) => `écran ${ref}`);
+    if (usages.length) throw new Error(`délais par étape (source « steps ») sans la capacité stepDurations/1 : ${usages.join(', ')}`);
   }
   // Reprise de données (docs/conception-reprise.md, section 11) : rubrique imports refusée sans la capacité import/1.
   if (Object.keys(modele.imports ?? {}).length && !(modele.capabilities ?? []).includes('import/1')) {

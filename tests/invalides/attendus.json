@@ -58,6 +58,8 @@
   "screen/valeur-attribut-objet.json": { "chemin": "/content/0/card/title", "motCle": "type" },
   "screen/group-sans-measure.json": { "chemin": "/content/0/table", "motCle": "dependentRequired" },
   "screen/bind-et-measure.json": { "chemin": "/content/0/table", "motCle": "not" },
+  "screen/source-sans-measure.json": { "chemin": "/content/0/table", "motCle": "dependentRequired" },
+  "screen/source-inconnue.json": { "chemin": "/content/0/table/source", "motCle": "enum" },
   "screen/trois-regroupements.json": { "chemin": "/content/0/table/group", "motCle": "maxItems" },
   "screen/mesure-hors-grammaire.json": { "chemin": "/content/0/chart/measure", "motCle": "pattern" },
   "screen/limite-zero.json": { "chemin": "/content/0/table/limit", "motCle": "minimum" },

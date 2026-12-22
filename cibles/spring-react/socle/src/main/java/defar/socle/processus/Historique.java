@@ -7,13 +7,16 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import defar.socle.donnees.Identifiants;
+import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Magasin;
 import defar.socle.donnees.Nommage;
 import defar.socle.expressions.Temps;
@@ -23,6 +26,7 @@ import defar.socle.modele.Enumeration;
 import defar.socle.modele.Membre;
 import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.SorteRelation;
+import defar.socle.modele.SourceDesEtapes;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Lecture;
 import defar.socle.moteur.Moteur;
@@ -531,6 +535,75 @@ final class Historique {
         }
         l.valeurs().forEach(ordonnees::putIfAbsent);
         return ordonnees;
+    }
+
+    // ---------------------------------------------------------------- étapes décidées (délais par étape)
+
+    /**
+     * Étapes décidées (accord ou refus) des circuits de l'entité : une ligne par décision, à joindre à l'enregistrement
+     * (docs/execution.md, « Délais par étape »). Une étape passée n'a attendu personne et n'y est pas. Une étape nommée
+     * porte son libellé d'aujourd'hui, les autres celui de l'historique ; le tour se compte sur les circuits ouverts de
+     * même nom. {@code null} pour une entité sans circuit.
+     */
+    Jointures.Elements etapesDecidees(String ref) {
+        List<Circuit> circuits = workflows.de(ref).stream().flatMap(w -> w.circuits().values().stream()).toList();
+        if (circuits.isEmpty()) {
+            return null;
+        }
+        StringBuilder etapes = new StringBuilder();
+        StringBuilder noms = new StringBuilder();
+        Set<String> vus = new HashSet<>();
+        for (Circuit c : circuits) {
+            if (!vus.add(c.id())) {
+                continue;
+            }
+            if (c.libelle() != null) {
+                noms.append(" WHEN h.\"circuit\" = ").append(litteral(c.id())).append(" THEN ").append(litteral(c.libelle()));
+            }
+            c.etapes().stream().filter(e -> e.nom() != null && e.libelle() != null).forEach(e -> etapes.append(" WHEN h.\"circuit\" = ").append(litteral(c.id()))
+                    .append(" AND h.\"etape\" = ").append(litteral(e.nom())).append(" THEN ").append(litteral(e.libelle())));
+        }
+        String sql = "SELECT h.\"enregistrement\", h.\"rang\", "
+                + selon(etapes, "h.\"libelles\" ->> 'stepLabel'") + " AS \"step\", "
+                + selon(noms, "COALESCE(h.\"libelles\" ->> 'circuitLabel', h.\"circuit\")") + " AS \"circuit\", "
+                + "CASE h.\"issue\" WHEN 'approved' THEN " + litteral(SourceDesEtapes.ACCORD) + " ELSE " + litteral(SourceDesEtapes.REFUS) + " END AS \"outcome\", "
+                + "(SELECT t.\"tour\" FROM (SELECT a.\"id\", CAST(row_number() OVER (PARTITION BY a.\"workflow\", a.\"circuit\" ORDER BY a.\"rang\") AS integer) AS \"tour\" FROM "
+                + citer(Nommage.TABLE_APPROBATIONS) + " a WHERE a.\"entite\" = h.\"entite\" AND a.\"enregistrement\" = h.\"enregistrement\") t WHERE t.\"id\" = h.\"circuit_ouvert\") AS \"round\", "
+                + "h.\"etape_ouverte_le\" AS \"openedAt\", h.\"instant\" AS \"decidedAt\", "
+                + "ROUND(CAST(EXTRACT(EPOCH FROM (h.\"instant\" - h.\"etape_ouverte_le\")) AS numeric) / 3600, 2) AS \"duration\" "
+                + "FROM " + TABLE + " h WHERE h.\"entite\" = " + litteral(ref) + " AND h.\"sorte\" = '" + ETAPE + "' AND h.\"issue\" IN ('approved', 'rejected')";
+        return new Jointures.Elements(sql, SourceDesEtapes.MEMBRES);
+    }
+
+    /** Les étapes décidées de ces enregistrements, par identifiant, dans l'ordre des décisions. */
+    Map<String, List<Map<String, Object>>> lireLesEtapesDecidees(String ref, List<String> ids) {
+        Map<String, List<Map<String, Object>>> lues = new LinkedHashMap<>();
+        Jointures.Elements etapes = etapesDecidees(ref);
+        if (etapes == null || ids.isEmpty()) {
+            return lues;
+        }
+        jdbc.query("SELECT * FROM (" + etapes.sql() + ") e WHERE e.\"enregistrement\" = ANY (CAST(? AS uuid[])) ORDER BY e.\"rang\"",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> {
+                    Map<String, Object> etape = new LinkedHashMap<>();
+                    for (String texte : List.of("step", "circuit", "outcome")) {
+                        etape.put(texte, r.getString(texte));
+                    }
+                    etape.put("round", r.getBigDecimal("round"));
+                    etape.put("openedAt", iso(r, "openedAt"));
+                    etape.put("decidedAt", iso(r, "decidedAt"));
+                    etape.put("duration", r.getBigDecimal("duration"));
+                    lues.computeIfAbsent(r.getString("enregistrement"), id -> new ArrayList<>()).add(etape);
+                }, Identifiants.tableau(ids));
+        return lues;
+    }
+
+    private static String selon(StringBuilder cas, String sinon) {
+        return cas.isEmpty() ? sinon : "CASE" + cas + " ELSE " + sinon + " END";
+    }
+
+    /** Texte du modèle (nom ou libellé) écrit dans la requête. */
+    private static String litteral(String texte) {
+        return "'" + texte.replace("'", "''") + "'";
     }
 
     private static OffsetDateTime instant(String iso) {

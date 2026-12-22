@@ -56,6 +56,7 @@ export function requeteDeListe(parametres: ParametresDeListe = {}): Record<strin
 /** Paramètres d'un agrégat, tels qu'ils s'écrivent dans l'URL (listes séparées par des virgules). */
 export function requeteDAgregat(parametres: ParametresDAgregat): Record<string, ValeurDeRequete> {
   return {
+    source: parametres.source,
     group: parametres.group?.length ? parametres.group.join(',') : undefined,
     measure: parametres.measure.join(','),
     sort: parametres.sort?.length ? parametres.sort.join(',') : undefined,

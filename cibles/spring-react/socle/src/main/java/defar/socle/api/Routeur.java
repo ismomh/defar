@@ -304,7 +304,7 @@ public final class Routeur {
     /** Paramètres d'un agrégat lus dans la requête (docs/contrat-api.md, « Agrégat »). */
     private static Agregation.Parametres parametresDAgregat(Map<String, String> requete) {
         Object filtre = lireFiltre(requete.get("filter"));
-        return new Agregation.Parametres(colonnes(requete.get("group")), colonnes(requete.get("measure")), colonnes(requete.get("sort")),
+        return new Agregation.Parametres(requete.get("source"), colonnes(requete.get("group")), colonnes(requete.get("measure")), colonnes(requete.get("sort")),
                 requete.get("limit"), filtre);
     }
 

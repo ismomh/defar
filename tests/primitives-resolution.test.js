@@ -184,7 +184,8 @@ describe('nom des variables de configuration (section 8.4)', () => {
 });
 
 describe('applications de référence', () => {
-  for (const app of ['gestion-salles', 'suivi-achats']) {
+  // suivi-achats est en defar-modele/2 depuis ses délais par étape ; gestion-salles reste le témoin de /1.
+  for (const app of ['gestion-salles']) {
     test(`${app} : defar-modele/1, identique octet pour octet au modèle livré à spring-react`, async () => {
       const projet = await chargerProjet(join(racine, 'examples', app), { catalogue: CATALOGUE });
       const { anomalies } = verifierProjet(projet);
@@ -198,6 +199,14 @@ describe('applications de référence', () => {
       assert.equal(`${JSON.stringify(resolu, null, 2)}\n`, livre);
     });
   }
+  test('suivi-achats : defar-modele/2 pour ses délais par étape et leur export, identique octet pour octet au modèle livré à spring-react', async () => {
+    const resolu = resoudreProjet(await chargerProjet(join(racine, 'examples', 'suivi-achats'), { catalogue: CATALOGUE })).modele;
+    assert.equal(resolu.format, 'defar-modele/2');
+    assert.deepEqual([resolu.capabilities, resolu.timers, resolu.services], [['exports/1', 'stepDurations/1'], [], {}]);
+    for (const dossier of ['cibles/spring-react/applications/suivi-achats/src/main/resources/defar', 'cibles/spring-react/socle/src/test/resources/defar/suivi-achats']) {
+      assert.equal(`${JSON.stringify(resolu, null, 2)}\n`, readFileSync(join(racine, dossier, 'modele.json'), 'utf8'), dossier);
+    }
+  });
   // Étape 7 : conges reçoit le classement nocturne et la déclaration au SIRH (section 9) et passe en
   // defar-modele/2 ; le modèle livré à spring-react a été régénéré (outils/modeles-de-test.sh). Étape 4 des
   // paramètres applicatifs : le seuil de la DRH devient un paramètre, d'où settings/1 et la rubrique settings.

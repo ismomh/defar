@@ -14,10 +14,10 @@
 | Lot | État | Ce qui reste avant de dire « fini » |
 |---|---|---|
 | **L0** Gouvernance | **Fait** | — |
-| **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel fait** | délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
+| **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel et délais par étape faits** | lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
 | **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
-| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, thème d'organisation (DA-16), automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
@@ -30,7 +30,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | Ligne | Travaux, dans l'ordre | Code touché |
 |---|---|---|
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
-| **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
+| **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3, **fait**) → délais par étape (**fait**) → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
 | **C. Écrans des applications** | fin de L5-2 (vues d'une liste) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
@@ -91,7 +91,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
 
-**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel ou CSV fait par le serveur, est **réalisée** le même jour ; les délais par étape et les lignes répétées suivent, éprouvés sur les projets fictifs du dépôt puisque le pilote vient après (DA-24).
+**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel ou CSV fait par le serveur, et la deuxième, les délais par étape, sont **réalisées** le même jour ; les lignes répétées suivent, éprouvées sur les projets fictifs du dépôt puisque le pilote vient après (DA-24).
 
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
@@ -141,7 +141,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
 - **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 puis L5-3 avant le pilote désormais (DA-24), chacun avec sa conception courte et la maquette UX-RT déjà validée ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
-- **Tâches (D-H3) :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
+- **Tâches (D-H3), fait le 22 décembre 2026 :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
 - **Studio utilisable sans IA** (ajouté et **réalisé le 22 décembre 2026**, DA-26 et DA-28, [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md)) : un analyste part d'un projet vide et crée par formulaires, sans l'assistant, ses modules, le menu, les capacités, les rôles, les personnes et données d'essai, les écrans et les scénarios, jusqu'à un scénario vert. Restent en lecture seule dans la page « Scénarios » les gestes rares d'un scénario et sa situation de départ ([`studio.md`](studio.md)).
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
 - **Arbitrages :** maquettes du thème des applications et des surfaces.

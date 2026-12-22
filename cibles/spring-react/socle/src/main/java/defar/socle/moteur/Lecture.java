@@ -439,8 +439,14 @@ public final class Lecture {
 
     /** Candidats d'un agrégat (à appeler dans une transaction) ; le filtre de l'appelant a déjà été contrôlé. */
     Candidats candidats(Session session, Entite e, Object filtreAppelant) {
+        return candidats(session, e, filtreAppelant, null);
+    }
+
+    /** Mêmes candidats, comptés une fois par élément rattaché que l'on joint ({@code null} : une fois chacun). */
+    Candidats candidats(Session session, Entite e, Object filtreAppelant, Jointures.Elements elements) {
         Requete requete = new Requete(moteur.modele, e);
         Jointures jointures = requete.jointures();
+        jointures.joindre(elements);
         TraducteurFiltres traducteur = moteur.traducteur(session);
         Contexte contexte = moteur.contexte(session, Map.of(), null);
         if (!session.systeme()) {
@@ -645,7 +651,7 @@ public final class Lecture {
         }
     }
 
-    private static Probleme erreurDeFiltre(ErreurEvaluation erreur) {
+    static Probleme erreurDeFiltre(ErreurEvaluation erreur) {
         return erreur.getCause() instanceof Probleme probleme ? probleme : Probleme.mauvaiseRequete("filtre : " + erreur.getMessage());
     }
 

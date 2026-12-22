@@ -226,7 +226,7 @@ final class OpenApi {
      * Paramètres d'un agrégat sur une entité : les descriptions de group et measure énumèrent les membres
      * directs admis (vus par l'utilisateur ; la règle « lisible partout » s'applique en plus).
      */
-    private static List<Object> parametresAgregat(Map<?, ?> e) {
+    private static List<Object> parametresAgregat(Map<?, ?> e, boolean avecCircuit) {
         List<String> admisGroupe = new ArrayList<>();
         List<String> nombres = new ArrayList<>();
         List<String> temps = new ArrayList<>();
@@ -255,17 +255,23 @@ final class OpenApi {
             }
         }
         Map<String, Object> chaine = o("type", "string");
-        return List.of(
+        List<Object> parametres = new ArrayList<>(List.of(
                 o("name", "group", "in", "query", "schema", chaine, "description",
                         "Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : " + enumerer(admisGroupe) + "."),
                 o("name", "measure", "in", "query", "required", true, "schema", chaine, "description",
                         "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : "
-                                + enumerer(nombres) + " ; dates et heures (min, max) : " + enumerer(temps) + "."),
+                                + enumerer(nombres) + " ; dates et heures (min, max) : " + enumerer(temps) + ".")));
+        if (avecCircuit) {
+            parametres.add(o("name", "source", "in", "query", "schema", o("enum", List.of("steps")), "description",
+                    "steps : compter les étapes décidées des circuits, avec leur délai, au lieu des enregistrements. group, measure et filter citent alors aussi step, circuit, outcome, round, openedAt, decidedAt et duration (heures)"));
+        }
+        parametres.addAll(List.of(
                 parametre("filter"),
                 o("name", "sort", "in", "query", "schema", chaine, "description",
                         "Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)"),
                 o("name", "limit", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 500, "default", 500), "description",
-                        "Nombre de groupes rendus, après le tri"));
+                        "Nombre de groupes rendus, après le tri")));
+        return parametres;
     }
 
     private static String enumerer(List<String> noms) {
@@ -328,7 +334,8 @@ final class OpenApi {
             })));
         }
         chemins.put(base + "/aggregate", o("get", operation("agreger." + n, "Agrégat : " + libelle, module, op -> {
-            op.put("parameters", parametresAgregat(e));
+            op.put("parameters", parametresAgregat(e, meta.get("workflows") instanceof List<?> tous && tous.stream().map(w -> table(w)).anyMatch(w -> ref.equals(w.get("entity"))
+                    && w.get("transitions") instanceof List<?> ts && ts.stream().anyMatch(t -> table(t).get("approval") != null))));
             op.put("responses", reponses(200, reponse("Groupes et mesures", ref("Agregat"))));
         })));
         Map<String, Object> un = o("parameters", List.of(id), "get", operation("lire." + n, "Lecture : " + libelle, module,
@@ -814,7 +821,7 @@ final class OpenApi {
                         "key", chaine, "kind", o("enum", List.of("group", "measure")),
                         "function", o("enum", List.of("count", "countDistinct", "sum", "avg", "min", "max")),
                         "granularity", o("enum", List.of("day", "month", "year")), "path", chaine, "label", chaine, "type", chaine,
-                        "target", chaine, "enum", chaine, "currency", chaine, "scale", o("type", "integer"))));
+                        "target", chaine, "enum", chaine, "currency", chaine, "scale", o("type", "integer"), "unit", o("enum", List.of("hours")))));
         Map<String, Object> entier = o("type", "integer");
         s.put("TableauExporte", o("type", "object",
                 "required", List.of("format", "screen", "title", "table", "columns", "rows", "total", "filters"),
