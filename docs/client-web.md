@@ -141,20 +141,23 @@ conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu
 
 - **À côté** (par défaut) : panneau posé à droite, qui ne bloque pas la liste et ne la rétrécit pas ; la liste défile de ce qu'il recouvre. Son bord
   se tire à la souris ou aux flèches (`rendu/Separateur.tsx`).
+- **Vue partagée** : la liste se rétrécit, rien ne la recouvre, et chaque côté défile pour lui.
 - **Au centre** : fenêtre modale, le reste de la page hors d'atteinte.
 - **En pleine page** : l'adresse propre de l'enregistrement, d'où l'on peut revenir à côté ou au centre.
 
 **La saisie suit la fiche** d'un conteneur à l'autre, bouton « Précédent » compris, sans question. Entre la liste et la pleine page, elle passe par la mémoire
 de la page (`emporter`, `ecrans/formulaire.ts`), jamais par l'adresse ni par le stockage du navigateur. Toute autre sortie garde sa confirmation.
 
-Le conteneur choisi (par écran) et la largeur du panneau sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
+Le conteneur choisi (par écran) et les largeurs (une pour le panneau, une pour la vue partagée) sont gardés dans le navigateur, par application et par utilisateur (`theme/affichage.ts`, DT-5). Ils
 ne sont pas dans l'adresse : un lien partagé s'ouvre comme le préfère celui qui le reçoit.
 
 En-tête : précédent, suivant, rang dans la page, choix du conteneur, fermer. Au clavier, à côté de la liste : flèches haut et bas ou J et K d'une ligne à l'autre,
 Entrée pour ouvrir, Échap pour fermer (le focus revient à la ligne). Une saisie en cours retient le changement de ligne et la fermeture. Sous
 1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche, le panneau couvre la liste. « Retour à
-la liste » ramène à la même page, au même filtre et à la même ligne. Un écran `masterDetail` garde sa fiche à droite ; sans ligne choisie, il invite
-à en choisir une au lieu de montrer une fiche vide.
+la liste » ramène à la même page, au même filtre et à la même ligne. 
+**Maître-détail.** Un écran `masterDetail` dont deux colonnes séparent le tableau et la fiche se montre toujours en vue partagée
+(`colonnesAPartager`, `ecrans/PageEcran.tsx`), avec le même bord à tirer. Circuit d'approbation, documents et historique y vont en tête de la fiche. Sans
+ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vide. Sous 1025 px, les deux colonnes se suivent.
 
 ### Ajouts de la plateforme
 

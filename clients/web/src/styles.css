@@ -200,6 +200,21 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 :root[style*="--df-recouvrement"] .df-corps > .df-contenu { scroll-padding-right: calc(var(--df-recouvrement, 0px) + 24px); }
 :root[style*="--df-recouvrement"] .df-corps > .df-contenu .df-ecran { position: relative; }
 :root[style*="--df-recouvrement"] .df-corps > .df-contenu .df-ecran::after { content: ""; position: absolute; top: 0; left: 100%; width: var(--df-recouvrement, 0px); height: 1px; }
+/* Vue partagée : la liste se rétrécit, chaque côté défile pour lui. */
+.df-panneau-partage { position: relative; inset: auto; flex: none; box-shadow: none; animation: none; }
+@media (min-width: 1025px) {
+  .df-corps > .df-contenu:has(.df-partage) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  .df-contenu:has(.df-partage) > #df-contenu, .df-contenu:has(.df-partage) .df-ecran { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: none; }
+  .df-partage { flex: 1; min-height: 0; display: flex; gap: 20px; }
+  .df-partage > .df-colonne { position: relative; min-height: 0; display: flex; flex-direction: column; margin-top: 0; }
+  .df-partage-liste { flex: 1; }
+  .df-partage-fiche { flex: none; width: var(--df-largeur-du-panneau, 540px); }
+  .df-partage-corps { flex: 1; min-height: 0; overflow: auto; padding-bottom: 24px; }
+  .df-partage-fiche .df-colonnes { grid-template-columns: 1fr; }
+  .df-partage .df-separateur { left: -14px; }
+  .df-partage .df-separateur-a-droite { left: auto; right: -14px; }
+}
+.df-partage-corps > * + * { margin-top: var(--df-espace); }
 .df-voile-de-fiche { position: fixed; inset: 0; z-index: 899; background: var(--df-voile); }
 .df-panneau-centre { position: fixed; z-index: 900; inset: 6vh auto auto 50%; width: min(760px, calc(100vw - 48px)); max-height: 88vh; transform: translateX(-50%); border: 0; border-radius: 12px; box-shadow: var(--df-ombre-menu); animation-name: df-centre-entree; }
 @keyframes df-centre-entree { from { opacity: 0; } }

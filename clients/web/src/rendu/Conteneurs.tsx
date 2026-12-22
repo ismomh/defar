@@ -2,11 +2,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, Tooltip } from 'antd';
-import { BorderOuterOutlined, ExpandOutlined, LayoutOutlined } from '@ant-design/icons';
+import { BorderOuterOutlined, ColumnWidthOutlined, ExpandOutlined, LayoutOutlined } from '@ant-design/icons';
 import { CONTENEURS, type Conteneur } from '../theme/affichage';
 
 export const LIBELLES_DE_CONTENEUR: Record<Conteneur, { libelle: string; action: string; icone: ReactNode }> = {
   cote: { libelle: 'À côté de la liste', action: 'Ouvrir à côté de la liste', icone: <LayoutOutlined aria-hidden /> },
+  partage: { libelle: 'Vue partagée', action: 'Ouvrir en vue partagée', icone: <ColumnWidthOutlined aria-hidden /> },
   centre: { libelle: 'Au centre', action: 'Ouvrir au centre', icone: <BorderOuterOutlined aria-hidden /> },
 };
 

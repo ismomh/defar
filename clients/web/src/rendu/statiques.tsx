@@ -16,9 +16,11 @@ import { ValeurLue } from './Champ';
 import { ContexteEmplacement, useEcran } from './contexte';
 import { Html, texteBrut } from './html';
 import { icone } from './icones';
+import { useLargeurDeFiche } from './largeurDeFiche';
 import { booleen, decouperCellules, entree, lignes, liste, nombre, texte, type Composant, type Noeud } from './noeuds';
 import { useMedia } from '../theme/apparence';
 import { Contenu, RenduDeNoeud, texteDeContenu } from './Rendu';
+import { Separateur } from './Separateur';
 import { initiales, useDecompte } from './Tableau';
 
 const estComposant = (n: Noeud, nom?: string): n is Composant => n.type === 'composant' && (nom === undefined || n.nom === nom);
@@ -89,6 +91,25 @@ export function Colonnes({ c }: { c: Composant }) {
   const enfants = c.contenu;
   const nb = Math.min(Math.max(nombre(c, 'cols', enfants.length || 1) ?? 1, 1), 6);
   const enCartes = booleen(c, 'card');
+  const { partage } = useEcran();
+  const reglage = useLargeurDeFiche('largeurPartagee');
+  const large = useMedia('(min-width: 1025px)');
+  if (partage?.colonnes === c) {
+    // La fiche garde son rang dans l'arbre d'une largeur d'écran à l'autre : sa saisie aussi.
+    return (
+      <div className={large ? 'df-partage' : 'df-colonnes'} style={{ '--df-cols': 1, '--df-largeur-du-panneau': `${reglage.largeur}px` } as CSSProperties}>
+        {enfants.map((n, i) => (
+          <div key={i} className={i === partage.fiche ? 'df-colonne df-partage-fiche' : 'df-colonne df-partage-liste'}>
+            {i === partage.fiche && large ? <Separateur nom="Largeur de la fiche" aGauche={partage.fiche === 0} {...reglage} /> : null}
+            <div key="corps" className="df-partage-corps">
+              {i === partage.fiche ? partage.complements : null}
+              {enCartes ? <Card size="small"><RenduDeNoeud noeud={n} bloc /></Card> : <RenduDeNoeud noeud={n} bloc />}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="df-colonnes" style={{ '--df-cols': nb } as CSSProperties}>
       {enfants.map((n, i) => {
