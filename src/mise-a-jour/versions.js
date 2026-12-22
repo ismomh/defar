@@ -18,6 +18,7 @@ import { resoudreProjet } from '../resolution.js';
 import { traceDesRenommages } from '../fabrication/renommages.js';
 import { verifierProjet } from '../validateur.js';
 import { comparer, lireVersion } from '../versions.js';
+import { calculerPlan, renommagesDepuis } from './plan.js';
 
 export const FORMAT_VERSION = 'defar-version/1';
 const FICHIERS = { model: 'model.json', renames: 'renames.json' };
@@ -84,11 +85,12 @@ async function modeleDuProjet(dossierProjet, catalogue) {
 /**
  * Prépare la version que déclare app.json : archive le modèle courant et sa trace de renommages. La version préparée
  * auparavant, jamais mise en service, est remplacée.
- * @returns {Promise<{ fiche: object, remplacees: string[] }>}
+ * @returns {Promise<{ fiche: object, remplacees: string[], plan: object | null }>} plan depuis la version en service (./plan.js)
  */
 export async function preparerVersion(dossierProjet, { catalogue, maintenant = () => new Date() } = {}) {
   const modele = await modeleDuProjet(dossierProjet, catalogue);
-  const textes = { model: enTexte(modele), renames: enTexte(traceDesRenommages(dossierProjet)) };
+  const trace = traceDesRenommages(dossierProjet);
+  const textes = { model: enTexte(modele), renames: enTexte(trace) };
   const { name, version } = modele.app;
   return transaction(dossierProjet, (tx) => {
     const versions = versionsArchivees(dossierProjet);
@@ -112,7 +114,9 @@ export async function preparerVersion(dossierProjet, { catalogue, maintenant = (
     const dossier = join(dossierProjet, DOSSIER_VERSIONS, version);
     for (const [cle, fichier] of Object.entries(FICHIERS)) tx.ecrire(join(dossier, fichier), textes[cle]);
     tx.ecrire(join(dossier, 'release.json'), enTexte(fiche));
-    return { fiche, remplacees: remplacees.filter((v) => v !== version) };
+    const depart = enService && lireArchive(dossierProjet, enService.version);
+    const plan = depart && calculerPlan({ avant: depart.modele, apres: modele, renommages: renommagesDepuis(depart.renommages, trace.renommages) });
+    return { fiche, remplacees: remplacees.filter((v) => v !== version), plan };
   }, { ecrivain: 'la préparation d\'une version' });
 }
 

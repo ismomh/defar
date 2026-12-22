@@ -96,6 +96,8 @@ releases/0.2.0/spring-react/     la migration SQL de la cible
 
 ### M3. Un plan, calculé une fois
 
+**Calcul réalisé le 22 décembre 2026** (`src/mise-a-jour/plan.js`) et affiché par `--preparer`. Un changement que le plan ne reconnaît pas demande une décision (`changement-non-reconnu`), jamais le silence. Reste le second contrôle : la cible ne compare pas encore sa migration au plan.
+
 `npm run mettre-a-jour -- <projet> --preparer` compare la dernière version en service au modèle courant et rend `defar-mise-a-jour/1`. Chaque ligne nomme un élément du modèle, une phrase, un effet :
 
 | Effet | Exemple |
@@ -255,7 +257,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 
 ## 10. Étapes de réalisation
 
-1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). Restent la part de M1 dans la base, les renommages d'un module du catalogue et M3.
+1. **Voir et refuser** (M1 à M4) : archive, `renames.json`, plan, garde des circuits ouverts. Utile seule : elle supprime le visa faux. M4 est faite. M2 aussi, le 22 décembre 2026 : l'opération `renommer` écrit elle-même la ligne, qui suit le brouillon. M1 l'est dans l'outillage (section 4). M3 se calcule et s'affiche. Restent la part de M1 dans la base, les renommages d'un module du catalogue et le second contrôle de M3 par la cible.
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`.
 4. **Finir comme prévu** (M7), référence puis `spring-react`.
