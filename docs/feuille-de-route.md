@@ -11,9 +11,9 @@
 | **L0** Gouvernance et hygiène | **Fait** (15 décembre) | — |
 | **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | rapports conçus (DA-19), à réaliser : export Excel d'abord ; xlsx et compositions de la reprise, différés |
 | **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
-| **L2** Second pilote | **Temps 1 préparé** (22 décembre, DA-21) | organigramme réel, analyste, structure qui valide et dépôt privé, à fournir par Ismaël ([`pilote-temps-1.md`](pilote-temps-1.md)) ; avant le temps 1 : `rh-socle` 1.6.0 livré le 22 décembre 2026 (DA-20) ; avant le temps 2 : appliquer les [règles d'usage de l'IA](usage-ia.md) (DA-10) |
+| **L2** Second pilote | **Temps 1 prêt à commencer**, sur des données et des formulaires fictifs (22 décembre, DA-21 et DA-22) | un analyste non développeur, à trouver par Ismaël ([`pilote-temps-1.md`](pilote-temps-1.md)) ; puis temps 2, lui aussi fictif |
 | **L3** Évolution en service | À faire | conception du chantier 8, possible pendant L2 |
-| **L4** Maturité pour la production | À faire | après L3 |
+| **L4** Maturité pour la production | À faire | après L3 ; reçoit la confrontation au réel que le pilote fictif ne fait plus (DA-22) |
 | **L5** (reste), **L6** | Au fil du pilote | — |
 | **L7 à L12** | Plus tard | — |
 
@@ -67,19 +67,19 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L2 — Second pilote (rang 8)
 
-**Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 est préparé : mode d'emploi, contrôle local de l'organigramme et répétition fictive des trois formulaires ([`pilote-temps-1.md`](pilote-temps-1.md), DA-21). Il attend les éléments réels.
+**Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 est préparé : mode d'emploi, contrôle local de l'organigramme et répétition fictive des trois formulaires ([`pilote-temps-1.md`](pilote-temps-1.md), DA-21). **Le pilote est fictif depuis le 22 décembre 2026** (DA-22, choix d'Ismaël : pas de compte commercial) : besoins inventés, dossier de départ [`pilote/`](../pilote), un seul attendu, l'analyste.
 
-- **Objectif :** confronter defar à un besoin réel, avec un analyste qui n'est pas l'auteur du moteur.
-- **Contenu :** temps 1 et 2 dans le dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; confrontation de l'organigramme réel (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; politique minimale d'usage de l'IA ([`usage-ia.md`](usage-ia.md)), **préalable bloquant** au temps 2 et à toute donnée réelle (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
+- **Objectif :** éprouver defar avec un analyste qui n'est pas l'auteur du moteur, sur un besoin fictif. La confrontation à un besoin réel passe au L4 (DA-22).
+- **Contenu :** temps 1 et 2 sur du contenu fictif, sans dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; politique minimale d'usage de l'IA ([`usage-ia.md`](usage-ia.md)), appliquée dès le temps 1 : compte personnel, contenu fictif seulement (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
 - **Dépendances :** L1 si le pilote doit reprendre des données.
 - **Sortie :** trois formulaires de la saisie au document signé sur `spring-react`, bon sans réserve cachée ; bilan classant les difficultés (modèle, studio, runtime, modules, documentation) ; matrice de couverture (POS-05) mise à jour.
-- **Arbitrages :** DA-04, DA-10 ; ce qu'on généralise du pilote.
+- **Arbitrages :** ce qu'on généralise du pilote.
 
 ### L3 — Évolution d'une application en service (rang 9, chantier 8)
 
 - **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
-- **Dépendances :** L2 (un cas réel de mise à jour) ; peut commencer en conception pendant L2.
+- **Dépendances :** L2 (cas de mise à jour : l'application du temps 1 devenue celle du temps 2, avec des dossiers fictifs en cours) ; peut commencer en conception pendant L2.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
 - **Arbitrages :** politique des instances en cours (versionner le cycle de vie ou migrer les instances).
 
@@ -87,13 +87,14 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** remplir les critères de passage de la revue (section 12) qui concernent une application seule, sans Workspace ni Analytics.
 - **Contenu :**
+  - confrontation au réel, reçue du L2 (DA-22), **bloquante avant tout utilisateur réel** : organigramme réel contrôlé (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04), au moins un formulaire réel confirmé par sa structure propriétaire, annuaire réel repris sur un serveur de l'organisation ;
   - charge : profil par couche, N+1, plans de la portée, banc reproductible et seuils fixés avant exécution (chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
   - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
   - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
   - studio : vue du bon (décision 15 du chantier 14), explication des droits, revue des nouveaux scénarios (briefs UX-A, UX-B, UX-C).
-- **Dépendances :** L3 pour les migrations.
+- **Dépendances :** L3 pour les migrations ; pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
 - **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée pour le pilote, chaque case avec sa preuve, ou explicitement hors champ.
 - **Arbitrages :** seuils de charge ; politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
 
@@ -164,6 +165,6 @@ L11 : minimum au L2, le reste avec L7
 
 - Ordre validé le 8 décembre 2026 et ses six décisions (`programme-version-utilisable.md`).
 - `dotnet-react` en pause ; ne pas y toucher hors de la décision DA-07 sur la CI.
-- Le projet réel du pilote reste dans un dépôt privé ; rien de réel dans ce dépôt.
+- Un projet réel vit dans un dépôt privé ; rien de réel dans ce dépôt. Le pilote, fictif, n'en a pas besoin (DA-22).
 - Restent ouverts du chantier 14 : regroupement des champs homonymes dans la recherche, « Utilisé par » abrégé pour l'assistant, cible de 150 ms de `GET /api/projet` après une écriture, entrée de menu de la vue « Fonctionnalités et règles ».
 - Gabarits versionnés au chantier 8 ; `upsert/1` et l'émission par élément en addendum des primitives.

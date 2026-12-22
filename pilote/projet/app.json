@@ -1,0 +1,33 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "formulaires-internes",
+  "label": "Formulaires internes",
+  "description": "Pilote fictif : trois formulaires internes, à construire dans le studio.",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "UTC"
+  },
+  "modules": {
+    "local": [
+      "formulaires"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.6"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.6"
+      }
+    ]
+  },
+  "activations": {
+    "organization": true,
+    "import": true
+  }
+}

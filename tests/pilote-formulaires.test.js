@@ -42,6 +42,17 @@ describe('pilote-formulaires', () => {
   });
 });
 
+describe('dossier de départ de l\'analyste (pilote/)', () => {
+  test('le projet est valide, sans avertissement, et ne contient ni objet, ni fonctionnalité', async () => {
+    const depart = join(racine, 'pilote/projet');
+    const { anomalies } = await validerProjet(depart, { catalogue });
+    assert.deepEqual(anomalies, []);
+    const lire = (f) => JSON.parse(readFileSync(join(depart, MODULE, f), 'utf8'));
+    assert.deepEqual(lire('domain.json').entities, {});
+    assert.deepEqual(lire('module.json').features, []);
+  });
+});
+
 describe('contrôle local d\'un annuaire', () => {
   const imports = join(projet, MODULE, 'imports');
   const csv = (sorte, ...lignes) => Buffer.from([COLONNES[sorte], ...lignes].map((l) => l.join(';')).join('\n'));

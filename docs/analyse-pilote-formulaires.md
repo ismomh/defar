@@ -2,6 +2,8 @@
 
 Analyse de la note du 8 décembre 2026, « Besoin du second pilote : un guichet de formulaires ». Elle couvre les cinq points demandés et s'inscrit dans l'ordre validé de [`programme-version-utilisable.md`](programme-version-utilisable.md). **Validé par Ismaël le 8 décembre 2026 : les décisions 2 à 18 sont retenues telles que recommandées ; la décision 1 attend ses réponses.** Les ajouts au programme sont inscrits dans [`programme-version-utilisable.md`](programme-version-utilisable.md), section « Ajouts du second pilote ».
 
+**Amendement du 22 décembre 2026 (DA-22) :** le pilote se fait sur des formulaires et des données fictifs, dans [`pilote/`](../pilote), sans dépôt privé ; mode d'emploi : [`pilote-temps-1.md`](pilote-temps-1.md). Les sections 5 et 9 gardent le cadrage d'origine, valable pour un projet réel.
+
 **Confidentialité.** Le besoin vient d'une organisation réelle, mais **le projet du pilote vit hors de ce dépôt public**, dans un dépôt privé. Ici, tout est générique et fictif : familles, formulaires, sites, structures et personnes. Aucun document, gabarit ou nom réel n'entre dans ce dépôt.
 
 Les numéros de ligne sont ceux du 8 décembre 2026. Pour `cibles/spring-react`, en cours de modification par l'étape 6 des primitives, ils sont pris au commit `5a25e5a`. Verdicts : **V** vrai, **F** faux, **PF** partiellement faux.

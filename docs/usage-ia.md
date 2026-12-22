@@ -31,7 +31,7 @@ L'assistant peut lire **tous les fichiers JSON du projet, jeu d'essai compris**.
 - **Comment :** sur son poste, avec son propre accès. Une clé d'API reste dans une variable d'environnement, jamais dans le projet, un message ou une capture.
 - **Qui décide :** l'IA propose, l'analyste relit et accepte dans le studio. `--avec-decision` n'est pas utilisé sur un projet réel.
 - **Atelier :** son agent peut lire le disque. Sur un projet de niveau 2, il tourne dans un conteneur qui ne monte que l'atelier.
-- **Sans IA :** le studio permet la saisie directe. Un projet qui ne remplit pas ces conditions avance ainsi.
+- **Sans IA :** le studio permet la saisie directe d'une partie du modèle ; le reste (écrans, menu, scénarios, jeu d'essai) est alors écrit à la main par le porteur ([`pilote-temps-1.md`](pilote-temps-1.md), section 1). Un projet réel qui ne remplit pas ces conditions avance ainsi ; le pilote, fictif, utilise l'assistant avec un compte personnel (DA-22).
 
 ## 4. Réglages, traces et incident
 
