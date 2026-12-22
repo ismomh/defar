@@ -419,6 +419,15 @@ public final class Moteur {
         horlogeFigee = lu.truncatedTo(ChronoUnit.MILLIS);
     }
 
+    /** Mode essai : reprend une base gardée après sa mise à jour, à cet instant ; ni donnée rechargée, ni minuteur passé. */
+    public void reprendreLEssai(Object instant) {
+        figerHorloge(instant);
+        transaction(() -> {
+            processus.reinitialiserProcessus(Map.of());
+            return null;
+        });
+    }
+
     /** L'horloge est-elle figée (mode essai) ? */
     public boolean horlogeFigee() {
         return horlogeFigee != null;

@@ -91,6 +91,28 @@ avec un compte sans droit de superutilisateur ni de création de rôles.
 L'application démarre même si le fournisseur d'identité est arrêté : personne ne peut se connecter (`503`, le journal
 dit pourquoi), et elle le retrouve seule.
 
+## Installer une nouvelle version
+
+Une version arrive dans un dossier de livraison (`npm run livrer` dans le dépôt defar ; `docs/livraison.md` dit qui
+l'approuve). Pour la première installation, copier son dossier `installation/` sur le serveur, charger `image.tar` par
+`docker load -i`, puis suivre « Installer ». Ensuite :
+
+| Commande | Effet |
+|---|---|
+| `exploitation/installer-version.sh <livraison> --controler` | Vérifie la livraison et `.env`, sans rien changer, et affiche l'empreinte à comparer à celle de la fiche d'approbation |
+| `exploitation/repeter.sh <sauvegarde> <livraison>` | Démarre la nouvelle version sur une copie de la base reconstruite depuis cette sauvegarde, sans rien envoyer, compte, relit, puis efface la copie ; l'application n'est pas touchée |
+| `exploitation/installer-version.sh <livraison> --confirmer` | Sauvegarde, puis met la version en service ; l'interruption dure ce qu'annonce la répétition, plus la sauvegarde |
+| `exploitation/installer-version.sh --revenir --confirmer` | Remet la version d'avant et les données de cette sauvegarde ; **ce qui a été saisi depuis est perdu** |
+
+Répéter sur une sauvegarde du jour, après `--controler` et avant `--confirmer`, et rendre `local/repetition.json` à
+l'analyste : ce compte rendu ne porte que des nombres et des noms du modèle. La sauvegarde, elle, ne quitte jamais
+l'exploitation. Avec un écart, ne pas installer. Avant de rouvrir, se connecter et ouvrir un dossier en cours : passé ce
+moment, revenir en arrière perd des saisies. Si la migration échoue, elle est annulée en entier.
+
+Seule la version d'avant est gardée pour le retour. `local/versions/journal.log` garde une ligne par installation : date,
+personne, version, empreintes, sauvegarde. Les images des versions passées restent dans Docker : garder celle de la
+version d'avant, effacer les plus anciennes (`docker image rm`).
+
 ## Sauvegarder et restaurer
 
 | Commande | Effet |

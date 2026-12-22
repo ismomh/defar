@@ -75,7 +75,7 @@ describe('API du studio', () => {
       assert.equal(id, 'p1');
       assert.equal(cree.corps.statut, 'en attente');
       assert.equal(cree.corps.valide, true, JSON.stringify(cree.corps.introduites));
-      assert.deepEqual(cree.corps.lignes.map((l) => l.signalements), [[], [], [], [], ['ajouté par hypothèse'], ['hors périmètre']]);
+      assert.deepEqual(cree.corps.lignes.map((l) => l.signalements), [[], [], [], [], ['ajouté par hypothèse'], ['hors périmètre', 'sensible']]);
       assert.ok(cree.corps.lignes.every((l) => l.changements.length && l.pourquoi));
       assert.ok(existsSync(join(dossier, '.defar/propositions/p1.json')), 'la proposition est enregistrée dans le projet');
       assert.ok(!readFileSync(join(dossier, 'modules/reservations/domain.json'), 'utf8').includes('MotifRejet'), 'rien n\'est écrit avant acceptation');
@@ -253,24 +253,26 @@ test('dans un navigateur : revue d\'une proposition et acceptation d\'une sélec
     await page.locator('wf-tabs[data-onglets="revue"] .wf-tab-btn', { hasText: 'Modèle' }).click();
     await page.locator('[data-vue-ecran] wf-specs').first().waitFor();
     assert.equal(await page.locator('[data-vue-ecran] wf-specs').getByText('Champ « Motif de rejet » ajouté', { exact: false }).count(), 1);
-    assert.equal(await page.getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
-    assert.equal(await page.locator('[data-ligne] details.studio-technique').count(), 6);
+    assert.equal(await page.locator('[data-ligne]').getByText('La transition « Rejeter » exige désormais « Motif de rejet ».', { exact: true }).count(), 1);
+    assert.equal(await page.locator('[data-ligne] details.studio-technique > summary', { hasText: 'Détail technique' }).count(), 6);
     assert.equal(await page.locator('details.studio-technique[open]').count(), 0);
     assert.equal(await page.getByText('/transitions/2/requires/1', { exact: false }).first().isVisible(), false);
-    // À trancher : ni cochées ni décochées d'office ; « Accepter » reste inactif tant qu'un point attend.
+    // Aucun choix d'office ; « Écrire dans le projet » reste inactif tant qu'il en manque un ; « Tout garder » laisse les points.
     const accepter = page.locator('[data-actions-revue] wf-button[data-action="accepter"] button');
     const compte = page.locator('[data-compte-revue]');
-    assert.equal(await page.locator('wf-checkbox[data-indice]').count(), 4, 'seules les lignes du périmètre ont une case');
+    assert.equal(await page.locator('wf-segmented[data-decision]').count(), 6, 'un choix par ligne');
     assert.equal(await page.locator('[data-point] [aria-checked="true"], [data-point] [aria-pressed="true"]').count(), 0, 'aucune décision prise d\'office');
     assert.equal(await accepter.isDisabled(), true);
-    assert.equal((await compte.textContent()).trim(), 'Tranchez les 2 points en attente');
+    assert.equal((await compte.textContent()).trim(), 'Il reste 6 choix à faire');
+    await page.locator('wf-button[data-action="revue-tout-garder"]').click();
+    assert.equal((await compte.textContent()).trim(), 'Il reste 2 choix à faire');
     await page.locator('[data-point="4"] button', { hasText: 'Garder' }).click();
     assert.equal(await accepter.isDisabled(), true, 'un point attend encore');
-    assert.equal((await compte.textContent()).trim(), 'Tranchez le point en attente');
+    assert.equal((await compte.textContent()).trim(), 'Il reste 1 choix à faire');
     await page.locator('[data-point="5"] button', { hasText: 'Écarter' }).click();
     assert.equal(await accepter.isDisabled(), false);
-    assert.equal((await compte.textContent()).trim(), '5 lignes retenues sur 6');
-    // L'API reçoit la liste des lignes retenues, comme avant : cochées + gardées.
+    assert.match((await compte.textContent()).trim(), /^5 lignes gardées sur 6/);
+    // L'API reçoit la liste des lignes retenues, les lignes gardées.
     const envoyes = [];
     page.on('request', (r) => { if (r.method() === 'POST' && /\/accepter$/.test(r.url())) envoyes.push(JSON.parse(r.postData())); });
     await page.locator('[data-actions-revue] wf-button[data-action="accepter"]').first().click();

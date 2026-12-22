@@ -7,7 +7,7 @@
 import { etat } from './etat.js';
 
 /** Gestes à refaire soi-même : ils décident, écrivent ou suppriment sur la foi de ce que la page montrait. */
-const DECISIONS = new Set(['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'approuver-rendu', 'bon-signer', 'bon-fabriquer', 'brouillon-abandonner', 'brouillon-publier', 'brouillon-revenir-confirmer', 'confirmation-valider', 'conv-envoyer', 'hypothese-confirmer', 'hypothese-rejeter', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'saisie-envoyer', 'saisie-reappliquer', 'annuler-saisie', 'refaire-saisie', 'deposer-gabarit', 'deposer-fichier-import']);
+const DECISIONS = new Set(['accepter', 'accepter-brouillon', 'refuser', 'recalculer', 'approuver-rendu', 'bon-signer', 'bon-fabriquer', 'brouillon-abandonner', 'brouillon-publier', 'brouillon-revenir-confirmer', 'confirmation-valider', 'conv-envoyer', 'hypothese-confirmer', 'hypothese-rejeter', 'revue-brouillon-demander', 'revue-demander', 'revue-retour', 'saisie-envoyer', 'saisie-reappliquer', 'annuler-saisie', 'refaire-saisie', 'deposer-gabarit', 'deposer-fichier-import', 'maj-decider', 'maj-garder', 'maj-preparer', 'maj-rouvrir', 'revue-tout-garder']);
 const DOUBLE_CLIC = 500; // ms : le second clic d'un double clic n'est pas un geste de plus
 const DELAI_AVIS = 300; // ms : un clic gardé et fait aussitôt ne fait rien clignoter
 

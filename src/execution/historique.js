@@ -16,8 +16,11 @@ export const TABLE = '_history';
 export const TAILLE_PAR_DEFAUT = 50;
 export const TAILLE_MAXIMALE = 200;
 
-/** Sortes d'entrées que le paramètre kind peut retenir (docs/conception-suivi-contrat.md, décision 7). */
-export const SORTES = ['created', 'transition', 'step', 'closed'];
+/**
+ * Sortes d'entrées que le paramètre kind peut retenir (docs/conception-suivi-contrat.md, décision 7). migrated : état
+ * retiré par une mise à jour, écrite par la migration d'une cible (docs/conception-mise-a-jour.md, M8), jamais ici.
+ */
+export const SORTES = ['created', 'transition', 'step', 'closed', 'migrated'];
 
 /**
  * Paramètres order et kind de GET …/_history, contrôlés avant tout accès (une valeur inconnue est un 400,

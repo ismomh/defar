@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { ouvrirZip } from '../../src/tableur/zip.js';
@@ -16,7 +16,7 @@ const ADMIN = 'oumar@exemple.test';
 const PHRASE = 'trois baobabs au bord';
 const sauvegardes = mkdtempSync(join(tmpdir(), 'defar-essai-sauvegardes-'));
 const env = {
-  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai',
+  ...process.env, COMPOSE_PROJECT_NAME: 'defar-studio-essai', COMPOSE_FILE: [join(ICI, 'compose.yaml'), join(ICI, 'compose.essai.yaml')].join(delimiter), COMPOSE_DISABLE_ENV_FILE: '1', DEFAR_IMAGE_STUDIO: 'defar-studio-web:essai',
   DEFAR_NOM_STUDIO: 'studio.localhost', DEFAR_NOM_ESSAI: 'essai-studio.localhost', DEFAR_CERTIFICAT: 'interne',
   DEFAR_STUDIO_ADMINISTRATEUR: ADMIN, DEFAR_MEMOIRE: '3g', DEFAR_SAUVEGARDES: sauvegardes,
 };
@@ -49,6 +49,7 @@ async function demarrer() {
       console.error(e.stderr);
       if (essai === 3 || !/address already in use/.test(e.stderr)) throw e;
       try { console.error(`Port déjà pris :\n${lancer('ss', ['-tanp', '( sport = :80 or sport = :443 )'])}`); } catch { /* ss absent */ }
+      composerEnSilence('rm', '--stop', '--force', 'mandataire'); // sans quoi il repartirait sans ses ports
       await attendre(5000);
     }
   }

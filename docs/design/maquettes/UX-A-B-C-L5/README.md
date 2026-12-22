@@ -47,7 +47,7 @@ Chaque maquette a ses moments clés, un thème sombre, une largeur de 1024 px et
 
 - UX-A : lecture du bon par le studio (`bon-de-livraison.json`), lancement de la fabrication, et un lieu où garder les réserves lues et les signatures. Rien n'existe pour ces deux derniers. Les phrases des réserves sont aujourd'hui des textes techniques : il leur faut un titre, une explication et un lien par sorte.
 - UX-B : une explication étape par étape rendue par le moteur de référence ; aujourd'hui il donne la réponse, pas le raisonnement.
-- UX-C : le classement « sensible » des lignes d'une comparaison, et le rejeu des scénarios sur une sélection partielle.
+- UX-C : le classement « sensible » des lignes d'une comparaison, et le rejeu des scénarios sur une sélection partielle. *Fait : `src/sensibles.js`, `src/studio/rejeu.js`.*
 - UX-L5 : modifier et retirer un événement ou une réaction, retirer un traitement ou un service : aucune opération typée dédiée n'a été trouvée. Planifier un traitement, importer un contrat et gérer une référence séquentielle existent déjà.
 
 ## Limites

@@ -13,7 +13,7 @@ import { lireLaPage, vuePublier, vueVersions } from './publication.js';
 import { vueAccueil } from './vue-accueil.js';
 import { vueAnomalies } from './vue-anomalies.js';
 import { vueAssistant } from './vue-assistant.js';
-import { fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
+import { chargerEssaiTraitement, fichesAutomatismes, vueAutomatismes } from './vue-automatismes.js';
 import { vueBesoin } from './vue-besoin.js';
 import { vueBon } from './vue-bon.js';
 import { vueBrouillon } from './vue-brouillon.js';
@@ -29,11 +29,13 @@ import { chargerApercuDocument, fichesDocuments, vueDocuments } from './vue-docu
 import { chargerEssaiReprise, fichesReprises, vueReprises } from './vue-reprises.js';
 import { vuePropositions } from './vue-propositions.js';
 import { fichesRegles, vueRegles } from './vue-regles.js';
-import { chargerApercu, lireVues, vueRevue } from './vue-revue.js';
+import { chargerApercu, chargerRejeu, lireVues, vueRevue } from './vue-revue.js';
 import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
 import { chargerScenarios, fichesScenarios, vueScenarios } from './vue-scenarios.js';
 import { vueStructures } from './vue-structures.js';
+import { effetDeLaVue } from './effet-donnees.js';
+import { vueEffet, vueLivrees } from './vue-versions.js';
 // Après les autres vues : leurs surfaces s'inscrivent dans saisie.js (derivations, constructeurs), qui doit être évalué.
 import { fichesApplication, vueApplication } from './vue-application.js';
 import { fichesEssai, vueEssai } from './vue-essai.js';
@@ -41,7 +43,7 @@ import { fichesEssai, vueEssai } from './vue-essai.js';
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
-  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin, bon: vueBon, publier: vuePublier, versions: vueVersions, membres: vueMembres,
+  accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, livrees: vueLivrees, effet: vueEffet, besoin: vueBesoin, bon: vueBon, publier: vuePublier, versions: vueVersions, membres: vueMembres,
   objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai, scenarios: vueScenarios,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
@@ -273,6 +275,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (r.vue === 'structures' && etat.structures?.empreinte !== index.empreinte) etat.structures = await appeler('GET', '/api/modele/structures');
   if (r.vue === 'scenarios') await chargerScenarios(r);
   // « Expliquer un droit » : la question est dans l'adresse, la réponse se recalcule sur l'état courant.
+  if (r.element?.sorte === 'nouvelAutomatisme') etat.creationAutomatisme = await appeler('GET', `/api/automatismes/creation?${new URLSearchParams(r.element.module ? { module: r.element.module } : {})}`);
   if (r.element?.sorte === 'explication') etat.explication = await appeler('GET', `/api/modele/explication?${location.hash.split('?')[1] ?? ''}`);
   let proposition = null;
   let vues = null;
@@ -282,11 +285,10 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (r.vue === 'revue') {
     try { proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { proposition = null; }
     // Nouvelle proposition affichée, ou proposition qui repasse « en attente » sous les yeux de l'analyste
-    // (retour en arrière dans le brouillon fait ailleurs) : lignes du périmètre cochées, lignes à trancher
-    // sans décision. Une sélection prise sur la proposition décidée ne vaut rien (elle était vide).
+    // (retour en arrière dans le brouillon fait ailleurs) : aucun choix
+    // n'est fait d'avance.
     if (proposition && (avant !== proposition.id || (proposition.statut === 'en attente' && avantStatut !== 'en attente'))) {
-      etat.selection = S.selectionInitiale(proposition);
-      etat.decisions = {};
+      Object.assign(etat, { decisions: {}, entraines: [], rejeu: null, rejeuCle: null, effets: null });
       etat.persona = null;
       etat.personasRevue = [];
       etat.indirectsOuverts = { groupes: [], ecrans: [] };
@@ -297,7 +299,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
     if (proposition) etat.sujetRevue = proposition.id;
     if (proposition) {
       // Les vues métier ne changent qu'avec la proposition, les lignes retenues ou l'état sur lequel elle s'applique.
-      const cle = JSON.stringify([proposition.id, proposition.statut, proposition.statut === 'en attente' ? S.etatRevue(proposition, etat.selection, etat.decisions).retenues : null]);
+      const cle = JSON.stringify([proposition.id, proposition.statut, proposition.statut === 'en attente' ? S.etatRevue(proposition, etat.decisions, etat.entraines.map((x) => x.indice)).composees : null]);
       const memes = etat.vues && etat.vuesCle === cle && JSON.stringify(projet) === JSON.stringify(etat.projet);
       if (memes) { vues = etat.vues; vuesCle = cle; } else {
         etat.proposition = proposition;
@@ -324,25 +326,28 @@ export async function charger({ garderMessage = false, siChange = false, differe
       vuesCle = cle;
     }
   }
+  const miseAJour = await effetDeLaVue(r, Boolean(reduit.brouillon));
   if (r.vue === 'assistant' && !etat.moteur) etat.moteur = await appeler('GET', '/api/moteur').catch(() => null);
   const brouillon = r.vue === 'brouillon' ? await appeler('GET', '/api/brouillon') : etat.brouillon;
   const besoin = r.vue === 'besoin' ? await appeler('GET', '/api/besoin') : etat.besoin;
   const bon = r.vue === 'bon' ? await appeler('GET', '/api/bon') : etat.bon;
   const c = conversation.conversation;
   const vuesFiches = fiches.map((f) => { const x = ficheDe(f); return x?.empreinte ?? x?.erreur ?? null; });
-  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
+  const signature = JSON.stringify([r, projet, propositions, c && { ...c, evenements: undefined, cout: undefined }, proposition, vues, brouillon, besoin, r.vue === 'bon' ? bon : null, r.vue === 'relecture' ? relecture : null, miseAJour, vuesFiches, r.vue === 'anomalies' ? etat.anomalies : null, r.vue === 'structures' ? etat.structures?.empreinte ?? null : null, r.element?.sorte === 'explication' ? etat.explication : null, r.element?.sorte === 'nouvelAutomatisme' ? etat.creationAutomatisme : null, r.vue === 'scenarios' ? [etat.scenarios, etat.passage] : null, index.empreinte]);
   const signatureProjet = JSON.stringify(projet);
   if (signatureProjet !== etat.signatureProjet) { etat.apercu = null; etat.modeleApercu = null; }
-  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, signatureProjet });
+  Object.assign(etat, { projet, propositions, conversation: c, proposition, vues, vuesCle, brouillon, besoin, bon, relecture, miseAJour, signatureProjet });
   if (siChange && signature === etat.signature) { majConversation(); return; }
   etat.signature = signature;
   if (!garderMessage) etat.message = null;
   if ((siChange || differer) && saisieEnCours()) { etat.aRedessiner = true; return; }
   dessiner();
   chargerApercu();
+  chargerRejeu();
   chargerApercuModele();
   chargerCreation();
   chargerApercuDocument();
   chargerEssaiReprise();
+  chargerEssaiTraitement();
   lireLaPage();
 }

@@ -457,11 +457,11 @@ describe('studio : vue des automatismes', () => {
     assert.throws(() => decrireElement(conges(), { sorte: 'automatisme', module: 'conges', fonctionnalite: 'saisir-demandes', nom: 'workflow' }), /n'existe pas/);
   });
 
-  test('menu : l\'entrée « Automatismes » n\'apparaît que si le modèle en décrit', () => {
+  test('menu : l\'entrée « Automatismes » toujours là, avec son compte (maquette UX-L5)', () => {
     const avec = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{ automatismes: [{}, {}] }] }, vue: 'automatismes' })));
     assert.ok(avec.includes('*[clock]Automatismes@#/modele/automatismes{2}'), avec.join('\n'));
     const sans = JSON.parse(JSON.stringify(S.itemsMenu({ projet: { modules: [{}] }, vue: 'accueil' })));
-    assert.ok(!sans.some((x) => x.includes('Automatismes')));
+    assert.ok(sans.includes('[clock]Automatismes@#/modele/automatismes{0}'));
   });
 
   test('API du studio : l\'index et la fiche d\'un automatisme portent les automatismes (GET /api/modele retiré)', async () => {
@@ -505,9 +505,9 @@ describe('studio : vue des automatismes', () => {
       await page.waitForFunction(() => location.hash === '#/modele/automatismes/conges/valider-demandes/sirh');
       await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"]').waitFor();
       // Le JSON est replié : visible seulement une fois le dépliant ouvert.
-      const json = page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] details pre');
+      const json = page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] .studio-technique pre');
       assert.equal(await json.isVisible(), false);
-      await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] details summary').click();
+      await page.locator('[data-modele-automatisme="conges:valider-demandes:sirh"] .studio-technique summary').click();
       assert.match(await json.textContent(), /"contract": "contracts\/sirh\.openapi\.json"/);
       await page.goto(`${studio.adresse}#/modele/automatismes/conges`);
       await page.locator('[data-reactions]').waitFor();
@@ -554,7 +554,7 @@ describe('assistant : opérations des types et documentation de référence', ()
   test('résumé du catalogue : les opérations de chaque type', () => {
     const r = resumerCatalogue(CATALOGUE);
     assert.deepEqual(r.modules.planification.operations, { 'job.planifier': 'Planifier un traitement', 'job.modifierPlanification': 'Modifier un traitement planifié' });
-    assert.deepEqual(Object.keys(r.modules.integrations.operations), ['service.declarerService', 'service.importerContrat', 'service.choisirOperations']);
+    assert.deepEqual(Object.keys(r.modules.integrations.operations), ['service.declarerService', 'service.modifierService', 'service.importerContrat', 'service.choisirOperations']);
   });
 
   test('reference_lire : l\'application d\'épreuve des primitives est lisible', () => {

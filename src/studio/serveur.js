@@ -21,17 +21,23 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
-import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
+import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
+import { vueMiseAJour } from './mise-a-jour.js';
+import { deciderAVenir, deposerRepetition, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
+import { ErreurDecision } from '../mise-a-jour/decisions.js';
+import { comparer as comparerVersions, lireVersion } from '../versions.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
+import { creerRejeu, effetsSurLeJeuDEssai } from './rejeu.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
 import { expliquerDroit } from './explication.js';
+import { choixDeCreation, essayerTraitement, exemplesDuFormat } from './fiche-automatisme.js';
 import { arbreDesStructures, modeleAvecStructures, personneDuJeuDEssai } from './structures.js';
 import { decrireElement, ElementInconnu } from './modele.js';
 import { elementDemande, ElementIntrouvable, ficheElement, SORTES_FICHE } from './fiches.js';
@@ -436,6 +442,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * « Ce que verra l'utilisateur » d'une proposition en attente, pour les lignes retenues (toutes sans
    * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
    */
+  const rejeu = creerRejeu({ catalogue });
   const apercus = new Map();
   async function apercuDe(id, indices, persona) {
     const p = session.proposition(id);
@@ -642,6 +649,25 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   }
 
   /**
+   * GET /api/automatismes/creation?module= : ce qu'il faut pour ajouter un automatisme ; /format?format= : ce que donne un
+   * modèle de numéro ; /essai?module=&fonctionnalite=&nom=&date= : prochains passages d'un traitement et enregistrements du jeu d'essai
+   * qu'il retiendrait à une date (maquette UX-L5, fiche-automatisme.js). Rien n'y est écrit.
+   */
+  async function automatisme(quoi, req) {
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams;
+    if (quoi === 'format') return exemplesDuFormat((q.get('format') ?? '').slice(0, 200));
+    const { espace } = etatCourant();
+    if (quoi === 'creation') return choixDeCreation(espace, q.get('module'));
+    const date = q.get('date') || null;
+    if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) throw new ErreurHttp(400, 'la date de l\'essai s\'écrit AAAA-MM-JJ');
+    const contexte = await contexteDExecution(espace, catalogue);
+    if (!contexte.valide) return { indisponible: 'modele', erreurs: contexte.erreurs };
+    const r = essayerTraitement(contexte, { module: q.get('module'), fonctionnalite: q.get('fonctionnalite'), nom: q.get('nom'), date });
+    if (!r) throw new ErreurHttp(404, 'ce traitement n\'existe pas dans le modèle actuel');
+    return r;
+  }
+
+  /**
    * Groupe « Modèle » : aperçu d'un écran pour un persona (huit gardés, par empreinte de l'espace). Les vues du
    * groupe lisent l'index et la fiche d'un élément ; GET /api/modele, qui rendait tout le modèle, est retiré
    * (docs/conception-studio-echelle.md, étape 4).
@@ -755,6 +781,54 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   async function relectureCourante() {
     const { fiche, projet, copie } = espacesDuBrouillon();
     return relectureDuBrouillon(session.dossier, { fiche, projet, copie, catalogue });
+  }
+
+  // ---- Mise à jour d'une application en service (docs/conception-mise-a-jour.md, M12)
+
+  /** Modèle à comparer à la version en service : celui du brouillon ouvert, ou du projet publié. */
+  async function etatDeMiseAJour(de) {
+    if (!['brouillon', 'projet'].includes(de)) throw new ErreurHttp(400, 'état attendu : « brouillon » ou « projet »');
+    const ouvert = Boolean(session.brouillon());
+    if (de === 'brouillon' && !ouvert) throw new ErreurHttp(409, 'aucun brouillon ouvert');
+    const espace = de === 'projet' && ouvert ? ouvrirEspace(session.dossier, { catalogue, tolerant: true }) : session.actualiser();
+    const modele = await modeleResolu(espace, catalogue);
+    if (!modele) throw new ErreurHttp(422, `${de === 'projet' ? 'le projet' : 'le brouillon'} a des erreurs : corrigez-les pour voir l'effet sur les données`, { code: 'projet-invalide' });
+    return { modele, ...(de === 'brouillon' ? { copie: dossierBrouillon(session.dossier) } : {}) };
+  }
+  const repondreMiseAJour = async (etat) => ({ ...vueMiseAJour(session.dossier, etat), acteur: acteurCourant()?.nom ?? null, brouillon: Boolean(session.brouillon()) });
+
+  /** GET /api/mise-a-jour?etat=brouillon|projet : questions, changements automatiques, version préparée. */
+  const miseAJourCourante = async (req) => repondreMiseAJour(await etatDeMiseAJour(new URL(req.url, 'http://127.0.0.1').searchParams.get('etat') ?? 'projet'));
+
+  /** POST /api/mise-a-jour/decider { etat, question, choix, valeur?, confirmePerte?, par } : la réponse de l'analyste, lui seul. */
+  async function deciderLaMiseAJour(corps) {
+    const etat = await etatDeMiseAJour(corps.etat);
+    const par = acteurCourant()?.nom ?? (typeof corps.par === 'string' ? corps.par.trim() : '');
+    if (par.length > 120) throw new ErreurHttp(400, 'nom trop long (120 caractères au plus)');
+    await session.section(() => deciderAVenir(session.dossier, etat, { question: corps.question, choix: corps.choix, ...(corps.valeur === undefined ? {} : { valeur: corps.valeur }), confirmePerte: corps.confirmePerte === true, par }));
+    return repondreMiseAJour(etat);
+  }
+
+  /**
+   * POST /api/mise-a-jour/preparer { version } : archive la version, toutes les questions répondues. Un numéro différent de
+   * celui du projet y est d'abord écrit, par une proposition de source « analyste ».
+   */
+  async function preparerLaVersion({ version }) {
+    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new ErreurHttp(400, 'un numéro de version s\'écrit avec trois nombres, par exemple 0.2.0', { code: 'version-invalide' });
+    await session.section(async ({ proposer, accepter }) => {
+      const { modele } = await etatDeMiseAJour('projet');
+      if (modele.app.version !== version) {
+        if (session.brouillon()) throw new ErreurHttp(409, 'un brouillon est ouvert : publiez-le ou abandonnez-le avant de changer le numéro de version', { code: 'brouillon-ouvert' });
+        const enService = versionEnService(versionsArchivees(session.dossier));
+        if (enService && comparerVersions(lireVersion(version), lireVersion(enService.version)) <= 0) throw new ErreurHttp(409, `la version ${enService.version} est en service : donnez un numéro plus grand`, { code: 'version-non-augmentee' });
+        const { plan } = miseAJourAVenir(session.dossier, { modele });
+        if (plan?.pending) throw new ErreurHttp(409, 'il reste des décisions à prendre', { code: 'decisions-manquantes' });
+        const p = await proposer({ demande: `Numéro de la prochaine version : ${version}`, perimetre: [{ application: true }], operations: [{ op: 'remplacer', fichier: 'app.json', chemin: '/version', valeur: version, pourquoi: 'numéro donné à la préparation de la version' }] }, { source: 'analyste' });
+        await accepter(p.id, null);
+      }
+      await preparerVersion(session.dossier, { catalogue, complete: true });
+    });
+    return repondreMiseAJour(await etatDeMiseAJour('projet'));
   }
 
   /** GET /api/brouillon/vues : vues métier de la différence finale (modèles résolus des deux états), gardées par état. */
@@ -1195,6 +1269,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       session.proposition(m[1]);
       return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
     }
+    // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
+    m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);
+    if (methode === 'GET' && m) {
+      const p = session.proposition(m[1]);
+      if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${m[1]} est ${p.statut} : ses scénarios ne se rejouent que tant qu'elle attend une décision`);
+      const espace = session.actualiser();
+      if (m[2] === 'effets') return { effets: await effetsSurLeJeuDEssai(espace, p, { catalogue }) };
+      return rejeu.jouer(espace, p, (indicesDe(req) ?? p.lignes.map((l) => l.indice)).filter((i) => i < p.operations.length));
+    }
     m = /^\/api\/propositions\/(p\d+)\/(revue|retours)$/.exec(chemin);
     if (methode === 'POST' && m) {
       const corps = await lireCorps(req);
@@ -1228,6 +1311,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/modele/element') return ficheCourante(req);
     if (methode === 'GET' && chemin === '/api/modele/recherche') return rechercher(req);
     if (methode === 'GET' && chemin === '/api/modele/structures') return structuresDuModele(req);
+    if (methode === 'GET' && /^\/api\/automatismes\/(creation|format|essai)$/.test(chemin)) return automatisme(chemin.split('/').at(-1), req);
     if (methode === 'GET' && chemin === '/api/modele/explication') return explicationDuDroit(req);
     if (methode === 'GET' && chemin === '/api/modele/apercu') return apercuDuModele(req);
     if (methode === 'POST' && chemin === '/api/ecrans/preparer') return preparerUnEcran(await lireCorps(req));
@@ -1273,6 +1357,20 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       };
     }
     if (methode === 'GET' && chemin === '/api/brouillon/relecture') return relectureCourante();
+    // ---- Mise à jour de l'application en service
+    if (methode === 'GET' && chemin === '/api/mise-a-jour') return miseAJourCourante(req);
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/decider') return deciderLaMiseAJour(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/preparer') return preparerLaVersion(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/repetition') {
+      const { rapport } = await lireCorps(req);
+      await session.section(() => deposerRepetition(session.dossier, rapport));
+      return repondreMiseAJour(await etatDeMiseAJour('projet'));
+    }
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/rouvrir') {
+      await lireCorps(req);
+      await session.section(() => rouvrirPreparation(session.dossier));
+      return repondreMiseAJour(await etatDeMiseAJour('projet'));
+    }
     if (methode === 'GET' && chemin === '/api/brouillon/vues') return vuesDuBrouillon();
     if (methode === 'GET' && chemin === '/api/brouillon/apercu') return apercuDuBrouillon(req);
     if (methode === 'POST' && chemin === '/api/brouillon/revue') return demanderRevueBrouillon(await lireCorps(req));
@@ -1438,6 +1536,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       if (e instanceof RefusSaisie) return envoyer(res, 409, { erreur: e.message, code: e.code, ...(e.pile ? { pile: e.pile } : {}) });
       if (e instanceof RefusBon) return envoyer(res, e.code === 'aucun-bon' ? 404 : 409, { erreur: e.message, code: e.code });
       if (e instanceof ErreurEcriture) return envoyer(res, 409, { erreur: e.message, code: e.code ?? null });
+      if (e instanceof ErreurMiseAJour || e instanceof ErreurDecision) return envoyer(res, 409, { erreur: e.message, code: e.code });
       if (e instanceof ErreurEdition) return envoyer(res, 400, { erreur: e.message, indice: e.indice ?? null, ...(e.code ? { code: e.code } : {}), ...(e.champ ? { champ: e.champ } : {}) });
       if (e?.name === 'ProjetInvalide') return envoyer(res, 409, { erreur: e.message, anomalies: e.anomalies });
       return envoyer(res, 500, { erreur: e.message });
