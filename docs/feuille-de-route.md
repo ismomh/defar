@@ -14,10 +14,10 @@
 | Lot | État | Ce qui reste avant de dire « fini » |
 |---|---|---|
 | **L0** Gouvernance | **Fait** | — |
-| **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports **conçus** (DA-19) | export Excel (lancé), puis délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
+| **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel fait** | délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
-| **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, tests de panne des événements (DA-11), trois vues du studio |
-| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) | L5-2, L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
+| **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) ; charge **faite** (DA-31, [`tenue-en-charge.md`](tenue-en-charge.md)) | contrôles plus larges, sécurité et journal probant, tests de panne des événements (DA-11), trois vues du studio |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
@@ -30,29 +30,28 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | Ligne | Travaux, dans l'ordre | Code touché |
 |---|---|---|
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
-| **B. Rapports et tâches** | export Excel → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
-| **C. Écrans des applications** | L5-2 → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
+| **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
+| **C. Écrans des applications** | fin de L5-2 (vues d'une liste) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, maquette validée | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | **fait** : versions du socle et du client, manifeste, Compose et HTTPS, restauration, supervision (DA-27) → tests de panne des événements (DA-11), **après A** | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
-| **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
+| **F. Charge** | **fait** (DA-31) | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
-| **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, après maquette | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
+| **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, maquette validée | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
 | **H. Conceptions, sans code** | délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
 
-**Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export passe d'abord) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
+**Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export est passé) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
 
 ### Ce qui attend Ismaël
 
-Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus rien à produire, seulement à regarder.
+Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus de maquette à produire, seulement à regarder.
+
+**Aucune maquette n'attend plus sa validation.** Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
 
 | Sujet | Attendu | Bloque |
 |---|---|---|
-| Effet d'une mise à jour sur les données | valider la maquette UX-D (confiée au fil du L3) | l'étape 6 de L3 |
-| Studio Web (L7) | valider la maquette UX-E (confiée au fil du L7) ; répondre aux points de la section 10 de [sa conception](conception-studio-web.md), dont l'hébergement | l'accueil et la mise en ligne, pas les premiers travaux |
-| Vue du bon, explication des droits, revue des nouveaux scénarios | valider les maquettes UX-A, UX-B, UX-C (à dessiner) | les trois vues du studio de L4 |
-| Automatismes et numérotation | valider la maquette UX-L5 (à dessiner) | ces surfaces du studio |
+| Studio Web (L7) | un serveur et deux noms d'adresse ; la clé de sa console Claude s'il veut l'assistant partagé, posée sur le serveur, jamais dans un message | la mise en ligne, pas les travaux |
 
-La maquette UX-S (écrans et scénarios sans IA) est validée. L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
+L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
 
@@ -92,7 +91,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
 
-**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel, est lancée ; les délais par étape et les lignes répétées suivent, éprouvés sur les projets fictifs du dépôt puisque le pilote vient après (DA-24).
+**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel ou CSV fait par le serveur, est **réalisée** le même jour ; les délais par étape et les lignes répétées suivent, éprouvés sur les projets fictifs du dépôt puisque le pilote vient après (DA-24).
 
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
@@ -120,7 +119,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
 - **Dépendances :** aucune depuis le report du pilote (DA-24). Les cas de mise à jour viennent des projets fictifs du dépôt en deux versions (`epreuve-documents`, `pilote-formulaires`), comme le prévoit la section 10 de la conception. Les points de sa section 9 (« Ce que le pilote peut remettre en cause ») restent des risques acceptés, à relire au pilote.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
-- **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7) ; maquette UX-D.
+- **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7).
 
 ### L4 — Maturité pour une première mise en production (rang 10)
 
@@ -191,8 +190,8 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 L0, L1 (reprise), L5-1 et conception de L3 : faits
       │
       ├─ A. L3 ► G. journal probant
-      ├─ B. export Excel ► tâches ► reste des rapports
-      ├─ C. L5-2 ► thème ► L5-3 et sélection de lignes
+      ├─ B. export Excel (fait) ► tâches ► reste des rapports
+      ├─ C. fin de L5-2 ► thème ► L5-3 et sélection de lignes
       ├─ D. studio sans IA
       ├─ I. Studio Web (L7), étapes 1 et 2
       ├─ E. exploitation et livraison (L4)

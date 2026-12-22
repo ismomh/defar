@@ -170,6 +170,40 @@ test('le panneau se tire, recouvre la liste sans la rétrécir, et garde sa larg
   expect(b.x + b.width).toBeLessThanOrEqual((await panneau(page).boundingBox())!.x);
 });
 
+test('colonnes : masquées, déplacées et tirées, gardées au rechargement', async ({ page }) => {
+  await connecter(page, 'fatou', SALLES);
+  const titres = page.locator('.df-tableau thead th[aria-label]');
+  await expect(titres.first()).toBeVisible();
+  const depart = await titres.evaluateAll((l) => l.map((t) => t.getAttribute('aria-label')!));
+  await page.getByRole('button', { name: 'Affichage' }).click();
+  const menu = page.getByRole('group', { name: 'Colonnes' });
+  await menu.getByRole('button', { name: `Reculer ${depart[1]}` }).click();
+  await menu.getByRole('checkbox', { name: depart[2]! }).uncheck();
+  await page.keyboard.press('Escape');
+  await page.locator('h1').first().click();
+  // La poignée suit la souris, dans le corps du tableau comme dans son en-tête collant.
+  const bord = page.getByRole('separator', { name: `Largeur de la colonne ${depart[0]}` });
+  const colonne = page.getByRole('columnheader', { name: depart[0], exact: true });
+  const avant = (await colonne.boundingBox())!.width;
+  const b = (await bord.boundingBox())!;
+  await page.mouse.move(b.x + 4, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 64, b.y + b.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await colonne.boundingBox())!.width - avant)).toBeGreaterThan(50);
+  await expect(page).not.toHaveURL(/tri=/);
+  await page.reload();
+  await expect(titres.first()).toBeVisible();
+  const attendu = [depart[0], depart[1], ...depart.slice(3)];
+  expect(await titres.evaluateAll((l) => l.map((t) => t.getAttribute('aria-label')!))).toEqual(attendu);
+  expect(Math.round((await colonne.boundingBox())!.width - avant)).toBeGreaterThan(50);
+  if (process.env.CAPTURE) {
+    await page.getByRole('button', { name: 'Affichage' }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: process.env.CAPTURE });
+  }
+});
+
 test('vue partagée : la liste se rétrécit, reste utilisable, et chaque côté défile pour lui', async ({ page }) => {
   await connecter(page, 'fatou', SALLES);
   const tableau = page.locator('.df-tableau').first();
