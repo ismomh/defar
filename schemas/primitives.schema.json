@@ -124,7 +124,7 @@
     },
     "capability": {
       "type": "string",
-      "pattern": "^(timers/1|services/1|systemTransitions/1|settings/1|organization/1|dataScope/1|delegation/1|documents/1|excludedApprovers/1|exports/1|import/1|sequences/1|element:[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*/[1-9][0-9]*)$",
+      "pattern": "^(timers/1|services/1|systemTransitions/1|settings/1|organization/1|dataScope/1|changes/1|delegation/1|documents/1|excludedApprovers/1|exports/1|import/1|sequences/1|element:[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][A-Za-z0-9]*/[1-9][0-9]*)$",
       "message": "capacité attendue parmi timers/1, services/1, systemTransitions/1, settings/1, organization/1, dataScope/1, delegation/1, documents/1, excludedApprovers/1, exports/1, import/1, sequences/1 ou element:<module fournisseur>:<type>/<version>"
     },
     "origin": {

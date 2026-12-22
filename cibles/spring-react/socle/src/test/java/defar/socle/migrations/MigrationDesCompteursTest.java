@@ -69,7 +69,7 @@ class MigrationDesCompteursTest {
         Modele v1 = documents().charger();
         jdbc.execute(Migration.initiale(Schema.de(v1, 7), "v1, socle des documents").sql());
         assertEquals(List.of("colonne « defar_approbation.auteur_declare » absente (text)", "colonne « defar_approbation.definition » absente (text)",
-                "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent", "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_remplacement » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"),
+                "index « ix_defar_approbation_etapes » absent", "index « ix_defar_notification_boite » absent", "index « ix_defar_notification_non_lues » absent", "table « defar_compteur » absente", "table « defar_courriel » absente", "table « defar_remplacement » absente", "table « defar_modification » absente", "table « defar_reprise » absente", "table « defar_reprise_ligne » absente", "table « defar_version » absente"),
                 VerificationDeLaBase.verifier(jdbc, Schema.de(v1)).ecarts());
         Migration suivante = Migration.suivante(v1, 7, v1, Renommages.AUCUN, "v1, socle de la numérotation");
         assertEquals(List.of(), suivante.aDecider());
