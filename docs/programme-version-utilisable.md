@@ -182,6 +182,8 @@ Réalisé du 15 au 17 décembre 2026 ([`conception-reprise.md`](conception-repri
 
 ### 10. Rang de charge
 
+Réalisé le 22 décembre 2026 ([`tenue-en-charge.md`](tenue-en-charge.md)) : 10 personnes en même temps et 100 000 demandes par an tenues sur trois ans de données fictives ; `/api/tasks` et les notifications ne lisent plus que ce qui concerne la personne. Le constat ci-dessous date d'avant.
+
 | Constat | Verdict | Preuve |
 |---|---|---|
 | Performances dans « Hors du champ » | V | `chaine.js`:31 |

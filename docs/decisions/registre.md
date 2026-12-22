@@ -354,6 +354,16 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
 - **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Sauvegarder et restaurer ».
 
+### DA-31 — Tenue en charge : cible, seuils et réglages de la base
+- **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
+- **Contexte :** chantier 10, PERF-01 à PERF-05. Sur trois ans de demandes fictives, les compteurs, les tâches et les listes dépassaient les seuils.
+- **Options :** (a) corriger les requêtes, ajouter des index et régler la connexion ; (b) un cache dans l'application ; (c) des tables de synthèse tenues à chaque écriture.
+- **Recommandation et raison :** (a). Il suffit, et rien n'est recopié : (b) risque de mêler les droits de deux personnes et ment entre deux instances ; (c) a été essayé pour les approbateurs, sans gain mesurable.
+- **Conséquences :** tables du système en version 10 (index seuls) ; `plan_cache_mode` et `random_page_cost` fixés par connexion ; contrat inchangé. Le banc se lance à la main, hors de l'intégration continue ; `TenueEnChargeTest` y garde le nombre de requêtes par page.
+- **Limite connue :** la liste d'une personne qui a signé près de 150 000 demandes prend environ 0,6 s (p95), pour un seuil de 0,5 s.
+- **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
