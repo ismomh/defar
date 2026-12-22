@@ -235,7 +235,12 @@ public final class Routeur {
             });
         }
 
-        route("GET", "tasks", c -> Reponse.ok(paginer(moteur.processus().taches(c.session()), c.requete())));
+        route("GET", "tasks", c -> {
+            List<Map<String, Object>> taches = moteur.processus().taches(c.session());
+            // La structure se lit pour les seules tâches servies.
+            return Reponse.ok(page(c.requete(), taches.size(), (nombre, debut) -> moteur.processus().avecStructures(c.session(),
+                    taches.subList(debut.intValue(), (int) Math.min(debut + nombre, taches.size())))));
+        });
         route("GET", "tasks/count", c -> Reponse.ok(Map.of("count", moteur.processus().nombreDeTaches(c.session()))));
         route("GET", "notifications", c -> {
             boolean nonLues = "true".equals(c.requete().get("unread"));

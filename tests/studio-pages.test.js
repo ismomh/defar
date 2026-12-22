@@ -472,9 +472,9 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await menu.getAttribute('collapsible'), '');
     // Groupes, icônes, compteurs réels (aucune anomalie, une proposition en attente).
     assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Travail']);
-    // Quatorze entrées, dont « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
+    // Quinze entrées, dont « Bon de livraison », « Application », « Scénarios » et « Jeu d'essai » (studio sans l'assistant) : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
     // « Paramètres » y est toujours depuis la relecture de l'étape 9 (remarque 5).
-    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 14);
+    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 15);
     assert.equal((await menu.locator('.wf-sidebar-link', { hasText: 'Propositions' }).locator('.wf-sidebar-badge.is-alert').textContent()).trim(), '1');
     assert.equal(await menu.locator('.wf-sidebar-link.is-active').getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('nav[aria-label="Fil d\'Ariane"]').count(), 1);
@@ -488,7 +488,7 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await page.evaluate(() => localStorage.getItem('wf-sidebar:studio')), '1');
     assert.equal(await menu.locator('.wf-sidebar-toggle').getAttribute('aria-label'), 'Déplier le panneau');
     const noms = await menu.locator('.wf-sidebar-link').evaluateAll((liens) => liens.map((a) => a.getAttribute('aria-label')));
-    assert.equal(noms.length, 14);
+    assert.equal(noms.length, 15);
     assert.ok(noms.every(Boolean), 'chaque icône a un nom accessible');
     assert.ok(noms.includes('Vue d\'ensemble'));
     assert.ok((await page.locator('.wf-layout-sidebar').boundingBox()).width <= 64, 'rail de 60 px');

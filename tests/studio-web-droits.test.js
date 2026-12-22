@@ -55,7 +55,7 @@ describe('Studio Web : table des routes', () => {
   test('ce qui n\'est pas dans la table n\'a pas de règle', () => {
     for (const [m, c] of [['GET', '/api/inconnue'], ['DELETE', '/api/projet'], ['POST', '/api/projet'], ['GET', '/api/brouillon/publier'], ['GET', '/api/projet/'], ['GET', '//api/projet']]) assert.equal(regleDeLaRoute(m, c), null, `${m} ${c}`);
     assert.equal(permet(null, 'lire'), false);
-    assert.equal(permet('responsable', 'assistant'), false, 'l\'assistant n\'est ouvert à personne');
+    assert.deepEqual([permet('lecteur', 'assistant'), permet('concepteur', 'assistant')], [false, true], 'et une autorisation à part, vérifiée ailleurs');
   });
 });
 
@@ -88,7 +88,7 @@ describe('Studio Web : chaque route avec chaque droit', () => {
           if (permet(droit, acte)) continue; // les actes permis sont joués dans studio-web.test.js
           const r = await qui[n].appeler(methode, adresse);
           assert.equal(r.status, 403, `${n} ${methode} ${chemin}`);
-          assert.equal(r.corps.code, acte === 'assistant' ? 'assistant-eteint' : 'droit-insuffisant');
+          assert.equal(r.corps.code, 'droit-insuffisant');
         }
         if (permet('lecteur', acte) && methode === 'GET') {
           const r = await qui.fatou.appeler(methode, adresse);

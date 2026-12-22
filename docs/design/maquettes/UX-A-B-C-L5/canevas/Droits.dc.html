@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Posez votre question : toutes les combinaisons répondent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+.clair{--bg:#ffffff;--surface-sidebar:#f6f6f8;--surface-detail:#fbfbfd;--surface-muted:#f7f7f9;--surface-control:#ebebef;--surface-active:#e3e3e8;--ink:#1d1d1f;--ink-secondary:#6e6e73;--ink-tertiary:#3a3a3c;--ink-faint:#aeaeb2;--hairline:#e5e5ea;--hairline-soft:#f0f0f2;--control-border:#d2d2d7;--field-border:#86868b;--accent:#0071e3;--accent-ink:#0058b0;--accent-soft:#eaf2fd;--on-accent:#ffffff;--primary:#1d1d1f;--on-primary:#ffffff;--link:#0066cc;--added:#1e7a3a;--added-soft:#f1f8f3;--changed:#9a5200;--changed-soft:#fff6e8;--changed-ink:#5c3a00;--assumption:#5b3fb0;--removed:#b3261e;--status-ok:#34a853;--shadow-window:0 18px 40px -20px rgba(0,0,0,0.25);color-scheme:light}
+.sombre{--bg:#1c1c1e;--surface-sidebar:#232326;--surface-detail:#18181a;--surface-muted:#2a2a2d;--surface-control:#323235;--surface-active:#3a3a3d;--ink:#f5f5f7;--ink-secondary:#a1a1a6;--ink-tertiary:#d1d1d6;--ink-faint:#636366;--hairline:#38383a;--hairline-soft:#2c2c2e;--control-border:#48484a;--field-border:#7c7c80;--accent:#0a6fd8;--accent-ink:#64a8ff;--accent-soft:#1b2a3d;--on-accent:#ffffff;--primary:#f5f5f7;--on-primary:#1d1d1f;--link:#64a8ff;--added:#4cc774;--added-soft:#17281c;--changed:#f0a64a;--changed-soft:#33240f;--changed-ink:#ffd59a;--assumption:#b9a2ff;--removed:#ff6b61;--status-ok:#34c759;--shadow-window:0 18px 40px -20px rgba(0,0,0,0.6);color-scheme:dark}
+body{margin:0}a{color:var(--link)}a:hover{color:var(--accent-ink)}
+.at{font:400 13px/19px -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+.at *{box-sizing:border-box}.at button,.at input,.at select,.at textarea{font:inherit;color:inherit}
+.at h1,.at h2,.at h3,.at p,.at ul,.at ol{margin:0;padding:0}.at li{list-style:none}
+.at h1{font-size:19px;line-height:25px;font-weight:600;letter-spacing:-.015em}.at h2{font-size:15px;line-height:20px;font-weight:600}.at h3{font-size:13px;line-height:19px;font-weight:600}
+.at :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.i{color:var(--ink-secondary);font-size:12px;line-height:17px}.lb{font-size:11px;line-height:14px;font-weight:600;color:var(--ink-secondary)}
+.ok{color:var(--added)}.ko{color:var(--removed)}.mo{color:var(--changed)}.hy{color:var(--assumption)}.et{font-size:11px;line-height:14px;font-weight:600;white-space:nowrap}
+.r{display:flex;align-items:center;gap:8px}.r.w{flex-wrap:wrap}.p{display:flex;flex-direction:column}.g4{gap:4px}.g8{gap:8px}.g12{gap:12px}.g16{gap:16px}.g24{gap:24px}.f1{flex:1 1 auto;min-width:0}
+.b{height:32px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;border:1px solid var(--control-border);background:var(--bg);font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;flex-shrink:0}
+.b:hover{background:var(--surface-muted)}.b.a{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.b.n{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.b.d{background:var(--removed);border-color:var(--removed);color:var(--bg)}.b.t{border-color:transparent;background:transparent}.b.s{height:28px;padding:0 9px;font-size:12px}.b.c{width:28px;height:28px;padding:0}
+.b:disabled{background:var(--surface-control);border-color:var(--surface-control);color:var(--ink-secondary);cursor:not-allowed}
+.c{display:flex;flex-direction:column;gap:4px;min-width:0}.c>span:first-child{font-size:12px;line-height:17px;font-weight:500}
+.in,.at select{width:100%;height:32px;padding:0 10px;border:1px solid var(--field-border);border-radius:7px;background:var(--bg)}.at select{padding-right:6px}.in[aria-invalid=true]{border-color:var(--removed)}
+.k{display:flex;gap:8px;align-items:flex-start;cursor:pointer}.k input{width:16px;height:16px;margin:1px 0 0;flex-shrink:0;accent-color:var(--accent)}
+.at input::placeholder{color:var(--ink-secondary)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.bo{background:var(--surface-muted);border:1px solid var(--hairline);border-radius:12px;padding:16px}.av{background:var(--changed-soft);color:var(--changed-ink);border-radius:9px;padding:10px 12px}.es{background:var(--added-soft);border-radius:9px;padding:10px 12px}
+.sg{display:inline-flex;padding:2px;background:var(--surface-control);border-radius:8px}.sg button{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--ink-tertiary);font-size:12px;cursor:pointer}.sg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lk{border:0;background:none;padding:0;color:var(--link)!important;cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left}
+.at svg{flex-shrink:0}.at details summary{cursor:pointer;color:var(--ink-secondary);font-size:12px}
+.fe{border:1px solid var(--hairline);border-radius:14px;background:var(--bg);box-shadow:var(--shadow-window);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.fe .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.ci{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid transparent;background:transparent;border-radius:9px;padding:6px 8px;min-width:0;width:100%}.ci:not(:disabled){cursor:pointer}.ci:not(:disabled):hover{background:var(--surface-muted)}.ci[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}.ci.gh{border:1px dashed var(--field-border)}.ci.pl{grid-column:1/-1}
+.va{border:1px solid var(--control-border);border-radius:7px;min-height:32px;padding:5px 10px;background:var(--bg);overflow-wrap:anywhere}
+.ta{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid var(--hairline);border-radius:12px}.ta th{font-weight:500;color:var(--ink-secondary);text-align:left;padding:4px;border-bottom:1px solid var(--hairline);font-size:12px}.ta td{padding:9px 12px;border-bottom:1px solid var(--hairline-soft);vertical-align:top}.ta tbody tr:last-child td{border-bottom:0}
+.on{display:flex;gap:4px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}.on button{border:0;border-bottom:2px solid transparent;background:none;height:34px;padding:0 12px;cursor:pointer;color:var(--ink-secondary)}.on button[aria-pressed=true]{color:var(--ink);font-weight:500;border-bottom-color:var(--accent)}
+.at [aria-current=page] .i,.at [aria-current=true] .i,.at [aria-pressed=true] .i,.at .vig.ou .i{color:var(--ink-tertiary)}
+.app{min-height:1000px;display:flex;flex-direction:column}.hd{height:52px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 16px 0 20px;border-bottom:1px solid var(--hairline)}
+.cp{flex:1 1 auto;display:flex;align-items:stretch;min-height:0}.nv{width:216px;flex-shrink:0;background:var(--surface-sidebar);border-right:1px solid var(--hairline);padding:14px 10px;display:flex;flex-direction:column;gap:20px}
+.nv button{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--ink-tertiary);cursor:pointer;text-align:left}.nv button:hover{background:var(--surface-control)}.nv button[aria-current=page]{background:var(--surface-active);color:var(--ink);font-weight:500}.nv.rp{width:60px}.nv.rp .tx{display:none}
+.co{width:264px;flex-shrink:0;border-right:1px solid var(--hairline);display:flex;flex-direction:column}.co .li{display:flex;flex-direction:column;width:100%;padding:7px 12px;border:0;border-radius:9px;background:transparent;text-align:left;cursor:pointer}.co .li:hover{background:var(--surface-muted)}.co .li[aria-current=page]{background:var(--surface-control);font-weight:500}
+.dt{flex:1 1 0;min-width:0;background:var(--surface-detail)}.cr{width:500px;flex-shrink:0;border-right:1px solid var(--hairline);display:flex;flex-direction:column}.cr.la{width:auto;flex:1 1 0}.cr.la .cx{max-width:760px;width:100%;margin:0 auto}
+.fo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fo button{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--control-border);border-radius:9px;background:var(--bg);text-align:left;cursor:pointer}.fo button:hover{background:var(--surface-muted)}.fo button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}.fo button:disabled{cursor:not-allowed;background:var(--surface-muted);border-style:dashed}.fo svg{color:var(--ink-secondary)}.fo button[aria-pressed=true] svg{color:var(--accent-ink)}
+.lc{display:grid;grid-template-columns:minmax(0,1fr) 52px 62px;gap:8px;align-items:center;min-height:36px;padding:0 10px;border-bottom:1px solid var(--hairline-soft)}.lc:last-child{border-bottom:0}.lc.fm{grid-template-columns:minmax(0,1fr) 170px}.lc input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.cd{border:1px solid var(--hairline);border-radius:12px;overflow:hidden;background:var(--bg)}.barre{position:sticky;bottom:0;border-top:1px solid var(--hairline);background:var(--bg);padding:12px 24px}
+.og{display:grid;grid-template-columns:minmax(0,1fr) 312px;min-height:100%}.og>aside{border-left:1px solid var(--hairline);background:var(--bg);padding:20px 16px}
+.ar button.no{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;text-align:left;cursor:pointer}.ar button.no:hover{background:var(--surface-muted)}.ar button.no[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink);font-weight:500}.ar .no svg{color:var(--ink-secondary)}
+.me{position:absolute;right:0;top:36px;z-index:5;min-width:236px;padding:4px;background:var(--bg);border:1px solid var(--hairline);border-radius:9px;box-shadow:var(--shadow-window)}.me button{display:flex;flex-direction:column;width:100%;min-height:32px;justify-content:center;padding:5px 10px;border:0;border-radius:7px;background:transparent;text-align:left;cursor:pointer}.me button:hover{background:var(--surface-muted)}.me button:disabled{color:var(--ink-secondary);cursor:not-allowed}
+.sc{max-width:860px;padding:22px 32px 48px}.st{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border-bottom:1px solid var(--hairline-soft)}.st:last-child{border-bottom:0}.nu{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface-control);font-size:12px;font-weight:600}.nu.ok{background:var(--added-soft)}.nu.ko{background:var(--removed);color:var(--bg)}.nu.en{background:var(--accent);color:var(--on-accent)}
+.at2{display:flex;gap:8px;align-items:baseline}.ti{width:100%;border:1px solid var(--field-border);border-radius:7px;background:var(--bg);padding:7px 10px;font-size:15px!important;font-weight:600!important}
+.cote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.vd{border:1px dashed var(--field-border);border-radius:12px;padding:28px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.br{display:grid;grid-template-columns:150px minmax(0,1fr) 28px;gap:10px;align-items:center}.br i{height:14px;border-radius:3px;background:var(--accent);display:block}.pg{position:relative;height:32px;border-bottom:1px solid var(--hairline-soft)}.pg span{position:absolute;top:4px;height:24px;border-radius:5px;background:var(--accent-soft);color:var(--accent-ink);font-size:11px;line-height:24px;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rt{display:none}@media(max-width:1180px){.nv{width:60px}.nv .tx{display:none}.co{display:none}.rt{display:inline-flex}.cr{width:440px}.og{grid-template-columns:minmax(0,1fr) 290px}.hd .rech{display:none}.sc{padding-inline:24px}}
+@media(max-width:760px){.cp,.og{flex-direction:column;display:flex}.nv{display:none}.co,.cr,.cr.la{display:flex;width:100%;border-right:0}.hd .ett{display:none}.g2,.cote{grid-template-columns:minmax(0,1fr)}}
+.coupe{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg{max-width:1060px;padding:24px 32px 56px;display:flex;flex-direction:column;gap:24px}
+.dc2{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.li2{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--hairline-soft);min-height:44px}.li2:last-child{border-bottom:0}
+a.li2,button.li2{width:100%;border-left:0;border-right:0;border-top:0;background:transparent;text-align:left;cursor:pointer;color:inherit;text-decoration:none}button.li2:hover{background:var(--surface-muted)}
+.fr{display:flex;list-style:none}.fr>li{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;position:relative;padding-right:10px}.fr>li+li::before{content:"";position:absolute;left:-100%;margin-left:24px;right:calc(100% + 8px);width:calc(100% - 32px);top:11px;height:1px;background:var(--hairline)}
+.nu.at0{color:var(--ink-secondary);background:var(--bg);border:1px solid var(--control-border)}
+.nu.ok{color:var(--added)}
+.nu.av0{background:var(--changed-soft);color:var(--changed)}
+.co a.li{color:inherit;text-decoration:none}
+.sec{scroll-margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 16px;border-bottom:1px solid var(--hairline-soft)}.res:last-child{border-bottom:0}
+.res>.k{align-self:start;font-weight:500}
+.gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 24px;align-items:start}.ca{display:flex;flex-direction:column;gap:10px}.vu{border:1px solid var(--hairline);border-radius:12px;background:var(--surface-detail);padding:18px;display:flex;flex-direction:column;gap:12px}.pl0{min-height:100vh;padding:40px 48px 48px}
+.sl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rep{font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.02em}
+.tour{animation:tour 1s linear infinite}@keyframes tour{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.tour{animation:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1180px){.dc2{grid-template-columns:minmax(0,1fr) 270px;gap:20px}.lg{padding-inline:24px}.sl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.gr{grid-template-columns:minmax(0,1fr)}.dc2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.fr{flex-direction:column;gap:10px}.fr>li{flex-direction:row;align-items:center}.fr>li+li::before{display:none}.lg{padding-inline:16px}.pl0{padding:24px 16px}.sl{grid-template-columns:minmax(0,1fr)}}
+.dc3{display:grid;grid-template-columns:minmax(0,1fr) 400px;align-items:stretch}.cote-sc{border-left:1px solid var(--hairline);background:var(--bg);padding:24px 20px}
+.sg button:disabled{cursor:not-allowed;color:var(--ink-secondary)}
+@media(max-width:1180px){.dc3{grid-template-columns:minmax(0,1fr) 330px}}@media(max-width:900px){.dc3{grid-template-columns:minmax(0,1fr)}.cote-sc{border-left:0;border-top:1px solid var(--hairline)}}
+.app{min-height:100vh}.nu{flex-shrink:0}.at p.av,.at p.es,.at p.bo{padding:10px 12px}.co .li[aria-current=true]{background:var(--surface-control);font-weight:500}
+</style>
+</helmet>
+<div class="{{ racine }}">
+<header class="hd">
+<div class="r f1"><span style="font-weight: 600">{{ projet }}</span><span class="i">›</span><button type="button" class="b t s" onClick="{{ fil.aller }}">{{ fil.vue }}</button><sc-if value="{{ fil.nom }}" hint-placeholder-val="{{ true }}"><span class="i">›</span><span class="i coupe">{{ fil.nom }}</span></sc-if></div>
+<label class="rech r" style="width: 260px"><input class="in" type="search" aria-label="Rechercher dans le modèle" placeholder="Rechercher dans le modèle (touche /)"></label>
+<span class="ett r" style="gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--status-ok)"></span>Modèle valide</span>
+</header>
+<div class="cp">
+<nav class="nv" aria-label="Studio">
+<sc-for list="{{ nav }}" as="g" hint-placeholder-count="2"><div class="p" style="gap: 1px"><span class="lb tx" style="padding: 0 10px 6px">{{ g.t }}</span>
+<sc-for list="{{ g.items }}" as="n" hint-placeholder-count="2"><button type="button" aria-current="{{ n.cur }}" aria-label="{{ n.l }}" title="{{ n.l }}" onClick="{{ n.go }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.d }}"></path></svg><span class="f1 tx">{{ n.l }}</span><span class="i tx">{{ n.n }}</span></button></sc-for></div></sc-for>
+</nav>
+<sc-if value="{{ autre }}" hint-placeholder-val="{{ true }}"><div class="dt"><div class="sc p g8"><h1>{{ autre }}</h1><p class="i">Cette vue existe déjà dans le studio et ne change pas ici.</p></div></div></sc-if>
+<sc-if value="{{ vueD }}" hint-placeholder-val="{{ true }}"><div class="dt"><div class="lg" style="max-width: 1180px">
+<div class="r w"><div class="p g4 f1"><h1>Droits</h1><p class="i">{{ sousTitre }}</p></div><div class="sg" role="group" aria-label="Manière de lire les droits"><button type="button" aria-pressed="{{ mat }}" onClick="{{ versMat }}">Matrice</button><button type="button" aria-pressed="{{ exp }}" onClick="{{ versExp }}">Expliquer un droit</button></div></div>
+<sc-if value="{{ mat }}" hint-placeholder-val="{{ true }}"><p class="i">La matrice existe déjà et ne change pas. Une seule nouveauté : chaque case propose « Expliquer », qui ouvre l’explication avec le rôle et l’objet déjà choisis.</p></sc-if>
+<sc-if value="{{ exp }}" hint-placeholder-val="{{ true }}">
+<section class="fe" aria-label="Question"><div class="sl">
+<label class="c"><span>Personne du jeu d’essai</span><select value="{{ q.p }}" onChange="{{ q.setP }}"><sc-for list="{{ q.pers }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></label>
+<label class="c"><span>Objet</span><select value="{{ q.e }}" onChange="{{ q.setE }}"><sc-for list="{{ q.objs }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></label>
+<label class="c"><span>Action</span><select value="{{ q.a }}" onChange="{{ q.setA }}"><sc-for list="{{ q.acts }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></label>
+<label class="c"><span>{{ q.lr }}</span><select value="{{ q.r }}" onChange="{{ q.setR }}"><sc-for list="{{ q.recs }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></label>
+</div></section>
+<div class="dc2" style="grid-template-columns: minmax(0, 1fr) 340px">
+<div class="p g24">
+<section aria-live="polite" class="p g8"><p class="i">{{ question }}</p><p class="rep"><span class="{{ clRep }}">{{ rep }},</span> {{ suite }}</p><p style="max-width: 66ch">{{ message }}</p></section>
+<section class="cd" aria-label="Raisonnement"><sc-for list="{{ etapes }}" as="s" hint-placeholder-count="2"><div class="st" style="{{ s.st }}"><span class="nu {{ s.cl }}"><sc-if value="{{ s.ok }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{ s.ko }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if><sc-if value="{{ s.nb }}" hint-placeholder-val="{{ true }}">{{ s.i }}</sc-if></span><div class="p g4"><h3>{{ s.t }}</h3><p>{{ s.p }}</p><sc-if value="{{ s.vu }}" hint-placeholder-val="{{ true }}"><ul class="p g4" style="margin-top: 4px"><sc-for list="{{ s.roles }}" as="r" hint-placeholder-count="2"><li class="r" style="align-items: baseline"><span class="et {{ r.cl }}" style="width: 28px">{{ r.e }}</span><span class="f1"><span style="font-weight: 500">{{ r.l }}</span> <span class="i">{{ r.p }}</span></span></li></sc-for></ul></sc-if></div><sc-if value="{{ s.lien }}" hint-placeholder-val="{{ true }}"><button type="button" class="b s" onClick="{{ s.go }}">{{ s.lien }}</button></sc-if></div></sc-for></section>
+<sc-if value="{{ bloque }}" hint-placeholder-val="{{ true }}"><section class="p g8"><h2>Pour que la réponse change</h2><p style="max-width: 66ch">{{ remede }}</p><div class="r w"><button type="button" class="b" onClick="{{ ouvrirRole }}">Ouvrir le rôle</button><button type="button" class="b" onClick="{{ demander }}">Demander ce changement à l’assistant</button></div><p class="i">Rien ne change ici : cette page explique, elle n’accorde rien.</p></section></sc-if>
+</div>
+<div class="p g24">
+<section class="bo p g8"><h2>{{ fiche.n }}</h2><p class="i">Rattachement : {{ fiche.s }}</p><sc-for list="{{ fiche.r }}" as="r" hint-placeholder-count="2"><p>{{ r }}</p></sc-for></section>
+<section class="p g8"><h2>Structures couvertes</h2><p class="i">{{ arbreTxt }}</p><ul class="cd"><sc-for list="{{ arbre }}" as="n" hint-placeholder-count="2"><li class="r" style="{{ n.st }}"><span class="et {{ n.cl }}" style="width: 14px" aria-hidden="true">{{ n.m }}</span><span class="f1" style="{{ n.w }}">{{ n.l }}</span><span class="i">{{ n.note }}</span></li></sc-for></ul></section>
+<section class="p g8"><h2>Qui peut le faire ?</h2><p class="i">{{ quiTxt }}</p><sc-if value="{{ aQui }}" hint-placeholder-val="{{ true }}"><ul class="cd"><sc-for list="{{ qui }}" as="w" hint-placeholder-count="2"><li class="r" style="padding: 0"><button type="button" class="li2" style="min-height: 38px; padding: 7px 12px" onClick="{{ w.go }}"><span class="f1"><span style="font-weight: 500">{{ w.n }}</span></span><span class="i">{{ w.s }}</span></button></li></sc-for></ul></sc-if></section>
+</div></div></sc-if>
+</div></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"depart":{"editor":"text","default":""},"theme":{"editor":"enum","options":["clair","sombre"],"default":"clair"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+ base(vue, projet, n, aller) {
+  const I = { ensemble: ['Vue d’ensemble', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], bon: ['Bon de livraison', 'M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 4-4'], besoin: ['Besoin', 'M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17'], anomalies: ['Anomalies', 'M12 4l9 16H3zM12 10v4M12 17h.01'], objets: ['Objets gérés', 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9'], cycles: ['Cycles de vie', 'M4 5h6v5H4zM14 14h6v5h-6zM7 10v3a3 3 0 0 0 3 3h4'], ecrans: ['Écrans', 'M3 5h18v12H3zM8 21h8M12 17v4'], droits: ['Droits', 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z'], automatismes: ['Automatismes', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2'], scenarios: ['Scénarios', 'M5 4h14v16H5zM8.5 9l1.2 1.2L12 8M8.5 15l1.2 1.2L12 14M14.5 9.5h2M14.5 15.5h2'], assistant: ['Assistant', 'M4 5h16v11H9l-5 4z'], propositions: ['Propositions', 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2h4l1-2h5'], brouillon: ['Brouillon', 'M6 4v16M18 8v3a4 4 0 0 1-4 4H6M18 4v.01'] };
+  const it = (k) => ({ l: I[k][0], d: I[k][1], n: n[k] ?? '', cur: k === vue ? 'page' : 'false', go: () => aller(k) });
+  return { racine: 'at app ' + (this.props.theme === 'sombre' ? 'sombre' : 'clair'), projet, nav: [['Projet', ['ensemble', 'besoin', 'anomalies', 'bon']], ['Modèle', ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'scenarios']], ['Travail', ['assistant', 'propositions', 'brouillon']]].map(([t, l]) => ({ t, items: l.map(it) })), nomVue: I[vue][0] };
+ }
+
+ constructor(p) {
+  super(p); const d = { '': ['yann', 'E', 'modifier', 'Radio portative'], oui: ['lea', 'M', 'modifier', 'Gants de manutention'], role: ['marc', 'A', 'clore', 'Inventaire annuel de l’entrepôt'], etat: ['yann', 'E', 'receptionner', 'Perceuse'], rien: ['sophie', 'E', 'lire', 'Groupe électrogène'] }[p.depart ?? ''] ?? ['yann', 'E', 'modifier', 'Radio portative'];
+  this.state = { vue: 'droits', mode: 'exp', p: d[0], e: d[1], a: d[2], r: d[3] };
+ }
+ data() {
+  if (this.D) return this.D;
+  const S = { DG: ['Direction générale', null, 'DIRECTION'], N: ['Site Nord', 'DG', 'SITE'], NS: ['Antenne sécurité du site Nord', 'N', 'ANTENNE'], NL: ['Antenne logistique du site Nord', 'N', 'ANTENNE'], S: ['Site Sud', 'DG', 'SITE'], SS: ['Antenne sécurité du site Sud', 'S', 'ANTENNE'], E: ['Site Est', 'DG', 'SITE'] };
+  const P = { lea: ['Léa Garnier', 'NL', ['agent']], hugo: ['Hugo Perrin', 'NS', ['chef']], ines: ['Inès Robert', 'N', ['resp']], marc: ['Marc Lefèvre', 'NL', ['resp']], paul: ['Paul Girard', 'SS', ['agent']], sophie: ['Sophie Morel', 'S', ['chef']], nora: ['Nora Lambert', 'DG', ['admin']], rita: ['Rita Fabre', 'S', ['admin', 'resp']], yann: ['Yann Carré', 'NS', ['gest']], zoe: ['Zoé Masson', 'S', ['gest']], theo: ['Théo Picard', 'N', ['corr']], ulysse: ['Ulysse Renaud', 'E', ['agent']], vera: ['Véra Lemoine', 'S', ['corr']] };
+  const A = { agent: ['Agent', ['dn', 'dm']], chef: ['Chef sécurité', ['cs']], resp: ['Responsable de site', ['rn', 'dn', 'rm']], admin: ['Administrateur', ['su', 'cm']], gest: ['Gestionnaire des moyens', ['gm']], corr: ['Correspondant des moyens', ['co']] };
+  const R = { dn: { l: 'Demandeur du site Nord', f: ['N', 1], d: { A: 'w' } }, cs: { l: 'Chef sécurité du site Nord', f: ['N', 1], d: { A: 'r' } }, rn: { l: 'Responsable du site Nord', f: ['N', 0], d: { A: 'r' } }, su: { l: 'Superviseur des accès', d: { A: 'r' } }, dm: { l: 'Demandeur de matériel', d: { M: 'w', E: 'r' }, s: 'site', mine: { M: 1 } }, gm: { l: 'Gestionnaire des moyens du site', d: { M: 'r', E: 'w' }, s: 'site' }, rm: { l: 'Responsable des moyens d’une structure', d: { M: 'r', E: 'r' }, s: 'desc' }, co: { l: 'Correspondant des moyens', d: { M: 'r' }, s: 'un' }, cm: { l: 'Contrôleur des moyens', d: { M: 'r', E: 'r' }, s: 'tout' } };
+  const O = {
+   A: { l: 'Demande d’accès', un: 'la demande d’accès', cl: 0, mod: ['Brouillon'], t: { soumettre: ['Soumettre', 'Brouillon', ['dn']], refuser: ['Refuser', 'Soumise', ['cs']], clore: ['Clore', 'Validée', ['rn']] }, r: { 'Inventaire annuel de l’entrepôt': ['Validée', 'NL', 'marc'], 'Relevé des compteurs': ['Brouillon', 'NL', 'lea'] } },
+   M: { l: 'Demande de matériel', un: 'la demande de matériel', cl: 1, mod: ['Brouillon'], t: { soumettre: ['Soumettre', 'Brouillon', ['dm']], refuser: ['Refuser', 'Soumise', ['gm']] }, r: { 'Gants de manutention': ['Brouillon', 'NL', 'lea'], 'Cartouches d’encre': ['Accordée', 'NL', 'marc'], 'Lecteur de badges': ['Accordée', 'NS', 'hugo'], 'Tableau blanc': ['Brouillon', 'N', 'ines'], 'Lampes torches': ['Brouillon', 'SS', 'paul'], 'Câbles réseau': ['Accordée', 'S', 'sophie'] } },
+   E: { l: 'Équipement', un: 'l’équipement', cl: 1, mod: ['En service'], t: { expedier: ['Expédier à la structure de tutelle', 'En service', ['gm']], receptionner: ['Réceptionner', 'En transfert', ['gm']] }, r: { Perceuse: ['En service', 'NL'], Escabeau: ['En service', 'N'], 'Vidéoprojecteur': ['En service', 'NS'], 'Groupe électrogène': ['En service', 'S'], 'Radio portative': ['En service', 'SS'], 'Chariot de manutention': ['En service', 'E'] } } };
+  return (this.D = { S, P, A, R, O });
+ }
+ sous(x, h) { const { S } = this.data(); while (x) { if (x === h) return true; x = S[x][1]; } return false; }
+ couvre(role, ps) {
+  const { S, R } = this.data(), k = R[role].s; const ids = Object.keys(S);
+  if (!k || k === 'tout') return ids; if (k === 'un') return [ps];
+  let h = ps; if (k === 'site') { while (h && S[h][2] !== 'SITE') h = S[h][1]; if (!h) return []; }
+  return ids.filter((x) => this.sous(x, h));
+ }
+ juger(p, e, a, r) {
+  const { S, P, A, R, O } = this.data(), [nom, ps, apps] = P[p], o = O[e], rec = o.r[r], tr = o.t[a];
+  const res = {}; const tous = []; apps.forEach((x) => A[x][1].forEach((m) => tous.push(m)));
+  const E = []; let vifs = tous;
+  const pas = (t, k, f, ok, non) => { const roles = vifs.map((m) => { const [b, txt] = f(m); return { m, b, l: R[m].l, p: txt }; }); const g = roles.filter((x) => x.b).map((x) => x.m); E.push({ k, t, roles, ok: g.length > 0, p: g.length ? ok(g) : non() }); vifs = g; return g.length > 0; };
+  const nr = (g) => g.map((m) => '« ' + R[m].l + ' »').join(' et ');
+  const faire = () => {
+   if (!pas('Ses rôles', 'roles', (m) => { const f = R[m].f; if (!f) return [true, 'n’est réservé à aucune structure']; const b = f[1] ? this.sous(ps, f[0]) : ps === f[0]; return [b, 'réservé ' + (f[1] ? 'au site Nord et à ses antennes' : 'au site Nord lui-même') + (b ? '' : ', or ' + nom.split(' ')[0] + ' relève de : ' + S[ps][0])]; }, () => 'Au moins un de ses rôles vaut pour sa structure.', () => 'Aucun de ses rôles ne vaut pour sa structure.')) return false;
+   const besoin = (m) => { const d = R[m].d[e]; if (tr) return [tr[2].includes(m) && !!d, tr[2].includes(m) ? 'peut faire « ' + tr[0] + ' »' : 'ne peut pas faire « ' + tr[0] + ' »']; const w = a !== 'lire'; return [w ? d === 'w' : !!d, !d ? 'aucun droit sur cet objet' : d === 'w' ? 'lecture et écriture' : 'lecture seule']; };
+   if (!pas('Le droit sur l’objet', 'droit', besoin, (g) => 'Donné par ' + nr(g) + '.', () => { const d = tous.filter((m) => !vifs.includes(m) && besoin(m)[0]); if (d.length) { res.dormant = d[0]; return '« ' + R[d[0]].l + ' » le donnerait, mais ce rôle ne vaut pas dans sa structure. Ses autres rôles ne le donnent pas.'; } return 'Aucun de ses rôles en vigueur ne donne ce droit.'; })) return false;
+   if (o.cl) { if (!pas('La structure', 'portee', (m) => [this.couvre(m, ps).includes(rec[1]), { site: 'tout son site', desc: 'sa structure et celles qui en dépendent', un: 'sa structure seulement', tout: 'toutes les structures' }[R[m].s]], () => S[rec[1]][0] + ' fait partie des structures couvertes.', () => (a === 'creer' ? 'Cette structure' : 'Cet enregistrement appartient à : ' + S[rec[1]][0] + '. Cette structure') + ' est hors de ce que ses rôles couvrent.')) return false; }
+   else E.push({ k: 'portee', t: 'La structure', ok: true, roles: [], p: 'Cet objet n’est pas réparti par structure : tout le monde voit les mêmes enregistrements.' });
+   if (vifs.some((m) => R[m].mine && R[m].mine[e])) { if (!pas('La condition sur les enregistrements', 'filtre', (m) => (R[m].mine && R[m].mine[e] ? [rec[2] === p, 'seulement ses propres demandes'] : [true, 'sans condition']), () => 'C’est une de ses demandes.', () => 'Cette demande a été faite par ' + P[rec[2]][0] + '.')) return false; }
+   else E.push({ k: 'filtre', t: 'La condition sur les enregistrements', ok: true, roles: [], p: 'Aucune condition particulière.' });
+   if (a === 'lire') return true;
+   const et = tr ? [tr[1]] : o.mod, b = et.includes(rec[0]);
+   E.push({ k: 'etat', t: 'L’état', ok: b, roles: [], p: (b ? 'L’état « ' + rec[0] + ' » le permet.' : 'L’enregistrement est à l’état « ' + rec[0] + ' ». Il faut l’état « ' + et[0] + ' ».') });
+   return b;
+  };
+  const oui = faire();
+  return { oui, E, tous, dormant: res.dormant };
+ }
+ renderVals() {
+  const S = this.state, D = this.data(), aller = (v) => this.setState({ vue: v });
+  const b = this.base(S.vue, 'Demandes d’accès aux locaux', { bon: 5, droits: 9 }, aller);
+  const [nom, ps, apps] = D.P[S.p], o = D.O[S.e], pre = nom.split(' ')[0], rec = o.r[S.r];
+  const acts = [['lire', 'Lire'], ['modifier', 'Modifier'], ['supprimer', 'Supprimer'], ...Object.entries(o.t).map(([k, v]) => [k, v[0]])];
+  const J = this.juger(S.p, S.e, S.a, S.r), lit = S.a === 'lire' ? J.oui : this.juger(S.p, S.e, 'lire', S.r).oui, aucun = !J.tous.some((m) => D.R[m].d[S.e]);
+  const f = J.E.find((x) => !x.ok), n = { roles: 'Ses rôles', droit: 'Le droit sur l’objet', portee: 'La structure', filtre: 'La condition sur les enregistrements', etat: 'L’état' };
+  const suite = Object.keys(n).filter((k) => !J.E.some((x) => x.k === k) && !(k === 'etat' && S.a === 'lire'));
+  const etapes = J.E.map((x, i) => ({ i: i + 1, t: x.t, p: x.p, ok: x.ok, ko: !x.ok, nb: false, vu: x.roles.length > 0, cl: x.ok ? 'ok' : 'ko', st: x.ok ? '' : 'background: var(--surface-muted)', roles: x.roles.map((r) => ({ l: r.l, p: r.p, e: r.b ? 'Oui' : 'Non', cl: r.b ? 'ok' : 'ko' })), lien: x.k === 'etat' ? 'Voir le cycle' : x.ok ? '' : 'Voir', go: () => (x.k === 'etat' ? aller('cycles') : this.setState({ mode: 'mat' })) })).concat(suite.map((k, i) => ({ i: J.E.length + i + 1, t: n[k], p: 'Non examiné : la réponse est déjà donnée plus haut.', nb: true, cl: 'at0', roles: [], st: 'color: var(--ink-secondary)', lien: '' })));
+  const verbe = acts.find((x) => x[0] === S.a)[1];
+  const act = { lire: 'lire', modifier: 'modifier', supprimer: 'supprimer' }[S.a] ?? 'faire « ' + verbe + ' » sur';
+  const msg = J.oui ? (S.a === 'lire' ? pre + ' voit cet enregistrement dans ses listes et peut l’ouvrir.' : 'Dans l’application, le bouton « ' + verbe + ' » lui est proposé.') : aucun ? 'Dans l’application, cet objet n’apparaît dans aucun de ses menus.' : !lit ? 'Dans l’application, cet enregistrement n’apparaît pas dans ses listes. Par son adresse directe, la réponse est « introuvable », sans dire qu’il existe.' : 'Dans l’application, ' + pre + ' voit cet enregistrement, mais le bouton « ' + verbe + ' » ne lui est pas proposé.';
+  const actifs = J.tous.filter((m) => { const x = D.R[m].f; return !x || (x[1] ? this.sous(ps, x[0]) : ps === x[0]); }), utiles = actifs.filter((m) => D.R[m].d[S.e]);
+  const couv = new Set(); if (o.cl) utiles.forEach((m) => this.couvre(m, ps).forEach((x) => couv.add(x)));
+  const prof = { DG: 0, N: 1, NS: 2, NL: 2, S: 1, SS: 2, E: 1 };
+  const qui = Object.keys(D.P).filter((k) => this.juger(k, S.e, S.a, S.r).oui);
+  const rem = f ? { roles: 'Rattacher ' + pre + ' à une structure où son rôle vaut, ou élargir le rôle à d’autres structures.', droit: J.dormant ? 'Rattacher ' + pre + ' à une structure où « ' + D.R[J.dormant].l + ' » vaut, ou étendre ce rôle à sa structure.' : 'Donner ce droit à l’un de ses rôles, ou lui confier un rôle qui le donne déjà.', portee: 'Élargir les structures couvertes par le rôle, ce qui vaudra pour toutes les personnes qui le portent.', filtre: 'Retirer la condition du rôle, ce qui montrera à chaque demandeur les demandes des autres.', etat: 'Rien à changer dans les droits : il faut que l’enregistrement change d’état.' }[f.k] : '';
+  const set = (k) => (e) => { const v = e.target.value, s = { [k]: v }; if (k === 'e') { s.r = Object.keys(D.O[v].r)[0]; if (!['lire', 'modifier', 'supprimer'].includes(S.a) && !D.O[v].t[S.a]) s.a = 'lire'; } this.setState(s); };
+  return { ...b, fil: { vue: b.nomVue, aller: () => aller('droits'), nom: S.vue === 'droits' && S.mode === 'exp' ? 'Expliquer un droit' : '' }, vueD: S.vue === 'droits', autre: S.vue === 'droits' ? '' : b.nomVue, mat: S.mode === 'mat', exp: S.mode === 'exp', versMat: () => this.setState({ mode: 'mat' }), versExp: () => this.setState({ mode: 'exp' }), sousTitre: 'Qui peut faire quoi, et pourquoi. Les réponses viennent du jeu d’essai.',
+   q: { p: S.p, e: S.e, a: S.a, r: S.r, lr: 'Enregistrement', setP: set('p'), setE: set('e'), setA: set('a'), setR: set('r'), pers: Object.entries(D.P).map(([v, x]) => ({ v, l: x[0] })), objs: Object.entries(D.O).map(([v, x]) => ({ v, l: x.l })), acts: acts.map(([v, l]) => ({ v, l })), recs: Object.keys(o.r).map((v) => ({ v, l: v + ' (' + o.r[v][0] + ')' })) },
+   question: 'Est-ce que ' + nom + ' peut ' + act + ' ' + o.un + ' « ' + S.r + ' » ?', rep: J.oui ? 'Oui' : 'Non', clRep: J.oui ? 'ok' : 'ko', suite: J.oui ? 'par le rôle ' + (() => { const x = J.E.filter((y) => y.roles.length).pop(); return '« ' + x.roles.find((y) => y.b).l + ' »'; })() : { roles: 'aucun de ses rôles ne vaut ici', droit: J.dormant ? 'le rôle qu’il faut ne vaut pas dans sa structure' : 'aucun de ses rôles ne donne ce droit', portee: 'la structure est hors de sa portée', filtre: 'ce n’est pas une de ses demandes', etat: 'l’état ne le permet pas' }[f.k], message: msg, etapes, bloque: !J.oui, remede: rem, ouvrirRole: () => this.setState({ mode: 'mat' }), demander: () => aller('assistant'),
+   fiche: { n: nom, s: D.S[ps][0], r: apps.map((x) => 'Rôle : ' + D.A[x][0]) },
+   arbreTxt: !o.cl ? 'Cet objet n’est pas réparti par structure.' : couv.size ? 'Où ' + pre + ' voit des enregistrements de cet objet, tous rôles réunis.' : 'Aucune structure pour cet objet.',
+   arbre: Object.keys(D.S).map((k) => { const c = couv.has(k), i = o.cl && rec[1] === k; return { l: D.S[k][0], m: c ? '✓' : '', cl: c ? 'ok' : '', note: [k === ps ? 'sa structure' : '', i ? 'l’enregistrement' : ''].filter(Boolean).join(', '), w: 'font-weight: ' + (i || k === ps ? 600 : 400) + (c || !o.cl ? '' : '; color: var(--ink-secondary)'), st: 'min-height: 32px; padding: 6px 12px 6px ' + (12 + prof[k] * 16) + 'px' + (i ? '; background: var(--surface-control)' : '') }; }),
+   quiTxt: qui.length ? qui.length + ' personne' + (qui.length > 1 ? 's' : '') + ' du jeu d’essai.' : 'Personne dans le jeu d’essai, dans l’état actuel de cet enregistrement.', aQui: qui.length > 0, qui: qui.map((k) => ({ n: D.P[k][0], s: D.S[D.P[k][1]][0], go: () => this.setState({ p: k }) })) };
+ }
+}
+</script>
+</body>
+</html>
