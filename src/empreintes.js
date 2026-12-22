@@ -62,6 +62,18 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
       const d = lire(`${fct(fonctionnalite)}/${nom}.json`);
       return typeof d?.type === 'string' && d.type !== 'workflow' ? d : undefined;
     }
+    // Numéro automatique : l'attribut numéroté et les transitions qui l'attribuent. Réaction : un abonnement.
+    case 'numero': {
+      const a = lire(`modules/${module}/domain.json`)?.entities?.[entite]?.attributes?.[nom];
+      if (!a?.sequence) return undefined;
+      const attributions = [];
+      for (const [f, d] of espace.fichiers) {
+        if (!f.startsWith(`modules/${module}/features/`) || d?.type !== 'workflow' || d.entity !== entite) continue;
+        for (const t of d.transitions ?? []) if ((t.onComplete ?? []).some((x) => x?.assign === nom)) attributions.push([f.split('/')[3], t.id]);
+      }
+      return { attribut: a, attributions };
+    }
+    case 'reaction': return lire(`${fct(fonctionnalite)}/subscriptions.json`)?.subscriptions?.find((s) => s?.id === nom);
     case 'ecran': return lire(`${fct(fonctionnalite)}/screens/${nom}.json`);
     case 'regle': {
       if (fonctionnalite) return lire(`${fct(fonctionnalite)}/rules.json`)?.rules?.[nom];

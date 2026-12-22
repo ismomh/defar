@@ -39,7 +39,7 @@ export async function jouerLesScenarios(espace, { scenario, detail = false } = {
   if (!valide) return { valide: false, resultats: new Map(), absentes: [], erreurs: anomalies.filter((a) => a.gravite === 'erreur').map((a) => a.message) };
   const { modele, essai, ressources } = resoudreProjet(projet);
   if (!essai) return { valide: true, resultats: new Map(), absentes: [], erreurs: ['le projet n\'a pas de jeu d\'essai (trial.json)'] };
-  const choisis = (essai.scenarios ?? []).filter((s) => !scenario || s.id === scenario || s.id.split(':').pop() === scenario);
+  const choisis = (essai.scenarios ?? []).filter((s) => (Array.isArray(scenario) ? scenario.includes(s.id) : !scenario || s.id === scenario || s.id.split(':').pop() === scenario));
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai, ressources });
   moteur.reinitialiser();

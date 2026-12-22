@@ -7,6 +7,7 @@ import { resumerProjet } from '../assistant/outils.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { empreinteCourte, empreinteDocument } from '../empreintes.js';
 import { adresseDe } from './adresses.js';
+import { numerosDuModule } from './fiche-automatisme.js';
 import { resoudre } from '../references.js';
 import { lecteurAvecCatalogue } from '../phrases-cloisonnement.js';
 
@@ -68,6 +69,10 @@ export function elementsDuModele(espace) {
       if (!estObjet(d)) continue; // définition illisible : signalée par le validateur, sans fiche
       elements.push({ sorte: 'parametre', module, nom, label: d?.label ?? nom, empreinte: court(d) });
     }
+    // Numéros automatiques (maquette UX-L5) : un attribut numéroté, montré dans la vue « Automatismes ».
+    for (const { entite, nom, label, exemple } of numerosDuModule(espace, module)) {
+      elements.push({ sorte: 'numero', module, entite, nom, label, exemple, empreinte: court(domaine?.entities?.[entite]?.attributes?.[nom]) });
+    }
     // Documents d'un enregistrement (docs/conception-documents.md, étape 7) : seulement s'il en déclare.
     for (const [nom, d] of Object.entries(lire(`modules/${module}/documents.json`)?.documents ?? {})) {
       if (!estObjet(d)) continue;
@@ -106,7 +111,7 @@ export function scenariosDuModele(espace) {
  * répétitions. Chaque élément garde son nom, son libellé et son empreinte courte ; elementsDeLIndex le remet à plat.
  *   modules: [{ nom, label, enumerations?, entites: [{ nom, label, empreinte }],
  *     roles: [{ nom, label, empreinte, fonctionnalites: [rangs dans fonctionnalites] }], parametres?: [{ nom, label, empreinte }],
- *     documents?: [{ nom, label, empreinte }], reprises?: [{ nom, label, empreinte }],
+ *     numeros?: [{ entite, nom, label, exemple, empreinte }], documents?: [{ nom, label, empreinte }], reprises?: [{ nom, label, empreinte }],
  *     fonctionnalites: [{ nom, label, cycles?: [{ nom, label, empreinte, etats }],
  *       automatismes?: [{ nom, label, empreinte, type }], ecrans: [{ nom, label, empreinte }] }] }]
  */
@@ -122,6 +127,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
     if (e.sorte === 'entite') m.entites.push(sans(e));
     else if (e.sorte === 'role') m.roles.push(sans(e));
     else if (e.sorte === 'parametre') (m.parametres ??= []).push(sans(e));
+    else if (e.sorte === 'numero') (m.numeros ??= []).push(sans(e));
     else if (e.sorte === 'document') (m.documents ??= []).push(sans(e));
     else if (e.sorte === 'reprise') (m.reprises ??= []).push(sans(e));
     else {
@@ -143,7 +149,7 @@ export function indexDuModele(espace, { cible = 'projet', brouillon = null, elem
 /** Éléments à plat d'un index (inverse de indexDuModele) : [{ sorte, module?, fonctionnalite?, nom, label, … }]. */
 export function elementsDeLIndex(index) {
   const sortie = [];
-  for (const { entites, roles, parametres, documents, reprises, fonctionnalites, ...m } of index?.modules ?? []) {
+  for (const { entites, roles, parametres, numeros, documents, reprises, fonctionnalites, ...m } of index?.modules ?? []) {
     const module = m.nom;
     sortie.push({ sorte: 'module', module, ...m });
     for (const { cycles, automatismes, ecrans, ...f } of fonctionnalites) sortie.push({ sorte: 'fonctionnalite', module, ...f });
@@ -153,6 +159,7 @@ export function elementsDeLIndex(index) {
     for (const e of roles) sortie.push({ sorte: 'role', module, ...e, fonctionnalites: (e.fonctionnalites ?? []).map((f) => (typeof f === 'number' ? fonctionnalites[f]?.nom : f)) });
     for (const f of fonctionnalites) for (const e of f.ecrans ?? []) sortie.push({ sorte: 'ecran', module, fonctionnalite: f.nom, ...e });
     for (const e of parametres ?? []) sortie.push({ sorte: 'parametre', module, ...e });
+    for (const e of numeros ?? []) sortie.push({ sorte: 'numero', module, ...e });
     for (const e of documents ?? []) sortie.push({ sorte: 'document', module, ...e });
     for (const e of reprises ?? []) sortie.push({ sorte: 'reprise', module, ...e });
   }
@@ -180,7 +187,7 @@ export function compteursParModule(elements) {
  */
 export const SORTES_RECHERCHE = [
   ['entite', 'Objets gérés'], ['ecran', 'Écrans'], ['cycle', 'Cycles de vie'], ['transition', 'Transitions'],
-  ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'],
+  ['roleApplicatif', 'Rôles applicatifs'], ['role', 'Rôles de module'], ['regle', 'Règles'], ['automatisme', 'Automatismes'], ['numero', 'Numéros automatiques'],
   ['parametre', 'Paramètres'], ['document', 'Documents'], ['reprise', 'Reprises de données'], ['scenario', 'Scénarios'], ['structure', 'Structures'], ['fonctionnalite', 'Fonctionnalités'], ['module', 'Modules'], ['enumeration', 'Listes de valeurs'], ['membre', 'Attributs et relations'],
 ];
 /** Résultats montrés par sorte quand la recherche porte sur toutes les sortes ; « et N autres » relance sur une sorte. */

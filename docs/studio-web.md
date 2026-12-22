@@ -39,7 +39,7 @@ Les certificats sont demandés et renouvelés tout seuls. Sans nom de domaine, p
 - **Restaurer :** `./restaurer.sh <fichier> --remplacer`.
 - **Autres commandes :** `docker compose exec studio node bin/studio-web.js admettre|inviter|installer …`.
 
-`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue.
+`deploiement/studio-web/essai.mjs` joue tout cela dans de vrais conteneurs et un navigateur : premier accès, projet, publication, essai, export, sauvegarde, perte des données, restauration. L'intégration continue le rejoue. Il ne publie ses ports que sur 127.0.0.1 (`compose.essai.yaml`).
 
 ## Réglages
 

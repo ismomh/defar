@@ -129,7 +129,7 @@ function filtreLisible(L, module, f) {
  * Droits d'un rôle sur une entité en clair : « lecture et écriture (création, modification, suppression) »,
  * « lecture et écriture, sans suppression », exceptions par attribut et filtre.
  */
-function decrireDroits(L, module, entite, d) {
+export function decrireDroits(L, module, entite, d) {
   let texte = ACCES[d.access] ?? d.access;
   if (d.access === 'write') {
     const retires = [['create', 'création'], ['update', 'modification'], ['delete', 'suppression']].filter(([k]) => d[k] === false).map(([, n]) => n);
