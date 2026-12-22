@@ -2905,6 +2905,16 @@
               "string",
               "null"
             ]
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Lien"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
