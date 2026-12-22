@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -316,8 +317,38 @@ public final class Magasin {
         return enr;
     }
 
+    /**
+     * Lit en une requête les enregistrements de ces identifiants que la transaction n'a pas encore lus : {@link #lire} les
+     * rend ensuite sans interroger la base. Sans effet hors transaction, où rien n'est gardé.
+     */
+    public void precharger(Entite entite, Collection<?> ids) {
+        Unite ouverte = unite.get();
+        if (ouverte == null) {
+            return;
+        }
+        Set<String> aLire = new LinkedHashSet<>();
+        for (Object id : ids) {
+            if (Identifiants.uuid(id) != null && !ouverte.parIdentifiant.containsKey(entite.ref() + "/" + id)) {
+                aLire.add(String.valueOf(id));
+            }
+        }
+        if (aLire.size() < 2) {
+            return; // un seul : la lecture à la demande fait la même requête, si elle est utile
+        }
+        Table table = table(entite);
+        String sql = "SELECT " + selection(table, "t0") + " FROM " + citer(table.nom()) + " t0 WHERE t0." + citer(Nommage.ID) + " = ANY (CAST(? AS uuid[]))";
+        aLire.forEach(id -> ouverte.parIdentifiant.put(entite.ref() + "/" + id, null));
+        jdbc.query(sql, (org.springframework.jdbc.core.RowCallbackHandler) ligne -> {
+            Map<String, Object> enr = enregistrement(table, ligne);
+            ouverte.parIdentifiant.put(entite.ref() + "/" + enr.get(ID), enr);
+        }, Identifiants.tableau(aLire));
+    }
+
     /** Lignes d'une requête, dans son ordre. */
     public List<Ligne> lignes(Requete requete) {
+        if (requete.horsDesPages()) {
+            return List.of();
+        }
         Table table = table(requete.entite());
         List<Object> morceaux = new ArrayList<>();
         morceaux.add("SELECT " + selection(table, requete.jointures().racine().alias()));
@@ -327,9 +358,13 @@ public final class Magasin {
             morceaux.add(") IS TRUE");
         }
         // La source s'écrit après les drapeaux et le tri : ils ont pu ajouter des jointures.
-        Fragment suite = requete.suite();
-        morceaux.add(requete.source());
-        morceaux.add(suite);
+        if (requete.estUnePage()) {
+            morceaux.add(requete.sourceDeLaPage());
+        } else {
+            Fragment suite = requete.suite();
+            morceaux.add(requete.source());
+            morceaux.add(suite);
+        }
         Fragment sql = Fragment.assembler(morceaux.toArray());
         int premierDrapeau = nombreDeColonnes(table) + 1;
         return jdbc.query(sql.sql(), lignes -> {
@@ -343,6 +378,30 @@ public final class Magasin {
             }
             return resultat;
         }, sql.parametres().toArray());
+    }
+
+    /** Tranche d'une requête, et le nombre d'enregistrements de la requête entière. */
+    public record Page(long total, List<Ligne> lignes) {
+    }
+
+    /**
+     * Tranche d'une requête dont la condition coûte cher à évaluer (recherche dans des textes) : la page et le nombre
+     * total viennent du même passage sur la table, au lieu d'un passage pour chacun.
+     */
+    public Page chercher(Requete requete, int nombre, long aPartirDe) {
+        requete.tranche(nombre, aPartirDe);
+        Fragment sql = requete.tranchePuisTotal();
+        List<String> identifiants = new ArrayList<>();
+        long[] total = {0};
+        jdbc.query(sql.sql(), (org.springframework.jdbc.core.RowCallbackHandler) ligne -> {
+            identifiants.add(ligne.getString(1));
+            total[0] = ligne.getLong(2);
+        }, sql.parametres().toArray());
+        if (identifiants.isEmpty()) {
+            return new Page(aPartirDe == 0 ? 0 : compter(requete), List.of());
+        }
+        requete.trouvees(identifiants);
+        return new Page(total[0], lignes(requete));
     }
 
     /** Enregistrements d'une requête, dans son ordre. */

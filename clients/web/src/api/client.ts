@@ -39,7 +39,9 @@ export class ErreurApi extends Error {
   readonly probleme: ProblemeJson;
 
   constructor(status: number, probleme: ProblemeJson = {}) {
-    super(probleme.detail || DETAILS_PAR_STATUT[status] || probleme.title || `Le serveur a répondu ${status}.`);
+    const message = probleme.detail || DETAILS_PAR_STATUT[status] || probleme.title || `Le serveur a répondu ${status}.`;
+    // Panne : la référence mène l'exploitant à la ligne de journal de cette requête (docs/contrat-api.md, « Erreurs »).
+    super(status >= 500 && probleme.requestId ? `${message.replace(/[\s.]+$/, '')}. Référence à communiquer : ${probleme.requestId}` : message);
     this.name = 'ErreurApi';
     this.status = status;
     this.code = probleme.code ?? (status === 0 ? 'network' : `http-${status}`);

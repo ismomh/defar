@@ -985,9 +985,18 @@ déjà présente). Une ligne déjà dans la base (même identifiant ou même cl�
 ligne modifiée ou supprimée ensuite par l'exploitation n'est jamais rétablie, même après le renommage de son
 entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le profil essai a son propre jeu.
 
+### Réglages de la base et listes longues
+
+Chaque connexion règle deux paramètres de PostgreSQL (`spring.datasource.hikari.connection-init-sql`) : les requêtes sont
+planifiées avec leurs valeurs, et une lecture dispersée est comptée comme sur un disque sans plateau. Une page de liste se
+cherche en deux temps, les identifiants puis le contenu, et les liens et circuits de ses lignes sont lus ensemble : le nombre
+de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et banc : [`../tenue-en-charge.md`](../tenue-en-charge.md).
+
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **8** depuis le 15 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **10** depuis le 22 décembre 2026 : index
+  de la [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
+  `defar_reprise_ligne`, colonne `auteur_declare` de `defar_approbation` ; 8 depuis le 15 décembre 2026 :
   table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
   colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
   sur le code) et `specimen` (`boolean NOT NULL DEFAULT false`) de `defar_fichier`, ajoutées d'office par
@@ -1001,7 +1010,7 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 8.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 10.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
@@ -1112,6 +1121,8 @@ détaillées dans le README de l'application fabriquée) :
 | `DEFAR_DELAI_ARRET` | délai de l'arrêt en douceur | `30s` |
 | `DEFAR_EN_TETES_MANDATAIRE` | `native` derrière un mandataire inverse (`X-Forwarded-*`) | `none` |
 | `DEFAR_JOURNAUX_FORMAT` | `ecs`, `logstash` ou `gelf` | `ecs` |
+| `DEFAR_ENVIRONNEMENT` | nom de l'installation dans chaque ligne de journal | absent (`production` par `compose.yaml`) |
+| `DEFAR_REQUETE_LENTE` | durée au-delà de laquelle une requête est journalisée (« Superviser ») ; `0` : jamais | `2s` |
 
 ### Fournisseur d'identité injoignable
 
@@ -1165,7 +1176,7 @@ fermée), aucune violation de la politique de contenu.
 ## Exploitation
 
 - **Santé et métriques** : Actuator sur un port à part (`/actuator/health`, sondes `liveness` et
-  `readiness`, `/actuator/metrics`, `/actuator/info`), à ne pas exposer hors du réseau d'exploitation.
+  `readiness`, `/actuator/metrics`, `/actuator/info`), à ne pas exposer hors du réseau d'exploitation. Voir « Superviser ».
 - **Journaux** : JSON structuré (ECS) sur la sortie standard en production, texte en essai.
 - **Arrêt en douceur** : sur `SIGTERM`, les requêtes en cours finissent (délai `DEFAR_DELAI_ARRET`), la
   reprise périodique s'arrête (30 s au plus), puis le pool de connexions se ferme.
@@ -1384,6 +1395,26 @@ Trois choix les gouvernent :
 `outils/essai-exploitation.mjs` joue le README sur un vrai moteur de conteneurs, avec des données inventées : installation, HTTPS avec
 une autorité interne, connexion dans un navigateur, sauvegarde en marche, exercice, refus, restauration, ménage, puis
 serveur perdu et reconstruit. Job « Exploitation » de la CI.
+
+### Superviser
+
+- **Ce qui tourne** : `/actuator/info` rend la version de l'application, celle du socle et `modele.empreinte`, égale à celle
+  du bon de livraison : on sait quel bon décrit l'application en service. Chaque ligne de journal porte `service.version` et
+  `service.environment` (`DEFAR_ENVIRONNEMENT`).
+- **Référence d'une requête** (`defar.socle.api.SuiviDesRequetes`, premier filtre) : `X-Request-Id` dans toute réponse, refus de
+  la sécurité compris, `http.request.id` dans les lignes de journal de la requête, `requestId` dans le corps des `5xx`, que le
+  client web affiche. Une référence reçue est reprise si elle a de 8 à 64 caractères parmi lettres, chiffres, `-` et `_`.
+- **Requêtes journalisées** : réponses `5xx` et requêtes plus longues que `DEFAR_REQUETE_LENTE` (`2s` ; `0` : jamais). Ni
+  personne, ni paramètres ; dans le chemin, une clé métier ou un code de vérification devient `…`, un UUID reste. Les messages
+  de PostgreSQL sont privés de leur détail, qui cite des valeurs (`logServerErrorDetail=false`).
+- **Fournisseur d'identité** : contributeur de santé `identite`, sondé au plus toutes les 20 secondes, compté dans
+  `/actuator/health` et lu seul dans `/actuator/health/connexion` ; pas dans `readiness`, car relancer l'application n'y
+  changerait rien.
+- **`exploitation/etat.sh`** réunit tout cela avec le certificat, la dernière sauvegarde, les disques, les événements en
+  attente depuis plus de 15 minutes, et les échecs des dernières 24 heures (`defar_echec`, `defar_appel`).
+- **Limites** : les traitements de fond (événements, minuteurs, appels) ne portent pas la référence de la requête qui les a
+  causés ; pas de tableau de bord ni d'export Prometheus ; un serveur éteint n'envoie pas d'alerte ; la cause d'une erreur
+  inattendue est journalisée telle que Java la donne et peut, rarement, citer une valeur.
 
 ### Deux instances ou plus
 
