@@ -502,7 +502,9 @@ export function outilsDesReferences(espace) {
   };
   /** Entité du composant d'écran qui porte l'attribut trouvé : son entity, la cible de sa relation, sinon celle de l'écran. */
   const entiteDuComposant = (document, correspondance, moduleFichier) => {
-    const corps = lire(document, correspondance.chemin.slice(0, -1));
+    // Le tri d'une vue (views/<n>/sort) parle de l'entité du composant qui porte les vues.
+    const { chemin } = correspondance;
+    const corps = lire(document, chemin.slice(0, chemin.at(-3) === 'views' ? -3 : -1));
     if (typeof corps?.entity === 'string') return resoudre(corps.entity, moduleFichier);
     const ecran = typeof document.entity === 'string' ? resoudre(document.entity, moduleFichier) : null;
     if (typeof corps?.relation === 'string') return ecran ? cibleDe(ecran, corps.relation) : null;

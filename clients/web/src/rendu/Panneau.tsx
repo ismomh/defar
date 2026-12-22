@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from 'react-dom';
 import { Button, Tooltip } from 'antd';
 import { CloseOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
-import { affichage, useAffichageDEcran } from '../theme/affichage';
+import { affichage } from '../theme/affichage';
+import { useOuverture } from './vues';
 import { useMedia } from '../theme/apparence';
 import { ChoixDuConteneur } from './Conteneurs';
 import { useEcran } from './contexte';
@@ -38,7 +39,8 @@ export interface ProprietesDePanneau {
 
 export function Panneau({ nom, rang, total, precedent, suivant, pleinePage, etatDePleinePage, fermer, children }: ProprietesDePanneau) {
   const { ref } = useEcran();
-  const prefere = useAffichageDEcran(ref).conteneur;
+  const ouverture = useOuverture(ref);
+  const prefere = ouverture === 'page' ? 'cote' : ouverture;
   // Écran étroit : la fiche couvre la liste, il n'y a pas de conteneur à choisir.
   const large = useMedia('(min-width: 1025px)');
   const conteneur = large ? prefere : 'cote';

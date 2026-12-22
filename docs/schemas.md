@@ -234,6 +234,13 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`workflow`** (`business-lifecycle` 2.6.0) : `excludeApprovers` d'un circuit, liste non vide et sans doublon de noms de membres ; le module déclare sa référence (genre `membre`, `/approvals/*/excludeApprovers/*`). Une contrainte du projet qui s'en sert s'écrit `^2.6`. Cas : `tests/valides/workflow/personnes-ecartees.json` ; `tests/invalides/workflow/exclusion-vide.json` (`minItems`).
 - **`primitives`** : `excludedApprovers/1` entre dans le motif des capacités d'exécution.
 
+## Vues d'une liste et mode d'ouverture
+
+[`conception-vues-et-ouverture.md`](conception-vues-et-ouverture.md) (22 décembre 2026).
+
+- **`screen`** : `views` (`$defs/listView`, de deux à huit) dans les attributs ajoutés. `open` n'a pas de définition propre : wf l'emploie déjà, avec un autre sens, sur `accordion` et `dropdown` ; ses quatre valeurs sur un tableau ou une liste sont contrôlées par le validateur (`ouverture-invalide`).
+- **`scenarios`** : `view` sur une étape `list`, avec `screen`.
+
 ## Export d'un tableau
 
 Étape 1 de [`conception-rapports.md`](conception-rapports.md) (22 décembre 2026).

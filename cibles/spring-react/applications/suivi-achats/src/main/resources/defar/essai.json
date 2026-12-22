@@ -4976,6 +4976,22 @@
           }
         },
         {
+          "label": "La vue « À commander » de cet écran ne garde que les ordinateurs",
+          "as": "fatou",
+          "list": "achats:DemandeAchat",
+          "screen": "achats:commande-list",
+          "view": "a-commander",
+          "expect": {
+            "count": 1,
+            "contains": [
+              "ordinateurs"
+            ],
+            "excludes": [
+              "fauteuils"
+            ]
+          }
+        },
+        {
           "label": "Le 8 janvier, jour prévu de la livraison : toujours pas de retard",
           "wait": "P4D"
         },
