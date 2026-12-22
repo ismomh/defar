@@ -365,6 +365,18 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
 - **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
 
+## 4 septies. Processus
+
+### DA-32 — Remplacer un approbateur absent
+- **Statut :** **par délégation le 22 déc. 2026** (décisions D1 à D14 de [conception-remplacements.md](../conception-remplacements.md)), sans code. Ismaël peut revenir sur chacune (section 10 de la conception). Il a **validé la maquette [UX-I](../design/maquettes/UX-I/README.md) le 22 déc. 2026**, sans remarque.
+- **Contexte :** chantier 20, retenu dans le produit fini (DA-24) ; suite de D-H7 (DA-17). `delegation` est accepté par le schéma d'un circuit sans être exécuté.
+- **Options :** (a) prêter tous les rôles de la personne absente ; (b) ajouter le remplaçant à la liste figée des approbateurs ; (c) calculer à chaque requête qui remplace qui, pour les seules approbations.
+- **Recommandation et raison :** (c). (a) donne bien plus que ce qui attend une décision ; (b) oblige à corriger les circuits ouverts au début, à la fin et à chaque arrêt.
+- **Autres choix :** le remplaçant s'ajoute, il n'y a pas de chaîne ; une personne qui décide en remplacement ne décide qu'une étape par tour ; `by` reste la personne qui a décidé, `onBehalfOf` dit pour qui ; dates obligatoires, aucun motif enregistré ; un intérim long se fait en changeant le titulaire, pas par un remplacement.
+- **Conséquences :** `business-lifecycle` 2.7.0, capacité `delegation/1`, une table du système, quatre routes, ajouts additifs au contrat ; aucun modèle existant ne change. `dotnet-react`, en pause, refusera ces modèles.
+- **Principes :** P-13, P-14, P-15, P-20 ; aucun n'est modifié ; grille EXT-02 en section 10 de la conception.
+- **Preuves :** essais du 22 déc. 2026 sur une copie jetable de la référence (section 8) ; attendues : section 11.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
