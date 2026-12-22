@@ -160,7 +160,8 @@ test('le panneau se tire, recouvre la liste sans la rétrécir, et garde sa larg
   const largeur = (await panneau(page).boundingBox())!.width;
   expect(largeur).toBeGreaterThan(600);
   await page.reload();
-  await expect.poll(async () => (await panneau(page).boundingBox())?.width).toBe(largeur);
+  // Au dixième de pixel : la largeur gardée est un entier, celle du cadre tiré peut porter une fraction (638,00006).
+  await expect.poll(async () => (await panneau(page).boundingBox())?.width ?? 0).toBeCloseTo(largeur, 1);
   // Un bouton que le panneau recouvrait vient en vue quand il prend le focus.
   const actions = page.getByRole('button', { name: 'Actions sur Teranga' });
   await actions.focus();
