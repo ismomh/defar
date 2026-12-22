@@ -472,9 +472,9 @@ test('menu latéral : icônes, compteurs, repli mémorisé, replié d\'office su
     assert.equal(await menu.getAttribute('collapsible'), '');
     // Groupes, icônes, compteurs réels (aucune anomalie, une proposition en attente).
     assert.deepEqual(await menu.locator('.wf-sidebar-group').allTextContents(), ['Projet', 'Modèle', 'Travail']);
-    // Onze entrées : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
+    // Douze entrées, dont « Versions » : « Saisir une proposition » a quitté le menu au chantier 13 (décision 3),
     // « Paramètres » y est toujours depuis la relecture de l'étape 9 (remarque 5).
-    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 11);
+    assert.equal(await menu.locator('.wf-sidebar-link .wf-ico').count(), 12);
     assert.equal((await menu.locator('.wf-sidebar-link', { hasText: 'Propositions' }).locator('.wf-sidebar-badge.is-alert').textContent()).trim(), '1');
     assert.equal(await menu.locator('.wf-sidebar-link.is-active').getAttribute('aria-current'), 'page');
     assert.equal(await page.locator('nav[aria-label="Fil d\'Ariane"]').count(), 1);

@@ -1,6 +1,6 @@
 // Studio, client : état de la page (projet, propositions, vue ouverte, saisies en cours…), racine du dessin et route
 // tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/assistant, #/brouillon,
-// #/brouillon/revue (relecture du brouillon entier), #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
+// #/brouillon/revue (relecture du brouillon entier), #/versions, #/versions/effet, #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
 // L'adresse d'un élément du modèle se lit par ../adresses.js, partagé avec le serveur (décision 3).
 import { elementDeLAdresse } from '../adresses.js';
 
@@ -69,6 +69,12 @@ export const etat = {
   statutSuivant: null,
   valeursPanneau: null,
   panneauRegle: null,
+  // Mise à jour de l'application en service (GET /api/mise-a-jour) : l'état lu, les réponses en cours par question
+  // ({ choix, valeur, perte, ouverte }), le dernier refus, le numéro saisi pour la version.
+  miseAJour: null,
+  majSaisies: {},
+  majErreur: null,
+  majVersion: null,
 };
 
 /**
@@ -76,7 +82,7 @@ export const etat = {
  * modèle s'en sert ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
 export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles'];
-const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/besoin': 'besoin' };
+const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/versions': 'versions', '/versions/effet': 'effet', '/besoin': 'besoin' };
 
 /**
  * Route de l'ancre : { vue, … }. Groupe « Modèle » : { vue, element } où element est l'élément de l'adresse (null

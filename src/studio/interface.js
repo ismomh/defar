@@ -12,7 +12,7 @@ const entreeMenu = (texte) => String(texte ?? '').replace(/[\r\n\t]+/g, ' ').tri
 // Icônes du menu (wf 0.11 et suivantes).
 const ICONES = {
   accueil: 'grid', besoin: 'list-check', anomalies: 'warning', objets: 'box', cycles: 'flow', ecrans: 'monitor', droits: 'shield', parametres: 'settings', documents: 'file', reprises: 'upload', structures: 'building', automatismes: 'clock',
-  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', nouvelle: 'plus',
+  assistant: 'message', propositions: 'inbox', brouillon: 'git-branch', versions: 'copy', nouvelle: 'plus',
 };
 
 /**
@@ -73,7 +73,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
   const v = projet?.validation ?? { erreurs: 0, avertissements: 0 };
   const b = projet?.besoin;
   const f = projet?.brouillon;
-  const actif = vue === 'revue' ? 'propositions' : vue === 'relecture' ? 'brouillon' : vue;
+  const actif = vue === 'revue' ? 'propositions' : vue === 'relecture' ? 'brouillon' : vue === 'effet' ? 'versions' : vue;
   const k = comptesModele(projet);
   const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
@@ -108,6 +108,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue }) {
     entree('assistant', 'Assistant', '#/assistant', conversation?.statut === 'en cours' ? 'en cours' : ''),
     entree('propositions', 'Propositions', '#/propositions', enAttente ? `!${enAttente}` : ''),
     entree('brouillon', 'Brouillon', '#/brouillon', f ? pluriel(f.etapes ?? 0, 'étape') : ''),
+    entree('versions', 'Versions', '#/versions'),
     // « Saisir une proposition » (opérations en JSON) a quitté le menu au chantier 13 (conception-edition-directe.md,
     // décision 3) : les fiches ont leurs surfaces de saisie. La page reste à son adresse (#/nouvelle), hors menu.
   ];

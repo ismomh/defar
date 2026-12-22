@@ -67,6 +67,7 @@ releases/0.1.0/release.json      version, dates, empreintes, « préparée » ou
 releases/0.1.0/model.json        le modèle résolu livré
 releases/0.1.0/renames.json      les renommages déjà faits à ce moment
 releases/0.2.0/update.json       les décisions pour passer de 0.1.0 à 0.2.0
+releases/decisions.json          les réponses données dans le studio, jusqu'à la prochaine préparation
 releases/0.2.0/spring-react/     la migration SQL de la cible
 ```
 
@@ -254,6 +255,14 @@ Arrêter, sauvegarder, mettre à jour, vérifier, rouvrir. La répétition donne
 
 Un onglet de la revue d'un brouillon et de la préparation d'une version : un résumé (« 3 changements automatiques, 1 décision à prendre, aucune perte »), puis les lignes du plan par entité, avec leur choix guidé. Les nombres viennent du dernier compte rendu de répétition ; sans lui, l'onglet le dit et n'invente rien.
 
+**Réalisé le 22 décembre 2026**, selon la maquette UX-D validée ([`design/maquettes/UX-D/`](design/maquettes/UX-D/README.md)) : `src/studio/mise-a-jour.js`, `client/effet-donnees.js`, `client/vue-versions.js`.
+
+- L'onglet « Effet sur les données » paraît dans la relecture d'un brouillon dès qu'une version est en service. La page « Versions » suit la préparation : ce qui change, les décisions, le numéro et la préparation. Sans brouillon ouvert, on décide depuis `#/versions/effet`.
+- Une réponse donnée dans le studio est gardée dans `releases/decisions.json`, avant toute préparation ; la préparation la range dans `update.json` et retire ce fichier. Une réponse changée ensuite fait dire que la version est à préparer de nouveau.
+- Le studio refuse de préparer tant qu'une question attend. La commande, elle, prépare et liste les questions ; la mise en service reste refusée dans les deux cas.
+- Dans le Studio Web, un concepteur décide et un responsable prépare ; la décision porte le nom de la personne connectée. L'assistant n'a aucun outil pour décider.
+- Restent, avec la répétition (M9) : le nombre d'enregistrements touchés et le dépôt du compte rendu. D'ici là, l'écran dit que ces nombres sont inconnus.
+
 **Une décision en attente bloque la version, pas le brouillon.** L'analyste publie son travail en plusieurs brouillons et tranche une fois, à la préparation. Le brief UX-D ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md), section 6) est corrigé en ce sens. Sa maquette est validée par Ismaël avant tout code d'écran.
 
 ## 9. Ce que le pilote peut remettre en cause
@@ -281,7 +290,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
 4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
 5. **Répéter et prouver** (M9 à M11).
-6. **Studio** (M12), après la maquette UX-D.
+6. **Studio** (M12), après la maquette UX-D. Fait le 22 décembre 2026, sauf ce qui dépend du compte rendu de répétition.
 7. **Sur un cas :** gabarits (M13), renommage de `job`, `service` et événements.
 
 **Risque levé à l'étape 4 :** la forme résolue d'un ancien circuit suit les renommages sans sa source (`src/mise-a-jour/noms.js`).

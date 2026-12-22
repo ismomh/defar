@@ -185,6 +185,7 @@ export function creerPasserelle(config) {
     const corps = regle.acte === 'publier' ? await lireJson(req) : null;
     return ecrireDans(projet, personne, regle.acte, async () => {
       const cible = await processus.ouvrir(projet);
+      if (regle.version) return archiver(res, { cible, projet, personne, chemin, corps, phrase: regle.version[chemin.split('/').at(-1)] });
       if (regle.acte === 'publier') return publier(res, { cible, projet, personne, corps });
       if (regle.brouillon) {
         const etat = await appeler(cible, 'GET', '/api/brouillon');
@@ -217,6 +218,16 @@ export function creerPasserelle(config) {
       registre.journaliser('publication', { par: personne, projet });
       const [version] = faite ? await revisions.lister(projet, { limite: 1 }) : [null];
       return json(res, 200, { ...r.corps, version });
+    } finally { liberer(); }
+  }
+
+  /** Version livrée préparée ou rouverte : son archive entre dans l'historique du projet, comme une publication. */
+  async function archiver(res, { cible, projet, personne, chemin, corps, phrase }) {
+    const liberer = processus.occuper(cible.projet);
+    try {
+      let r = null;
+      await revisions.publier(projet, { par: personne, phrase }, async () => { r = await appeler(cible, 'POST', chemin, corps, personne); });
+      return json(res, r.status, r.corps);
     } finally { liberer(); }
   }
 

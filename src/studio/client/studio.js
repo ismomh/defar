@@ -23,6 +23,7 @@ import { chargerApercuModele } from './vue-ecrans.js';
 import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
+import { choisirReponse, remplirOngletEffet, saisirValeur } from './effet-donnees.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
 import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
 
@@ -58,6 +59,7 @@ document.addEventListener('wf-change', (ev) => {
     etat.onglets[onglets.dataset.onglets] = ev.detail.index;
     // L'onglet « Modèle » de la revue se dessine quand on l'ouvre.
     if (onglets.dataset.onglets === 'revue' && ev.detail.index === 1) remplirOngletModele();
+    if (onglets.dataset.onglets === 'revue' && ev.detail.index === 2) remplirOngletEffet();
   }
 });
 // Revue : un écran touché indirectement se rend quand on le déplie (« toggle » ne remonte pas : capture).
@@ -132,6 +134,8 @@ document.addEventListener('change', (ev) => {
   if (recharge) { rechargerFormulaire(recharge); return; }
   const champSaisi = ev.target.closest('[data-saisie][data-cle-champ]');
   if (champSaisi) { saisirChamp(champSaisi); return; }
+  if (ev.target.matches('[data-maj-choix]')) { choisirReponse(ev.target.dataset.majChoix, ev.target.value); return; }
+  if (ev.target.matches('select[data-maj-valeur]')) { saisirValeur(ev.target.dataset.majValeur, ev.target.value); return; }
   const filtreAnomalies = ev.target.closest('wf-select[data-filtre-anomalies]');
   if (filtreAnomalies) {
     const r = route();
@@ -204,6 +208,8 @@ document.addEventListener('input', (ev) => {
   if (motif) etat.motifs[motif.dataset.motif] = ev.target.value;
   const parDocument = ev.target.closest('wf-input[data-document-par]');
   if (parDocument) retenirNom(ev.target.value);
+  if (ev.target.matches('input[data-maj-valeur]')) saisirValeur(ev.target.dataset.majValeur, ev.target.value);
+  if (ev.target.closest('wf-input[data-maj-version]')) etat.majVersion = ev.target.value;
   const cherchePersona = ev.target.closest('wf-input[data-cherche-persona]');
   if (cherchePersona) filtrerPersonas(cherchePersona, ev.target.value);
   const filtre = ev.target.closest('wf-input[data-filtre-colonne]');
@@ -224,6 +230,7 @@ window.addEventListener('hashchange', () => {
   etat.panneau = null;
   etat.confirmation = null;
   etat.regleContrainte = null;
+  Object.assign(etat, { majSaisies: {}, majErreur: null, majVersion: null });
   // … sauf la ligne d'état qu'une saisie porte vers la page qu'elle ouvre (suppression, création).
   const suivant = etat.statutSuivant;
   etat.statutSuivant = null;

@@ -10,7 +10,7 @@ import { ficheDe, libelleDansIndex } from './modele.js';
 // ---- Cadre : barre du haut, menu latéral -------------------------------------------------------
 
 export const PAGES = {
-  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', besoin: 'Besoin',
+  accueil: 'Vue d\'ensemble', anomalies: 'Anomalies', propositions: 'Propositions', nouvelle: 'Saisir une proposition', assistant: 'Assistant', brouillon: 'Brouillon', relecture: 'Relecture du brouillon', versions: 'Versions', effet: 'Effet sur les données', besoin: 'Besoin',
   objets: 'Objets gérés', cycles: 'Cycles de vie', ecrans: 'Écrans', droits: 'Droits', automatismes: 'Automatismes', parametres: 'Paramètres', documents: 'Documents', reprises: 'Reprises de données', structures: 'Structures', regles: 'Fonctionnalités et règles',
 };
 export { VUES_MODELE };
@@ -29,6 +29,7 @@ function filAriane(r) {
   if (r.vue === 'revue') return [`${app}@#/`, 'Propositions@#/propositions', elementFil(r.id)].join('|');
   if (r.vue === 'nouvelle') return [`${app}@#/`, 'Propositions@#/propositions', PAGES.nouvelle].join('|');
   if (r.vue === 'relecture') return [`${app}@#/`, 'Brouillon@#/brouillon', 'Relecture'].join('|');
+  if (r.vue === 'effet') return [`${app}@#/`, 'Versions@#/versions', PAGES.effet].join('|');
   if (VUES_MODELE.includes(r.vue) && r.element) {
     const e = r.element;
     const libelle = e.sorte === 'module' ? `Module ${libelleDansIndex(e)}` : e.sorte === 'membre' ? `${libelleDansIndex(e)} › ${libelleMembre(e)}` : e.sorte === 'droits' ? `Module ${libelleDansIndex(e)}` : libelleDansIndex(e);
