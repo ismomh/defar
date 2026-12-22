@@ -23,7 +23,8 @@ L'assistant est nécessaire : le studio n'a pas de formulaire de saisie pour cr�
 2. F1 avec l'analyste, accompagné par Ismaël. F2 puis F3 par l'analyste seul.
 3. Relecture par Ismaël, dans le rôle de l'organisation, phrase par phrase.
 4. Fabrication sur `spring-react` et lecture du bon.
-5. Bilan versé dans ce dépôt, sans nom, puis temps 2 (documents et signatures), lui aussi sur des gabarits et des signatures inventés.
+5. Garder le projet tel que livré et une sauvegarde de sa base, avec au moins une demande à chaque étape de chaque circuit : ce sera le premier cas de mise à jour d'une application en service ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), section 9).
+6. Bilan versé dans ce dépôt, sans nom, puis temps 2 (documents et signatures), lui aussi sur des gabarits et des signatures inventés.
 
 **Critère de sortie :** les trois formulaires vont de la saisie à la clôture sur `spring-react`, le bon n'a pas de réserve cachée, et le bilan dit combien F3 a coûté comparé à F1.
 
