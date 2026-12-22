@@ -1,6 +1,6 @@
 # UX des applications du runtime : analyse, écarts et proposition
 
-> **Date :** 15 décembre 2026. **Statut :** maquette UX-RT validée ; DT-1 à DT-11 et le lot L5-1 validés par Ismaël le 22 décembre 2026 (DA-18), lot réalisé le même jour dans `clients/web`. Les lots L5-2 et L5-3 restent à valider.
+> **Date :** 15 décembre 2026. **Statut :** maquette UX-RT validée ; DT-1 à DT-11 et le lot L5-1 validés par Ismaël le 22 décembre 2026 (DA-18), lot réalisé le même jour dans `clients/web`. Lot L5-2 lancé le même jour par délégation : fiche à côté, au centre, en pleine page et en vue partagée réalisées ; `views` et `open` conçus sans code (DA-29) ; restent les colonnes de la liste. Le lot L5-3 reste à valider.
 > **Entrée :** [`runtime-ux-recommandations.md`](runtime-ux-recommandations.md) (déposé le 15 décembre 2026), consigne d'Ismaël du même jour (Linear et Notion comme références, prototype sur des demandes d'achat).
 > **Méthode :** lecture du code de `clients/web/` (React 19, Ant Design 6.7, TanStack Query 5, 11 200 lignes), de [`client-web.md`](../client-web.md), du registre wf (50 composants, wf 0.11.1), de [`expressions.md`](../expressions.md) et [`contrat-api.md`](../contrat-api.md) ; application `suivi-achats` lancée dans la référence et capturée (`/mnt/project-files/runtime-ux/captures/existant-*.png`).
 > **Charte :** P-01 à P-20 inchangés. Toute nouvelle notion du modèle passe par la grille EXT-02 du [registre](../decisions/registre.md).
