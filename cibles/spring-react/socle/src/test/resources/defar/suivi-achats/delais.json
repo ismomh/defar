@@ -1,0 +1,3615 @@
+{
+ "actes": [
+  {
+   "nom": "imprimante",
+   "persona": "awa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat",
+   "corps": {
+    "objet": "Demande imprimante",
+    "categorie": "$achats:CategorieAchat:INFO",
+    "dateBesoin": "2027-03-01",
+    "lignes": [
+     {
+      "designation": "Article imprimante",
+      "quantite": 1,
+      "unite": "$achats:UniteMesure:U",
+      "prixUnitaire": 750000
+     }
+    ]
+   }
+  },
+  {
+   "persona": "awa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/soumettre",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "PT6H7M"
+   }
+  },
+  {
+   "persona": "mariama",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/viser",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "P1DT20M"
+   }
+  },
+  {
+   "persona": "moussa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/refuser",
+   "corps": {
+    "values": {
+     "motifRefus": "Joindre trois devis."
+    }
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "PT3H"
+   }
+  },
+  {
+   "persona": "awa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/soumettre",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "PT2H10M"
+   }
+  },
+  {
+   "persona": "moussa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/viser",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "PT10H"
+   }
+  },
+  {
+   "persona": "mariama",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$imprimante/transitions/viser",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "nom": "chantier",
+   "persona": "awa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat",
+   "corps": {
+    "objet": "Demande chantier",
+    "categorie": "$achats:CategorieAchat:FOUR",
+    "dateBesoin": "2027-03-01",
+    "lignes": [
+     {
+      "designation": "Article chantier",
+      "quantite": 4,
+      "unite": "$achats:UniteMesure:U",
+      "prixUnitaire": 10000
+     }
+    ]
+   }
+  },
+  {
+   "persona": "awa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$chantier/transitions/soumettre",
+   "corps": {
+    "values": {}
+   }
+  },
+  {
+   "persona": null,
+   "methode": "POST",
+   "chemin": "/api/essai/horloge",
+   "corps": {
+    "avancer": "P3D"
+   }
+  },
+  {
+   "persona": "moussa",
+   "methode": "POST",
+   "chemin": "/api/data/achats/DemandeAchat/$chantier/transitions/viser",
+   "corps": {
+    "values": {}
+   }
+  }
+ ],
+ "lectures": [
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15,
+      "min:duration": 6.12,
+      "max:duration": 12.17,
+      "sum:duration": 18.29
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration",
+    "sort": "-avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "round,outcome",
+    "measure": "count,max:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "round",
+      "kind": "group",
+      "path": "round",
+      "label": "Tour",
+      "type": "integer"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "round": 1,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 72
+     },
+     {
+      "round": 1,
+      "outcome": "Refus",
+      "count": 1,
+      "max:duration": 30.45
+     },
+     {
+      "round": 2,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 12.17
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie,step",
+    "measure": "count,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "categorie",
+      "kind": "group",
+      "path": "categorie",
+      "label": "Catégorie",
+      "type": "relation",
+      "target": "achats:CategorieAchat"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "categorie": {
+       "_display": "Fournitures de bureau"
+      },
+      "step": "Chef de service",
+      "count": 1,
+      "avg:duration": 72
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Chef de service",
+      "count": 2,
+      "avg:duration": 16.31
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "demandeur.structure",
+    "measure": "countDistinct:step,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "demandeur.structure",
+      "kind": "group",
+      "path": "demandeur.structure",
+      "label": "Structure",
+      "type": "relation",
+      "target": "rh-socle:Structure"
+     },
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "demandeur.structure": {
+       "_display": "Service des études"
+      },
+      "countDistinct:step": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "day:decidedAt",
+    "measure": "count,min:openedAt,max:decidedAt"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "day:decidedAt",
+      "kind": "group",
+      "granularity": "day",
+      "path": "decidedAt",
+      "label": "Décidée le (jour)",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "min:openedAt",
+      "kind": "measure",
+      "function": "min",
+      "path": "openedAt",
+      "label": "Attendue depuis (minimum)",
+      "type": "datetime"
+     },
+     {
+      "key": "max:decidedAt",
+      "kind": "measure",
+      "function": "max",
+      "path": "decidedAt",
+      "label": "Décidée le (maximum)",
+      "type": "datetime"
+     }
+    ],
+    "rows": [
+     {
+      "day:decidedAt": "2027-01-04",
+      "count": 1,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-04T14:07:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-05",
+      "count": 2,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-05T19:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-06",
+      "count": 1,
+      "min:openedAt": "2027-01-05T17:27:00Z",
+      "max:decidedAt": "2027-01-06T05:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-09",
+      "count": 1,
+      "min:openedAt": "2027-01-06T05:37:00Z",
+      "max:decidedAt": "2027-01-09T05:37:00Z"
+     }
+    ],
+    "total": 4,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "month:openedAt,statut",
+    "measure": "count"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "month:openedAt",
+      "kind": "group",
+      "granularity": "month",
+      "path": "openedAt",
+      "label": "Attendue depuis (mois)",
+      "type": "text"
+     },
+     {
+      "key": "statut",
+      "kind": "group",
+      "path": "statut",
+      "label": "Statut",
+      "type": "enum",
+      "enum": "achats:StatutDemande"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "month:openedAt": "2027-01",
+      "statut": "APPROUVEE",
+      "count": 5
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "measure": "countDistinct:step,countDistinct:round,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "countDistinct:round",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "round",
+      "label": "Tour (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "countDistinct:step": 2,
+      "countDistinct:round": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "sort": "step",
+    "limit": "1"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     }
+    ],
+    "total": 2,
+    "truncated": true
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "filter": "{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"outcome\"},\"Refus\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 1
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"and\":[{\"==\":[{\"var\":\"step\"},\"Chef de service\"]},{\">=\":[{\"var\":\"duration\"},24]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"or\":[{\"==\":[{\"var\":\"round\"},2]},{\"==\":[{\"var\":\"categorie.code\"},\"FOUR\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration",
+    "filter": "{\"and\":[{\">=\":[{\"var\":\"total\"},0]},{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17,
+      "min:duration": 12.17,
+      "max:duration": 12.17,
+      "sum:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step,outcome",
+    "measure": "count,max:total,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:total",
+      "kind": "measure",
+      "function": "max",
+      "path": "total",
+      "label": "Total (maximum)",
+      "type": "amount",
+      "currency": "XOF",
+      "scale": 2
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 37.09
+     },
+     {
+      "step": "Chef de service",
+      "outcome": "Refus",
+      "count": 1,
+      "max:total": 750000,
+      "avg:duration": 30.45
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "etapes",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « etapes » inconnue, attendu steps",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step » : « step » n'est ni un attribut ni une relation de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step.label",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step.label » : « step » est un attribut de « DemandeAchat » : le chemin « step.label » ne peut pas aller plus loin",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "sum:outcome"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "mesure « sum:outcome » : une somme porte sur un nombre, « Décision » est un texte",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "duration",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « duration » : « Délai » est un nombre décimal, on ne regroupe pas dessus (texte, énumération, booléen, entier, date, relation)",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"step.label\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « step » n'est pas une relation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"actor\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « actor » n'est pas un attribut de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"round\"},\"deux\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"decidedAt\"},\"hier\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/data/achats/Fournisseur/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « Fournisseur » n'a pas de circuit d'approbation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15,
+      "min:duration": 6.12,
+      "max:duration": 12.17,
+      "sum:duration": 18.29
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration",
+    "sort": "-avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "round,outcome",
+    "measure": "count,max:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "round",
+      "kind": "group",
+      "path": "round",
+      "label": "Tour",
+      "type": "integer"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "round": 1,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 72
+     },
+     {
+      "round": 1,
+      "outcome": "Refus",
+      "count": 1,
+      "max:duration": 30.45
+     },
+     {
+      "round": 2,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 12.17
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie,step",
+    "measure": "count,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "categorie",
+      "kind": "group",
+      "path": "categorie",
+      "label": "Catégorie",
+      "type": "relation",
+      "target": "achats:CategorieAchat"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "categorie": {
+       "_display": "Fournitures de bureau"
+      },
+      "step": "Chef de service",
+      "count": 1,
+      "avg:duration": 72
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Chef de service",
+      "count": 2,
+      "avg:duration": 16.31
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "demandeur.structure",
+    "measure": "countDistinct:step,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "demandeur.structure",
+      "kind": "group",
+      "path": "demandeur.structure",
+      "label": "Structure",
+      "type": "relation",
+      "target": "rh-socle:Structure"
+     },
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "demandeur.structure": {
+       "_display": "Service des études"
+      },
+      "countDistinct:step": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "day:decidedAt",
+    "measure": "count,min:openedAt,max:decidedAt"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "day:decidedAt",
+      "kind": "group",
+      "granularity": "day",
+      "path": "decidedAt",
+      "label": "Décidée le (jour)",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "min:openedAt",
+      "kind": "measure",
+      "function": "min",
+      "path": "openedAt",
+      "label": "Attendue depuis (minimum)",
+      "type": "datetime"
+     },
+     {
+      "key": "max:decidedAt",
+      "kind": "measure",
+      "function": "max",
+      "path": "decidedAt",
+      "label": "Décidée le (maximum)",
+      "type": "datetime"
+     }
+    ],
+    "rows": [
+     {
+      "day:decidedAt": "2027-01-04",
+      "count": 1,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-04T14:07:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-05",
+      "count": 2,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-05T19:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-06",
+      "count": 1,
+      "min:openedAt": "2027-01-05T17:27:00Z",
+      "max:decidedAt": "2027-01-06T05:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-09",
+      "count": 1,
+      "min:openedAt": "2027-01-06T05:37:00Z",
+      "max:decidedAt": "2027-01-09T05:37:00Z"
+     }
+    ],
+    "total": 4,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "month:openedAt,statut",
+    "measure": "count"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "month:openedAt",
+      "kind": "group",
+      "granularity": "month",
+      "path": "openedAt",
+      "label": "Attendue depuis (mois)",
+      "type": "text"
+     },
+     {
+      "key": "statut",
+      "kind": "group",
+      "path": "statut",
+      "label": "Statut",
+      "type": "enum",
+      "enum": "achats:StatutDemande"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "month:openedAt": "2027-01",
+      "statut": "APPROUVEE",
+      "count": 5
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "measure": "countDistinct:step,countDistinct:round,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "countDistinct:round",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "round",
+      "label": "Tour (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "countDistinct:step": 2,
+      "countDistinct:round": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "sort": "step",
+    "limit": "1"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     }
+    ],
+    "total": 2,
+    "truncated": true
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "filter": "{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"outcome\"},\"Refus\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 1
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"and\":[{\"==\":[{\"var\":\"step\"},\"Chef de service\"]},{\">=\":[{\"var\":\"duration\"},24]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"or\":[{\"==\":[{\"var\":\"round\"},2]},{\"==\":[{\"var\":\"categorie.code\"},\"FOUR\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration",
+    "filter": "{\"and\":[{\">=\":[{\"var\":\"total\"},0]},{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17,
+      "min:duration": 12.17,
+      "max:duration": 12.17,
+      "sum:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step,outcome",
+    "measure": "count,max:total,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:total",
+      "kind": "measure",
+      "function": "max",
+      "path": "total",
+      "label": "Total (maximum)",
+      "type": "amount",
+      "currency": "XOF",
+      "scale": 2
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 37.09
+     },
+     {
+      "step": "Chef de service",
+      "outcome": "Refus",
+      "count": 1,
+      "max:total": 750000,
+      "avg:duration": 30.45
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "etapes",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « etapes » inconnue, attendu steps",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step » : « step » n'est ni un attribut ni une relation de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step.label",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step.label » : « step » est un attribut de « DemandeAchat » : le chemin « step.label » ne peut pas aller plus loin",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "sum:outcome"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "mesure « sum:outcome » : une somme porte sur un nombre, « Décision » est un texte",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "duration",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « duration » : « Délai » est un nombre décimal, on ne regroupe pas dessus (texte, énumération, booléen, entier, date, relation)",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"step.label\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « step » n'est pas une relation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"actor\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « actor » n'est pas un attribut de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"round\"},\"deux\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"decidedAt\"},\"hier\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "fatou",
+   "chemin": "/api/data/achats/Fournisseur/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « Fournisseur » n'a pas de circuit d'approbation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15,
+      "min:duration": 6.12,
+      "max:duration": 12.17,
+      "sum:duration": 18.29
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration",
+    "sort": "-avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "round,outcome",
+    "measure": "count,max:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "round",
+      "kind": "group",
+      "path": "round",
+      "label": "Tour",
+      "type": "integer"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "round": 1,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 72
+     },
+     {
+      "round": 1,
+      "outcome": "Refus",
+      "count": 1,
+      "max:duration": 30.45
+     },
+     {
+      "round": 2,
+      "outcome": "Accord",
+      "count": 2,
+      "max:duration": 12.17
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie,step",
+    "measure": "count,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "categorie",
+      "kind": "group",
+      "path": "categorie",
+      "label": "Catégorie",
+      "type": "relation",
+      "target": "achats:CategorieAchat"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "categorie": {
+       "_display": "Fournitures de bureau"
+      },
+      "step": "Chef de service",
+      "count": 1,
+      "avg:duration": 72
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Chef de service",
+      "count": 2,
+      "avg:duration": 16.31
+     },
+     {
+      "categorie": {
+       "_display": "Matériel informatique"
+      },
+      "step": "Contrôle budgétaire",
+      "count": 2,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "demandeur.structure",
+    "measure": "countDistinct:step,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "demandeur.structure",
+      "kind": "group",
+      "path": "demandeur.structure",
+      "label": "Structure",
+      "type": "relation",
+      "target": "rh-socle:Structure"
+     },
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "demandeur.structure": {
+       "_display": "Service des études"
+      },
+      "countDistinct:step": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "day:decidedAt",
+    "measure": "count,min:openedAt,max:decidedAt"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "day:decidedAt",
+      "kind": "group",
+      "granularity": "day",
+      "path": "decidedAt",
+      "label": "Décidée le (jour)",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "min:openedAt",
+      "kind": "measure",
+      "function": "min",
+      "path": "openedAt",
+      "label": "Attendue depuis (minimum)",
+      "type": "datetime"
+     },
+     {
+      "key": "max:decidedAt",
+      "kind": "measure",
+      "function": "max",
+      "path": "decidedAt",
+      "label": "Décidée le (maximum)",
+      "type": "datetime"
+     }
+    ],
+    "rows": [
+     {
+      "day:decidedAt": "2027-01-04",
+      "count": 1,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-04T14:07:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-05",
+      "count": 2,
+      "min:openedAt": "2027-01-04T08:00:00Z",
+      "max:decidedAt": "2027-01-05T19:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-06",
+      "count": 1,
+      "min:openedAt": "2027-01-05T17:27:00Z",
+      "max:decidedAt": "2027-01-06T05:37:00Z"
+     },
+     {
+      "day:decidedAt": "2027-01-09",
+      "count": 1,
+      "min:openedAt": "2027-01-06T05:37:00Z",
+      "max:decidedAt": "2027-01-09T05:37:00Z"
+     }
+    ],
+    "total": 4,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "month:openedAt,statut",
+    "measure": "count"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "month:openedAt",
+      "kind": "group",
+      "granularity": "month",
+      "path": "openedAt",
+      "label": "Attendue depuis (mois)",
+      "type": "text"
+     },
+     {
+      "key": "statut",
+      "kind": "group",
+      "path": "statut",
+      "label": "Statut",
+      "type": "enum",
+      "enum": "achats:StatutDemande"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "month:openedAt": "2027-01",
+      "statut": "APPROUVEE",
+      "count": 5
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "measure": "countDistinct:step,countDistinct:round,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "countDistinct:step",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "step",
+      "label": "Étape (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "countDistinct:round",
+      "kind": "measure",
+      "function": "countDistinct",
+      "path": "round",
+      "label": "Tour (valeurs distinctes)",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "countDistinct:step": 2,
+      "countDistinct:round": 2,
+      "avg:duration": 24.58
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "sort": "step",
+    "limit": "1"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     }
+    ],
+    "total": 2,
+    "truncated": true
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count,avg:duration",
+    "filter": "{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"outcome\"},\"Refus\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 1
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"and\":[{\"==\":[{\"var\":\"step\"},\"Chef de service\"]},{\">=\":[{\"var\":\"duration\"},24]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     }
+    ],
+    "total": 1,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"or\":[{\"==\":[{\"var\":\"round\"},2]},{\"==\":[{\"var\":\"categorie.code\"},\"FOUR\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "count": 2
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "count": 1
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "circuit,step",
+    "measure": "count,avg:duration,min:duration,max:duration,sum:duration",
+    "filter": "{\"and\":[{\">=\":[{\"var\":\"total\"},0]},{\">\":[{\"var\":\"decidedAt\"},\"2027-01-05T00:00:00Z\"]}]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "circuit",
+      "kind": "group",
+      "path": "circuit",
+      "label": "Circuit",
+      "type": "text"
+     },
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "min:duration",
+      "kind": "measure",
+      "function": "min",
+      "path": "duration",
+      "label": "Délai (minimum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "max:duration",
+      "kind": "measure",
+      "function": "max",
+      "path": "duration",
+      "label": "Délai (maximum)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     },
+     {
+      "key": "sum:duration",
+      "kind": "measure",
+      "function": "sum",
+      "path": "duration",
+      "label": "Délai (total)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "circuit": "Visa de la demande",
+      "step": "Chef de service",
+      "count": 3,
+      "avg:duration": 34.87,
+      "min:duration": 2.17,
+      "max:duration": 72,
+      "sum:duration": 104.62
+     },
+     {
+      "circuit": "Visa de la demande",
+      "step": "Contrôle budgétaire",
+      "count": 1,
+      "avg:duration": 12.17,
+      "min:duration": 12.17,
+      "max:duration": 12.17,
+      "sum:duration": 12.17
+     }
+    ],
+    "total": 2,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step,outcome",
+    "measure": "count,max:total,avg:duration"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "outcome",
+      "kind": "group",
+      "path": "outcome",
+      "label": "Décision",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     },
+     {
+      "key": "max:total",
+      "kind": "measure",
+      "function": "max",
+      "path": "total",
+      "label": "Total (maximum)",
+      "type": "amount",
+      "currency": "XOF",
+      "scale": 2
+     },
+     {
+      "key": "avg:duration",
+      "kind": "measure",
+      "function": "avg",
+      "path": "duration",
+      "label": "Délai (moyenne)",
+      "type": "decimal",
+      "scale": 2,
+      "unit": "hours"
+     }
+    ],
+    "rows": [
+     {
+      "step": "Chef de service",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 37.09
+     },
+     {
+      "step": "Chef de service",
+      "outcome": "Refus",
+      "count": 1,
+      "max:total": 750000,
+      "avg:duration": 30.45
+     },
+     {
+      "step": "Contrôle budgétaire",
+      "outcome": "Accord",
+      "count": 2,
+      "max:total": 750000,
+      "avg:duration": 9.15
+     }
+    ],
+    "total": 3,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "etapes",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « etapes » inconnue, attendu steps",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "",
+    "group": "step",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step » : « step » n'est ni un attribut ni une relation de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step.label",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « step.label » : « step » est un attribut de « DemandeAchat » : le chemin « step.label » ne peut pas aller plus loin",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "sum:outcome"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "mesure « sum:outcome » : une somme porte sur un nombre, « Décision » est un texte",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "duration",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "regroupement « duration » : « Délai » est un nombre décimal, on ne regroupe pas dessus (texte, énumération, booléen, entier, date, relation)",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"step.label\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « step » n'est pas une relation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"actor\"},\"x\"]}"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "filtre : « actor » n'est pas un attribut de « DemandeAchat »",
+    "errors": []
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"round\"},\"deux\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/DemandeAchat/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "step",
+    "measure": "count",
+    "filter": "{\"==\":[{\"var\":\"decidedAt\"},\"hier\"]}"
+   },
+   "statut": 200,
+   "corps": {
+    "entity": "achats:DemandeAchat",
+    "columns": [
+     {
+      "key": "step",
+      "kind": "group",
+      "path": "step",
+      "label": "Étape",
+      "type": "text"
+     },
+     {
+      "key": "count",
+      "kind": "measure",
+      "function": "count",
+      "label": "Nombre",
+      "type": "integer"
+     }
+    ],
+    "rows": [],
+    "total": 0,
+    "truncated": false
+   }
+  },
+  {
+   "persona": "awa",
+   "chemin": "/api/data/achats/Fournisseur/aggregate",
+   "requete": {
+    "source": "steps",
+    "group": "categorie",
+    "measure": "count"
+   },
+   "statut": 400,
+   "corps": {
+    "type": "https://fabrique.local/problems/bad-request",
+    "title": "Requête invalide",
+    "status": 400,
+    "code": "bad-request",
+    "detail": "source : « Fournisseur » n'a pas de circuit d'approbation",
+    "errors": []
+   }
+  },
+  {
+   "persona": "ibrahima",
+   "chemin": "/api/screens/achats/pilotage-achats/export",
+   "requete": {
+    "table": "delais-d-approbation",
+    "format": "values"
+   },
+   "statut": 200,
+   "corps": {
+    "format": "defar-tableau/1",
+    "screen": "achats:pilotage-achats",
+    "title": "Pilotage des achats",
+    "table": "delais-d-approbation",
+    "columns": [
+     {
+      "key": "circuit",
+      "label": "Circuit",
+      "type": "text",
+      "kind": "group"
+     },
+     {
+      "key": "step",
+      "label": "Étape",
+      "type": "text",
+      "kind": "group"
+     },
+     {
+      "key": "count",
+      "label": "Décisions",
+      "type": "integer"
+     },
+     {
+      "key": "avg:duration",
+      "label": "Délai moyen, en heures",
+      "type": "decimal",
+      "scale": 2
+     },
+     {
+      "key": "max:duration",
+      "label": "Délai le plus long, en heures",
+      "type": "decimal",
+      "scale": 2
+     }
+    ],
+    "rows": [
+     [
+      "Visa de la demande",
+      "Chef de service",
+      3,
+      34.87,
+      72
+     ],
+     [
+      "Visa de la demande",
+      "Contrôle budgétaire",
+      2,
+      9.15,
+      12.17
+     ]
+    ],
+    "total": 2,
+    "filters": []
+   }
+  }
+ ]
+}

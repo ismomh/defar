@@ -24,6 +24,7 @@ import defar.socle.modele.Membre;
 import defar.socle.modele.Modele;
 import defar.socle.modele.NiveauAcces;
 import defar.socle.modele.Regle;
+import defar.socle.modele.SourceDesEtapes;
 import defar.socle.modele.Tableaux;
 import defar.socle.tableur.Classeur;
 
@@ -233,7 +234,7 @@ public final class Exports {
         List<Lue> colonnes = new ArrayList<>();
         for (int i = 0; i < bind.size(); i++) {
             String chemin = bind.get(i);
-            Resolu resolu = resoudreChemin(moteur.modele, ref, chemin);
+            Resolu resolu = resoudreChemin(moteur.modele, moteur.modele.entites().get(ref), chemin);
             if (resolu == null) {
                 continue;
             }
@@ -278,7 +279,7 @@ public final class Exports {
         }
         Object limite = corps.get("limit");
         Map<String, Object> agregat = moteur.agregation().agreger(session, ref,
-                new Agregation.Parametres(liste(corps.get("group")), liste(corps.get("measure")), tri.isEmpty() ? liste(corps.get("sort")) : tri,
+                new Agregation.Parametres(corps.get("source") == null ? null : String.valueOf(corps.get("source")), liste(corps.get("group")), liste(corps.get("measure")), tri.isEmpty() ? liste(corps.get("sort")) : tri,
                         limite == null ? null : Moteur.texte(limite), termes.size() > 1 ? Map.of("and", termes) : termes.isEmpty() ? null : termes.get(0)),
                 lignesMax);
         int total = (Integer) agregat.get("total");
@@ -293,9 +294,11 @@ public final class Exports {
             Map<?, ?> c = (Map<?, ?>) decrites.get(i);
             String cle = (String) c.get("key");
             String libelle = (String) c.get("label");
+            // Un tableur reçoit le nombre : son titre dit l'unité.
+            String unite = "hours".equals(c.get("unit")) ? ", en heures" : "";
             boolean jour = "day".equals(c.get("granularity"));
             Nature nature = new Nature(jour ? "date" : "relation".equals(c.get("type")) ? null : (String) c.get("type"), (String) c.get("enum"));
-            colonnes.add(new Lue(colonne(cle, titres.size() == decrites.size() ? titre(titres, i, libelle) : libelle, nature.type(), c.get("scale"), c.get("currency"),
+            colonnes.add(new Lue(colonne(cle, (titres.size() == decrites.size() ? titre(titres, i, libelle) : libelle) + unite, nature.type(), c.get("scale"), c.get("currency"),
                     "group".equals(c.get("kind"))), nature, cle, null, "month".equals(c.get("granularity"))));
         }
         List<List<Object>> lignes = new ArrayList<>();
@@ -355,8 +358,8 @@ public final class Exports {
     }
 
     /** Membre au bout d'un chemin qui ne traverse que des relations vers un enregistrement, et son libellé. */
-    private static Resolu resoudreChemin(Modele modele, String ref, String chemin) {
-        Entite e = modele.entites().get(ref);
+    private static Resolu resoudreChemin(Modele modele, Entite depart, String chemin) {
+        Entite e = depart;
         Membre m = null;
         List<String> libelles = new ArrayList<>();
         String[] segments = chemin.split("\\.", -1);
@@ -378,7 +381,7 @@ public final class Exports {
      * Phrase d'un filtre (expression JSON Logic) pour la feuille « À propos ». Ce que la phrase ne sait pas dire est
      * annoncé comme « filtre avancé » ; un enregistrement que la personne ne voit pas n'est jamais nommé.
      */
-    private String phrase(Session session, String ref, Object expr, boolean imbriquee) {
+    private String phrase(Session session, Entite e, Object expr, boolean imbriquee) {
         if (!(expr instanceof Map<?, ?> objet) || objet.isEmpty()) {
             return AVANCE;
         }
@@ -389,7 +392,7 @@ public final class Exports {
             if (!(nom instanceof String regle)) {
                 return AVANCE;
             }
-            String complet = regle.contains(":") ? regle : ref.split(":", -1)[0] + ":" + regle;
+            String complet = regle.contains(":") ? regle : e.module() + ":" + regle;
             Regle r = moteur.modele.regles().get(complet);
             return r == null ? AVANCE : "« " + (r.libelle() != null ? r.libelle() : complet.substring(complet.indexOf(':') + 1)) + " »";
         }
@@ -398,7 +401,7 @@ public final class Exports {
         }
         if ((op.equals("and") || op.equals("or")) && !arguments.isEmpty()) {
             boolean plusieurs = arguments.size() > 1;
-            String texte = arguments.stream().map(a -> phrase(session, ref, a, plusieurs)).collect(Collectors.joining(op.equals("and") ? " et " : " ou "));
+            String texte = arguments.stream().map(a -> phrase(session, e, a, plusieurs)).collect(Collectors.joining(op.equals("and") ? " et " : " ou "));
             return imbriquee && plusieurs ? "(" + texte + ")" : texte;
         }
         if (arguments.size() != 2) {
@@ -407,10 +410,10 @@ public final class Exports {
         Object gauche = arguments.get(0);
         Object droite = arguments.get(1);
         if (op.equals("in") && gauche instanceof String cherche) {
-            Resolu c = cheminDe(ref, droite);
+            Resolu c = cheminDe(moteur.modele, e, droite);
             return c == null ? AVANCE : c.libelle() + " contient « " + cherche + " »";
         }
-        Resolu c = cheminDe(ref, gauche);
+        Resolu c = cheminDe(moteur.modele, e, gauche);
         if (c == null) {
             return AVANCE;
         }
@@ -428,8 +431,8 @@ public final class Exports {
         return v == null ? AVANCE : c.libelle() + " " + COMPARAISONS.get(op) + " " + v;
     }
 
-    private Resolu cheminDe(String ref, Object x) {
-        return x instanceof Map<?, ?> o && o.size() == 1 && o.get("var") instanceof String chemin ? resoudreChemin(moteur.modele, ref, chemin) : null;
+    private static Resolu cheminDe(Modele modele, Entite e, Object x) {
+        return x instanceof Map<?, ?> o && o.size() == 1 && o.get("var") instanceof String chemin ? resoudreChemin(modele, e, chemin) : null;
     }
 
     private String valeurEnClair(Session session, Membre m, Object v) {
@@ -479,12 +482,14 @@ public final class Exports {
     /** Filtres appliqués, en clair : celui de l'écran, ceux de la personne (un par ligne), sa recherche. */
     private List<String> filtresEnClair(Session session, String ref, Map<?, ?> corps, Object filtre, String q) {
         List<String> phrases = new ArrayList<>();
+        Entite enregistree = moteur.modele.entites().get(ref);
+        Entite e = SourceDesEtapes.NOM.equals(corps.get("source")) ? SourceDesEtapes.entite(enregistree) : enregistree;
         if (corps.get("filter") instanceof String regle && !regle.isEmpty()) {
-            phrases.add("Filtre de l'écran : " + phrase(session, ref, Map.of("rule", regle), false));
+            phrases.add("Filtre de l'écran : " + phrase(session, e, Map.of("rule", regle), false));
         }
         if (filtre != null) {
             List<?> termes = filtre instanceof Map<?, ?> o && o.size() == 1 && o.get("and") instanceof List<?> l && !l.isEmpty() ? l : List.of(filtre);
-            termes.forEach(t -> phrases.add(phrase(session, ref, t, false)));
+            termes.forEach(t -> phrases.add(phrase(session, e, t, false)));
         }
         if (q != null && !q.isEmpty()) {
             phrases.add("Recherche : « " + q + " »");

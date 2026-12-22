@@ -34,7 +34,7 @@ function parametresDAgregat(requete) {
       mauvaiseRequete('filter : expression JSON illisible');
     }
   }
-  return { group: liste(requete.group), measure: liste(requete.measure), sort: liste(requete.sort), limit: requete.limit, filter };
+  return { source: requete.source, group: liste(requete.group), measure: liste(requete.measure), sort: liste(requete.sort), limit: requete.limit, filter };
 }
 
 /** Paramètres d'une liste lus dans la requête (docs/contrat-api.md, « Paramètres d'une liste »). */

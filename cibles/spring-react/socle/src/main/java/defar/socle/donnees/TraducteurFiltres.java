@@ -417,6 +417,13 @@ public final class TraducteurFiltres {
 
         /** Colonne au bout d'un chemin d'attributs et de relations vers un enregistrement. */
         private Colonne chemin(Etape depart, String[] segments, int debut) {
+            Membre rattache = debut == 0 && depart == jointures.racine() ? jointures.membreDesElements(segments[0]) : null;
+            if (rattache != null) {
+                if (segments.length > 1) {
+                    throw new ErreurFiltre("« " + rattache.nom() + " » n'est pas une relation : le chemin ne peut pas la traverser");
+                }
+                return new Colonne(jointures.colonneDesElements(rattache.nom()), TypeSql.de(rattache).nature(), depart, null);
+            }
             Etape etape = depart;
             for (int i = debut; i < segments.length; i++) {
                 boolean dernier = i == segments.length - 1;

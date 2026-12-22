@@ -120,6 +120,51 @@
       }
     },
     {
+      "card": {
+        "title": "Délais d'approbation",
+        "content": [
+          {
+            "table": {
+              "id": "delais-d-approbation",
+              "source": "steps",
+              "entity": "DemandeAchat",
+              "group": [
+                "circuit",
+                "step"
+              ],
+              "measure": [
+                "count",
+                "avg:duration",
+                "max:duration"
+              ],
+              "columns": [
+                "Circuit",
+                "Étape",
+                "Décisions",
+                "Délai moyen",
+                "Délai le plus long"
+              ],
+              "filters": [
+                "decidedAt",
+                "categorie"
+              ],
+              "empty": "Aucune étape décidée"
+            }
+          }
+        ],
+        "slots": {
+          "actions": {
+            "button": {
+              "icon": "download",
+              "operation": "export",
+              "target": "delais-d-approbation",
+              "content": "Exporter les délais"
+            }
+          }
+        }
+      }
+    },
+    {
       "placeholder": {
         "kind": "chart",
         "label": "Montants approuvés par catégorie",

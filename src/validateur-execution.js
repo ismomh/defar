@@ -6,7 +6,7 @@ import { CANAL_COURRIEL } from './courriels.js';
 import { NOTIFICATIONS_DES_REMPLACEMENTS, NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
-import { accesProjet, composantParId } from './validateur-agregats.js';
+import { accesDeLaSource, accesProjet, composantParId, verifierSource } from './validateur-agregats.js';
 import { tableauAExporter } from './tableaux-exportes.js';
 import { vueDeLEcran } from './vues.js';
 import { analyserColonne, analyserTri, estAgrege, listeDe, parcourirChemin, problemeMesure, problemeRegroupement } from './agregats.js';
@@ -943,7 +943,8 @@ function verifierEtapeAgregat(v, m, agregat, fichier, base) {
   const [nomModule] = ref.split(':');
   const depart = { m: nomModule === m.nom ? m : v.examinable(nomModule), entite: resolue.entite };
   if (!depart.m) return;
-  const acces = accesProjet(v);
+  const acces = accesDeLaSource(accesProjet(v), agregat.source, depart);
+  verifierSource(v, agregat.source, { ...depart, nomEntite: agregat.entity.split(':').pop() }, fichier, pointeur(...base, 'source'));
   const colonnes = new Set();
   for (const sorte of ['group', 'measure']) {
     const valeurs = listeDe(agregat[sorte]);

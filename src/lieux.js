@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { segments } from './pointeurs.js';
+import { libelleDEtape } from './delais.js';
 import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
 import { CAPACITES_DU_NOYAU } from './capacites.js';
 
@@ -196,7 +197,7 @@ function decrireAgregat(L, module, ecran, noeud, ancetres) {
   const libelle = (texte, sorte) => {
     const col = analyserColonne(texte, sorte);
     if (!col) return texte;
-    return libelleColonne(col, col.chemin && entite ? L.membre(module, entite, col.chemin) : undefined);
+    return libelleColonne(col, libelleDEtape(p.source, col.chemin) ?? (col.chemin && entite ? L.membre(module, entite, col.chemin) : undefined));
   };
   const mesures = listeDe(p.measure).map((m) => libelle(m, 'measure')).join(', ');
   const groupes = listeDe(p.group).map((g) => libelle(g, 'group')).join(' et ');

@@ -65,6 +65,7 @@
         "description": "Agrégat : mesures calculées par groupe (count, countDistinct:, sum:, avg:, min:, max:) ; le composant passe en mode agrégé",
         "oneOf": [{ "$ref": "#/$defs/mesure" }, { "type": "array", "items": { "$ref": "#/$defs/mesure" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }]
       },
+      "source": { "description": "Agrégat : steps = compter les étapes décidées des circuits de l'entité, avec leur délai, au lieu de ses enregistrements", "enum": ["steps"] },
       "limit": { "description": "Agrégat : nombre de groupes rendus, après le tri", "type": "integer", "minimum": 1, "maximum": 500 },
       "from": { "description": "Calendrier : attribut date ou date-heure qui donne le début de chaque élément", "$ref": "#/$defs/chemin" },
       "to": { "description": "Calendrier : attribut du même type qui donne la fin (incluse pour une date, exclue pour une date-heure)", "$ref": "#/$defs/chemin" },

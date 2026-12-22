@@ -170,6 +170,8 @@ Contrat et comportement garanti : [`contrat-api.md`, « Agrégat »](contrat-api
 
 `calculable(session, ref, corps)` dit si un composant agrégé est calculable pour une session ; `meta.js` retire de `/api/meta/app` ceux qui ne le sont pas, `openapi.js` décrit `…/aggregate` pour chaque entité servie.
 
+**Délais par étape** (`source=steps`, [`contrat-api.md`](contrat-api.md#délais-par-étape)). Entre les étapes 4 et 5, chaque enregistrement visible est remplacé par une vue par entrée `step` de son historique dont l'issue est `approved` ou `rejected` (`etapesDecidees`) : les membres de l'enregistrement, plus ceux de `src/delais.js`. Le filtre de l'appelant s'applique après, donc aux deux. La durée se calcule en centièmes d'heure entiers, arrondis au plus proche. Un modèle dont un écran utilise cette source requiert `stepDurations/1` : sans elle, le moteur refuse de démarrer. La route, elle, répond pour toute entité qui a un circuit.
+
 ### Export d'un tableau — `GET /api/screens/{module}/{écran}/export`
 
 Contrat : [`contrat-api.md`, « Export d'un tableau »](contrat-api.md#export-dun-tableau). Mise en œuvre (`src/execution/exports.js`, `src/tableaux-exportes.js`, `src/tableur/ecrire-xlsx.js`) :

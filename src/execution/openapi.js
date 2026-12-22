@@ -104,7 +104,7 @@ const operation = (id, resume, module, plus = {}) => ({ operationId: id, summary
  * Paramètres d'un agrégat sur une entité : les descriptions de group et measure énumèrent les membres
  * directs admis (vus par l'utilisateur ; la règle « lisible partout » s'applique en plus).
  */
-function parametresAgregat(e) {
+function parametresAgregat(e, avecCircuit) {
   const admisGroupe = [];
   const nombres = [];
   const temps = [];
@@ -123,6 +123,7 @@ function parametresAgregat(e) {
   return [
     { name: 'group', in: 'query', schema: { type: 'string' }, description: `Regroupements séparés par des virgules (0 à 2) : un chemin, ou day:, month:, year: devant une date. Membres directs admis : ${liste(admisGroupe)}.` },
     { name: 'measure', in: 'query', required: true, schema: { type: 'string' }, description: `Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : ${liste(nombres)} ; dates et heures (min, max) : ${liste(temps)}.` },
+    ...(avecCircuit ? [{ name: 'source', in: 'query', schema: { enum: ['steps'] }, description: 'steps : compter les étapes décidées des circuits, avec leur délai, au lieu des enregistrements. group, measure et filter citent alors aussi step, circuit, outcome, round, openedAt, decidedAt et duration (heures)' }] : []),
     PARAMETRE('filter'),
     { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Colonnes de group ou de measure séparées par des virgules, - devant pour décroissant (défaut : les regroupements)' },
     { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 500, default: 500 }, description: 'Nombre de groupes rendus, après le tri' },
@@ -172,7 +173,7 @@ function cheminsEntite(meta, ref, e) {
   }
   chemins[`${base}/aggregate`] = {
     get: operation(`agreger.${n}`, `Agrégat : ${libelle}`, e.module, {
-      parameters: parametresAgregat(e),
+      parameters: parametresAgregat(e, meta.workflows.some((w) => w.entity === ref && w.transitions.some((t) => t.approval))),
       responses: { 200: reponse('Groupes et mesures', REF('Agregat')), default: PROBLEME },
     }),
   };
@@ -408,7 +409,7 @@ const COMPOSANTS = {
     properties: {
       key: { type: 'string' }, kind: { enum: ['group', 'measure'] }, function: { enum: ['count', 'countDistinct', 'sum', 'avg', 'min', 'max'] },
       granularity: { enum: ['day', 'month', 'year'] }, path: { type: 'string' }, label: { type: 'string' }, type: { type: 'string' },
-      target: { type: 'string' }, enum: { type: 'string' }, currency: { type: 'string' }, scale: { type: 'integer' },
+      target: { type: 'string' }, enum: { type: 'string' }, currency: { type: 'string' }, scale: { type: 'integer' }, unit: { enum: ['hours'] },
     },
   },
   TableauExporte: {

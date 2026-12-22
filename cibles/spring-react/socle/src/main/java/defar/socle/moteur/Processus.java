@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import defar.socle.donnees.Fragment;
+import defar.socle.donnees.Jointures;
 import defar.socle.donnees.Requete;
 
 /**
@@ -137,6 +138,15 @@ public interface Processus {
      * total }}, permis à qui lit l'enregistrement ; {@code 404} pour une entité sans cycle de vie.
      */
     Map<String, Object> historique(Session session, String entite, String id, String page, String taille, String ordre, String sortes);
+
+    /**
+     * Étapes décidées des circuits de l'entité (accord ou refus), à joindre à ses enregistrements
+     * (docs/contrat-api.md, « Délais par étape ») ; {@code null} pour une entité sans circuit.
+     */
+    Jointures.Elements etapesDecidees(String entite);
+
+    /** Les mêmes, lues pour ces enregistrements : valeurs de chaque membre, par identifiant, dans l'ordre des décisions. */
+    Map<String, List<Map<String, Object>>> lireLesEtapesDecidees(String entite, List<String> ids);
 
     /** Mode essai : toutes les entrées de l'historique, sans contrôle de droits, même d'un enregistrement supprimé. */
     List<Map<String, Object>> observerHistorique(String entite, String id);
