@@ -8,7 +8,7 @@
 import { adresseDe } from '../adresses.js';
 import { ecrireSaisie } from './api.js';
 import { echapper, elementFil, pluriel } from './commun.js';
-import { charger, dessiner } from './dessin.js';
+import { charger, contenuPerime, dessiner } from './dessin.js';
 import { garderSaisie, raisonLecture } from './contexte.js';
 import { etat, lectureWeb, racine } from './etat.js';
 import { saisieEnCours } from './flux.js';
@@ -335,6 +335,24 @@ function statutDe(r, cle, element) {
   return { cle, variant: erreurs.length ? 'avertissement' : 'succes', texte: textes.join(' '), liens };
 }
 
+// Studio Web : une saisie peut rester longtemps en route (coupure, session expirée, projet qui s'ouvre). Tant qu'elle n'a
+// pas sa réponse, un redessin de la page (un événement du flux) ne montre pas la valeur d'avant dans son champ.
+const enRoute = new Map(); // data-saisie du champ (élément et opération) → { valeur, remise }
+/** Remet, après un redessin, les textes en route dans leurs champs (dessiner). */
+export function remettreLesSaisies() {
+  if (!enRoute.size) return;
+  for (const hote of racine.querySelectorAll('[data-saisie][data-cle-champ]')) {
+    const en = enRoute.get(hote.dataset.saisie);
+    const texte = en && hote.querySelector('input, textarea');
+    if (texte && texte.value !== en.valeur) { texte.value = en.valeur; en.remise = true; }
+  }
+}
+function arrivee(hote, en, refusee) {
+  if (!en || enRoute.get(hote.dataset.saisie) !== en) return;
+  enRoute.delete(hote.dataset.saisie);
+  if (refusee && en.remise) contenuPerime(); // le prochain dessin montre la valeur du brouillon
+}
+
 /** Tenue quand les saisies déjà parties ont leur réponse. */
 export const apresLesSaisies = () => enFile(async () => {});
 
@@ -343,7 +361,7 @@ export const apresLesSaisies = () => enFile(async () => {});
  * champ ou le formulaire d'où elle part (le refus s'y affiche). `aBlanc` : confirmation d'une suppression. Rend la
  * réponse, ou null si la saisie est refusée.
  */
-export function envoyer({ element, operation: operationDonnee, suite = null, hote = null, aBlanc = false, cible, apres }) {
+export function envoyer({ element, operation: operationDonnee, suite = null, hote = null, aBlanc = false, cible, apres, en = null }) {
   return enFile(async () => {
     const elementFiche = elementDeLaFiche(element);
     const cle = cleFiche(elementFiche);
@@ -354,6 +372,7 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     const operation = construit?.operations ? construit.operations[0] : construit;
     if (construit?.operations?.length > 1) suite = construit.operations.slice(1);
     if (operation?.erreur) {
+      arrivee(hote, en, true);
       if (aBlanc) throw new Error(operation.erreur);
       // Une case refusée sur place (contrôle local) reprend l'état qu'elle avait.
       if (hote?.dataset?.typeChamp === 'case') { const c = hote.querySelector('input'); if (c) c.checked = !c.checked; }
@@ -368,7 +387,9 @@ export function envoyer({ element, operation: operationDonnee, suite = null, hot
     let r;
     try {
       r = await ecrireSaisie('/api/saisies', { element: elementFiche, empreinteElement, operation, ...(suite ? { suite } : {}), ...(aBlanc ? { aBlanc: true, ...(cible ? { cible } : {}) } : {}) }, etat.ecritures);
+      arrivee(hote, en, false);
     } catch (e) {
+      arrivee(hote, en, true);
       if (e.status === 409 && e.code === 'element-change' && e.donnees?.fiche) {
         // La fiche a changé ailleurs : elle est rafraîchie, la saisie n'est pas faite (section 5).
         etat.fiches.set(cle, { empreinte: etat.index?.empreinte, fiche: e.donnees.fiche });
@@ -442,7 +463,9 @@ export function saisirChamp(hote, { forcer = false } = {}) {
     const f = constructeurs[construire];
     operation = (fiche) => (f ? f(fiche, args, lu.valeur) : { erreur: `saisie inconnue : ${construire}` });
   } else operation = remplir(op, { '': lu.valeur });
-  envoyer({ element, operation, hote }).catch(() => {});
+  const en = etat.projetWeb && texte && !['case', 'choix'].includes(hote.dataset.typeChamp) ? { valeur: texte.value, remise: false } : null;
+  if (en) enRoute.set(hote.dataset.saisie, en);
+  envoyer({ element, operation, hote, en }).catch(() => arrivee(hote, en, true));
 }
 
 /** « Réappliquer sur la fiche à jour » : la valeur refusée (409) est remise dans son champ, redessiné, puis envoyée. */

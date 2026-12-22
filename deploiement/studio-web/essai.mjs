@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -22,15 +22,45 @@ const env = {
 };
 const lancer = (commande, args, options = {}) => execFileSync(commande, args, { cwd: ICI, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024, ...options });
 const composer = (...args) => lancer('docker', ['compose', ...args]);
+const composerEnSilence = (...args) => lancer('docker', ['compose', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
 const dire = (texte) => console.log(`— ${texte}`);
 const STUDIO = `https://${env.DEFAR_NOM_STUDIO}`;
+const attendre = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+
+/**
+ * Attend que les adresses réseau du poste ne bougent plus depuis trois secondes. Docker crée des interfaces à chaque
+ * démarrage, dont l'adresse IPv6 n'est prête qu'une à deux secondes plus tard ; Chromium coupe alors ses connexions
+ * HTTP/2 (ERR_NETWORK_CHANGED), et l'appel en cours échoue sans que le studio y soit pour rien.
+ */
+async function reseauStable() {
+  let avant = '';
+  for (let calme = 0, i = 0; calme < 12 && i < 120; i += 1) {
+    const adresses = JSON.stringify(networkInterfaces());
+    calme = adresses === avant ? calme + 1 : 0;
+    avant = adresses;
+    await attendre(250);
+  }
+}
+
+/** Démarre l'installation. Un port 80 ou 443 déjà pris : dit par quoi, puis réessaie (deux fois au plus). */
+async function demarrer() {
+  for (let essai = 1; ; essai += 1) {
+    try { composerEnSilence('up', '-d', '--wait', '--wait-timeout', '120'); break; } catch (e) {
+      console.error(e.stderr);
+      if (essai === 3 || !/address already in use/.test(e.stderr)) throw e;
+      try { console.error(`Port déjà pris :\n${lancer('ss', ['-tanp', '( sport = :80 or sport = :443 )'])}`); } catch { /* ss absent */ }
+      await attendre(5000);
+    }
+  }
+  await reseauStable();
+}
 
 let navigateur = null;
 try {
   dire('image et démarrage');
   composer('down', '--volumes');
   composer('build');
-  composer('up', '-d', '--wait', '--wait-timeout', '120');
+  await demarrer();
 
   dire('premier accès de l\'administrateur');
   const lien = /https:\S+/.exec(composer('exec', '-T', 'studio', 'node', 'bin/studio-web.js', 'inviter', ADMIN))[0];
@@ -39,9 +69,10 @@ try {
   const page = await contexte.newPage();
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
+  page.on('requestfailed', (q) => console.log(`  appel sans réponse : ${q.method()} ${new URL(q.url()).pathname} (${q.failure()?.errorText})`));
   page.on('request', (r) => { if (!/\.localhost$/.test(new URL(r.url()).hostname)) erreurs.push(`appel hors du serveur : ${r.url()}`); });
   // Caddy crée son certificat au premier lancement.
-  for (let i = 0; ; i += 1) { try { await page.goto(lien); break; } catch (e) { if (i > 20) throw e; await new Promise((ok) => { setTimeout(ok, 1000); }); } }
+  for (let i = 0; ; i += 1) { try { await page.goto(lien); break; } catch (e) { if (i > 20) throw e; await attendre(1000); } }
   for (const libelle of ['Mot de passe', 'Le même, une deuxième fois']) await page.getByLabel(libelle, { exact: true }).fill(PHRASE);
   await page.getByRole('button', { name: 'Enregistrer et entrer' }).click();
   await page.getByRole('heading', { name: 'Mes projets' }).waitFor();
@@ -85,7 +116,7 @@ try {
   assert.equal((await visiteur.goto(`${STUDIO}/connexion`)).status(), 502);
   await visiteur.getByRole('heading', { name: 'Le studio est indisponible' }).waitFor();
   await page.getByRole('heading', { name: 'Le studio ne répond plus' }).waitFor();
-  composer('up', '-d', '--wait', '--wait-timeout', '120');
+  await demarrer();
   await visiteur.getByLabel('Mot de passe').waitFor({ timeout: 30000 });
   await visiteur.close();
   await page.getByLabel(/^Mot de passe de/).fill(PHRASE, { timeout: 30000 });
@@ -100,8 +131,9 @@ try {
   lancer('./sauvegarder.sh', []);
   const [fichier] = readdirSync(sauvegardes);
   composer('down', '--volumes');
-  composer('up', '-d', '--wait', '--wait-timeout', '120');
+  await demarrer();
   lancer('./restaurer.sh', [join(sauvegardes, fichier), '--remplacer']);
+  await reseauStable();
   await page.goto(`${STUDIO}/connexion`);
   await page.getByLabel('Identifiant').fill(ADMIN);
   await page.getByLabel('Mot de passe').fill(PHRASE);

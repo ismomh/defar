@@ -114,6 +114,28 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
     const champ = page.locator('[data-modele-detail] textarea').first();
     await champ.waitFor();
 
+    // Écrire de nouveau avant que la page ait fini de prendre en compte la saisie précédente : le redessin remis à la
+    // sortie du champ ne remplace pas la saisie encore en route par la valeur d'avant.
+    const retenir = async (adresse) => { let laisser; const tenue = new Promise((ok) => { laisser = ok; }); await page.route(adresse, async (r) => { await tenue; await r.continue(); }); return laisser; };
+    const relire = await retenir('**/api/modele/index?modules=*');
+    const relecture = page.waitForRequest(/index\?modules=/);
+    await champ.fill('Une première description.');
+    await champ.blur();
+    await relecture;
+    await champ.fill('Une description reprise aussitôt.');
+    relire();
+    await page.waitForTimeout(500);
+    const enregistrer = await retenir('**/api/saisies');
+    await champ.blur();
+    const lien = page.locator('nav a').first();
+    await lien.focus();
+    await lien.blur();
+    await page.waitForTimeout(700);
+    assert.equal(await champ.inputValue(), 'Une description reprise aussitôt.');
+    const reprise = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
+    enregistrer();
+    await reprise;
+
     // Une coupure : la saisie attend, reste à l'écran, puis part d'elle-même.
     await page.context().setOffline(true);
     await champ.fill('Première description, pendant la coupure.');
@@ -140,6 +162,7 @@ test('dans un navigateur : ouverture, panne pendant une saisie, studio relancé,
     const seconde = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.status() === 200);
     await page.getByRole('button', { name: 'Se reconnecter' }).click();
     await seconde;
+    await page.getByText(/Enregistré dans le brouillon/).waitFor();
     assert.equal(await champ.inputValue(), 'Seconde description, pendant la relance.');
     await page.waitForFunction(() => document.documentElement.dataset.flux === 'ouvert');
 

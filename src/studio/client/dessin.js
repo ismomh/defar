@@ -21,6 +21,7 @@ import { fichesCycles, vueCycles } from './vue-cycles.js';
 import { fichesDroitsALire, vueDroits } from './vue-droits.js';
 import { chargerApercuModele, fichesEcrans, vueEcrans } from './vue-ecrans.js';
 import { poserLePlan } from './surfaces-ecrans.js';
+import { remettreLesSaisies } from './saisie.js';
 import { chargerCreation } from './vue-creation-ecran.js';
 import { fichesObjets, vueObjets } from './vue-objets.js';
 import { fichesParametres, vueParametres } from './vue-parametres.js';
@@ -195,6 +196,7 @@ export function dessiner({ cadreSeul = false } = {}) {
     if (aRendre.some(Boolean)) requestAnimationFrame(() => { if (document.activeElement === document.body) rendreTout(); });
     Object.assign(dessinees, z, { route: cleRoute, vue: r.vue });
   }
+  remettreLesSaisies();
   if (r.vue === 'ecrans') poserLePlan();
   document.title = `${PAGES[r.vue] ?? `Proposition ${r.id}`} · Studio defar · ${etat.projet.app.label ?? ''}`;
   nommerReperes();

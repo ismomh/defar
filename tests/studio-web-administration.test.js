@@ -286,7 +286,7 @@ test('dans deux navigateurs : admettre, copier le lien, archiver un projet ouver
     // Limites : le bouton ne s'offre qu'après un changement.
     await o.getByRole('link', { name: 'Limites' }).click();
     const enregistrer = o.getByRole('button', { name: 'Enregistrer les limites' });
-    assert.equal(await enregistrer.isDisabled(), true);
+    await o.waitForFunction(() => document.querySelector('main form button[type="submit"]')?.disabled); // le script de la page le ferme
     await o.getByLabel('Personnes admises').fill('25');
     await enregistrer.click();
     await o.getByText('Elles valent dès maintenant.').waitFor();
