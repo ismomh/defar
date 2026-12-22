@@ -13,13 +13,13 @@ export const RACINE = fileURLToPath(new URL('../..', import.meta.url));
 const portLibre = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 export const compte = (nom) => ({ sub: `sujet-${nom}`, email: `${nom}@exemple.test`, email_verified: true, name: `${nom[0].toUpperCase()}${nom.slice(1)} Exemple` });
 
-export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, organisation = true } = {}) {
+export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, organisation = true, ia = null } = {}) {
   const donnees = mkdtempSync(join(tmpdir(), 'defar-test-studio-web-'));
   const fournisseur = await demarrerFournisseur();
   const [port, portEssai] = [await portLibre(), await portLibre()];
   const config = {
     donnees, adresse: `http://127.0.0.1:${port}`, adresseEssai: `http://localhost:${portEssai}`, hote: '127.0.0.1', port, portEssai,
-    comptes,
+    comptes, ia,
     oidc: organisation ? { emetteur: fournisseur.emetteur, client: 'studio', secret: 'secret-d-essai', identifiant: 'email', portee: 'openid profile email' } : null,
     administrateur: 'oumar@exemple.test', catalogue: join(RACINE, 'examples/catalogue'), wf, limites: { ...LIMITES, ...limites },
   };
@@ -53,6 +53,12 @@ export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, org
       },
       /** Appel comme le fait la page du studio : origine et en-tête du client. */
       appeler: (methode, chemin, corps) => n.aller(chemin, { methode, corps: methode === 'GET' || methode === 'DELETE' ? undefined : corps ?? {}, entetes: { 'x-defar-jeton': '', ...(methode === 'GET' ? {} : { origin: config.adresse }) } }),
+      /** Envoi ou réception d'une archive. */
+      async archive(methode, chemin, octets, entetes = {}) {
+        const r = await fetch(new URL(chemin, config.adresse), { method: methode, body: octets, headers: { cookie: [...cookies.get(new URL(config.adresse).host)].map(([k, v]) => `${k}=${v}`).join('; '), 'x-defar-jeton': '', origin: config.adresse, ...(octets ? { 'content-type': 'application/zip' } : {}), ...entetes } });
+        const recu = Buffer.from(await r.arrayBuffer());
+        return { status: r.status, entetes: r.headers, octets: recu, corps: /json/.test(r.headers.get('content-type')) ? JSON.parse(recu) : null };
+      },
       /** Envoi d'un formulaire d'une page du studio. */
       envoyer: (chemin, formulaire, entetes = {}) => n.aller(chemin, { methode: 'POST', formulaire, entetes: { origin: config.adresse, ...entetes } }),
       async connecter(personne) { fournisseur.connecte = personne; return n.aller('/connexion', { suivre: true }); },

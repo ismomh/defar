@@ -1,0 +1,21 @@
+# HTTPS du Studio Web. Certificats demandés et renouvelés tout seuls (Let's Encrypt) ; DEFAR_CERTIFICAT=interne pour un
+# essai sur un poste. Pas de journal d'accès : une adresse d'invitation porte un secret.
+(certificat-acme) {
+}
+(certificat-interne) {
+	tls internal
+}
+
+{$DEFAR_NOM_STUDIO} {
+	import certificat-{$DEFAR_CERTIFICAT:acme}
+	header Strict-Transport-Security "max-age=31536000"
+	encode zstd gzip
+	reverse_proxy studio:8780
+}
+
+{$DEFAR_NOM_ESSAI} {
+	import certificat-{$DEFAR_CERTIFICAT:acme}
+	header Strict-Transport-Security "max-age=31536000"
+	encode zstd gzip
+	reverse_proxy studio:8781
+}
