@@ -1,0 +1,107 @@
+# Écarts entre la maquette UX-E et la passerelle
+
+> **Au 22 décembre 2026, avant le travail P7.** Maquette : [UX-E](../maquettes/UX-E/README.md), validée. Code comparé : `src/studio-web/` (PR #27) et la suite déjà écrite (export, import, assistant partagé). Lecture du code, sans essai dans un navigateur. Rien n'est codé avant l'accord d'Ismaël.
+
+**Déjà là** : la route existe, il reste l'écran. **À compléter** : la route existe, il lui manque une information ou une règle. **Absent** : rien côté serveur.
+
+## 1. À trancher par Ismaël
+
+| N° | La maquette | La conception ou le code | Recommandation |
+|---|---|---|---|
+| **T1** | L'administrateur n'entre dans un projet que si un responsable l'ajoute | Conception, section 4 : il peut s'y ajouter lui-même ; c'est inscrit au journal et montré aux membres | Suivre la maquette. Exception : un projet dont le seul responsable est retiré (T2) |
+| **T2** | Retirer l'accès du seul responsable d'un projet : un avertissement, puis c'est permis | Le code refuse. Un compte à couper d'urgence resterait donc ouvert | Permettre, à condition de nommer dans le même geste un autre responsable parmi les personnes admises |
+| **T3** | Le journal de l'administrateur montre la phrase de chaque version | Conception : l'administrateur ne lit pas un projet dont il n'est pas membre ; le code n'écrit pas la phrase | Écrire « A publié la version 3 », sans la phrase |
+| **T4** | L'administrateur change le plafond mensuel de l'assistant | Règles d'IA validées : changer les 20 USD est une décision du porteur ; le code lit un réglage du serveur | Le réglage du serveur est le maximum ; l'administrateur peut seulement descendre en dessous |
+
+## 2. Écart par écart, dans l'ordre de P7
+
+### Connexion et mots de passe
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Connexion, message unique, lien d'invitation, lien expiré, compte non admis | Déjà là | — |
+| Trop d'essais | À compléter | l'heure du prochain essai ; la page rend les champs inactifs jusque-là |
+| Reconnexion sur place | À compléter | une réponse lisible par la page, au lieu d'une page entière ou d'un renvoi. Elle n'accepte que la même personne : une autre ne doit pas envoyer la saisie en cours |
+| Retour où l'on était | À compléter | seul le projet est retenu ; la page interne (Objets gérés › Demande de congé) est perdue |
+| Changement du mot de passe | Déjà là | l'écran seulement. Un lien demandé laisse bien l'ancien mot de passe valable |
+
+### Accueil et création
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Liste des projets | À compléter | la route donne le nom, mon droit et qui a la main. Manquent : brouillon (étapes, auteurs), dernière version, erreurs du modèle, scénarios en échec, demande de publication. À garder en résumé : calculer 40 projets à chaque visite serait trop lent |
+| « Reprendre où vous en étiez » | Absent | le dernier projet et la dernière page, par personne |
+| Projet vide | À compléter | le code crée d'office une version 1 ; la maquette attend « jamais publié » et un premier brouillon |
+| Modèle de départ | Absent | la copie, et les deux modèles eux-mêmes (leur contenu est à écrire) |
+
+### Barre de contexte et prise en main
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Prendre, rendre, reprendre, libération après 30 minutes | Déjà là | — |
+| « Dernière saisie à 10 h 44 » | À compléter | l'heure est connue, elle n'est pas donnée |
+| Avis « la main est libre » ou « reprise par Moussa » | Absent | l'avis en direct aux pages ouvertes |
+| Saisie en cours gardée, puis remise | Déjà là | l'écran seulement : le texte reste dans la page, et le serveur refuse déjà une remise si l'élément a changé |
+| Essai | À compléter | un essai par personne (il est commun au projet), « Remettre au départ », « Quitter l'essai » |
+
+### Publication et versions
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Demande de publication | Absent | demander avec une phrase, retirer, voir. Demander rend la main ; une saisie ou une reprise de la main annule la demande |
+| « Faire publier par une autre personne » | Absent | le réglage du projet et le refus à la publication, d'après les auteurs du brouillon (déjà enregistrés). Le changement du réglage va au journal |
+| Erreur du modèle bloquante | Déjà là | — |
+| Phrase obligatoire | À compléter | sans phrase, le code prend le nom du brouillon |
+| Scénario en échec | Absent | les scénarios ne sont pas joués à la publication, et la version ne porte pas la mention |
+| La main après une publication | À compléter | elle n'est pas rendue |
+| Liste, différences entre deux versions, repartir | Déjà là | — |
+| Comparer au brouillon en cours | Absent | la comparaison ne connaît que des versions |
+
+### Membres
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Changer un droit, retirer, dernier responsable protégé | Déjà là | un concepteur qui devient lecteur doit aussi perdre la main |
+| Ajouter en choisissant dans une liste | Absent | la liste des personnes admises est réservée à l'administrateur ; il en faut une, réduite aux noms, pour les responsables |
+| Assistant autorisé par personne | Déjà là | écrit, dans la suite de la PR #27 |
+
+### Administration
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Ajouter une personne, lien montré une fois, nouveau lien, retirer l'accès | Déjà là | voir T2 |
+| Dernière connexion, invitation en attente | Absent | — |
+| Projets sans leur contenu | Absent | nom, responsables, taille, état |
+| Archiver, rouvrir | Absent | l'état du projet, et le refus de toute écriture tant qu'il est archivé |
+| Limites | Absent | projets ouverts : fixé dans le code. Essais, taille d'un projet, personnes admises : aucune limite. Rien ne se règle depuis l'écran |
+| Autoriser ou couper l'assistant | À compléter | aujourd'hui, seul le réglage du serveur le fait |
+| Dépense par projet | Déjà là | il manque le nombre de personnes autorisées par projet |
+| Journal | À compléter | il est écrit, mais aucune route ne le lit |
+
+### États
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Introuvable, service indisponible, trop de projets ouverts | Déjà là | — |
+| Projet archivé, taille atteinte | Absent | voir Administration |
+
+### Export et import
+
+**La partie serveur est déjà écrite**, dans la suite de la PR #27. L'import n'a donc pas à attendre, une fois ces points repris :
+
+| Sujet | État | Ce qui manque côté serveur |
+|---|---|---|
+| Exporter une version | Déjà là | le nom du fichier porte un numéro au lieu de la date |
+| Contrôler, montrer, puis créer | À compléter | tout se fait en un seul appel ; il faut un contrôle qui ne crée rien, avec le contenu du fichier et les différences |
+| Import dans un projet existant | À compléter | le code l'ouvre au concepteur ; maquette et conception le réservent au responsable. **À corriger** |
+| Fichier qui contient du code | À compléter | refusé vers un projet neuf ; vers un projet existant, le code est laissé de côté au lieu d'être refusé. **À corriger** |
+| Module absent du studio | À compléter | compté parmi les erreurs, au lieu d'un refus qui le nomme |
+| Archive d'un projet déjà mis en service (`releases/`) | À compléter | l'import refuserait ce dossier, ajouté par le lot L3 |
+
+## 3. Suite du lot L3 à reprendre
+
+« Repartir de cette version » ramène aussi l'ancienne liste des renommages (`renames.json`). À la mise à jour d'une application en service, des données pourraient ne plus suivre leur nouveau nom. Le brouillon le signale déjà en clair. À corriger avec l'étape « Publication et versions ».
+
+## 4. Remplissage, pas des écarts
+
+Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Le code admet 20 Mo par fichier importé ; le plafond validé est de 20 USD par mois.

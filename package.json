@@ -17,7 +17,8 @@
     "maquettes": "node bin/maquettes.js",
     "ecrans-wf": "node bin/ecrans-wf.js",
     "deposer": "node bin/deposer.js",
-    "studio": "node bin/studio.js"
+    "studio": "node bin/studio.js",
+    "studio-web": "node bin/studio-web.js"
   },
   "engines": {
     "node": ">=20"
@@ -27,7 +28,8 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "ajv-i18n": "4.2.0",
-    "fontkit": "3.0.0"
+    "fontkit": "3.0.0",
+    "openid-client": "6.9.1"
   },
   "bin": {
     "defar-valider": "bin/valider.js",
@@ -41,6 +43,7 @@
     "defar-maquettes": "bin/maquettes.js",
     "defar-ecrans-wf": "bin/ecrans-wf.js",
     "defar-deposer": "bin/deposer.js",
-    "defar-studio": "bin/studio.js"
+    "defar-studio": "bin/studio.js",
+    "defar-studio-web": "bin/studio-web.js"
   }
 }

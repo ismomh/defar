@@ -1,0 +1,29 @@
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { nom: props.nom ?? '', depart: props.depart ?? 'vide', modele: 'demande', etape: props.etape ?? 'depot', manque: !!props.manque, compte: false, theme: null }; this.refNom = (n) => { this.n = n; }; }
+  componentDidUpdate() { if (this.viser && this.n) this.n.focus(); this.viser = false; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const p = this.props, s = this.state, m = p.monde ?? M0, cible = p.cible ?? null, theme = s.theme ?? p.theme ?? 'clair', v = cible && derniere(m, cible), surImport = !!cible || s.depart === 'importe', occupe = !!cible && !!m.brouillons[cible];
+    const choisir = () => { this.setState({ etape: 'controle' }); this.t = setTimeout(() => this.setState((x) => ({ etape: 'accepte', nom: x.nom || (cible ? '' : 'Réservation de véhicules') })), 1100); };
+    const filet = (i) => (i ? '1px solid var(--hair)' : '0'), ok = s.etape === 'accepte';
+    const refus = {
+      taille: { fichier: 'archives-du-service.zip', titre: 'Le fichier est trop gros', texte: 'Il fait 84 Mo ; le studio accepte 50 Mo au plus.', suite: 'Retirez des fichiers joints dans le projet d\'origine puis exportez-le de nouveau, ou demandez à l\'administrateur de relever la limite.' },
+      code: { fichier: 'suivi-des-visiteurs.zip', titre: 'Le fichier contient du code', texte: 'Deux parties de ce projet ont été écrites par un développeur. Ce code s\'exécuterait dans le studio : il n\'entre pas par un import.', liste: ['Calcul de la durée d\'une visite', 'Contrôle du numéro de badge'], suite: 'L\'administrateur du studio peut installer ce projet pour vous, après l\'avoir vérifié.' },
+      module: { fichier: 'suivi-des-visiteurs.zip', titre: 'Un module manque dans ce studio', texte: 'Le projet s\'appuie sur un module partagé que ce studio n\'a pas :', liste: ['Contrôle d\'accès, version 1.2.0'], suite: 'Demandez à l\'administrateur de l\'ajouter, puis importez de nouveau le même fichier.' },
+      format: { fichier: 'budget-2026.zip', titre: 'Ce n\'est pas un projet exporté', texte: 'Le fichier s\'ouvre, mais il ne contient pas de projet du studio.', suite: 'Dans le projet d\'origine, ouvrez « Versions », choisissez une version, puis « Exporter ».' },
+    }[s.etape] ?? null;
+    return {
+      theme, hauteur: p.hauteur ?? '100vh', neuf: !cible, surImport: surImport && !occupe, occupe, titre: cible ? 'Importer dans ' + nomDe(m, cible) : 'Nouveau projet', retour: cible ? 'Revenir aux versions' : 'Mes projets', sousTitre: cible ? 'Le contenu importé est comparé au projet, puis placé dans un brouillon.' : 'Vous en serez le responsable. Le nom se change plus tard.',
+      nom: s.nom, refNom: this.refNom, manque: s.manque, aideClasse: s.manque ? 'faute' : 'cap', aide: s.manque ? 'Donnez un nom au projet pour continuer.' : 'Le nom que verront ses membres, par exemple « Demandes de matériel ».', nommer: (e) => this.setState({ nom: e.target.value, manque: false }),
+      departs: [['vide', 'Vide', 'Vous décrivez tout vous-même.'], ['modele', 'À partir d\'un modèle de départ', 'Son contenu est copié dans votre projet. Aucun lien ensuite : si le modèle change, votre projet ne bouge pas.'], ['importe', 'Importer un projet exporté', 'Un fichier obtenu par « Exporter », ici ou dans un autre studio.']].map(([id, nom, texte], i) => ({ nom, texte, on: s.depart === id, filet: filet(i), choisir: () => this.setState({ depart: id }) })),
+      surModele: !cible && s.depart === 'modele', modeles: [['demande', 'Demande à valider', 'Un agent demande, un responsable valide ou refuse. Un objet géré, un cycle de vie, deux écrans, deux rôles.'], ['registre', 'Registre à tenir', 'Un gestionnaire tient une liste que les autres consultent. Un objet géré, deux écrans, un rôle.']].map(([id, nom, texte], i) => ({ nom, texte, on: s.modele === id, filet: filet(i), choisir: () => this.setState({ modele: id }) })),
+      depot: s.etape === 'depot', controle: s.etape === 'controle', accepte: ok, refus, fichier: refus?.fichier ?? (cible ? 'reservation-de-salles-2026-12-19.zip' : 'reservation-de-vehicules-2026-12-15.zip'), rienFait: cible ? 'Votre projet n\'a pas changé.' : 'Rien n\'a été créé.',
+      survoler: (e) => e.preventDefault(), deposer: (e) => { e.preventDefault(); choisir(); }, choisirFichier: choisir, recommencer: () => this.setState({ etape: 'depot' }),
+      contenuFichier: (cible ? [['Projet', 'Réservation de salles'], ['Version', 'du 19/12/2026, « Précise l\'étage des salles »'], ['Contenu', '3 objets gérés, 7 écrans, 3 rôles'], ['Absent', 'brouillon, conversations et membres : ils ne s\'exportent pas']] : [['Projet', 'Réservation de véhicules'], ['Version', 'du 15/12/2026, « Première version »'], ['Contenu', '2 objets gérés, un cycle de vie, 4 écrans, 2 rôles'], ['Modules utilisés', 'Personnel et structures, Cycle de vie : présents dans ce studio'], ['Absent', 'brouillon, conversations et membres : ils ne s\'exportent pas']]).map(([nom, val]) => ({ nom, val })),
+      differences: cible && ok ? ['etage', 'ecranSalle'].map(phraseDe) : null, nomCible: cible && nomDe(m, cible), dateCible: v && v.date,
+      bouton: occupe || (surImport && !ok) ? (cible ? null : 'Créer le projet') : cible ? 'Ouvrir un brouillon avec ce contenu' : 'Créer le projet', inactif: surImport && !ok,
+      creer: () => { if (cible) { if (p.onImporte) p.onImporte(cible, ['etage', 'ecranSalle']); return; } if (!s.nom.trim()) { this.viser = true; this.setState({ manque: true }); return; } if (p.onCreer) p.onCreer({ nom: s.nom.trim(), depart: s.depart, contenu: { vide: [], importe: ['importe'], modele: [s.modele === 'registre' ? 'registre' : 'modele'] }[s.depart] }); },
+      quitter: () => p.onQuitter && p.onQuitter(), versAccueil: () => p.onAccueil && p.onAccueil(), ...compte(this, p.personne ?? 'awa', theme),
+    };
+  }
+}
