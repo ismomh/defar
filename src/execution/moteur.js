@@ -1230,12 +1230,13 @@ export class Moteur {
       // Toutes les erreurs ensemble : celles du parent (jugé avec ses enfants tels qu'ils ont été reçus), puis celles des enfants.
       const erreurs = [...Moteur.ensemble(formats, this.valider(ref, null, enr, session, { auteur: options.auteur ?? null })), ...erreursEnfants];
       if (erreurs.length) invalide(erreurs);
+      let rolesDeCreation = [];
       if (!session.systeme) {
-        const acces = this.acces(session, ref, enr);
-        if (!acces.roles.some((r) => r.droits.create)) interdit('cet enregistrement sortirait de votre périmètre');
+        rolesDeCreation = this.acces(session, ref, enr).roles.filter((r) => r.droits.create).map((r) => r.role);
+        if (!rolesDeCreation.length) interdit('cet enregistrement sortirait de votre périmètre');
       }
       // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
-      historique.creation(this, ref, enr, session);
+      historique.creation(this, ref, enr, session, rolesDeCreation);
       faits.cycleDeVie(this, ref, 'created', null, enr);
       flux.ouvrirCircuits(this, ref, enr.id, session);
       if (options.transition !== undefined) this.transitionALaCreation(session, ref, enr, options.transition);
@@ -1402,7 +1403,7 @@ export class Moteur {
         if (m.kind === 'relation' && m.composition) for (const enfant of this.lies(ref, enr, nom, m)) this.supprimer(SYSTEME, m.target, enfant.id, { cascade: true });
       }
       // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
-      flux.fermerCircuits(this, ref, id, 'cancelled', { suppression: session });
+      flux.fermerCircuits(this, ref, id, 'cancelled', { suppression: session, roles: acces.roles.filter((r) => r.droits.delete).map((r) => r.role) });
       if (e.behaviors.softDelete) {
         const supprime = { ...enr, _deleted: true, _version: enr._version + 1 };
         this.auditer(supprime, session, false);

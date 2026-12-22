@@ -7,9 +7,11 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -22,6 +24,7 @@ import defar.socle.modele.Entite;
 import defar.socle.modele.Enumeration;
 import defar.socle.modele.Membre;
 import defar.socle.modele.NiveauAcces;
+import defar.socle.modele.RoleModule;
 import defar.socle.modele.SorteRelation;
 import defar.socle.moteur.Acces;
 import defar.socle.moteur.Lecture;
@@ -68,6 +71,8 @@ final class Historique {
     static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE, DEPLACEMENT);
     /** Personne remplacée : clé servie, et clé gardée dans {@code libelles}. */
     private static final String POUR = "onBehalfOf";
+    /** Rôles au titre desquels la personne a agi : clé servie, et clé gardée dans {@code libelles}. */
+    private static final String ROLES = "roles";
     /** Ce qui a clos les circuits d'un enregistrement supprimé. */
     static final String SUPPRESSION = "deleted";
 
@@ -135,9 +140,43 @@ final class Historique {
                 entree.valeurs == null ? null : Json.ecrire(entree.valeurs), source);
     }
 
-    /** Création d'un enregistrement, par une personne ou le système. */
-    void creation(String ref, String id, Session session) {
-        consigner(ref, id, session, new Entree(CREATION));
+    /**
+     * Rôles au titre desquels la personne a agi (docs/conception-journal-probant.md, J7), figés avec leur libellé et
+     * rangés par nom ; rien pour le système, ni si aucun rôle n'a permis l'acte (désignation par nom ou par règle).
+     */
+    private void figerLesRoles(Entree entree, Session session, Collection<String> roles) {
+        if (session.systeme() || roles.isEmpty()) {
+            return;
+        }
+        List<Map<String, Object>> figes = new ArrayList<>();
+        for (String nom : new TreeSet<>(roles)) {
+            RoleModule role = moteur.modele().rolesDeModule().get(nom);
+            Map<String, Object> fige = new LinkedHashMap<>();
+            fige.put("name", nom);
+            fige.put("label", role == null || role.libelle() == null ? nom : role.libelle());
+            figes.add(fige);
+        }
+        entree.libelles.put(ROLES, figes);
+    }
+
+    /** Rôles de l'entrée, dans l'ordre des clés du contrat ({@code jsonb} ne le garde pas). */
+    private static void servirLesRoles(Map<String, Object> sortie, Ligne l) {
+        if (l.libelles().get(ROLES) instanceof List<?> roles) {
+            sortie.put(ROLES, roles.stream().map(x -> {
+                Map<?, ?> role = (Map<?, ?>) x;
+                Map<String, Object> servi = new LinkedHashMap<>();
+                servi.put("name", role.get("name"));
+                servi.put("label", role.get("label"));
+                return servi;
+            }).toList());
+        }
+    }
+
+    /** Création d'un enregistrement, par une personne ou le système ; {@code roles} : ceux qui la lui permettent. */
+    void creation(String ref, String id, Session session, List<String> roles) {
+        Entree entree = new Entree(CREATION);
+        figerLesRoles(entree, session, roles);
+        consigner(ref, id, session, entree);
     }
 
     /**
@@ -145,8 +184,9 @@ final class Historique {
      * son libellé, le lot ({@code run}) et, pour une entité à cycle de vie, l'état écrit et son libellé. Reprise,
      * libellé et lot sont gardés dans {@code libelles}, l'état dans {@code etat_arrivee}.
      */
-    void reprise(String ref, String id, Session session, String reprise, String libelle, String lot) {
+    void reprise(String ref, String id, Session session, String reprise, String libelle, String lot, List<String> roles) {
         Entree entree = new Entree(CREATION);
+        figerLesRoles(entree, session, roles);
         Entite e = moteur.modele().entite(ref);
         List<Workflow> ws = workflows.de(ref);
         entree.libelles.put("import", reprise);
@@ -171,7 +211,8 @@ final class Historique {
     }
 
     /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
-    void transition(Session session, Entite e, Workflow w, Transition t, String depart, Map<String, Object> apres, String pour) {
+    void transition(Session session, Entite e, Workflow w, Transition t, String depart, Map<String, Object> apres, String pour,
+            Collection<String> roles) {
         Entree entree = new Entree(TRANSITION);
         entree.transition = t.id();
         entree.depart = depart;
@@ -180,6 +221,7 @@ final class Historique {
         entree.libelles.put("fromLabel", libelleEtat(e, w, depart));
         entree.libelles.put("toLabel", libelleEtat(e, w, t.vers()));
         remplacee(entree, pour);
+        figerLesRoles(entree, session, roles);
         entree.valeurs = valeursExigees(t, apres);
         consigner(e.ref(), (String) apres.get(Magasin.ID), session, entree);
     }
@@ -190,7 +232,7 @@ final class Historique {
      * porte les attributs exigés de la transition du circuit, lus sur l'enregistrement. {@code pour} : la personne
      * remplacée par qui décide, ou {@code null}.
      */
-    void etape(Session session, Approbation a, int i, String issue, String ouverteLe, String pour) {
+    void etape(Session session, Approbation a, int i, String issue, String ouverteLe, String pour, Collection<String> roles) {
         TransitionDe td = workflows.transitionDe(a);
         Circuit circuit = td.workflow().circuits().get(a.circuit);
         Workflows.Etape def = circuit.etapes().get(i);
@@ -206,6 +248,9 @@ final class Historique {
         entree.libelles.put("circuitLabel", circuit.libelle());
         entree.libelles.put("stepLabel", def.libelle());
         remplacee(entree, pour);
+        if (!Approbation.Etape.PASSEE.equals(issue)) {
+            figerLesRoles(entree, session, roles);
+        }
         if (Approbation.Etape.APPROUVEE.equals(issue)) {
             Map<String, Object> enr = moteur.magasin().lire(moteur.modele().entite(a.entite), a.enregistrement);
             entree.valeurs = enr == null ? null : valeursExigees(td.transition(), enr);
@@ -229,8 +274,11 @@ final class Historique {
         }
     }
 
-    /** Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}. */
-    void cloture(Session session, Approbation a, String issue, String closePar) {
+    /**
+     * Clôture d'un circuit : {@code approved}, {@code rejected} ou {@code cancelled} ; {@code closedBy} : la transition, ou {@code deleted}.
+     * {@code roles} : ceux de qui supprime l'enregistrement, seul acte sans entrée propre ; une transition porte déjà les siens.
+     */
+    void cloture(Session session, Approbation a, String issue, String closePar, List<String> roles) {
         Circuit circuit = workflows.transitionDe(a).workflow().circuits().get(a.circuit);
         Entree entree = new Entree(CLOTURE);
         entree.circuit = circuit.id();
@@ -239,6 +287,7 @@ final class Historique {
         entree.transition = closePar;
         // Le libellé du circuit est figé ici aussi (décision 1) : une clôture n'a pas toujours d'entrée d'étape du même tour.
         entree.libelles.put("circuitLabel", circuit.libelle());
+        figerLesRoles(entree, session, roles);
         consigner(a.entite, a.enregistrement, session, entree);
     }
 
@@ -475,6 +524,7 @@ final class Historique {
                 sortie.put("to", l.arrivee());
                 sortie.put("toLabel", l.libelles().get("toLabel"));
                 servirLaPersonneRemplacee(sortie, l);
+                servirLesRoles(sortie, l);
             }
             case DEPLACEMENT -> {
                 sortie.put("from", l.depart());
@@ -497,6 +547,7 @@ final class Historique {
                 sortie.put("openedAt", l.ouverteLe());
                 sortie.put("outcome", l.issue());
                 servirLaPersonneRemplacee(sortie, l);
+                servirLesRoles(sortie, l);
             }
             case CLOTURE -> {
                 sortie.put("circuit", l.circuit());
@@ -509,9 +560,10 @@ final class Historique {
                 if (l.transition() != null) {
                     sortie.put("closedBy", l.transition());
                 }
+                servirLesRoles(sortie, l);
             }
             default -> {
-                // created : aucun champ propre, sauf pour une création par une reprise (source import)
+                // created : ses rôles seulement, sauf pour une création par une reprise (source import)
                 if ("import".equals(l.source())) {
                     sortie.put("import", l.libelles().get("import"));
                     sortie.put("importLabel", l.libelles().get("importLabel"));
@@ -521,6 +573,7 @@ final class Historique {
                         sortie.put("toLabel", l.libelles().get("toLabel"));
                     }
                 }
+                servirLesRoles(sortie, l);
             }
         }
         if (l.valeurs() != null) {

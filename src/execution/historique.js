@@ -81,16 +81,25 @@ function consigner(moteur, ref, id, session, entree, source = 'engine') {
 /** Personne remplacée par l'auteur d'une décision (docs/conception-remplacements.md, D11), figée comme by ; undefined sinon. */
 const remplacee = (moteur, login) => (login ? { login, label: moteur.nomDe(login) } : undefined);
 
-/** Création d'un enregistrement, par une personne ou le système. */
-export function creation(moteur, ref, enr, session) {
-  consigner(moteur, ref, enr.id, session, { kind: 'created' });
+/**
+ * Rôles au titre desquels la personne a agi (docs/conception-journal-probant.md, J7), figés avec leur libellé et rangés
+ * par nom ; undefined pour le système, ou si aucun rôle n'a permis l'acte (désignation par nom ou par règle).
+ */
+function rolesFiges(moteur, session, roles) {
+  if (session.systeme || !roles?.length) return undefined;
+  return [...new Set(roles)].sort().map((name) => ({ name, label: moteur.modele.moduleRoles[name]?.label ?? name }));
+}
+
+/** Création d'un enregistrement, par une personne ou le système. roles : ceux qui la lui permettent. */
+export function creation(moteur, ref, enr, session, roles = []) {
+  consigner(moteur, ref, enr.id, session, { kind: 'created', roles: rolesFiges(moteur, session, roles) });
 }
 
 /**
  * Création par une reprise de données (docs/conception-reprise.md, section 8) : au nom de l'opérateur, source
  * import, avec la reprise, son libellé, le lot et l'état écrit (sans transition).
  */
-export function creationParReprise(moteur, ref, enr, session, { reprise, lot }) {
+export function creationParReprise(moteur, ref, enr, session, { reprise, lot, roles = [] }) {
   const w = (moteur.workflowsDe.get(ref) ?? [])[0];
   consigner(moteur, ref, enr.id, session, {
     kind: 'created',
@@ -99,11 +108,12 @@ export function creationParReprise(moteur, ref, enr, session, { reprise, lot }) 
     run: lot,
     to: w ? enr[w.stateField] ?? undefined : undefined,
     toLabel: w && enr[w.stateField] ? libelleEtat(moteur, ref, w, enr[w.stateField]) : undefined,
+    roles: rolesFiges(moteur, session, roles),
   }, 'import');
 }
 
 /** Transition franchie (y compris par le dernier accord ou par le système) : états, libellés, attributs exigés. */
-export function transition(moteur, session, ref, w, t, depart, apres, { pour = null } = {}) {
+export function transition(moteur, session, ref, w, t, depart, apres, { pour = null, roles = [] } = {}) {
   consigner(moteur, ref, apres.id, session, {
     kind: 'transition',
     transition: t.id,
@@ -113,6 +123,7 @@ export function transition(moteur, session, ref, w, t, depart, apres, { pour = n
     to: t.to,
     toLabel: libelleEtat(moteur, ref, w, t.to),
     onBehalfOf: remplacee(moteur, pour),
+    roles: rolesFiges(moteur, session, roles),
     values: valeursExigees(t, apres),
   });
 }
@@ -123,7 +134,7 @@ export function transition(moteur, session, ref, w, t, depart, apres, { pour = n
  * remplacée par qui décide. valeurs : celles d'un
  * accord (attributs exigés par la transition du circuit). Une étape passée l'est par le système.
  */
-export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs, pour = null } = {}) {
+export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs, pour = null, roles = [] } = {}) {
   const { t, circuit } = definitionDuCircuit(moteur, a);
   const def = circuit.steps[i];
   consigner(moteur, a.entity, a.record, outcome === 'skipped' ? moteur.SYSTEME : session, {
@@ -137,16 +148,20 @@ export function etape(moteur, session, a, i, outcome, { openedAt = null, valeurs
     openedAt,
     outcome,
     onBehalfOf: remplacee(moteur, pour),
+    roles: outcome === 'skipped' ? undefined : rolesFiges(moteur, session, roles),
     values: outcome === 'approved' ? valeurs ?? valeursExigeesDe(moteur, a, t) : undefined,
   });
 }
 
-/** Clôture d'un circuit : approved, rejected ou cancelled ; closedBy : la transition qui l'a close, ou « deleted ». */
-export function cloture(moteur, session, a, outcome, closedBy) {
+/**
+ * Clôture d'un circuit : approved, rejected ou cancelled ; closedBy : la transition qui l'a close, ou « deleted ».
+ * roles : ceux de qui supprime l'enregistrement, seul acte sans entrée propre ; une transition porte déjà les siens.
+ */
+export function cloture(moteur, session, a, outcome, closedBy, roles = []) {
   const { circuit } = definitionDuCircuit(moteur, a);
   // Le libellé du circuit est figé ici aussi (décision 1) : une clôture n'a pas toujours d'entrée d'étape du
   // même tour (annulation par une autre transition, refus par qui n'était pas attendu, suppression).
-  consigner(moteur, a.entity, a.record, session, { kind: 'closed', circuit: circuit.id, circuitLabel: circuit.label, run: a.id, outcome, closedBy });
+  consigner(moteur, a.entity, a.record, session, { kind: 'closed', circuit: circuit.id, circuitLabel: circuit.label, run: a.id, outcome, closedBy, roles: rolesFiges(moteur, session, roles) });
 }
 
 function definitionDuCircuit(moteur, a) {

@@ -58,12 +58,12 @@
           "expect": {
             "values": { "statut": "VALIDEE" },
             "history": [
-              { "kind": "created", "at": "2027-01-04T08:00:00Z", "by": { "persona": "moussa" }, "source": "engine" },
+              { "kind": "created", "at": "2027-01-04T08:00:00Z", "by": { "persona": "moussa" }, "roles": ["reservations:demandeur"], "source": "engine" },
               { "kind": "transition", "transition": "soumettre", "transitionLabel": "Soumettre", "from": "BROUILLON", "fromLabel": "Brouillon", "to": "SOUMISE", "toLabel": "Soumise", "by": { "persona": "moussa" } },
-              { "kind": "step", "circuit": "circuit-validation", "circuitLabel": "Validation d'une réservation", "rank": 1, "stepLabel": "Chef de service", "openedAt": "2027-01-04T08:00:00Z", "outcome": "approved", "by": { "persona": "ibrahima" } },
-              { "kind": "step", "circuit": "circuit-validation", "rank": 2, "stepLabel": "Gestionnaire des salles", "outcome": "approved", "by": { "persona": "fatou" } },
-              { "kind": "step", "circuit": "circuit-validation", "rank": 3, "stepLabel": "Directeur", "outcome": "skipped", "by": { "system": true } },
-              { "kind": "transition", "transition": "valider", "from": "SOUMISE", "to": "VALIDEE", "toLabel": "Validée", "by": { "persona": "fatou" } },
+              { "kind": "step", "circuit": "circuit-validation", "circuitLabel": "Validation d'une réservation", "rank": 1, "stepLabel": "Chef de service", "openedAt": "2027-01-04T08:00:00Z", "outcome": "approved", "by": { "persona": "ibrahima" }, "roles": [] },
+              { "kind": "step", "circuit": "circuit-validation", "rank": 2, "stepLabel": "Gestionnaire des salles", "outcome": "approved", "by": { "persona": "fatou" }, "roles": ["reservations:gestionnaire"] },
+              { "kind": "step", "circuit": "circuit-validation", "rank": 3, "stepLabel": "Directeur", "outcome": "skipped", "by": { "system": true }, "roles": [] },
+              { "kind": "transition", "transition": "valider", "from": "SOUMISE", "to": "VALIDEE", "toLabel": "Validée", "by": { "persona": "fatou" }, "roles": ["reservations:gestionnaire"] },
               { "kind": "closed", "circuit": "circuit-validation", "outcome": "approved", "closedBy": "valider", "by": { "persona": "fatou" } }
             ]
           }

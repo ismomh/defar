@@ -61,22 +61,22 @@ public interface Processus {
 
     /**
      * Ferme les circuits ouverts de l'enregistrement que {@code suppression} supprime : l'historique consigne leur
-     * clôture à son nom, {@code closedBy} « deleted ».
+     * clôture à son nom, {@code closedBy} « deleted », avec les {@code roles} qui lui permettent de supprimer.
      */
-    void fermerCircuits(String entite, String id, String statut, Session suppression);
+    void fermerCircuits(String entite, String id, String statut, Session suppression, List<String> roles);
 
     /**
      * Historique : création d'un enregistrement, dans la transaction de la création (rien pour une entité sans
-     * cycle de vie, ni pendant un chargement de données).
+     * cycle de vie, ni pendant un chargement de données) ; {@code roles} : ceux qui la permettent.
      */
-    void consignerCreation(String entite, String id, Session session);
+    void consignerCreation(String entite, String id, Session session, List<String> roles);
 
     /**
      * Historique d'une création par une reprise de données (docs/conception-reprise.md, section 8) : entrée
      * {@code created} de source {@code import}, avec la reprise, son libellé, le lot et l'état écrit ; rien pour une
      * entité sans cycle de vie.
      */
-    void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot);
+    void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot, List<String> roles);
 
     /**
      * Ouvre sans bruit les circuits d'un enregistrement repris ({@code openCircuits}) : ouverts par l'opérateur, l'auteur

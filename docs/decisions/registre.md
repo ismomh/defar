@@ -138,7 +138,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-15, P-13.
 
 ### DA-33 — Journal des modifications et rôle exercé
-- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)), sans code. Ismaël peut revenir sur chacune (section 9 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (décisions J1 à J9 de [conception-journal-probant.md](../conception-journal-probant.md)). Étape 1 réalisée le même jour : rôle exercé dans l'historique. Ismaël peut revenir sur chacune (section 9 de la conception).
 - **Contexte :** suite de DA-05 et de D-H4 (DA-17). L'historique dit les actes, pas les valeurs changées ni le rôle exercé.
 - **Options :** (a) un journal par objet, activé par `behaviors.history`, déjà au schéma ; (b) tout suivre d'office ; (c) la journalisation de PostgreSQL.
 - **Recommandation et raison :** (a). (b) garderait des données personnelles sans raison ; (c) ne connaît ni la personne ni son rôle.

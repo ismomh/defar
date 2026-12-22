@@ -121,9 +121,13 @@ class HistoriqueTest {
         assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "round", "rank", "stepLabel", "openedAt", "outcome", "at", "by", "source"),
                 new ArrayList<>(items.get(2).keySet()));
         assertEquals(List.of("kind", "circuit", "circuitLabel", "run", "round", "outcome", "closedBy", "at", "by", "source"), new ArrayList<>(items.get(6).keySet()));
-        assertEquals(List.of("kind", "transition", "transitionLabel", "from", "fromLabel", "to", "toLabel", "at", "by", "source"),
+        assertEquals(List.of("kind", "transition", "transitionLabel", "from", "fromLabel", "to", "toLabel", "roles", "at", "by", "source"),
                 new ArrayList<>(items.get(1).keySet()));
         assertEquals(Arrays.asList(null, "Système"), Arrays.asList(((Map<?, ?>) items.get(4).get("by")).get("login"), ((Map<?, ?>) items.get(4).get("by")).get("label")));
+        // Rôle exercé (docs/conception-journal-probant.md, J7) : le chef de service est désigné par une règle, sans rôle.
+        List<Map<String, String>> demandeur = List.of(Map.of("name", "reservations:demandeur", "label", "Demandeur"));
+        List<Map<String, String>> gestionnaire = List.of(Map.of("name", "reservations:gestionnaire", "label", "Gestionnaire des salles"));
+        assertEquals(Arrays.asList(demandeur, demandeur, null, gestionnaire, null, gestionnaire, null), items.stream().map(e -> e.get("roles")).toList());
         assertEquals("valider", items.get(6).get("closedBy"));
         assertEquals(items.get(2).get("run"), items.get(6).get("run"));
         assertEquals(1, items.get(2).get("round"));

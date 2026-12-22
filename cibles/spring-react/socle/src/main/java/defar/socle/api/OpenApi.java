@@ -856,7 +856,9 @@ final class OpenApi {
                         "circuit", chaine, "circuitLabel", chaine, "run", chaine, "round", o("type", "integer", "minimum", 1), "step", chaine, "rank", o("type", "integer", "minimum", 1),
                         "stepLabel", chaine, "openedAt", o("type", List.of("string", "null")),
                         "outcome", o("type", "string", "enum", List.of("approved", "rejected", "skipped", "cancelled")),
-                        "closedBy", chaine, "values", o("type", "object"),
+                        "closedBy", chaine,
+                        "roles", o("type", "array", "items", o("type", "object", "required", List.of("name", "label"), "properties", o("name", chaine, "label", chaine))),
+                        "values", o("type", "object"),
                         "at", chaine, "by", ref("Utilisateur"), "source", o("type", "string", "enum", List.of("engine", "reconstitue", "import", "update")))));
         s.put("CorpsTransition", o("type", "object", "properties", o("values", o("type", "object"), "_version", o("type", "integer"))));
         Map<String, Object> chaineOuNul = o("type", List.of("string", "null"));

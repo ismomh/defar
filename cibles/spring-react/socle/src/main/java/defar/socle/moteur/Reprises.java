@@ -1217,14 +1217,15 @@ public final class Reprises {
                 return;
             }
         }
-        if (moteur.acces(j.session, e, enr).roles().stream().noneMatch(x -> x.droits().creer())) {
+        List<String> roles = Ecriture.rolesDeCreation(moteur.acces(j.session, e, enr));
+        if (roles.isEmpty()) {
             item.errors.add(erreurDeLigne("forbidden", null));
             return;
         }
         porterCompteurs(e, enr);
         String id = (String) enr.get(Magasin.ID);
         // Historique : la création de source import, avec l'état écrit, avant le circuit qu'elle ouvre.
-        moteur.processus().consignerReprise(e.ref(), id, j.session, j.d.id(), j.d.libelle(), j.lotId);
+        moteur.processus().consignerReprise(e.ref(), id, j.session, j.d.id(), j.d.libelle(), j.lotId, roles);
         if (j.d.r().get("openCircuits") instanceof Map<?, ?> circuits) {
             String auteur = moteur.loginDe(enr.get((String) circuits.get("author")));
             String refus = moteur.processus().previsionDesCircuits(e.ref(), enr, j.session, auteur);

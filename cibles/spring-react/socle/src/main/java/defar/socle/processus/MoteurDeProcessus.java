@@ -213,18 +213,18 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public void fermerCircuits(String entite, String id, String statut, Session suppression) {
-        workflow.fermerCircuits(id, statut, null, Session.SYSTEME, suppression);
+    public void fermerCircuits(String entite, String id, String statut, Session suppression, List<String> roles) {
+        workflow.fermerCircuits(id, statut, null, Session.SYSTEME, suppression, roles);
     }
 
     @Override
-    public void consignerCreation(String entite, String id, Session session) {
-        historique.creation(entite, id, session);
+    public void consignerCreation(String entite, String id, Session session, List<String> roles) {
+        historique.creation(entite, id, session, roles);
     }
 
     @Override
-    public void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot) {
-        historique.reprise(entite, id, session, reprise, libelle, lot);
+    public void consignerReprise(String entite, String id, Session session, String reprise, String libelle, String lot, List<String> roles) {
+        historique.reprise(entite, id, session, reprise, libelle, lot, roles);
     }
 
     @Override

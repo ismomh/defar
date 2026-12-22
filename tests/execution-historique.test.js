@@ -57,6 +57,10 @@ describe('journal du moteur de référence', () => {
     // Forme d'une entrée : sans champ interne, at, by et source en dernier ; run désigne le circuit ouvert.
     const etape = items[2];
     assert.deepEqual(Object.keys(etape), ['kind', 'circuit', 'circuitLabel', 'run', 'round', 'rank', 'stepLabel', 'openedAt', 'outcome', 'at', 'by', 'source']);
+    // Rôle exercé (docs/conception-journal-probant.md, J7) : le chef de service est désigné par une règle, sans rôle.
+    const demandeur = [{ name: 'reservations:demandeur', label: 'Demandeur' }];
+    const gestionnaire = [{ name: 'reservations:gestionnaire', label: 'Gestionnaire des salles' }];
+    assert.deepEqual(items.map((e) => e.roles ?? null), [demandeur, demandeur, null, gestionnaire, null, gestionnaire, null]);
     assert.equal(etape.run, s.moteur.magasin.tous('_approvals').find((a) => a.record === r.id).id);
     assert.deepEqual(items[4].by, { login: null, label: 'Système' });
     assert.deepEqual(Object.keys(items[6]), ['kind', 'circuit', 'circuitLabel', 'run', 'round', 'outcome', 'closedBy', 'at', 'by', 'source']);
@@ -76,6 +80,28 @@ describe('journal du moteur de référence', () => {
       ['closed', 'rejected', null],
     ]);
     assert.equal(items[4].closedBy, 'rejeter');
+  });
+
+  test('rôle exercé : seuls les rôles qui permettent l\'acte, tous s\'ils sont plusieurs, et ceux de qui supprime', async () => {
+    const s = await salles();
+    const { modele } = s.moteur;
+    // Un second rôle d'une même personne permet aussi de créer et de soumettre : les deux sont notés, rangés par nom.
+    modele.moduleRoles['reservations:assistant'] = { ...structuredClone(modele.moduleRoles['reservations:demandeur']), name: 'assistant', label: 'Assistant' };
+    modele.roles[s.essai.personas.moussa.roles[0]].includes.push('reservations:assistant');
+    const w = s.moteur.workflowsDe.get('reservations:Reservation')[0];
+    w.transitions.find((t) => t.id === 'soumettre').roles = ['reservations:demandeur'];
+    s.moteur.definirAnnuaire(s.essai.personas);
+    const salle = s.ok('moussa', 'GET', '/api/data/reservations/Salle').items[0].id;
+    const r = s.ok('moussa', 'POST', RESA, { objet: 'Réunion fictive', salle, debut: '2027-01-14T09:00', fin: '2027-01-14T10:00', participants: 5 });
+    s.ok('moussa', 'POST', `${RESA}/${r.id}/transitions/soumettre`, {});
+    const noms = () => s.journal(r.id).map((e) => [e.kind, (e.roles ?? []).map((x) => x.name)]);
+    assert.deepEqual(noms(), [['created', ['reservations:assistant', 'reservations:demandeur']], ['transition', ['reservations:demandeur']]]);
+    // Suppression : la clôture du circuit porte les rôles qui la permettent, seule trace de cet acte.
+    w.editableStates.push('SOUMISE');
+    const permis = ['reservations:assistant', 'reservations:demandeur'].filter((x) => modele.moduleRoles[x].entities['reservations:Reservation'].delete);
+    assert.ok(permis.length, 'le demandeur supprime ses réservations');
+    s.ok('moussa', 'DELETE', `${RESA}/${r.id}`);
+    assert.deepEqual(noms().at(-1), ['closed', permis]);
   });
 
   test("un acte refusé n'écrit rien : le journal est annulé avec la transaction", async () => {

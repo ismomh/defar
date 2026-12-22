@@ -1888,6 +1888,24 @@
           "closedBy": {
             "type": "string"
           },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "label"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "values": {
             "type": "object"
           },
