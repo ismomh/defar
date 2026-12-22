@@ -271,7 +271,7 @@ describe('Studio Web : projets, membres et travail', () => {
     const { versions } = (await qui.awa.appeler('GET', '/studio/projets/salles-importees/versions')).corps;
     assert.deepEqual(versions.map((v) => v.par.nom), ['Awa Exemple']);
     assert.equal((await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).status, 200);
-    assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(21 * 1024 * 1024))).status, 413);
+    assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(51 * 1024 * 1024))).status, 413);
     assert.ok(!existsSync(join(banc.donnees, 'projets/x')));
   });
 

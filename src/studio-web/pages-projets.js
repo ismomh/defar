@@ -19,12 +19,13 @@ const cle = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 const sous = (contenu) => (contenu ? `<span class="cap">${contenu}</span>` : '');
 const dit = ([texte, classe]) => `<span${classe ? ` class="${classe}"` : ''}>${echapper(texte)}</span>`;
 
-function pageConnectee({ titre, personne, motDePasse, corps, accueil = false }) {
+/** Page d'une personne connectée : l'en-tête et le menu de son compte. */
+export function pageConnectee({ titre, personne, motDePasse, corps, accueil = false, scripts = [] }) {
   const marque = `${icone(GRILLE, 18)}Studio`;
   return document(titre, `<header class="tete">${accueil ? `<span class="marque">${marque}</span>` : `<a class="marque" href="/" title="Mes projets">${marque}</a>`}
 <details class="compte"><summary aria-label="Compte de ${echapper(personne.nom)}"><span class="avatar" aria-hidden="true">${echapper(initiales(personne.nom))}</span></summary>
-<div class="menu"><p>${echapper(personne.nom)}</p>${motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<form method="post" action="/deconnexion"><button type="submit">Se déconnecter</button></form></div></details></header>
-${corps}`, 'studio');
+<div class="menu"><p>${echapper(personne.nom)}</p>${personne.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}<button type="button" data-theme hidden></button>${motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<form method="post" action="/deconnexion"><button type="submit">Se déconnecter</button></form></div></details></header>
+${corps}`, 'studio', scripts);
 }
 
 /** Ce que l'accueil dit d'un projet, en mots ; `resume` manque tant que le serveur ne l'a pas calculé. */
@@ -82,7 +83,9 @@ ${grande ? `<div class="seg" role="group" aria-label="Montrer" hidden>${[['tous'
 }
 
 /** « Mes projets ». `position` : dernier projet et dernière page de la personne, montrés si elle en est encore membre. */
-export function pageAccueil({ personne, motDePasse, projets, position }) {
+export function pageAccueil({ personne, motDePasse, projets: siens, position }) {
+  const projets = siens.filter((p) => !p.archive);
+  const archives = siens.filter((p) => p.archive);
   const unique = projets.length === 1;
   const dernier = unique ? projets[0] : projets.find((p) => p.id === position?.projet);
   const sienne = position?.projet === dernier?.id ? position : null;
@@ -91,6 +94,7 @@ export function pageAccueil({ personne, motDePasse, projets, position }) {
 ${projets.length ? '' : '<section class="boite vide"><h2>Aucun projet pour l\'instant</h2><p class="det">Créez un projet, ou demandez au responsable d\'un projet existant de vous y ajouter : il apparaîtra ici.</p><a class="b est-accent" href="/nouveau">Créer un projet</a></section>'}
 ${dernier ? carteReprise(dernier, personne, { unique, position: sienne }) : ''}
 ${projets.length > 1 ? liste(projets, personne) : ''}
+${archives.length ? `<details class="archives"><summary class="det">${pluriel(archives.length, 'projet archivé', 'projets archivés')}</summary><ul>${archives.map((p) => `<li><a href="/p/${p.id}/">${echapper(p.libelle)}</a> <span class="det">· archivé</span></li>`).join('')}</ul></details>` : ''}
 </main>` });
 }
 

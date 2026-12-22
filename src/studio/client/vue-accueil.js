@@ -44,10 +44,10 @@ ${m.fonctionnalites.map((f) => `  ${cellule(f.label)} | ${f.ecrans} | ${m.roles.
     ? p.modules.map((m, i) => `<wf-accordion title="${echapper(`Module ${m.label}`)}" subtitle="${echapper(`${pluriel(m.fonctionnalites.length, 'fonctionnalité')}, ${pluriel(m.roles.length, 'rôle')}`)}"${i === 0 ? ' open' : ''} data-qui-module="${echapper(m.nom)}">${tableQui(m)}</wf-accordion>`).join('\n')
     : p.modules.map(tableQui).join('\n');
   const sousTitre = [p.modules.length > 1 ? `Modules ${p.modules.map((m) => m.label).join(', ')}` : `Module ${p.modules[0]?.label ?? '—'}`, p.app.version && `version ${p.app.version}`, p.app.catalogue.length && `catalogue ${p.app.catalogue.join(', ')}`].filter(Boolean).join(' · ');
-  const arrivee = etat.projetWeb && !etat.projetWeb.version ? parOuCommencer(etat.projetWeb, cycles.length > 0) : '';
+  const arrivee = etat.projetWeb && !etat.projetWeb.version && !etat.projetWeb.archive ? parOuCommencer(etat.projetWeb, cycles.length > 0) : '';
   return page(`${entete(p.app.label ?? p.app.nom ?? 'Projet', arrivee ? 'Nouveau projet, jamais publié' : sousTitre)}
-${arrivee}<section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
-${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : `<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. ${sansAssistant() ? 'Les fiches du groupe « Modèle » se modifient directement.' : 'Écrivez une demande à l\'assistant pour faire évoluer l\'application.'}</p>`}
+${etat.projetWeb?.archive ? '<section class="studio-note" aria-labelledby="studio-archive"><h2 id="studio-archive">Ce projet est archivé</h2><p>Vous pouvez le lire, l\'essayer et exporter ses versions. Pour le modifier, demandez à l\'administrateur du studio de le rouvrir.</p></section>\n' : ''}${arrivee}<section class="studio-section" aria-labelledby="studio-a-traiter"><h2 id="studio-a-traiter">À traiter</h2>
+${aTraiter.length ? `<div class="studio-liste">${aTraiter.join('')}</div>` : `<p class="studio-petit">Rien à traiter : aucune proposition en attente, aucune erreur. ${etat.projetWeb?.archive ? '' : sansAssistant() ? 'Les fiches du groupe « Modèle » se modifient directement.' : 'Écrivez une demande à l\'assistant pour faire évoluer l\'application.'}</p>`}
 </section>
 <section class="studio-section" aria-labelledby="studio-modele"><h2 id="studio-modele">Ce que décrit le modèle</h2>
 <div class="studio-tuiles">

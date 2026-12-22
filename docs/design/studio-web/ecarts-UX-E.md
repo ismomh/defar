@@ -77,6 +77,8 @@
 
 ### Administration
 
+> **Étape faite le 22 décembre 2026** (captures 39 à 47). Différences avec la maquette : retirer la seule personne responsable d'un projet fait nommer son remplaçant dans la même carte (T2), jamais l'administrateur qui agit (T1) ; le journal dit le numéro d'une version (T3) et montre aussi les connexions ; le plafond a son bouton « Enregistrer le plafond » et rappelle le maximum du serveur (T4) ; les personnes sont rangées par nom. Sur un téléphone, chaque tableau se lit fiche par fiche. Un projet archivé se voit déjà dans l'accueil et dans le projet, ce que la maquette rangeait dans les états.
+
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
 | Ajouter une personne, lien montré une fois, nouveau lien, retirer l'accès | Déjà là | voir T2 |
@@ -114,4 +116,4 @@
 
 ## 4. Remplissage, pas des écarts
 
-Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Le code admet 20 Mo par fichier importé ; le plafond validé est de 20 USD par mois.
+Les nombres affichés (50 Mo, 10 essais, 30 personnes, 50 USD) ne sont pas des décisions, comme le dit la maquette. Les trois premiers sont les valeurs de départ, réglables dans l'administration ; le plafond validé est de 20 USD par mois.

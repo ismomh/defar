@@ -76,6 +76,7 @@ export function vueMembres() {
   const { autrePersonne } = etat.projetWeb;
   return page(`<div class="studio-membres">${titre}
 <div role="status">${message ? `<p class="studio-note est-bon">${echapper(message)}</p>` : ''}</div>
+${etat.projetWeb.archive ? '<p class="studio-petit">Ce projet est archivé : ses membres ne changent plus.</p>' : ''}
 <table><thead><tr><th scope="col">Personne</th><th scope="col">Droit</th>${lus.assistantActif ? '<th scope="col">Assistant</th>' : ''}${gere ? '<th scope="col"><span class="studio-hors-vue">Retirer</span></th>' : ''}</tr></thead><tbody>${lus.membres.map((m) => ligne(m, { gere, seul })).join('')}</tbody></table>
 ${gere && seul ? `<p class="studio-petit" id="membres-seul">${echapper(responsables[0].nom)} est seul responsable : donnez ce droit à une autre personne avant de changer le sien ou de l'enlever du projet.</p>` : ''}
 ${vise ? confirmation(vise) : ''}

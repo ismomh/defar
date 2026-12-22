@@ -8,9 +8,9 @@ export const POLITIQUE_PAGES = "default-src 'none'; script-src 'self'; style-src
 
 export const icone = (trace, taille = 16) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true"><path d="${trace}"></path></svg>`;
 export const GRILLE = 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z';
-export const document = (titre, corps, classe = '') => `<!doctype html>
+export const document = (titre, corps, classe = '', scripts = []) => `<!doctype html>
 <html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${echapper(titre)} · Studio defar</title><link rel="stylesheet" href="/pages.css"><script src="/theme.js"></script><script src="/entree.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${echapper(titre)} · Studio defar</title><link rel="stylesheet" href="/pages.css"><script src="/theme.js"></script><script src="/entree.js" defer></script>${scripts.map((s) => `<script src="${s}" defer></script>`).join('')}</head>
 <body${classe ? ` class="${classe}"` : ''}>${corps}</body></html>
 `;
 const OUBLI = 'Mot de passe oublié, ou pas encore de compte ? Demandez un lien à l\'administrateur du studio.';

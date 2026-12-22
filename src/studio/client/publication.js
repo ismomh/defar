@@ -64,6 +64,7 @@ function controles() {
 function blocage() {
   const { droit, main, moi } = etat.projetWeb;
   if (lue.erreurs) return ['La publication attend la correction de l\'erreur.', 'Le brouillon est gardé tel quel ; rien ne presse.'];
+  if (etat.projetWeb.archive) return ['Ce projet est archivé.', 'Demandez à l\'administrateur du studio de le rouvrir pour publier.'];
   if (droit === 'lecteur') return ['Votre droit sur ce projet est Lecteur.', 'Un concepteur peut demander la publication, un responsable peut publier.'];
   if (main && main.id !== moi.id) return [`${main.nom} modifie ce brouillon depuis ${heure(main.depuis)}.`, droit === 'responsable' ? 'Attendez que la main soit rendue, ou reprenez-la depuis la barre du haut.' : 'Vous pourrez demander la publication quand la main sera libre.'];
   return null;
@@ -139,7 +140,7 @@ function detail(liste, v) {
   const autre = options.find((o) => o.id === avec) ?? options.find((o) => o.numero === v.numero - 1) ?? options[0];
   const lues = autre ? lireDifferences(v, autre) : [];
   const occupe = main && main.id !== moi.id;
-  const raison = droit !== 'responsable' ? 'Repartir d\'une version ouvre un brouillon à partir d\'elle : c\'est réservé aux responsables du projet.'
+  const raison = etat.projetWeb.archive ? null : droit !== 'responsable' ? 'Repartir d\'une version ouvre un brouillon à partir d\'elle : c\'est réservé aux responsables du projet.'
     : etat.projet.brouillon ? 'Un brouillon est en cours : publiez-le ou abandonnez-le avant de repartir d\'une version.'
       : occupe ? `${main.nom} a la main sur ce projet : attendez que la main soit rendue, ou reprenez-la depuis la barre du haut.` : null;
   const suite = !autre ? '<p class="studio-petit">C\'est la seule version : rien à comparer pour l\'instant.</p>'

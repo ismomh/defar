@@ -102,11 +102,11 @@ export function creerPublications({ registre, revisions, mains, processus, appel
           try { r = await appeler(cible, 'POST', '/api/brouillon/publier', {}, personne); } catch { throw new Refus(503, 'la publication a été interrompue : rechargez la page pour voir où elle en est', 'projet-indisponible'); }
         });
         if (r.status >= 300) return r;
-        registre.journaliser('publication', { par: personne, projet });
         registre.poserDemande(projet, null);
         mains.rendre(projet, personne.id);
         prevenir(projet);
         const [version] = faite ? await revisions.lister(projet, { limite: 1 }) : [null];
+        registre.journaliser('publication', { par: personne, projet, ...(version ? { numero: version.numero } : {}) });
         return { status: 200, corps: { ...r.corps, version } };
       } finally { liberer(); }
     },

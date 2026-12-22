@@ -6,17 +6,18 @@
 // projet, route connue et droit (droits.js), origine de la page pour une écriture, main.
 import { execFile } from 'node:child_process';
 import { createServer, request } from 'node:http';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { archiverProjet, LIMITES_ARCHIVE } from '../archive.js';
+import { archiverProjet } from '../archive.js';
 import { ecrireActeur, ENTETE_ACTEUR } from '../acteur.js';
 import { libWfLocale } from '../studio/serveur.js';
 import { FICHIERS_RACINE, MODULES_CLIENT } from '../studio/page.js';
 import { creerComptes, defautDuMotDePasse, LONGUEUR_MIN } from './comptes.js';
 import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
+import { creerAdministration } from './administration.js';
 import { creerMains } from './main.js';
 import { pageAccueil, pageNouveau } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
@@ -37,6 +38,7 @@ const COOKIE_CONNEXION = 'defar-connexion';
 const COOKIE_ESSAI = 'defar-essai';
 /** Fichiers des pages de la passerelle servis aussi sur l'adresse de l'essai. */
 const FICHIERS_ESSAI = ['/pages.css', '/theme.js', '/entree.js', '/essai.js'];
+const MO = 1024 * 1024;
 const EXTRAIRE = fileURLToPath(new URL('./extraire.js', import.meta.url));
 const CORPS_MAX = 64 * 1024;
 const NOM_MAX = 200;
@@ -54,16 +56,16 @@ const json = (res, status, corps, entetes) => envoyer(res, status, JSON.stringif
 // « same-origin » : sans lui, l'envoi d'un formulaire de ces pages annoncerait une origine nulle.
 const html = (res, status, corps, entetes) => envoyer(res, status, corps, TYPES.html, { 'referrer-policy': 'same-origin', 'content-security-policy': POLITIQUE_PAGES, ...entetes });
 const phraseDe = (message) => `${message[0].toUpperCase()}${message.slice(1)}.`;
-const renvoyer = (res, adresse, entetes = {}) => { res.writeHead(302, { location: adresse, 'cache-control': 'no-store', ...SURS, ...entetes }); res.end(); };
+const renvoyer = (res, adresse, entetes = {}, status = 302) => { res.writeHead(status, { location: adresse, 'cache-control': 'no-store', ...SURS, ...entetes }); res.end(); };
 
-async function lireOctets(req, max = CORPS_MAX) {
+async function lireOctets(req, max = CORPS_MAX, message = 'requête trop volumineuse') {
   // Annoncé trop grand : refusé sans rien lire, et la connexion reste utilisable pour la réponse.
-  if (Number(req.headers['content-length']) > max) throw new Refus(413, 'requête trop volumineuse');
+  if (Number(req.headers['content-length']) > max) throw new Refus(413, message);
   const morceaux = [];
   let taille = 0;
   for await (const m of req) {
     taille += m.length;
-    if (taille > max) throw new Refus(413, 'requête trop volumineuse');
+    if (taille > max) throw new Refus(413, message);
     morceaux.push(m);
   }
   return Buffer.concat(morceaux);
@@ -79,6 +81,17 @@ async function lireJson(req) {
   return corps;
 }
 
+/** Octets d'un dossier de projet, brouillon et fichiers joints compris ; pas l'historique des versions. */
+export function tailleDuDossier(dossier) {
+  let total = 0;
+  for (const e of readdirSync(dossier, { withFileTypes: true })) {
+    if (e.name === '.git' || e.isSymbolicLink()) continue;
+    const chemin = join(dossier, e.name);
+    try { total += e.isDirectory() ? tailleDuDossier(chemin) : statSync(chemin).size; } catch (x) { if (x.code !== 'ENOENT') throw x; } // retiré entre-temps
+  }
+  return total;
+}
+
 export function creerPasserelle(config) {
   const { limites } = config;
   const registre = ouvrirRegistre(config);
@@ -92,8 +105,8 @@ export function creerPasserelle(config) {
   const mains = creerMains({ ...config, surChangement: (projet, e) => pousser(projet, 'main', { ...e, demande: registre.demande(projet) }) });
   const libWf = libWfLocale(config.wf);
   if (config.wf && !libWf) throw new Error('DEFAR_WF : wf.js et wf.css introuvables');
-  const relais = config.ia ? creerRelais(config) : null;
-  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, relais });
+  const relais = config.ia ? creerRelais({ ...config, reglages: registre.assistant }) : null;
+  const processus = creerProcessus({ dossierDuProjet: registre.dossierDuProjet, catalogue: config.catalogue, wf: config.wf, limites, plafonds: registre.limites, relais });
   const revisions = creerRevisions({ donnees: config.donnees, dossierDuProjet: registre.dossierDuProjet });
   const publications = creerPublications({ registre, revisions, mains, processus, appeler, prevenir: (projet) => pousser(projet, 'contexte', {}) });
   const resumes = creerResumes({ donnees: config.donnees, calculer: resumer });
@@ -244,6 +257,7 @@ export function creerPasserelle(config) {
     recherche.delete('jeton');
     const suite = recherche.size ? `?${recherche}` : '';
     if (regle.acte === 'lire') {
+      if (regle.adapter === 'essai') await processus.placerEssai(projet, personne.id);
       const cible = await processus.ouvrir(projet);
       const version = regle.adapter === 'essai' ? (await revisions.lister(projet, { limite: 1 }))[0] ?? null : null;
       const encoreValide = () => Boolean(sessions.valable(session) && registre.personne(personne.id) && registre.droit(projet, personne.id));
@@ -253,6 +267,7 @@ export function creerPasserelle(config) {
         ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible, version })) } : {}),
       });
     }
+    if (chemin === '/api/ressources') exigerPlace(projet, req);
     const phrase = regle.acte === 'publier' ? lirePhrase((await lireJson(req)).phrase) : null;
     prendreLaMain(projet, personne, { garderLaDemande: regle.acte === 'publier' });
     return ecrireDans(projet, personne, regle.acte, async () => {
@@ -269,14 +284,16 @@ export function creerPasserelle(config) {
 
   /** Raison pour laquelle cette personne ne peut pas lancer l'assistant sur ce projet, ou null. */
   function assistantEmpeche(projet, personne) {
-    if (!relais) return 'l\'assistant n\'est pas activé sur ce studio';
+    if (!relais || registre.assistant().coupe) return 'l\'assistant n\'est pas activé sur ce studio';
     if (!registre.assistantPermis(projet, personne.id)) return 'vous n\'êtes pas autorisé à utiliser l\'assistant sur ce projet : demandez à son responsable';
     return relais.epuise(projet);
   }
+  const assistantActif = () => Boolean(relais) && !registre.assistant().coupe;
   const moteurVu = (corps, projet, personne) => { const raison = assistantEmpeche(projet, personne); return { ...corps, ...(raison ? { disponible: false, raison } : {}) }; };
 
   /** Prend ou garde la main pour une écriture ; ce qui était demandé à la publication n'est plus ce que l'on relirait. */
   function prendreLaMain(projet, personne, { garderLaDemande = false } = {}) {
+    registre.exigerOuvert(projet);
     if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
     if (!garderLaDemande) publications.annuler(projet);
   }
@@ -284,6 +301,7 @@ export function creerPasserelle(config) {
   /** Écriture d'une personne, à son tour : le droit et la main sont revus, une publication interrompue est terminée. */
   const ecrireDans = (projet, personne, acte, f) => enFile(projet, async () => {
     if (!registre.personne(personne.id) || !permet(registre.droit(projet, personne.id), acte)) throw new Refus(404, 'projet introuvable');
+    registre.exigerOuvert(projet);
     mains.prendre(projet, personne);
     await revisions.terminer(projet);
     try { return await f(); } finally { resumes.prevoir(projet); }
@@ -293,7 +311,7 @@ export function creerPasserelle(config) {
   function adresseDEssai(corps, { sorte, personne, projet, cible, version }) {
     if (sorte === 'essai') {
       cible.projet.porte = Number(new URL(corps.url).port);
-      cible.projet.essais.set(personne.id, { interface: corps.interface, ecrans: corps.ecrans, brouillon: corps.brouillon, version });
+      cible.projet.essais.set(personne.id, { interface: corps.interface, ecrans: corps.ecrans, brouillon: corps.brouillon, version, vu: Date.now() });
     }
     const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? '/__essai' : '/__maquettes/index.html' });
     return { ...corps, url: `${config.adresseEssai}/__entrer?billet=${billet}`, ...(corps.commande ? { commande: 'exportez le projet, puis npm run essayer' } : {}) };
@@ -309,7 +327,7 @@ export function creerPasserelle(config) {
     let fichier = null;
     if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
-    if (['/entree.js', '/theme.js', '/essai.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
+    if (['/entree.js', '/theme.js', '/essai.js', '/administration.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
@@ -320,21 +338,21 @@ export function creerPasserelle(config) {
   }
 
   // ---- API de la passerelle : compte, projets, membres, main, personnes
-  /** Versions d'un projet : liste, changements depuis une autre (la précédente à défaut), et brouillon qui en repart. */
   /**
    * Ouvre l'archive reçue dans un dossier temporaire, le temps de `f(dossier, compte rendu)`. Un processus à part, borné
    * en temps et en mémoire, la contrôle ; une seule à la fois pour tout le studio.
    */
   async function avecArchive(req, f) {
     if (!/^application\/zip\b/.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'une archive .zip est attendue');
-    const octets = await lireOctets(req, LIMITES_ARCHIVE.taille);
+    const taille = registre.limites().tailleProjet * MO;
+    const octets = await lireOctets(req, taille, `ce fichier dépasse la taille permise (${registre.limites().tailleProjet} Mo)`);
     const temporaire = mkdtempSync(join(tmpdir(), 'defar-archive-'));
     try {
       const [archive, dossier] = [join(temporaire, 'recue.zip'), join(temporaire, 'projet')];
       writeFileSync(archive, octets, { mode: 0o600 });
       mkdirSync(dossier);
       const lu = await enFile(' archives', () => new Promise((ok) => {
-        execFile(process.execPath, ['--max-old-space-size=512', EXTRAIRE, JSON.stringify({ archive, dossier, catalogue: config.catalogue })], { env: environnementDUnProjet(), timeout: limites.requete, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (e, sortie) => {
+        execFile(process.execPath, ['--max-old-space-size=512', EXTRAIRE, JSON.stringify({ archive, dossier, catalogue: config.catalogue, taille })], { env: environnementDUnProjet(), timeout: limites.requete, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (e, sortie) => {
           if (e) console.error(`archive non lue : ${e.signal ?? e.code}`);
           ok(e ? null : JSON.parse(sortie));
         });
@@ -353,7 +371,7 @@ export function creerPasserelle(config) {
     const version = id ? versions.find((v) => v.id === id) : versions[0];
     if (!version) throw new Refus(404, id ? 'version introuvable' : 'ce projet n\'a pas encore de version : publiez-le d\'abord');
     const octets = await revisions.avecContenu(projet, version.id, (dossier) => archiverProjet(dossier, projet));
-    registre.journaliser('export', { par: personne, projet, version: version.id });
+    registre.journaliser('export', { par: personne, projet, version: version.id, numero: version.numero });
     return { octets, entetes: { 'content-disposition': `attachment; filename="${projet}-v${version.numero}.zip"` } };
   }
 
@@ -381,6 +399,7 @@ export function creerPasserelle(config) {
     }));
   }
 
+  /** Versions d'un projet : liste, changements depuis une autre (la précédente à défaut), et brouillon qui en repart. */
   async function servirVersions(req, [, projet, id, quoi], { personne, recherche }) {
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable');
@@ -411,7 +430,7 @@ export function creerPasserelle(config) {
         const version = (await revisions.lister(projet, { limite: 10000 })).find((v) => v.id === id);
         const demande = `Reprise de la version ${version.numero} : ${version.phrase}`;
         const r = await processus.demander(cible.projet, 'repartir', { source, nom: demande.slice(0, NOM_MAX), demande, acteur: personne });
-        registre.journaliser('version-reprise', { par: personne, projet, version: id });
+        registre.journaliser('version-reprise', { par: personne, projet, version: id, numero: version.numero });
         return { status: 201, corps: r };
       }));
     }
@@ -431,7 +450,7 @@ export function creerPasserelle(config) {
     const parNom = (a, b) => a.nom.localeCompare(b.nom, 'fr');
     return {
       membres: membres.map((m) => ({ ...nommer(m), droit: m.droit, assistant: m.assistant })),
-      assistantActif: Boolean(relais),
+      assistantActif: assistantActif(),
       ...(gere ? { admissibles: admises.filter((p) => !membres.some((m) => m.id === p.id)).map(nommer).sort(parNom), auteurs: await publications.auteurs(projet).catch(() => []) } : {}),
     };
   }
@@ -452,6 +471,7 @@ export function creerPasserelle(config) {
     if (geste === 'POST reglages') {
       const corps = await lireJson(req);
       exiger('gerer', 'seul un responsable règle la publication du projet');
+      registre.exigerOuvert(projet);
       registre.definirReglages(projet, corps, personne);
       pousser(projet, 'contexte', {});
       return { corps: registre.reglages(projet) };
@@ -472,6 +492,42 @@ export function creerPasserelle(config) {
     sessions.retirerSi((s) => s.personne === id && s !== gardee);
     sessionsEssai.retirerSi((s) => s.personne === id);
     controlerFlux();
+  }
+
+  /** Retire l'accès au studio : session, liens, mains et projets, tout de suite. */
+  function retirerAcces(id, par, remplacants) {
+    const siens = registre.ecarter(id, par, remplacants);
+    comptes?.retirer(id);
+    fermerSessions(id);
+    mains.rendreTout(id);
+    controlerFlux();
+    for (const p of siens) pousser(p, 'contexte', {});
+  }
+
+  /** Admet une personne ; rend son lien si elle choisit son mot de passe ici. */
+  function admettre(donnees, par) {
+    const p = registre.admettre(donnees, par);
+    comptes?.retirer(p.id);
+    return { ...p, ...(comptes ? { invitation: inviter(p, par) } : {}) };
+  }
+
+  /** Archive ou rouvre un projet, à son tour : une écriture commencée se termine d'abord. */
+  const archiver = (projet, archive, par) => enFile(projet, async () => {
+    registre.archiver(projet, archive, par);
+    const main = mains.lire(projet);
+    if (archive && main) mains.rendre(projet, main.id);
+    const o = archive && processus.ouvert(projet);
+    // Une conversation écrit d'elle-même dans le brouillon : elle s'arrête aussi.
+    if (o) await o.pret.then((cible) => appeler(cible, 'POST', '/api/conversation/arreter', {}, par)).catch(() => {});
+    pousser(projet, 'contexte', {});
+  });
+
+  /** Refuse un fichier joint qui ferait dépasser au projet sa taille permise. */
+  function exigerPlace(projet, req) {
+    const { tailleProjet } = registre.limites();
+    const annonce = Number(req.headers['content-length']);
+    if (!Number.isFinite(annonce)) throw new Refus(411, 'taille du fichier attendue');
+    if (tailleDuDossier(registre.dossierDuProjet(projet)) + annonce > tailleProjet * MO) throw new Refus(413, `ce projet a atteint sa taille maximale (${tailleProjet} Mo) : le fichier n'a pas été ajouté, et le reste du brouillon est intact`, 'projet-trop-grand');
   }
 
   /** Ferme la session et rend la main ; rend l'adresse où aller ensuite. */
@@ -495,13 +551,13 @@ export function creerPasserelle(config) {
     // Dépense de l'assistant, en USD : l'administrateur voit les montants par projet, jamais leur contenu.
     if (chemin === '/studio/assistant' && lire) {
       administrer();
-      return { corps: relais ? { actif: true, modele: relais.modele, plafondMois: config.ia.plafondMois, plafondProjet: config.ia.plafondProjet, depenseMois: relais.depense(), parProjet: relais.parProjet() } : { actif: false } };
+      return { corps: relais ? { actif: assistantActif(), modele: relais.modele, plafondMois: relais.plafond(), plafondProjet: config.ia.plafondProjet, depenseMois: relais.depense(), parProjet: relais.parProjet() } : { actif: false } };
     }
     let m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/assistant$/.exec(chemin);
     if (m && lire) {
       if (!registre.droit(m[1], personne.id)) throw new Refus(404, 'projet introuvable');
       const empeche = assistantEmpeche(m[1], personne);
-      return { corps: { actif: Boolean(relais), permis: !empeche, ...(empeche ? { raison: empeche } : {}), ...(relais ? { depenseMois: relais.depense(m[1]), plafondProjet: config.ia.plafondProjet } : {}) } };
+      return { corps: { actif: assistantActif(), permis: !empeche, ...(empeche ? { raison: empeche } : {}), ...(relais ? { depenseMois: relais.depense(m[1]), plafondProjet: config.ia.plafondProjet } : {}) } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})(\/position)?$/.exec(chemin);
     if (m && (m[2] ? req.method === 'POST' : lire)) {
@@ -510,7 +566,9 @@ export function creerPasserelle(config) {
       if (m[2]) { positions.noter(personne.id, m[1], await lireJson(req)); return { corps: { note: true } }; }
       const [version] = await revisions.lister(m[1], { limite: 1 });
       const { autrePersonne } = registre.reglages(m[1]);
-      return { corps: { ...registre.projet(m[1]), droit, autrePersonne, demande: registre.demande(m[1]), assistant: Boolean(relais) && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
+      const p = registre.projet(m[1]);
+      // Archivé, un projet se lit : les gestes qui l'écriraient ne sont offerts à personne.
+      return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
     }
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
@@ -520,11 +578,12 @@ export function creerPasserelle(config) {
       const [, projet, quoi] = m;
       const droit = registre.droit(projet, personne.id);
       if (!droit) throw new Refus(404, 'projet introuvable');
-      if (lire) return { corps: quoi === 'membres' ? await membresVus(projet, droit) : { main: mains.lire(projet) } };
+      if (lire) return { corps: quoi === 'membres' ? await membresVus(projet, registre.projet(projet).archive ? 'lecteur' : droit) : { main: mains.lire(projet) } };
       if (req.method !== 'POST') throw new Refus(405, 'méthode non permise');
       const corps = await lireJson(req);
       if (quoi === 'membres') {
         if (!permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
+        registre.exigerOuvert(projet);
         registre.definirMembre(projet, corps, personne);
         // Devenue lectrice, une personne ne garde pas la main.
         const main = mains.lire(projet);
@@ -537,7 +596,7 @@ export function creerPasserelle(config) {
         const exige = corps.action === 'prendre' ? 'modifier' : 'publier';
         if (!permet(droit, exige)) throw new Refus(403, corps.action === 'prendre' ? 'votre droit sur ce projet ne permet pas de le modifier' : 'seul un responsable peut reprendre la main', 'droit-insuffisant');
         if (corps.action === 'prendre') prendreLaMain(projet, personne);
-        else { publications.annuler(projet); const avant = mains.reprendre(projet, personne); registre.journaliser('main-reprise', { par: personne, projet, ...(avant ? { a: avant } : {}) }); }
+        else { registre.exigerOuvert(projet); publications.annuler(projet); const avant = mains.reprendre(projet, personne); registre.journaliser('main-reprise', { par: personne, projet, ...(avant ? { a: avant } : {}) }); }
       } else throw new Refus(400, 'action attendue : prendre, rendre ou reprendre');
       return { corps: { main: mains.lire(projet) } };
     }
@@ -551,6 +610,7 @@ export function creerPasserelle(config) {
       if (!droit) throw new Refus(404, 'projet introuvable');
       // Chacun peut se retirer d'un projet ; retirer un autre revient au responsable.
       if (m[2] !== personne.id && !permet(droit, 'gerer')) throw new Refus(403, 'seul un responsable gère les membres du projet', 'droit-insuffisant');
+      if (m[2] !== personne.id) registre.exigerOuvert(m[1]);
       registre.retirerMembre(m[1], m[2], personne);
       mains.rendre(m[1], m[2]);
       controlerFlux();
@@ -562,9 +622,7 @@ export function creerPasserelle(config) {
       if (lire) return { corps: { personnes: registre.personnes() } };
       if (req.method === 'POST') {
         const { identifiant, nom, administrateur } = await lireJson(req);
-        const p = registre.admettre({ identifiant, nom: nom ?? null, administrateur: administrateur === true }, personne);
-        comptes?.retirer(p.id);
-        return { status: 201, corps: { ...p, ...(comptes ? { invitation: inviter(p, personne) } : {}) } };
+        return { status: 201, corps: admettre({ identifiant, nom: nom ?? null, administrateur: administrateur === true }, personne) };
       }
     }
     m = /^\/studio\/personnes\/(u[0-9a-f]{12})\/invitation$/.exec(chemin);
@@ -582,11 +640,7 @@ export function creerPasserelle(config) {
     m = /^\/studio\/personnes\/(u[0-9a-f]{12})$/.exec(chemin);
     if (m && req.method === 'DELETE') {
       administrer();
-      registre.ecarter(m[1], personne);
-      comptes?.retirer(m[1]);
-      fermerSessions(m[1]);
-      mains.rendreTout(m[1]);
-      controlerFlux();
+      retirerAcces(m[1], personne);
       return { corps: { ecarte: true } };
     }
     throw new Refus(404, 'introuvable');
@@ -621,7 +675,7 @@ export function creerPasserelle(config) {
 
   /** Ouvre la session et mène à la page demandée. */
   function entrer(res, personne, suite, { jetonIdentite = null, vider = [] } = {}) {
-    registre.journaliser('connexion', { par: personne });
+    registre.connectee(personne);
     const secret = sessions.creer({ personne: personne.id, jetonIdentite });
     res.writeHead(303, { location: suite, 'cache-control': 'no-store', ...SURS, 'set-cookie': [...vider, ecrireCookie(COOKIE, secret, { adresse: config.adresse })] });
     res.end();
@@ -726,7 +780,7 @@ export function creerPasserelle(config) {
       registre.journaliser('connexion-refusee', personne ? { personne: personne.id } : {});
       return refuser(401, 'mot de passe incorrect', 'mot-de-passe-refuse');
     }
-    registre.journaliser('connexion', { par: personne });
+    registre.connectee(personne);
     sessions.retirer(secret);
     return json(res, 200, { id: personne.id }, { 'set-cookie': ecrireCookie(COOKIE, sessions.creer({ personne: personne.id, jetonIdentite: null }), { adresse: config.adresse }) });
   }
@@ -784,12 +838,13 @@ export function creerPasserelle(config) {
     const session = sessions.lire(secret);
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
-      if (req.method === 'GET' && (chemin === '/' || chemin === '/mot-de-passe' || chemin === '/nouveau' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     if (chemin === '/' && req.method === 'GET') {
       return html(res, 200, pageAccueil({ personne, motDePasse: aUnMotDePasse(personne), projets: await projetsVus(personne), position: positions.lire(personne.id) }));
     }
+    if (/^\/administration(\/|$)/.test(chemin) && (req.method === 'GET' || req.method === 'POST')) return administration.servir(req, res, url, personne);
     if (chemin === '/nouveau' && (req.method === 'GET' || req.method === 'POST')) return servirNouveau(req, res, personne);
     if (chemin === '/deconnexion' && req.method === 'POST') {
       await lireFormulaire(req);
@@ -826,6 +881,7 @@ export function creerPasserelle(config) {
       return transmettre(req, res, { ...cible, chemin: `/m/${cible.jeton}/${url.pathname.slice('/__maquettes/'.length)}` });
     }
     const sien = o?.essais.get(session.personne);
+    if (sien) sien.vu = Date.now();
     const projet = `${config.adresse}/p/${session.projet}/`;
     if (url.pathname === '/__essai/quitter' && req.method === 'POST') {
       if (req.headers.origin !== config.adresseEssai) throw new Refus(403, 'requête refusée : elle ne vient pas de l\'essai', 'origine-refusee');
@@ -840,6 +896,12 @@ export function creerPasserelle(config) {
     if (!sien) throw new Refus(404, 'l\'essai est arrêté : relancez-le depuis le studio', 'essai-ferme');
     return transmettre(req, res, { port: o.porte, projet: o, personne: { id: session.personne, nom: '' }, encadre: true, chemin: `${url.pathname}${url.search}` });
   }, config.adresseEssai));
+
+  const administration = creerAdministration({
+    registre, comptes, relais, ia: config.ia, html, renvoyer, lireFormulaire, aUnMotDePasse, inviter, admettre, retirerAcces, archiver, taille: (id) => tailleDuDossier(registre.dossierDuProjet(id)),
+    // L'assistant apparaît ou disparaît aussitôt dans les pages ouvertes.
+    prevenirTous: () => { for (const p of new Set([...flux].map((f) => f.projet))) pousser(p, 'contexte', {}); },
+  });
 
   const ecouter = (serveur, port) => new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(port, config.hote, () => ok(serveur.address().port)); });
   const arreter = (serveur) => new Promise((ok) => { serveur.close(ok); serveur.closeAllConnections(); });

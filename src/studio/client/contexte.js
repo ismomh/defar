@@ -58,6 +58,7 @@ function panneauContexte(q) {
 <div class="studio-bulle-gestes"><button type="button" class="studio-bouton est-fort" data-web="reprendre">Reprendre la main</button><button type="button" class="studio-bouton est-nu" data-web="fermer">Annuler</button></div></section>`;
   }
   const texte = aMoi ? 'Les autres membres lisent et essaient pendant ce temps. La main se rend d\'elle-même après 30 minutes sans saisie.'
+    : etat.projetWeb.archive ? 'Ce projet est archivé : vous pouvez le lire, l\'essayer et exporter ses versions. Pour le modifier, demandez à l\'administrateur du studio de le rouvrir.'
     : droit === 'lecteur' ? 'Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.'
       : main ? (droit === 'responsable' ? `Dernière saisie à ${heure(main.derniere)}. En tant que responsable, vous pouvez reprendre la main.` : 'Vous lisez et vous essayez. Un avis vous le dira dès que la main se libérera.')
         : `${b ? 'Votre première saisie prend la main.' : 'Votre première saisie ouvre un brouillon et prend la main.'}${b ? ' Vous pouvez aussi la prendre maintenant.' : ''}${etat.projetWeb.demande ? ' Cela annule la demande de publication en attente.' : ''}`;
@@ -71,7 +72,7 @@ function listeProjets() {
   if (!projets) return '<nav class="studio-bulle est-liste" aria-label="Changer de projet"><p class="studio-petit">Lecture de vos projets…</p></nav>';
   const etatDe = (p) => {
     const qui = p.main ? (p.main.id === etat.projetWeb.moi.id ? 'vous modifiez' : `${prenom(p.main.nom)} modifie`) : 'personne ne modifie';
-    return p.resume?.brouillon ? `Brouillon, ${qui}` : p.resume?.version ? `Version du ${jour(p.resume.version.date)}` : 'Jamais publié';
+    return p.archive ? 'Archivé' : p.resume?.brouillon ? `Brouillon, ${qui}` : p.resume?.version ? `Version du ${jour(p.resume.version.date)}` : 'Jamais publié';
   };
   return `<nav class="studio-bulle est-liste" aria-label="Changer de projet">${projets.map((p) => `<a href="/p/${p.id}/"${p.id === etat.projetWeb.id ? ' aria-current="true"' : ''}><span>${echapper(p.libelle)}</span><span class="studio-petit">${echapper(etatDe(p))}</span></a>`).join('')}<hr><a href="/">Tous mes projets</a></nav>`;
 }
@@ -79,7 +80,7 @@ function listeProjets() {
 function menuCompte() {
   const { moi } = etat.projetWeb;
   const theme = window.defarTheme;
-  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
+  return `<div class="studio-bulle est-liste est-a-droite"><p><strong>${echapper(moi.nom)}</strong></p>${theme ? `<button type="button" data-web="theme">Passer au thème ${theme.sombre() ? 'clair' : 'sombre'}</button>` : ''}${moi.administrateur ? '<a href="/administration/personnes">Administration du studio</a>' : ''}${moi.motDePasse ? '<a href="/mot-de-passe">Changer mon mot de passe</a>' : ''}<button type="button" data-web="sortir">Se déconnecter</button></div>`;
 }
 
 const bouton = (nom, ouvert, contenu, attributs) => `<button type="button" data-web-menu="${nom}" aria-expanded="${ouvert}" ${attributs}>${contenu}</button>`;
@@ -90,12 +91,12 @@ export function barreWeb({ page, recherche, etatModele, suite }) {
   const q = quoi();
   const nom = etat.projetWeb.libelle;
   const aMoi = main?.id === moi.id;
-  const qui = aMoi ? 'Vous modifiez' : main ? `${prenom(main.nom)} modifie` : droit === 'lecteur' && !etat.projet.brouillon ? 'Lecture' : 'Personne ne modifie';
+  const qui = aMoi ? 'Vous modifiez' : main ? `${prenom(main.nom)} modifie` : etat.projetWeb.archive ? 'Archivé' : droit === 'lecteur' && !etat.projet.brouillon ? 'Lecture' : 'Personne ne modifie';
   const contexteOuvert = menu === 'contexte' || menu === 'confirmation';
   return `<a class="studio-ctl" href="/" aria-label="Mes projets" title="Mes projets">${trace('grille')}</a>
 <div class="studio-menu-web">${bouton('projets', menu === 'projets', `<strong>${echapper(nom)}</strong>${trace('bas', 12)}`, `class="studio-ctl" aria-label="${echapper(`${nom}, changer de projet`)}"`)}${menu === 'projets' ? listeProjets() : ''}</div>
 ${page ? `<a class="studio-page-web" href="${echapper(page.lien)}">${echapper(page.nom)}</a>` : ''}
-<div class="studio-menu-web">${bouton('contexte', contexteOuvert, `<span class="studio-quoi"><span class="studio-large">${echapper(q.nom)}</span><span class="studio-court">${echapper(q.court)}</span></span>${aMoi ? trace('crayon', 14) : main ? `<span class="studio-avatar est-petit" aria-hidden="true">${echapper(initiales(main.nom))}</span>` : ''}<strong>${echapper(qui)}${main && !aMoi ? `<span class="studio-large"> depuis ${heure(main.depuis)}</span>` : ''}</strong>`, `class="studio-ctl est-borde" aria-label="${echapper(`${q.nom}. ${aMoi ? 'Vous modifiez' : main ? `${main.nom} modifie depuis ${heure(main.depuis)}` : 'Personne ne modifie'}. Voir le détail`)}"`)}${contexteOuvert ? panneauContexte(q) : ''}</div>
+<div class="studio-menu-web">${bouton('contexte', contexteOuvert, `<span class="studio-quoi"><span class="studio-large">${echapper(q.nom)}</span><span class="studio-court">${echapper(q.court)}</span></span>${aMoi ? trace('crayon', 14) : main ? `<span class="studio-avatar est-petit" aria-hidden="true">${echapper(initiales(main.nom))}</span>` : ''}<strong>${echapper(qui)}${main && !aMoi ? `<span class="studio-large"> depuis ${heure(main.depuis)}</span>` : ''}</strong>`, `class="studio-ctl est-borde" aria-label="${echapper(`${q.nom}. ${aMoi ? 'Vous modifiez' : main ? `${main.nom} modifie depuis ${heure(main.depuis)}` : etat.projetWeb.archive ? 'Projet archivé' : 'Personne ne modifie'}. Voir le détail`)}"`)}${contexteOuvert ? panneauContexte(q) : ''}</div>
 <span class="studio-ressort"></span>
 ${recherche}
 ${etatModele}
@@ -118,6 +119,7 @@ export const noteDeDemande = () => { const d = etat.projetWeb?.demande; return d
 /** Raison de la lecture, en tête d'une fiche. */
 export function raisonLecture() {
   const { main, droit } = etat.projetWeb;
+  if (lectureWeb() === 'archive') return '<p class="studio-raison" data-raison><strong>Ce projet est archivé.</strong> Vous pouvez le lire, l\'essayer et exporter ses versions.</p>';
   if (lectureWeb() === 'lecteur') return `<p class="studio-raison" data-raison><strong>${etat.projet.brouillon ? 'Vous lisez le brouillon.' : 'Vous lisez la version de référence.'}</strong> Votre droit sur ce projet est Lecteur : vous lisez et vous essayez.</p>`;
   if (avisReprise) return `<p class="studio-raison" data-raison><strong>Lecture.</strong> ${echapper(main.nom)} modifie ce projet depuis ${heure(main.depuis)}.</p>`;
   return `<p class="studio-raison" data-raison><strong>${echapper(main.nom)} modifie ce projet depuis ${heure(main.depuis)}.</strong> Les champs se rouvriront dès que la main sera libre.${droit === 'responsable' ? ' <button type="button" class="studio-lien" data-web="confirmer">Reprendre la main…</button>' : ''}</p>`;
@@ -137,7 +139,7 @@ export function apresDessin() {
     if (ferme && !b.hasAttribute('disabled')) {
       b.setAttribute('disabled', '');
       b.setAttribute('data-verrou', '');
-      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : 'Votre droit sur ce projet est Lecteur';
+      b.title = lecture === 'main' ? `${etat.projetWeb.main.nom} modifie ce projet` : lecture === 'archive' ? 'Ce projet est archivé' : 'Votre droit sur ce projet est Lecteur';
     } else if (!ferme && b.hasAttribute('data-verrou')) for (const x of ['disabled', 'data-verrou', 'title']) b.removeAttribute(x);
   }
   remettreAvis();

@@ -72,10 +72,11 @@ export const etat = {
   panneauRegle: null,
 };
 
-/** Studio Web : pourquoi le projet est en lecture (« lecteur » : son droit ; « main » : une autre personne le modifie), ou null. */
+/** Studio Web : pourquoi le projet est en lecture (« archive » : le projet est archivé ; « lecteur » : son droit ; « main » : une autre personne le modifie), ou null. */
 export const lectureWeb = () => {
   const w = etat.projetWeb;
   if (!w) return null;
+  if (w.archive) return 'archive';
   if (w.droit === 'lecteur') return 'lecteur';
   return w.main && w.main.id !== w.moi.id ? 'main' : null;
 };

@@ -51,10 +51,10 @@ function defautDuDocument(doc) {
 const montrer = (nom) => `« ${nom.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '?').slice(0, 120)} »`;
 
 /** Contenu d'une archive, contrôlé : { fichiers: Map(chemin → octets), ignores: [chemin] }. */
-export function lireArchive(octets) {
-  if (octets.length > LIMITES_ARCHIVE.taille) throw new ErreurArchive(`archive trop grande : ${tailleLisible(LIMITES_ARCHIVE.taille)} au plus`);
+export function lireArchive(octets, { taille = LIMITES_ARCHIVE.taille, decompressee = LIMITES_ARCHIVE.decompressee } = {}) {
+  if (octets.length > taille) throw new ErreurArchive(`archive trop grande : ${tailleLisible(taille)} au plus`);
   let zip;
-  try { zip = ouvrirZip(octets, { decompressionMax: LIMITES_ARCHIVE.decompressee }); } catch (e) {
+  try { zip = ouvrirZip(octets, { decompressionMax: decompressee }); } catch (e) {
     if (e instanceof ErreurZip) throw new ErreurArchive('ce fichier n\'est pas une archive .zip lisible');
     throw e;
   }
@@ -86,7 +86,7 @@ export function lireArchive(octets) {
     let contenu;
     try { contenu = zip.lire(nom); } catch (e) {
       if (!(e instanceof ErreurZip)) throw e;
-      if (e.code === 'decompression') throw new ErreurArchive(`archive trop grande une fois ouverte : ${tailleLisible(LIMITES_ARCHIVE.decompressee)} au plus`);
+      if (e.code === 'decompression') throw new ErreurArchive(`archive trop grande une fois ouverte : ${tailleLisible(decompressee)} au plus`);
       refuser('fichier abîmé dans l\'archive');
       continue;
     }
@@ -111,8 +111,8 @@ export function lireArchive(octets) {
  * Écrit le contenu contrôlé d'une archive dans un dossier vide, et vérifie qu'il s'ouvre : un modèle à compléter est
  * admis (le studio montre ses anomalies), un fichier que ses schémas refusent ne l'est pas. Rend { fichiers, ignores }.
  */
-export async function extraireArchive(octets, dossier, { catalogue } = {}) {
-  const { fichiers, ignores } = lireArchive(octets);
+export async function extraireArchive(octets, dossier, { catalogue, taille, decompressee } = {}) {
+  const { fichiers, ignores } = lireArchive(octets, { taille, decompressee });
   for (const [rel, contenu] of fichiers) {
     mkdirSync(dirname(join(dossier, rel)), { recursive: true });
     writeFileSync(join(dossier, rel), contenu, { flag: 'wx' });

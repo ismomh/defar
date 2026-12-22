@@ -9,7 +9,10 @@ const OUVRIER = fileURLToPath(new URL('./ouvrier.js', import.meta.url));
 const TRANSMISES = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TZ', 'SystemRoot'];
 export const environnementDUnProjet = (env = process.env) => Object.fromEntries(TRANSMISES.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
 
-export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, relais = null }) {
+/** Essai sans requête depuis ce temps : il cède sa place quand le studio est plein. */
+const ESSAI_AU_REPOS = 10 * 60 * 1000;
+
+export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, plafonds = () => limites, relais = null }) {
   const ouverts = new Map(); // projet → { pret (promesse), enfant, vu, enCours }
   let ferme = false;
 
@@ -68,7 +71,9 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, relais
       if (ferme) throw new Refus(503, 'le studio s\'arrête', 'arret');
       let o = ouverts.get(projet);
       if (!o) {
-        if (ouverts.size >= limites.projetsOuverts) {
+        const max = plafonds().projetsOuverts;
+        // Une limite baissée depuis se retrouve ici : plusieurs projets au repos peuvent céder la place.
+        while (ouverts.size >= max && !ouverts.has(projet)) {
           const repos = [...ouverts.values()].filter((x) => !x.enCours).sort((a, b) => a.vu - b.vu)[0];
           if (!repos) throw new Refus(503, 'trop de projets sont ouverts en ce moment : réessayez dans quelques minutes', 'trop-de-projets-ouverts');
           await arreter(repos);
@@ -87,6 +92,15 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, relais
       for (const [projet, x] of ouverts) if (x === o) ouverts.delete(projet);
       o.enfant.kill('SIGKILL');
       return o.fini;
+    },
+    /** Place pour l'essai de cette personne ; plein, un essai sans requête depuis `ESSAI_AU_REPOS` cède la sienne. */
+    async placerEssai(projet, personne) {
+      const tous = [...ouverts].flatMap(([p, o]) => [...o.essais].map(([qui, e]) => ({ p, o, qui, vu: e.vu })));
+      if (tous.some((e) => e.p === projet && e.qui === personne) || tous.length < plafonds().essais) return;
+      const vieux = tous.sort((a, b) => a.vu - b.vu)[0];
+      if (Date.now() - vieux.vu < ESSAI_AU_REPOS) throw new Refus(503, 'trop d\'essais sont en cours dans le studio : réessayez dans quelques minutes', 'trop-d-essais-ouverts');
+      vieux.o.essais.delete(vieux.qui);
+      await this.demander(vieux.o, 'quitterEssai', { personne: vieux.qui });
     },
     ouvert: (projet) => ouverts.get(projet) ?? null,
     async fermer() { ferme = true; clearInterval(horloge); await Promise.all([...ouverts.values()].map(arreter)); },

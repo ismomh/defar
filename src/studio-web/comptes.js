@@ -112,6 +112,8 @@ export function creerComptes({ donnees }, { maintenant = Date.now } = {}) {
       changer((c) => { oublierInvitations(c, personne); c.invitations[empreinteDuLien(secret)] = { personne, jusqua }; });
       return { secret, jusqua: new Date(jusqua).toISOString() };
     },
+    /** Fin du lien encore valable de cette personne, ou null. */
+    lienValable(personne) { const i = Object.values(lire().invitations).find((x) => x.personne === personne && x.jusqua > maintenant()); return i ? new Date(i.jusqua).toISOString() : null; },
     /** Personne d'un lien encore valable, ou null. Ne le consomme pas : une messagerie ouvre parfois les liens d'avance. */
     invitee: (secret) => invitation(lire(), secret),
     /** Pose le mot de passe et consomme le lien ; rend la personne, ou null si le lien a servi entre-temps. */

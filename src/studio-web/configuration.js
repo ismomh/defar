@@ -17,7 +17,11 @@ export const LIMITES = {
   requete: 60 * 1000,
   /** Nouveau contrôle des droits d'un flux ouvert. */
   controleDesFlux: 10 * 1000,
+  /** Réglables par l'administrateur (registre.js, BORNES) ; la taille d'un projet est en Mo. */
   projetsOuverts: 20,
+  essais: 10,
+  tailleProjet: 50,
+  personnes: 30,
   projetsParPersonne: 20,
 };
 

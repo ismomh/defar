@@ -3,9 +3,9 @@
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
 // Playwright. Étapes 1 à 5 du travail P7 : connexion et mots de passe, accueil et création, barre de
-// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5). `--etape 3` : cette
+// contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5), administration (6). `--etape 3` : cette
 // étape seule.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -289,6 +289,55 @@ try {
       await moussa.setViewportSize({ width: 390, height: 844 });
       await prendre('38-membres-telephone', moussa, { fullPage: true });
       await Promise.all([c1.close(), c2.close()]);
+    }
+  }
+
+  // Étape 6 : administration. Mêmes personnes et projets pour les deux thèmes ; l'état de départ est remis entre les deux.
+  if (themes('6').length) {
+    for (const [n, nom] of [['moussa', 'Moussa Exemple'], ['fatou', 'Fatou Exemple']]) if (!banc.registre.personnes().some((p) => p.identifiant.startsWith(n))) banc.registre.admettre({ identifiant: `${n}@exemple.test`, nom });
+    const lire = (f) => JSON.parse(readFileSync(join(banc.donnees, 'studio', f), 'utf8'));
+    const registre = lire('registre.json');
+    registre.personnes[banc.idDe('oumar')].nom = 'Oumar Exemple';
+    registre.projets.conges.libelle = 'Gestion des congés';
+    writeFileSync(join(banc.donnees, 'studio', 'registre.json'), JSON.stringify(registre));
+    const [salles, achats] = [await banc.installer('gestion-salles', { moussa: 'responsable' }, 'Réservation de salles'), await banc.installer('suivi-achats', { moussa: 'responsable' }, 'Suivi des achats')];
+    banc.registre.definirMembre('conges', { personne: banc.idDe('awa'), assistant: true });
+    banc.registre.definirMembre(salles, { personne: banc.idDe('moussa'), assistant: true });
+    for (const [projet, cout] of [['conges', 3.1], [salles, 1.1]]) appendFileSync(join(banc.donnees, 'studio', 'depenses.ndjson'), `${JSON.stringify({ date: new Date().toISOString(), projet, cout })}\n`);
+    const administrateur = banc.registre.personne(banc.idDe('oumar'));
+    banc.registre.archiver(achats, true, administrateur);
+    for (const n of ['fatou', 'moussa']) await (await session(n, { colorScheme: 'light' })).contexte.close();
+    for (const [theme, colorScheme] of themes('6')) {
+      const { page, contexte } = await session('oumar', { colorScheme });
+      const prendre = (n, options = {}) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, ...options });
+      const ouvrir = (chemin) => page.goto(`${adresse}/administration/${chemin}`);
+      await page.setViewportSize({ width: 1440, height: 820 });
+      await ouvrir('personnes');
+      await prendre('39-administration-personnes');
+      await page.getByRole('button', { name: 'Nouveau lien pour Fatou Exemple' }).click();
+      await page.getByRole('heading', { name: 'Nouveau lien pour Fatou Exemple' }).waitFor();
+      // Le lien ne sert plus dès le suivant ; il est tout de même remplacé sur l'image.
+      await page.locator('#lien').evaluate((x) => { x.value = 'https://studio.exemple.test/invitation?jeton=lien-fictif'; });
+      await prendre('40-administration-lien');
+      await ouvrir(`personnes?retirer=${banc.idDe('moussa')}`);
+      await prendre('41-administration-retrait');
+      await ouvrir('projets');
+      await prendre('42-administration-projets');
+      await ouvrir('limites');
+      await prendre('43-administration-limites');
+      await ouvrir('assistant');
+      await prendre('44-administration-assistant');
+      await ouvrir('journal');
+      await prendre('45-administration-journal');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await ouvrir('personnes');
+      await prendre('46-administration-telephone', { fullPage: true });
+      const { page: moussa, contexte: c2 } = await session('moussa', { colorScheme });
+      await moussa.setViewportSize({ width: 1440, height: 820 });
+      await moussa.goto(`${adresse}/p/${achats}/`);
+      await moussa.getByRole('heading', { name: 'Ce projet est archivé' }).waitFor();
+      await moussa.screenshot({ path: join(sortie, `47-projet-archive-${theme}.jpg`), type: 'jpeg', quality: 80 });
+      await Promise.all([contexte.close(), c2.close()]);
     }
   }
 } finally { await navigateur.close(); await banc.fermer(); }

@@ -6,12 +6,24 @@
 (() => {
   for (const t of document.querySelectorAll('time[datetime]')) {
     const d = new Date(t.dateTime);
-    t.textContent = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
+    const h = `${String(d.getHours()).padStart(2, '0')} h ${String(d.getMinutes()).padStart(2, '0')}`;
+    const jours = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+    const date = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    if (t.hasAttribute('data-quand')) t.textContent = `${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'hier' : date} à ${h}`;
+    else if (t.hasAttribute('data-date')) t.textContent = `${date} à ${h}`;
+    else t.textContent = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
   }
   const menu = document.querySelector('.compte');
   if (menu) {
     document.addEventListener('click', (ev) => { if (!menu.contains(ev.target)) menu.open = false; });
     menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+    const theme = menu.querySelector('[data-theme]');
+    if (window.defarTheme) {
+      const nommer = () => { theme.textContent = `Passer au thème ${window.defarTheme.sombre() ? 'clair' : 'sombre'}`; };
+      nommer();
+      theme.hidden = false;
+      theme.addEventListener('click', () => { window.defarTheme.basculer(); nommer(); });
+    }
     menu.querySelector('form').addEventListener('submit', () => { try { sessionStorage.removeItem('defar-ou'); } catch { /* stockage refusé */ } });
   }
   const liste = document.querySelector('[data-liste]');
