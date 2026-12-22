@@ -12,7 +12,7 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
-import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
+import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
@@ -198,7 +198,7 @@ function useDonnees(c: Composant): Donnees {
   const cheminsDeFiltre = useMemo(() => cheminsDeFiltres(meta, entite, liste(c, 'filters')), [c, entite, meta]);
   const triables = useMemo(() => colonnes.filter((col) => col.triable).map((col) => col.chemin), [colonnes]);
   // Un tableau posé dans une fiche garde son état pour lui : l'adresse est celle de l'enregistrement.
-  const principale = principal && !ecran.panneau && !estFormulaire(ecran.ecran);
+  const principale = principal && listePrincipale(ecran.ecran, ecran.contenu) === c && !ecran.panneau && !estFormulaire(ecran.ecran);
   const vues = useMemo(() => vuesDe(c), [c]);
   const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
   const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
@@ -730,30 +730,8 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   let corps: ReactNode;
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
-  else if (d.partagee) {
+  else if (d.partagee || enCartes) {
     corps = <LignesSerrees d={d} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} />;
-  } else if (enCartes) {
-    const [titre, ...autres] = reglage.visibles;
-    corps = d.lignes.length === 0 ? <ListeVide d={d} /> : (
-      <>
-        <ul className="df-cartes">
-          {d.lignes.map((ligne) => (
-            <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined}>
-              <div className="df-carte-de-ligne-tete">
-                {titre ? lienDeLigne(ligne, <ValeurLue membre={titre.resolu.membre} entite={titre.resolu.entite} valeur={valeurAuChemin(ligne, titre.chemin)} />) : null}
-                {avecMenu ? boutonDActions(ligne) : null}
-              </div>
-              <dl>
-                {autres.map((col) => (
-                  <div key={col.chemin}><dt>{col.libelle}</dt><dd><ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} /></dd></div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
-        <Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />
-      </>
-    );
   } else {
     corps = (
       <Table<Enregistrement>
@@ -834,12 +812,14 @@ interface ProprietesDeLignesSerrees {
   pages: ReactNode;
 }
 
-/** Vue partagée : deux lignes par élément, la première colonne et le premier nombre en tête, le reste dessous. */
+/** Vue partagée et téléphone : deux lignes par élément, la première colonne et le premier nombre en tête, le reste dessous. */
 function LignesSerrees({ d, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages }: ProprietesDeLignesSerrees) {
   if (d.lignes.length === 0) return <ListeVide d={d} />;
   const [titre, ...autres] = colonnes;
   const chiffre = autres.find((col) => col.numerique);
-  const dessous = autres.filter((col) => col !== chiffre);
+  // L'état d'abord : c'est lui qu'on cherche en parcourant la liste.
+  const etatDAbord = (col: Colonne) => (col.resolu.membre?.state ? 0 : 1);
+  const dessous = autres.filter((col) => col !== chiffre).sort((a, b) => etatDAbord(a) - etatDAbord(b));
   const valeur = (col: Colonne, ligne: Enregistrement) => <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
   // Une date, un oui ou un non ne se comprend pas seul : son libellé reste visible.
   const muette = (col: Colonne) => ['date', 'datetime', 'time', 'boolean', 'integer', 'decimal', 'amount'].includes(col.resolu.membre?.type ?? '');

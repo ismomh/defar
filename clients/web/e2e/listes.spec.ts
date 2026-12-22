@@ -92,7 +92,7 @@ test('au clavier : flèches et J/K, menu de la ligne, fiche qui suit, Échap ren
 test('téléphone : la liste devient des cartes, la fiche prend la page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await connecter(page, 'fatou', SALLES);
-  await expect(page.locator('.df-cartes > li')).toHaveCount(4);
+  await expect(page.locator('.df-serrees > li')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole('link', { name: 'Teranga', exact: true }).click();
   await expect(page).toHaveURL(/\/salle-detail\/[0-9a-f-]{36}$/);
