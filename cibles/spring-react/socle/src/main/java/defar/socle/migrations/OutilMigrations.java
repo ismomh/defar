@@ -5,7 +5,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +38,8 @@ import defar.socle.modele.Modele;
  *
  * Écrit sur la sortie standard un objet JSON :
  * {@code { "ecrite", "automatiques", "aDecider": [...], "renommages": [...], "aSavoir": [...], "systeme" }}.
- * Sans changement, aucun fichier n'est écrit ({@code "ecrite": false}).
+ * La migration inscrit la version servie dans {@code defar_version}. Sans changement de schéma ni de version,
+ * aucun fichier n'est écrit ({@code "ecrite": false}).
  */
 public final class OutilMigrations {
 
@@ -57,18 +61,22 @@ public final class OutilMigrations {
         Path sortie;
         if (args.size() == 3 && args.get(0).equals("initiale")) {
             Modele modele = charger(Path.of(args.get(1)));
-            migration = Migration.initiale(Schema.de(modele), "Migration initiale : application « " + modele.app().nom() + " » version "
-                    + modele.app().version() + ".\nÉcrite depuis le modèle résolu par defar ; à relire, pas à modifier.\n" + enteteSysteme());
+            String entete = "Migration initiale : application « " + modele.app().nom() + " » version " + modele.app().version()
+                    + ".\nÉcrite depuis le modèle résolu par defar ; à relire, pas à modifier.\n" + enteteSysteme();
+            migration = Migration.initiale(Schema.de(modele), entete)
+                    .avecVersion(modele.app().nom(), modele.app().version(), empreinte(Path.of(args.get(1))), true, entete);
             sortie = Path.of(args.get(2));
         } else if ((args.size() == 4 || args.size() == 5) && args.get(0).equals("suivante")) {
             Modele ancien = charger(Path.of(args.get(1)));
             Modele nouveau = charger(Path.of(args.get(2)));
             int systemeAncien = args.size() == 5 ? Integer.parseInt(args.get(4)) : Schema.VERSION_SYSTEME;
-            migration = Migration.suivante(ancien, systemeAncien, nouveau, renommages, "Migration : application « " + nouveau.app().nom()
+            String entete = "Migration : application « " + nouveau.app().nom()
                     + " », version " + ancien.app().version() + " → " + nouveau.app().version()
                     + ".\nÉcrite par comparaison des deux modèles résolus ; les ajouts sont appliqués, le reste attend une décision.\n"
                     + (systemeAncien == Schema.VERSION_SYSTEME ? "" : "Tables du système mises à jour depuis la version " + systemeAncien + ".\n")
-                    + enteteSysteme());
+                    + enteteSysteme();
+            migration = Migration.suivante(ancien, systemeAncien, nouveau, renommages, entete).avecVersion(nouveau.app().nom(), nouveau.app().version(),
+                    empreinte(Path.of(args.get(2))), !nouveau.app().version().equals(ancien.app().version()), entete);
             sortie = Path.of(args.get(3));
         } else {
             System.err.println("Usage : initiale <modele.json> <migration.sql> | suivante <ancien-modele.json> <modele.json> <migration.sql> "
@@ -93,6 +101,14 @@ public final class OutilMigrations {
 
     private static String enteteSysteme() {
         return ENTETE_SYSTEME + " " + Schema.VERSION_SYSTEME + ".";
+    }
+
+    private static String empreinte(Path fichier) throws IOException {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(fichier)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Modele charger(Path fichier) throws IOException {
