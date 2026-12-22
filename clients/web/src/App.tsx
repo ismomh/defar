@@ -1,6 +1,6 @@
 // Démarrage du client : métadonnées publiques, session, puis l'application telle que la voit
 // l'utilisateur connecté. Le thème, la langue et les formats viennent du serveur.
-import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { Alert, App as Antd, Button, ConfigProvider, Empty, Skeleton, Spin } from 'antd';
@@ -21,6 +21,9 @@ import type { Regionalisation } from './modele/valeurs';
 import { SessionDEssai } from './session/essai';
 import { perteDeSession, type FournisseurDeSession } from './session/fournisseur';
 import { ressourceDuTheme } from './outils';
+import { apparence } from './theme/apparence';
+import { useThemeApplique } from './theme/appliquer';
+import { ACCENT_PAR_DEFAUT, POLICE } from './theme/jetons';
 import { creerGestionnaireOidc, SessionOidc } from './session/oidc';
 
 dayjs.locale('fr');
@@ -48,30 +51,20 @@ export function regionalisation(publique: Pick<MetaPublique, 'locale'>): Regiona
 /** Couleur primaire du thème : celle du modèle si elle est écrite en hexadécimal, sinon celle par défaut. */
 export function couleurPrimaire(publique: Pick<MetaPublique, 'designSystem'>): string {
   const couleur = publique.designSystem?.primaryColor;
-  return couleur && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur) ? couleur : '#1F4E79';
+  return couleur && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(couleur) ? couleur : ACCENT_PAR_DEFAUT;
 }
 
 /** Nom sous lequel la police du thème est déclarée par @font-face. */
 export const FAMILLE_DU_THEME = 'df-police-du-theme';
-/** Pile système, gardée sans police déclarée et en repli derrière celle du thème. */
-export const PILE_SYSTEME = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
-
-/** Police du client : celle du thème en tête si le modèle en déclare une, la pile système sinon. */
+/** Police du client : celle du thème en tête si le modèle en déclare une, puis Inter, servie par le client, et la pile système. */
 export function familleDePolice(publique: Pick<MetaPublique, 'designSystem'>): string {
-  return ressourceDuTheme(publique.designSystem?.font) ? `'${FAMILLE_DU_THEME}', ${PILE_SYSTEME}` : PILE_SYSTEME;
+  return ressourceDuTheme(publique.designSystem?.font) ? `'${FAMILLE_DU_THEME}', ${POLICE}` : POLICE;
 }
 
 /** Règle @font-face de la police du thème, ou null sans police déclarée. */
 export function regleDePolice(publique: Pick<MetaPublique, 'designSystem'>): string | null {
   const chemin = ressourceDuTheme(publique.designSystem?.font);
   return chemin ? `@font-face { font-family: '${FAMILLE_DU_THEME}'; src: url('${chemin}'); font-display: swap; }` : null;
-}
-
-/** Couleur éclaircie : mélange avec du blanc (part de la couleur entre 0 et 1). */
-export function teinte(couleur: string, part: number): string {
-  const hex = couleur.length === 4 ? couleur.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3') : couleur;
-  const canaux = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * part + 255 * (1 - part)));
-  return `#${canaux.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Fournisseur de session du mode annoncé par le serveur. */
@@ -120,20 +113,12 @@ export function App() {
   }, [essai]);
 
   const couleur = etat.phase === 'pret' ? couleurPrimaire(etat.socle.publique) : couleurPrimaire({});
-  const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : PILE_SYSTEME;
-  const theme = useMemo(() => ({
-    token: { colorPrimary: couleur, colorLink: couleur, borderRadius: 6, fontSize: 14, fontFamily: police },
-    components: {
-      Layout: { headerBg: couleur, headerHeight: 52, headerPadding: '0 16px', bodyBg: '#f4f6f8', siderBg: '#ffffff' },
-      Menu: { itemSelectedBg: teinte(couleur, 0.1), itemSelectedColor: couleur, itemActiveBg: teinte(couleur, 0.16) },
-    },
-  }), [couleur, police]);
+  const police = etat.phase === 'pret' ? familleDePolice(etat.socle.publique) : POLICE;
+  const theme = useThemeApplique(couleur, police);
 
   useEffect(() => {
     if (etat.phase !== 'pret') return;
     document.documentElement.lang = etat.socle.region.langue;
-    document.documentElement.style.setProperty('--df-primaire', couleur);
-    document.documentElement.style.setProperty('--df-police', police);
     // Police du thème : déclarée une fois par @font-face, servie par le serveur de l'application.
     const regle = regleDePolice(etat.socle.publique);
     let feuille = document.getElementById('df-police-du-theme') as HTMLStyleElement | null;
@@ -143,7 +128,7 @@ export function App() {
       document.head.appendChild(feuille);
     }
     if (feuille) feuille.textContent = regle ?? '';
-  }, [couleur, police, etat]);
+  }, [etat]);
 
   return (
     <ConfigProvider locale={frFR} theme={theme}>
@@ -168,9 +153,11 @@ function PleinEcran({ children }: { children: React.ReactNode }) {
 
 /** Personne n'est connecté : écran de connexion. Sinon : l'application de l'utilisateur. */
 function Session() {
-  const { fournisseur } = useSocle();
+  const { fournisseur, publique } = useSocle();
   const memoire = useQueryClient();
   const cle = useSyncExternalStore(fournisseur.abonner, () => fournisseur.cle());
+  // Apparence choisie par cette personne pour cette application (sur la page de connexion : la dernière du poste).
+  useLayoutEffect(() => { apparence.pour(publique.name, cle); }, [cle, publique.name]);
   // Changement d'utilisateur : rien de ce qui a été lu pour le précédent ne doit rester.
   useEffect(() => () => { memoire.removeQueries({ predicate: (q) => q.queryKey[0] !== 'essai' }); }, [cle, memoire]);
   if (cle === null) return <Connexion />;

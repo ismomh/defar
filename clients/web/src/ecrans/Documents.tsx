@@ -21,14 +21,13 @@ export function nomDuDocument(libelle: string, enregistrement: Enregistrement): 
   return `${libelle}${designation}`.replace(/[\\/:*?"<>|]+/g, '-').trim() + '.pdf';
 }
 
-export function MenuDesDocuments({ meta, entite, enregistrement }: { meta: MetaApplication; entite: Reference; enregistrement: Enregistrement }) {
+/** Produit un document et le télécharge ; `enCours` nomme celui qui se prépare. */
+export function useDocuments(meta: MetaApplication, entite: Reference): { enCours: string | null; obtenir(enregistrement: Enregistrement, nom: string): Promise<void> } {
   const { api } = useSocle();
   const { message } = AntApp.useApp();
   const [enCours, setEnCours] = useState<string | null>(null);
-  const offerts = documentsOfferts(meta, entite, enregistrement);
-  if (!offerts.length) return null;
-  const obtenir = async (nom: string) => {
-    const doc = offerts.find((d) => d.name === nom);
+  const obtenir = async (enregistrement: Enregistrement, nom: string) => {
+    const doc = documentsOfferts(meta, entite, enregistrement).find((d) => d.name === nom);
     if (!doc || enCours) return;
     setEnCours(nom);
     try {
@@ -39,11 +38,18 @@ export function MenuDesDocuments({ meta, entite, enregistrement }: { meta: MetaA
       setEnCours(null);
     }
   };
+  return { enCours, obtenir };
+}
+
+export function MenuDesDocuments({ meta, entite, enregistrement }: { meta: MetaApplication; entite: Reference; enregistrement: Enregistrement }) {
+  const { enCours, obtenir } = useDocuments(meta, entite);
+  const offerts = documentsOfferts(meta, entite, enregistrement);
+  if (!offerts.length) return null;
   return (
     <div className="df-documents" data-documents={offerts.map((d) => d.name).join(' ')}>
       <Dropdown
         trigger={['click']}
-        menu={{ items: offerts.map((d) => ({ key: d.name, label: d.label })), onClick: ({ key }) => void obtenir(String(key)) }}
+        menu={{ items: offerts.map((d) => ({ key: d.name, label: d.label })), onClick: ({ key }) => void obtenir(enregistrement, String(key)) }}
       >
         <Button loading={enCours !== null} aria-haspopup="menu">Documents</Button>
       </Dropdown>

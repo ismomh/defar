@@ -131,7 +131,11 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
 
   const [saisieGardee, setSaisie] = useState<Saisie>({ pour, ...SAISIE_VIDE });
   const saisie = saisieGardee.pour === pour ? saisieGardee : { pour, ...SAISIE_VIDE };
-  const [occupation, setOccupation] = useState<string | null>(null);
+  // L'écriture en cours se rapporte à un enregistrement : après une suppression, elle reste posée jusqu'à ce que
+  // la page le quitte, pour que rien ne reparte vers l'enregistrement disparu.
+  const [occupationGardee, setOccupationGardee] = useState<{ pour: string; action: string } | null>(null);
+  const occupation = occupationGardee?.pour === pour ? occupationGardee.action : null;
+  const setOccupation = useCallback((action: string | null) => setOccupationGardee(action === null ? null : { pour, action }), [pour]);
 
   const enregistrement = creation ? null : lecture.data ?? null;
   // _allowed des valeurs par défaut n'est pas une valeur : ce sont les permissions d'un enregistrement neuf.
@@ -269,7 +273,7 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     } finally {
       setOccupation(null);
     }
-  }, [api, cle, corps, creation, definition, ecrire, enregistrement, entite, id, memoire, message, meta, modifies.length, montrerLesErreurs, occupation, oublierLaSaisie, signaler]);
+  }, [api, cle, corps, creation, definition, ecrire, enregistrement, entite, id, memoire, message, meta, modifies.length, montrerLesErreurs, occupation, oublierLaSaisie, setOccupation, signaler]);
 
   const afficherErreurs = useCallback((erreurs: ErreurDeChamp[], surPlace?: ReadonlySet<string>) => {
     montrerLesErreurs(erreurs, undefined, [], surPlace);
@@ -295,12 +299,11 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
       message.success(`${definition.label.singular} : suppression enregistrée`);
       return true;
     } catch (e) {
+      setOccupation(null);
       signaler(e, 'Suppression');
       return false;
-    } finally {
-      setOccupation(null);
     }
-  }, [api, cle, definition, entite, id, memoire, message, occupation, oublierLaSaisie, signaler]);
+  }, [api, cle, definition, entite, id, memoire, message, occupation, oublierLaSaisie, setOccupation, signaler]);
 
   const declencher = useCallback(async (transition: string, exiges: Valeurs = {}): Promise<Enregistrement | null> => {
     if (!definition || id === null || !enregistrement || occupation) return null;
@@ -340,7 +343,7 @@ export function useFormulaire(options: OptionsDeFormulaire | null): Formulaire |
     } finally {
       setOccupation(null);
     }
-  }, [api, cle, definition, ecrire, enregistrement, entite, id, memoire, meta, modifies, montrerLesErreurs, occupation, oublierLaSaisie, signaler, valeurs]);
+  }, [api, cle, definition, ecrire, enregistrement, entite, id, memoire, meta, modifies, montrerLesErreurs, occupation, oublierLaSaisie, setOccupation, signaler, valeurs]);
 
   return useMemo<Formulaire | null>(() => {
     if (!actif || !definition) return null;

@@ -246,11 +246,11 @@ function Depot({ membre, entite, valeur, onChange, id, invalide, nomAccessible }
       {valeur ? <FichierDepose fichier={valeur} image={image} /> : null}
       <Space wrap>
         <Upload accept={accepte} showUploadList={false} maxCount={1} beforeUpload={(f) => { void deposer(f); return false; }} id={id}>
-          <Button icon={<UploadOutlined />} loading={envoi} aria-label={nomAccessible ? `${valeur ? 'Remplacer' : 'Choisir'} : ${nomAccessible}` : undefined}>
+          <Button icon={<UploadOutlined aria-hidden />} loading={envoi} aria-label={nomAccessible ? `${valeur ? 'Remplacer' : 'Choisir'} : ${nomAccessible}` : undefined}>
             {valeur ? 'Remplacer' : image ? 'Choisir une image' : 'Choisir un fichier'}
           </Button>
         </Upload>
-        {valeur ? <Button icon={<DeleteOutlined />} onClick={() => onChange(null)}>Retirer</Button> : null}
+        {valeur ? <Button icon={<DeleteOutlined aria-hidden />} onClick={() => onChange(null)}>Retirer</Button> : null}
         {consignes ? <span className="df-discret">{consignes}</span> : null}
       </Space>
     </div>
@@ -294,7 +294,7 @@ function DepotRenduSeul({ membre, entite, valeur, onChange, id, invalide, nomAcc
       {valeur ? <FichierSansApercu fichier={valeur} langue={region.langue} /> : null}
       <Space wrap>
         <Upload accept={accepte} showUploadList={false} maxCount={1} beforeUpload={(f) => { void deposer(f); return false; }} id={id}>
-          <Button icon={<UploadOutlined />} loading={envoi} aria-label={nomAccessible ? `${valeur ? 'Remplacer' : 'Déposer'} : ${nomAccessible}` : undefined}>
+          <Button icon={<UploadOutlined aria-hidden />} loading={envoi} aria-label={nomAccessible ? `${valeur ? 'Remplacer' : 'Déposer'} : ${nomAccessible}` : undefined}>
             {valeur ? 'Remplacer' : 'Déposer une image'}
           </Button>
         </Upload>
@@ -337,7 +337,7 @@ export function FichierDepose({ fichier, image }: { fichier: Fichier; image: boo
   return (
     <div className="df-fichier">
       {image && apercu.data ? <img className="df-apercu" src={apercu.data} alt={`Aperçu de ${fichier.name}`} /> : null}
-      <Button type="link" className="df-fichier-nom" icon={<PaperClipOutlined />} onClick={() => void ouvrir()}>
+      <Button type="link" className="df-fichier-nom" icon={<PaperClipOutlined aria-hidden />} onClick={() => void ouvrir()}>
         {fichier.name}
       </Button>
       <span className="df-discret">{formaterTaille(fichier.size, region.langue)}</span>

@@ -1,27 +1,32 @@
 // Tableaux et listes reliés aux données (attribut bind = colonnes) : lecture paginée par l'API, tri,
 // recherche, filtres proposés, ouverture d'une ligne, lignes liées par une relation, export CSV.
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router';
-import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Select, Spin, Table } from 'antd';
-import { RightOutlined } from '@ant-design/icons';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
+import { MoreOutlined, RightOutlined, SlidersOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { estErreurApi } from '../api/client';
 import type { Enregistrement, Lien, Membre, MetaApplication, ParametresDAgregat, ParametresDeListe, Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
-import { colonnesLiees, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
+import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
+import { colonnesLiees, estFormulaire, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
-import { cles, initiales, telecharger, useDiffere } from '../outils';
+import { cles, initiales, telecharger } from '../outils';
+import { apparence, useApparence, useMedia } from '../theme/apparence';
+import type { Densite } from '../theme/jetons';
+import { useAujourdhui } from './aujourdhui';
 import { etapeDejaSaisie, LienModifier, TableauDeComposition, ValeurLue } from './Champ';
 import { useAssistant, useEcran } from './contexte';
+import { estUnRetour, ligneQuittee, retenirLaListe, useEtatDeListe, useRecherche, type Tri } from './etatDeListe';
+import { BarreDeListe } from './Filtres';
 import { icone } from './icones';
+import { appelDepuis, MenuDeLigne, type Appel } from './MenuDeLigne';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
+import { Panneau, surgissantOuvert } from './Panneau';
 import { SelectLien } from './Saisie';
-
-type Ordre = 'ascend' | 'descend';
-interface Tri { chemin: string; ordre: Ordre }
 
 const EXPORT_MAXIMAL = 5000;
 
@@ -105,6 +110,8 @@ interface Colonne {
 
 interface Donnees {
   entite: Reference | null;
+  /** Liste principale de l'écran : son état vit dans l'adresse, ses lignes ont un menu. */
+  principale: boolean;
   colonnes: Colonne[];
   page: number;
   taille: number;
@@ -122,16 +129,31 @@ interface Donnees {
   recherche: string;
   chercher(texte: string): void;
   rechercheProposee: boolean;
-  filtres: Record<string, unknown>;
-  filtrer(chemin: string, valeur: unknown): void;
+  filtres: Filtre[];
+  filtrer(filtres: Filtre[]): void;
   cheminsDeFiltre: string[];
   critereActif: boolean;
-  /** Adresse qu'ouvre une ligne, ou null. */
+  /** Retire recherche et filtres. */
+  toutEffacer(): void;
+  /** Adresse qu'ouvre une ligne en pleine page, ou null. */
   cible(id: string): string | null;
+  /** État de navigation à joindre à cette adresse : d'où l'on vient. */
+  etatDeCible: unknown;
+  /** Les lignes s'ouvrent à côté de la liste. */
+  aCote: boolean;
+  ouverte: string | null;
+  /** Ouvre une ligne à côté de la liste (null : ferme). */
+  ouvrirACote(id: string | null): void;
+  /** Ouvre la ligne voisine, d'une page à l'autre ; null s'il n'y en a pas. */
+  voisine(pas: 1 | -1): (() => void) | null;
+  /** Fiche ouverte à côté, déjà dessinée dans son panneau. */
+  fiche: ReactNode;
   choisie: string | null;
   vide: string;
   /** Lignes d'une relation sur un enregistrement pas encore créé. */
   enAttenteDeCreation: boolean;
+  /** Retient la ligne d'où l'on part, pour la remettre en vue au retour. */
+  partirDe(id: string): void;
 }
 
 function useDonnees(c: Composant): Donnees {
@@ -164,20 +186,21 @@ function useDonnees(c: Composant): Donnees {
   }, [c, entite, meta]);
 
   const tailleInitiale = nombre(c, 'rows') ?? (booleen(c, 'paged') ? 20 : 50);
-  const [page, setPage] = useState(1);
-  const [taille, setTaille] = useState(Math.min(Math.max(tailleInitiale, 1), 200));
-  const [tri, setTri] = useState<Tri | null>(null);
-  const [recherche, setRecherche] = useState('');
-  const [filtres, setFiltres] = useState<Record<string, unknown>>({});
-  const q = useDiffere(recherche.trim(), 300);
+  const cheminsDeFiltre = useMemo(() => cheminsDeFiltres(meta, entite, liste(c, 'filters')), [c, entite, meta]);
+  const triables = useMemo(() => colonnes.filter((col) => col.triable).map((col) => col.chemin), [colonnes]);
+  // Un tableau posé dans une fiche garde son état pour lui : l'adresse est celle de l'enregistrement.
+  const principale = principal && !ecran.panneau && !estFormulaire(ecran.ecran);
+  const [etat, changer] = useEtatDeListe({ meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
+  const { page, taille, tri, filtres, recherche: q, ouvert } = etat;
+  const [recherche, chercher] = useRecherche(q, (t) => changer({ recherche: t, page: 1 }));
+  const aujourdhui = useAujourdhui();
 
   const triDuModele = liste(c, 'sort');
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
-  const cheminsDeFiltre = useMemo(() => cheminsFiltrables(meta, entite, liste(c, 'filters')), [c, entite, meta]);
 
   const parametres = useMemo<ParametresDeListe>(() => {
-    const choisis = cheminsDeFiltre.map((chemin) => expressionDeFiltre(chemin, resoudreChemin(meta, entite, chemin).membre, filtres[chemin], region.fuseau));
+    const choisis = filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }));
     const regle = texte(c, 'filter');
     const p: ParametresDeListe = { page, size: taille, q: q || undefined };
     // Le tableau principal de l'écran : le serveur reprend lui-même son filtre, son tri et sa recherche.
@@ -190,7 +213,7 @@ function useDonnees(c: Composant): Donnees {
     return p;
     // triDuModele est relu de l'écran à chaque rendu : sa forme écrite suffit à le comparer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, cheminsDeFiltre, colonnes, ecran.ref, entite, filtres, meta, page, principal, q, region.fuseau, taille, tri, triDuModele.join(',')]);
+  }, [aujourdhui, c, colonnes, ecran.ref, entite, filtres, meta, page, principal, q, region.fuseau, taille, tri, triDuModele.join(',')]);
 
   const lisible = entite !== null && definition !== undefined && (!relation || (idParent !== null && parent !== null));
   const lecture = useQuery({
@@ -212,6 +235,85 @@ function useDonnees(c: Composant): Donnees {
     return null;
   }, [definition, ecran.ecran.template, ecran.entite, ecran.ref, ecranCible, entite, meta.screens, relation, selectionnable]);
 
+  // Fiche à côté de la liste (DT-4) : la ligne mène à un écran d'un seul enregistrement de la même entité.
+  // Écran étroit : pleine page.
+  const large = useMedia('(min-width: 1025px)');
+  const ecranDeFiche = ecranCible ?? ecran.ref;
+  const definitionDeFiche = meta.screens[ecranDeFiche];
+  const aCote = large && principale && !selectionnable && !ecran.formulaire && ecran.dessinerFiche !== undefined && definitionDeFiche?.entity === entite
+    && (!ecranCible || definitionDeFiche?.template === 'form');
+  const lieu = useLocation();
+  const ouverte = principale && ecran.dessinerFiche ? ouvert : null;
+  const ouvrirACote = useCallback((id: string | null) => changer({ ouvert: id }), [changer]);
+
+  // Retour à la liste : la ligne quittée revient en vue et reprend le focus.
+  const revient = useNavigationType() === 'POP' || estUnRetour(lieu.state);
+  const [aRemettreEnVue] = useState(() => (principale && revient ? ligneQuittee(cle, ecran.ref) : null));
+  const derniere = useRef<string | null>(aRemettreEnVue);
+  const retenir = useCallback((ligne: string | null) => {
+    if (principale) retenirLaListe(cle, ecran.ref, lieu.search, lieu.state, ligne);
+  }, [cle, ecran.ref, lieu.search, lieu.state, principale]);
+  useEffect(() => {
+    if (ouverte) derniere.current = ouverte;
+    retenir(derniere.current);
+  }, [ouverte, retenir]);
+  const lue = lecture.data !== undefined;
+  useEffect(() => {
+    if (!lue || !aRemettreEnVue) return;
+    const ligne = document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(aRemettreEnVue)}"]`);
+    ligne?.scrollIntoView({ block: 'center' });
+    ligne?.focus({ preventScroll: true });
+  }, [aRemettreEnVue, lue]);
+
+  // Le titre de l'écran montre le nombre d'éléments de sa liste.
+  const { compter } = ecran;
+  const compte = lecture.data?.total ?? null;
+  useEffect(() => { if (principale) compter(compte); }, [compte, compter, principale]);
+
+  // Voisine d'une ligne ouverte ; au bout de la page, on tourne la page puis on ouvre la première (ou la dernière).
+  const lignes = useMemo(() => lecture.data?.items ?? [], [lecture.data]);
+  const pageLue = lecture.data?.page ?? page;
+  const total = lecture.data?.total ?? 0;
+  const [enPassant, setEnPassant] = useState<{ page: number; bout: 'premiere' | 'derniere' } | null>(null);
+  useEffect(() => {
+    if (!enPassant || pageLue !== enPassant.page || lecture.isPlaceholderData) return;
+    setEnPassant(null);
+    const suivante = enPassant.bout === 'premiere' ? lignes[0] : lignes[lignes.length - 1];
+    if (suivante) ouvrirACote(suivante.id);
+  }, [enPassant, lecture.isPlaceholderData, lignes, ouvrirACote, pageLue]);
+  const rang = ouverte === null ? -1 : lignes.findIndex((l) => l.id === ouverte);
+  const voisine = (pas: 1 | -1): (() => void) | null => {
+    if (rang < 0) return null;
+    const suivante = lignes[rang + pas];
+    if (suivante) return () => ouvrirACote(suivante.id);
+    const autrePage = pageLue + pas;
+    if (autrePage < 1 || autrePage > Math.ceil(total / taille)) return null;
+    return () => { setEnPassant({ page: autrePage, bout: pas === 1 ? 'premiere' : 'derniere' }); changer({ page: autrePage }); };
+  };
+  const fermer = useCallback(() => {
+    const id = derniere.current;
+    ouvrirACote(null);
+    window.setTimeout(() => {
+      // Le focus revient sur la ligne, sauf si la garde a retenu la fiche ou s'il est déjà ailleurs dans la page.
+      if (id && (document.activeElement === document.body || document.activeElement === null)) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
+    }, 50);
+  }, [ouvrirACote]);
+  const etatDeCible = useMemo(() => (principale ? { depuis: ecran.ref } : undefined), [ecran.ref, principale]);
+  const fiche = ouverte !== null && definitionDeFiche && !selectionnable ? (
+    <Panneau
+      nom={lignes[rang]?._display ?? ''}
+      rang={rang < 0 ? null : (pageLue - 1) * taille + rang + 1}
+      total={total}
+      precedent={voisine(-1)}
+      suivant={voisine(1)}
+      pleinePage={adresses.enregistrement(ecranDeFiche, ouverte)}
+      etatDePleinePage={etatDeCible}
+      fermer={fermer}
+    >
+      {ecran.dessinerFiche?.({ ecran: ecranDeFiche, id: ouverte, fermer })}
+    </Panneau>
+  ) : null;
+
   // Maître-détail sans ligne choisie : la première l'est d'office.
   const premiere = lecture.data?.items[0]?.id;
   const { selection } = ecran;
@@ -219,7 +321,7 @@ function useDonnees(c: Composant): Donnees {
     if (selectionnable && selection && selection.id === null && !ecran.formulaire?.creation && premiere) selection.choisir(premiere);
   }, [ecran.formulaire?.creation, premiere, selection, selectionnable]);
 
-  const critereActif = q !== '' || Object.values(filtres).some((v) => v !== undefined && v !== null && v !== '');
+  const critereActif = q !== '' || filtres.length > 0;
 
   // Le tableau principal est celui qu'exporte le bouton « export » de l'écran.
   const exporter = useCallback(async () => {
@@ -246,27 +348,36 @@ function useDonnees(c: Composant): Donnees {
 
   return {
     entite,
+    principale,
     colonnes,
-    page: lecture.data?.page ?? page,
+    page: pageLue,
     taille,
-    total: lecture.data?.total ?? 0,
-    lignes: lecture.data?.items ?? [],
+    total,
+    lignes,
     chargement: lisible && lecture.isPending,
     rafraichissement: lecture.isFetching,
     erreur: lisible ? lecture.error : null,
     relire: () => { void lecture.refetch(); },
-    changerDePage: (p, t) => { setPage(t !== taille ? 1 : p); setTaille(t); },
+    changerDePage: (p, t) => changer({ page: t !== taille ? 1 : p, taille: t }),
     tri,
     triParDefaut,
-    trier: (t) => { setTri(t); setPage(1); },
+    trier: (t) => changer({ tri: t, page: 1 }),
     recherche,
-    chercher: (t) => { setRecherche(t); setPage(1); },
+    chercher,
     rechercheProposee: Object.hasOwn(c.attributs, 'search'),
     filtres,
-    filtrer: (chemin, valeur) => { setFiltres((avant) => ({ ...avant, [chemin]: valeur })); setPage(1); },
+    filtrer: (f) => changer({ filtres: f, page: 1 }),
     cheminsDeFiltre,
     critereActif,
+    toutEffacer: () => { chercher(''); changer({ filtres: [], recherche: '', page: 1 }); },
     cible,
+    etatDeCible,
+    aCote,
+    ouverte,
+    ouvrirACote,
+    voisine,
+    fiche,
+    partirDe: (id) => { derniere.current = id; retenir(id); },
     choisie: selectionnable ? selection?.id ?? null : null,
     vide: critereActif ? 'Aucun résultat pour ces critères' : texte(c, 'empty') ?? (definition ? `Aucun élément (${definition.label.plural.toLowerCase()})` : 'Aucun élément'),
     enAttenteDeCreation: relation !== null && idParent === null,
@@ -327,14 +438,86 @@ function Critere({ membre, libelle, valeur, onChange }: { membre: Membre; libell
 
 function Panne({ d }: { d: Donnees }) {
   const e = d.erreur;
+  const refus = estErreurApi(e) && e.status === 403;
   return (
     <Alert
-      type="error"
+      className="df-panne"
+      type={refus ? 'warning' : 'error'}
       showIcon
-      title="La liste n'a pas pu être lue"
+      title={refus ? 'Accès refusé' : "La liste n'a pas pu être lue"}
       description={estErreurApi(e) ? e.detail : "Une erreur inattendue s'est produite."}
-      action={<Button size="small" onClick={d.relire}>Réessayer</Button>}
+      action={refus ? undefined : <Button size="small" onClick={d.relire}>Réessayer</Button>}
     />
+  );
+}
+
+/** Rien à montrer : la liste est vide, ou les critères n'y laissent rien (on peut alors les retirer d'un geste). */
+function ListeVide({ d }: { d: Donnees }) {
+  return (
+    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={d.vide}>
+      {d.critereActif ? <Button size="small" onClick={d.toutEffacer}>Effacer la recherche et les filtres</Button> : null}
+    </Empty>
+  );
+}
+
+/** Première lecture : la forme de la liste, avant ses lignes. */
+function Squelette({ lignes }: { lignes: number }) {
+  return (
+    <div className="df-squelette" aria-busy="true" role="status" aria-label="Chargement de la liste">
+      {Array.from({ length: Math.min(lignes, 8) }, (_, i) => <Skeleton.Input key={i} active block size="small" />)}
+    </div>
+  );
+}
+
+function Barre({ d }: { d: Donnees }) {
+  return (
+    <BarreDeListe
+      entite={d.entite}
+      rechercheProposee={d.rechercheProposee}
+      recherche={d.recherche}
+      chercher={d.chercher}
+      cheminsDeFiltre={d.cheminsDeFiltre}
+      filtres={d.filtres}
+      filtrer={d.filtrer}
+      actualisation={d.rafraichissement && !d.chargement}
+      affichage={d.principale ? <Affichage d={d} /> : undefined}
+    />
+  );
+}
+
+/** Réglages de la liste : tri (seul moyen sur téléphone, où les lignes sont des cartes) et densité. */
+function Affichage({ d }: { d: Donnees }) {
+  const { densite } = useApparence();
+  const tri = d.tri ?? d.triParDefaut;
+  const triables = d.colonnes.filter((col) => col.triable);
+  return (
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      arrow={false}
+      content={(
+        <div className="df-affichage" role="dialog" aria-label="Affichage de la liste">
+          {triables.length ? (
+            <>
+              <label className="df-reglage">
+                <span>Trier par</span>
+                <Select className="df-affichage-tri" aria-label="Trier par" allowClear={d.tri !== null} placeholder="Ordre de la liste" value={triables.some((col) => col.chemin === tri?.chemin) ? tri?.chemin : undefined} options={triables.map((col) => ({ value: col.chemin, label: col.libelle }))} onChange={(chemin?: string) => d.trier(chemin ? { chemin, ordre: tri?.ordre ?? 'ascend' } : null)} />
+              </label>
+              <div className="df-reglage">
+                <span>Ordre</span>
+                <Segmented<Tri['ordre']> size="small" aria-label="Ordre du tri" disabled={!tri} value={tri?.ordre ?? 'ascend'} options={[{ value: 'ascend', label: 'Croissant' }, { value: 'descend', label: 'Décroissant' }]} onChange={(ordre) => { if (tri) d.trier({ chemin: tri.chemin, ordre }); }} />
+              </div>
+            </>
+          ) : null}
+          <div className="df-reglage">
+            <span>Densité</span>
+            <Segmented<Densite> size="small" aria-label="Densité" value={densite} options={[{ value: 'compacte', label: 'Compacte' }, { value: 'confortable', label: 'Confortable' }]} onChange={(v) => apparence.changer({ densite: v })} />
+          </div>
+        </div>
+      )}
+    >
+      <Button className="df-bouton-affichage" icon={<SlidersOutlined aria-hidden />}>Affichage</Button>
+    </Popover>
   );
 }
 
@@ -372,70 +555,190 @@ export function TableauDeDonnees({ c }: { c: Composant }) {
   return <TableauLu c={c} naviguer={naviguer} />;
 }
 
+const conteneurDefilant = (): HTMLElement | Window => document.querySelector<HTMLElement>('.df-contenu') ?? window;
+
 function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof useNavigate> }) {
   const d = useDonnees(c);
-  if (d.erreur) return <Panne d={d} />;
+  const { meta } = useApplication();
+  const enCartes = useMedia('(max-width: 719px)');
+  const zone = useRef<HTMLDivElement>(null);
+  const [appel, setAppel] = useState<Appel | null>(null);
   if (d.enAttenteDeCreation) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Les éléments liés s'afficheront une fois l'enregistrement créé" />;
 
-  const ouvrir = (id: string) => {
+  const enPleinePage = (id: string) => {
     const adresse = d.cible(id);
-    if (adresse) void naviguer(adresse, { replace: d.choisie !== null });
+    if (!adresse) return;
+    d.partirDe(id);
+    void naviguer({ pathname: adresse, search: d.choisie !== null ? window.location.search : '' }, { replace: d.choisie !== null, state: d.etatDeCible });
   };
+  const ouvrir = (id: string) => (d.aCote ? d.ouvrirACote(id) : enPleinePage(id));
+  const avecMenu = d.principale && d.entite !== null;
   const triAffiche = d.tri ?? d.triParDefaut;
-  return (
-    <div className="df-tableau">
-      <Criteres d={d} />
+
+  /** Lien d'une ligne, sur sa première valeur : c'est lui qui reçoit le focus, et qu'on ouvre dans un autre onglet. */
+  const lienDeLigne = (ligne: Enregistrement, contenu: ReactNode) => {
+    const adresse = d.cible(ligne.id);
+    if (!adresse) return contenu;
+    return (
+      <Link
+        className="df-lien-de-ligne"
+        to={adresse}
+        state={d.etatDeCible}
+        replace={d.choisie !== null}
+        data-ligne={ligne.id}
+        aria-current={d.ouverte === ligne.id || d.choisie === ligne.id ? 'true' : undefined}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          // Entrée sur la ligne déjà ouverte : on passe dans la fiche.
+          if (d.ouverte === ligne.id && e.detail === 0) document.querySelector<HTMLElement>('.df-panneau')?.focus();
+          else ouvrir(ligne.id);
+        }}
+      >
+        {contenu}
+      </Link>
+    );
+  };
+  const boutonDActions = (ligne: Enregistrement) => (
+    <Button
+      type="text"
+      size="small"
+      className="df-actions-de-ligne"
+      icon={<MoreOutlined aria-hidden />}
+      aria-label={`Actions sur ${ligne._display ?? 'la ligne'}`}
+      aria-haspopup="menu"
+      aria-expanded={appel?.ligne.id === ligne.id}
+      onClick={(e) => setAppel(appelDepuis(ligne, e.currentTarget))}
+    />
+  );
+  const auClicDroit = (ligne: Enregistrement) => (e: MouseEvent<HTMLElement>) => {
+    if (!avecMenu) return;
+    e.preventDefault();
+    const lien = e.currentTarget.querySelector<HTMLElement>('[data-ligne]') ?? e.currentTarget;
+    setAppel(appelDepuis(ligne, lien, e));
+  };
+  const auClavier = (e: KeyboardEvent<HTMLElement>) => {
+    const lien = (e.target as HTMLElement).closest<HTMLElement>('[data-ligne]');
+    if (!lien || e.ctrlKey || e.metaKey || e.altKey || surgissantOuvert()) return;
+    const ligne = d.lignes.find((l) => l.id === lien.dataset.ligne);
+    if (avecMenu && ligne && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+      e.preventDefault();
+      setAppel(appelDepuis(ligne, lien));
+      return;
+    }
+    const pas = e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J' ? 1 : e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K' ? -1 : 0;
+    if (pas === 0) return;
+    e.preventDefault();
+    const liens = [...(zone.current?.querySelectorAll<HTMLElement>('[data-ligne]') ?? [])];
+    const suivant = liens[liens.indexOf(lien) + pas];
+    suivant?.focus();
+    // La fiche ouverte suit la ligne.
+    if (suivant?.dataset.ligne && d.ouverte !== null) d.ouvrirACote(suivant.dataset.ligne);
+  };
+
+  const classeDeLigne = (id: string) => `${d.cible(id) ? 'df-ligne-cliquable' : ''}${d.choisie === id || d.ouverte === id ? ' df-ligne-choisie' : ''}`;
+  const auClic = (id: string) => (e: MouseEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest('a, button') || window.getSelection()?.toString()) return;
+    ouvrir(id);
+  };
+  const pagination = {
+    current: d.page,
+    pageSize: d.taille,
+    total: d.total,
+    hideOnSinglePage: d.total <= 10,
+    showSizeChanger: d.total > 10,
+    pageSizeOptions: [10, 20, 50, 100],
+    showTotal: (total: number) => `${total} résultat${total > 1 ? 's' : ''}`,
+  };
+
+  let corps: ReactNode;
+  if (d.erreur) corps = <Panne d={d} />;
+  else if (d.chargement) corps = <Squelette lignes={d.taille} />;
+  else if (enCartes) {
+    const [titre, ...autres] = d.colonnes;
+    corps = d.lignes.length === 0 ? <ListeVide d={d} /> : (
+      <>
+        <ul className="df-cartes">
+          {d.lignes.map((ligne) => (
+            <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined}>
+              <div className="df-carte-de-ligne-tete">
+                {titre ? lienDeLigne(ligne, <ValeurLue membre={titre.resolu.membre} entite={titre.resolu.entite} valeur={valeurAuChemin(ligne, titre.chemin)} />) : null}
+                {avecMenu ? boutonDActions(ligne) : null}
+              </div>
+              <dl>
+                {autres.map((col) => (
+                  <div key={col.chemin}><dt>{col.libelle}</dt><dd><ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} /></dd></div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />
+      </>
+    );
+  } else {
+    corps = (
       <Table<Enregistrement>
         size="middle"
         rowKey="id"
         dataSource={d.lignes}
-        loading={d.chargement || (d.rafraichissement && d.lignes.length === 0)}
         scroll={{ x: 'max-content' }}
-        locale={{ emptyText: d.chargement ? ' ' : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={d.vide} />, triggerAsc: 'Trier par ordre croissant', triggerDesc: 'Trier par ordre décroissant', cancelSort: 'Revenir au tri initial' }}
-        pagination={{
-          current: d.page,
-          pageSize: d.taille,
-          total: d.total,
-          hideOnSinglePage: d.total <= 10,
-          showSizeChanger: d.total > 10,
-          pageSizeOptions: [10, 20, 50, 100],
-          showTotal: (total) => `${total} résultat${total > 1 ? 's' : ''}`,
-        }}
-        onChange={(pagination, _filtres, tri, extra) => {
-          if (extra.action === 'paginate') d.changerDePage(pagination.current ?? 1, pagination.pageSize ?? d.taille);
+        sticky={d.principale ? { getContainer: conteneurDefilant } : undefined}
+        locale={{ emptyText: <ListeVide d={d} />, triggerAsc: 'Trier par ordre croissant', triggerDesc: 'Trier par ordre décroissant', cancelSort: 'Revenir au tri initial' }}
+        pagination={pagination}
+        onChange={(pages, _filtres, tri, extra) => {
+          if (extra.action === 'paginate') d.changerDePage(pages.current ?? 1, pages.pageSize ?? d.taille);
           if (extra.action === 'sort') {
             const choisi = Array.isArray(tri) ? tri[0] : tri;
             d.trier(choisi?.order && typeof choisi.columnKey === 'string' ? { chemin: choisi.columnKey, ordre: choisi.order } : null);
           }
         }}
         onRow={(ligne) => {
-          const adresse = d.cible(ligne.id);
-          if (!adresse) return {};
+          const ouvrable = d.cible(ligne.id) !== null;
           return {
-            className: `df-ligne-cliquable${d.choisie === ligne.id ? ' df-ligne-choisie' : ''}`,
+            className: classeDeLigne(ligne.id),
             'aria-selected': d.choisie === null ? undefined : d.choisie === ligne.id,
-            onClick: (evenement) => {
-              // Un clic sur le lien de la première cellule navigue déjà.
-              if ((evenement.target as HTMLElement).closest('a, button')) return;
-              ouvrir(ligne.id);
-            },
+            onContextMenu: auClicDroit(ligne),
+            // Un clic sur le lien de la première cellule navigue déjà.
+            onClick: ouvrable ? auClic(ligne.id) : undefined,
           };
         }}
-        columns={d.colonnes.map((col, rang) => ({
-          key: col.chemin,
-          title: col.libelle,
-          align: col.numerique ? 'right' as const : undefined,
-          sorter: col.triable,
-          sortOrder: triAffiche?.chemin === col.chemin ? triAffiche.ordre : null,
-          showSorterTooltip: false,
-          render: (_: unknown, ligne: Enregistrement) => {
-            const contenu = <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
-            const adresse = rang === 0 ? d.cible(ligne.id) : null;
-            return adresse ? <Link className="df-lien-de-ligne" to={adresse} replace={d.choisie !== null}>{contenu}</Link> : contenu;
-          },
-        }))}
+        columns={[
+          ...d.colonnes.map((col, rang) => ({
+            key: col.chemin,
+            title: col.libelle,
+            align: col.numerique ? 'right' as const : undefined,
+            className: col.numerique ? 'df-num' : undefined,
+            sorter: col.triable,
+            sortOrder: triAffiche?.chemin === col.chemin ? triAffiche.ordre : null,
+            showSorterTooltip: false,
+            render: (_: unknown, ligne: Enregistrement) => {
+              const contenu = <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
+              return rang === 0 ? lienDeLigne(ligne, contenu) : contenu;
+            },
+          })),
+          ...(avecMenu && d.lignes.length ? [{
+            key: '_actions',
+            title: <span className="df-masque">Actions</span>,
+            width: 44,
+            fixed: 'right' as const,
+            className: 'df-colonne-d-actions',
+            render: (_: unknown, ligne: Enregistrement) => boutonDActions(ligne),
+          }] : []),
+        ]}
       />
-    </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="df-tableau" ref={zone} aria-busy={d.chargement || d.rafraichissement || undefined} onKeyDown={auClavier} aria-label={d.entite ? meta.entities[d.entite]?.label.plural : undefined} role="group">
+        <Barre d={d} />
+        <div className={d.rafraichissement && !d.chargement ? 'df-lignes df-lignes-relues' : 'df-lignes'}>{corps}</div>
+      </div>
+      {avecMenu ? <MenuDeLigne entite={d.entite!} appel={appel} fermer={() => setAppel(null)} ouvrir={ouvrir} adresse={d.cible} aCote={d.aCote} pleinePage={enPleinePage} /> : null}
+      {d.fiche}
+    </>
   );
 }
 
@@ -447,7 +750,6 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
   const naviguer = useNavigate();
   const { meta } = useApplication();
   const { region } = useSocle();
-  if (d.erreur) return <Panne d={d} />;
   if (d.enAttenteDeCreation) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Les éléments liés s'afficheront une fois l'enregistrement créé" />;
 
   const avecAvatar = booleen(c, 'avatar');
@@ -458,9 +760,8 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
 
   return (
     <div className="df-tableau">
-      <Criteres d={d} />
-      {d.chargement ? <div className="df-attente"><Spin /></div> : null}
-      {!d.chargement && d.lignes.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={d.vide} /> : null}
+      <Barre d={d} />
+      {d.erreur ? <Panne d={d} /> : d.chargement ? <Squelette lignes={d.taille} /> : d.lignes.length === 0 ? <ListeVide d={d} /> : null}
       <ul className="df-liste-d-elements">
         {d.lignes.map((e) => {
           const adresse = d.cible(e.id);
@@ -476,10 +777,14 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
               {chevron && adresse ? <RightOutlined className="df-discret" /> : null}
             </>
           );
-          const auClavier = (evenement: KeyboardEvent) => { if (evenement.key === 'Enter' && adresse) void naviguer(adresse); };
+          const auClavier = (evenement: KeyboardEvent) => { if (evenement.key === 'Enter' && adresse && !d.aCote) void naviguer(adresse, { state: d.etatDeCible }); };
+          const auClic = (id: string) => (evenement: MouseEvent) => {
+            if (evenement.metaKey || evenement.ctrlKey || evenement.shiftKey || evenement.altKey) return;
+            if (d.aCote) { evenement.preventDefault(); d.ouvrirACote(id); } else d.partirDe(id);
+          };
           return (
-            <li key={e.id} className={d.choisie === e.id ? 'df-ligne-choisie' : undefined}>
-              {adresse ? <Link className="df-liste-element df-liste-lien" to={adresse} onKeyDown={auClavier}>{corps}</Link> : <div className="df-liste-element">{corps}</div>}
+            <li key={e.id} className={d.choisie === e.id || d.ouverte === e.id ? 'df-ligne-choisie' : undefined}>
+              {adresse ? <Link className="df-liste-element df-liste-lien" to={adresse} state={d.etatDeCible} data-ligne={e.id} aria-current={d.ouverte === e.id ? 'true' : undefined} onKeyDown={auClavier} onClick={auClic(e.id)}>{corps}</Link> : <div className="df-liste-element">{corps}</div>}
             </li>
           );
         })}
@@ -487,6 +792,7 @@ export function ListeDeDonnees({ c }: { c: Composant }) {
       {d.total > d.taille ? (
         <Pagination className="df-liste-pages" size="small" current={d.page} pageSize={d.taille} total={d.total} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} showTotal={(total) => `${total} résultats`} />
       ) : null}
+      {d.fiche}
     </div>
   );
 }

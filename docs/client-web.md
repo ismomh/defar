@@ -15,6 +15,8 @@ Pile : React 19, TypeScript strict, Vite, Ant Design 6, TanStack Query, React Ro
 | `session/` | Deux fournisseurs derrière une interface : essai (persona, HTTP Basic, `sessionStorage`) et OIDC (code d'autorisation avec PKCE, `oidc-client-ts`, retour sur `/oidc/retour`) |
 | `formats/` | Dates, instants (dans le fuseau de l'application, jamais celui du navigateur), nombres, montants, tailles |
 | `modele/` | Lecture du modèle servi : chemins de `bind`, déduction d'un champ, tableaux d'un écran, workflows, valeurs lues et écrites |
+| `theme/` | Jetons des applications (`jetons.ts`), préférences d'apparence (`apparence.ts`), application à la page (`appliquer.ts`), police Inter embarquée |
+| `galerie/` | Page de démonstration des états d'une liste et d'une fiche, en développement seulement |
 | `rendu/` | Moteur de rendu : nœuds wf normalisés, registre des composants, repli, champs, tableaux, boutons |
 | `ecrans/` | Page d'un écran, formulaire (lecture, saisie, écriture), panneau d'approbation, pages d'erreur |
 | `coquille/` | Barre du haut, menu, fil d'Ariane, tâches, notifications, paramètres applicatifs, connexion |
@@ -32,18 +34,25 @@ Routes : `/e/{module}/{écran}`, `/e/{module}/{écran}/nouveau`, `/e/{module}/{�
 Jetons du système de design servis par `meta/public` ([`metamodele.md`](metamodele.md), « Système de design » ;
 [`conception-documents.md`](conception-documents.md), décision 10) :
 
-- **Couleur principale** (`primaryColor`) : jeton `colorPrimary` d'Ant Design, en-tête, menu, liens, variable
-  `--df-primaire` ; une valeur qui n'est pas hexadécimale est ignorée (`couleurPrimaire`, `App.tsx`).
+- **Couleur principale** (`primaryColor`) : accent de l'application (jeton `colorPrimary` d'Ant Design, bouton principal,
+  entrée de menu active, liens, variables `--df-*`). Une couleur trop claire ou trop sombre est ajustée pour garder un contraste
+  d'au moins 4,5:1 dans les deux thèmes (`accentDuTheme`, `theme/jetons.ts`) ; une valeur qui n'est pas hexadécimale est ignorée.
 - **Logo** (`logo`) : image dans la coquille, avant le nom de l'application (`Coquille.tsx`, classe `df-logo`,
   32 px de haut, sur un fond clair pour rester lisible sur la couleur de l'en-tête), sans texte de remplacement :
   le nom de l'application suit.
 - **Police** (`font`) : déclarée par `@font-face` (famille `df-police-du-theme`, `font-display: swap`) dans une feuille
   ajoutée au document, puis appliquée au jeton `fontFamily` d'Ant Design et au `body` par la variable `--df-police`
-  (`styles.css`) ; la pile système reste en repli derrière elle. Sans police déclarée, la pile système seule.
+  (`styles.css`) ; la pile système reste en repli derrière elle. Sans police déclarée, Inter, embarquée dans le client (licence OFL jointe).
 - Le client n'accepte pour le logo et la police que des chemins `/api/meta/assets/<empreinte>` du serveur de
   l'application (`ressourceDuTheme`, `outils.ts`) : toute autre valeur est ignorée. La politique de sécurité du
   contenu de `spring-react` (`img-src 'self'`, `font-src 'self'`) suffit donc.
 - `secondaryColor` et `theme` ne sont pas appliqués (le bon de livraison le dit).
+
+**Thèmes et densités** (lot L5-1, maquette UX-RT). Les valeurs viennent du système de design des applications
+([`design/systeme-applications/tokens.json`](design/systeme-applications/tokens.json)) ; `theme/jetons.test.ts` compare le client à ce
+fichier et tient les contrastes. Le menu du compte offre le thème (clair, sombre, celui du système) et la densité (compacte,
+confortable) ; le menu latéral se replie en icônes. Ces préférences sont gardées dans le navigateur (`localStorage`), par application et par
+utilisateur, sans aucune valeur de donnée. L'impression est toujours en clair ; l'animation du panneau respecte « mouvement réduit ».
 
 ### Paramètres applicatifs
 
@@ -105,6 +114,34 @@ Le contenu d'un écran est au format JSON de wf : une chaîne (HTML, assaini ava
 à une clé, le nom du composant. `hidden` masque un nœud ; `when` le masque tant que le serveur n'a pas
 répondu « vrai » pour la règle (`POST /api/screens/…/conditions`, réévalué pendant la saisie). Un
 composant inconnu a un repli discret (mention et contenu) ; une erreur de dessin ne casse que son composant.
+
+### Listes
+
+`rendu/Tableau.tsx`, sur le `Table` d'Ant Design (décisions DT-1 à DT-11, [registre](decisions/registre.md), DA-18). Rien de nouveau dans le
+modèle ni dans le contrat : tri, page, filtre et compte restent faits par le serveur.
+
+- **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
+  filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
+- **Opérateurs** (`modele/filtres.ts`), selon le type, dans la limite de ce que le serveur traduit en requête : texte (contient, est, n'est
+  pas, vide), nombre, montant et date (=, ≠, <, ≤, >, ≥, entre, vide), période relative pour une date, énumération (est, n'est pas, parmi),
+  relation (est, parmi), booléen. Pas de « commence par ».
+- **Adresse** (`rendu/etatDeListe.ts`) : filtres (`f.statut=parmi:SOUMISE,VISEE`), tri, page et fiche ouverte (`ouvert`) y sont écrits ; un
+  rechargement, « Précédent » ou un lien partagé les retrouvent, un droit manquant restant refusé par le serveur. La recherche et les filtres
+  de texte, saisies libres, n'y vont jamais : ils restent dans l'état de l'historique. Un paramètre que le modèle n'admet pas est ignoré.
+- **Menu d'une ligne** (`rendu/MenuDeLigne.tsx`) : ouvrir, ouvrir en pleine page, copier le lien, transitions permises, documents ; par le
+  bouton de la ligne, le clic droit ou Maj+F10. Une transition garde les contrôles, la confirmation et la saisie exigée de la fiche. Une
+  transition que seule sa condition empêche n'y paraît pas ; la fiche, elle, la montre désactivée avec son motif.
+- **États** : première lecture (squelette), actualisation discrète, liste vide, aucun résultat, échec avec « Réessayer », accès refusé.
+- **Petit écran** : sous 720 px, chaque ligne devient une carte.
+
+### Fiche à côté de la liste
+
+Quand une ligne ouvre un écran `form` de la même entité, la fiche s'ouvre dans un panneau à droite (`rendu/Panneau.tsx`), sans bloquer la
+liste. En-tête : précédent, suivant, rang dans la page, « Ouvrir en pleine page », fermer. Au clavier : flèches haut et bas ou J et K d'une ligne à l'autre,
+Entrée pour ouvrir, Échap pour fermer (le focus revient à la ligne). Une saisie en cours retient le changement de ligne et la fermeture. Sous
+1025 px, un clic sur une ligne ouvre la pleine page ; si l'adresse demande déjà la fiche à côté, le panneau se pose par-dessus la liste. « Retour à
+la liste » ramène à la même page, au même filtre et à la même ligne. Un écran `masterDetail` garde sa fiche à droite ; sans ligne choisie, il invite
+à en choisir une au lieu de montrer une fiche vide.
 
 ### Ajouts de la plateforme
 
@@ -206,7 +243,11 @@ npm run dev      # Vite sur le port 18102, /api relayé vers le serveur de réf�
 npm run build    # vérification des types puis construction de dist/
 npm test         # tests unitaires (Vitest)
 DEFAR_CHROMIUM=<chemin de chromium> npm run e2e   # parcours Playwright (construire d'abord)
+npx vite         # puis /galerie.html : états d'une liste et d'une fiche, données fictives
 ```
+
+La galerie n'entre pas dans `dist/`. `e2e/galerie.spec.ts` la dessine dans les deux thèmes ; `e2e/listes.spec.ts` couvre l'adresse, le retour à
+la liste, la garde de saisie, le clavier, le téléphone, le mouvement réduit. Les deux passent axe (`@axe-core/playwright`, règles WCAG 2.2 AA).
 
 Les scénarios du modèle (`scenarios.json`) sont rejoués à l'écran par `e2e/joueur.ts` (`scenarios-salles`,
 `scenarios-achats` et `scenarios-conges.spec.ts`) : une étape se fait par l'interface (formulaire, bouton de
@@ -242,7 +283,8 @@ Servir le client construit : `node bin/essayer.js examples/gestion-salles -c exa
 Les parcours Playwright lancent eux-mêmes trois serveurs de référence (gestion-salles sur 18101,
 suivi-achats sur 18103, conges sur 18105) et exigent une console du navigateur sans erreur ni avertissement.
 
-Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) : choix du persona, liste,
+Captures (deviceScaleFactor 2) dans [`captures/client-web/`](captures/client-web/) (celles du lot L5-1, avant et après, commencent par `l5-1-` ; les
+autres datent d'avant ce lot) : choix du persona, liste,
 erreurs de saisie, tâches, circuit d'approbation, barre d'essai, téléphone (gestion-salles) ; pilotage,
 demande et ses lignes, circuit à plusieurs étapes, fenêtre de commande (suivi-achats) ; tableau de bord
 agrégé à 1280 et 390 px (conges) ; planning des salles (semaine, vue Liste à 390 px), calendrier des
@@ -250,6 +292,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 ## Limites
 
+- Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, de regroupement, ni de choix des colonnes (lots L5-2, L5-3 et chantier 21).
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.

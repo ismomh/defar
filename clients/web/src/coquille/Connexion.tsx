@@ -60,7 +60,7 @@ export function Connexion() {
         ) : (
           <>
             <p className="df-connexion-texte">Connectez-vous avec votre compte pour accéder à l'application.</p>
-            <Button type="primary" size="large" block icon={<LoginOutlined />} loading={envoi} onClick={() => void connecter()}>Se connecter</Button>
+            <Button type="primary" size="large" block icon={<LoginOutlined aria-hidden />} loading={envoi} onClick={() => void connecter()}>Se connecter</Button>
           </>
         )}
         {erreur ? <Alert className="df-connexion-erreur" type="error" showIcon title={erreur} /> : null}

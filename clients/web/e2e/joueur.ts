@@ -1440,7 +1440,7 @@ export class Joueur {
     this.note('action', 'ecran', `liste de l'écran « ${ecran[1].title} »${etape.search ? `, recherche « ${etape.search} »` : ''}`);
     const rangees = tableau.locator('tbody tr.ant-table-row');
     const total = async () => {
-      if (await tableau.locator('.ant-spin-spinning').count()) return -1;
+      if (await tableau.getAttribute('aria-busy') || await tableau.locator('.ant-spin-spinning').count()) return -1;
       const ecrit = tableau.locator('.ant-pagination-total-text');
       return (await ecrit.count()) ? lireNombre(await ecrit.first().innerText()) : rangees.count();
     };

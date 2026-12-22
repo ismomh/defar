@@ -217,6 +217,26 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-13, P-14, P-15, P-20 ; grille EXT-02 : mécanismes existants suffisants pour D-H1, D-H2 et D-H6 (question 1).
 - **Preuves :** essais du 22 déc. 2026 sur le moteur de référence (section 10 de l'analyse) ; attendues : vecteurs ou scénarios et famille de contrôles pour chaque ajout.
 
+### DA-18 — Écrans des applications : choix techniques du lot L5-1
+- **Statut :** **validée par Ismaël le 22 déc. 2026** (DT-1 à DT-11 de [runtime-ux-analyse.md](../design/runtime-ux-analyse.md), et lancement du lot L5-1) :
+  - DT-1 : Ant Design 6 est gardé, réglé par ses jetons ;
+  - DT-2 : les listes utilisent son `Table` ;
+  - DT-3 : filtres, tri, page et fiche ouverte vivent dans l'adresse ; la recherche libre reste dans l'état de l'historique, aucune saisie libre n'entre dans l'adresse ;
+  - DT-4 : `views` et `open` attendent le lot L5-2 et une fiche EXT-02 ; au lot L5-1, la fiche s'ouvre à côté quand une ligne mène à un écran `form` de la même entité ;
+  - DT-5 : préférences d'affichage dans le navigateur, par application et utilisateur, jamais une valeur de donnée ;
+  - DT-6 : `selectable` reste réservé au maître-détail ;
+  - DT-7 : icônes `@ant-design/icons` ;
+  - DT-8 : Inter embarquée (OFL) par défaut, `designSystem.font` prioritaire ;
+  - DT-9 : la galerie est une page interne, en développement seulement ;
+  - DT-10 : `@axe-core/playwright` en dépendance de développement ;
+  - DT-11 : opérateurs de filtre par type, limités à ce que le serveur traduit en requête ; pas de « commence par ».
+- **Contexte :** les écrans actuels fonctionnent mais sont datés ; la maquette UX-RT est validée (PR #4) et de vrais utilisateurs arrivent au temps 1 du pilote.
+- **Options :** (a) réécrire le client sur une autre bibliothèque ; (b) mieux dessiner le client générique existant ; (c) attendre l'après-pilote.
+- **Recommandation et raison :** (b) : un seul client, aucun changement du modèle ni du contrat, les scénarios existants servent de preuve.
+- **Conséquences :** réalisé le 22 déc. 2026 dans `clients/web` ([client-web.md](../client-web.md), « Listes » et « Fiche à côté de la liste »). Toute application fabriquée en profite à sa prochaine fabrication. Écart assumé : le menu d'une ligne ne montre que les transitions permises ; celles que leur condition empêche se lisent dans la fiche, avec leur motif.
+- **Principes :** modèle indépendant de la cible ; droits calculés par le serveur ; accessibilité (WCAG 2.2 AA) ; EXT-02 : mécanismes existants suffisants pour ce lot.
+- **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

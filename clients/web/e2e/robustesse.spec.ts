@@ -3,7 +3,7 @@
 // longues, dates autour de minuit dans le fuseau de l'application, changement de persona en pleine
 // saisie, fenêtre étroite.
 import type { Page } from '@playwright/test';
-import { champ, changerDePersona, choisirLien, connecter, expect, lignes, menu, message, saisirDateHeure, test } from './outils';
+import { champ, changerDePersona, choisirLien, connecter, expect, lignes, menu, message, saisirDateHeure, test, panneau } from './outils';
 
 const basic = (persona: string) => ({ authorization: `Basic ${Buffer.from(`${persona}:essai`).toString('base64')}` });
 
@@ -56,10 +56,12 @@ test('retour arrière et rechargement d\'une page profonde', async ({ page }) =>
   await expect(lignes(page).first()).toBeVisible();
   const objet = (await lignes(page).first().locator('td').first().innerText()).trim();
   await lignes(page).first().click();
+  await panneau(page).getByRole('link', { name: 'Ouvrir en pleine page' }).click();
   await expect(page).toHaveURL(/\/reservation-detail\/[0-9a-f-]{36}$/);
   await expect(champ(page, 'objet').locator('input')).toHaveValue(objet);
-  // Retour arrière : la liste revient, sans page d'erreur.
+  // Retour arrière : la liste revient avec sa fiche ouverte, puis seule, sans page d'erreur.
   await page.goBack();
+  await expect(panneau(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mes réservations', level: 1 })).toBeVisible();
   await expect(lignes(page).first()).toBeVisible();
   // En avant, puis rechargement : la session tient, la page se redessine telle quelle.

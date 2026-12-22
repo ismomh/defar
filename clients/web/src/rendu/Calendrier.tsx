@@ -22,6 +22,7 @@ import {
 import { ecransDeLEntite, libelleDeChemin, resoudreChemin, valeurAuChemin } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles } from '../outils';
+import { useAujourdhui } from './aujourdhui';
 import { useEcran } from './contexte';
 import { liste, texte, type Composant } from './noeuds';
 import { Criteres, cheminsFiltrables, expressionDeFiltre, type CriteresProposes } from './Tableau';
@@ -46,15 +47,6 @@ interface Element {
   heure: string | null;
   nom: string;
   adresse: string | null;
-}
-
-/** Jour d'aujourd'hui dans le fuseau de l'application : horloge de l'essai, sinon maintenant. */
-function useAujourdhui(): string {
-  const { api, publique, region } = useSocle();
-  const essai = publique.auth.mode === 'essai';
-  const horloge = useQuery({ queryKey: cles.essai('horloge'), queryFn: ({ signal }) => api.lireHorloge(signal), enabled: essai, staleTime: Infinity, retry: false });
-  const instant = essai ? horloge.data?.instant : undefined;
-  return (instantVersLocal(instant ?? new Date().toISOString(), region.fuseau) ?? new Date().toISOString()).slice(0, 10);
 }
 
 /** Vue et jour affichés : dans l'adresse pour le calendrier principal d'un écran calendar, sinon dans l'état du composant. */
@@ -229,9 +221,9 @@ export default function Calendrier({ c }: { c: Composant }) {
       data-total={lecture.data ? total : undefined} aria-busy={lecture.isFetching || undefined}>
       <div className="df-cal-barre">
         <div className="df-cal-navigation">
-          <Button icon={<LeftOutlined />} aria-label={`${sens} précédent${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, -1))} />
+          <Button icon={<LeftOutlined aria-hidden />} aria-label={`${sens} précédent${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, -1))} />
           <Button onClick={() => naviguer(vueChoisie, null)}>Aujourd'hui</Button>
-          <Button icon={<RightOutlined />} aria-label={`${sens} suivant${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, 1))} />
+          <Button icon={<RightOutlined aria-hidden />} aria-label={`${sens} suivant${sens === 'Semaine' ? 'e' : ''}`} onClick={() => naviguer(vueChoisie, periodeVoisine(vueDeFenetre, jour, 1))} />
           <DatePicker
             className="df-cal-saut"
             picker={vueDeFenetre}

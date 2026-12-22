@@ -298,8 +298,8 @@ describe('ajouts de la plateforme', () => {
       reponses: { 'GET /api/data/atelier/Commande': { items: [{ ...COMMANDE, client: { id: 'k1', _display: 'Teranga Conseil', nom: 'Teranga Conseil' } }], page: 1, size: 50, total: 1 } },
     });
     await waitFor(() => expect(container.querySelectorAll('tbody tr.ant-table-row')).toHaveLength(1));
-    expect([...container.querySelectorAll('th')].map((e) => e.textContent)).toEqual(['Objet', 'Client', 'Total', 'Statut', 'Livraison']);
-    expect([...container.querySelectorAll('tbody tr.ant-table-row td')].map((d) => texteDe(d))).toEqual(['Papier', 'Teranga Conseil', '229 500 F CFA', 'Validée', '20/01/2027']);
+    expect([...container.querySelectorAll('th')].map((e) => e.textContent)).toEqual(['Objet', 'Client', 'Total', 'Statut', 'Livraison', 'Actions']);
+    expect([...container.querySelectorAll('tbody tr.ant-table-row td')].map((d) => texteDe(d))).toEqual(['Papier', 'Teranga Conseil', '229 500 F CFA', 'Validée', '20/01/2027', '']);
     const appel = appels.find((a) => a.startsWith('GET /api/data/atelier/Commande?'))!;
     // Tableau principal de l'écran : le serveur reprend lui-même son tri et son filtre (paramètre screen).
     expect(appel).toContain('fields=objet,client.nom,total,statut,livraison');

@@ -78,7 +78,7 @@ export function dessiner(contenuBrut: unknown, options: OptionsDeBanc = {}): Ren
   const contexte: ContexteDEcran = {
     ref: 'atelier:banc', ecran, entite, contenu, formulaire,
     conditions: options.conditions === undefined ? {} : options.conditions,
-    selection: null, listePrincipale: { current: null }, ouverts: new Set(), ouvrir: vi.fn(), fermer: vi.fn(), aller: vi.fn(),
+    selection: null, listePrincipale: { current: null }, compte: null, compter: vi.fn(), panneau: null, ouverts: new Set(), ouvrir: vi.fn(), fermer: vi.fn(), aller: vi.fn(),
   };
   const socle = { api: new Api(http), fournisseur: new SessionDEssai(null), publique: { name: 'essai-unitaire', auth: { mode: 'essai' }, trial: true } as unknown as MetaPublique, region: REGION };
   const application = { cle: 'awa', session: { login: 'A001', label: 'Awa Diop', roles: ['agent'] } as unknown as MetaSession, meta: META };

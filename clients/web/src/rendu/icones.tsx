@@ -53,10 +53,10 @@ const ICONES: Record<string, Icone> = {
 /** Une icône d'Ant Design existe-t-elle pour ce nom de wf ? */
 export const iconeConnue = (nom: string | null | undefined): boolean => Boolean(nom && ICONES[nom.toLowerCase()]);
 
-/** Icône d'un nom de wf ; repli : un carré discret (ou rien si `repli` est faux). */
+/** Icône d'un nom de wf, décorative (le libellé voisin dit la même chose) ; repli : un carré discret (ou rien si `repli` est faux). */
 export function icone(nom: string | null | undefined, repli = true): ReactNode {
   if (!nom) return null;
   const Trouvee = ICONES[nom.toLowerCase()];
-  if (Trouvee) return <Trouvee />;
-  return repli ? <BorderOutlined className="df-icone-inconnue" /> : null;
+  if (Trouvee) return <Trouvee aria-hidden />;
+  return repli ? <BorderOutlined aria-hidden className="df-icone-inconnue" /> : null;
 }

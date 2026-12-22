@@ -1,5 +1,6 @@
 // Outils des parcours de bout en bout : données remises à zéro avant chaque parcours, console du
 // navigateur surveillée (aucune erreur ni avertissement n'est toléré), gestes courants.
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
 export { expect };
@@ -22,7 +23,8 @@ export const test = base.extend<{ console: string[] }>({
 export async function connecter(page: Page, persona: string, adresse = '/'): Promise<void> {
   await page.goto(adresse);
   await page.locator(`[data-persona="${persona}"]`).click();
-  await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+  // Sur un écran étroit, le menu est replié : c'est son bouton qui paraît.
+  await expect(page.getByRole('navigation', { name: 'Menu principal' }).or(page.getByRole('button', { name: 'Afficher le menu' }))).toBeVisible();
 }
 
 /** Change de persona par la barre du mode essai. */
@@ -61,3 +63,23 @@ export const lignes = (page: Page | Locator): Locator => page.locator('.df-table
 
 /** Entrée du menu principal. */
 export const menu = (page: Page, libelle: string): Locator => page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: libelle, exact: true });
+
+/** Fiche ouverte à côté de sa liste. */
+export const panneau = (page: Page): Locator => page.getByRole('complementary', { name: /^Fiche/ });
+
+/** Pose un filtre d'une liste : attribut, puis valeur dans l'éditeur de sa pastille (opérateur proposé d'office). */
+export async function filtrer(page: Page, attribut: string, valeur: string, recherche?: string): Promise<void> {
+  await page.getByRole('button', { name: /^Filtrer/ }).click();
+  await page.getByRole('menuitem', { name: attribut, exact: true }).click();
+  const saisie = page.getByRole('combobox', { name: `Valeur du filtre ${attribut}` });
+  await saisie.click();
+  if (recherche) await saisie.fill(recherche);
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: valeur }).click();
+  await page.getByRole('dialog', { name: `Filtre ${attribut}` }).getByRole('button', { name: 'Fermer' }).click();
+}
+
+/** Aucune violation WCAG 2.1 A ou AA relevée par axe sur la page. */
+export async function verifierAccessibilite(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} — ${n.failureSummary ?? v.help}`)), 'accessibilité (axe)').toEqual([]);
+}

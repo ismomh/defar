@@ -1,5 +1,5 @@
 // Ce qu'un composant d'écran sait de l'écran qui le contient.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { Ecran, Reference } from '../api/types';
 import type { Formulaire } from '../ecrans/formulaire';
 import type { Noeud } from './noeuds';
@@ -7,6 +7,13 @@ import type { Noeud } from './noeuds';
 /** Tableau principal d'un écran : c'est lui qu'exporte le bouton « export » de l'écran. */
 export interface ListeExportable {
   exporter(): Promise<void>;
+}
+
+export interface FicheEnPanneau {
+  ecran: Reference;
+  id: string;
+  /** Ferme le panneau. */
+  fermer(): void;
 }
 
 export interface ContexteDEcran {
@@ -22,12 +29,19 @@ export interface ContexteDEcran {
   /** Écran maître-détail : la ligne choisie devient l'enregistrement courant. */
   selection: { id: string | null; choisir(id: string | null): void } | null;
   listePrincipale: { current: ListeExportable | null };
+  /** Nombre d'enregistrements de la liste principale, une fois lue : le titre de l'écran le montre. */
+  compte: number | null;
+  compter(total: number | null): void;
+  /** Fiche ouverte à côté de sa liste : on la ferme au lieu de changer de page. Null en pleine page. */
+  panneau: { quitter(): void; fermer(): void } | null;
   /** Fenêtres et panneaux ouverts par un élément « opens ». */
   ouverts: ReadonlySet<string>;
   ouvrir(id: string): void;
   fermer(id: string): void;
   /** Navigue sans que la garde de saisie s'interpose (après un enregistrement, une suppression). */
-  aller(adresse: string, options?: { remplacer?: boolean }): void;
+  aller(adresse: string, options?: { remplacer?: boolean; etat?: unknown }): void;
+  /** Dessine la fiche d'un enregistrement dans le panneau de sa liste ; absent du banc de test et hors d'une page. */
+  dessinerFiche?: (fiche: FicheEnPanneau) => ReactNode;
 }
 
 export const ContexteEcran = createContext<ContexteDEcran | null>(null);
