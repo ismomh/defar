@@ -31,6 +31,7 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 
 /* ---------- barre du haut */
 .df-entete { display: flex; align-items: center; gap: 8px; flex: none; border-bottom: 1px solid var(--df-bordure); line-height: normal; z-index: 20; }
+.df-entete.ant-layout-header, .df-menu .df-marque { box-shadow: inset 0 3px 0 var(--df-filet); }
 .df-entete-fil { min-width: 0; flex: 1; overflow: hidden; }
 .df-entete-fil .ant-breadcrumb ol { flex-wrap: nowrap; white-space: nowrap; }
 .df-entete-fil .ant-breadcrumb li:last-child { overflow: hidden; text-overflow: ellipsis; }

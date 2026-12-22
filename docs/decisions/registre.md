@@ -223,6 +223,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Recommandation et raison :** (b), précisée par V2 : thèmes définis par l'organisation, un thème par défaut, choix possible d'un thème par application. Les valeurs des thèmes restent hors du modèle ; les jetons minimaux du projet (décision 10 des documents) ne changent pas.
 - **Conséquences :** lecture d'un thème d'exploitation par le socle, servi par `/api/meta/public` ; contrastes vérifiés (deux ajustements de la palette de travail) ; aucune bibliothèque nouvelle ; logo neutre tant qu'aucun asset n'est autorisé.
 - **Principes :** modèle indépendant de la cible et de l'exploitation ; accessibilité (WCAG 2.2 AA, état jamais à la couleur seule) ; grille EXT-02 : mécanisme existant examiné (jetons du thème, décision 10), insuffisant pour un niveau organisation.
+- **Réalisée le 22 déc. 2026**, hors choix dans le studio ([conception](../conception-themes-organisation.md)) : fichier `defar-themes/1` nommé par `DEFAR_THEMES`, commande `npm run themes` pour les contrastes ; V4 est réalisée par DA-33.
 - **Preuves attendues :** maquette UX-RT étape 7 (comparaison à composition identique, 21 captures) ; au lot, contrôle des contrastes en CI sur les deux thèmes.
 
 ### DA-17 — Habilitations contextualisées et expérience multi-rôles

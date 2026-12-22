@@ -77,7 +77,7 @@ describe('capacités activables : chaîne et bon', () => {
   test('gestion-salles : « Hors du champ » dit designSystem.theme et delivery du manifeste, après les lignes fixes', () => {
     assert.equal(bon.horsChamp.length, HORS_CHAMP_FIXE + 3);
     const [design, livraison] = bon.horsChamp.slice(HORS_CHAMP_FIXE);
-    assert.equal(design, 'Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : theme « institutionnel ») : le client générique applique la couleur principale, le logo et la police ; le thème n\'est ni appliqué ni vérifié (thème et design des cibles, chantier 16).');
+    assert.equal(design, 'Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : theme « institutionnel ») : le client générique applique la couleur principale, le logo et la police ; le thème est celui de l\'installation, choisi par son nom : ses couleurs ne sont pas vérifiées ici, et sa marque, s\'il en fixe une, l\'emporte sur la couleur principale (thème et design des cibles, chantier 16).');
     assert.match(livraison, /^Livraison décrite par le manifeste \(delivery : cibles compose, helm ; observabilité opentelemetry\) : elle n'est pas recopiée dans le modèle résolu/);
   });
 

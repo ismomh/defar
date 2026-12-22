@@ -2,6 +2,7 @@
 // Une seule source pour le client : ces valeurs deviennent les variables CSS --df-* et les jetons d'Ant
 // Design. Un test compare ce fichier au système de design.
 import type { ThemeConfig } from 'antd';
+import type { ThemeDOrganisation } from '../api/types';
 import { theme as algorithmes } from 'antd';
 
 export type Theme = 'clair' | 'sombre';
@@ -88,6 +89,40 @@ export interface Accent {
   sur: string;
 }
 
+// ---------------------------------------------------------------- thème d'organisation
+
+/** Jeton servi par /api/meta/public (theme) → jeton du client. Même table que src/themes.js, comparée par un test. */
+export const JETONS_D_ORGANISATION: Record<string, keyof typeof CLAIR> = {
+  background: 'fond', panel: 'panneau', raised: 'eleve', hover: 'survol', sunken: 'enfonce',
+  text: 'texte', textMuted: 'texteDiscret', textDisabled: 'texteDesactive',
+  border: 'bordure', fieldBorder: 'bordureChamp', focus: 'focus',
+  success: 'succes', successSoft: 'succesDoux', warning: 'attention', warningSoft: 'attentionDoux',
+  error: 'erreur', errorSoft: 'erreurDoux', info: 'info', infoSoft: 'infoDoux', neutral: 'neutre', neutralSoft: 'neutreDoux',
+};
+const HEXADECIMAL = /^#[0-9a-f]{6}$/i;
+const couleurServie = (v: unknown): string | null => (typeof v === 'string' && HEXADECIMAL.test(v) ? v : null);
+
+/** Surfaces et couleurs d'état : celles du thème standard, remplacées une à une par celles de l'organisation. */
+export function couleursDuTheme(theme: Theme, organisation?: ThemeDOrganisation | null): typeof CLAIR {
+  const propres = organisation?.[theme === 'clair' ? 'light' : 'dark'];
+  if (!propres) return COULEURS[theme];
+  const sortie = { ...COULEURS[theme] };
+  for (const [jeton, nom] of Object.entries(JETONS_D_ORGANISATION)) sortie[nom] = couleurServie(propres[jeton]) ?? sortie[nom];
+  return sortie;
+}
+
+/** Accent appliqué : la marque de l'organisation si son thème en fixe une, sinon la couleur du projet. */
+function accentApplique(theme: Theme, couleur: string, organisation?: ThemeDOrganisation | null): Accent {
+  const s = couleursDuTheme(theme, organisation);
+  const marque = couleurServie(organisation?.light?.accent);
+  if (!marque) return accentDuTheme(couleur, theme, s);
+  const propres = organisation?.[theme === 'clair' ? 'light' : 'dark'];
+  const accent = couleurServie(propres?.accent);
+  if (!accent) return accentDuTheme(marque, theme, s);
+  const calcule = accentDuTheme(accent, theme, s);
+  return { accent, doux: couleurServie(propres?.accentSoft) ?? calcule.doux, sur: couleurServie(propres?.onAccent) ?? calcule.sur };
+}
+
 const MINIMUM = 4.5;
 
 /**
@@ -95,8 +130,7 @@ const MINIMUM = 4.5;
  * toutes les surfaces, sinon assombrie juste assez ; en sombre, elle est éclaircie. Le contraste d'au
  * moins 4,5:1 est tenu quelle que soit la couleur déclarée.
  */
-export function accentDuTheme(couleur: string, theme: Theme): Accent {
-  const s = COULEURS[theme];
+export function accentDuTheme(couleur: string, theme: Theme, s: typeof CLAIR = COULEURS[theme]): Accent {
   const vers = theme === 'clair' ? '#000000' : '#FFFFFF';
   // En sombre, un cran de plus que le minimum : un accent à peine lisible fatigue sur fond noir.
   const minimum = theme === 'clair' ? MINIMUM : 7;
@@ -115,16 +149,18 @@ export function accentDuTheme(couleur: string, theme: Theme): Accent {
 const tirets = (nom: string): string => nom.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
 /** Variables CSS --df-* d'un thème, d'un accent et d'une densité. */
-export function variablesCss(theme: Theme, couleur: string, densite: Densite): Record<string, string> {
+export function variablesCss(theme: Theme, couleur: string, densite: Densite, organisation?: ThemeDOrganisation | null): Record<string, string> {
   const v: Record<string, string> = {};
-  for (const [nom, valeur] of Object.entries(COULEURS[theme])) v[`--df-${tirets(nom)}`] = valeur;
+  for (const [nom, valeur] of Object.entries(couleursDuTheme(theme, organisation))) v[`--df-${tirets(nom)}`] = valeur;
   for (const [nom, valeur] of Object.entries(ESSAI)) v[`--df-essai-${tirets(nom)}`] = valeur;
   GRAPHIQUE.forEach((valeur, i) => { v[`--df-graphique-${i + 1}`] = valeur; });
-  const a = accentDuTheme(couleur, theme);
+  const a = accentApplique(theme, couleur, organisation);
   const d = DENSITES[densite];
   return {
     ...v,
     '--df-papier': PAPIER,
+    // Filet décoratif de l'organisation, en haut de la coquille : jamais un état ni du texte.
+    '--df-filet': couleurServie(organisation?.band) ?? 'transparent',
     '--df-accent': a.accent,
     '--df-accent-doux': a.doux,
     '--df-sur-accent': a.sur,
@@ -139,10 +175,10 @@ export function variablesCss(theme: Theme, couleur: string, densite: Densite): R
 }
 
 /** Projection vers Ant Design : un seul ConfigProvider, aucun composant enveloppé. */
-export function themeAntd(theme: Theme, couleur: string, densite: Densite, police: string): ThemeConfig {
-  const s = COULEURS[theme];
+export function themeAntd(theme: Theme, couleur: string, densite: Densite, police: string, organisation?: ThemeDOrganisation | null): ThemeConfig {
+  const s = couleursDuTheme(theme, organisation);
   const d = DENSITES[densite];
-  const a = accentDuTheme(couleur, theme);
+  const a = accentApplique(theme, couleur, organisation);
   const compacte = densite === 'compacte';
   return {
     // La densité passe par les hauteurs et les marges, pas par compactAlgorithm, qui réduirait aussi le texte.

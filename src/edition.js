@@ -2752,14 +2752,17 @@ const OPERATIONS = {
     // retirerRessource) ; une valeur se pose par deposerLogo ou deposerPolice, jamais ici.
     const retraits = changements && typeof changements === 'object' && !Array.isArray(changements)
       ? ['logo', 'font'].filter((k) => Object.hasOwn(changements, k) && changements[k] === null) : [];
-    verifierChangements(changements, ['primaryColor', 'secondaryColor', ...retraits], 'du système de design', {
+    verifierChangements(changements, ['theme', 'primaryColor', 'secondaryColor', ...retraits], 'du système de design', {
       logo: 'le logo se dépose par deposerLogo (null retire le logo)',
       font: 'la police se dépose par deposerPolice (null revient à la police par défaut, DejaVu Sans)',
-      theme: 'le thème relève du chantier 16 (thème et design des cibles)',
     });
     for (const [cle, v] of Object.entries(changements)) {
       if (retraits.includes(cle)) {
         if (manifeste(espace).designSystem?.[cle] === undefined) echec(cle === 'logo' ? 'le thème n\'a pas de logo' : 'le thème n\'a pas de police déclarée', 'parametres-invalides');
+        continue;
+      }
+      if (cle === 'theme') {
+        if (v !== null && (typeof v !== 'string' || !v.trim())) echec('« theme » est le nom d\'un thème de l\'organisation (ex. bceao) ; null le retire', 'parametres-invalides');
         continue;
       }
       if (v !== null && (typeof v !== 'string' || !COULEUR.test(v))) echec(`« ${cle} » est une couleur #RRGGBB (ex. #0B3D6E) ; null la retire`, 'parametres-invalides');

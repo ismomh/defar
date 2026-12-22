@@ -202,6 +202,7 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_APPELS_CONSERVATION` | `P30D` | Durée de conservation des appels sortants réussis (les appels en échec restent jusqu'à leur traitement) |
 | `DEFAR_SERVICE__<MODULE>__<SERVICE>__…` | — | Adresse (`__URL`) et secrets de chaque service appelé par l'application : la liste est dans le bon de livraison (« Services et traitements planifiés ») ; une variable obligatoire absente arrête le démarrage en la nommant. `__HTTP_ADMIS=oui` admet une adresse `http:` |
 | `DEFAR_COURRIEL_…` | — (aucun envoi) | Serveur de messagerie des notifications : voir « Courriels », ci-dessous |
+| `DEFAR_THEMES` | — (thème standard) | Fichier des thèmes de l'organisation : voir « Thèmes », ci-dessous |
 | `DEFAR_REPRISE_DE_DONNEES_JUSQUA` | — (fermée) | Si l'application déclare une reprise de données : instant jusqu'auquel elle est ouverte, date-heure ISO 8601 avec fuseau (`2027-03-31T18:00:00+00:00`) ; absente, sans fuseau ou passée, la reprise est fermée (les lots restent lisibles). Lue au démarrage et journalisée : l'ouvrir ou la fermer demande un redémarrage |
 | `DEFAR_REPRISE_DE_DONNEES_MOTIF` | — | Motif de la fenêtre de reprise, servi tel quel à la page de reprise (`window.reason`) ; texte libre de l'exploitant, sans donnée de personne |
 | `DEFAR_ANNUAIRE_RAFRAICHISSEMENT` | `5m` | Délai avant de réécrire dans l'annuaire une personne dont le jeton n'a changé ni de nom ni de rôles (précision de la dernière connexion) |
@@ -214,6 +215,16 @@ Tout se règle par variables d'environnement (`src/main/resources/application.pr
 | `DEFAR_REQUETE_LENTE` | `2s` | Durée au-delà de laquelle une requête est journalisée (`0` : jamais) |
 | `DEFAR_DELAI_ARRET` | `30s` | Délai laissé aux requêtes en cours à l'arrêt |
 | `DEFAR_EN_TETES_MANDATAIRE` | `none` | `native` derrière un mandataire inverse qui pose `X-Forwarded-*` |
+
+### Thèmes
+
+Les couleurs des applications de votre organisation tiennent dans un seul fichier `themes.json`, le même pour toutes. Il
+nomme un ou plusieurs thèmes et, avec `default`, celui des applications qui n'en demandent aucun. Déposez-le sous
+`local/themes/themes.json`, posez `DEFAR_THEMES=/themes/themes.json` dans `.env`, puis redémarrez l'application.
+
+Un fichier fautif, ou un thème demandé par l'application et absent du fichier, n'empêche jamais de démarrer : l'application
+prend le thème par défaut, ou le thème standard, et l'écrit dans ses journaux (« Thème : … »). La forme du fichier et le
+contrôle des contrastes à faire avant de le livrer sont décrits dans `docs/conception-themes-organisation.md` du dépôt defar.
 
 ### Courriels
 

@@ -105,7 +105,7 @@ export function decrireCapacites({ releve, projet }) {
   const horsChamp = [];
   const app = projet?.app;
   const design = designAuDelaDesJetons(app);
-  if (design) horsChamp.push(`Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : ${design}) : le client générique applique la couleur principale, le logo et la police${app.designSystem.secondaryColor ? ' ; la couleur secondaire est réservée à la mise en forme standard des documents, qui n\'existe pas encore' : ''}${app.designSystem.theme ? ' ; le thème n\'est ni appliqué ni vérifié' : ''} (thème et design des cibles, chantier 16).`);
+  if (design) horsChamp.push(`Système de design du manifeste au-delà des couleurs, du logo et de la police (designSystem : ${design}) : le client générique applique la couleur principale, le logo et la police${app.designSystem.secondaryColor ? ' ; la couleur secondaire est réservée à la mise en forme standard des documents, qui n\'existe pas encore' : ''}${app.designSystem.theme ? ' ; le thème est celui de l\'installation, choisi par son nom : ses couleurs ne sont pas vérifiées ici, et sa marque, s\'il en fixe une, l\'emporte sur la couleur principale' : ''} (thème et design des cibles, chantier 16).`);
   const livre = livraison(app);
   if (livre) horsChamp.push(`Livraison décrite par le manifeste (delivery : ${livre}) : elle n'est pas recopiée dans le modèle résolu ; ni les cibles de déploiement ni l'observabilité qu'elle demande ne sont produites d'après elle ni vérifiées par cette chaîne (chantier 10).`);
   for (const c of capacites.filter((x) => x.routesGardees)) {

@@ -91,6 +91,18 @@ class JetonsDuThemeTest {
         assertNull(valeur(sansPolice.lire("/api/meta/public", null), "designSystem.font"));
     }
 
+    /** Le thème de l'organisation, réglage de l'installation, est servi à part du modèle, et seulement s'il existe. */
+    @Test
+    void lesMetadonneesPubliquesServentLeThemeDeLOrganisation() {
+        assertNull(valeur(sansPolice.lire("/api/meta/public", null), "theme"));
+        sansPolice.moteur.reglerTheme(Map.of("name", "sobre", "band", "#E8AD19"));
+        try {
+            assertEquals("#E8AD19", valeur(sansPolice.lire("/api/meta/public", null), "theme.band"));
+        } finally {
+            sansPolice.moteur.reglerTheme(null);
+        }
+    }
+
     /** La route est anonyme, rend les octets transportés avec leur type et un cache immuable. */
     @Test
     void laRouteSertLeLogoEtLaPoliceSansAuthentification() {

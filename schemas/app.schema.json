@@ -38,7 +38,7 @@
       "description": "Jetons minimaux du thème (docs/conception-documents.md, décision 10) : deux couleurs, un logo et une police déposés dans le projet. Le logo et la police sont des ressources du projet, jamais des URL : aucune lecture réseau au moment du rendu.",
       "type": "object",
       "properties": {
-        "theme": { "description": "Nom d'un thème ; ni appliqué ni vérifié avant le rang 11 (thème et design des cibles).", "type": "string", "minLength": 1 },
+        "theme": { "description": "Nom d'un thème de l'organisation (docs/conception-themes-organisation.md). Ses valeurs sont livrées avec l'installation, hors du modèle ; un nom que l'installation ne connaît pas laisse le thème par défaut, avec une remarque à l'exploitant.", "type": "string", "minLength": 1 },
         "primaryColor": { "description": "Couleur principale, appliquée par le client générique.", "$ref": "#/$defs/color" },
         "secondaryColor": { "description": "Couleur secondaire, réservée à la mise en forme standard des documents (étape ultérieure du chantier 2).", "$ref": "#/$defs/color" },
         "logo": {
