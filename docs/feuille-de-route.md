@@ -15,7 +15,7 @@
 |---|---|---|
 | **L0** Gouvernance | **Fait** | — |
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports **conçus** (DA-19) | export Excel (lancé), puis délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
-| **L3** Évolution en service | **Conçu** (DA-23), code lancé | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
+| **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts (M4) faite | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
 | **L4** Maturité pour la production | À faire | charge, contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) | L5-2, L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
@@ -46,7 +46,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | Sujet | Attendu | Bloque |
 |---|---|---|
 | Studio Web (L7) | maquette UX-E de l'accueil à plusieurs projets, et les points de la section 10 de sa conception (DA-25) | l'accueil et la mise à disposition, pas les premiers travaux |
-| Écrans et scénarios sans IA | maquette UX-S (brief à écrire) | la seconde moitié de la ligne D |
+| Écrans et scénarios sans IA | maquette UX-S ([brief prêt](design/ux-s/README.md)) | la seconde moitié de la ligne D |
 | Effet d'une mise à jour sur les données | maquette UX-D | l'étape 6 de L3 |
 | Vue du bon, explication des droits, revue des nouveaux scénarios | maquettes UX-A, UX-B, UX-C | les trois vues du studio de L4 |
 | Automatismes et numérotation | maquette UX-L5 (brief à compléter) | ces surfaces du studio |
@@ -114,7 +114,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L3 — Évolution d'une application en service (rang 9, chantier 8)
 
-**Conçu le 22 décembre 2026, par délégation** ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23) ; la réalisation est lancée sans attendre le pilote (DA-24). Un essai y a montré un défaut de `spring-react` : modifier un circuit alors que des demandes y sont en cours peut faire valider une étape par la mauvaise personne, sans avertissement. L'étape 1 de la réalisation le ferme ; d'ici là, on ne met pas à jour une application dans ce cas.
+**Conçu le 22 décembre 2026, par délégation** ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23) ; la réalisation est lancée sans attendre le pilote (DA-24). Un essai y a montré un défaut de `spring-react` : modifier un circuit alors que des demandes y sont en cours peut faire valider une étape par la mauvaise personne, sans avertissement. **Fermé le même jour** (M4) : l'application refuse désormais de démarrer si un circuit ouvert ne retrouve plus sa définition.
 
 - **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
@@ -143,7 +143,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
 - **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 puis L5-3 avant le pilote désormais (DA-24), chacun avec sa conception courte et la maquette UX-RT déjà validée ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
 - **Tâches (D-H3) :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
-- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario demandent une maquette (brief UX-S, à écrire).
+- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario demandent une maquette ([brief UX-S](design/ux-s/README.md), prêt).
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
 - **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
 

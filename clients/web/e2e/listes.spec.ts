@@ -116,6 +116,58 @@ test('mouvement réduit : la fiche s\'ouvre sans animation', async ({ page }) =>
   expect(await panneau(page).evaluate((e) => getComputedStyle(e).animationDuration)).toBe('0s');
 });
 
+test('la fiche passe à côté, au centre et en pleine page avec sa saisie, et le choix est gardé', async ({ page }) => {
+  await connecter(page, 'fatou', SALLES);
+  await page.getByRole('link', { name: 'Baobab', exact: true }).click();
+  await champ(panneau(page), 'capacite').locator('input').fill('33');
+  await panneau(page).getByRole('button', { name: 'Au centre' }).click();
+  const centre = page.getByRole('dialog', { name: 'Fiche Baobab' });
+  await expect(champ(centre, 'capacite').locator('input')).toHaveValue('33');
+  await centre.getByRole('link', { name: 'Ouvrir en pleine page' }).click();
+  await expect(page).toHaveURL(/\/salle-detail\/[0-9a-f-]{36}$/);
+  await expect(champ(page, 'capacite').locator('input')).toHaveValue('33');
+  await page.goBack();
+  await expect(champ(centre, 'capacite').locator('input')).toHaveValue('33');
+  await centre.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(message(page, 'Modifications enregistrées')).toBeVisible();
+  // Une autre ligne, une autre visite : toujours au centre ; Échap rend le focus à la ligne.
+  await page.keyboard.press('Escape');
+  await expect(centre).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Baobab', exact: true })).toBeFocused();
+  await page.reload();
+  await page.getByRole('link', { name: 'Teranga', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Fiche Teranga' })).toBeVisible();
+  await verifierAccessibilite(page);
+});
+
+test('le panneau se tire, recouvre la liste sans la rétrécir, et garde sa largeur', async ({ page }) => {
+  await connecter(page, 'fatou', SALLES);
+  const tableau = page.locator('.df-tableau').first();
+  const avant = (await tableau.boundingBox())!.width;
+  await page.getByRole('link', { name: 'Baobab', exact: true }).click();
+  await expect(panneau(page)).toBeVisible();
+  expect((await tableau.boundingBox())!.width).toBe(avant);
+  // L'en-tête collant du tableau passe dessous.
+  const entete = (await page.locator('.ant-table-sticky-holder').boundingBox())!;
+  const place = (await panneau(page).boundingBox())!;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('.df-panneau') !== null, [place.x + 40, entete.y + entete.height / 2])).toBe(true);
+  const bord = panneau(page).getByRole('separator', { name: 'Largeur de la fiche' });
+  const { x, y, height } = (await bord.boundingBox())!;
+  await page.mouse.move(x + 4, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x - 96, y + height / 2, { steps: 4 });
+  await page.mouse.up();
+  const largeur = (await panneau(page).boundingBox())!.width;
+  expect(largeur).toBeGreaterThan(600);
+  await page.reload();
+  await expect.poll(async () => (await panneau(page).boundingBox())?.width).toBe(largeur);
+  // Un bouton que le panneau recouvrait vient en vue quand il prend le focus.
+  const actions = page.getByRole('button', { name: 'Actions sur Teranga' });
+  await actions.focus();
+  const b = (await actions.boundingBox())!;
+  expect(b.x + b.width).toBeLessThanOrEqual((await panneau(page).boundingBox())!.x);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`accessibilité de trois écrans, thème ${theme === 'light' ? 'clair' : 'sombre'} (axe)`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });

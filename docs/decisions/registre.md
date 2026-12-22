@@ -289,12 +289,12 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 ## 4 quater. Évolution en service
 
 ### DA-23 — Mise à jour d'une application en service
-- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions M1 à M13 de [conception-mise-a-jour.md](../conception-mise-a-jour.md)), sans code ; à relire avec les leçons du pilote avant toute réalisation. Ismaël peut revenir sur chacune (section 11 de la conception).
+- **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions M1 à M13 de [conception-mise-a-jour.md](../conception-mise-a-jour.md)) ; réalisation commencée le même jour, le pilote étant reporté par Ismaël après la fin du produit : M4 faite dans `spring-react`. Ismaël peut revenir sur chacune (section 11 de la conception).
 - **Contexte :** lot L3, chantier 8 ; suite de DA-01 et DA-02, et de la décision 4 du second pilote, validée le 8 déc. 2026 (« les demandes en cours finissent sous l'ancienne version »). Un essai du 22 déc. 2026 montre qu'un circuit modifié fait valider une étape par la mauvaise personne sur `spring-react`, sans migration ni avertissement.
 - **Options pour les circuits ouverts :** (a) ils finissent avec les étapes prévues à leur ouverture ; (b) ils sont fondus dans le nouveau circuit ; (c) ils recommencent ; (d) toute l'ancienne version de l'application reste à côté.
 - **Recommandation et raison :** (a) par défaut, (c) sur décision explicite. (b) suppose que deux étapes se valent ; (d) double les écrans et les droits pour quelques semaines de demandes.
 - **Autres choix :** modèle livré archivé dans le projet et `renames.json` versionné ; un plan unique, indépendant de la cible ; décisions de l'analyste dans une liste fermée, jamais du SQL ; répétition obligatoire sur une copie restaurée, dont le compte rendu ne donne que des nombres ; arrêt court, retour arrière par la sauvegarde.
-- **Conséquences :** nouveaux fichiers du projet (`renames.json`, `releases/`), capacité `formerCircuits/1`, entrée d'historique `migrated` ; rien à activer, aucun modèle existant ne change. D'ici la réalisation, ne pas mettre à jour une application qui a des circuits ouverts dont la définition change.
+- **Conséquences :** nouveaux fichiers du projet (`renames.json`, `releases/`), capacité `formerCircuits/1`, entrée d'historique `migrated` ; rien à activer, aucun modèle existant ne change. D'ici M7, une version qui change un circuit attend la fin des demandes ouvertes : l'application refuse de démarrer (M4).
 - **Principes :** P-18, P-03, P-04, P-05, P-07, P-14, P-16, P-17 ; aucun n'est modifié ; grille EXT-02 en section 11 de la conception.
 - **Preuves attendues :** section 10 de la conception (vecteurs du plan, quatre cas de circuit sur PostgreSQL, projet cloné, reprise après échec, montée de `rh-socle`).
 

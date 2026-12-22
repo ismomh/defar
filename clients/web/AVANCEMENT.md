@@ -149,9 +149,14 @@ Points ouverts :
 - Défaut trouvé sur les captures et corrigé : l'éditeur d'un filtre sur une relation montrait l'identifiant au lieu du nom.
 - Restent (L5-2 et L5-3) : colonnes, ordre et largeur, vues enregistrées, « ou », regroupement, Split View redimensionnable, Center Peek, Ctrl+K.
 
+## Conteneurs de la fiche, lot L5-2 (22 décembre 2026)
+
+- Première partie : la même fiche à côté de la liste (posée dessus, largeur réglable), au centre ou en pleine page, avec sa saisie. Description : `docs/client-web.md`.
+- Aucun changement du modèle, du contrat ni des serveurs.
+
 ## En cours
 
-- Rien.
+- L5-2, suite : vue partagée redimensionnable (dont `masterDetail`), puis colonnes, ordre et largeur ; fiche EXT-02 de `views` et `open`.
 
 ## Reste à faire
 
