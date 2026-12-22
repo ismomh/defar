@@ -113,6 +113,19 @@ describe('changements sensibles : circuits', () => {
     assert.match(une((l) => { accord(l).onNoApprover = 'skip'; }).titre, /saute une étape/);
     assert.match(une((l) => { delete cycle(l).transitions.find((t) => t.id === 'accorder').approval; }).titre, /ne demande plus d'approbation$/);
   });
+  test('remplacement d\'un approbateur absent : admis, élargi, réservé à un rôle ; gestion confiée à un rôle', () => {
+    assert.deepEqual(accord((f) => espace.fichiers.get(f)).delegation, { role: 'responsable-materiel' });
+    const tous = une((l) => { accord(l).delegation = true; });
+    assert.deepEqual([tous.etiquette, tous.apres], ['Circuit allégé', 'Tout utilisateur qu\'il choisit.']);
+    assert.match(tous.titre, /admet n'importe quel remplaçant$/);
+    assert.equal(une((l) => { accord(l).delegation = { role: 'controleur-materiel' }; }).etiquette, 'Circuit modifié');
+    const sans = clonerEspace(espace);
+    delete accord((f) => sans.fichiers.get(f)).delegation;
+    assert.deepEqual(releverSensibles(espace, sans), [], 'un remplacement qui n\'est plus admis n\'est pas signalé');
+    assert.match(releverSensibles(sans, espace)[0].titre, /admet qu'un approbateur absent soit remplacé$/);
+    const role = une((l) => { l(`${M}/roles.json`).roles.superviseur.replacements = 'write'; });
+    assert.equal(role.etiquette, 'Droit élargi');
+  });
   test('rôles d\'une transition', () => {
     assert.equal(une((l) => { cycle(l).transitions[0].roles.push('controleur-materiel'); }).etiquette, 'Droit élargi');
   });

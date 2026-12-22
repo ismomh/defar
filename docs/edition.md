@@ -123,6 +123,7 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `supprimerCircuit` | `module`, `fonctionnalite`, `circuit` — refusée tant qu'une transition le cite (`approval`) ; `approvals` vide disparaît |
 | `modifierRole` | `module`, `role`, `changements` (`label`, `description`) — accès, droits, paramètres, portée et condition ont leurs opérations |
 | `supprimerRole` | `module`, `role` — les références deviennent des anomalies introduites |
+| `confierRemplacements`, `retirerRemplacements` | `module`, `role` — le rôle nomme, ou ne nomme plus, un remplaçant pour un approbateur absent du module (rubrique `replacements`, [`conception-remplacements.md`](conception-remplacements.md), D5) |
 | `modifierRoleApplication` | `role`, `changements` (`label`, `description`), `inclure` et `retirer` (`module:rôle`) |
 | `supprimerRoleApplication` | `role` — les personas qui le portent deviennent des erreurs `role-applicatif-inconnu` |
 | `modifierFonctionnalite` | `module`, `fonctionnalite`, `changements` (`label`, `description`) |
@@ -179,6 +180,7 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `modifierCircuit`, `supprimerCircuit` | `circuit-inconnu`, `circuit-utilise`, `propriete-reservee` |
 | `modifierEtapeApprobation`, `retirerEtapeApprobation`, `deplacerEtapeApprobation` | `circuit-inconnu`, `position-perimee`, `derniere-etape` (« retirez le circuit de la transition qui le cite (…), puis supprimez le circuit »), `position-invalide` |
 | `modifierRole`, `supprimerRole` | `role-inconnu`, `propriete-reservee` |
+| `confierRemplacements`, `retirerRemplacements` | `role-inconnu`, `role-restreint` (rôle réservé à une structure, ou de portée autre que `all`), `deja-autorise`, `autorisation-inconnue` |
 | `modifierRoleApplication`, `supprimerRoleApplication` | `role-applicatif-inconnu`, `role-inconnu` (rôle de module à inclure), `role-non-inclus` |
 | `modifierFonctionnalite`, `supprimerEcran`, `supprimerRegle` | `fonctionnalite-inconnue`, `ecran-inconnu`, `regle-inconnue`, `propriete-reservee` |
 | `modifierVersionCatalogue` | `module-inconnu` (absent de `modules.catalog`), `version-obligatoire`, `version-non-satisfaite`, `parametres-invalides` (version inchangée) |

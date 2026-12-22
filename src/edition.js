@@ -924,14 +924,14 @@ function verifierSource(source) {
     value: () => typeof source.value === 'string' && /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)*$/.test(source.value),
     'options,value': () => typeof source.value === 'string' && source.options && typeof source.options === 'object' && !Array.isArray(source.options)
       && Object.keys(source.options).length > 0 && Object.values(source.options).every((x) => typeof x === 'string' && x),
-    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'at', 'outcome', 'signature'].includes(source.show),
-    'show,transition': () => typeof source.transition === 'string' && ['by', 'at', 'signature'].includes(source.show),
+    'show,step': () => typeof source.step === 'string' && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.step) && ['by', 'onBehalfOf', 'at', 'outcome', 'signature'].includes(source.show),
+    'show,transition': () => typeof source.transition === 'string' && ['by', 'onBehalfOf', 'at', 'signature'].includes(source.show),
     status: () => source.status === true,
     verification: () => source.verification === true,
   }[cles];
   if (!forme || !forme()) {
-    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|at|outcome|signature }, '
-      + '{ transition: "id", show: by|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
+    echec('la source d\'un champ est { value: "chemin" } (et options), { step: "circuit.etape", show: by|onBehalfOf|at|outcome|signature }, '
+      + '{ transition: "id", show: by|onBehalfOf|at|signature }, { status: true } ou { verification: true }', 'parametres-invalides');
   }
 }
 
@@ -2224,6 +2224,7 @@ const OPERATIONS = {
       settings: 'le droit sur un paramètre s\'accorde et se retire par accorderParametre et retirerParametre',
       scope: 'la portée se définit par definirPortee',
       for: 'la condition de rattachement se pose par conditionnerRole',
+      replacements: 'la gestion des remplacements se confie et se retire par confierRemplacements et retirerRemplacements',
     });
     if (changements.label === null) echec('le libellé d\'un rôle est obligatoire', 'parametres-invalides');
     fusionner(r, structuredClone(changements));
@@ -2721,6 +2722,20 @@ const OPERATIONS = {
     if (!(r.imports ?? []).includes(nom)) echec(`le rôle « ${role} » ne lance pas « ${nom} »`, 'autorisation-inconnue');
     r.imports = r.imports.filter((x) => x !== nom);
     if (!r.imports.length) delete r.imports;
+  },
+  // Remplacements d'approbateurs qu'un rôle gère (rubrique replacements, docs/conception-remplacements.md, D5).
+  confierRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (r.replacements) echec(`le rôle « ${role} » gère déjà les remplacements`, 'deja-autorise');
+    if (r.for || (r.scope !== undefined && r.scope !== 'all')) echec(`le rôle « ${role} » ne vaut que pour une partie des structures : la gestion des remplacements ne se confie qu'à un rôle sans condition, de portée « toutes »`, 'role-restreint');
+    r.replacements = 'write';
+  },
+  retirerRemplacements(espace, { module, role }) {
+    const r = roles(espace, module).roles[role];
+    if (!r) echec(`le rôle « ${role} » n'existe pas dans le module « ${module} »`, 'role-inconnu');
+    if (!r.replacements) echec(`le rôle « ${role} » ne gère pas les remplacements`, 'autorisation-inconnue');
+    delete r.replacements;
   },
   deposerFichierDImport(espace, { module, depot, nom }) {
     mettreEnPlace(espace, { depot, sorte: 'fichier-d-import', nom, module });

@@ -201,7 +201,7 @@ class ChargeurModeleTest {
     @Test
     void porteesEtCheminsDeCloisonnement() {
         Modele modele = Modeles.epreuveCloisonnement();
-        assertEquals(List.of("dataScope/1", "organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
         assertEquals(List.of("structure"), modele.entite("acces:Equipement").cloisonnement());
         assertEquals(List.of("demandeur", "structure"), modele.entite("acces:DemandeMateriel").cloisonnement());
         assertEquals(List.of("demande", "demandeur", "structure"), modele.entite("acces:LigneMateriel").cloisonnement());
@@ -219,7 +219,7 @@ class ChargeurModeleTest {
     @Test
     void organisationEtRolesReserves() {
         Modele modele = Modeles.epreuveCloisonnement();
-        assertEquals(List.of("dataScope/1", "organization/1", "settings/1"), modele.capacites());
+        assertEquals(List.of("dataScope/1", "delegation/1", "organization/1", "settings/1"), modele.capacites());
         assertEquals(new Organisation("rh-socle", "rh-socle:Structure", "parent", "niveau", "rh-socle:Agent", "structure"), modele.organisation());
         assertEquals(new RoleModule.Condition("SITE-NORD", true), modele.rolesDeModule().get("acces:demandeur-nord").pour());
         assertEquals(new RoleModule.Condition("SITE-NORD", false), modele.rolesDeModule().get("acces:responsable-nord").pour());

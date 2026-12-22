@@ -309,7 +309,7 @@ describe('fabrication d\'une application à primitives', () => {
     // La fabrication complète de l'application d'épreuve sur spring-react (Maven, PostgreSQL) est jouée par
     // l'intégration continue (job spring-react) ; ici, seulement ce que la chaîne lit de la cible.
     const { default: springReact } = await import('../cibles/spring-react/cible.js');
-    assert.deepEqual(springReact.capacites, ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
+    assert.deepEqual(springReact.capacites, ['dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1']);
     assert.deepEqual(springReact.voiesDeConfiguration, ['environnement']);
   });
 

@@ -392,7 +392,7 @@ describe('cloisonnement : résolution et chargeur', () => {
   test('/2 avec les deux capacités ; dataScope en segments ; scope dans moduleRoles', () => {
     const { modele } = resolu;
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['dataScope/1', 'organization/1', 'settings/1']);
+    assert.deepEqual(modele.capabilities, ['dataScope/1', 'delegation/1', 'organization/1', 'settings/1']);
     assert.deepEqual(capacitesRequises(modele).filter((c) => /organization|dataScope/.test(c)), ['dataScope/1', 'organization/1']);
   });
 
@@ -402,7 +402,7 @@ describe('cloisonnement : résolution et chargeur', () => {
     for (const e of Object.values(acces.domain.entities)) delete e.behaviors;
     for (const r of Object.values(acces.roles.roles)) delete r.scope;
     const { modele } = resoudreProjet(p);
-    assert.deepEqual(modele.capabilities, ['organization/1', 'settings/1']);
+    assert.deepEqual(modele.capabilities, ['delegation/1', 'organization/1', 'settings/1']);
     assert.ok(Object.values(modele.moduleRoles).every((r) => r.scope === undefined));
   });
 

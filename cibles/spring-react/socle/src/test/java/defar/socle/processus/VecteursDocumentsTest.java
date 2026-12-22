@@ -155,11 +155,11 @@ class VecteursDocumentsTest {
                     Map<String, Object> par = (Map<String, Object>) h.get("by");
                     jdbc.update("INSERT INTO " + Nommage.citer(Nommage.TABLE_HISTORIQUE) + " (\"id\", \"entite\", \"enregistrement\", \"sorte\", \"instant\", "
                             + "\"par\", \"par_libelle\", \"transition\", \"circuit\", \"circuit_ouvert\", \"etape\", \"issue\", \"etat_depart\", "
-                            + "\"etat_arrivee\", \"libelles\", \"source\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}'::jsonb, 'engine')",
+                            + "\"etat_arrivee\", \"libelles\", \"source\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'engine')",
                             UUID.fromString(uuid("h" + ++n)), ref, UUID.fromString(enregistrement), h.get("kind"), OffsetDateTime.parse((String) h.get("at")),
                             par.get("login"), par.get("label"), h.get("transition"), h.get("circuit"),
                             h.get("run") == null ? null : UUID.fromString(uuid((String) h.get("run"))), h.get("step"), h.get("outcome"), h.get("from"),
-                            h.get("to"));
+                            h.get("to"), Json.ecrire(h.get("onBehalfOf") == null ? Map.of() : Map.of("onBehalfOf", h.get("onBehalfOf"))));
                 }
                 return null;
             });

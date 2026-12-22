@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -36,7 +37,9 @@ import defar.socle.json.Json;
  * encore à l'historique : {@code _audit}, approbations passées).</li>
  * <li><b>Conservation</b> ({@code conservation}, facultative) : une ligne dont la dernière connexion est
  * plus ancienne n'est plus retenue (membres d'un rôle, libellé) et elle est supprimée (au plus une fois
- * par {@code rafraichissement}, lors d'une inscription).</li>
+ * par {@code rafraichissement}, lors d'une inscription). Une personne citée par un remplacement en cours ou à venir est
+ * gardée jusqu'à sa fin (docs/conception-remplacements.md, D13) : un congé plus long que la conservation ne lui fait
+ * perdre ni son rôle, ni son remplaçant.</li>
  * <li><b>Lecture</b> : membres d'un rôle et libellés sont toujours lus dans la base (dans la transaction
  * de l'action en cours s'il y en a une), pour voir ce qu'ont inscrit les autres instances. Seule la
  * session de l'utilisateur de la requête vient de la mémoire de l'instance ({@link #presentee}) : son
@@ -52,6 +55,7 @@ import defar.socle.json.Json;
 public final class AnnuairePersistant implements Annuaire {
 
     private static final String TABLE = Nommage.citer(Nommage.TABLE_UTILISATEURS);
+    private static final String REMPLACEMENTS = Nommage.citer(Nommage.TABLE_REMPLACEMENTS);
 
     private final JdbcTemplate jdbc;
     private final Clock horloge;
@@ -118,7 +122,9 @@ public final class AnnuairePersistant implements Annuaire {
             return;
         }
         dernierePurge = maintenant;
-        jdbc.update("DELETE FROM " + TABLE + " WHERE \"derniere_connexion\" < ?", limite());
+        List<Object> parametres = new ArrayList<>();
+        String condition = retenue(parametres);
+        jdbc.update("DELETE FROM " + TABLE + " WHERE NOT (" + condition + ")", parametres.toArray());
     }
 
     /** Dernière connexion la plus ancienne qu'on retient encore (conservation), ou {@code null}. */
@@ -132,7 +138,11 @@ public final class AnnuairePersistant implements Annuaire {
             return "TRUE";
         }
         parametres.add(limite());
-        return "\"derniere_connexion\" >= ?";
+        // La veille en temps universel : le dernier jour du remplacement n'est fini dans aucun fuseau.
+        LocalDate finAuPlusTot = LocalDate.ofInstant(horloge.instant(), ZoneOffset.UTC).minusDays(1);
+        parametres.add(finAuPlusTot);
+        return "(\"derniere_connexion\" >= ? OR EXISTS (SELECT 1 FROM " + REMPLACEMENTS + " r WHERE r.\"arrete_le\" IS NULL AND r.\"au\" >= ? AND "
+                + TABLE + ".\"login\" IN (r.\"absent\", r.\"remplacant\")))";
     }
 
     @Override

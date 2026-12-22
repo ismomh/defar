@@ -536,7 +536,7 @@ describe('renommer un document', () => {
   test('résumé du renommage : le document par son libellé et sa clé, bloc « documents », sans anomalie', async () => {
     const p = await proposer(documents, [{ op: 'renommer', genre: 'document', module: M, ancien: D, nouveau: 'bon-sortie' }]);
     assert.deepEqual(p.introduites, []);
-    assert.deepEqual(p.changements.map((c) => [c.bloc, c.resume]), [['documents', 'Renommage du document « Bon de sortie de matériel » (bon-de-sortie) en « bon-sortie » (22 références mises à jour).']]);
+    assert.deepEqual(p.changements.map((c) => [c.bloc, c.resume]), [['documents', 'Renommage du document « Bon de sortie de matériel » (bon-de-sortie) en « bon-sortie » (24 références mises à jour).']]);
   });
 
   test('trace des renommages : le renommage d\'un document accepté entre dans la trace des migrations', async () => {

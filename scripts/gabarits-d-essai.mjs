@@ -46,6 +46,8 @@ export const BON_DE_SORTIE = {
     lignes: [
       { libelle: 'Signature du magasin', champ: { name: 'visa_magasin_signature', type: 'button', largeur: 150 } },
       { libelle: 'Cadre réservé au magasin', champ: { name: 'cadre_reserve_magasin', type: 'text', multiline: true } },
+      { libelle: 'Visa du chef, à la place de', champ: { name: 'visa_chef_pour', type: 'text' } },
+      { libelle: 'Visa du magasin, à la place de', champ: { name: 'visa_magasin_pour', type: 'text' } },
       { libelle: 'Statut du document', champ: { name: 'statut_document', type: 'text' } },
       { libelle: 'Code de vérification', champ: { name: 'code', type: 'text', largeur: 160 } },
     ],
