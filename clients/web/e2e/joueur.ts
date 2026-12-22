@@ -1245,7 +1245,7 @@ export class Joueur {
       const bascule = source.querySelector('[role="switch"]');
       const case_ = source.querySelector<HTMLInputElement>('input[type="checkbox"]');
       const radio = source.querySelector<HTMLInputElement>('input[type="radio"]:checked');
-      for (const p of zone.querySelectorAll('[class*="placeholder"], .ant-input-data-count, .ant-input-number-suffix, .ant-radio-group, button')) p.remove();
+      for (const p of zone.querySelectorAll('dt, .df-masque, [class*="placeholder"], .ant-input-data-count, .ant-input-number-suffix, .ant-radio-group, button')) p.remove();
       return {
         texte: zone.innerText ?? zone.textContent ?? '',
         saisies,
@@ -1306,7 +1306,9 @@ export class Joueur {
 
   private async constaterValeurs(instance: Instance, ecran: Objet | null, valeurs: Objet): Promise<void> {
     for (const [chemin, attendu] of Object.entries(valeurs)) {
-      const bloc = ecran ? await this.champ(ecran, chemin, { titre: true }) : null;
+      let bloc = ecran ? await this.champ(ecran, chemin, { titre: true }) : null;
+      // Valeur que l'en-tête de la fiche met en avant : elle n'est plus répétée dessous.
+      if (ecran && (!bloc || !(await bloc.count()))) bloc = this.racine().locator(`[data-en-tete="${chemin}"]:not(.df-marque-de-fiche):visible`).first();
       if (!bloc || !(await bloc.count())) {
         // L'écran ne montre pas cet attribut : la valeur est observée hors de l'écran.
         const etat = await this.exiger('POST', '/api/essai/observer', { corps: { ...instance, paths: [chemin] } }, 'observation');

@@ -151,6 +151,11 @@
         "required": { "type": "boolean" },
         "unique": { "type": "boolean" },
         "readOnly": { "type": "boolean" },
+        "historyValues": {
+          "description": "false : le journal des modifications dit que la valeur a changé, sans garder ni l'ancienne ni la nouvelle (docs/conception-journal-probant.md, J4), par exemple pour un motif médical. Sans effet si l'objet n'est pas suivi (behaviors.history).",
+          "const": false,
+          "message": "historyValues ne s'écrit que pour taire les valeurs (false) : elles sont gardées par défaut"
+        },
         "default": {},
         "computed": { "$ref": "#/$defs/computed" }
       },
@@ -383,6 +388,11 @@
           "$ref": "#/$defs/memberName"
         },
         "readOnly": { "description": "Non modifiable par l'utilisateur (renseignée par défaut ou par le système).", "type": "boolean" },
+        "historyValues": {
+          "description": "false : le journal des modifications dit que la valeur a changé, sans garder ni l'ancienne ni la nouvelle (docs/conception-journal-probant.md, J4), par exemple pour un motif médical. Sans effet si l'objet n'est pas suivi (behaviors.history).",
+          "const": false,
+          "message": "historyValues ne s'écrit que pour taire les valeurs (false) : elles sont gardées par défaut"
+        },
         "default": {
           "description": "Valeur par défaut d'une relation vers un seul élément, donnée par une expression (ex. l'utilisateur connecté).",
           "$ref": "#/$defs/defaultExpr"
@@ -484,7 +494,7 @@
         "audit": { "type": "boolean", "default": true },
         "softDelete": { "type": "boolean", "default": true },
         "optimisticLock": { "type": "boolean", "default": true },
-        "history": { "description": "Historisation des versions.", "type": "boolean", "default": false },
+        "history": { "description": "Garder la trace des modifications (journal des modifications, docs/conception-journal-probant.md) : chaque création, modification et suppression, avec les valeurs changées, avant et après, la personne et ses rôles. Vaut aussi pour les objets que celui-ci contient. Lu par les rôles qui portent history sur l'objet.", "type": "boolean", "default": false },
         "dataScope": {
           "description": "Cloisonnement des données par structure (docs/conception-cloisonnement.md, décision 6) : relation vers-un vers l'entité des structures de l'organisation (« structure »), ou chemin de relations vers-un qui y aboutit (« beneficiaire.structure »). Avec un chemin, l'historique suit la personne réaffectée ; une relation directe fige la structure (et prend par défaut, à la création, celle de l'utilisateur). Demande la capacité « organization ».",
           "type": "string",

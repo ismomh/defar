@@ -153,7 +153,12 @@ Activés par défaut, désactivables entité par entité (ex. table de logs volu
 - Suppression logique
 - Verrouillage optimiste
 
-Optionnels : historisation des versions, cloisonnement des données (par structure, agence, etc.).
+Optionnels :
+
+- **Trace des modifications** (`"history": true`, [`conception-journal-probant.md`](conception-journal-probant.md)) : chaque création, modification et suppression laisse une entrée, avec les valeurs d'avant et d'après, la personne et le rôle exercé ; un export aussi. Les objets contenus (les lignes d'une demande) se suivent avec le leur. Rien n'est suivi tant que l'analyste ne le demande pas.
+  - Un attribut ou une relation qui porte `"historyValues": false` est tu : le journal dit qu'il a changé, sans garder ce qui était écrit. À poser sur un motif ou un commentaire qui peut dire une raison personnelle.
+  - Lire le journal est un droit à part : `"history": true` sur l'entité, dans `roles.json`. Sans lui, un rôle lit la fiche, pas ses anciennes valeurs.
+- **Cloisonnement des données** par structure (`dataScope`, voir « Organisation »).
 
 ### Contraintes et attributs calculés
 
@@ -244,6 +249,7 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - `roles` : rôles **du module** qui voient le composant.
   - `views` sur `table` ou `list` : de deux à huit **vues** de la liste, en onglets au-dessus d'elle ; la première est ouverte d'office. Une vue a un `name` (kebab-case, unique dans la liste, repris dans l'adresse et par un scénario), un `label`, un `filter` facultatif (règle `filter` de l'entité, ajoutée par « et » à celle du composant) et un `sort` facultatif, qui remplace le tri du composant. Elle restreint ce que la personne lit déjà et ne donne ni ne retire aucun droit : une restriction de sécurité reste dans `roles.json`. Pas de vues sur des lignes liées (`relation`), un tableau agrégé (`measure`) ou `selectable` ;
   - `open` sur `table` ou `list` : où s'ouvre une ligne tant que la personne n'a rien choisi pour cet écran, `side` (à côté, par défaut), `split` (vue partagée), `center` ou `page`. La ligne doit mener à un écran `form` de la même entité ou à la fiche générée. Sur un petit écran, la fiche prend toujours la page. Conception : [`conception-vues-et-ouverture.md`](conception-vues-et-ouverture.md) ;
+  - `header`, à la racine d'un écran `form` (pas dans `content`) : **en-tête de la fiche**, c'est-à-dire `reference`, `marks`, `subtitle` et `values`, des chemins d'attributs montrés autour du titre. De l'affichage seulement, sans effet sur les droits ([`conception-en-tete-de-fiche.md`](conception-en-tete-de-fiche.md)) ;
   - `group`, `measure`, `limit`, `source` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
   - `from`, `to`, `lane`, `color` sur `calendar` : **calendrier** (ci-dessous) ;
   - `id` (attribut global de wf) : nom d'un composant, unique dans l'écran, par lequel un scénario désigne un agrégat ou un calendrier.
@@ -475,7 +481,7 @@ Le workflow s'en sert : `"when": { "rule": "capaciteMax" }` sur la transition `s
 - **Approbateur absent** (`business-lifecycle` 2.7.0, déclaré en `^2.7`) : un circuit admet qu'une personne absente soit remplacée pendant une période, par tout utilisateur (`"delegation": true`) ou par un porteur d'un rôle du module (`"delegation": { "role": "chef-de-service" }`) ; sans l'option, personne ne la remplace. Chacun nomme son remplaçant dans l'application ; un rôle dont la rubrique `"replacements": "write"` de `roles.json` est posée le fait pour les autres, dans les circuits de son module (rôle sans `for`, de portée `all` ou sans portée : `remplacement-role-restreint` sinon). L'auteur et les personnes écartées le restent, il n'y a pas de chaîne, et qui a décidé en remplacement ne décide aucune autre étape du même tour ([`conception-remplacements.md`](conception-remplacements.md), [`execution.md`](execution.md), « Remplacements »).
 - Pour l'analyste, le workflow se dessine comme un diagramme d'états.
 - **Nom d'étape** (`business-lifecycle` 2.3.0) : une étape peut porter un `name` (identifiant en minuscules et tirets : `chef`, `controle-budget`), unique dans son circuit (`etape-en-double`) ; elle se désigne alors par `<circuit>.<nom>`, stable si l'on réordonne les étapes ou change leur libellé, et l'historique le garde (`step`). Facultatif : une étape sans nom se désigne par son rang ; un document qui cite une étape exige ce nom (« Documents d'un enregistrement » ci-dessous). Deux workflows d'une même entité qui déclarent le même identifiant de circuit rendent cette désignation ambiguë dès que l'un d'eux nomme ses étapes : erreur `etape-ambigue` (noyau, [`validateur.md`](validateur.md)). Le projet qui s'en sert déclare `business-lifecycle` en `^2.3`.
-- **Historique** : toute entité qui a un workflow a, sans rien déclarer, un journal en ajout seul des actes de son cycle de vie (création, transitions, décisions d'étape, clôtures de circuit), personnes et libellés figés, lisible par qui lit l'enregistrement ([`execution.md`](execution.md), « Historique » ; [`contrat-api.md`](contrat-api.md), « Historique »). Ce n'est pas `behaviors.history` (historisation des versions, différée).
+- **Historique** : toute entité qui a un workflow a, sans rien déclarer, un journal en ajout seul des actes de son cycle de vie (création, transitions, décisions d'étape, clôtures de circuit), personnes et libellés figés, lisible par qui lit l'enregistrement ([`execution.md`](execution.md), « Historique » ; [`contrat-api.md`](contrat-api.md), « Historique »). Ce n'est pas la trace des modifications (`behaviors.history`), qui garde les valeurs changées des entités que l'analyste choisit.
 
 - Un workflow est un fichier de fonctionnalité (`workflow.json`) avec `"type": "workflow"` ; le type est résolu par la dépendance déclarée vers le module qui le fournit (pas de champ `provider`). Les rôles cités sont des rôles du module ; une règle d'approbateur venant d'un autre module est préfixée (`rh-socle:managerOf`). Détails : [`types-elements.md`](types-elements.md).
 
@@ -929,6 +935,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | `organization` (`for` et `scope` d'un rôle, `behaviors.dataScope` d'une entité) | noyau | au besoin | `organization/1`, `dataScope/1` |
 | `documents` (`documents.json`, `renderOnly`, action `produce`) | noyau | au besoin, `requires: ["files"]` | `documents/1`, et `documentRows/1` pour des lignes répétées |
 | `sequences` (propriété `sequence` d'un attribut, action `assign`) | noyau | par défaut | `sequences/1` |
+| `changes` (`behaviors.history` d'une entité) | noyau | par défaut | `changes/1` |
 | `business-lifecycle` (cycle de vie, approbations) | catalogue | par défaut, `requires: ["notifications"]` | `systemTransitions/1`, `excludedApprovers/1`, `delegation/1` |
 | `planification` (type `job`) | catalogue | au besoin | `timers/1` |
 | `integrations` (type `service`, réaction `callService`) | catalogue | au besoin | `services/1` |

@@ -108,18 +108,20 @@ function sensDeLaPortee(a, b) {
   return 'autre';
 }
 
-/** Droits effectifs sur une entité, dépliés : { lire, create, update, delete, membres: { nom: 0 | 1 | 2 }, filtre }. */
+/** Droits effectifs sur une entité, dépliés : { lire, create, update, delete, history, membres: { nom: 0 | 1 | 2 }, filtre }. */
 const RANG = { none: 0, read: 1, write: 2 };
 const droitsDeplies = (d) => {
   const x = typeof d === 'string' ? { access: d } : objet(d);
   const rang = RANG[x.access] ?? 0;
-  return { x, rang, lire: rang >= 1, ...Object.fromEntries(['create', 'update', 'delete'].map((k) => [k, rang === 2 && x[k] !== false])), membres: objet(x.attributes), filtre: x.filter ?? null };
+  return { x, rang, lire: rang >= 1, ...Object.fromEntries(['create', 'update', 'delete'].map((k) => [k, rang === 2 && x[k] !== false])), history: rang >= 1 && x.history === true, membres: objet(x.attributes), filtre: x.filter ?? null };
 };
 
 function sensDesDroits(a, b) {
   const [p, q] = [droitsDeplies(a), droitsDeplies(b)];
-  let plus = ['lire', 'create', 'update', 'delete'].some((k) => q[k] && !p[k]);
-  let moins = ['lire', 'create', 'update', 'delete'].some((k) => p[k] && !q[k]);
+  // Lire le journal des modifications, c'est lire les valeurs d'avant : un droit de plus.
+  const DROITS = ['lire', 'create', 'update', 'delete', 'history'];
+  let plus = DROITS.some((k) => q[k] && !p[k]);
+  let moins = DROITS.some((k) => p[k] && !q[k]);
   for (const m of new Set([...Object.keys(p.membres), ...Object.keys(q.membres)])) {
     const [i, j] = [RANG[p.membres[m]] ?? p.rang, RANG[q.membres[m]] ?? q.rang];
     // Un membre qui suit simplement le niveau de l'entité ne se compte pas deux fois.

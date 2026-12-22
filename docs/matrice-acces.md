@@ -26,6 +26,8 @@ Toute voie qui n'est pas servie à tous répond `401` sans authentification (fam
 | `POST` | `/api/data/:module/:entite/:id/transitions/:transition` | enregistrement visible, transition de ses rôles, état de départ, approbateur attendu | `transitions`, `cloisonnement`, `portee`, `exclusions`, `anonyme` |
 | `POST` | `/api/data/:module/:entite/:id/transitions/:transition/validate` | comme la transition | `cloisonnement`, `anonyme` |
 | `GET` | `/api/data/:module/:entite/:id/_history` | comme la fiche ; les seules valeurs que la fiche montre | `historique`, `anonyme` |
+| `GET` | `/api/data/:module/:entite/:id/_changes` | enregistrement visible par un rôle qui a le droit `history` sur l'entité ; les seules valeurs que la fiche montre, et celles des lignes que la personne lit | `journal`, `anonyme` |
+| `GET` | `/api/data/:module/:entite/_changes` | suppressions et exports : droit `history` sans filtre et sur toutes les structures | `journal`, `anonyme` |
 | `GET` | `/api/data/:module/:entite/:id/_documents/:nom` | enregistrement visible par un rôle qui cite le document | `documents`, `anonyme` |
 | `GET` | `/api/data/:module/:entite/:id/:relation` | enregistrement visible, relation lisible, puis portée de l'entité liée | `cloisonnement`, `anonyme` |
 | `POST` | `/api/screens/:module/:ecran/validate` | écran d'une de ses fonctionnalités, droit de créer | `assistants`, `anonyme` |

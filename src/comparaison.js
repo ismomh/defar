@@ -66,7 +66,7 @@ const PROPRIETES_REGLE = {
 const PROPRIETES_EVENEMENT = { ...COMMUNES, entity: ['entité', 'f'], payload: ['charge utile', 'f'], delivery: ['livraison', 'f'] };
 const PROPRIETES_DROITS = {
   access: ['accès', 'm'], filter: ['filtre', 'm'], attributes: ['droits par attribut', 'mp'], operations: ['opérations permises', 'fp'],
-  create: ['droit de créer', 'm'], update: ['droit de modifier', 'm'], delete: ['droit de supprimer', 'm'],
+  history: ['lecture des modifications', 'f'], create: ['droit de créer', 'm'], update: ['droit de modifier', 'm'], delete: ['droit de supprimer', 'm'],
 };
 const PROPRIETES_ENTITE = {
   ...COMMUNES, display: ['attribut d\'affichage', 'm'], key: ['clé', 'f'], referenceList: ['liste de référence', 'f'],
@@ -84,6 +84,7 @@ const PROPRIETES_NOTIFICATION = {
   ...COMMUNES, entity: ['entité', 'f'], channels: ['canaux', 'mp'], subject: ['objet', 'm'], body: ['texte', 'm'], screen: ['écran ouvert', 'm'], to: ['destinataires', 'mp'],
 };
 const PROPRIETES_ECRAN = { ...COMMUNES, template: ['gabarit', 'm'], entity: ['entité', 'f'], id: ['identifiant', 'm'], roles: ['rôles autorisés', 'mp'] };
+const PROPRIETES_EN_TETE = { reference: ['référence de l\'en-tête', 'f'], subtitle: ['sous-titre de l\'en-tête', 'm'], values: ['valeurs mises en avant', 'fp'], marks: ['marques de l\'en-tête', 'fp'] };
 const PROPRIETES_COMPOSANT = {
   ...COMMUNES, subtitle: ['sous-titre', 'm'], content: ['texte', 'm'], hint: ['indication', 'f'], placeholder: ['texte indicatif', 'm'],
   bind: ['donnée affichée', 'f'], transition: ['transition', 'f'], operation: ['opération', 'f'], screen: ['écran ouvert', 'm'],
@@ -140,6 +141,7 @@ export function decrireDroits(L, module, entite, d) {
   const exceptions = Object.entries(d.attributes ?? {}).map(([a, n]) => `${L.membre(module, entite, a)} : ${ACCES[n] ?? n}`);
   if (exceptions.length) texte += `, sauf ${exceptions.join(', ')}`;
   if (d.filter) texte += `, ${filtreEnClair(L, module, d.filter)}`;
+  if (d.history) texte += ', avec la lecture des modifications (anciennes valeurs comprises)';
   return texte;
 }
 
@@ -378,7 +380,7 @@ function phrasesRoleCloisonne(lire, nom, libelle, a, b, emettre) {
 
 const COMPORTEMENTS = {
   audit: ['journal des modifications', true], softDelete: ['suppression logique', true],
-  optimisticLock: ['verrou optimiste', true], history: ['historique des versions', false],
+  optimisticLock: ['verrou optimiste', true], history: ['trace des modifications', false],
 };
 
 /** Comportements d'une entité changés, un par un : « suppression logique : oui (par défaut) → non ». */
@@ -1028,7 +1030,13 @@ function comparerEcran(L, module, fichier, avant, apres, sortie, ctx = {}) {
   const marquer = ctx.marquer ?? (() => {});
   const titre = titreEcran(apres.title ? apres : avant, fichier, ctx);
   const lisibleEcran = (k, v) => (k === 'entity' ? L.entite(module, v) : k === 'roles' && Array.isArray(v) ? v.map((r) => L.role(module, r)) : v);
-  const proprietes = phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content'], lisible: lisibleEcran });
+  // L'en-tête d'une fiche, partie par partie, ses attributs par leur libellé.
+  const membreDeLEcran = (doc) => (x) => (doc.entity ? L.membre(module, doc.entity, x) : x);
+  const lisibleEnTete = (_k, v) => (Array.isArray(v) ? v.map(membreDeLEcran(apres.entity ? apres : avant)) : membreDeLEcran(apres.entity ? apres : avant)(v));
+  const proprietes = [
+    ...phrasesProprietes(PROPRIETES_ECRAN, avant, apres, { ignorer: ['content', 'header'], lisible: lisibleEcran }),
+    ...phrasesProprietes(PROPRIETES_EN_TETE, avant.header, apres.header, { lisible: lisibleEnTete }),
+  ];
   if (proprietes.length) {
     sortie({ nature: 'modification', bloc, fichier, chemin: '', resume: `Écran ${titre} : ${proprietes.join(' ; ')}.`,
       technique: technique({ ...avant, content: undefined }, { ...apres, content: undefined }) });

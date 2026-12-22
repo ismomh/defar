@@ -2,6 +2,7 @@
 // Chaque fichier a déjà été validé contre son JSON Schema au chargement ; seuls les modules
 // valides sont examinés ici, pour ne pas produire d'erreurs en cascade.
 import { verifierCourriels } from './validateur-courriels.js';
+import { verifierEnTete } from './validateur-en-tete.js';
 import { tableauAExporter } from './tableaux-exportes.js';
 import { chargerProjet } from './projet.js';
 import { pointeur } from './anomalies.js';
@@ -15,7 +16,7 @@ import { verifierAppelSortant, verifierAbonnementsProduits, verifierCyclesDAppel
 import { REGLES_PLATEFORME, USAGES_EXPRESSION } from './regles.js';
 import {
   verifierIdentite, verifierOperateursDeSession, verifierDomaineExecution, verifierAppelNotification, noterNotificationUtilisee, verifierNotifications,
-  indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude,
+  indexerDonnees, verifierDonnees, verifierEssai, verifierScenarios, verifierCompletude, entitesSuivies,
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
 import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
@@ -651,6 +652,11 @@ class Verification {
             this.erreur('droit-attribut-incoherent', fichier, chemin,
               `l'accès « ${acces} » sur « ${membre} » dépasse celui de l'entité (« ${droits.access} »)`);
           }
+        }
+        if (droits.history && (droits.access === 'none' || !entitesSuivies(m.domain).has(nomEntite))) {
+          this.avertissement('journal-sans-effet', fichier, pointeur(...base, 'history'), droits.access === 'none'
+            ? `le rôle « ${nomRole} » lit les modifications de « ${nomEntite} » sans avoir accès à ses enregistrements : il n'en verra aucune`
+            : `les modifications de « ${nomEntite} » ne sont pas suivies (behaviors.history) : le rôle « ${nomRole} » n'aura rien à lire`);
         }
         const filtre = droits.filter;
         if (filtre?.expr !== undefined) this.verifierExpression(entite, nomEntite, filtre.expr, fichier, [...base, 'filter', 'expr'], { filtreDeRole: true });
@@ -1317,6 +1323,7 @@ class Verification {
         verifierIdsComposants(this, ecran.content, fichier);
         this.parcourirContenu(ecran.content, ['content'], contexte);
         verifierModeleEcran(this, ecran, fichier, contexte);
+        verifierEnTete(this, m, ecran, fichier);
       }
     }
   }

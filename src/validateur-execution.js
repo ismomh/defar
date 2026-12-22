@@ -701,6 +701,7 @@ export function verifierScenarios(v, m) {
         // Constat history : personas, transitions, circuits, étapes et états de l'entité observée, valeurs comme
         // celles d'une étape.
         if (attendu.history !== undefined) verifierConstatHistorique(v, m, attendu.history, visee, { fichier, personas, cheminAttendu, verifierValeurs });
+        if (attendu.changes !== undefined) verifierConstatModifications(v, m, attendu.changes, visee, { fichier, personas, cheminAttendu });
         if (attendu.document !== undefined) verifierConstatDocument(v, attendu.document, visee, { fichier, personas, cheminAttendu });
         // Spécimen de signature (renderOnly) : jamais écrit ni lu par une étape, sauf par les constats de l'observation.
         if (visee?.entite && etape.with) {
@@ -803,14 +804,7 @@ function verifierConstatHistorique(v, m, history, visee, { fichier, personas, ch
       const nom = entree[cle]?.persona;
       if (nom !== undefined && personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...chemin, cle, 'persona'), `« ${nom} » n'est pas un persona du jeu d'essai`);
     }
-    (entree.roles ?? []).forEach((ref, i) => {
-      const [nomModule, nom] = ref.split(':');
-      if (!v.connu(nomModule, pointeur(...chemin, 'roles', i), fichier)) return;
-      const cite = v.examinable(nomModule);
-      if (cite?.roles && !Object.hasOwn(cite.roles.roles ?? {}, nom)) {
-        v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'roles', i), `« ${nom} » n'est pas un rôle du module « ${nomModule} »`);
-      }
-    });
+    verifierRolesCites(v, entree.roles, chemin, fichier);
     for (const cle of ['transition', 'closedBy']) {
       if (entree[cle] === undefined || (cle === 'closedBy' && entree[cle] === 'deleted') || !visee || visee.m !== m) continue;
       v.verifierTransition(m, visee.nom, entree[cle], fichier, pointeur(...chemin, cle));
@@ -833,6 +827,74 @@ function verifierConstatHistorique(v, m, history, visee, { fichier, personas, ch
       }
     }
     verifierValeurs(entree.values, [...chemin, 'values']);
+  });
+}
+
+/** Rôles de module cités par une entrée attendue (« module:rôle »). */
+function verifierRolesCites(v, roles, chemin, fichier) {
+  (roles ?? []).forEach((ref, i) => {
+    const [nomModule, nom] = ref.split(':');
+    if (!v.connu(nomModule, pointeur(...chemin, 'roles', i), fichier)) return;
+    const cite = v.examinable(nomModule);
+    if (cite?.roles && !Object.hasOwn(cite.roles.roles ?? {}, nom)) {
+      v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'roles', i), `« ${nom} » n'est pas un rôle du module « ${nomModule} »`);
+    }
+  });
+}
+
+/** Entités suivies par le journal des modifications : behaviors.history, étendu à leurs compositions de proche en proche. */
+export function entitesSuivies(domaine) {
+  const entites = domaine?.entities ?? {};
+  const suivies = new Set(Object.keys(entites).filter((nom) => entites[nom].behaviors?.history === true));
+  for (const nom of suivies) {
+    for (const r of Object.values(entites[nom].relations ?? {})) if (r.composition && Object.hasOwn(entites, r.target)) suivies.add(r.target);
+  }
+  return suivies;
+}
+
+/**
+ * Constat changes d'une étape (docs/scenarios.md, « Journal des modifications ») : l'entité observée est suivie
+ * (journal-non-suivi) ; entity est une entité suivie du même module ; transition, une de ses transitions ; values ne
+ * cite que ses membres, et concealed ou before et after selon que le journal tait la valeur ou la garde.
+ */
+function verifierConstatModifications(v, m, changes, visee, { fichier, personas, cheminAttendu }) {
+  const entrees = Array.isArray(changes) ? changes : changes.last;
+  const base = [...cheminAttendu, 'changes', ...(Array.isArray(changes) ? [] : ['last'])];
+  const suivies = visee ? entitesSuivies(visee.m.domain) : null;
+  if (visee?.entite && !suivies.has(visee.nom)) {
+    v.erreur('journal-non-suivi', fichier, pointeur(...cheminAttendu, 'changes'),
+      `les modifications de « ${visee.nom} » ne sont pas suivies (behaviors.history) : son journal est toujours vide`);
+    return;
+  }
+  entrees.forEach((entree, k) => {
+    const chemin = [...base, k];
+    for (const cle of ['by', 'onBehalfOf']) {
+      const nom = entree[cle]?.persona;
+      if (nom !== undefined && personas && !personas[nom]) v.erreur('persona-inconnu', fichier, pointeur(...chemin, cle, 'persona'), `« ${nom} » n'est pas un persona du jeu d'essai`);
+    }
+    verifierRolesCites(v, entree.roles, chemin, fichier);
+    if (!visee?.entite) return;
+    const [nomModule, nom] = entree.entity === undefined ? [visee.m.nom, visee.nom] : entree.entity.includes(':') ? entree.entity.split(':') : [visee.m.nom, entree.entity];
+    if (nomModule !== visee.m.nom || !suivies.has(nom)) {
+      v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'entity'), `« ${entree.entity} » n'est pas une entité suivie du module « ${visee.m.nom} »`);
+      return;
+    }
+    if (entree.transition !== undefined && visee.m === m) v.verifierTransition(m, nom, entree.transition, fichier, pointeur(...chemin, 'transition'));
+    const entite = visee.m.domain.entities[nom];
+    for (const [membre, valeur] of Object.entries(entree.values ?? {})) {
+      const def = v.membre(entite, membre);
+      if (!def) {
+        v.erreur('reference-inconnue', fichier, pointeur(...chemin, 'values', membre), `« ${membre} » n'est ni un attribut ni une relation de « ${nom} »`);
+        continue;
+      }
+      const declare = entite.attributes?.[membre] ?? entite.relations?.[membre];
+      const tue = Boolean(declare?.renderOnly) || declare?.historyValues === false;
+      if (tue !== (valeur.concealed === true)) {
+        v.erreur('valeur-invalide', fichier, pointeur(...chemin, 'values', membre), tue
+          ? `le journal tait les valeurs de « ${membre} » : écrivez { "concealed": true }`
+          : `le journal garde les valeurs de « ${membre} » : écrivez { "before": …, "after": … }`);
+      }
+    }
   });
 }
 

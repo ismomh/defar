@@ -43,10 +43,13 @@ describe('changements sensibles : portée et droits', () => {
     assert.equal(r.apres, 'Toute personne qui porte ce rôle.');
   });
   test('droits élargis, retirés, filtre levé', () => {
-    const plus = une((l) => { roles(l)['controleur-materiel'].entities.Equipement = 'write'; });
+    const plus = une((l) => { roles(l)['controleur-materiel'].entities.Equipement = { access: 'write', history: true }; });
     assert.equal(plus.etiquette, 'Droit élargi');
     assert.match(plus.titre, /peut modifier « Équipement »$/);
-    assert.equal(plus.avant, 'Lecture.');
+    assert.equal(plus.avant, 'Lecture, avec la lecture des modifications (anciennes valeurs comprises).');
+    assert.equal(une((l) => { roles(l)['controleur-materiel'].entities.Equipement = { access: 'write' }; }).sens, 'autre', 'écrire en plus, lire le journal en moins');
+    const journal = une((l) => { roles(l)['responsable-materiel'].entities.Equipement = { access: 'read', history: true }; });
+    assert.equal(journal.etiquette, 'Droit élargi');
     const moins = une((l) => { delete roles(l)['controleur-materiel'].entities.Equipement; });
     assert.equal(moins.etiquette, 'Droit retiré');
     assert.equal(moins.apres, 'Aucun accès.');

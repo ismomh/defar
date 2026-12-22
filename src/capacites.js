@@ -174,6 +174,18 @@ export const CAPACITES_DU_NOYAU = {
       { fichier: 'element', type: 'workflow', motif: '/transitions/*/onComplete/*/assign', lieu: 'parent' },
     ],
   },
+  changes: {
+    label: 'Journal des modifications',
+    level: 'default',
+    description: 'Garder la trace des modifications d\'un objet : qui a changé quelle valeur, quand et à quel titre.',
+    // changes/1 : behaviors.history d'une entité (docs/conception-journal-probant.md, J2).
+    execution: ['changes/1'],
+    exploitation: ['Le journal n\'est jamais purgé : prévoir sa place et sa durée de conservation.'],
+    requires: [],
+    usages: [
+      { fichier: 'domaine', motif: '/entities/*/behaviors/history', valeurs: [true] },
+    ],
+  },
 };
 
 /**
@@ -195,15 +207,8 @@ export const CAPACITES_DU_NOYAU = {
 export const NOTIONS_DIFFEREES = {
   // behaviors.dataScope en est sorti avec l'étape 4 du cloisonnement (docs/conception-cloisonnement.md) :
   // exécuté par la référence (capacité dataScope/1), sa sonde est inversée dans tests/differe.test.js.
-  'behaviors.history': {
-    label: 'Historisation des versions',
-    effet: 'sansEffet',
-    preuve: 'docs/execution.md : history n\'a aucun effet dans la référence',
-    sonde: 'aucun historique servi',
-    consequence: 'aucune version antérieure d\'un enregistrement n\'est conservée ni servie',
-    executeePar: null,
-    lieux: [{ fichier: 'domaine', motif: '/entities/*/behaviors/history', valeurs: [true] }],
-  },
+  // behaviors.history en est sorti avec le journal des modifications (docs/conception-journal-probant.md, J2) : exécuté par
+  // la référence (capacité changes/1), sa sonde est inversée dans tests/differe.test.js.
   // approval.delegation en est sorti avec le remplacement d'un approbateur (docs/conception-remplacements.md) : exécuté
   // par la référence (capacité delegation/1), sa sonde est inversée dans tests/differe.test.js.
   'events.delivery.retries': {

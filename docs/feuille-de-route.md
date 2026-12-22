@@ -16,7 +16,7 @@
 | **L0** Gouvernance | **Fait** | — |
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel, délais par étape et lignes répétées d'un PDF faits** | saisie des lignes répétées dans le studio (maquette à valider) ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Fait le 22 décembre 2026** (DA-23, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), étapes 1 à 6) : décisions dans le studio, demandes en cours, répétition sur une copie, scénarios de mise à jour, montée d'un module du catalogue | l'étape 7 attend un cas : gabarit d'un document changé avec des demandes en cours, renommage d'un `job`, d'un `service` ou d'un événement |
-| **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) ; charge **faite** (DA-31, [`tenue-en-charge.md`](tenue-en-charge.md)) ; trois vues du studio **faites** (UX-A, UX-B, UX-C) ; matrice des voies d'accès **faite** ([`matrice-acces.md`](matrice-acces.md)) ; contrôles plus larges **faits** ; modèle de menace, audit des dépendances et règles du code écrit à la main **faits** ([`modele-de-menace.md`](modele-de-menace.md), [`code-specifique.md`](code-specifique.md)) | journal probant, tests de panne des événements (DA-11) |
+| **L4** Maturité pour la production | En cours ; installation, sauvegarde, supervision et livraison d'une version **faites** (DA-27, [`livraison.md`](livraison.md)) ; charge **faite** (DA-31, [`tenue-en-charge.md`](tenue-en-charge.md)) ; trois vues du studio **faites** (UX-A, UX-B, UX-C) ; matrice des voies d'accès **faite** ([`matrice-acces.md`](matrice-acces.md)) ; contrôles plus larges **faits** ; modèle de menace, audit des dépendances et règles du code écrit à la main **faits** ([`modele-de-menace.md`](modele-de-menace.md), [`code-specifique.md`](code-specifique.md)) ; tests de panne des événements **faits** (DA-11) ; journal probant **fait** dans les deux moteurs (DA-33, [`conception-journal-probant.md`](conception-journal-probant.md)) | écrans du journal probant, dont la maquette est à valider par Ismaël ; mesure de son coût au banc de charge |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait** : conteneurs de la fiche, vue partagée, colonnes réglables, vues d'une liste (DA-29) et leur saisie dans le studio, comparé à la maquette et corrigé ([`comparaison-l5-2.md`](design/ux-rt/comparaison-l5-2.md)) ; **studio utilisable sans IA fait** (DA-26, DA-28) ; automatismes et numérotation dans le studio **faits** (UX-L5) | L5-3, thème d'organisation (DA-16) |
 | **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel ; **remplacement d'un approbateur absent (20) fait** (DA-32) | retenu : actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), **étapes 1 et 2 faites** : connexion et comptes du studio, plusieurs projets, droits de conception, versions Git, export et import, écrans de la maquette UX-E, installation par Docker éprouvée en CI ([`studio-web.md`](studio-web.md)) | la mise en ligne, qui attend le serveur ; la connexion par Keycloak n'est éprouvée que contre un fournisseur simulé ; étapes 3 et 4 après le pilote |
@@ -35,7 +35,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | **fait** : versions du socle et du client, manifeste, Compose et HTTPS, restauration, supervision (DA-27) → tests de panne des événements (DA-11), **après A** | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | **fait** (DA-31) | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
-| **G. Contrôles et sécurité** | matrice des voies d'accès (**faite**), contrôles plus larges (9, **fait**), modèle de menace, audit des dépendances Java et règles du code écrit à la main (**faits**) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
+| **G. Contrôles et sécurité** | matrice des voies d'accès (**faite**), contrôles plus larges (9, **fait**), modèle de menace, audit des dépendances Java et règles du code écrit à la main (**faits**) → journal probant avec rôle exercé (D-H4, DA-33, **fait dans les moteurs**) → ses écrans | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
 | **I. Studio Web (L7)** | **faite** (22 décembre 2026) ; reste la mise en ligne, dès que le serveur existe | `src/studio-web/`, `deploiement/studio-web/` |
 | **H. Conceptions, sans code** | délégation et intérim (20, **conçu et codé**, DA-32), courriels (17, **conçu et codé**, DA-30), briefs de maquettes | `docs/` |
 
@@ -45,7 +45,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 
 Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus de maquette à produire, seulement à regarder.
 
-**Aucune maquette n'attend plus sa validation.** Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
+**Une maquette attend sa validation : UX-J**, les écrans du journal des modifications ([`design/maquettes/UX-J/`](design/maquettes/UX-J/README.md)). Validées le 22 décembre 2026 : UX-D (effet d'une mise à jour sur les données), UX-A, UX-B et UX-C (vue du bon, explication des droits, changements sensibles), UX-L5 (automatismes et numérotation), UX-S (écrans et scénarios sans IA), UX-E (accueil et projets du Studio Web).
 
 | Sujet | Attendu | Bloque |
 |---|---|---|
@@ -127,8 +127,8 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Contenu :**
   - charge (**réalisé le 22 décembre 2026**, [`tenue-en-charge.md`](tenue-en-charge.md), DA-31) : profil par couche, N+1, plans de la portée, banc reproductible, seuils fixés avant exécution pour **10 personnes en même temps et 100 000 demandes par an et par application** (cible donnée par Ismaël le 22 décembre 2026 ; chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
-  - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03, **réalisés le 22 décembre 2026**, [`modele-de-menace.md`](modele-de-menace.md)), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03, **réalisée**, [`code-specifique.md`](code-specifique.md) ; reste la réserve au bon, après L3) ;
-  - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
+  - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03, **réalisés le 22 décembre 2026**, [`modele-de-menace.md`](modele-de-menace.md)), journal probant (SEC-04, **réalisé dans les moteurs le 22 décembre 2026**, DA-33 ; écrans à suivre), politique de confiance des îlots (EXT-03, **réalisée**, [`code-specifique.md`](code-specifique.md), réserve au bon comprise) ;
+  - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11, **réalisés**) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
   - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
   - studio : vue du bon, explication des droits, revue sensible et scénarios **faites** (UX-A, UX-B, UX-C).
 - **Dépendances :** L3 pour les migrations seulement ; charge, exploitation et matrice des accès peuvent commencer tout de suite. Pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
@@ -189,14 +189,14 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ```text
 L0, L1 (reprise), L5-1 et conception de L3 : faits
       │
-      ├─ A. L3 ► G. journal probant
+      ├─ A. L3 (fait) ► G. journal probant (moteurs faits) ► ses écrans
       ├─ B. export Excel (fait) ► tâches ► reste des rapports
       ├─ C. L5-2 (fait) ► thème ► L5-3 et sélection de lignes
       ├─ D. studio sans IA (fait)
       ├─ I. Studio Web (L7), étapes 1 et 2
-      ├─ E. exploitation et livraison (L4)
-      ├─ F. charge (L4)
-      ├─ G. matrice des accès, contrôles (L4)
+      ├─ E. exploitation et livraison (L4, fait)
+      ├─ F. charge (L4, fait)
+      ├─ G. matrice des accès, contrôles (L4, fait)
       └─ H. conceptions 20, 17 ► leur réalisation
       │
       ▼

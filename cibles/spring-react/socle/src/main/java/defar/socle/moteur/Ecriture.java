@@ -49,14 +49,16 @@ public final class Ecriture {
      * @param technique    le lien masqué d'un enfant vers son parent se reçoit
      * @param sansControle chargement de jeux de données : ni validation ni événement
      * @param id           identifiant imposé au nouvel enregistrement, ou {@code null}
+     * @param auteur       qui écrit vraiment un enfant de composition, ou {@code null}
+     * @param roles        rôles qui lui permettent d'écrire le parent, pour le journal des modifications, ou {@code null}
      * @param parLaListe   ligne écrite par la liste de son parent, qui juge elle-même son nombre de lignes
      */
-    record Options(boolean interne, boolean technique, boolean sansControle, String id, Session auteur, boolean parLaListe) {
+    record Options(boolean interne, boolean technique, boolean sansControle, String id, Session auteur, List<String> roles, boolean parLaListe) {
         static final Options UTILISATEUR = new Options(false, false, false, null);
         static final Options INTERNE = new Options(true, false, false, null);
 
         Options(boolean interne, boolean technique, boolean sansControle, String id) {
-            this(interne, technique, sansControle, id, null, false);
+            this(interne, technique, sansControle, id, null, null, false);
         }
     }
 
@@ -470,7 +472,11 @@ public final class Ecriture {
         }
         auditer(enr, session, true);
         moteur.magasin.inserer(e, enr);
-        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, enr, enfants, options.sansControle(), auteurDes(session, options.auteur()));
+        List<String> createurs = options.roles() != null ? options.roles()
+                : moteur.rolesSur(session, ref).stream().filter(r -> r.droits().creer()).map(Acces.RoleSur::role).toList();
+        Journal.Contenus<List<Map<String, Object>>> contenus = moteur.journal().differer(
+                () -> ecrireCompositions(e, enr, enfants, options.sansControle(), auteurDes(session, options.auteur()), createurs));
+        List<Map<String, Object>> erreursEnfants = contenus.resultat();
         if (options.sansControle()) {
             return enr;
         }
@@ -485,6 +491,8 @@ public final class Ecriture {
         }
         // Historique : la création, avant les circuits qu'elle ouvre et la transition qui la suit.
         moteur.processus().consignerCreation(ref, (String) enr.get(Magasin.ID), session, rolesDeCreation);
+        moteur.journal().creation(e, enr, session, Journal.Acte.de(options.auteur(), options.roles() != null ? options.roles() : rolesDeCreation));
+        moteur.journal().ecrireLesContenus(contenus);
         moteur.processus().cycleDeVie(ref, "created", null, enr);
         moteur.processus().ouvrirCircuits(ref, (String) enr.get(Magasin.ID), session, false);
         return enr;
@@ -501,7 +509,7 @@ public final class Ecriture {
     }
 
     private List<Map<String, Object>> ecrireCompositions(Entite e, Map<String, Object> parent, Map<String, List<Map<String, Object>>> enfants, boolean sansControle,
-            Session auteur) {
+            Session auteur, List<String> roles) {
         List<Map<String, Object>> erreurs = new ArrayList<>();
         for (Map.Entry<String, List<Map<String, Object>>> composition : enfants.entrySet()) {
             Membre m = e.membre(composition.getKey());
@@ -516,14 +524,14 @@ public final class Ecriture {
                 valeurs.remove(m.inverse());
                 try {
                     if (id != null && existants.containsKey(id)) {
-                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true, auteur, true);
+                        modifier(Session.SYSTEME, cible, (String) id, valeurs, true, auteur, roles, true);
                         existants.remove(id);
                     } else {
                         valeurs.put(m.inverse(), parent.get(Magasin.ID));
                         // Un identifiant reçu ne se garde que pour un jeu de données (chargement sans contrôle, identifiant
                         // déterministe dérivé du parent par Chargement) : un client de l'API ne choisit jamais le sien.
                         String impose = sansControle && id instanceof String texte ? texte : null;
-                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose, auteur, true));
+                        creer(Session.SYSTEME, cible, valeurs, new Options(true, true, sansControle, impose, auteur, roles, true));
                     }
                 } catch (Probleme probleme) {
                     if (!probleme.code().equals(Probleme.VALIDATION)) {
@@ -539,7 +547,7 @@ public final class Ecriture {
                 rang++;
             }
             for (Object id : existants.keySet()) {
-                supprimer(Session.SYSTEME, cible, (String) id, true);
+                supprimer(Session.SYSTEME, cible, (String) id, true, auteur, roles);
             }
         }
         return erreurs;
@@ -573,11 +581,14 @@ public final class Ecriture {
 
     /** Modification dans la transaction en cours ; rend l'enregistrement tel qu'il est enregistré. */
     Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne) {
-        return modifier(session, e, id, entree, interne, null, false);
+        return modifier(session, e, id, entree, interne, null, null, false);
     }
 
-    /** @param auteur qui écrit vraiment un enfant de composition (écrit au nom du système), ou {@code null} */
-    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur, boolean parLaListe) {
+    /**
+     * @param auteur       qui écrit vraiment un enfant de composition (écrit au nom du système), ou {@code null}
+     * @param rolesDuParent rôles qui lui permettent de modifier le parent, ou {@code null}
+     */
+    Map<String, Object> modifier(Session session, Entite e, String id, Object entree, boolean interne, Session auteur, List<String> rolesDuParent, boolean parLaListe) {
         String ref = e.ref();
         Map<String, Object> avant = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, avant);
@@ -656,7 +667,11 @@ public final class Ecriture {
         apres.put(Magasin.VERSION, ((Number) avant.get(Magasin.VERSION)).intValue() + 1);
         auditer(apres, session, false);
         moteur.magasin.remplacer(e, apres);
-        List<Map<String, Object>> erreursEnfants = ecrireCompositions(e, apres, enfants, false, auteurDes(session, auteur));
+        List<String> roles = rolesDuParent != null ? rolesDuParent
+                : acces.roles().stream().filter(r -> r.droits().modifier()).map(Acces.RoleSur::role).toList();
+        Journal.Contenus<List<Map<String, Object>>> contenus = moteur.journal().differer(
+                () -> ecrireCompositions(e, apres, enfants, false, auteurDes(session, auteur), roles));
+        List<Map<String, Object>> erreursEnfants = contenus.resultat();
         List<Map<String, Object>> erreurs = ensemble(formats, validation.valider(e, avant, apres, session, enfants.keySet(), auteur, parLaListe), erreursEnfants);
         if (!erreurs.isEmpty()) {
             throw Probleme.invalide(erreurs);
@@ -664,6 +679,8 @@ public final class Ecriture {
         if (!session.systeme() && !moteur.acces(session, e, apres).modification()) {
             throw Probleme.interdit("cet enregistrement sortirait de votre périmètre");
         }
+        moteur.journal().modification(e, avant, apres, session, Journal.Acte.de(auteur, roles));
+        moteur.journal().ecrireLesContenus(contenus);
         moteur.processus().cycleDeVie(ref, "updated", avant, apres);
         return apres;
     }
@@ -709,7 +726,7 @@ public final class Ecriture {
     public void supprimer(Session session, String ref, String id) {
         Entite e = moteur.entite(ref);
         moteur.transaction(() -> {
-            supprimer(session, e, id, false);
+            supprimer(session, e, id, false, null, null);
             return null;
         });
         if (!session.systeme()) {
@@ -717,8 +734,11 @@ public final class Ecriture {
         }
     }
 
-    /** Suppression dans la transaction en cours. cascade : enfant d'une composition, supprimé avec son parent. */
-    void supprimer(Session session, Entite e, String id, boolean cascade) {
+    /**
+     * Suppression dans la transaction en cours. cascade : enfant d'une composition, supprimé avec son parent ;
+     * {@code auteur} et {@code rolesDuParent} : qui supprime vraiment, et au titre de quels rôles.
+     */
+    private void supprimer(Session session, Entite e, String id, boolean cascade, Session auteur, List<String> rolesDuParent) {
         String ref = e.ref();
         Map<String, Object> enr = moteur.magasin.lire(e, id);
         Acces acces = accesExige(session, e, enr);
@@ -733,17 +753,22 @@ public final class Ecriture {
         if (!cascade) {
             refuserSiUtilise(e, enr);
         }
-        for (Membre m : e.membres().values()) {
-            if (m.estRelation() && m.composition()) {
-                Entite cible = moteur.modele.entite(m.cible());
-                for (Map<String, Object> enfant : moteur.lies(e, enr, m)) {
-                    supprimer(Session.SYSTEME, cible, (String) enfant.get(Magasin.ID), true);
+        Session qui = auteurDes(session, auteur);
+        List<String> roles = rolesDuParent != null ? rolesDuParent
+                : acces.roles().stream().filter(r -> r.droits().supprimer()).map(Acces.RoleSur::role).toList();
+        Journal.Contenus<Void> contenus = moteur.journal().differer(() -> {
+            for (Membre m : e.membres().values()) {
+                if (m.estRelation() && m.composition()) {
+                    Entite cible = moteur.modele.entite(m.cible());
+                    for (Map<String, Object> enfant : moteur.lies(e, enr, m)) {
+                        supprimer(Session.SYSTEME, cible, (String) enfant.get(Magasin.ID), true, qui, roles);
+                    }
                 }
             }
-        }
+            return null;
+        });
         // Historique : clôture des circuits ouverts, « deleted », au nom de qui supprime.
-        moteur.processus().fermerCircuits(ref, id, "cancelled", session,
-                acces.roles().stream().filter(r -> r.droits().supprimer()).map(Acces.RoleSur::role).toList());
+        moteur.processus().fermerCircuits(ref, id, "cancelled", session, roles);
         if (e.comportements().suppressionLogique()) {
             Map<String, Object> supprime = new LinkedHashMap<>(enr);
             supprime.put(Magasin.SUPPRIME, true);
@@ -753,6 +778,8 @@ public final class Ecriture {
         } else {
             moteur.magasin.retirer(e, id);
         }
+        moteur.journal().suppression(e, enr, session, Journal.Acte.de(qui, roles));
+        moteur.journal().ecrireLesContenus(contenus);
         moteur.processus().cycleDeVie(ref, "deleted", enr, null);
     }
 

@@ -115,6 +115,7 @@ public final class Moteur {
     private final ParametresApplicatifs parametres = new ParametresApplicatifs(this);
     private final Reprises reprises = new Reprises(this);
     private final Exports exports = new Exports(this);
+    private final Journal journal = new Journal(this);
     /** Organisation en service : rôles réservés à une structure, garde de son écriture ({@code null} avant le constructeur). */
     private final Rattachements rattachements;
     /** Cloisonnement des données par structure ({@code dataScope}, {@code scope}) ; inactif sans entité cloisonnée. */
@@ -189,6 +190,11 @@ public final class Moteur {
     /** Export d'un tableau d'écran (docs/execution.md, « Export d'un tableau »). */
     public Exports exports() {
         return exports;
+    }
+
+    /** Journal des modifications des entités suivies. */
+    public Journal journal() {
+        return journal;
     }
 
     /**

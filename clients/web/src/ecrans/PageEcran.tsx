@@ -25,6 +25,7 @@ import { BandeauDeDecision, decisionsSansBouton, PanneauDApprobation } from './A
 import { PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
+import { sansRepetition } from './EnTete';
 import { ResumeDesErreurs } from './ResumeDesErreurs';
 import { PageDErreur, sorteDe } from './Erreurs';
 import { useFormulaire, type Formulaire } from './formulaire';
@@ -208,6 +209,9 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   const formulaire = useFormulaire(avecFormulaire && entite ? { ecran: refEcran, entite, id, creation: enCreation, affiches } : null);
   const conditions = useConditions(refEcran, contenu, formulaire);
   const garde = useGarde(formulaire?.modifie ?? false);
+  // Ce que l'en-tête de la fiche montre ne se répète pas dessous.
+  const lu = formulaire?.enregistrement ?? null;
+  const allege = useMemo(() => sansRepetition(contenu, meta, entite, ecran.header, lu), [contenu, ecran.header, entite, lu, meta]);
 
   // Cette fiche, ailleurs : sa pleine page, ou une liste qui l'ouvre dans ce même écran.
   const memeFiche = useCallback((suivant: Lieu): boolean => {
@@ -271,7 +275,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   if (formulaire?.chargement && !maitreDetail) return <div className="df-ecran" aria-busy="true"><Skeleton active paragraph={{ rows: 8 }} /></div>;
 
   const tableau = maitreDetail && entite ? tableauPrincipal(ecran, entite, contenu) : null;
-  const affiche = maitreDetail && id === null && !enCreation ? sansSelection(contenu, tableau) : contenu;
+  const affiche = maitreDetail && id === null && !enCreation ? sansSelection(contenu, tableau) : allege;
   const audit = formulaire?.enregistrement?._audit;
   const approbation = formulaire?.enregistrement?._approval ?? null;
   // Historique des actes du cycle de vie, sous le circuit, pour un enregistrement d'une entité qui en a un.

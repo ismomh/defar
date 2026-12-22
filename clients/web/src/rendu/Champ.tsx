@@ -78,7 +78,8 @@ async function lireAuChemin(api: Api, meta: MetaApplication, entite: Reference |
   return null;
 }
 
-function useValeurLiee(entite: Reference | null, valeurs: Valeurs | undefined, chemin: string, actif: boolean): unknown {
+/** Valeur au bout d'un chemin, lue sur l'élément lié quand l'enregistrement ne la porte pas. */
+export function useValeurLiee(entite: Reference | null, valeurs: Valeurs | undefined, chemin: string, actif: boolean): unknown {
   const { api } = useSocle();
   const { cle, meta } = useApplication();
   const premier = chemin.split('.')[0]!;
@@ -225,7 +226,7 @@ export function TableauDeComposition({ relation, colonnes, lignes, onChange, lec
         pagination={false}
         dataSource={lignes}
         rowKey={(l) => (typeof l.id === 'string' ? l.id : String(l._cle ?? ''))}
-        locale={{ emptyText: vide ?? 'Aucune ligne' }}
+        locale={{ emptyText: <span className="df-discret">{vide ?? 'Aucune ligne'}</span> }}
         scroll={{ x: 'max-content' }}
         columns={[
           ...colonnes.map((nom, k) => {

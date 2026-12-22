@@ -36,7 +36,7 @@ Validés le 1er décembre 2026.
 - **Attribut calculé** : `computed` exige une `description` et soit `expr` (JSON Logic), soit `"toImplement": true`.
 - **Contraintes prédéfinies** : `after`, `before`, `greaterThan`, `lessThan` (comparaison à un attribut `than` ou à une valeur `value`), `between`, `requiredIf` (condition JSON Logic `when`), plus `expr`. Le niveau `toImplement` est passé aux règles de validation (décision du 4 décembre 2026).
 - **Composition** : refusée vers l'entité d'un autre module.
-- **Comportements** : `history` (historisation) et `dataScope` (relation, ou chemin de relations, qui porte le cloisonnement) en plus des trois comportements par défaut. `history` est une notion différée ([`validateur.md`](validateur.md), « Capacités ») : `history: true` est relevé sans effet. `dataScope` est exécuté depuis l'étape 4 du chantier du cloisonnement (section « Organisation » ci-dessous).
+- **Comportements** : `history` (trace des modifications) et `dataScope` (relation, ou chemin de relations, qui porte le cloisonnement) en plus des trois comportements par défaut. `history` est exécuté depuis le journal des modifications (dernière section). `dataScope` est exécuté depuis l'étape 4 du chantier du cloisonnement (section « Organisation » ci-dessous).
 - **Chemins d'éléments** (`uses`, `extensionPoints`, `customizations`) : `catégorie.nom[.sous-élément]`, catégories `entities`, `enums`, `roles`, `rules`, `screens`, `features`, `api`, `events`, `elementTypes`.
 - **Opérations d'extension** : `add`, `hide`, `override`, `addFields`, `addActions`.
 - **Personnalisations** du manifeste : par module, une opération → liste de chemins (`{ "hide": ["screens.agent-carriere"] }`).
@@ -252,6 +252,12 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`screen`** : `views` (`$defs/listView`, de deux à huit) dans les attributs ajoutés. `open` n'a pas de définition propre : wf l'emploie déjà, avec un autre sens, sur `accordion` et `dropdown` ; ses quatre valeurs sur un tableau ou une liste sont contrôlées par le validateur (`ouverture-invalide`).
 - **`scenarios`** : `view` sur une étape `list`, avec `screen`.
 
+## En-tête d'une fiche
+
+[`conception-en-tete-de-fiche.md`](conception-en-tete-de-fiche.md) (22 décembre 2026).
+
+- **`screen`** : `header` (`$defs/header`), à la racine de l'écran et non dans `content`, qui reste au format de wf. Au moins une partie ; bornes de un à quatre éléments (trois pour `marks`), sans doublon. Le modèle d'écran et le type des valeurs sont contrôlés par le validateur.
+
 ## Export d'un tableau
 
 Étape 1 de [`conception-rapports.md`](conception-rapports.md) (22 décembre 2026).
@@ -270,3 +276,13 @@ Chantier de la mise à jour ([`conception-mise-a-jour.md`](conception-mise-a-jou
 - **`domain`** : `maxItems` sur une relation, de 1 à 1 000, admis seulement avec `composition: true` et `kind: "oneToMany"`. Cas : `composition-bornee`, `borne-hors-composition`, `borne-nulle`.
 - **`documents`** : `rows`, un objet par préfixe de champs numérotés (`relation`, `count` et `fields` obligatoires) ; une colonne n'admet que la source `value` (`$defs/valueSource`, partagée avec `fields`). `fields` peut être vide le temps d'une saisie : les champs du gabarit restent alors signalés libres. Cas : `lignes-repetees`, `rangees-sans-nombre`, `rangees-etape`.
 - **`primitives`** (`$defs/resolved`) : les capacités `documentRows/1` et `maxItems/1`.
+
+## Journal des modifications
+
+[`conception-journal-probant.md`](conception-journal-probant.md) (22 décembre 2026).
+
+- **`domain`** : `behaviors.history` prend effet ; propriété `historyValues` d'un attribut ou d'une relation, qui ne s'écrit que `false` (valeurs tues).
+- **`roles`** : `history`, qui ne s'écrit que `true`, dans la forme objet du droit sur une entité.
+- **`app`** : capacité `changes` sous `activations`.
+- **`scenarios`** : constat `changes`, liste d'entrées ou `{ "last": [...] }`, comme `history`.
+- **`primitives`** (`$defs/resolved`) : la capacité `changes/1`.

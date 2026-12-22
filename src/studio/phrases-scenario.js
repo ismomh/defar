@@ -211,6 +211,7 @@ function roleLu(x, ref) {
   return `« ${x.lire(`modules/${module}/roles.json`)?.roles?.[nom]?.label ?? nom} »`;
 }
 
+const MODIFICATIONS = { created: 'création', updated: 'modification', deleted: 'suppression' };
 const ACTES = { created: 'créé', transition: 'action', step: 'décision', closed: 'circuit clos', import: 'repris' };
 
 /** Phrase d'une attente (une clé de `expect`), et celle de chaque valeur attendue à part. */
@@ -236,6 +237,16 @@ function phrasesDesAttentes(x, etape, e) {
   if (a.history) {
     const entrees = Array.isArray(a.history) ? a.history : a.history.last ?? [];
     dire('history', `historique${Array.isArray(a.history) ? '' : ', en dernier'} : ${enListe(entrees.map((h) => [h.transition ? g(h.transitionLabel ?? x.transition(e, h.transition)) : h.stepLabel ? `décision ${g(h.stepLabel)}` : ACTES[h.kind] ?? h.kind, h.by?.persona ? `par ${x.persona(h.by.persona)}` : h.by?.system ? 'par le système' : '', h.onBehalfOf?.persona ? `en remplacement de ${x.persona(h.onBehalfOf.persona)}` : '', h.roles?.length ? `en qualité de ${enListe(h.roles.map((r) => roleLu(x, r)))}` : ''].filter(Boolean).join(' '))) || 'aucun acte'}`);
+  }
+  if (a.changes) {
+    const entrees = Array.isArray(a.changes) ? a.changes : a.changes.last ?? [];
+    const lue = (c) => {
+      const r = c.entity ? resoudre(c.entity, e?.module ?? x.module) : null;
+      const f = r ? { module: r.module, nom: r.nom } : e;
+      const valeurs = Object.entries(c.values ?? {}).map(([k, v]) => `${x.libelleMembre(f, k)} ${v.concealed ? 'changé, valeur non gardée' : [Object.hasOwn(v, 'before') && `de ${x.valeur(f, k, v.before)}`, Object.hasOwn(v, 'after') && `à ${x.valeur(f, k, v.after)}`].filter(Boolean).join(' ')}`);
+      return [MODIFICATIONS[c.kind], r && `(${x.L.entite(r.module, r.nom)})`, valeurs.length && `: ${valeurs.join(', ')}`, c.by?.persona ? `par ${x.persona(c.by.persona)}` : c.by?.system ? 'par le système' : '', c.roles?.length ? `en qualité de ${enListe(c.roles.map((y) => roleLu(x, y)))}` : ''].filter(Boolean).join(' ');
+    };
+    dire('changes', `modifications${Array.isArray(a.changes) ? '' : ', en dernier'} : ${enListe(entrees.map(lue)) || 'aucune'}`);
   }
   if (a.document) {
     const r = resoudre(String(a.document.name), e?.module ?? x.module);

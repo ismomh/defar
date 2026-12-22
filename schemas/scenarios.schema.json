@@ -270,6 +270,18 @@
             }
           ]
         },
+        "changes": {
+          "description": "Journal des modifications de l'instance et des enregistrements qu'elle contient (docs/scenarios.md, « Journal des modifications ») : les entrées attendues dans l'ordre et en même nombre, ou { \"last\": [...] } pour les dernières seulement. Chaque entrée ne compare que les champs, et que les attributs, qu'elle cite.",
+          "oneOf": [
+            { "type": "array", "items": { "$ref": "#/$defs/changesEntry" } },
+            {
+              "type": "object",
+              "properties": { "last": { "type": "array", "items": { "$ref": "#/$defs/changesEntry" }, "minItems": 1 } },
+              "required": ["last"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "document": {
           "description": "Document de l'instance (docs/scenarios.md, « Documents ») : produced true lit le document figé (valeurs.json joint au fichier de l'attribut attachTo), sinon le document à la demande calculé comme le système. Seuls les champs cités sont comparés, plus definitive, déduit de produced ; un champ de source verification s'écrit { \"resolves\": true }, un champ by d'une étape ou d'une transition { \"persona\": nom }.",
           "type": "object",
@@ -419,6 +431,33 @@
           "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$" }, "uniqueItems": true
         },
         "source": { "enum": ["engine"] }
+      },
+      "required": ["kind"],
+      "additionalProperties": false
+    },
+    "changesEntry": {
+      "description": "Entrée attendue du journal des modifications : seuls les champs cités sont comparés.",
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["created", "updated", "deleted"] },
+        "entity": { "description": "Entité de l'entrée, quand elle porte sur un enregistrement que l'instance contient (nom court ou « module:Entité »).", "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*:)?[A-Z][A-Za-z0-9]*$" },
+        "key": { "description": "Clé métier de l'enregistrement au moment de l'acte.", "type": ["string", "integer"] },
+        "transition": { "description": "Transition qui a changé ces valeurs.", "type": "string", "minLength": 1 },
+        "values": {
+          "description": "Par attribut changé : { \"before\", \"after\" }, ou { \"concealed\": true } si le journal tait la valeur. Un enregistrement lié s'écrit par sa clé métier ou { \"ref\": nom }, un fichier par son nom.",
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "object", "properties": { "before": {}, "after": {} }, "minProperties": 1, "additionalProperties": false },
+              { "type": "object", "properties": { "concealed": { "const": true } }, "required": ["concealed"], "additionalProperties": false }
+            ]
+          }
+        },
+        "by": { "$ref": "#/$defs/historyEntry/properties/by" },
+        "onBehalfOf": { "$ref": "#/$defs/historyEntry/properties/onBehalfOf" },
+        "roles": { "$ref": "#/$defs/historyEntry/properties/roles" },
+        "source": { "enum": ["user", "import", "reaction", "system"] },
+        "subscription": { "description": "Abonnement dont la réaction a écrit (source reaction).", "type": "string", "minLength": 1 }
       },
       "required": ["kind"],
       "additionalProperties": false

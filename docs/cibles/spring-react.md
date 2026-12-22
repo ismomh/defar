@@ -577,6 +577,18 @@ L'évaluateur Java (`Evaluateur`) est le portage de `src/evaluation.js` : mêmes
 - le contexte d'évaluation est typé (`Contexte` : données, paramètres, horloge, fuseau, utilisateur,
   registre des règles) ; un fuseau inconnu est refusé à sa lecture.
 
+## Journal des modifications
+
+`behaviors.history` d'une entité (capacité `changes/1` ; [`conception-journal-probant.md`](../conception-journal-probant.md)), portage de `src/execution/journal.js` ; comportement dans [`execution.md`](../execution.md).
+
+- `defar.socle.moteur.Journal` écrit `defar_modification` (tables du système version 15) dans la transaction de l'écriture, y compris celle d'une reprise ou d'une réaction. Colonnes `contenants` (index GIN, pour lire un enregistrement avec ses lignes), `valeurs` et `contenu` en `jsonb`.
+- L'export est inscrit après sa lecture, qui est une transaction en lecture seule, et avant que le fichier ne soit rendu.
+- L'application n'a ni route ni requête qui modifie ou efface une entrée ; un administrateur de la base le peut, et le bon l'écrit.
+- **À la mise à jour** (`JournalEnMigration`) : les noms d'attributs, d'entités, de compositions et de transitions et les codes renommés suivent ; les libellés, les rôles et les filtres d'un export restent tels que la personne les a vus. La mise à jour elle-même n'écrit rien au journal : le déplacement des enregistrements d'un état retiré est à l'historique (`migrated`), une valeur remplacée par `update.json` est au script de migration.
+- Désactiver `history` garde la table et ses entrées, qui ne sont plus servies.
+- **Refus d'accès** (J8) : chaque `403` d'une personne connectée écrit au journal technique une ligne `WARN` « Accès refusé à … », avec `utilisateur` et `code`, la méthode et le chemin sans clé métier, et la référence de la requête. Ni valeur reçue, ni ligne en base ; un `404` n'est pas inscrit.
+- Tests : `JournalALEssaiTest`, `MigrationDuJournalTest`, constat `changes` des scénarios au rang 3 et famille `journal` au rang 4.
+
 ## Base de données
 
 Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colonnes typées, des clés
@@ -584,7 +596,8 @@ Le schéma se déduit du modèle (`SchemaSql`) : une table par entité, des colo
 par relation à plusieurs-plusieurs, et les tables du système (`defar_evenement`, `defar_approbation`,
 `defar_notification`, `defar_echec`, `defar_fichier`, `defar_utilisateur`, `defar_donnee_initiale`,
 `defar_minuteur`, `defar_appel`, `defar_tentative`, `defar_parametre`, `defar_parametre_journal`,
-`defar_historique`, `defar_compteur`, `defar_reprise`, `defar_reprise_ligne`, `defar_courriel`).
+`defar_historique`, `defar_compteur`, `defar_reprise`, `defar_reprise_ligne`, `defar_courriel`,
+`defar_remplacement`, `defar_modification`).
 
 | Type du modèle | Colonne |
 |---|---|
@@ -724,7 +737,7 @@ référence (`defar/suivi-achats/delais.json`, écrit par `outils/delais-de-refe
 - `defar.socle.moteur.Exports` choisit le tableau dans l'écran filtré pour la session (`defar.socle.modele.Tableaux`), lit la liste (`Lecture.listerTout`) ou la synthèse (`Agregation`) et rend les valeurs canoniques ; `defar.socle.tableur.Classeur` écrit le classeur et le CSV avec `java.util.zip` et un écrivain XML en flux, sans POI.
 - Toute la lecture se fait sur **une seule image des données** : transaction en lecture seule au niveau `REPEATABLE READ` (`Magasin.lectureSurUneImage`).
 - Un filtre que la base ne sait pas exécuter seule (attribut calculé en mémoire) garde sa limite de 10 000 candidats et son refus `400`.
-- Une ligne du journal technique par export : écran, format, personne, nombre de lignes et de colonnes, durée ; ni filtre ni valeur. Le journal probant viendra avec le lot L4.
+- Une ligne du journal technique par export : écran, format, personne, nombre de lignes et de colonnes, durée ; ni filtre ni valeur. Si l'entité est suivie, l'export s'inscrit aussi en base (« Journal des modifications »).
 - Mesuré le 22 décembre 2026 : 19 002 lignes sur 6 colonnes en 2 s environ, classeur de 397 Ko.
 - Tests : `VecteursTableauTest` (`tests/vecteurs/tableau.json`), `ExportsTest` (exports de `suivi-achats`, `conges` et `epreuve-cloisonnement` égaux à ceux de la référence, écrits par `outils/exports-de-reference.mjs`), `VecteursExportsTest`.
 

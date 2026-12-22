@@ -25,7 +25,7 @@ Défaut trouvé au passage : un message flottant de maquette (« Commande passé
 
 | Écart | Raison |
 |---|---|
-| Sous-titre et valeurs prioritaires (montant en grand, date, fournisseur), référence devant l'objet | le modèle ne dit pas encore quels attributs mettre en avant : en-tête déclaré, avec le thème d'organisation (DA-16, [`conception-theme-bceao.md`](conception-theme-bceao.md)) |
+| Sous-titre et valeurs prioritaires (montant en grand, date, fournisseur), référence devant l'objet | **fait depuis** : en-tête déclaré par l'écran ([`conception-en-tete-de-fiche.md`](../../conception-en-tete-de-fiche.md)) |
 | Actions en bas plutôt que sous le titre, sur grand écran | la rangée de boutons est placée par l'analyste dans l'écran ; elle reste à un seul endroit, toujours en vue |
 | Circuit détaillé (tours précédents, étape dépliable), historique en onglet avec son compte, circuit prévu « Après la soumission » | [`conception-suivi-approbations.md`](conception-suivi-approbations.md), pas encore réalisée |
 | Cases à cocher et actions sur plusieurs lignes | chantier 21 |

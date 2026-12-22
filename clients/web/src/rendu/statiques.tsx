@@ -10,6 +10,7 @@ import {
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import type { Reference } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
+import { ReferenceEtMarques, ValeursEnAvant } from '../ecrans/EnTete';
 import { membresLies, resoudreChemin, valeurAuChemin } from '../modele/modele';
 import { estVide, texteDeValeur } from '../modele/valeurs';
 import { ValeurLue } from './Champ';
@@ -56,15 +57,19 @@ export function Titre({ c }: { c: Composant }) {
   const designation = niveau === 1 && ecran.template !== 'masterDetail' && ecran.template !== 'wizard' ? formulaire?.enregistrement?._display : undefined;
   const titre = texte(c, 'title') ?? '';
   const surtitre = designation && designation !== titre ? titre : null;
+  // En-tête déclaré par l'écran : sous le titre principal de la fiche, seul endroit où le contenu s'en allège.
+  const deFiche = niveau === 1 && ecran.template === 'form';
   const reperes: Noeud[] = surtitre !== null ? c.contenu.filter((n) => estComposant(n, 'field')) : [];
   const visibles = c.contenu.filter((n) => !(rangees as Noeud[]).includes(n) && !reperes.includes(n));
   return (
     <div className={`df-titre df-titre-${niveau}`}>
       <div className="df-titre-textes">
-        {surtitre !== null ? (
+        {surtitre !== null || (deFiche && designation && ecran.header) ? (
           <div className="df-surtitre">
-            <span>{surtitre}</span>
+            <ReferenceEtMarques partie="reference" />
+            {surtitre !== null ? <span>{surtitre}</span> : null}
             {reperes.length ? <ContexteEmplacement.Provider value="titre"><Contenu noeuds={reperes} /></ContexteEmplacement.Provider> : null}
+            <ReferenceEtMarques partie="marques" />
           </div>
         ) : null}
         <div className="df-titre-ligne">
@@ -72,6 +77,7 @@ export function Titre({ c }: { c: Composant }) {
           {niveau === 1 && deListe && compte !== null && noms ? <span className="df-compte">{compte} {minuscule(compte > 1 ? noms.plural : noms.singular)}</span> : null}
         </div>
         {sousTitre ? <p className="df-sous-titre">{sousTitre}</p> : null}
+        {deFiche ? <ValeursEnAvant /> : null}
       </div>
       {visibles.length || rangees.length ? (
         <div className="df-titre-actions">

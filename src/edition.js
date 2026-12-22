@@ -1545,7 +1545,7 @@ const OPERATIONS = {
     const doc = ecranDe(espace, module, ecran);
     verifierObjet(changements, 'changements');
     for (const cle of Object.keys(changements)) {
-      if (!['title', 'description', 'template', 'entity'].includes(cle)) echec(`« ${cle} » ne se change pas ainsi : seuls title, description, template et entity (le contenu se modifie composant par composant)`);
+      if (!['title', 'description', 'template', 'entity', 'header'].includes(cle)) echec(`« ${cle} » ne se change pas ainsi : seuls title, description, template, entity et header (le contenu se modifie composant par composant)`);
     }
     if (changements.entity) entite(espace, module, changements.entity);
     if (changements.title === null || changements.template === null) echec('le titre et le gabarit d\'un écran sont obligatoires');
