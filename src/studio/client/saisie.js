@@ -334,6 +334,9 @@ function statutDe(r, cle, element) {
   return { cle, variant: erreurs.length ? 'avertissement' : 'succes', texte: textes.join(' '), liens };
 }
 
+/** Tenue quand les saisies déjà parties ont leur réponse. */
+export const apresLesSaisies = () => enFile(async () => {});
+
 /**
  * Envoie une saisie (POST /api/saisies) pour l'élément d'une fiche, puis redessine depuis la réponse. `hote` : le
  * champ ou le formulaire d'où elle part (le refus s'y affiche). `aBlanc` : confirmation d'une suppression. Rend la

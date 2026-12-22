@@ -25,6 +25,8 @@ const lire = (d) => ouvrirEspace(d, { catalogue, tolerant: true });
 const COMMANDES = {
   /** Changements d'une version à l'autre, en phrases. */
   comparer: ({ avant, apres }) => ({ changements: comparer(lire(avant), lire(apres)).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
+  /** Fin de l'essai d'une personne. */
+  quitterEssai: ({ personne }) => studio.quitterEssai(personne),
   /** Brouillon ouvert avec le contenu d'une version antérieure ou d'une archive. */
   repartir: async ({ source, nom, demande, origine, acteur }) => {
     const r = await avecActeur(acteur, () => studio.session.section(() => repartirDUneVersion(dossier, source, { nom, demande, origine, catalogue, ecrivain: 'studio web' })));

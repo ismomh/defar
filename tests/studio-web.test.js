@@ -380,6 +380,10 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.paul.aller(r.corps.url)).status, 403, 'le billet a servi');
     const meta = await qui.fatou.aller(`${banc.config.adresseEssai}/api/meta/public`);
     assert.equal(meta.status, 200, meta.texte);
+    assert.equal(meta.entetes.get('x-frame-options'), 'SAMEORIGIN');
+    const page0 = await qui.fatou.aller(`${banc.config.adresseEssai}/__essai`);
+    assert.equal(page0.entetes.get('x-frame-options'), 'DENY');
+    assert.match(page0.texte, /Essai de .+données fictives/s);
     const [cookiesStudio, cookiesEssai] = [banc.config.adresse, banc.config.adresseEssai].map((a) => qui.fatou.cookies.get(new URL(a).host));
     assert.deepEqual([[...cookiesStudio.keys()], [...cookiesEssai.keys()]], [['defar-studio'], ['defar-essai']]);
 
@@ -388,6 +392,30 @@ describe('Studio Web : projets, membres et travail', () => {
     const page = await qui.fatou.aller(m.corps.url, { suivre: true });
     assert.equal(page.status, 200);
     assert.match(page.texte, /<html/);
+  });
+
+  test('un essai par personne : chacun ses données, les quitter n\'arrête que le sien', async () => {
+    const E = banc.config.adresseEssai;
+    const heure = async (n) => (await n.aller(`${E}/api/essai/horloge`)).corps?.instant;
+    for (const n of [qui.fatou, qui.moussa]) {
+      const r = await n.appeler('POST', `${P}/api/essayer`);
+      assert.equal(r.status, 200, r.texte);
+      assert.equal((await n.aller(r.corps.url, { suivre: true })).status, 200);
+    }
+    const depart = await heure(qui.fatou);
+    assert.equal((await qui.fatou.aller(`${E}/api/essai/horloge`, { methode: 'POST', corps: { advance: 'P1D' } })).status, 200);
+    assert.notEqual(await heure(qui.fatou), depart);
+    assert.equal(await heure(qui.moussa), depart, 'l\'essai de Moussa n\'a pas bougé');
+    // L'en-tête qui nomme la personne ne se pose pas de l'extérieur.
+    assert.notEqual((await qui.fatou.aller(`${E}/api/essai/horloge`, { entetes: { 'x-defar-acteur': Buffer.from(JSON.stringify({ id: banc.idDe('moussa'), nom: 'x' })).toString('base64url') } })).corps.instant, depart);
+    await qui.fatou.aller(`${E}/api/essai/reinitialiser`, { methode: 'POST', corps: {} });
+    assert.equal(await heure(qui.fatou), depart);
+
+    assert.equal((await qui.fatou.aller(`${E}/__essai/quitter`, { methode: 'POST', entetes: { origin: 'https://ailleurs.exemple' } })).status, 403);
+    const fin = await qui.fatou.aller(`${E}/__essai/quitter`, { methode: 'POST', entetes: { origin: E } });
+    assert.deepEqual(fin.corps, { projet: `${banc.config.adresse}${P}/` });
+    assert.equal((await qui.fatou.aller(`${E}/__essai`)).status, 403);
+    assert.equal(await heure(qui.moussa), depart);
   });
 
   test('le journal dit qui a fait quoi, sans contenu saisi', () => {

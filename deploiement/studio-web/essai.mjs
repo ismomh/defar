@@ -76,6 +76,7 @@ try {
   const recue = await application.goto(essai.corps.url);
   assert.equal(recue.status(), 200);
   assert.equal(new URL(application.url()).hostname, env.DEFAR_NOM_ESSAI);
+  await application.getByRole('heading', { name: 'Essai de Prêt de matériel' }).waitFor();
   await application.close();
 
   dire('export');

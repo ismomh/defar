@@ -20,6 +20,7 @@ import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerMains } from './main.js';
 import { pageAccueil, pageNouveau } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
+import { pageEssai, POLITIQUE_ESSAI } from './page-essai.js';
 import { copierModele, MODELES } from './modeles.js';
 import { ancreSure, creerPositions } from './positions.js';
 import { creerProcessus, environnementDUnProjet } from './processus.js';
@@ -33,6 +34,8 @@ const STUDIO = new URL('../studio/', import.meta.url);
 const COOKIE = 'defar-studio';
 const COOKIE_CONNEXION = 'defar-connexion';
 const COOKIE_ESSAI = 'defar-essai';
+/** Fichiers des pages de la passerelle servis aussi sur l'adresse de l'essai. */
+const FICHIERS_ESSAI = ['/pages.css', '/theme.js', '/entree.js', '/essai.js'];
 const EXTRAIRE = fileURLToPath(new URL('./extraire.js', import.meta.url));
 const CORPS_MAX = 64 * 1024;
 const PHRASE_MAX = 200;
@@ -179,7 +182,7 @@ export function creerPasserelle(config) {
    * Transmet une requête et sa réponse. `adapter(corps)` change une réponse JSON réussie, `page(texte)` une page. Sans réponse dans le délai, le
    * processus du projet est tué : un calcul sans fin n'arrête que lui, et la requête suivante le relance.
    */
-  function transmettre(req, res, { port, jeton = null, projet, chemin, personne = null, adapter = null, page = null, nom = null, valide = null }) {
+  function transmettre(req, res, { port, jeton = null, projet, chemin, personne = null, adapter = null, page = null, nom = null, valide = null, encadre = false }) {
     return new Promise((fini) => {
       const liberer = processus.occuper(projet);
       let abonne = null;
@@ -187,7 +190,8 @@ export function creerPasserelle(config) {
       const delai = valide ? null : setTimeout(() => { depasse = true; processus.tuer(projet); }, limites.requete);
       const finir = () => { clearTimeout(delai); if (abonne) flux.delete(abonne); liberer(); fini(); };
       const amont = request({ host: '127.0.0.1', port, path: chemin, method: req.method, headers: { ...transmis(req.headers), ...(jeton ? { 'x-defar-jeton': jeton } : {}), ...(personne ? { [ENTETE_ACTEUR]: ecrireActeur(personne) } : {}) } }, (rep) => {
-        const entetes = { ...transmis(rep.headers), ...SURS };
+        // L'application à l'essai s'affiche dans le cadre de la page d'essai, de même origine, et nulle part ailleurs.
+        const entetes = { ...transmis(rep.headers), ...SURS, ...(encadre ? { 'x-frame-options': 'SAMEORIGIN' } : {}) };
         if ((adapter || page) && rep.statusCode < 300) {
           const morceaux = [];
           rep.on('data', (m) => morceaux.push(m));
@@ -246,11 +250,12 @@ export function creerPasserelle(config) {
     const suite = recherche.size ? `?${recherche}` : '';
     if (regle.acte === 'lire') {
       const cible = await processus.ouvrir(projet);
+      const version = regle.adapter === 'essai' ? (await revisions.lister(projet, { limite: 1 }))[0] ?? null : null;
       const encoreValide = () => Boolean(sessions.valable(session) && registre.personne(personne.id) && registre.droit(projet, personne.id));
       return transmettre(req, res, {
-        ...cible, chemin: `${chemin}${suite}`,
+        ...cible, personne, chemin: `${chemin}${suite}`,
         ...(regle.flux ? { valide: encoreValide, nom: projet } : {}),
-        ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible })) } : {}),
+        ...(regle.adapter ? { adapter: (corps) => (regle.adapter === 'moteur' ? moteurVu(corps, projet, personne) : adresseDEssai(corps, { sorte: regle.adapter, personne, projet, cible, version })) } : {}),
       });
     }
     if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
@@ -302,9 +307,12 @@ export function creerPasserelle(config) {
   }
 
   /** Réponse de « Essayer » ou des maquettes : l'adresse locale devient un billet à usage unique vers l'adresse d'essai. */
-  function adresseDEssai(corps, { sorte, personne, projet, cible }) {
-    if (sorte === 'essai') cible.projet.essai = Number(new URL(corps.url).port);
-    const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? '/' : '/__maquettes/index.html' });
+  function adresseDEssai(corps, { sorte, personne, projet, cible, version }) {
+    if (sorte === 'essai') {
+      cible.projet.porte = Number(new URL(corps.url).port);
+      cible.projet.essais.set(personne.id, { interface: corps.interface, ecrans: corps.ecrans, brouillon: corps.brouillon, version });
+    }
+    const billet = billets.creer({ personne: personne.id, projet, suite: sorte === 'essai' ? '/__essai' : '/__maquettes/index.html' });
     return { ...corps, url: `${config.adresseEssai}/__entrer?billet=${billet}`, ...(corps.commande ? { commande: 'exportez le projet, puis npm run essayer' } : {}) };
   }
 
@@ -318,7 +326,7 @@ export function creerPasserelle(config) {
     let fichier = null;
     if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
-    if (chemin === '/entree.js' || chemin === '/theme.js') fichier = new URL(`./client${chemin}`, import.meta.url);
+    if (['/entree.js', '/theme.js', '/essai.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
@@ -765,13 +773,15 @@ export function creerPasserelle(config) {
   }, config.adresse));
 
   const essai = createServer(garder(async (req, res, url) => {
+    if (req.method === 'GET' && FICHIERS_ESSAI.includes(url.pathname) && servirFichier(res, url.pathname)) return undefined;
     if (url.pathname === '/__entrer' && req.method === 'GET') {
       const billet = billets.consommer(url.searchParams.get('billet'));
       if (!billet) throw new Refus(403, 'ce lien ne sert qu\'une fois et pendant une minute : relancez l\'essai depuis le studio', 'billet-perime');
       const { suite, ...session } = billet;
       return renvoyer(res, suite, { 'set-cookie': ecrireCookie(COOKIE_ESSAI, sessionsEssai.creer(session), { adresse: config.adresseEssai }) });
     }
-    const session = sessionsEssai.lire(lireCookies(req.headers.cookie).get(nomDuCookie(COOKIE_ESSAI, config.adresseEssai)));
+    const secret = lireCookies(req.headers.cookie).get(nomDuCookie(COOKIE_ESSAI, config.adresseEssai));
+    const session = sessionsEssai.lire(secret);
     if (!session || !registre.personne(session.personne) || !registre.droit(session.projet, session.personne)) throw new Refus(403, 'relancez l\'essai depuis le studio', 'essai-ferme');
     const o = processus.ouvert(session.projet);
     if (url.pathname.startsWith('/wf/') && servirFichier(res, url.pathname)) return undefined;
@@ -779,8 +789,20 @@ export function creerPasserelle(config) {
       const cible = await o.pret;
       return transmettre(req, res, { ...cible, chemin: `/m/${cible.jeton}/${url.pathname.slice('/__maquettes/'.length)}` });
     }
-    if (!o?.essai) throw new Refus(404, 'l\'essai est arrêté : relancez-le depuis le studio', 'essai-ferme');
-    return transmettre(req, res, { port: o.essai, projet: o, chemin: `${url.pathname}${url.search}` });
+    const sien = o?.essais.get(session.personne);
+    const projet = `${config.adresse}/p/${session.projet}/`;
+    if (url.pathname === '/__essai/quitter' && req.method === 'POST') {
+      if (req.headers.origin !== config.adresseEssai) throw new Refus(403, 'requête refusée : elle ne vient pas de l\'essai', 'origine-refusee');
+      if (sien) { o.essais.delete(session.personne); await processus.demander(o, 'quitterEssai', { personne: session.personne }); }
+      sessionsEssai.retirer(secret);
+      return json(res, 200, { projet }, { 'set-cookie': ecrireCookie(COOKIE_ESSAI, '', { adresse: config.adresseEssai, duree: 0 }) });
+    }
+    if (url.pathname === '/__essai' && req.method === 'GET') {
+      if (!sien) return html(res, 404, pageMessage('L\'essai est arrêté', 'Il s\'arrête après un moment sans activité. Rien n\'est perdu dans le projet : relancez l\'essai depuis celui-ci.', { adresse: projet, libelle: 'Revenir au projet' }));
+      return html(res, 200, pageEssai({ libelle: registre.projet(session.projet).libelle, ...sien }), { 'content-security-policy': POLITIQUE_ESSAI });
+    }
+    if (!sien) throw new Refus(404, 'l\'essai est arrêté : relancez-le depuis le studio', 'essai-ferme');
+    return transmettre(req, res, { port: o.porte, projet: o, personne: { id: session.personne, nom: '' }, encadre: true, chemin: `${url.pathname}${url.search}` });
   }, config.adresseEssai));
 
   const ecouter = (serveur, port) => new Promise((ok, ko) => { serveur.once('error', ko); serveur.listen(port, config.hote, () => ok(serveur.address().port)); });

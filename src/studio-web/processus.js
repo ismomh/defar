@@ -18,7 +18,8 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites, relais
   function lancer(projet) {
     const assistant = relais?.ouvrir(projet, () => occuper(o)) ?? null;
     const enfant = fork(OUVRIER, [JSON.stringify({ dossier: dossierDuProjet(projet), catalogue, wf, assistant })], { env: environnementDUnProjet(), stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: [] });
-    const o = { enfant, vu: Date.now(), enCours: 0, essai: null };
+    // essais : personne → ce que dit l'en-tête de son essai ; porte : port de ce processus où ils répondent tous.
+    const o = { enfant, vu: Date.now(), enCours: 0, porte: null, essais: new Map() };
     let erreurs = '';
     enfant.stderr.on('data', (d) => { erreurs = (erreurs + d).slice(-2000); });
     o.fini = new Promise((ok) => {

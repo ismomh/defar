@@ -131,3 +131,31 @@ form:has(input[name="depart"][value="vide"]:checked) .modeles { display: none; }
   .studio .cherche input, .reprise .b { height: 44px; }
   .reprise .b { flex-grow: 1; }
 }
+
+/* Page d'essai : un en-tête, l'application dans son cadre, une phrase. */
+select { font: inherit; color: var(--ink); height: 32px; padding: 0 8px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--bg); }
+.b:disabled { color: var(--ink-secondary); cursor: not-allowed; }
+body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--surface-sidebar); }
+.essai-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 24px; border-bottom: 1px solid var(--hairline); background: var(--bg); }
+.essai-titre { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.essai-titre h1 { font-size: 13px; line-height: 19px; letter-spacing: 0; font-weight: 500; }
+.essai-qui { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.essai-qui label { font-weight: 400; color: var(--ink-secondary); white-space: nowrap; }
+.essai-qui select { flex: 1; min-width: 0; max-width: 320px; }
+.essai-message { padding: 10px 24px; border-bottom: 1px solid var(--hairline); background: var(--surface-muted); font-weight: 500; }
+.essai-cadre { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--bg); }
+.essai-vide { flex: 1; padding: 24px; }
+.essai-vide .boite { max-width: 1040px; min-height: 420px; margin: 0 auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.essai-vide h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -0.015em; }
+.essai-pied { padding: 8px 24px; border-top: 1px solid var(--hairline); }
+.essai-vide + .essai-pied { width: 100%; max-width: 1088px; margin: 0 auto; border: 0; padding-bottom: 24px; }
+@media (max-width: 720px) {
+  .essai-tete, .essai-message, .essai-pied { padding-left: 16px; padding-right: 16px; }
+  .essai-tete .b, .essai-tete select { min-height: 44px; }
+  .essai-quitter { order: 0; }
+  .essai-qui { order: 1; flex: 1 0 100%; }
+  .essai-qui select { max-width: none; }
+  .essai-remettre { order: 2; }
+  .essai-vide { padding: 16px; }
+  .essai-vide .boite { padding: 20px 16px; }
+}

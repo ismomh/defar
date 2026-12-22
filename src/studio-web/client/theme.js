@@ -5,6 +5,9 @@
   const CLE = 'defar-theme';
   const systeme = matchMedia('(prefers-color-scheme: dark)');
   let choix = null;
+  // La page d'essai a sa propre adresse, donc son propre stockage : le studio lui transmet le choix par l'ancre.
+  const recu = location.pathname === '/__essai' ? /[#&]theme=(clair|sombre|auto)/.exec(location.hash)?.[1] : null;
+  try { if (recu === 'auto') localStorage.removeItem(CLE); else if (recu) localStorage.setItem(CLE, recu); } catch { /* stockage refusé */ }
   try { choix = localStorage.getItem(CLE); } catch { /* stockage refusé */ }
   const regles = [];
   const sombre = () => (choix ? choix === 'sombre' : systeme.matches);
@@ -20,6 +23,7 @@
   appliquer();
   window.defarTheme = {
     sombre,
+    choix: () => choix ?? 'auto',
     basculer() {
       choix = sombre() ? 'clair' : 'sombre';
       try { localStorage.setItem(CLE, choix); } catch { /* le choix vaut pour cette page */ }

@@ -9,7 +9,7 @@ import { telechargerRevue } from './vue-revue.js';
 import { exemple } from './vue-saisie.js';
 import { ficheDe, lireFiches } from './modele.js';
 import { saisieEnCours } from './flux.js';
-import { annulerConfirmation, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
+import { annulerConfirmation, apresLesSaisies, demanderConfirmation, enregistrerFormulaire, envoyer, operationDuBouton, reappliquerSaisie, validerConfirmation } from './saisie.js';
 import { phraseContrainte } from './surfaces-objets.js';
 import { approuverRendu } from './vue-documents.js';
 
@@ -478,6 +478,15 @@ export async function agir(action, element) {
       return;
     }
     if (action === 'essayer') {
+      // Studio Web : l'essai s'ouvre à la place de la page, et « Quitter l'essai » y ramène ; la saisie en cours d'abord.
+      if (etat.projetWeb) {
+        const avant = etat.statutSaisie;
+        await apresLesSaisies();
+        if (etat.statutSaisie !== avant && etat.statutSaisie?.variant === 'erreur') { etat.message = { variant: 'warning', titre: 'L\'essai n\'est pas lancé', texte: 'Votre dernière saisie n\'est pas enregistrée. Corrigez-la, ou cliquez encore sur « Essayer » pour partir sans elle.' }; dessiner(); return; }
+        const r = await appeler('POST', '/api/essayer', {});
+        location.assign(`${r.url}#${new URLSearchParams({ theme: window.defarTheme?.choix() ?? 'auto', retour: location.hash })}`);
+        return;
+      }
       etat.message = { variant: 'info', titre: 'Démarrage de l\'aperçu…' };
       dessiner();
       const r = await appeler('POST', '/api/essayer', {});

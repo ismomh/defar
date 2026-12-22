@@ -2,8 +2,8 @@
 // Captures du Studio Web pour la documentation et la comparaison à la maquette UX-E, en thème clair et sombre :
 //   node scripts/capturer-studio-web.mjs [--wf <clone de wf>] [--sortie docs/captures/studio-web]
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
-// Playwright. Étapes 1 à 3 du travail P7 : connexion et mots de passe, accueil et création, barre de
-// contexte et prise en main. `--etape 3` : cette étape seule.
+// Playwright. Étapes 1 à 3 bis du travail P7 : connexion et mots de passe, accueil et création, barre de
+// contexte et prise en main, essai (`3bis`, demande clients/web/dist). `--etape 3` : cette étape seule.
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -165,6 +165,31 @@ try {
       await prendre('22-main-libre', awa);
       await awa.getByRole('button', { name: 'Ne pas la garder' }).click();
       for (const p of Object.values(pages)) await p.context().close();
+    }
+  }
+
+  // Étape 3 bis : l'essai, avec l'application construite (clients/web/dist).
+  if (themes('3bis').length) {
+    if (!banc.registre.personnes().some((p) => p.identifiant.startsWith('moussa'))) banc.registre.admettre({ identifiant: 'moussa@exemple.test', nom: 'Moussa Exemple' });
+    const id = await banc.installer('conges', { moussa: 'responsable' }, 'Congés du siège');
+    for (const [theme, colorScheme] of themes('3bis')) {
+      const { contexte, page } = await session('moussa', { colorScheme });
+      const prendre = (n) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80 });
+      const essayer = async () => { await page.getByRole('button', { name: 'Essayer', exact: true }).click(); await page.waitForURL(/__essai/); };
+      await page.goto(`${adresse}/p/${id}/`);
+      await essayer();
+      await page.frameLocator('.essai-cadre').locator('[data-instant]:not([data-instant=""])').waitFor();
+      await page.frameLocator('.essai-cadre').locator('.ant-spin').first().waitFor({ state: 'detached' });
+      await page.waitForLoadState('networkidle');
+      await prendre('23-essai');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await prendre('24-essai-telephone');
+      await page.setViewportSize({ width: 1440, height: 820 });
+      await creer(page, `Registre du courrier ${theme === 'clair' ? 1 : 2}`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await essayer();
+      await prendre('25-essai-vide');
+      await contexte.close();
     }
   }
 } finally { await navigateur.close(); await banc.fermer(); }
