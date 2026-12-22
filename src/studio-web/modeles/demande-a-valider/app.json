@@ -1,0 +1,60 @@
+{
+  "$schema": "https://fabrique.local/schemas/app/v1.json",
+  "name": "demande-a-valider",
+  "label": "Demande à valider",
+  "version": "0.1.0",
+  "target": {
+    "generator": "spring-react",
+    "generatorVersion": "1.x"
+  },
+  "locale": {
+    "language": "fr",
+    "timezone": "Africa/Dakar",
+    "currency": "XOF"
+  },
+  "modules": {
+    "local": [
+      "demandes"
+    ],
+    "catalog": [
+      {
+        "name": "rh-socle",
+        "version": "^1.6"
+      },
+      {
+        "name": "business-lifecycle",
+        "version": "^2.0"
+      }
+    ]
+  },
+  "roles": {
+    "agent": {
+      "label": "Agent",
+      "includes": [
+        "demandes:demandeur"
+      ]
+    },
+    "valideur": {
+      "label": "Responsable",
+      "includes": [
+        "demandes:valideur"
+      ]
+    }
+  },
+  "menu": [
+    {
+      "group": "Demandes",
+      "items": [
+        "demandes:demandes"
+      ]
+    }
+  ],
+  "auth": {
+    "provider": "keycloak",
+    "user": {
+      "entity": "rh-socle:Agent",
+      "login": "matricule",
+      "email": "email"
+    }
+  }
+}

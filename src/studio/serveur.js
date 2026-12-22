@@ -21,7 +21,7 @@ import { appliquerOperations, ErreurEdition } from '../edition.js';
 import { empreinteEspace } from '../assistant/propositions.js';
 import { DemandeInvalide, preparerEcran } from './creation-ecran.js';
 import { contenuElement, empreinteDocument, empreinteDossier, empreinteElement } from '../empreintes.js';
-import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
+import { changementsDuBrouillon, ecartHorsEtapes, etapeCourante, etapesActives, historiqueBrouillons, noterRevueBrouillon } from '../assistant/brouillon.js';
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
@@ -65,6 +65,8 @@ import { choixDeLApercu } from './fiche-document.js';
 const ICI = new URL('.', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const TAILLE_MAX = 2 * 1024 * 1024;
+/** Studio Web : essais gardés à la fois pour un projet, un par personne. */
+const ESSAIS_MAX = 10;
 
 const fermerServeur = (s) => {
   const ferme = new Promise((ok) => s.close(ok));
@@ -302,6 +304,18 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
   const temporaires = [];
   let maquettes = null; // { dossier, url }
   let essai = null; // { serveur, adresse }
+  // Studio Web : un essai par personne (le plus ancien cède sa place au-delà de la limite), derrière un seul port, qui
+  // reste celui de ce processus : l'adresse d'un essai arrêté ne peut pas devenir celle d'un autre projet.
+  const essais = new Map(); // personne → serveur, jamais mis à l'écoute
+  let porte = null; // { serveur, adresse }
+  async function ouvrirPorte() {
+    const { ecouter } = await import('../execution/serveur.js');
+    return ecouter(createServer((req, res) => {
+      const sien = essais.get(lireActeur(req.headers[ENTETE_ACTEUR])?.id);
+      if (sien) sien.emit('request', req, res);
+      else { res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' }); res.end('{"erreur":"l\'essai est arrêté : relancez-le depuis le studio","code":"essai-ferme"}'); }
+    }), { port: 0, hote: '127.0.0.1' });
+  }
 
   const jetonValide = (v) => typeof v === 'string' && v.length === jeton.length && timingSafeEqual(Buffer.from(v), jetonOctets);
 
@@ -379,11 +393,20 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     const { api, modele } = await demarrer(session.espace.dossier, { catalogue });
     const parDefaut = new URL('../../clients/web/dist', ICI);
     const statique = existsSync(parDefaut) ? fileURLToPath(parDefaut) : null;
+    // La commande vise ce qui est essayé : le brouillon ouvert (sa copie de travail), sinon le projet.
+    const brouillon = session.brouillon();
+    if (acteurs) {
+      const { id } = acteurCourant();
+      porte ??= ouvrirPorte();
+      const { adresse } = await porte;
+      essais.delete(id);
+      if (essais.size >= ESSAIS_MAX) essais.delete(essais.keys().next().value);
+      essais.set(id, creerServeur(api, { statique }));
+      return { url: adresse, interface: Boolean(statique), application: modele.app.label, brouillon: brouillon ? { etapes: etapesActives(brouillon).length } : null, ecrans: Object.keys(modele.screens ?? {}).length };
+    }
     if (essai) await fermerServeur(essai.serveur);
     const { serveur, adresse } = await ecouter(creerServeur(api, { statique }), { port: 0, hote: '127.0.0.1' });
     essai = { serveur, adresse };
-    // La commande vise ce qui est essayé : le brouillon ouvert (sa copie de travail), sinon le projet.
-    const brouillon = session.brouillon();
     return { url: adresse, interface: Boolean(statique), application: modele.app.label, ...(brouillon ? { brouillon: brouillon.id } : {}), commande: `npm run essayer -- ${session.espace.dossier}${catalogue ? ` --catalogue ${catalogue}` : ''}` };
   }
 
@@ -1463,6 +1486,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     veille,
     /** Nombre d'analyses (validations) faites depuis le lancement : la validation n'est relancée que si l'état change. */
     analyses: () => analyses,
+    /** Studio Web : la personne quitte son essai. */
+    quitterEssai: (id) => essais.delete(id),
     async fermer() {
       conversations.arreter();
       await conversations.attendre().catch(() => {});
@@ -1471,6 +1496,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
       diffuseur.fermer();
       veille.arreter();
       if (essai) await fermerServeur(essai.serveur);
+      if (porte) await fermerServeur((await porte).serveur);
       await fermerServeur(serveur);
       for (const d of temporaires) rmSync(d, { recursive: true, force: true });
     },

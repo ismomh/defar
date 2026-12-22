@@ -151,6 +151,18 @@ export function enregistrerEtape(dossierProjet, { proposition, demande = null, s
   }, { ecrivain });
 }
 
+const INVERSE = (r) => ({ ...r, from: r.to, to: r.from });
+/**
+ * Trace des renommages (renames.json) d'un projet qui reprend le contenu d'une autre version : celle du projet, qui ne
+ * perd jamais une ligne, puis les renommages que la version reprise ne connaît pas, défaits du dernier au premier, puis
+ * ceux qu'elle est seule à connaître. Sans eux, une application en service perdrait les données des éléments renommés.
+ */
+export function renommagesRepris(actuels, repris) {
+  let communs = 0;
+  while (communs < actuels.length && communs < repris.length && JSON.stringify(actuels[communs]) === JSON.stringify(repris[communs])) communs += 1;
+  return [...actuels, ...actuels.slice(communs).reverse().map(INVERSE), ...repris.slice(communs)];
+}
+
 /**
  * Repart d'une version antérieure du projet (Studio Web, docs/conception-studio-web.md, section 5) : ouvre un brouillon
  * et y met le contenu de `source` (dossier de cette version, ou d'une archive importée : `origine`), en une étape de reprise, que l'on relit, retouche, publie
@@ -164,8 +176,12 @@ export async function repartirDUneVersion(dossierProjet, source, { nom, demande,
     const apres = clonerEspace(ouvrirEspace(source, { catalogue }));
     for (const rel of [...apres.fichiers.keys()]) if (estImplementation(rel)) apres.fichiers.delete(rel);
     for (const [rel, doc] of projet.fichiers) if (estImplementation(rel)) apres.fichiers.set(rel, doc);
+    const [trace, reprise] = [projet, apres].map((e) => e.fichiers.get('renames.json'));
+    // Le contenu se juge sans la trace, qui ne fait que s'allonger.
+    if (trace) apres.fichiers.set('renames.json', trace);
     const changements = comparer(projet, apres).map((c) => c.resume);
     if (empreinteEspace(projet) === empreinteEspace(apres)) throw new ErreurEdition('le projet a déjà ce contenu', { code: 'version-identique' });
+    if (trace) apres.fichiers.set('renames.json', { ...trace, renames: renommagesRepris(trace.renames ?? [], reprise?.renames ?? []) });
     ouvrirBrouillon(dossierProjet, { nom, catalogue, ecrivain });
     return transaction(dossierProjet, (tx) => {
       const { copie, meta } = chemins(dossierProjet);

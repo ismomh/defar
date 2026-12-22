@@ -4,7 +4,7 @@
 import { JETON, adresseApi, appeler } from './api.js';
 import { dateLongue, echapper, lienLigne, messages, pluriel } from './commun.js';
 import { charger, dessiner } from './dessin.js';
-import { etat } from './etat.js';
+import { etat, lectureWeb } from './etat.js';
 
 /** Au-delà, les réserves se rangent par groupes repliables, le premier ouvert. */
 const SANS_GROUPES = 8;
@@ -128,7 +128,7 @@ export function vueBon() {
   }
   const [t, e] = verdict(b);
   const signees = b.signatures.filter((s) => s.signe).length;
-  const fige = Boolean(b.perime) || !b.conforme || signees > 0;
+  const fige = Boolean(lectureWeb()) || Boolean(b.perime) || !b.conforme || signees > 0;
   const alertePerime = b.perime ? `<wf-alert variant="warning" title="Ce bon ne décrit plus le modèle" data-bon-perime><p>${echapper(`${pluriel(b.perime.total, 'changement')} depuis sa fabrication :`)}</p>${puces(b.perime.textes)}${b.perime.total > b.perime.textes.length ? `<p>et ${pluriel(b.perime.total - b.perime.textes.length, 'autre')}.</p>` : ''}<p>On ne peut plus le signer. Fabriquez à nouveau pour en obtenir un à jour.</p></wf-alert>` : '';
   const sommaire = [
     lienSommaire('resultat', 'Résultat', b.echecs ? 'Échec' : '', 'echoue'),

@@ -164,10 +164,15 @@ test('navigateur : organiser la fiche d\'une réservation, à la souris et au cl
     }
 
     // Colonnes d'une liste : ordre, filtre, retirer, ajouter.
+    // L'aperçu du nouvel écran, pas celui du précédent encore affiché : un clic pendant le redessin se perdrait.
+    const nouvelApercu = page.waitForResponse((r) => r.url().includes('/api/modele/apercu') && r.url().includes('reservation-list'));
     await page.goto(`${studio.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-list`);
+    await nouvelApercu;
+    await page.waitForTimeout(250);
     await pret();
     const table = () => { const chercher = (l) => l.flatMap((n) => { const [k] = Object.keys(n); return k === 'table' ? [n.table] : chercher([].concat(n[k].content ?? []).filter((x) => typeof x === 'object')); }); return chercher(lire(LISTE).content)[0]; };
     await page.locator('[data-plan-lignes] .est-tableau button').click();
+    await page.locator('[data-plan-colonne]').first().waitFor();
     const bind = [...table().bind];
     assert.equal(await saisie(() => page.locator(`[data-plan-colonne="${bind[1]}"] [data-position="monter"]`).click()), 200);
     assert.deepEqual(table().bind.slice(0, 2), [bind[1], bind[0]]);

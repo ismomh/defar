@@ -51,6 +51,7 @@ services:
       DEFAR_CERTIFICAT: ${DEFAR_CERTIFICAT:-acme}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./indisponible.html:/etc/caddy/indisponible.html:ro
       - certificats:/data
     ports: ["80:80", "443:443"]
     security_opt: ["no-new-privileges:true"]

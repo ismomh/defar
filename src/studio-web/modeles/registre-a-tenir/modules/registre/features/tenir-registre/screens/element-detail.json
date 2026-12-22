@@ -1,0 +1,62 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "element-detail",
+  "title": "Élément",
+  "template": "form",
+  "entity": "Element",
+  "content": [
+    {
+      "heading": {
+        "title": "Élément"
+      }
+    },
+    {
+      "card": {
+        "title": "Identité",
+        "content": [
+          {
+            "field": {
+              "bind": "reference"
+            }
+          },
+          {
+            "field": {
+              "bind": "nom"
+            }
+          },
+          {
+            "field": {
+              "bind": "description"
+            }
+          },
+          {
+            "field": {
+              "bind": "actif"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "row": {
+        "align": "end",
+        "content": [
+          {
+            "button": {
+              "ghost": true,
+              "content": "Supprimer",
+              "operation": "delete"
+            }
+          },
+          {
+            "button": {
+              "primary": true,
+              "content": "Enregistrer",
+              "operation": "save"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -50,7 +50,6 @@ describe('archive d\'un projet', () => {
     ['barre oblique inverse', [['modules\\x.json', '{}']], /chemin non admis/],
     ['dépôt Git', [['.git/config', 'x']], /caché/],
     ['fichier caché', [['modules/.env', 'x']], /caché/],
-    ['code d\'une partie à implémenter', [['modules/m/implementations/reference/x.js', 'x']], /contient du code/],
     ['code ailleurs', [['modules/m/validator.js', 'x']], /ni un fichier du modèle/],
     ['exécutable à la place d\'un gabarit', [['modules/m/templates/x.pdf', 'MZ']], /format non admis/],
     ['JSON illisible (dont un lien rangé comme un fichier)', [['modules/m/domain.json', '../../../etc/passwd']], /JSON illisible/],
@@ -59,6 +58,31 @@ describe('archive d\'un projet', () => {
     ['chemin trop long', [[`modules/${'a'.repeat(300)}.json`, '{}']], /trop long/],
     ['fichier et dossier du même nom', [['a.json', '{}'], ['a.json/b.json', '{}']], /est aussi un fichier/],
   ]) test(`refusée : ${cas}`, () => assert.throws(() => hostile(entrees), (e) => { assert.equal(e.code, 'archive-refusee'); assert.match(e.refus.join('\n'), raison); return true; }));
+
+  test('refusée : du code ; ses parties sont nommées, et un autre défaut l\'emporte', () => {
+    const regle = JSON.stringify({ rules: { duree: { label: 'Durée d\'une visite', toImplement: true } } });
+    const code = ['modules/m/implementations/reference/rules.duree.js', 'x'];
+    assert.throws(() => hostile([['modules/m/features/f/rules.json', regle], code]), (e) => { assert.deepEqual([e.code, e.refus], ['contient-du-code', ['Durée d\'une visite']]); return true; });
+    assert.throws(() => hostile([code, ['modules/m/x.sh', 'x']]), (e) => { assert.equal(e.code, 'archive-refusee'); assert.match(e.refus.join('\n'), /contient du code/); return true; });
+  });
+
+  test('refusée : un module du catalogue que ce studio n\'a pas, ou pas à cette version', async () => {
+    const app = JSON.parse(APP);
+    app.modules = { local: [], catalog: [{ name: 'controle-d-acces', version: '^1.2' }, { name: 'rh-socle', version: '^9.0' }] };
+    await assert.rejects(extraireArchive(ecrireZip([['app.json', JSON.stringify(app)]]), vide(), { catalogue }), (e) => {
+      assert.equal(e.code, 'module-absent');
+      assert.equal(e.refus[0], 'controle-d-acces, version ^1.2');
+      assert.match(e.refus[1], /^rh-socle, version \^9\.0 \(ce studio a la \d+\.\d+\.\d+\)$/);
+      return true;
+    });
+  });
+
+  test('la version exportée se relit, sans entrer dans le projet ; une fiche refaite à la main est ignorée', () => {
+    const version = { date: '2026-12-19T10:00:00+00:00', phrase: 'Précise l\'étage des salles' };
+    const lu = lireArchive(archiverProjet(join(EXEMPLES, 'epreuve-documents'), 'epreuve', { version }));
+    assert.deepEqual([lu.version, lu.ignores, lu.fichiers.has('VERSION.txt')], [version, [], false]);
+    assert.equal(lireArchive(ecrireZip([['app.json', APP], ['VERSION.txt', 'Date : hier\nVersion : x']])).version, null);
+  });
 
   test('refusée : pas une archive, sans projet, trop de fichiers, bombe de compression', () => {
     assert.throws(() => lireArchive(Buffer.from('bonjour'.repeat(10))), /pas une archive/);
