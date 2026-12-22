@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import io.micrometer.core.instrument.binder.MeterBinder;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -39,6 +41,7 @@ import defar.socle.modele.Modele;
 import defar.socle.modele.Modeles;
 import defar.socle.modele.Ressources;
 import defar.socle.moteur.Moteur;
+import defar.socle.processus.ExpediteurDeCourriels;
 
 class SocleAutoConfigurationTest {
 
@@ -169,6 +172,55 @@ class SocleAutoConfigurationTest {
         }
     }
 
+    /** Courriels (docs/conception-courriels.md, C7 à C9) : réglages lus au démarrage, mesures, refus à l'essai. */
+    @Test
+    void lEnvoiDesCourrielsEstRegleAuDemarrage() {
+        String adresse = BaseDeTest.adresseOuIgnorer();
+        String schema = BaseDeTest.nouveauSchema();
+        JdbcTemplate administration = new JdbcTemplate(new DriverManagerDataSource(adresse));
+        administration.execute("CREATE SCHEMA " + Nommage.citer(schema));
+        try {
+            DriverManagerDataSource donnees = new DriverManagerDataSource(adresse + (adresse.contains("?") ? "&" : "?") + "currentSchema=" + schema);
+            new Magasin(new JdbcTemplate(donnees), new DataSourceTransactionManager(donnees), Modeles.gestionSalles()).recreerSchema();
+            ApplicationContextRunner production = new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(SocleAutoConfiguration.class, SocleMoteurAutoConfiguration.class))
+                    .withClassLoader(avecModele("/defar/gestion-salles/modele.json"))
+                    .withBean(JdbcTemplate.class, () -> new JdbcTemplate(donnees))
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(donnees))
+                    .withPropertyValues("defar.base.verifier=false", "defar.donnees-de-reference.installer=false");
+            production.run(contexte -> {
+                assertNull(contexte.getStartupFailure());
+                assertEquals(false, contexte.getBean(ExpediteurDeCourriels.class).active());
+            });
+            String[] serveur = {"DEFAR_COURRIEL_SERVEUR=127.0.0.1", "DEFAR_COURRIEL_EXPEDITEUR=defar@exemple.org"};
+            production.withPropertyValues(serveur).run(contexte -> assertTrue(causes(contexte.getStartupFailure()).contains("DEFAR_ADRESSE_PUBLIQUE")));
+            production.withPropertyValues(serveur).withPropertyValues("defar.web.adresse-publique=https://salles.exemple.org").run(contexte -> {
+                assertNull(contexte.getStartupFailure());
+                assertEquals(true, contexte.getBean(ExpediteurDeCourriels.class).isRunning());
+                SimpleMeterRegistry registre = new SimpleMeterRegistry();
+                contexte.getBean("mesuresDesCourriels", MeterBinder.class).bindTo(registre);
+                assertEquals(0.0, registre.get("defar.courriels").tag("etat", "echec").gauge().value());
+                assertEquals(0.0, registre.get("defar.courriels.attente").gauge().value());
+            });
+            production.withPropertyValues(serveur).withPropertyValues("defar.web.adresse-publique=https://salles.exemple.org", "spring.profiles.active=essai")
+                    .run(contexte -> {
+                        String causes = causes(contexte.getStartupFailure());
+                        assertTrue(causes.contains("DEFAR_COURRIEL_SERVEUR"), causes);
+                    });
+        } finally {
+            administration.execute("DROP SCHEMA " + Nommage.citer(schema) + " CASCADE");
+        }
+    }
+
+    private static String causes(Throwable echec) {
+        assertNotNull(echec, "le démarrage devait être refusé");
+        StringBuilder messages = new StringBuilder();
+        for (Throwable t = echec; t != null; t = t.getCause()) {
+            messages.append(t.getMessage()).append('\n');
+        }
+        return messages.toString();
+    }
+
     /** Chargeur qui sert le modèle résolu d'un projet de test sous {@code defar/modele.json}, comme une application fabriquée. */
     private ClassLoader avecModele(String chemin) {
         URL modele = getClass().getResource(chemin);
@@ -176,6 +228,9 @@ class SocleAutoConfigurationTest {
         return new URLClassLoader(new URL[0], getClass().getClassLoader()) {
             @Override
             public URL getResource(String nom) {
+                if (nom.equals(SocleMoteurAutoConfiguration.RESSOURCE_DU_JEU_D_ESSAI)) {
+                    return getClass().getResource(chemin.replace("modele.json", "essai.json"));
+                }
                 return nom.equals(SocleAutoConfiguration.RESSOURCE_DU_MODELE) ? modele : super.getResource(nom);
             }
         };

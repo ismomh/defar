@@ -2,6 +2,7 @@
 // valeurs par défaut calculées, modèles de notification, jeux de données, jeu d'essai (personas) et
 // scénarios d'acceptation. Chaque fonction reçoit la vérification en cours (classe Verification de
 // validateur.js) et y ajoute ses anomalies.
+import { CANAL_COURRIEL } from './courriels.js';
 import { NOTIFICATIONS_INTEGREES as MODELES_INTEGRES } from './resolution.js';
 import { pointeur } from './anomalies.js';
 import { TYPES_CLE, cleCanonique, estDateDuCalendrier } from './cles.js';
@@ -697,13 +698,20 @@ export function verifierScenarios(v, m) {
         for (const cle of ['contains', 'excludes']) {
           (attendu[cle] ?? []).forEach((cible, k) => cibler(cible, pointeur(...cheminAttendu, cle, k)));
         }
-        (attendu.notified ?? []).forEach((n, k) => {
-          if (personas && !personas[n.to]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, 'notified', k, 'to'), `« ${n.to} » n'est pas un persona du jeu d'essai`);
-          if (!NOTIFICATIONS_INTEGREES.has(n.template) && !(m.notificationsPresentes && !m.notifications) && !m.notifications?.notifications?.[n.template]) {
-            v.erreur('notification-inconnue', fichier, pointeur(...cheminAttendu, 'notified', k, 'template'),
-              `le modèle de notification « ${n.template} » n'est pas déclaré dans notifications.json du module`);
-          }
-        });
+        for (const cle of ['notified', 'emailed']) {
+          (attendu[cle] ?? []).forEach((n, k) => {
+            if (personas && !personas[n.to]) v.erreur('persona-inconnu', fichier, pointeur(...cheminAttendu, cle, k, 'to'), `« ${n.to} » n'est pas un persona du jeu d'essai`);
+            if (NOTIFICATIONS_INTEGREES.has(n.template) || (m.notificationsPresentes && !m.notifications)) return;
+            const def = m.notifications?.notifications?.[n.template];
+            if (!def) {
+              v.erreur('notification-inconnue', fichier, pointeur(...cheminAttendu, cle, k, 'template'),
+                `le modèle de notification « ${n.template} » n'est pas déclaré dans notifications.json du module`);
+            } else if (cle === 'emailed' && !(def.channels ?? []).includes(CANAL_COURRIEL)) {
+              v.erreur('courriel-sans-canal', fichier, pointeur(...cheminAttendu, cle, k, 'template'),
+                `le modèle de notification « ${n.template} » ne porte pas le canal email : il ne donne jamais de courriel`);
+            }
+          });
+        }
         (attendu.emitted ?? []).forEach((nom, k) => v.resoudreEvenement(m, nom, fichier, pointeur(...cheminAttendu, 'emitted', k), { sansUses: true }));
       });
     });

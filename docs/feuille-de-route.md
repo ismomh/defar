@@ -18,7 +18,7 @@
 | **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
 | **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
 | **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait en partie** : conteneurs de la fiche, vue partagée, bord réglable ; **studio utilisable sans IA fait** (DA-26, DA-28) | options d'affichage et vues d'une liste (fin de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
-| **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
+| **L6** Compléments | En cours ; **envoi des courriels (17) fait** (DA-30), sans compte d'envoi réel | retenus : délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
 | **L8 à L12** | Après le produit | portail des applications (L10) compris |
@@ -37,7 +37,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 | **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
 | **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
 | **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, maquette validée | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
-| **H. Conceptions, sans code** | délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
+| **H. Conceptions, sans code** | délégation et intérim (20, conçu, DA-32), courriels (17, **conçu et codé**, DA-30), briefs de maquettes | `docs/` |
 
 **Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export est passé) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
 

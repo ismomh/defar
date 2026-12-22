@@ -357,7 +357,17 @@ public final class ChargeurModele {
                 utilisateurs == null ? null
                         : new Application.Utilisateurs(utilisateurs.texte("entity"), utilisateurs.texte("login"), utilisateurs.texteOuNull("email"),
                                 utilisateurs.texteOuNull("claim")),
-                auth == null ? null : auth.texteOuNull("rolesClaim"));
+                auth == null ? null : auth.texteOuNull("rolesClaim"),
+                contenuTu(app.objetOuNull("email")));
+    }
+
+    /** {@code email.content} : {@code full} ou {@code notice} ; une autre valeur est refusée, plutôt que d'envoyer ce qu'elle voulait taire. */
+    private static boolean contenuTu(Lecture email) {
+        String contenu = email == null ? "full" : email.texte("content");
+        if (!contenu.equals("full") && !contenu.equals("notice")) {
+            throw email.erreur("content", "full ou notice attendu");
+        }
+        return contenu.equals("notice");
     }
 
     private static ZoneId fuseau(Lecture locale) {

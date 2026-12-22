@@ -81,6 +81,9 @@ public final class Nommage {
     /** Versions de l'application que la base a servies : une ligne par migration jouée. */
     public static final String TABLE_VERSIONS = "defar_version";
 
+    /** File des courriels : une ligne par notification à envoyer, sans texte ni adresse (chantier 17). */
+    public static final String TABLE_COURRIELS = "defar_courriel";
+
     private static final int LONGUEUR_MAXIMALE = 63;
     private static final int LONGUEUR_EMPREINTE = 8;
 

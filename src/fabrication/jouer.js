@@ -41,7 +41,7 @@ export async function jouerSur({ cible, dossierProjet, catalogue, sortie = null,
     await cible.construire({ dossier: assemble.dossier });
     const application = await cible.demarrer({ dossier: assemble.dossier, dossierProjet, catalogue, port: 0, essai: true });
     try {
-      return await jouerScenarios({ modele, essai, transport: transportHttp(application.url), scenarios, historique: cible.historique === true, ressources });
+      return await jouerScenarios({ modele, essai, transport: transportHttp(application.url), scenarios, historique: cible.historique === true, courriels: cible.courriels === true, ressources });
     } finally {
       await application.arreter();
     }

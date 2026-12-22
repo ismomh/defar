@@ -464,6 +464,10 @@ function cheminsCommuns() {
       parameters: [...PAGINATION, { name: 'unread', in: 'query', schema: { type: 'boolean' }, description: 'Seulement les non lues' }],
     }),
     '/api/notifications/count': lire('nombreDeNotifications', 'Notifications non lues', REF('Compte')),
+    '/api/notifications/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      ...lire('notification', "Une notification de l'utilisateur", REF('Notification')),
+    },
     '/api/notifications/{id}/read': {
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       post: op('lireNotification', 'Marque une notification comme lue', { responses: { 204: reponse('Lue'), default: PROBLEME } }),

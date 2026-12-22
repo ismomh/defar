@@ -33,7 +33,10 @@ export async function demarrer(dossier, { catalogue, essai: modeEssai = true, ho
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) throw new ProjetInvalide(anomalies);
   const { modele, essai, ressources } = resoudreProjet(projet);
-  if (modeEssai) refuserAdressesDeServices(modele, environnement);
+  if (modeEssai) {
+    refuserAdressesDeServices(modele, environnement);
+    refuserServeurDeCourriel(environnement);
+  }
   const { implementations, absentes } = await chargerImplementations(projet, modele);
   const moteur = creerMoteur(modele, { implementations, essai: modeEssai ? essai : null, ressources });
   if (modeEssai) {
@@ -54,6 +57,13 @@ export function refuserAdressesDeServices(modele, environnement = process.env) {
   const donnees = Object.values(modele.services ?? {}).map((s) => `${s.config}__URL`).filter((v) => (environnement?.[v] ?? '') !== '');
   if (donnees.length) {
     throw new Error(`mode essai : l'adresse d'un service ne doit pas être configurée, aucun appel sortant ne part à l'essai (${donnees.join(', ')})`);
+  }
+}
+
+/** À l'essai, aucun courriel ne part : le démarrage est refusé si un serveur est configuré (conception-courriels.md, C9). */
+export function refuserServeurDeCourriel(environnement = process.env) {
+  if ((environnement?.DEFAR_COURRIEL_SERVEUR ?? '') !== '') {
+    throw new Error("mode essai : le serveur de courriel ne doit pas être configuré, aucun courriel ne part à l'essai (DEFAR_COURRIEL_SERVEUR)");
   }
 }
 
