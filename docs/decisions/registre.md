@@ -300,7 +300,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 sexies. Exploitation
 
-### DA-26 — Installer, sauvegarder et restaurer une application
+### DA-27 — Installer, sauvegarder et restaurer une application
 - **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde et la restauration ; supervision et livraison suivent dans le même lot L4.
 - **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
 - **Choix :**
