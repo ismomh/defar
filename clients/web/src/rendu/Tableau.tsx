@@ -12,6 +12,7 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
+import { expressionAvancee, type FiltreAvance } from '../modele/filtreAvance';
 import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
@@ -138,8 +139,11 @@ interface Donnees {
   rechercheProposee: boolean;
   filtres: Filtre[];
   filtrer(filtres: Filtre[]): void;
+  avance: FiltreAvance | null;
+  filtrerPlus(avance: FiltreAvance | null): void;
   cheminsDeFiltre: string[];
   critereActif: boolean;
+  retirerLesFiltres(): void;
   /** Retire recherche et filtres. */
   toutEffacer(): void;
   /** Adresse qu'ouvre une ligne en pleine page, ou null. */
@@ -202,7 +206,7 @@ function useDonnees(c: Composant): Donnees {
   const vues = useMemo(() => vuesDe(c), [c]);
   const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
   const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
-  const { page, taille, tri, filtres, recherche: q, ouvert } = etat;
+  const { page, taille, tri, filtres, avance, recherche: q, ouvert } = etat;
   const [recherche, chercher] = useRecherche(q, (t) => changer({ recherche: t, page: 1 }));
   const aujourdhui = useAujourdhui();
 
@@ -212,7 +216,10 @@ function useDonnees(c: Composant): Donnees {
   const premier = triDuModele[0];
   const triParDefaut: Tri | null = premier ? { chemin: premier.replace(/^-/, ''), ordre: premier.startsWith('-') ? 'descend' : 'ascend' } : null;
 
-  const criteres = useMemo(() => conjonction(filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, { fuseau: region.fuseau, aujourdhui }))), [aujourdhui, entite, filtres, meta, region.fuseau]);
+  const criteres = useMemo(() => {
+    const contexte = { fuseau: region.fuseau, aujourdhui };
+    return conjonction([...filtres.map((f) => expressionDuFiltre(f, resoudreChemin(meta, entite, f.chemin).membre, contexte)), expressionAvancee(meta, entite, avance, contexte)]);
+  }, [aujourdhui, avance, entite, filtres, meta, region.fuseau]);
   // La règle de la vue s'ajoute aux critères choisis : elle restreint ce que la personne lit déjà.
   const regleDeLaVue = vue?.filter;
   const restriction = useMemo(() => conjonction([regleDeLaVue ? { rule: regleDeLaVue } : null, criteres]), [criteres, regleDeLaVue]);
@@ -356,7 +363,7 @@ function useDonnees(c: Composant): Donnees {
     if (selectionnable && selection && selection.id === null && !ecran.formulaire?.creation && premiere) selection.choisir(premiere);
   }, [ecran.formulaire?.creation, premiere, selection, selectionnable]);
 
-  const critereActif = q !== '' || filtres.length > 0;
+  const critereActif = q !== '' || filtres.length > 0 || avance !== null;
 
   // Export écrit par le navigateur, pour un serveur qui n'exporte pas lui-même (meta.exports absent).
   const exporter = useCallback(async () => {
@@ -408,9 +415,12 @@ function useDonnees(c: Composant): Donnees {
     rechercheProposee: Object.hasOwn(c.attributs, 'search'),
     filtres,
     filtrer: (f) => changer({ filtres: f, page: 1 }),
+    avance,
+    filtrerPlus: (a) => changer({ avance: a, page: 1 }),
     cheminsDeFiltre,
     critereActif,
-    toutEffacer: () => { chercher(''); changer({ filtres: [], recherche: '', page: 1 }); },
+    retirerLesFiltres: () => changer({ filtres: [], avance: null, page: 1 }),
+    toutEffacer: () => { chercher(''); changer({ filtres: [], avance: null, recherche: '', page: 1 }); },
     cible,
     etatDeCible,
     aCote,
@@ -523,6 +533,10 @@ function Barre({ d, reglage }: { d: Donnees; reglage?: ReglageDesColonnes }) {
       cheminsDeFiltre={d.cheminsDeFiltre}
       filtres={d.filtres}
       filtrer={d.filtrer}
+      avance={d.avance}
+      filtrerPlus={d.filtrerPlus}
+      toutRetirer={d.retirerLesFiltres}
+      total={d.total}
       actualisation={d.rafraichissement && !d.chargement}
       affichage={d.principale ? <Affichage d={d} reglage={reglage} /> : undefined}
     />

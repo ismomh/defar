@@ -49,6 +49,24 @@ describe('liste et fiche à côté', () => {
     await ligne(String(premiere._display));
   });
 
+  it('combine des conditions par ET et par OU, les dit en clair et les garde dans l\'adresse', async () => {
+    const { derniereListe, lieu } = ouvrir('/e/atelier/commande-list?fa=["et","statut=est:SOUMISE",["ou","budget=gte:500000","budget=vide"]]');
+    await waitFor(() => expect(JSON.parse(derniereListe().get('filter')!)).toEqual({ and: [{ '==': [{ var: 'statut' }, 'SOUMISE'] }, { or: [{ '>=': [{ var: 'budget' }, 500000] }, { '==': [{ var: 'budget' }, null] }] }] }));
+    expect((await screen.findByText(/^Affiché/)).closest('p')!.textContent).toMatch(/ où .*et \(.* ou .* est vide\)$/);
+    fireEvent.click(screen.getByRole('button', { name: /^Filtre avancé/ }));
+    const editeur = await screen.findByRole('dialog', { name: 'Filtre avancé' });
+    // Une condition à remplir ne change rien à la liste ; retirer le groupe laisse la première condition.
+    const avant = lieu();
+    fireEvent.click(within(editeur).getByRole('button', { name: 'Ajouter une condition' }));
+    expect(within(editeur).getAllByRole('group', { name: /^Condition sur/ })).toHaveLength(4);
+    expect(lieu()).toBe(avant);
+    fireEvent.click(within(editeur).getByRole('button', { name: 'Retirer ce groupe' }));
+    await waitFor(() => expect(lieu()).toBe('/e/atelier/commande-list?fa=["et","statut=est:SOUMISE"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre avancé' }));
+    await waitFor(() => expect(lieu()).toBe('/e/atelier/commande-list'));
+    expect(derniereListe().get('filter')).toBeNull();
+  });
+
   it('ouvre la ligne à côté, passe à la suivante d\'une page à l\'autre, se ferme par Échap', async () => {
     const { lieu } = ouvrir('/e/atelier/commande-list');
     fireEvent.click(await ligne(String(premiere._display)));

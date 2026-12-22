@@ -165,16 +165,34 @@ export function depuisLAdresse(meta: MetaApplication, entite: Reference | null, 
   const filtres: Filtre[] = [];
   for (const [nom, brut] of parametres) {
     if (!nom.startsWith(PREFIXE)) continue;
-    const chemin = nom.slice(PREFIXE.length);
-    const membre = resoudreChemin(meta, entite, chemin).membre;
-    const sorte = sorteDeFiltre(meta, membre);
-    const i = brut.indexOf(':');
-    const operateur = (i < 0 ? brut : brut.slice(0, i)) as Operateur;
-    if (!chemins.includes(chemin) || !sorte || !PAR_SORTE[sorte].includes(operateur) || filtres.some((f) => f.chemin === chemin)) continue;
-    const f: Filtre = sansValeur(operateur) ? { chemin, operateur } : { chemin, operateur, valeur: i < 0 ? undefined : lireValeur(meta, membre!, sorte, operateur, brut.slice(i + 1)) };
-    if (estComplet(f)) filtres.push(f);
+    const f = lireParametre(meta, entite, chemins, nom.slice(PREFIXE.length), brut);
+    if (f && !filtres.some((x) => x.chemin === f.chemin)) filtres.push(f);
   }
   return filtres;
+}
+
+/** Un filtre écrit « operateur:valeur » ; null si le modèle ne l'admet pas. */
+export function lireParametre(meta: MetaApplication, entite: Reference | null, chemins: string[], chemin: string, brut: string): Filtre | null {
+  const membre = resoudreChemin(meta, entite, chemin).membre;
+  const sorte = sorteDeFiltre(meta, membre);
+  const i = brut.indexOf(':');
+  const operateur = (i < 0 ? brut : brut.slice(0, i)) as Operateur;
+  if (!chemins.includes(chemin) || !sorte || !PAR_SORTE[sorte].includes(operateur)) return null;
+  const f: Filtre = sansValeur(operateur) ? { chemin, operateur } : { chemin, operateur, valeur: i < 0 ? undefined : lireValeur(meta, membre!, sorte, operateur, brut.slice(i + 1)) };
+  return estComplet(f) ? f : null;
+}
+
+/** Un filtre gardé hors de la page dit-il encore quelque chose que le modèle admet ? Sa valeur est relue comme celle d'une adresse. */
+export function filtreAdmis(meta: MetaApplication, entite: Reference | null, chemins: string[], x: unknown): x is Filtre {
+  if (!x || typeof x !== 'object') return false;
+  const f = x as Filtre;
+  if (typeof f.chemin !== 'string' || typeof f.operateur !== 'string' || !chemins.includes(f.chemin)) return false;
+  const membre = resoudreChemin(meta, entite, f.chemin).membre;
+  const sorte = sorteDeFiltre(meta, membre);
+  if (!sorte || !PAR_SORTE[sorte].includes(f.operateur) || !estComplet(f)) return false;
+  if (sorte === 'texte') return sansValeur(f.operateur) || typeof f.valeur === 'string';
+  const relu = lireParametre(meta, entite, chemins, f.chemin, versParametre(f)[1]);
+  return relu !== null && versParametre(relu)[1] === versParametre(f)[1];
 }
 
 function lireValeur(meta: MetaApplication, membre: Membre, sorte: Sorte, operateur: Operateur, brut: string): unknown {

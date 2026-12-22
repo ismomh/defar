@@ -208,6 +208,19 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-filtre-titre { font-weight: 600; }
 .df-filtre-bornes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .df-filtre-pied { display: flex; justify-content: space-between; border-top: 1px solid var(--df-bordure); padding-top: 8px; }
+.df-filtre-avance { width: 620px; max-width: calc(100vw - 48px); display: grid; gap: 10px; font-size: 13px; }
+.df-conditions { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+.df-condition { display: grid; grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) 24px; gap: 8px; align-items: center; }
+.df-condition-mot { color: var(--df-texte-discret); text-align: right; }
+.df-condition-valeur .df-liste, .df-condition-valeur .ant-select { width: 100%; }
+.df-condition-groupe { display: grid; gap: 8px; justify-items: start; margin-left: 36px; padding: 8px; border: 1px dashed var(--df-bordure-champ); border-radius: 6px; background: var(--df-survol); }
+.df-condition-groupe > .df-condition, .df-condition-groupe-tete { width: 100%; }
+.df-condition-groupe-tete { display: flex; align-items: center; gap: 8px; }
+.df-condition-groupe-tete > .ant-btn { margin-left: auto; }
+.df-condition-ajouts { display: flex; flex-wrap: wrap; gap: 8px; }
+.df-filtre-lecture { padding: 8px; border-radius: 6px; background: var(--df-survol); }
+.df-filtre-lecture > span:first-child, .df-filtre-phrase > span:first-child { color: var(--df-texte-discret); }
+.df-filtre-phrase { margin: 0; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--df-bordure); }
 .df-criteres { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--df-bordure); align-items: center; }
 .df-carte .df-criteres { padding: 0 0 12px; }
 .df-carte .df-barre { padding: 0 0 8px; }
@@ -244,7 +257,7 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 .df-cartes dt { color: var(--df-texte-discret); font-size: 13px; flex: none; }
 .df-cartes dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 
-@media (max-width: 719px) { .df-contenu .ant-table-cell { padding-inline: 8px !important; } .df-recherche { width: 100%; } }
+@media (max-width: 719px) { .df-condition { grid-template-columns: 28px minmax(0, 1fr) 24px; } .df-condition > :nth-child(3), .df-condition > :nth-child(4) { grid-column: 2; } .df-condition > :nth-child(5) { grid-column: 3; grid-row: 1; } .df-condition-groupe { margin-left: 0; } .df-contenu .ant-table-cell { padding-inline: 8px !important; } .df-recherche { width: 100%; } }
 
 /* ---------- fiche sans quitter sa liste : panneau posé à droite, ou au centre ; toute la place sur un écran étroit */
 #df-emplacement-du-panneau { display: contents; }

@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type { MetaApplication, Reference } from '../api/types';
 import { adresses, useApplication } from '../contexte';
 import { depuisLAdresse, estComplet, sansFiltres, vaDansLAdresse, versParametre, type Filtre } from '../modele/filtres';
+import { avanceDepuisLAdresse, avanceVersLAdresse, PARAMETRE_AVANCE, relireAvance, type FiltreAvance } from '../modele/filtreAvance';
 import { ecranDeListe, estFormulaire, resoudreChemin } from '../modele/modele';
 import { useEcran } from './contexte';
 
@@ -18,13 +19,15 @@ export interface EtatDeListe {
   taille: number;
   tri: Tri | null;
   filtres: Filtre[];
+  /** Conditions liées par ET ou OU, ajoutées aux filtres. */
+  avance: FiltreAvance | null;
   recherche: string;
   /** Enregistrement ouvert à côté de la liste. */
   ouvert: string | null;
 }
 
 /** Ce que l'historique du navigateur garde d'une liste, sans jamais l'écrire dans l'adresse. */
-interface EtatDHistorique { recherche?: string; textes?: Filtre[]; retour?: boolean; depuis?: Reference }
+interface EtatDHistorique { recherche?: string; textes?: Filtre[]; avance?: FiltreAvance; retour?: boolean; depuis?: Reference }
 
 /** Paramètre d'adresse de la fiche ouverte à côté de sa liste. */
 export const PARAMETRE_OUVERT = 'ouvert';
@@ -53,7 +56,7 @@ interface OptionsDEtat {
 export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
   const lieu = useLocation();
   const naviguer = useNavigate();
-  const [local, setLocal] = useState<EtatDeListe>({ vue: null, page: 1, taille, tri: null, filtres: [], recherche: '', ouvert: null });
+  const [local, setLocal] = useState<EtatDeListe>({ vue: null, page: 1, taille, tri: null, filtres: [], avance: null, recherche: '', ouvert: null });
 
   const deLAdresse = useMemo<EtatDeListe>(() => {
     const p = new URLSearchParams(lieu.search);
@@ -68,6 +71,7 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
       taille: entier(p.get('taille'), taille, 200),
       tri: tri && triables.includes(chemin) ? { chemin, ordre: tri.startsWith('-') ? 'descend' : 'ascend' } : null,
       filtres: [...depuisLAdresse(meta, entite, cheminsDeFiltre, p).filter((f) => !textes.some((t) => t.chemin === f.chemin)), ...textes],
+      avance: relireAvance(meta, entite, cheminsDeFiltre, h.avance) ?? avanceDepuisLAdresse(meta, entite, cheminsDeFiltre, p.get(PARAMETRE_AVANCE)),
       recherche: typeof h.recherche === 'string' ? h.recherche : '',
       ouvert: p.get(PARAMETRE_OUVERT),
     };
@@ -95,7 +99,9 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
       if (vaDansLAdresse(f, resoudreChemin(meta, entite, f.chemin).membre, meta)) p.set(...versParametre(f));
       else textes.push(f);
     }
-    const etatDHistorique: EtatDHistorique = { ...lireEtatDHistorique(ici.state), recherche: apres.recherche || undefined, textes: textes.length ? textes : undefined };
+    const avance = apres.avance ? avanceVersLAdresse(meta, entite, apres.avance) : null;
+    poser(PARAMETRE_AVANCE, avance);
+    const etatDHistorique: EtatDHistorique = { ...lireEtatDHistorique(ici.state), recherche: apres.recherche || undefined, textes: textes.length ? textes : undefined, avance: apres.avance && avance === null ? apres.avance : undefined };
     const recherche = p.toString();
     // Ouvrir une fiche est un pas de navigation (« Précédent » la referme) ; le reste corrige l'adresse en place.
     window.setTimeout(() => {
@@ -122,7 +128,7 @@ export function retenirLaListe(utilisateur: string, ecran: Reference, search: st
   p.delete(PARAMETRE_OUVERT);
   const reste = p.toString();
   const h = lireEtatDHistorique(etat);
-  positions.set(cleDe(utilisateur, ecran), { search: reste ? `?${reste}` : '', state: { recherche: h.recherche, textes: h.textes }, ligne });
+  positions.set(cleDe(utilisateur, ecran), { search: reste ? `?${reste}` : '', state: { recherche: h.recherche, textes: h.textes, avance: h.avance }, ligne });
 }
 
 /** Où revenir : la liste telle qu'on l'a quittée, sinon la liste. `retour` demande de remettre la ligne en vue. */
