@@ -51,7 +51,7 @@ export const CAPACITES_DU_NOYAU = {
     label: 'Agrégats',
     level: 'default',
     description: 'Compter, sommer et regrouper dans un tableau, un indicateur ou un graphique.',
-    execution: [],
+    execution: ['stepDurations/1'],
     exploitation: [],
     requires: [],
     usages: [

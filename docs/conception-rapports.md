@@ -38,7 +38,7 @@ Deux défauts constatés en préparant ce document :
 | R8 | Rapport périodique : principe fixé, réalisation sur un cas réel | différé |
 | R9 | Document sans gabarit : différé. Gabarit `.docx` : écarté | différé |
 
-**Ordre.** L'étape 1 est utile à toute application et ne change pas le modèle : elle peut se faire pendant le pilote. Les étapes 2 et 3 attendent un cas du pilote. R8 et R9 ne se réalisent pas sans demande.
+**Ordre.** L'étape 1 est utile à toute application et ne change pas le modèle : elle peut se faire pendant le pilote. Les étapes 2 et 3 attendaient un cas du pilote ; le pilote venant après le produit (DA-24), un projet fictif du dépôt en tient lieu. R8 et R9 ne se réalisent pas sans demande.
 
 ## 3. Étape 1 : exporter ce qu'on voit
 
@@ -134,7 +134,7 @@ L'analyste dessine déjà une liste ou une synthèse, avec ses colonnes, son fil
 - **Jamais par personne en première version.** `by` n'est ni un regroupement ni un filtre : mesurer le délai d'un agent nommé est un suivi individuel, qui relève d'une décision de l'organisation (chantier 23), pas d'un choix d'analyste.
 - **Limites à dire au bon :** un enregistrement supprimé sort des délais ; un circuit clos avant l'arrivée de l'historique n'y figure que s'il a été reconstitué ; un circuit ouvert par une reprise compte depuis la reprise.
 - **Route :** `GET /api/data/{module}/{Entité}/aggregate?source=steps&…`. L'export de l'étape 1 s'y applique sans rien de plus.
-- **Capacité :** `stepDurations/1`. Le validateur refuse `source: "steps"` sur une entité sans circuit (`source-sans-circuit`).
+- **Capacité :** `stepDurations/1`. Précisions prises à la réalisation : section 12. Le validateur refuse `source: "steps"` sur une entité sans circuit (`source-sans-circuit`).
 - *Écartés :* un attribut calculé par étape, que l'analyste recopierait dans chaque formulaire ; une page fixe « Délais », que personne ne pourrait adapter ni réserver à un rôle.
 
 ## 5. Étape 3 : lignes répétées dans un gabarit
@@ -186,7 +186,7 @@ L'envoi par courriel dépend du chantier 17. D'ici là, `notify` prévient, et l
 ## 8. Étapes de réalisation
 
 1. **Export** (R1 à R5) : a) écrivain, valeurs canoniques et vecteurs ; b) route dans la référence, scénarios ; c) `spring-react` ; d) client, famille de contrôles, documents.
-2. **Délais par étape** (R6), sur un cas du pilote : référence, `spring-react`, validateur, éditeur de tableau du studio.
+2. **Délais par étape** (R6), sur `suivi-achats` (réalisée le 22 décembre 2026, section 12) : référence, `spring-react`, validateur, éditeur de tableau du studio.
 3. **Lignes répétées** (R7), sur un gabarit du pilote : `maxItems` d'abord, seul et utile à part, puis les rangées dans les deux moteurs.
 
 ## 9. Grille EXT-02 et principes
@@ -222,3 +222,19 @@ Précisions prises en route :
 - **Onglets par rôle.** La famille `exports` a révélé un défaut plus ancien des listes, corrigé dans les deux moteurs : le paramètre `screen` prenait le premier tableau du modèle, même réservé à un autre rôle. Dans un écran à onglets par rôle (« Mes demandes », « À valider »), une personne qui ne recevait pas le premier onglet voyait donc sa liste filtrée par la règle de cet onglet, le plus souvent vide.
 
 Restent à faire : l'ouverture d'un classeur dans Excel lui-même (faite dans LibreOffice seulement). La borne de 20 000 lignes est confirmée le 22 décembre 2026 sur trois ans de demandes ([`tenue-en-charge.md`](tenue-en-charge.md), section 5).
+
+## 12. Notes de réalisation de l'étape 2
+
+Réalisée le 22 décembre 2026 dans la référence, dans `spring-react`, dans le client web et dans le studio, sur le projet fictif `suivi-achats` : une carte « Délais d'approbation » dans l'écran « Pilotage des achats » et un scénario à deux tours, un refus et des étapes passées, aux moyennes vérifiées à la main. Aucun écran nouveau.
+
+Précisions prises en route :
+
+- **`step` et `circuit` sont des libellés**, pas des noms techniques : c'est ce qui se lit. Une étape nommée porte son libellé d'aujourd'hui, une étape sans nom celui gardé par l'historique. Deux étapes de même libellé dans deux circuits se séparent en regroupant aussi par `circuit`.
+- **`outcome` vaut « Accord » ou « Refus »**, en texte : aucune énumération du modèle ne le décrit.
+- **Arrondi** : chaque durée est arrondie à deux décimales, puis agrégée ; une moyenne de durées garde deux décimales, et non deux de plus comme les autres nombres.
+- **Ouverture inconnue** (circuit clos puis reconstitué) : l'étape est comptée, sa durée est vide.
+- **La règle `filter` du composant ne lit que l'entité** ; le filtre de l'utilisateur lit aussi l'étape. Une règle propre aux étapes serait un usage de plus au métamodèle, sans besoin constaté.
+- **Nom déjà pris** : une entité qui a déjà un membre `round` ou `duration` ne peut pas servir de source (`source-ambigue`). Un préfixe aurait alourdi tous les cas pour éviter celui-là.
+- **Vue et filtre** : la comparaison des deux moteurs a révélé qu'un filtre mêlant l'étape et un membre de l'enregistrement ne trouvait rien dans la référence ; corrigé, et couvert par un test.
+- **Studio** : « Ajouter à l'écran » propose « Les délais par étape » dès qu'un objet du module a un circuit, sur un tableau de bord aussi. Le reste (autre regroupement, autre mesure) passe par l'assistant ou l'éditeur de wf.
+- **`dotnet-react`**, en pause, refusera un modèle qui demande `stepDurations/1` jusqu'à sa reprise : c'est désormais le cas de `suivi-achats`.

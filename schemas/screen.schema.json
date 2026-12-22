@@ -140,6 +140,10 @@
             { "type": "array", "items": { "$ref": "#/$defs/measureColumn" }, "minItems": 1, "maxItems": 8, "uniqueItems": true }
           ]
         },
+        "source": {
+          "description": "Ajout de la plateforme (agrégats) : ce que le composant compte ; steps = les étapes décidées des circuits d'approbation de l'entité, avec leur délai, au lieu de ses enregistrements. group, measure et filters citent alors aussi step, circuit, outcome, round, openedAt, decidedAt et duration.",
+          "enum": ["steps"]
+        },
         "limit": {
           "description": "Ajout de la plateforme (agrégats) : nombre de groupes rendus, après le tri.",
           "type": "integer",
@@ -189,7 +193,7 @@
         }
       },
       "patternProperties": {
-        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|views|when|group|measure|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
+        "^(?!(content|slots|bind|transition|operation|roles|screen|entity|relation|filter|sort|search|filters|views|when|group|measure|source|limit|from|to|lane|color)$)[a-z][a-z0-9]*(-[a-z0-9]+)*$": { "$ref": "#/$defs/value" }
       },
       "additionalProperties": false,
       "allOf": [
@@ -197,7 +201,7 @@
         { "not": { "required": ["bind", "measure"] }, "message": "un composant affiche soit des enregistrements (bind), soit des agrégats (measure), pas les deux" },
         { "not": { "required": ["from", "measure"] }, "message": "un composant est soit un calendrier (from), soit un agrégat (measure), pas les deux" }
       ],
-      "dependentRequired": { "group": ["measure"], "limit": ["measure"], "to": ["from"], "lane": ["from"], "color": ["from"] }
+      "dependentRequired": { "group": ["measure"], "limit": ["measure"], "source": ["measure"], "to": ["from"], "lane": ["from"], "color": ["from"] }
     },
     "listView": {
       "description": "Vue d'une liste : son nom (dans l'adresse et dans un scénario), le libellé de son onglet, sa restriction et son tri.",

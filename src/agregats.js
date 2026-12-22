@@ -127,9 +127,12 @@ export function problemeMesure(col, m) {
 /** Échelle d'un attribut numérique : 0 pour un entier, scale (2 par défaut pour un montant). */
 export const echelleDe = (m) => (m.type === 'integer' ? 0 : m.scale ?? (m.type === 'amount' ? 2 : 0));
 
+/** Décimales d'une moyenne : deux de plus que l'attribut ; une durée garde les siennes, elle se lit en jours et en heures. */
+export const decimalesDeMoyenne = (m) => echelleDe(m) + (m.unit ? 0 : 2);
+
 /**
  * Description d'une colonne dans la réponse (docs/contrat-api.md, « Agrégat ») : key, kind, function,
- * granularity, path, label, type, et selon le type target, enum, currency, scale.
+ * granularity, path, label, type, et selon le type target, enum, currency, scale, unit.
  */
 export function colonneDeReponse(col, m) {
   const sortie = { key: col.cle, kind: col.sorte === 'group' ? 'group' : 'measure' };
@@ -145,8 +148,9 @@ export function colonneDeReponse(col, m) {
   const avecType = { ...sortie, type };
   if (m.type === 'enum') avecType.enum = m.enum;
   if (m.type === 'amount' && m.currency) avecType.currency = m.currency;
-  if (col.fonction === 'avg') avecType.scale = echelleDe(m) + 2;
+  if (col.fonction === 'avg') avecType.scale = decimalesDeMoyenne(m);
   else if (m.type === 'decimal' || m.type === 'amount') avecType.scale = echelleDe(m);
+  if (m.unit) avecType.unit = m.unit;
   return avecType;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Agregat } from '../api/types';
 import { META, espaces } from '../tests/modele';
-import { donneesDeGraphique, texteDeCellule, texteDePeriode } from './agregats';
+import { donneesDeGraphique, metaDeLaSource, texteDeCellule, texteDeDuree, texteDePeriode } from './agregats';
 
 const REGION = { langue: 'fr', fuseau: 'Africa/Dakar', devise: 'XOF' };
 
@@ -23,6 +23,21 @@ describe('mise en forme des agrégats', () => {
     expect(t({ key: 'count', kind: 'measure', function: 'count', label: 'Nombre', type: 'integer' }, 1234)).toBe('1 234');
     expect(t({ key: 'month:livraison', kind: 'group', granularity: 'month', label: 'Livraison (mois)', type: 'text' }, '2027-01')).toBe('janvier 2027');
     expect(t({ key: 'max:livraison', kind: 'measure', function: 'max', label: 'L', type: 'date' }, '2027-01-20')).toBe('20/01/2027');
+  });
+
+  it('écrit un délai en minutes, en heures ou en jours, et une moyenne vide « — »', () => {
+    expect([0, 0.75, 1, 5.5, 23.99, 24, 34.87, 76.2].map(texteDeDuree)).toEqual(['0 min', '45 min', '1 h', '5 h 30', '23 h 59', '1 j', '1 j 11 h', '3 j 4 h']);
+    const col = { key: 'avg:duration', kind: 'measure', function: 'avg', label: 'Délai (moyenne)', type: 'decimal', scale: 2, unit: 'hours' } as const;
+    expect(texteDeCellule(META, col, 76.2, REGION)).toBe('3 j 4 h');
+    expect(texteDeCellule(META, col, null, REGION)).toBe('—');
+  });
+
+  it('ajoute les membres d\'une étape à l\'entité lue par la source des étapes, sans toucher aux métadonnées', () => {
+    const vue = metaDeLaSource(META, 'atelier:Commande', 'steps');
+    expect(vue.entities['atelier:Commande']!.members.decidedAt).toMatchObject({ type: 'datetime', label: 'Décidée le' });
+    expect(vue.entities['atelier:Commande']!.members.statut).toBeDefined();
+    expect(META.entities['atelier:Commande']!.members.decidedAt).toBeUndefined();
+    expect(metaDeLaSource(META, 'atelier:Commande', undefined)).toBe(META);
   });
 
   it('passe deux regroupements en catégories et séries (énumération dans son ordre)', () => {

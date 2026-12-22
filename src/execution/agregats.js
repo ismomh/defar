@@ -8,8 +8,11 @@ import { interdit, mauvaiseRequete } from './probleme.js';
 import { estObjet, cheminsDe } from './commun.js';
 import {
   analyserColonne, analyserTri, colonneDeReponse, echelleDe, parcourirChemin, problemeMesure, problemeRegroupement,
-  LIMITE_MAX, MAX_MESURES, MAX_REGROUPEMENTS,
+  decimalesDeMoyenne, LIMITE_MAX, MAX_MESURES, MAX_REGROUPEMENTS,
 } from '../agregats.js';
+import { aUnCircuit, entiteDeLaSource, ISSUES_DES_ETAPES, MEMBRES_DES_ETAPES, membreAmbigu, SOURCE_DES_ETAPES } from '../delais.js';
+import { TABLE as TABLE_HISTORIQUE } from './historique.js';
+import { toursDe } from './workflow.js';
 
 const NIVEAUX = { none: 0, read: 1, write: 2 };
 const NOMBRES = new Set(['integer', 'decimal', 'amount']);
@@ -69,13 +72,24 @@ export const comparerTextes = (x, y) => x.localeCompare(y, 'fr', { sensitivity: 
 
 // ---------------------------------------------------------------- analyse
 
+/** Source d'une requête (« steps » : étapes décidées ; docs/contrat-api.md, « Délais par étape »), ou undefined ; refus 400 sinon. */
+function sourceLue(modele, ref, source) {
+  if (source === undefined || source === null || source === '') return undefined;
+  const e = modele.entities[ref];
+  if (source !== SOURCE_DES_ETAPES) mauvaiseRequete(`source : « ${source} » inconnue, attendu ${SOURCE_DES_ETAPES}`);
+  if (!aUnCircuit(modele.workflows, ref)) mauvaiseRequete(`source : « ${e.name} » n'a pas de circuit d'approbation`);
+  const ambigu = membreAmbigu(Object.keys(e.members));
+  if (ambigu) mauvaiseRequete(`source : « ${ambigu} » désigne à la fois un membre de « ${e.name} » et un membre d'une étape`);
+  return source;
+}
+
 /**
  * Analyse et contrôle une requête d'agrégat contre une entité du modèle résolu. params : { group, measure,
- * sort, limit } (listes de chaînes, limit nombre ou chaîne). Rend { groupes, mesures, tri, limite }
+ * sort, limit, source } (listes de chaînes, limit nombre ou chaîne). Rend { groupes, mesures, tri, limite }
  * (colonnes analysées, avec leur membre final) ou lève un refus 400.
  */
 export function analyserRequete(modele, ref, params, { limiteMax = LIMITE_MAX } = {}) {
-  const e = modele.entities[ref];
+  const e = entiteDeLaSource(modele.entities[ref], sourceLue(modele, ref, params.source));
   const groupes = params.group ?? [];
   const mesures = params.measure ?? [];
   if (groupes.length > MAX_REGROUPEMENTS) mauvaiseRequete(`au plus ${MAX_REGROUPEMENTS} regroupements (group), pas ${groupes.length}`);
@@ -158,15 +172,18 @@ export function suiteIllisibleDesColonnes(moteur, session, ref, colonnes) {
 /** Premiers membres cités par les colonnes (regroupements puis mesures), sans doublon. */
 const premiersMembres = (colonnes) => [...new Set(colonnes.filter((c) => c.chemin).map((c) => c.chemin.split('.')[0]))];
 
+/** Membres dont le droit de lecture se vérifie : ceux d'une étape se lisent avec l'enregistrement, comme son historique. */
+const membresLus = (noms, source) => (source ? noms.filter((n) => !Object.hasOwn(MEMBRES_DES_ETAPES, n)) : noms);
+
 /** Un composant agrégé est-il calculable pour cette session (entité accessible, colonnes valides et lisibles partout) ? */
 export function calculable(moteur, session, ref, corps) {
   if (!moteur.modele.entities[ref]) return false;
   if (!session.systeme && !moteur.rolesSur(session, ref).length) return false;
   const liste = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   try {
-    const requete = analyserRequete(moteur.modele, ref, { group: liste(corps.group), measure: liste(corps.measure), sort: corps.sort, limit: corps.limit });
+    const requete = analyserRequete(moteur.modele, ref, { source: corps.source, group: liste(corps.group), measure: liste(corps.measure), sort: corps.sort, limit: corps.limit });
     const colonnes = [...requete.groupes, ...requete.mesures];
-    return premierIllisible(moteur, session, ref, premiersMembres(colonnes)) === null && suiteIllisibleDesColonnes(moteur, session, ref, colonnes) === null;
+    return premierIllisible(moteur, session, ref, membresLus(premiersMembres(colonnes), corps.source)) === null && suiteIllisibleDesColonnes(moteur, session, ref, colonnes) === null;
   } catch {
     return false;
   }
@@ -184,26 +201,74 @@ function auChemin(vue, chemin) {
   return x ?? null;
 }
 
+/** Heures écoulées entre deux instants, à deux décimales, ou null si l'un manque. */
+const heuresEntre = (debut, fin, fuseau) => {
+  const [a, b] = [debut, fin].map((x) => (x ? lireInstant(x, fuseau) : null));
+  return a === null || b === null ? null : depuisEchelle(diviserArrondi(BigInt(b - a) * 100n, 3600000n), 2);
+};
+
 /**
- * Agrégat vu par une session (docs/contrat-api.md, « Agrégat »). params : { group, measure, filter, sort, limit }.
+ * Une vue par étape décidée (accord ou refus) des enregistrements vus : celle de l'enregistrement, à laquelle
+ * s'ajoutent les membres de l'étape. Une étape passée n'a attendu personne et n'est pas comptée. Une étape nommée
+ * porte son libellé d'aujourd'hui, les autres celui de l'historique.
+ */
+function etapesDecidees(moteur, ref, vues) {
+  const parEnregistrement = new Map();
+  for (const n of moteur.magasin.tous(TABLE_HISTORIQUE)) {
+    if (n.entity !== ref || n.kind !== 'step' || !Object.hasOwn(ISSUES_DES_ETAPES, n.outcome)) continue;
+    if (!parEnregistrement.has(n.record)) parEnregistrement.set(n.record, []);
+    parEnregistrement.get(n.record).push(n);
+  }
+  const circuits = (moteur.workflowsDe.get(ref) ?? []).flatMap((w) => Object.entries(w.approvals ?? {}));
+  const definition = (id) => circuits.find(([nom]) => nom === id)?.[1];
+  return vues.flatMap((vue) => {
+    const entrees = parEnregistrement.get(vue.id) ?? [];
+    if (!entrees.length) return [];
+    const tours = toursDe(moteur, ref, vue.id);
+    const membres = Object.getOwnPropertyDescriptors(vue);
+    return entrees.map((n) => {
+      const circuit = definition(n.circuit);
+      const propres = {
+        step: (n.step && circuit?.steps.find((s) => s.name === n.step)?.label) || n.stepLabel,
+        circuit: circuit?.label || n.circuitLabel || n.circuit,
+        outcome: ISSUES_DES_ETAPES[n.outcome],
+        round: tours.get(n.run) ?? null,
+        openedAt: n.openedAt ?? null,
+        decidedAt: n.at,
+        duration: heuresEntre(n.openedAt, n.at, moteur.fuseau),
+      };
+      // Propriétés propres, accesseurs compris : l'évaluateur ne lit pas les membres hérités.
+      return Object.defineProperties({}, { ...membres, ...Object.fromEntries(Object.entries(propres).map(([nom, value]) => [nom, { enumerable: true, value }])) });
+    });
+  });
+}
+
+/**
+ * Agrégat vu par une session (docs/contrat-api.md, « Agrégat »). params : { source, group, measure, filter, sort, limit }.
  * limiteMax : nombre de groupes au plus (un export en admet davantage). Rend { entity, columns, rows, total, truncated }.
  */
 export function agreger(moteur, session, ref, params = {}, { limiteMax = LIMITE_MAX } = {}) {
-  const e = moteur.entite(ref);
-  if (!session.systeme && !moteur.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
+  const enregistree = moteur.entite(ref);
+  if (!session.systeme && !moteur.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${enregistree.label.plural.toLowerCase()}`);
   const requete = analyserRequete(moteur.modele, ref, params, { limiteMax });
   const { groupes, mesures, tri, limite } = requete;
+  const source = params.source || undefined;
+  const e = entiteDeLaSource(enregistree, source);
 
   const filtre = params.filter ?? null;
   const citesFiltre = filtre === null ? [] : [...variablesDe(filtre)].filter((nom) => nom !== TOUT && nom !== 'id');
   const connus = citesFiltre.filter((nom) => e.members[nom] && !e.members[nom].hidden);
-  const illisible = premierIllisible(moteur, session, ref, [...premiersMembres([...groupes, ...mesures]), ...connus]);
+  const illisible = premierIllisible(moteur, session, ref, membresLus([...premiersMembres([...groupes, ...mesures]), ...connus], source));
   if (illisible) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${illisible}`);
   const suite = suiteIllisibleDesColonnes(moteur, session, ref, [...groupes, ...mesures]);
   if (suite) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${suite}`);
   if (filtre !== null) {
     for (const nom of citesFiltre) if (!e.members[nom] || e.members[nom].hidden) mauvaiseRequete(`filtre : « ${nom} » n'est pas un attribut de « ${e.name} »`);
     for (const chemin of cheminsDe(filtre)) {
+      if (source && Object.hasOwn(MEMBRES_DES_ETAPES, chemin.split('.')[0])) {
+        if (chemin.includes('.')) mauvaiseRequete(`filtre : « ${chemin.split('.')[0]} » n'est pas une relation`);
+        continue;
+      }
       const refus = moteur.suiteIllisible(session, ref, chemin, { partout: true });
       if (refus?.inconnu) mauvaiseRequete(`filtre : « ${refus.membre} » n'est pas un attribut de « ${refus.entite} »`);
       if (refus) interdit(`agrégat sur un attribut que vous ne pouvez pas lire partout : ${refus.chemin}`);
@@ -221,6 +286,7 @@ export function agreger(moteur, session, ref, params = {}, { limiteMax = LIMITE_
     if (enr._deleted) continue;
     if (moteur.acces(session, ref, enr, cache).visible) vues.push(moteur.vue(ref, enr, session));
   }
+  if (source) vues = etapesDecidees(moteur, ref, vues);
   if (filtre !== null) {
     try {
       vues = vues.filter((v) => estVrai(moteur.evaluer(filtre, v, session)));
@@ -271,8 +337,9 @@ export function agreger(moteur, session, ref, params = {}, { limiteMax = LIMITE_
       const somme = valeurs.reduce((s, x) => s + versEchelle(Number(x), d), 0n);
       if (col.fonction === 'sum') return m.type === 'integer' ? Number(somme / 1000n) : depuisEchelle(diviserArrondi(somme, 1000n), d - 3);
       if (!valeurs.length) return null;
-      // Moyenne arrondie à s + 2 décimales : quotient exact de la somme (échelle s + 3) par 10 fois l'effectif.
-      return depuisEchelle(diviserArrondi(somme, BigInt(valeurs.length) * 10n), d - 1);
+      // Moyenne : quotient exact de la somme (échelle s + 3), arrondi une fois à ses décimales (s + 2, ou s pour une durée).
+      const decimales = decimalesDeMoyenne(m);
+      return depuisEchelle(diviserArrondi(somme, BigInt(valeurs.length) * 10n ** BigInt(d - decimales)), decimales);
     }
     if (!valeurs.length) return null;
     const rang = (x) => (NOMBRES.has(m.type) ? Number(x) : m.type === 'datetime' ? lireInstant(x, fuseau) : x);
