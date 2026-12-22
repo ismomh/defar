@@ -181,7 +181,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi 98c8dcaadf72bdd6 (356 éléments)
+== ecran-choisi 32b956d9d723a049 (395 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -382,6 +382,45 @@ body [class="studio-app"]
             label [class="wf-label"]
             span [class="wf-input-wrap is-area"]
              textarea [class="wf-control"]
+         div [aria-label="En-tête de la fiche" data-en-tete-ecran="" role="group"]
+          h5
+          p [class="studio-petit"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:reference:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"reference\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:marks:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"marks\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"active\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+             span [class="wf-msg"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:subtitle:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"subtitle\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:reservations:salle-detail:entete:values:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"reservations\",\"fonctionnalite\":\"gerer-salles\",\"nom\":\"salle-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"values\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"nom\",\"type\",\"capacite\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+              option
+             span [class="wf-msg"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
@@ -691,7 +730,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue fc5efcb020aca445 (207 éléments)
+== revue 49b62771e04a80d0 (207 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -873,11 +912,11 @@ body [class="studio-app"]
         span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-22-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
-         button [aria-controls="wf-22-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-22-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-30-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-30-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-30-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-22-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-30-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
@@ -887,7 +926,7 @@ body [class="studio-app"]
              ul
               li « l'entité « SalleInexistante » n'existe pas dans le module « reservations » »
               li « la fonctionnalité « fonctionnalite-absente » n'est pas déclarée dans module.json »
-         wf-tab [aria-labelledby="wf-22-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-30-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             wf-alert
@@ -895,7 +934,7 @@ body [class="studio-app"]
               svg [aria-hidden="true" class="wf-ico"]
               div
                strong
-         wf-tab [aria-labelledby="wf-22-t2" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-30-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

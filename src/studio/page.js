@@ -38,6 +38,7 @@ export const MODULES_CLIENT = [
   'surfaces-cycles',
   'surfaces-droits',
   'surfaces-ecrans',
+  'surfaces-en-tete',
   'surfaces-objets',
   'surfaces-regles',
   'vue-accueil',

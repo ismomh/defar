@@ -61,6 +61,24 @@ export const champIcone = ({ valeur = null, ...reste }) => {
   return champ({ type: 'choix', label: 'Icône', valeur, placeholder: 'Sans icône', options, ...reste });
 };
 
+// ---- Apparence -------------------------------------------------------------------------------------------------------
+
+/** Thème de l'organisation, choisi par son nom, et couleur du projet (docs/conception-themes-organisation.md). */
+export function surfaceApparence(f) {
+  const { theme, couleur, themes } = f.apparence;
+  const s = (cle) => ({ element: APPLICATION, op: { op: 'modifierSystemeDeDesign', changements: { [cle]: '$' } } });
+  const options = themes.liste.map((t) => ({ valeur: t.nom, libelle: t.label }));
+  if (theme && !options.some((o) => o.valeur === theme)) options.unshift({ valeur: theme, libelle: options.length ? `${theme} (absent de l'installation)` : theme });
+  const defaut = themes.liste.find((t) => t.nom === themes.defaut)?.label;
+  const aide = 'Ses couleurs sont fournies par l\'installation. Un nom qu\'elle ne connaît pas laisse son thème par défaut.';
+  return `<div class="studio-formulaire-champs">
+${themes.liste.length
+    ? champ({ cle: 'apparence:theme', type: 'choix', label: 'Thème de l\'organisation', valeur: theme, placeholder: defaut ? `Celui par défaut : ${defaut}` : 'Le thème standard', options, aide, saisie: s('theme') })
+    : champ({ cle: 'apparence:theme', label: 'Thème de l\'organisation', valeur: theme ?? '', motif: '^[a-z][a-z0-9-]{0,39}$', messageMotif: 'Le nom d\'un thème s\'écrit en minuscules, chiffres et tirets (ex. bceao).', aide: `Vide : celui par défaut. ${aide}`, saisie: s('theme') })}
+${champ({ cle: 'apparence:couleur', label: 'Couleur principale', valeur: couleur ?? '', motif: '^#[0-9A-Fa-f]{6}$', messageMotif: 'Une couleur s\'écrit #RRGGBB (ex. #0B3D6E).', aide: 'Boutons et liens. Sans effet si le thème de l\'organisation fixe la sienne.', saisie: s('primaryColor') })}
+</div>`;
+}
+
 // ---- Modules ---------------------------------------------------------------------------------------------------------
 
 export function surfaceNouveauModule(f) {

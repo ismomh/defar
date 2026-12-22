@@ -22,7 +22,7 @@ import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
 import { ficheDuScenario } from './fiche-scenario.js';
 import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
-import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
+import { ajoutsDeLEcran, bibliothequeDuModule, cheminsDeLEcran, cheminsDeLEnTete, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
@@ -332,6 +332,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
         composants,
         ajouts: ajoutsDeLEcran(espace, module, contenu),
         chemins: cheminsDeLEcran(espace, module, contenu.entity),
+        ...(contenu.template === 'form' && ent ? { enTete: { actuel: contenu.header ?? null, chemins: cheminsDeLEnTete(espace, module, contenu.entity, contenu.header) } } : {}),
         rolesModule: rolesDuModule(espace, module),
         reglesCondition: reglesDuModule(espace, module).filter((r) => r.usage === 'condition'),
         // Vues d'une liste : les règles de filtre qu'un onglet peut appliquer.

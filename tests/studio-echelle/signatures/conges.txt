@@ -4186,7 +4186,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 70c5a245d4e40a19 (304 éléments)
+== ecran-choisi 9873197c4aa09677 (332 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4397,6 +4397,34 @@ body [class="studio-app"]
             label [class="wf-label"]
             span [class="wf-input-wrap is-area"]
              textarea [class="wf-control"]
+         div [aria-label="En-tête de la fiche" data-en-tete-ecran="" role="group"]
+          h5
+          p [class="studio-petit"]
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:reference:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"reference\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:subtitle:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"subtitle\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+          div [class="studio-formulaire-champs"]
+           wf-select [class="studio-champ" data-cle-champ="ecran:conges:jour-ferie-detail:entete:values:0" data-saisie="{\"element\":{\"sorte\":\"ecran\",\"module\":\"conges\",\"fonctionnalite\":\"gerer-soldes\",\"nom\":\"jour-ferie-detail\"},\"construire\":\"enTeteDeFiche\",\"args\":{\"partie\":\"values\",\"rang\":0}}" data-type-champ="choix" data-valeurs="[null,\"date\",\"libelle\"]" data-vide="null"]
+            div [class="wf-field"]
+             label [class="wf-label"]
+             select [class="wf-control"]
+              option
+              option
+              option
+             span [class="wf-msg"]
          p [class="studio-petit" data-editeur-wf=""]
           code
           code
@@ -4645,7 +4673,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 62bcda9167159c0d (233 éléments)
+== revue af9d0d346461d89b (233 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -4828,18 +4856,18 @@ body [class="studio-app"]
         span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-50-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
-         button [aria-controls="wf-50-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-50-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-56-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-56-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-56-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-50-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-56-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
             div [class="studio-rejeu-bilan est-valide" data-rejeu-bilan="" role="status"]
              strong « 36 réussis sur 36 »
              span « Vos choix ne contredisent aucun scénario. »
-         wf-tab [aria-labelledby="wf-50-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-56-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -4875,7 +4903,7 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"]
-         wf-tab [aria-labelledby="wf-50-t2" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-56-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
@@ -5077,7 +5105,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 0568dff4f8577d85 (226 éléments)
+== relecture-brouillon c3290e2f13bb84d8 (226 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -5261,10 +5289,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-60-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-60-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-66-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-66-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-60-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-66-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -5300,7 +5328,7 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-60-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-66-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

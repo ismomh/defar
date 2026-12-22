@@ -1,6 +1,6 @@
 # Thèmes d'une organisation
 
-> **Statut :** décisions V1 à V3, V5, P1 et P2 validées par Ismaël le 21 décembre 2026 (DA-16, [`conception-theme-bceao.md`](design/ux-rt/conception-theme-bceao.md)). Forme du fichier et réglage de l'installation retenus par délégation, puis réalisés, le 22 décembre 2026. Le choix du thème dans le studio suit.
+> **Statut :** décisions V1 à V3, V5, P1 et P2 validées par Ismaël le 21 décembre 2026 (DA-16, [`conception-theme-bceao.md`](design/ux-rt/conception-theme-bceao.md)). Forme du fichier et réglage de l'installation retenus par délégation, puis réalisés, le 22 décembre 2026. Le thème et la couleur principale se choisissent dans le studio, page « Application », section « Apparence ».
 
 ## 1. Qui décide quoi
 

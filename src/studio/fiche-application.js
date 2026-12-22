@@ -3,6 +3,7 @@
 // données d'essai par des champs. Lecture seule : les saisies passent par les opérations typées de src/edition.js.
 // Les scénarios, tenus à l'écart ou non, ne sont jamais lus ici.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { lireThemes } from '../themes.js';
 import { join } from 'node:path';
 import { libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
@@ -52,6 +53,15 @@ function objetsDePersonnes(espace) {
   }));
 }
 
+/** Thèmes de l'installation (DEFAR_THEMES), à choisir par leur nom ; vide quand le studio n'en connaît pas. */
+function themesDeLInstallation() {
+  if (!process.env.DEFAR_THEMES) return { defaut: null, liste: [] };
+  try {
+    const { themes, defaut } = lireThemes(readFileSync(process.env.DEFAR_THEMES, 'utf8'));
+    return { defaut, liste: Object.entries(themes).map(([nom, t]) => ({ nom, label: t.label ?? nom })) };
+  } catch { return { defaut: null, liste: [] }; }
+}
+
 /** Fiche de la page « Application » (app.json). Les capacités, elles, viennent de l'état du projet (GET /api/projet). */
 export function ficheDeLApplication(espace) {
   const app = objet(espace.fichiers.get('app.json'));
@@ -77,6 +87,7 @@ export function ficheDeLApplication(espace) {
       reglee: Boolean(app.auth.params || app.auth.rolesClaim || u?.claim),
     } : null,
     personnes: objetsDePersonnes(espace),
+    apparence: { theme: app.designSystem?.theme ?? null, couleur: app.designSystem?.primaryColor ?? null, themes: themesDeLInstallation() },
   };
 }
 

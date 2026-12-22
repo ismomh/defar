@@ -62,6 +62,35 @@ export function cheminsDeLEcran(espace, module, ref) {
   return sortie;
 }
 
+/**
+ * Champs qu'un en-tête de fiche peut montrer (docs/conception-en-tete-de-fiche.md) : les attributs et relations de
+ * l'objet qui se lisent en une ligne, et les chemins à travers une relation qu'il montre déjà (écrits par l'assistant) ;
+ * `marque` : un « oui ou non », seul admis parmi les marques.
+ */
+export function cheminsDeLEnTete(espace, module, ref, header) {
+  const lc = lecteurAvecCatalogue(espace);
+  const e = resoudre(ref, module);
+  const domaine = (x) => lc(`modules/${x.module}/domain.json`)?.entities?.[x.nom];
+  const attributs = domaine(e)?.attributes ?? {};
+  const propres = cheminsDeLEcran(espace, module, ref).filter(({ chemin }) => !chemin.includes('.')).flatMap(({ chemin, label }) => {
+    const a = attributs[chemin];
+    return a && (a.type === 'file' || a.type === 'image' || a.multiline) ? [] : [{ chemin, label, marque: a?.type === 'boolean' }];
+  });
+  const libelleDe = (chemin) => {
+    let ici = e;
+    return chemin.split('.').map((nom) => {
+      const def = ici && domaine(ici);
+      const membre = def?.relations?.[nom] ?? def?.attributes?.[nom];
+      const cible = def?.relations?.[nom]?.target;
+      const label = membre?.label ?? libelleParDefaut(nom);
+      ici = typeof cible === 'string' ? resoudre(cible, ici.module) : null;
+      return label;
+    }).join(' › ');
+  };
+  const montres = [header?.reference, ...(header?.subtitle ?? []), ...(header?.values ?? [])].filter((c) => typeof c === 'string' && c.includes('.'));
+  return [...propres, ...[...new Set(montres)].map((chemin) => ({ chemin, label: libelleDe(chemin), marque: false }))];
+}
+
 /** Paramètres d'une règle en champs : [{ nom, description, requis, champ }]. */
 const parametresDe = (params) => Object.entries(params ?? {}).map(([nom, p]) => ({ nom, description: p?.description ?? null, requis: p?.required === true, champ: p?.field === true }));
 

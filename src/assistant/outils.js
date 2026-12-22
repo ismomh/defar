@@ -872,7 +872,7 @@ export function elementDeLaFiche(element) {
   return element?.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
 }
 
-const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification']);
+const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierSystemeDeDesign']);
 const OPERATIONS_REACTION = new Set(['ajouterEvenement', 'modifierEvenement', 'supprimerEvenement', 'ajouterAbonnement', 'modifierAbonnement', 'supprimerAbonnement', 'ajouterNotification', 'modifierNotification', 'supprimerNotification']);
 const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
 /**
