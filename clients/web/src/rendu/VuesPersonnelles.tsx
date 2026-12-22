@@ -39,7 +39,7 @@ interface Options {
   gardees: VueGardee[];
   etat: EtatDeListe;
   changer(c: Partial<EtatDeListe>): void;
-  admis: { meta: MetaApplication; entite: Reference | null; chemins: string[]; triables: string[]; vues: string[] };
+  admis: { meta: MetaApplication; entite: Reference | null; chemins: string[]; triables: string[]; groupables: string[]; vues: string[] };
   vues: VueDeListe[];
   /** Seule la liste principale d'un écran a des vues personnelles : elle seule garde son état dans l'adresse. */
   principale: boolean;
@@ -50,10 +50,10 @@ export function useVuesPersonnelles({ ref, gardees, etat, changer, admis, vues, 
   const aujourdhui = useAujourdhui();
   const active = gardees.find((v) => v.id === etat.perso) ?? null;
   const reference = active ? reglagesDe(admis, active) : null;
-  const reglages = { filtres: etat.filtres, avance: etat.avance, tri: etat.tri };
+  const reglages = { filtres: etat.filtres, avance: etat.avance, tri: etat.tri, groupe: etat.groupe };
   const ouvrir = (v: VuePersonnelle) => {
-    const { filtres, avance, tri, base } = reglagesDe(admis, v);
-    changer({ perso: v.id, vue: base, filtres, avance, tri, page: 1, ouvert: null });
+    const { filtres, avance, tri, groupe, base } = reglagesDe(admis, v);
+    changer({ perso: v.id, vue: base, filtres, avance, tri, groupe, page: 1, ouvert: null });
   };
   return {
     gardees,
@@ -168,7 +168,7 @@ function NomDeLaVue({ renommer, initial, base, refus, fermer, valider }: { renom
       </label>
       <p id="df-nom-de-vue-aide" className="df-aide-de-nom">
         {raison ? <strong role="alert">{raison}</strong> : null}
-        {renommer ? null : <>Elle garde vos filtres, votre tri et vos colonnes{base ? `, à partir de la vue « ${base} »` : ''}, mais pas votre recherche. Vous seul la voyez, dans ce navigateur. Une vue pour toute l'équipe se demande à l'analyste.</>}
+        {renommer ? null : <>Elle garde vos filtres, votre tri, votre regroupement et vos colonnes{base ? `, à partir de la vue « ${base} »` : ''}, mais pas votre recherche. Vous seul la voyez, dans ce navigateur. Une vue pour toute l'équipe se demande à l'analyste.</>}
       </p>
     </Modal>
   );

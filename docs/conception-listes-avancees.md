@@ -19,20 +19,20 @@ Une personne qui traite des demandes cherche souvent la même chose : « en atte
 
 ## 3. Vues personnelles
 
-- Dès que la liste diffère de sa vue (filtres, tri, regroupement, colonnes), « Vue modifiée » s'affiche avec « Rétablir » et « Enregistrer la vue… ».
-- Une vue personnelle a un nom et repose sur une vue de l'analyste : elle garde sa règle, donc ne montre jamais plus qu'elle. Elle se renomme, se met à jour et se supprime.
+- Dès que la liste diffère de sa vue (filtres, tri, regroupement), « Vue modifiée » s'affiche avec « Rétablir » et « Enregistrer la vue… ».
+- Une vue personnelle a un nom et repose sur une vue de l'analyste : elle garde sa règle, donc ne montre jamais plus qu'elle. Elle se renomme, se met à jour et se supprime. Ses colonnes sont les siennes : les régler les garde aussitôt, comme sur une vue de l'écran.
 - **Où :** dans le navigateur, par application, par utilisateur et par écran (DT-5). La personne le lit au moment d'enregistrer : la vue ne la suit pas sur un autre poste. Un stockage par le serveur viendra avec les vues partagées.
-- La recherche n'est jamais gardée. Un filtre de texte l'est, parce que la personne enregistre elle-même la vue ; la fenêtre montre les filtres gardés.
+- La recherche n'est jamais gardée. Un filtre de texte l'est, parce que la personne enregistre elle-même la vue. Le nom d'un enregistrement lié ne l'est pas : il est relu, avec les droits du moment.
 - Au chargement, ce que le modèle ne connaît plus (attribut, valeur, vue de base) est retiré. Si un filtre est retiré, la vue le dit : sans lui, elle montrerait plus que son nom ne l'annonce.
 - 20 vues par écran au plus.
 
 ## 4. Regroupement
 
-- « Affichage » propose « Regrouper par » : une énumération, un booléen ou une relation vers un seul enregistrement, parmi les colonnes et les filtres de la liste.
+- « Affichage » propose « Regrouper par » : une énumération, un booléen ou une relation vers un seul enregistrement, parmi les colonnes et les filtres de la liste. Il est dans l'adresse (`groupe`).
 - Les groupes et leurs comptes viennent du serveur (`…/aggregate`), donc portent sur **toute** la vue et pas sur la page. Le total d'un montant s'affiche si la liste montre exactement un montant.
-- Chaque groupe charge dix lignes, puis « Afficher plus » par vingt-cinq. Seuls les cinq premiers groupes sont ouverts d'office.
-- L'agrégat est plus strict que la liste (« lisible partout ») : un attribut qui n'est pas lisible par chaque rôle de la personne ne se propose pas. Si le serveur refuse, la liste revient sans regroupement et le dit.
-- L'agrégat ne connaît pas la recherche. Pendant une recherche, le compte de chaque groupe vient de sa liste, et les totaux ne s'affichent pas.
+- Chaque groupe charge dix lignes, puis « Afficher plus » par vingt-cinq, deux cents au plus. Seuls les cinq premiers groupes sont ouverts d'office.
+- L'agrégat est plus strict que la liste (« lisible partout ») : si le serveur refuse le regroupement, la liste revient entière et le dit ; s'il refuse seulement le total, les groupes restent, sans total.
+- L'agrégat ne connaît pas la recherche. Pendant une recherche, le regroupement est en pause, et la liste le dit.
 - 50 groupes au plus ; au-delà, la liste le dit.
 - Liste d'une entité seulement ; ni maître-détail, ni tableau de synthèse.
 
@@ -55,4 +55,5 @@ Chaque étape : tests unitaires, parcours et axe dans le navigateur, `docs/clien
 | Écart | Raison |
 |---|---|
 | Pas de case à cocher devant les groupes | actions sur plusieurs lignes, chantier 21 |
+| Regroupement en pause pendant une recherche | l'agrégat du serveur ne connaît pas la recherche |
 | Étiquettes « nouveau » absentes | elles signalaient, dans la maquette, ce qui restait à faire |

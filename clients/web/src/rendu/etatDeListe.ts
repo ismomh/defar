@@ -23,6 +23,8 @@ export interface EtatDeListe {
   filtres: Filtre[];
   /** Conditions liées par ET ou OU, ajoutées aux filtres. */
   avance: FiltreAvance | null;
+  /** Chemin par lequel la liste est groupée. */
+  groupe: string | null;
   recherche: string;
   /** Enregistrement ouvert à côté de la liste. */
   ouvert: string | null;
@@ -37,6 +39,7 @@ export const PARAMETRE_OUVERT = 'ouvert';
 const PARAMETRE_VUE = 'vue';
 /** Paramètre d'adresse de la vue personnelle. Un lien partagé garde filtres et vue ; ailleurs, l'identifiant est ignoré. */
 const PARAMETRE_PERSO = 'perso';
+const PARAMETRE_GROUPE = 'groupe';
 
 const lireEtatDHistorique = (etat: unknown): EtatDHistorique => (etat && typeof etat === 'object' ? etat as EtatDHistorique : {});
 const entier = (brut: string | null, defaut: number, max: number): number => {
@@ -57,12 +60,14 @@ interface OptionsDEtat {
   vues: string[];
   /** Identifiants des vues personnelles de la personne. */
   persos: string[];
+  /** Chemins par lesquels la liste se groupe. */
+  groupables: string[];
 }
 
-export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues, persos }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
+export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFiltre, triables, vues, persos, groupables }: OptionsDEtat): [EtatDeListe, (c: Partial<EtatDeListe>) => void] {
   const lieu = useLocation();
   const naviguer = useNavigate();
-  const [local, setLocal] = useState<EtatDeListe>({ vue: null, perso: null, page: 1, taille, tri: null, filtres: [], avance: null, recherche: '', ouvert: null });
+  const [local, setLocal] = useState<EtatDeListe>({ vue: null, perso: null, page: 1, taille, tri: null, filtres: [], avance: null, groupe: null, recherche: '', ouvert: null });
 
   const deLAdresse = useMemo<EtatDeListe>(() => {
     const p = new URLSearchParams(lieu.search);
@@ -72,6 +77,7 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
     const textes = (Array.isArray(h.textes) ? h.textes : []).filter((f) => cheminsDeFiltre.includes(f.chemin) && estComplet(f));
     const vue = p.get(PARAMETRE_VUE);
     const perso = p.get(PARAMETRE_PERSO);
+    const groupe = p.get(PARAMETRE_GROUPE);
     return {
       vue: vue !== null && vues.includes(vue) ? vue : null,
       perso: perso !== null && persos.includes(perso) ? perso : null,
@@ -80,10 +86,11 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
       tri: tri && triables.includes(chemin) ? { chemin, ordre: tri.startsWith('-') ? 'descend' : 'ascend' } : null,
       filtres: [...depuisLAdresse(meta, entite, cheminsDeFiltre, p).filter((f) => !textes.some((t) => t.chemin === f.chemin)), ...textes],
       avance: relireAvance(meta, entite, cheminsDeFiltre, h.avance) ?? avanceDepuisLAdresse(meta, entite, cheminsDeFiltre, p.get(PARAMETRE_AVANCE)),
+      groupe: groupe !== null && groupables.includes(groupe) ? groupe : null,
       recherche: typeof h.recherche === 'string' ? h.recherche : '',
       ouvert: p.get(PARAMETRE_OUVERT),
     };
-  }, [cheminsDeFiltre, entite, lieu.search, lieu.state, meta, persos, taille, triables, vues]);
+  }, [cheminsDeFiltre, entite, groupables, lieu.search, lieu.state, meta, persos, taille, triables, vues]);
 
   // Deux changements dans le même geste s'ajoutent : le second part du résultat du premier, pas du dernier dessin.
   const courant = useRef({ lieu, etat: deLAdresse });
@@ -98,6 +105,7 @@ export function useEtatDeListe({ meta, entite, dansLAdresse, taille, cheminsDeFi
     const poser = (nom: string, v: string | null) => { if (v === null) p.delete(nom); else p.set(nom, v); };
     poser(PARAMETRE_VUE, apres.vue);
     poser(PARAMETRE_PERSO, apres.perso);
+    poser(PARAMETRE_GROUPE, apres.groupe);
     poser('page', apres.page > 1 ? String(apres.page) : null);
     poser('taille', apres.taille !== taille ? String(apres.taille) : null);
     poser('tri', apres.tri ? `${apres.tri.ordre === 'descend' ? '-' : ''}${apres.tri.chemin}` : null);

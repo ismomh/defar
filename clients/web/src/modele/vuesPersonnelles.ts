@@ -6,7 +6,7 @@ import { filtreAdmis, versParametre, type Filtre } from './filtres';
 
 export interface TriDeVue { chemin: string; ordre: 'ascend' | 'descend' }
 /** Ce que la personne a changé d'une liste. */
-export interface Reglages { filtres: Filtre[]; avance: FiltreAvance | null; tri: TriDeVue | null }
+export interface Reglages { filtres: Filtre[]; avance: FiltreAvance | null; tri: TriDeVue | null; groupe: string | null }
 export interface VuePersonnelle extends Reglages {
   id: string;
   nom: string;
@@ -16,17 +16,18 @@ export interface VuePersonnelle extends Reglages {
 
 export const VUES_AU_PLUS = 20;
 export const NOM_AU_PLUS = 40;
-export const SANS_REGLAGE: Reglages = { filtres: [], avance: null, tri: null };
+export const SANS_REGLAGE: Reglages = { filtres: [], avance: null, tri: null, groupe: null };
 
 /** Le nom d'un enregistrement lié n'est pas gardé : il est relu, avec les droits du moment. */
 function anonyme(f: Filtre): Filtre {
   const un = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) && 'id' in v ? { id: (v as { id: string }).id } : v);
   return f.valeur === undefined ? f : { ...f, valeur: Array.isArray(f.valeur) ? f.valeur.map(un) : un(f.valeur) };
 }
-export const aGarder = ({ filtres, avance, tri }: Reglages): Reglages => ({
+export const aGarder = ({ filtres, avance, tri, groupe }: Reglages): Reglages => ({
   filtres: filtres.map(anonyme),
   avance: avance && { lien: avance.lien, termes: avance.termes.map((t) => (estSousGroupe(t) ? { ...t, termes: t.termes.map(anonyme) } : anonyme(t))) },
   tri,
+  groupe,
 });
 
 const ecrire = (r: Reglages): string => {
@@ -35,18 +36,19 @@ const ecrire = (r: Reglages): string => {
     r.filtres.map(un).sort((a, b) => a[0]!.localeCompare(b[0]!)),
     r.avance && [r.avance.lien, r.avance.termes.map((t) => (estSousGroupe(t) ? [t.lien, t.termes.map(un)] : un(t)))],
     r.tri && [r.tri.chemin, r.tri.ordre],
+    r.groupe,
   ]);
 };
 /** L'ordre des pastilles ne compte pas : il ne change pas la liste. */
 export const memesReglages = (a: Reglages, b: Reglages): boolean => ecrire(a) === ecrire(b);
 
-interface Admis { meta: MetaApplication; entite: Reference | null; chemins: string[]; triables: string[]; vues: string[] }
+interface Admis { meta: MetaApplication; entite: Reference | null; chemins: string[]; triables: string[]; groupables: string[]; vues: string[] }
 
 /**
  * Réglages qu'une vue gardée peut encore appliquer. `reduite` : une condition ou la vue de l'écran n'existe plus, si bien
  * que la liste peut montrer plus que son nom ne l'annonce ; la personne doit le savoir.
  */
-export function reglagesDe({ meta, entite, chemins, triables, vues }: Admis, v: VuePersonnelle): Reglages & { base: string | null; reduite: boolean } {
+export function reglagesDe({ meta, entite, chemins, triables, groupables, vues }: Admis, v: VuePersonnelle): Reglages & { base: string | null; reduite: boolean } {
   const filtres = v.filtres.filter((f, i) => filtreAdmis(meta, entite, chemins, f) && v.filtres.findIndex((x) => x.chemin === f.chemin) === i);
   const avance = relireAvance(meta, entite, chemins, v.avance);
   const base = v.base !== null && vues.includes(v.base) ? v.base : null;
@@ -55,6 +57,7 @@ export function reglagesDe({ meta, entite, chemins, triables, vues }: Admis, v: 
     filtres,
     avance,
     tri: v.tri && triables.includes(v.tri.chemin) ? v.tri : null,
+    groupe: v.groupe !== null && groupables.includes(v.groupe) ? v.groupe : null,
     base,
     reduite: filtres.length < v.filtres.length || nombre(avance) < nombre(v.avance) || base !== v.base,
   };
@@ -72,6 +75,6 @@ export function relireVues(brut: unknown): VuePersonnelle[] {
     const avance = v.avance ?? null;
     if (avance !== null && !(groupe(avance) && (objet(avance).termes as unknown[]).every((t) => filtre(t) || (groupe(t) && (objet(t).termes as unknown[]).every(filtre))))) return [];
     const { chemin, ordre } = objet(v.tri);
-    return [{ id: v.id, nom: v.nom.slice(0, NOM_AU_PLUS), base: typeof v.base === 'string' ? v.base : null, filtres: v.filtres, avance: avance as FiltreAvance | null, tri: typeof chemin === 'string' && (ordre === 'ascend' || ordre === 'descend') ? { chemin, ordre } : null }];
+    return [{ id: v.id, nom: v.nom.slice(0, NOM_AU_PLUS), base: typeof v.base === 'string' ? v.base : null, filtres: v.filtres, avance: avance as FiltreAvance | null, tri: typeof chemin === 'string' && (ordre === 'ascend' || ordre === 'descend') ? { chemin, ordre } : null, groupe: typeof v.groupe === 'string' ? v.groupe : null }];
   }).slice(0, VUES_AU_PLUS);
 }

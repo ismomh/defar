@@ -134,6 +134,15 @@ modèle ni dans le contrat : tri, page, filtre et compte restent faits par le se
   compte du titre et garde page, tri, filtres et fiche ouverte dans l'adresse ; une autre liste du même écran garde son état pour elle.
 - **Barre** (`rendu/Filtres.tsx`) : recherche, « Filtrer », « Affichage ». « Filtrer » propose les chemins de l'attribut `filters` ; chaque
   filtre posé est une pastille qui se modifie ou se retire. Les filtres se combinent par « et ».
+- **Filtre avancé** (`modele/filtreAvance.ts`, `rendu/FiltreAvance.tsx`, DA-35, [`conception-listes-avancees.md`](conception-listes-avancees.md)) :
+  conditions liées par « et » ou « ou », un seul niveau de groupes, ajoutées par « et » aux pastilles. Une phrase le dit en clair au-dessus
+  de la liste. Il va dans l'adresse (`fa`), sauf s'il porte une saisie libre : il reste alors entier dans l'état de l'historique.
+- **Vues personnelles** (`modele/vuesPersonnelles.ts`, `rendu/VuesPersonnelles.tsx`) : filtres, tri, regroupement et colonnes gardés sous un
+  nom, d'après une vue de l'écran dont la règle reste appliquée. Elles vivent dans le navigateur (`theme/affichage.ts`), 20 par écran au plus.
+  Une condition que le modèle n'admet plus est retirée, et la vue le dit.
+- **Regroupement** (`rendu/groupes.ts`, « Affichage ») : par une énumération, un oui ou non ou un enregistrement lié. Comptes et total du
+  seul montant de la liste viennent de l'agrégat, donc de toute la vue ; les lignes sont lues groupe par groupe (10, puis 25 de plus, 200 au
+  plus). 50 groupes au plus. En pause pendant une recherche, que l'agrégat ne connaît pas ; retiré, avec un message, si le serveur le refuse.
 - **Vues** (`views`, `rendu/vues.ts`) : des onglets au-dessus de la barre, avec leur nombre d'éléments sous les droits de la personne. La règle
   de la vue part avec les filtres posés, qui restent quand on change d'onglet ; la page revient à 1 et le tri à celui de la vue. La vue choisie
   est dans l'adresse (`vue=a-commander`) ; la première n'y est pas écrite, une vue inconnue est ignorée. L'export reprend la vue montrée.
@@ -341,7 +350,7 @@ absences (mois), assistant de demande d'achat (étape refusée, récapitulatif, 
 
 ## Limites
 
-- Listes : pas de sélection de plusieurs lignes, de vues enregistrées, de « ou » entre filtres, ni de regroupement (lot L5-3 et chantier 21). L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
+- Listes : pas de sélection de plusieurs lignes (chantier 21) ; les vues personnelles ne suivent pas la personne sur un autre poste. L'ordre des colonnes se change par des boutons, pas en les glissant ; leur largeur ne se règle pas au doigt.
 - Lignes d'une composition : saisissables (entité enfant servie avec `compositionOf`). Les colonnes
   nombreuses font défiler le tableau horizontalement.
 - wf `list` dont les rangées sont écrites dans une chaîne (`rows: "A|B"`) : affichée vide.

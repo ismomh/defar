@@ -229,6 +229,16 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-filtre-lecture { padding: 8px; border-radius: 6px; background: var(--df-survol); }
 .df-filtre-lecture > span:first-child, .df-filtre-phrase > span:first-child { color: var(--df-texte-discret); }
 .df-filtre-phrase { margin: 0; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid var(--df-bordure); }
+.df-ligne-de-groupe > td { background: var(--df-survol) !important; }
+.df-groupe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.df-groupe-bascule { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.df-groupe-bascule > .anticon { font-size: 11px; color: var(--df-texte-discret); }
+.df-groupe-bascule .df-vue-compte { background: var(--df-panneau); }
+.df-groupe-somme { color: var(--df-texte-discret); font-size: 13px; font-variant-numeric: tabular-nums; }
+.df-groupe-serre + .df-groupe-serre { border-top: 1px solid var(--df-bordure); }
+.df-groupe-serre > .df-groupe { padding: 6px 12px; background: var(--df-survol); }
+.df-groupe-suite { padding: 4px 12px 8px; }
+.df-note-de-liste { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--df-texte-discret); }
 .df-criteres { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--df-bordure); align-items: center; }
 .df-carte .df-criteres { padding: 0 0 12px; }
 .df-carte .df-barre { padding: 0 0 8px; }
