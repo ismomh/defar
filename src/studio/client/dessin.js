@@ -26,7 +26,7 @@ import { chargerApercuDocument, fichesDocuments, vueDocuments } from './vue-docu
 import { chargerEssaiReprise, fichesReprises, vueReprises } from './vue-reprises.js';
 import { vuePropositions } from './vue-propositions.js';
 import { fichesRegles, vueRegles } from './vue-regles.js';
-import { chargerApercu, lireVues, vueRevue } from './vue-revue.js';
+import { chargerApercu, chargerRejeu, lireVues, vueRevue } from './vue-revue.js';
 import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
 import { chargerScenarios, fichesScenarios, vueScenarios } from './vue-scenarios.js';
@@ -277,11 +277,10 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if (r.vue === 'revue') {
     try { proposition = await appeler('GET', `/api/propositions/${r.id}`); } catch { proposition = null; }
     // Nouvelle proposition affichée, ou proposition qui repasse « en attente » sous les yeux de l'analyste
-    // (retour en arrière dans le brouillon fait ailleurs) : lignes du périmètre cochées, lignes à trancher
-    // sans décision. Une sélection prise sur la proposition décidée ne vaut rien (elle était vide).
+    // (retour en arrière dans le brouillon fait ailleurs) : aucun choix
+    // n'est fait d'avance.
     if (proposition && (avant !== proposition.id || (proposition.statut === 'en attente' && avantStatut !== 'en attente'))) {
-      etat.selection = S.selectionInitiale(proposition);
-      etat.decisions = {};
+      Object.assign(etat, { decisions: {}, entraines: [], rejeu: null, rejeuCle: null, effets: null });
       etat.persona = null;
       etat.personasRevue = [];
       etat.indirectsOuverts = { groupes: [], ecrans: [] };
@@ -292,7 +291,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
     if (proposition) etat.sujetRevue = proposition.id;
     if (proposition) {
       // Les vues métier ne changent qu'avec la proposition, les lignes retenues ou l'état sur lequel elle s'applique.
-      const cle = JSON.stringify([proposition.id, proposition.statut, proposition.statut === 'en attente' ? S.etatRevue(proposition, etat.selection, etat.decisions).retenues : null]);
+      const cle = JSON.stringify([proposition.id, proposition.statut, proposition.statut === 'en attente' ? S.etatRevue(proposition, etat.decisions, etat.entraines.map((x) => x.indice)).composees : null]);
       const memes = etat.vues && etat.vuesCle === cle && JSON.stringify(projet) === JSON.stringify(etat.projet);
       if (memes) { vues = etat.vues; vuesCle = cle; } else {
         etat.proposition = proposition;
@@ -335,6 +334,7 @@ export async function charger({ garderMessage = false, siChange = false, differe
   if ((siChange || differer) && saisieEnCours()) { etat.aRedessiner = true; return; }
   dessiner();
   chargerApercu();
+  chargerRejeu();
   chargerApercuModele();
   chargerCreation();
   chargerApercuDocument();

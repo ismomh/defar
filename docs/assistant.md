@@ -119,6 +119,7 @@ L'assistant déclare ce que la demande touche : une liste de `{ module }` (tout 
 - **hors périmètre** : l'opération touche autre chose que ce qui est déclaré. `activerCapacite` et `desactiverCapacite` écrivent `app.json` et demandent `{ application: true }` ; `accorderParametre` et `retirerParametre` demandent le rôle ; `activerCapacite` avec `module` demande aussi ce module. Les droits (une opération qui vise un rôle) ne sont couverts que si le rôle est déclaré nommément, même quand tout le module l'est : toucher aux droits est toujours un changement à part.
 - **ajouté par hypothèse** : l'opération porte `hypothese: true`.
 - **suppression** : l'opération supprime ou retire quelque chose.
+- **sensible** : l'opération change une portée, un droit, une condition ou un délai, un circuit, une attente de scénario, ou supprime un scénario (`src/sensibles.js`, liste fermée). L'assistant ne reçoit que le nom de chaque changement (« Portée élargie ») ; l'avant, l'après et la raison sont montrés à l'analyste, qui tranche lui-même ([`studio.md`](studio.md), « Revue sensible et scénarios »).
 
 Une énumération et une liste de référence sont toutes deux « une liste » pour l'analyste : déclarer l'une couvre l'autre du même nom.
 

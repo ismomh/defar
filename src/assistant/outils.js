@@ -23,6 +23,7 @@ import { inventaireDe } from '../documents.js';
 import { abandonnerBrouillon, brouillonOuvert, dossierBrouillon, enregistrerEtape, ouvrirBrouillon, publierBrouillon, revenirAEtape } from './brouillon.js';
 import { avecLieux } from '../anomalies.js';
 import { decrireLieu, lecteurEspace } from '../lieux.js';
+import { releverSensibles } from '../sensibles.js';
 import { etatDesCapacites } from '../capacites.js';
 import { lireCatalogueDisponible } from '../projet.js';
 import { controlerSelection, liensDActivation, refusApplication } from './liens-capacites.js';
@@ -487,6 +488,8 @@ const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPor
 export async function preparerProposition(espace, { demande, perimetre = [], operations }) {
   const etapes = [];
   let courant = espace;
+  // État de départ où retrouver ce qui existait avant la proposition, sous son nom du moment (changements sensibles).
+  let depart = espace;
   for (const [indice, operation] of operations.entries()) {
     let suivant;
     let journal;
@@ -496,7 +499,10 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
       if (e instanceof ErreurEdition) throw new ErreurEdition(e.message, { operation, indice, code: e.code });
       throw e;
     }
-    etapes.push({ indice, operation, avant: courant, apres: suivant, journal });
+    if (/^(renommer|migrerElements)$/.test(operation.op)) {
+      try { ({ espace: depart } = appliquerOperations(depart, [operation])); } catch { /* élément né de la proposition */ }
+    }
+    etapes.push({ indice, operation, avant: courant, apres: suivant, journal, depart });
     courant = suivant;
   }
   const bilan = await proposer(espace, operations.map(({ pourquoi, hypothese, ...op }) => op));
@@ -508,14 +514,17 @@ export async function preparerProposition(espace, { demande, perimetre = [], ope
   // Résumés ligne à ligne : avant et après chaque ligne ; les phrases des abonnements et des éléments typés
   // (chaîne événement → réactions, section 9.4) sont dites sur l'état final de la proposition, dont les lignes
   // suivantes peuvent ajouter un abonné.
-  const lignes = etapes.map(({ indice, operation, avant, apres, journal }) => {
+  const lignes = etapes.map(({ indice, operation, avant, apres, journal, depart: origine }) => {
     const signalements = [];
     if (!dansPerimetre(operation, perimetre, avant)) signalements.push('hors périmètre');
     if (operation.hypothese) signalements.push('ajouté par hypothèse');
     if (estSuppression(operation)) signalements.push('suppression');
     // Un scénario passerait au vert en changeant ce qu'on en attendait : l'analyste tranche.
     if (operation.op === 'modifierEtape' && attenteChangee(operation.attendue, operation.etape)) signalements.push('attente modifiée');
-    return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements };
+    // Changement sensible (liste fermée de src/sensibles.js) ; un renommage ou une migration ne change le sens de rien.
+    const sensibles = /^(renommer|migrerElements)$/.test(operation.op) ? [] : releverSensibles(avant, apres, { depart: origine });
+    if (sensibles.length) signalements.push('sensible');
+    return { indice, operation, pourquoi: operation.pourquoi ?? null, changements: comparer(avant, apres, { journal, phrasesSur: bilan.espace }), signalements, ...(sensibles.length ? { sensibles } : {}) };
   });
   // Lignes d'activation et lignes qui s'en servent (conception-capacites.md, section 9) : le studio les coche
   // ensemble, accepter refuse les secondes sans la première.

@@ -28,6 +28,7 @@ import { creerMoteurIA } from '../assistant/moteurs/index.js';
 import { AIDES_MODES, LIBELLES_MODES, MODES } from '../assistant/outils-mcp.js';
 import { ConversationEnCours, creerConversations } from './conversation.js';
 import { vuesMetier } from './vues.js';
+import { creerRejeu, effetsSurLeJeuDEssai } from './rejeu.js';
 import { apercuEcran, apercuUtilisateur, contexteDExecution, modeleResolu, revueParEcran } from './apercu.js';
 import { essaiDeLaReprise } from './fiche-reprise.js';
 import { choixDeLHistorique, historiqueALaFinDuScenario } from './apercu-historique.js';
@@ -414,6 +415,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    * « Ce que verra l'utilisateur » d'une proposition en attente, pour les lignes retenues (toutes sans
    * `indices`) et un persona du jeu d'essai. Les derniers aperçus sont gardés (même état, mêmes lignes, même persona).
    */
+  const rejeu = creerRejeu({ catalogue });
   const apercus = new Map();
   async function apercuDe(id, indices, persona) {
     const p = session.proposition(id);
@@ -1191,6 +1193,15 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && m) {
       session.proposition(m[1]);
       return apercuDe(m[1], indicesDe(req), new URL(req.url, 'http://127.0.0.1').searchParams.get('persona') || null);
+    }
+    // Revue sensible (maquette UX-C) : scénarios rejoués sur les choix faits, effet de chaque ligne sur le jeu d'essai.
+    m = /^\/api\/propositions\/(p\d+)\/(scenarios|effets)$/.exec(chemin);
+    if (methode === 'GET' && m) {
+      const p = session.proposition(m[1]);
+      if (p.statut !== 'en attente') throw new ErreurHttp(409, `la proposition ${m[1]} est ${p.statut} : ses scénarios ne se rejouent que tant qu'elle attend une décision`);
+      const espace = session.actualiser();
+      if (m[2] === 'effets') return { effets: await effetsSurLeJeuDEssai(espace, p, { catalogue }) };
+      return rejeu.jouer(espace, p, (indicesDe(req) ?? p.lignes.map((l) => l.indice)).filter((i) => i < p.operations.length));
     }
     m = /^\/api\/propositions\/(p\d+)\/(revue|retours)$/.exec(chemin);
     if (methode === 'POST' && m) {

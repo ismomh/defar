@@ -14,8 +14,11 @@ export const etat = {
   // La proposition relue par le flux peut être rangée dans `proposition` avant d'être dessinée (redessin reporté sous
   // une saisie, vues en cours de lecture) : seule cette version est envoyée avec l'acceptation.
   versionMontree: null,
-  selection: new Set(), // lignes du périmètre cochées
-  decisions: {}, // ligne à trancher → 'garder' | 'ecarter' (aucune décision d'office)
+  decisions: {}, // ligne d'une proposition → 'garder' | 'ecarter' (aucun choix d'avance)
+  entraines: [], // lignes écartées avec une autre, dont elles dépendent : { indice, par, message }
+  rejeu: null, // scénarios rejoués sur les choix faits (GET /api/propositions/<id>/scenarios)
+  rejeuCle: null,
+  effets: null, // effet des lignes sensibles sur le jeu d'essai, par proposition : { cle, effets }
   message: null, // { variant, titre, texte, liens: [{ libelle, href }] }
   occupe: false,
   formulaire: { demande: '', perimetre: '', operations: '' },

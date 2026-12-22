@@ -28,7 +28,7 @@ import { choisirDansLApercu, retenirNom } from './vue-documents.js';
 import { choisirFichierDEssai, filtrerCompteRendu } from './vue-reprises.js';
 import { deplierElementRelecture } from './vue-relecture.js';
 import { basculerHistorique, choisirScenarioHistorique } from './historique-apercu.js';
-import { chargerApercu, decider, majSelection, noterDepli, redessinerApercu, remplirOngletModele, suivreLiens } from './vue-revue.js';
+import { chargerApercu, decider, noterDepli, ongletModele, redessinerApercu, remplirOngletModele } from './vue-revue.js';
 import { agirAutomatisme, choisirDateEssai, choisirModuleAutomatisme, montrerReponse } from './vue-automatismes.js';
 import { apercevoirFormat } from './surfaces-automatismes.js';
 
@@ -71,7 +71,7 @@ document.addEventListener('wf-change', (ev) => {
   if (onglets) {
     etat.onglets[onglets.dataset.onglets] = ev.detail.index;
     // L'onglet « Modèle » de la revue se dessine quand on l'ouvre.
-    if (onglets.dataset.onglets === 'revue' && ev.detail.index === 1) remplirOngletModele();
+    if (onglets.dataset.onglets === 'revue' && ev.detail.index === ongletModele()) remplirOngletModele();
   }
 });
 // Revue : un écran touché indirectement se rend quand on le déplie (« toggle » ne remonte pas : capture).
@@ -216,11 +216,6 @@ document.addEventListener('change', (ev) => {
   // Bon de livraison : une réserve marquée lue, ou de nouveau à lire.
   const reserve = ev.target.closest('wf-checkbox[data-reserve-lue]');
   if (reserve) { marquerReserve(reserve.dataset.reserveLue, ev.target.checked); return; }
-  const hote = ev.target.closest('wf-checkbox[data-indice]');
-  if (!hote) return;
-  const i = Number(hote.dataset.indice);
-  if (ev.target.checked) etat.selection.add(i); else etat.selection.delete(i);
-  if (!suivreLiens(i, ev.target.checked)) majSelection();
 });
 document.addEventListener('input', (ev) => {
   const creation = ev.target.closest('[data-creation-ecran] wf-input[data-cle-champ]');

@@ -130,7 +130,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
   - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
   - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
-  - studio : vue du bon et explication des droits **faites** (UX-A, UX-B) ; reste la revue des nouveaux scénarios (UX-C).
+  - studio : vue du bon, explication des droits, revue sensible et scénarios **faites** (UX-A, UX-B, UX-C).
 - **Dépendances :** L3 pour les migrations seulement ; charge, exploitation et matrice des accès peuvent commencer tout de suite. Pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
 - **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée sur une application fictive du dépôt, chaque case avec sa preuve, ou explicitement hors champ ou renvoyée à la confrontation au réel.
 - **Arbitrages :** politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.

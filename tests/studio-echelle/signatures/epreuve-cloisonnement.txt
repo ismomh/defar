@@ -3332,7 +3332,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 1ceda8b635ee66d8 (250 éléments)
+== revue 734e7e1ea75b8725 (266 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3471,13 +3471,14 @@ body [class="studio-app"]
          p
        div [class="studio-revue-corps"]
         div [class="studio-messages" role="status"]
-        div [class="studio-sous-titre"] « Dans le périmètre de la demande »
+        div [class="studio-sous-titre"]
+         h2 « Changements »
+         wf-button [data-action="revue-tout-garder"]
+          button [class="wf-btn"]
+           span « Tout garder »
         div [class="studio-ligne" data-ligne="0"]
          div [class="studio-ligne-tete"]
-          wf-checkbox [data-indice="0"]
-           label [class="wf-check"]
-            input
-            span « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
+          span [class="studio-ligne-titre"] « Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte. »
           span [class="studio-sorte"] « Objets »
          div [class="studio-ligne-detail"]
           p « signature du DOM »
@@ -3487,42 +3488,57 @@ body [class="studio-app"]
            ul
             li
              code
+         div [class="studio-choix"]
+          wf-segmented [data-decision="0"]
+           div [aria-label="Choix pour : Ajout de l'attribut « Note de signature » à « Demande d'accès » : texte." class="wf-seg" role="radiogroup"]
+            button [aria-checked="false" class="wf-seg-btn" role="radio"]
+             span « Garder »
+            button [aria-checked="false" class="wf-seg-btn" role="radio"]
+             span « Écarter »
         p [class="studio-petit studio-mention"] « Les résumés sont calculés par la plateforme à partir des métadonnées, jamais rédigés par l'IA ; seul le « pourquoi » vient de l'assistant. »
        div [class="studio-pied" data-actions-revue=""]
-        span [class="studio-compte" data-compte-revue=""] « 1 ligne retenue sur 1 »
+        span [class="studio-compte" data-compte-revue=""] « Il reste 1 choix à faire »
         wf-button [data-action="refuser"]
          button [class="wf-btn"]
-          span « Refuser »
+          span « Écarter la proposition »
         span [class="studio-pied-accepter"]
-         wf-button [data-action="accepter-brouillon"]
-          button [class="wf-btn wf-btn-primary"]
+         wf-button [data-action="accepter-brouillon" disabled=""]
+          button [class="wf-btn wf-btn-primary" disabled=""]
            svg [aria-hidden="true" class="wf-ico"]
-           span « Accepter dans un brouillon »
-         wf-button [data-action="accepter"]
-          button [class="wf-btn wf-btn-secondary"]
-           span « Accepter dans le projet »
+           span « Ajouter au brouillon »
+         wf-button [data-action="accepter" disabled=""]
+          button [class="wf-btn wf-btn-secondary" disabled=""]
+           span « Écrire dans le projet »
       section [aria-label="Ce que donne le changement" class="studio-revue-detail" data-colonne-detail=""]
        div [class="studio-detail-tete"]
-        span [class="studio-petit"] « Après acceptation des lignes retenues »
+        span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-58-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-58-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-58-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-58-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-58-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
          wf-tab [aria-labelledby="wf-58-t0" role="tabpanel"]
+          div [class="wf-tab-panel"]
+           div [class="studio-rejeu" data-rejeu-zone=""]
+            p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
+            div [class="studio-rejeu-bilan est-valide" data-rejeu-bilan="" role="status"]
+             strong « 19 réussis sur 19 »
+             span « Vos choix ne contredisent aucun scénario. »
+         wf-tab [aria-labelledby="wf-58-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
              wf-input [class="studio-cherche-persona" data-cherche-persona=""]
               div [class="wf-field"]
-               label [class="wf-label"] « Chercher une personne »
+               label [class="wf-label"]
                span [class="wf-input-wrap has-icon"]
                 svg [aria-hidden="true" class="wf-ico"]
                 input [class="wf-control"]
              p [aria-live="polite" class="wf-sr" data-cherche-persona-annonce="" role="status"]
              wf-select [data-persona=""]
               div [class="wf-field"]
-               label [class="wf-label"] « Vu par »
+               label [class="wf-label"]
                select [class="wf-control"]
                 option
                 option
@@ -3537,37 +3553,37 @@ body [class="studio-app"]
                 option
                 option
                 option
-             span [class="studio-petit"] « Jeu d'essai au JJ/MM/AAAA HH:MM »
+             span [class="studio-petit"]
             div [class="studio-vu-par-revue"]
              wf-checkbox [data-persona-revue=""]
               label [class="wf-check"]
                input
-               span « Montrer aussi ce que voit Léa Garnier, agent de l'antenne logistique du site Nord dans la page de revue »
-             span [class="studio-petit" data-personas-revue=""] « La page de revue montre chaque écran touché une fois. »
+               span
+             span [class="studio-petit" data-personas-revue=""]
             section [aria-label="Voir en tant que Léa Garnier, agent de l'antenne logistique du site Nord" class="studio-personne" data-personne="lea"]
-             p « · rattachement : »
-              strong « Léa Garnier, agent de l'antenne logistique du site Nord »
-              a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
-              span [class="studio-petit"] « (Antenne) »
+             p
+              strong
+              a [href="#/modele/structures/ANT-LOG-N"]
+              span [class="studio-petit"]
              ul [class="studio-personne-roles"]
               li
-               strong « Agent »
+               strong
                ul [class="studio-liens"]
                 li [data-role-personne="acces:demandeur-nord"]
-                 a [href="#/modele/droits/acces/demandeur-nord"] « Demandeur du site Nord »
-                 span [class="studio-etiquette est-neutre"] « réservé à « Site Nord » et en dessous »
-                 span [class="studio-petit"] « sans portée : toutes les données que ses droits ouvrent »
+                 a [href="#/modele/droits/acces/demandeur-nord"]
+                 span [class="studio-etiquette est-neutre"]
+                 span [class="studio-petit"]
                 li [data-role-personne="acces:demandeur-materiel"]
-                 a [href="#/modele/droits/acces/demandeur-materiel"] « Demandeur de matériel »
-                 span [class="studio-petit"] « portée : tout son niveau « Site », soit , , »
-                  a [href="#/modele/structures/SITE-NORD"] « Site Nord »
-                  a [href="#/modele/structures/ANT-SEC-N"] « Antenne sécurité du site Nord »
-                  a [href="#/modele/structures/ANT-LOG-N"] « Antenne logistique du site Nord »
-            p [class="studio-petit" data-bilan-apercu=""] « Léa Garnier, agent de l'antenne logistique du site Nord voit 2 écrans touchés sur 3 : 2 rendus ; les écrans touchés indirectement se rendent quand on les déplie. »
+                 a [href="#/modele/droits/acces/demandeur-materiel"]
+                 span [class="studio-petit"]
+                  a [href="#/modele/structures/SITE-NORD"]
+                  a [href="#/modele/structures/ANT-SEC-N"]
+                  a [href="#/modele/structures/ANT-LOG-N"]
+            p [class="studio-petit" data-bilan-apercu=""]
             div [class="studio-indirects" data-indirects=""]
-             h2 « Touchés indirectement (2) »
+             h2
              details [class="studio-groupe-indirect" data-groupe-indirect="objet"]
-              summary « 2 écrans affichent un objet modifié »
+              summary
               div [class="studio-ecrans-indirects"]
                details [class="studio-ecran-indirect" data-ecran-indirect="acces:demande-detail"]
                 summary
@@ -3577,9 +3593,9 @@ body [class="studio-app"]
                 summary
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
-            p [class="studio-petit"] « Écrans touchés que ce persona ne voit pas (droits) : Demandes à valider. »
-            p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-58-t1" class="wf-is-hidden" role="tabpanel"]
+            p [class="studio-petit"]
+            p [class="studio-petit"]
+         wf-tab [aria-labelledby="wf-58-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

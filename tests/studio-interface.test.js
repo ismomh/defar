@@ -147,65 +147,62 @@ describe('menu latéral (wf-sidebar)', () => {
 });
 
 describe('revue : lignes à trancher', () => {
-  test('cochées d\'office : les lignes du périmètre seulement ; une proposition décidée n\'a rien à cocher', () => {
-    assert.deepEqual([...S.selectionInitiale(PROPOSITION)], [0, 1, 2, 3]);
-    assert.deepEqual([...S.selectionInitiale({ ...PROPOSITION, statut: 'acceptée' })], []);
-    assert.equal(S.aTrancher({ signalements: ['suppression'] }), true);
-    assert.equal(S.aTrancher({ signalements: [] }), false);
-  });
-
-  test('« Accepter » reste inactif tant qu\'un point attend sa décision', () => {
-    const selection = S.selectionInitiale(PROPOSITION);
-    let r = S.etatRevue(PROPOSITION, selection, {});
+  test('aucun choix d\'avance : tout reste à trancher, « Tout garder » ne touche pas les lignes signalées', () => {
+    const r = S.etatRevue(PROPOSITION);
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'à trancher');
     assert.deepEqual(json(r.points), [4, 5]);
-    assert.deepEqual(json(r.enAttente), [4, 5]);
-    assert.equal(r.libelle, 'Tranchez les 2 points en attente');
-    assert.equal(r.attente, '2 sur 2 en attente de votre décision');
-    r = S.etatRevue(PROPOSITION, selection, { 4: 'garder' });
+    assert.deepEqual(json(r.enAttente), [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(json(r.retenues), []);
+    assert.deepEqual(json(r.composees), [0, 1, 2, 3, 4, 5], 'sans choix, une ligne compte comme gardée dans ce qui se rejoue');
+    assert.equal(r.libelle, 'Il reste 6 choix à faire');
+    assert.equal(r.attente, '2 à trancher sur 2');
+    assert.deepEqual(json(S.toutGarder(PROPOSITION, { 1: 'ecarter' })), { 0: 'garder', 1: 'ecarter', 2: 'garder', 3: 'garder' });
+    assert.equal(S.aTrancher({ signalements: ['suppression'] }), true);
+    assert.equal(S.aTrancher({ signalements: ['sensible'] }), true);
+    assert.equal(S.aTrancher({ signalements: [] }), false);
+  });
+
+  test('« Ajouter » reste inactif tant qu\'un choix manque', () => {
+    const d = S.toutGarder(PROPOSITION);
+    let r = S.etatRevue(PROPOSITION, { ...d, 4: 'garder' });
     assert.equal(r.pret, false);
-    assert.equal(r.libelle, 'Tranchez le point en attente');
-    assert.equal(r.attente, '1 sur 2 en attente de votre décision');
-    r = S.etatRevue(PROPOSITION, selection, { 4: 'garder', 5: 'ecarter' });
+    assert.equal(r.libelle, 'Il reste 1 choix à faire');
+    assert.equal(r.attente, '1 à trancher sur 2');
+    r = S.etatRevue(PROPOSITION, { ...d, 4: 'garder', 5: 'ecarter' });
     assert.equal(r.pret, true);
     assert.equal(r.raison, null);
-    assert.deepEqual(json(r.retenues), [0, 1, 2, 3, 4], 'retenues : cochées et gardées, dans l\'ordre');
-    assert.equal(r.libelle, '5 lignes retenues sur 6');
-    assert.equal(r.attente, 'tout est tranché');
+    assert.deepEqual(json(r.retenues), [0, 1, 2, 3, 4]);
+    assert.equal(r.libelle, '5 lignes gardées sur 6');
+    assert.equal(r.attente, 'Tout est tranché');
+    assert.equal(S.etatRevue(PROPOSITION, { ...d, 4: 'peut-être', 5: 'garder' }).raison, 'à trancher', 'une décision inconnue ne tranche rien');
   });
 
-  test('tout écarté et tout décoché : rien à accepter ; une seule ligne retenue se dit au singulier', () => {
-    const r = S.etatRevue(PROPOSITION, new Set(), { 4: 'ecarter', 5: 'ecarter' });
+  test('tout écarté : rien à accepter ; une ligne écartée avec une autre n\'attend plus de choix', () => {
+    const tout = Object.fromEntries(PROPOSITION.lignes.map((l) => [l.indice, 'ecarter']));
+    const r = S.etatRevue(PROPOSITION, tout);
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'rien retenu');
-    assert.equal(r.libelle, '0 ligne retenue sur 6');
-    assert.equal(S.etatRevue(PROPOSITION, new Set([2]), { 4: 'ecarter', 5: 'ecarter' }).libelle, '1 ligne retenue sur 6');
+    assert.equal(S.etatRevue(PROPOSITION, { ...tout, 2: 'garder' }).libelle, '1 ligne gardée sur 6');
+    const { 1: _, ...sans1 } = { ...tout, 2: 'garder' };
+    assert.equal(S.etatRevue(PROPOSITION, sans1).raison, 'à trancher');
+    assert.equal(S.etatRevue(PROPOSITION, sans1, [1]).pret, true);
+    assert.deepEqual(json(S.etatRevue(PROPOSITION, { ...sans1, 1: 'garder' }, [1]).retenues), [2], 'gardée, mais écartée avec celle dont elle dépend');
   });
 
-  test('toutes les lignes signalées : rien de coché d\'office, inactif jusqu\'à la dernière décision, puis seules les gardées', () => {
-    const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: ['hors périmètre'] }, { indice: 1, signalements: ['ajouté par hypothèse', 'hors périmètre'] }] };
-    const sel = S.selectionInitiale(p);
-    assert.equal(sel.size, 0);
-    assert.equal(S.etatRevue(p, sel, {}).raison, 'à trancher');
-    assert.equal(S.etatRevue(p, sel, { 0: 'garder' }).pret, false);
-    // Une case cochée « à la main » (sélection forgée) ne retient pas une ligne à trancher.
-    assert.deepEqual(json(S.etatRevue(p, new Set([0, 1]), { 0: 'garder', 1: 'ecarter' }).retenues), [0]);
-    assert.equal(S.etatRevue(p, sel, { 0: 'ecarter', 1: 'ecarter' }).raison, 'rien retenu');
-  });
-
-  test('sans ligne signalée : prêt d\'office ; une décision inconnue ne compte pas comme tranchée', () => {
+  test('sans ligne signalée : pas de compteur ; proposition décidée : jamais prête', () => {
     const p = { statut: 'en attente', lignes: [{ indice: 0, signalements: [] }, { indice: 1, signalements: [] }] };
-    const r = S.etatRevue(p, S.selectionInitiale(p), {});
-    assert.equal(r.pret, true);
-    assert.equal(r.attente, '');
-    assert.equal(S.etatRevue(PROPOSITION, S.selectionInitiale(PROPOSITION), { 4: 'peut-être', 5: 'garder' }).raison, 'à trancher');
-  });
-
-  test('proposition décidée : jamais prête', () => {
-    const r = S.etatRevue({ ...PROPOSITION, statut: 'acceptée' }, new Set([0]), { 4: 'garder', 5: 'garder' });
+    assert.equal(S.etatRevue(p, S.toutGarder(p)).pret, true);
+    assert.equal(S.etatRevue(p).attente, '');
+    const r = S.etatRevue({ ...PROPOSITION, statut: 'acceptée' }, { ...S.toutGarder(PROPOSITION), 4: 'garder', 5: 'garder' });
     assert.equal(r.pret, false);
     assert.equal(r.raison, 'décidée');
+  });
+
+  test('étiquettes : le changement sensible par son nom, sans répéter ce qu\'il dit déjà', () => {
+    const textes = (l) => json(S.etiquettesLigne(l)).map((e) => e.texte);
+    assert.deepEqual(textes({ signalements: ['sensible', 'hors périmètre'], sensibles: [{ nature: 'portee', sens: 'plus', etiquette: 'Portée élargie' }] }), ['Portée élargie', 'Hors de la demande']);
+    assert.deepEqual(textes({ signalements: ['sensible', 'attente modifiée'], sensibles: [{ nature: 'attente', sens: 'change', etiquette: 'Attente modifiée' }] }), ['Attente modifiée']);
   });
 });
 
