@@ -263,6 +263,15 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** modèle indépendant de la cible ; droits calculés par le serveur ; accessibilité (WCAG 2.2 AA) ; EXT-02 : mécanismes existants suffisants pour ce lot.
 - **Preuves :** scénarios de `gestion-salles`, `suivi-achats` et `conges` rejoués à l'écran sans changement de modèle, `e2e/listes.spec.ts`, `e2e/galerie.spec.ts`, axe dans les deux thèmes, captures `l5-1-*` de [captures/client-web](../captures/client-web/).
 
+### DA-29 — Vues d'une liste et mode d'ouverture d'une fiche
+- **Statut :** **par délégation le 22 déc. 2026** (carte blanche rappelée par Ismaël le même jour ; [conception-vues-et-ouverture.md](../conception-vues-et-ouverture.md)), sans code. Ismaël peut y revenir.
+- **Contexte :** suite de DT-4 (DA-18), qui renvoyait `views` et `open` au lot L5-2 et à une fiche EXT-02. L'analyste écrit aujourd'hui un écran par usage d'une même liste, et ne peut pas proposer où s'ouvre une fiche.
+- **Options :** (a) deux attributs facultatifs sur `table` et `list` ; (b) un écran par usage, comme aujourd'hui ; (c) attendre les vues enregistrées par l'utilisateur (L5-3).
+- **Recommandation et raison :** (a). (b) répète colonnes, droits et boutons, et perd la recherche en changeant d'écran ; (c) répond à un autre besoin, celui d'une personne et non du métier.
+- **Conséquences :** aucun changement du contrat d'API ni des serveurs, aucun modèle à migrer. Une vue restreint l'affichage et ne donne ni ne retire aucun droit. Le choix de l'utilisateur l'emporte sur `open`. Réalisation après l'export Excel et les colonnes de la liste, qui touchent les mêmes fichiers.
+- **Principes :** P-02, P-03, P-13 ; aucun n'est modifié ; grille EXT-02 en section 4 de la conception.
+- **Preuves attendues :** exemples valides et invalides, renommage d'une règle citée par une vue, scénario qui désigne une vue, parcours du client.
+
 ### DA-19 — Rapports : le tableau d'un écran est le rapport
 - **Statut :** **par délégation le 22 déc. 2026** (section 3.4 ; décisions R1 à R9 de [conception-rapports.md](../conception-rapports.md)). **Étape 1 (export, R1 à R5) réalisée le 22 déc. 2026** (section 11 de la conception). Ismaël peut revenir sur chacune (section 10 de la conception) :
   - R1 à R5 : export Excel ou CSV fait par le serveur, depuis une liste ou une synthèse déjà dessinée, avec les droits et les filtres de l'écran ; 20 000 lignes au plus, refus au-delà, jamais un fichier coupé ; aucune formule ; écrivain fait maison, moteurs comparés sur les valeurs ;
@@ -348,6 +357,21 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Autres choix validés :** les scénarios en vue du groupe « Modèle », la page Besoin gardant le lien avec les exigences ; deux composants nouveaux du système Atelier (rendu sélectionnable, étape de scénario) ; fond `surface-control` pour la ligne choisie d'une liste ; douze corrections à la maquette (R1 à R12) ; cinq opérations typées de scénario, ouvertes aussi à l'assistant avec signalement d'une attente modifiée ; gestes rares et situation de départ en lecture seule ; chantier mené tout de suite, avant d'ouvrir le Studio Web à un analyste.
 - **Conséquences :** aucune sur le modèle, le contrat ni les cibles. Avant toute surface de scénario, le journal des saisies joint à l'assistant doit taire les scénarios tenus à l'écart.
 - **Preuves attendues :** section 10 de la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+
+## 4 sexies. Exploitation
+
+### DA-27 — Installer, sauvegarder et restaurer une application
+- **Statut :** par délégation (22 déc. 2026), réalisée pour l'installation, la sauvegarde et la restauration ; supervision et livraison suivent dans le même lot L4.
+- **Contexte :** OPS-02 et OPS-07 : compose jamais lancé, HTTPS non éprouvé, sauvegarde documentée mais jamais restaurée. Le premier essai réel a montré deux défauts : l'image livrée restait introuvable sous Docker 29, et l'application refusait de démarrer quand le fournisseur d'identité était arrêté.
+- **Choix :**
+  - HTTPS par un mandataire fourni (Caddy), facultatif : certificat de l'organisation par défaut, ACME ou interne sinon ; l'application n'est plus publiée que sur l'hôte lui-même ;
+  - des scripts courts livrés avec l'application, plutôt qu'un outil de sauvegarde imposé ; chiffrement et copie hors du serveur restent à l'exploitant ;
+  - restauration à côté puis échange, l'ancienne base gardée ; l'exercice suit le même chemin que la vraie restauration ;
+  - fournisseur d'identité arrêté : l'application démarre et répond `503`, sans jamais accepter un jeton non vérifié.
+- **Options écartées :** archivage continu de PostgreSQL (perte réduite à quelques minutes, mais exploitation bien plus lourde ; à reprendre si une journée perdue n'est pas acceptable) ; terminer HTTPS dans l'application.
+- **Conséquences :** `.env` et `local/` appartiennent à l'exploitant et survivent à une fabrication ; effacer un fichier déposé demanderait de revoir l'ordre de la sauvegarde ; un code d'erreur de plus au contrat (`identity-unavailable`). Aucun modèle ne change.
+- **Principes :** P-16, P-17, P-20 ; aucun n'est modifié.
+- **Preuves :** `cibles/spring-react/outils/essai-exploitation.mjs`, job « Exploitation » de la CI ; [cibles/spring-react.md](../cibles/spring-react.md), « Sauvegarder et restaurer ».
 
 ## 5. Modèle de fiche pour une décision future
 
