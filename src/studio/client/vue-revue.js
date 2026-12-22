@@ -541,6 +541,8 @@ function planifierDetail() {
   minuteurDetail = setTimeout(async () => {
     const p = etat.proposition;
     if (!p || route().vue !== 'revue') return;
+    // Une décision part vers le serveur : attendre sa réponse, une proposition acceptée n'a plus de scénarios à rejouer.
+    if (etat.occupe) { planifierDetail(); return; }
     chargerRejeu();
     const { cle, vues } = await lireVues(p);
     if (etat.proposition?.id !== p.id) return;
