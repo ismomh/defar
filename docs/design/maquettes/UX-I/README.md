@@ -1,6 +1,6 @@
 # Maquette UX-I : remplacer un approbateur absent
 
-Écrans de [`conception-remplacements.md`](../../../conception-remplacements.md) (chantier 20, DA-32). **À valider par Ismaël avant tout code.** Dessinée avec les jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)) et les formes de la maquette UX-RT. Données fictives.
+Écrans de [`conception-remplacements.md`](../../../conception-remplacements.md) (chantier 20, DA-32). **Validée par Ismaël le 22 décembre 2026, sans remarque.** Dessinée avec les jetons des applications ([`tokens.json`](../../systeme-applications/tokens.json)) et les formes de la maquette UX-RT. Données fictives.
 
 `maquette-UX-I.html` s'ouvre dans un navigateur, sans réseau. Les écrans se choisissent dans la barre du haut ; le formulaire, l'arrêt et la validation répondent.
 
