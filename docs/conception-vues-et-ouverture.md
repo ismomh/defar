@@ -1,6 +1,6 @@
 # Vues d'une liste et mode d'ouverture d'une fiche
 
-> **Date :** 22 décembre 2026. **Statut :** retenue par délégation (carte blanche rappelée par Ismaël le 22 décembre 2026), à revoir par Ismaël ; **réalisée le même jour dans le modèle et les applications**, reste la saisie dans le studio (opérations typées et fiche d'un écran, section 5). Registre : DA-29.
+> **Date :** 22 décembre 2026. **Statut :** retenue par délégation (carte blanche rappelée par Ismaël le 22 décembre 2026), à revoir par Ismaël ; **réalisée le même jour** dans le modèle, les applications et le studio. Registre : DA-29.
 > **Origine :** décision DT-4 de [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), renvoyée au lot L5-2 avec une fiche EXT-02 ; maquette UX-RT, étapes 1, 2 et 7.
 
 ## 1. Le besoin
@@ -65,7 +65,7 @@ Deux attributs facultatifs sur un composant `table` ou `list` :
 | `src/validateur.js` | `ATTRIBUTS_PLATEFORME` ; règle existante, d'usage `filter`, de la bonne entité ; noms uniques ; refus de la section 3 |
 | `src/references.js` | `views/*/filter` (règle) et `views/*/sort` (chemins) dans `REFERENCES_NOYAU`, sans quoi un renommage les oublierait |
 | `src/resolution.js` | Règle de chaque vue qualifiée par son module |
-| `src/comparaison.js`, `src/edition.js`, studio | Phrases de la comparaison ; opérations typées `definirVues` et `definirOuverture` ; saisie sur la fiche d'un écran |
+| `src/comparaison.js`, `src/edition.js`, studio | Phrases de la comparaison ; saisie sur la fiche d'un écran (`surfaces-vues.js`), par l'opération existante `modifierComposant` : les deux opérations typées prévues, `definirVues` et `definirOuverture`, n'auraient rien apporté de plus, puisqu'elle garde déjà le composant attendu et que le validateur juge les vues |
 | `src/execution/scenarios.js`, `clients/web/e2e/joueur.ts` | `view` sur une étape qui lit la liste d'un écran |
 | `clients/web` | Onglets avec compteurs, `vue` dans l'adresse, `open` comme conteneur de départ |
 

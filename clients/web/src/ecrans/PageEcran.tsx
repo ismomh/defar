@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
-import { Alert, App, Form, Skeleton } from 'antd';
+import { App, Form, Skeleton } from 'antd';
 import { LeftOutlined } from '@ant-design/icons';
 import type { Ecran as DefinitionDEcran, MetaApplication, Reference, Valeurs } from '../api/types';
 import { adresses, useApplication, useSocle } from '../contexte';
@@ -20,10 +20,11 @@ import { avecFicheOuverte, PARAMETRE_OUVERT, useRetourALaListe } from '../rendu/
 import { normaliserContenu, normaliserEcran, texte, type Composant, type Noeud } from '../rendu/noeuds';
 import { affichage, type Conteneur } from '../theme/affichage';
 import { useMedia } from '../theme/apparence';
-import { PanneauDApprobation } from './Approbation';
+import { BandeauDeDecision, PanneauDApprobation } from './Approbation';
 import { PanneauDHistorique } from './Historique';
 import { MentionDeReprise } from './MentionDeReprise';
 import { MenuDesDocuments } from './Documents';
+import { ResumeDesErreurs } from './ResumeDesErreurs';
 import { PageDErreur, sorteDe } from './Erreurs';
 import { useFormulaire, type Formulaire } from './formulaire';
 
@@ -224,6 +225,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
     // La liste du maître-détail garde sa page, son tri et ses filtres quand on change de ligne.
     void naviguer({ pathname: nouvel ? adresses.enregistrement(refEcran, nouvel) : adresses.ecran(refEcran), search: lieu.search }, { replace: true, state: lieu.state });
   }, [lieu.search, lieu.state, naviguer, refEcran]);
+  const assezLarge = useMedia('(min-width: 1280px)');
   const [compte, setCompte] = useState<number | null>(null);
   const fermerLePanneau = panneau?.fermer;
   const traitee = panneau?.traitee;
@@ -276,12 +278,18 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
   const historique = enregistre && entite && meta.entities[entite]?.workflows?.length ? enregistre : null;
   // Le titre de l'écran d'abord, puis ce que la plateforme ajoute (erreurs, circuit), puis le reste.
   const fin = affiche.findIndex((n) => n.type === 'composant' && n.nom === 'heading') + 1;
+  // Fiche en pleine page : le circuit et l'historique se lisent à droite, si la place le permet.
+  const fichePleine = (fiche || genere) && !assistant;
+  const aDroite = fichePleine && !panneau && assezLarge && (approbation !== null || historique !== null);
+  const circuit = approbation ? <PanneauDApprobation approbation={approbation} enColonne={aDroite} /> : null;
+  const journal = historique && entite ? <PanneauDHistorique key={aDroite ? 'droite' : 'suite'} entite={entite} id={historique.id} version={historique._version} ouvertDOffice={aDroite} /> : null;
   const complements = (
     <>
       {formulaire?.enregistrement?._import ? <MentionDeReprise marque={formulaire.enregistrement._import} /> : null}
-      {approbation ? <PanneauDApprobation approbation={approbation} /> : null}
+      {approbation ? <BandeauDeDecision approbation={approbation} /> : null}
+      {aDroite ? null : circuit}
       {enregistre && entite && enregistre._allowed?.documents?.length ? <MenuDesDocuments meta={meta} entite={entite} enregistrement={enregistre} /> : null}
-      {historique && entite ? <PanneauDHistorique entite={entite} id={historique.id} version={historique._version} /> : null}
+      {fichePleine ? null : journal}
     </>
   );
   // En vue partagée, le circuit et l'historique vont avec la fiche, pas au-dessus de la liste.
@@ -291,7 +299,7 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
       <Form
         layout="vertical"
         component="div"
-        className={`df-ecran df-ecran-${ecran.template}`}
+        className={`df-ecran df-ecran-${ecran.template}${aDroite ? ' df-ecran-large' : ''}`}
         data-ecran={refEcran}
         data-enregistrement={formulaire?.enregistrement?.id}
         aria-busy={formulaire ? formulaire.chargement || formulaire.occupation !== null : undefined}
@@ -299,18 +307,14 @@ export function Ecran({ refEcran, ecran, id, creation, panneau }: ProprietesDEcr
         {formulaire ? <Garde etat={garde.etat} panneau={panneau !== undefined} memeFiche={memeFiche} emporter={formulaire.emporter} /> : null}
         {(fiche || genere) && !panneau && ecran.template !== 'wizard' ? <RetourALaListe id={enCreation ? null : id} /> : null}
         <Contenu noeuds={affiche.slice(0, fin)} bloc />
-        {formulaire?.alertes.length ? (
-          <Alert
-            className="df-alerte-de-tete"
-            type="error"
-            showIcon
-            role="alert"
-            title={formulaire.alertes.length === 1 ? formulaire.alertes[0] : "L'enregistrement est refusé"}
-            description={formulaire.alertes.length > 1 ? <ul>{formulaire.alertes.map((a, i) => <li key={i}>{a}</li>)}</ul> : undefined}
-          />
-        ) : null}
+        {formulaire ? <ResumeDesErreurs formulaire={formulaire} avecLesChamps={!assistant} /> : null}
         {partage ? null : complements}
-        <Contenu noeuds={affiche.slice(fin)} bloc />
+        {fichePleine ? (
+          <div className={aDroite ? 'df-fiche df-fiche-a-deux' : 'df-fiche'}>
+            <div key="corps" className="df-fiche-corps"><Contenu noeuds={affiche.slice(fin)} bloc /></div>
+            {aDroite ? <aside key="droite" className="df-fiche-droite" aria-label="Circuit et historique">{circuit}{journal}</aside> : journal}
+          </div>
+        ) : <Contenu noeuds={affiche.slice(fin)} bloc />}
         {audit && (fiche || genere) ? (
           <p className="df-audit">
             Créé par {audit.createdBy.label} le {formaterInstant(audit.createdAt, region.fuseau)}

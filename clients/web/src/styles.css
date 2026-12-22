@@ -70,7 +70,15 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-contenu .df-fil { margin-bottom: 12px; }
 .df-ecran { max-width: 1400px; }
 .df-ecran-form, .df-ecran-wizard { max-width: 1100px; }
-.df-ecran > * + * { margin-top: var(--df-espace); }
+.df-ecran > * + *, .df-fiche > * + *, .df-fiche-corps > * + *, .df-fiche-droite > * + * { margin-top: var(--df-espace); }
+/* Fiche en pleine page : le contenu, puis le circuit et l'historique à droite. */
+.df-ecran-form.df-ecran-large { max-width: 1400px; }
+.df-fiche-a-deux { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.df-fiche-a-deux > * + * { margin-top: 0; }
+.df-fiche-corps { min-width: 0; }
+/* Barre d'actions : toujours en vue au bas de la fiche, comme sur la maquette. */
+.df-fiche-corps > .df-barre-d-actions { position: sticky; bottom: -32px; z-index: 3; margin-inline: -8px; padding: 10px 8px; border-top: 1px solid var(--df-bordure); background: var(--df-fond); }
+.df-panneau .df-fiche-corps > .df-barre-d-actions { bottom: -24px; background: var(--df-panneau); }
 .df-texte { line-height: 1.55; }
 .df-audit { color: var(--df-texte-discret); font-size: 12px; margin-top: 24px; }
 
@@ -84,6 +92,8 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 .df-titre-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .df-champ-titre .ant-tag { font-size: 14px; padding: 2px 10px; margin: 0; }
 .df-titre-ligne { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+/* Au-dessus du nom d'un enregistrement : sa nature et son état. */
+.df-surtitre { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; font-size: 13px; color: var(--df-texte-discret); }
 .df-compte { color: var(--df-texte-discret); font-size: 13px; font-variant-numeric: tabular-nums; }
 .df-autres-actions { display: flex; flex-direction: column; gap: 4px; }
 .df-autres-actions .ant-btn { justify-content: flex-start; }
@@ -112,6 +122,18 @@ body { font-family: var(--df-police); background: var(--df-fond); color: var(--d
 /* ---------- champs */
 .df-champ .ant-form-item { margin-bottom: 16px; }
 .df-valeur { min-height: 32px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
+/* Lecture : le libellé s'efface devant la valeur. */
+.df-champ-lu .ant-form-item { margin-bottom: 10px; }
+.df-champ-lu .ant-form-item-label { padding-bottom: 0 !important; }
+.df-champ-lu .ant-form-item-label > label { height: auto; min-height: 22px; color: var(--df-texte-discret); }
+.df-champ-lu .ant-form-item-control-input, .df-champ-lu .df-valeur { min-height: 22px; }
+@media (min-width: 560px) {
+  .df-champ-de-front .ant-form-item-row { flex-direction: row !important; }
+  .df-champ-de-front .ant-form-item-label { flex: 0 0 200px; max-width: 40%; padding-right: 12px !important; white-space: normal; }
+  .df-champ-de-front .ant-form-item-control { flex: 1 1 0; min-width: 0; }
+  .df-ligne > .df-champ-de-front .ant-form-item-row { flex-direction: column !important; }
+  .df-ligne > .df-champ-de-front :is(.ant-form-item-label, .ant-form-item-control) { flex: none; max-width: none; }
+}
 .df-texte-long { white-space: pre-wrap; }
 .df-nombre, .df-date, .df-liste { width: 100%; }
 .df-nombre { max-width: 240px; }
@@ -292,10 +314,21 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 .df-chronologie-titre { font-weight: 500; }
 .df-etapes { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 8px; padding: 14px 20px; }
 .df-vide-bloc { padding: 24px 0; }
+.df-vers-le-champ { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .df-alerte-de-tete ul { margin: 4px 0 0; padding-left: 18px; }
+/* « Votre décision est attendue » */
+.df-decision { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 8px; background: var(--df-accent-doux); }
+.df-decision p { margin: 2px 0 0; color: var(--df-texte-discret); }
+.df-decision p strong { font-weight: 500; color: var(--df-texte); }
+.df-decision p.df-decision-retard { color: var(--df-attention); font-weight: 500; }
+.df-decision-retard .anticon { margin-right: 4px; }
+.df-decision-repere { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--df-accent); color: var(--df-sur-accent); font-size: 12px; }
+.df-decision-textes { flex: 1; min-width: 0; }
+.df-decision-avancement { flex: none; color: var(--df-texte-discret); font-variant-numeric: tabular-nums; }
 .df-approbation .ant-card-body { padding-top: 8px; }
 .df-approbation-depuis, .df-approbation-etape { margin: 0 0 12px; }
 .df-historique.ant-collapse { margin-bottom: 16px; background: var(--df-panneau); border-color: var(--df-bordure); }
+.df-historique.ant-collapse > .ant-collapse-item > .ant-collapse-panel { border-top-color: var(--df-bordure); }
 .df-historique-liste { margin: 0; padding-left: 20px; }
 .df-historique-entree { margin: 0 0 6px; }
 .df-historique-entree[data-outcome="rejected"] .df-historique-phrase { color: var(--df-erreur); }
@@ -364,6 +397,7 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 /* ---------- tablette et petits écrans */
 @media (max-width: 991px) {
   .df-contenu { padding: 12px 16px 24px; }
+  .df-fiche-corps > .df-barre-d-actions { bottom: -24px; }
   .df-entete-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .df-menu { position: absolute !important; z-index: 90; height: 100%; top: 0; left: 0; box-shadow: var(--df-ombre); }
   .df-menu.ant-layout-sider-collapsed { visibility: hidden; border: 0; }

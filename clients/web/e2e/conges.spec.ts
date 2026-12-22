@@ -136,3 +136,14 @@ test('la synthèse par service s\'exporte avec le filtre choisi au-dessus d\'ell
   expect(titres).toEqual(['Service', 'Demandes', 'Agents absents', 'Jours ouvrés']);
   await expect.poll(() => cellules(bloc)).toEqual(rangees);
 });
+
+test('le titre de « Mes demandes de congé » compte les demandes, pas les soldes montrés dessous', async ({ page }) => {
+  await connecter(page, 'awa');
+  await page.goto('/e/conges/demande-list');
+  const demandes = page.locator('.ant-table-wrapper').first().locator('tbody tr.ant-table-row');
+  await expect(page.getByText('Mon solde de congé annuel')).toBeVisible();
+  await expect(page.locator('.ant-table-wrapper').nth(1).locator('tbody tr.ant-table-row').first()).toBeVisible();
+  await expect(demandes.nth(1)).toBeVisible();
+  const n = await demandes.count();
+  await expect(page.locator('.df-compte')).toHaveText(`${n} demandes de congé`);
+});
