@@ -23,6 +23,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.HeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -119,6 +120,7 @@ public class SecuriteAutoConfiguration {
                     }))
                     .authenticationEntryPoint(refus));
             http.exceptionHandling(erreurs -> erreurs.authenticationEntryPoint(refus));
+            http.addFilterBefore(new EmetteurInjoignable(), BearerTokenAuthenticationFilter.class);
             http.authorizeHttpRequests(acces -> acces
                     .requestMatchers("/api/meta/public", "/api/meta/assets/*").permitAll()
                     .requestMatchers("/api/**").authenticated()
