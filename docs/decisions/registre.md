@@ -320,7 +320,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
 
 ### DA-28 — Créer un écran et un scénario dans le studio, sans l'assistant
-- **Statut :** **validée par Ismaël le 22 déc. 2026**, en deux temps : la disposition de la création d'un écran avec la maquette, puis la conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md) (sa section 12), le même jour. Réalisation en neuf étapes et deux livraisons.
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, en deux temps : la disposition de la création d'un écran avec la maquette, puis la conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md) (sa section 12), le même jour. Réalisation en neuf étapes et deux livraisons ; première livraison (écrans, étapes 1 à 4) réalisée le 22 déc. 2026.
 - **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
 - **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
 - **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.

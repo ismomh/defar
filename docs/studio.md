@@ -108,6 +108,7 @@ Une vue par bloc, chacune avec sa propre surface de saisie.
 - L'écran s'ajuste dans l'**éditeur de wireframes** : déplacer un champ, ajouter un onglet, relier un bouton à une transition ou à une opération, restreindre un composant à des rôles.
 - Les champs `field` proposent les attributs de l'entité, y compris à travers les relations (`salle.nom`).
 - *Amendé le 14 décembre 2026* ([`conception-edition-directe.md`](conception-edition-directe.md), décision 5) : les retouches d'un composant se font sur la fiche de l'écran, dans le studio : libellé, rôles qui le voient, condition (une règle nommée), monter, descendre, retirer, ajouter un champ lié à un attribut. La mise en page (onglets, colonnes, blocs nouveaux) reste dans l'éditeur de wireframes, lancé en ligne de commande ; son import va dans le brouillon, comme une saisie. Un écran nouveau, avec son gabarit, se demande à l'assistant.
+- *Amendé le 22 décembre 2026* ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), DA-28) : un écran se crée et s'organise par blocs dans le studio, sans l'assistant (« Écrans sans l'assistant », plus bas). L'éditeur de wireframes reste disponible pour une mise en page fine.
 
 **Règles** (`rules.json`) : trois façons, de la plus guidée à la plus libre.
 
@@ -625,7 +626,7 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 
 ### Studio sans l'assistant, première moitié
 
-**Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; restent à l'assistant ou à l'éditeur de wf la création d'un écran et celle d'un scénario, à dessiner d'abord ([brief UX-S](design/ux-s/README.md)).
+**Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; la création d'un écran a suivi (section suivante) ; celle d'un scénario reste à l'assistant jusqu'à la seconde livraison de [`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md).
 
 - **Page « Application »** (`#/modele/application`, `client/vue-application.js`, `client/surfaces-application.js`, fiche `src/studio/fiche-application.js`) : créer un module (nom technique tiré du libellé), utiliser un module du catalogue en choisissant ce qu'il apporte, composer le menu (groupe qui reprend un module ou choisit ses entrées ; une entrée hors de tout groupe est signalée), dire qui se connecte, activer et désactiver une capacité (la désactivation se confirme et ses refus s'affichent).
 - **Page « Jeu d'essai »** (`#/modele/essai`, `client/vue-essai.js`) : date du jeu, personas choisis parmi les personnes enregistrées, avec leurs rôles applicatifs ; puis une adresse par objet (`#/modele/essai/<module>/<Entité>`) où ses enregistrements se saisissent par des champs de leur type, relations choisies parmi ce qui existe, lignes d'une composition sous leur enregistrement. Ce que livre un module du catalogue se lit seulement ; un ajout va dans `trial.json`. Un fichier d'essai se dépose toujours par `npm run deposer`.
@@ -633,6 +634,19 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Menu d'une fonctionnalité** : sa fiche liste ses entrées de menu et le groupe où chacune paraît, en ajoute (rangée dans un groupe par la même saisie), en modifie et en supprime.
 - **Limites** : des réglages particuliers du fournisseur de connexion (`auth.params`) ne se changent pas ici ; un groupe du menu s'ordonne en montant ses entrées, les groupes entre eux ne s'ordonnent pas ; un contenu non déposé (fichier, image) reste hors des formulaires.
 - **Tests** : `tests/edition-essai-menu.test.js` ; `tests/studio-application.test.js`, deux parcours dans le navigateur (d'un projet sans module à un persona, à 1 360 et 390 px ; menu, relation et lignes sur `suivi-achats`), joués par le job « Studio dans un navigateur ».
+
+### Écrans sans l'assistant (DA-28, première livraison)
+
+**Réalisé le 22 décembre 2026** ([`conception-ecrans-scenarios.md`](conception-ecrans-scenarios.md), étapes 1 à 4 ; maquette UX-S, disposition A). Captures `26-creer-un-ecran.png` et `27-organiser-un-ecran.png`. Le modèle, le contrat et les cibles ne changent pas, et aucune opération typée n'est ajoutée : tout passe par `POST /api/saisies`, donc par le brouillon, le journal des saisies et « Annuler ».
+
+- **Créer un écran** (`#/modele/ecrans?nouveau=<module>/<fonctionnalité>`, `client/vue-creation-ecran.js`) : sur une seule page, l'objet, la forme (liste, formulaire, liste et fiche, tableau de bord, assistant de saisie, calendrier), le titre et le contenu, avec le rendu à côté, refait à chaque choix. Une forme impossible pour l'objet le dit et dit pourquoi. La page propose aussi le formulaire qu'une liste ouvre, l'entrée de menu et les rôles qui ouvrent la fonctionnalité. La création est **une seule saisie** : une annulation retire l'écran, sa fiche et le menu.
+- **Gabarits** (`src/gabarits-ecran.js`, fonction pure) : des choix aux opérations. **Préparation** (`src/studio/creation-ecran.js`, `POST /api/ecrans/preparer`) : applique ces opérations à blanc et rend l'écran pour une personne du jeu d'essai, sans rien écrire.
+- **Organiser un écran** (fiche de l'écran, `client/surfaces-ecrans.js`) : à côté du rendu, ou dessous quand la fenêtre est étroite, un **plan** par blocs qui tait les composants de pure mise en page. Un bloc se choisit dans le plan ou d'un clic dans le rendu ; il se déplace à la souris, au clavier (Alt + flèches), par « Monter » et « Descendre » ou par « Rangé dans ». Ses réglages sont à côté : libellé, condition, rôles, colonnes et filtres d'un tableau. « Ajouter » propose un champ, une section, un onglet ou une étape, un tableau de lignes, un bouton. Un bloc que la personne choisie ne voit pas est dit « pas montré ici », avec la raison.
+- **Placement** (`client/plan-ecran.js`, fonctions pures) : calcule où un bloc peut aller ; un champ peut changer de section, un bloc passe par-dessus un groupe d'onglets entier. Un composant que le studio ne sait pas écrire reste intact. Un écran changé entre-temps est refusé (`position-perimee`, `element-change`).
+- **Repères** (`src/maquettes/reperes.js`) : l'attribut `data-noeud` relie un élément rendu à son composant. Il n'existe que dans le rendu du groupe « Modèle » ; ni les fichiers du projet ni une page de revue exportée ne le portent.
+- **Scénario tenu à l'écart** : le journal des saisies joint à l'assistant ne donne plus ni son titre ni son contenu (étape 1).
+- **Limites** : renommer un écran et la mise en page au pixel restent hors du studio.
+- **Tests** : `tests/gabarits-ecran.test.js`, `tests/plan-ecran.test.js` (tous les déplacements proposés sur les écrans des projets d'exemple), `tests/studio-creation-ecran.test.js` et `tests/studio-plan-ecran.test.js` (souris, clavier, éditeur de wf), ces deux derniers joués par le job « Studio dans un navigateur ».
 
 ## Ordre de réalisation proposé
 

@@ -228,6 +228,21 @@ try {
   await attendre();
   await page.locator('[data-etapes]').screenshot({ path: capture('25-brouillon-saisies.png') });
 
+  // 26-27 : écrans sans l'assistant (docs/conception-ecrans-scenarios.md) : « Créer un écran », puis le plan d'un écran
+  // à côté de son rendu, un champ choisi.
+  const studio9 = await demarrerStudio(copie('gestion-salles', 'gestion-salles-ecrans'), { catalogue, wf, moteur: 'simule' });
+  ouverts.push(studio9);
+  await page.goto(`${studio9.adresse}#/modele/ecrans?nouveau=reservations/reserver-salle`);
+  await page.locator('[data-creation-ecran-rendu]').waitFor({ timeout: 15000 });
+  await attendre();
+  await pleinePage('26-creer-un-ecran.png');
+  await page.goto(`${studio9.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-detail`);
+  await page.locator('[data-plan-lignes]').waitFor({ timeout: 15000 });
+  await page.locator('[data-modele-apercu] [data-apercu-ecran]').waitFor({ timeout: 15000 });
+  await page.locator('[data-plan-lignes] .est-champ button').nth(2).click();
+  await attendre();
+  await pleinePage('27-organiser-un-ecran.png');
+
   // 21-22 : « Demander une revue » : la revue notée dans le studio avec le retour du relecteur, puis la page
   // exportée (autonome, lue sans JavaScript).
   const dossier6 = copie('gestion-salles', 'gestion-salles-revue');
