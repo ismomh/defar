@@ -33,6 +33,7 @@ function modulesDuModele(index) {
       roles: (m.roles ?? []).map((r) => ({ nom: r.nom, label: r.label, fonctionnalites: (r.fonctionnalites ?? []).map((x) => (typeof x === 'number' ? fonctionnalites[x]?.nom : x)) })),
       cycles: parFonctionnalite('cycles', (c) => ({ nom: c.nom, label: c.label, etats: c.etats })),
       automatismes: parFonctionnalite('automatismes', (a) => ({ nom: a.nom, type: a.type, label: a.label })),
+      ...(m.numeros?.length ? { numeros: m.numeros.map((n) => ({ entite: n.entite, nom: n.nom, label: n.label })) } : {}),
       parametres: (m.parametres ?? []).map((p) => ({ nom: p.nom, label: p.label })),
       documents: (m.documents ?? []).map((d) => ({ nom: d.nom, label: d.label })),
       reprises: (m.reprises ?? []).map((d) => ({ nom: d.nom, label: d.label })),
@@ -75,7 +76,7 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
   const f = projet?.brouillon;
   const actif = vue === 'revue' ? 'propositions' : ['relecture', 'publier'].includes(vue) ? 'brouillon' : vue === 'effet' ? 'livrees' : vue;
   const k = comptesModele(projet);
-  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length, 0);
+  const automatismes = (projet?.modules ?? []).reduce((n, m) => n + (m.automatismes ?? []).length + (m.numeros ?? []).length, 0);
   // Vues d'une capacité (docs/conception-capacites.md, décision 6) : masquées quand la capacité qui fournit
   // leurs éléments n'est pas activée et que le modèle n'en décrit aucun (projet.vues, calculé par le serveur ;
   // sans lui, tout est montré comme avant).
@@ -106,9 +107,9 @@ function itemsMenu({ projet, propositions = [], conversation = null, vue, web = 
     // Reprises de données (docs/conception-reprise.md, étape 5) : de même, avec la capacité import.
     ...(k.reprises || projet?.vues?.reprises ? [entree('reprises', 'Reprises', '#/modele/reprises', String(k.reprises ?? 0))] : []),
     ...(projet?.vues?.structures ? [entree('structures', 'Structures', '#/modele/structures')] : []),
-    // Traitements planifiés, services externes… : l'entrée n'apparaît que si le modèle en décrit, ou si une
-    // capacité activée en fournit le type (projet.vues.automatismes).
-    ...(automatismes || projet?.vues?.automatismes === true ? [entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes))] : []),
+    // Traitements planifiés, services externes, numéros automatiques (maquette UX-L5) : l'entrée est toujours là, le
+    // premier s'ajoutant depuis sa page.
+    entree('automatismes', 'Automatismes', '#/modele/automatismes', String(automatismes)),
     // Scénarios : l'entrée est toujours là, le premier s'écrivant depuis sa page.
     entree('scenarios', 'Scénarios', '#/modele/scenarios', String(projet?.nombreDeScenarios ?? 0)),
     // Jeu d'essai : l'entrée est toujours là, la première personne s'ajoutant depuis sa page.
@@ -147,6 +148,10 @@ const OPERATIONS = {
   ajouterGroupeMenu: 'Ajouter au menu de l\'application', modifierGroupeMenu: 'Modifier un groupe du menu', supprimerGroupeMenu: 'Supprimer un groupe du menu',
   definirAuthentification: 'Définir qui se connecte', ajouterPersona: 'Ajouter un persona', modifierPersona: 'Modifier un persona', supprimerPersona: 'Supprimer un persona',
   definirHorloge: 'Fixer la date du jeu d\'essai', ajouterEnregistrement: 'Ajouter un enregistrement d\'essai', modifierEnregistrement: 'Modifier un enregistrement d\'essai', supprimerEnregistrement: 'Supprimer un enregistrement d\'essai',
+  'job.planifier': 'Planifier un traitement', 'job.modifierPlanification': 'Modifier un traitement planifié', 'service.modifierService': 'Modifier les réglages d\'un service',
+  definirReferenceSequentielle: 'Numéroter automatiquement', retirerReferenceSequentielle: 'Retirer une numérotation', attribuerReference: 'Attribuer un numéro à une transition', retirerAttributionDeReference: 'Ne plus attribuer un numéro à une transition',
+  ajouterEvenement: 'Ajouter un événement', modifierEvenement: 'Modifier un événement', supprimerEvenement: 'Supprimer un événement', ajouterAbonnement: 'Ajouter une réaction', modifierAbonnement: 'Modifier une réaction', supprimerAbonnement: 'Supprimer une réaction',
+  ajouterNotification: 'Ajouter un message', modifierNotification: 'Modifier un message', supprimerNotification: 'Supprimer un message', supprimerAutomatisme: 'Supprimer un automatisme',
   definirPortee: 'Définir la portée d\'un rôle', conditionnerRole: 'Réserver un rôle à une structure',
 };
 /** Signalements d'une ligne à trancher : étiquette, classe et raison. */
@@ -154,6 +159,7 @@ const SIGNALEMENTS = {
   'hors périmètre': { classe: '', texte: 'Hors de la demande', aide: 'touche autre chose que ce que la demande vise' },
   'ajouté par hypothèse': { classe: 'est-hypothese', texte: 'Hypothèse de l\'assistant', aide: 'la demande ne le dit pas : à confirmer' },
   'attente modifiée': { classe: 'est-hypothese', texte: 'Résultat attendu changé', aide: 'le scénario n\'attend plus la même chose : vérifiez que c\'est bien le besoin qui a changé' },
+  sensible: { classe: '', texte: 'Changement sensible', aide: 'change ce que des personnes voient, peuvent faire ou doivent respecter' },
   suppression: { classe: 'est-suppression', texte: 'Suppression', aide: 'retire un élément du projet' },
 };
 const ORIGINES = { assistant: 'Proposée par l\'assistant', studio: 'Saisie dans le studio', analyste: 'Décision de l\'analyste', 'ecrans-wf': 'Éditeur de wireframes', 'hors-outillage': 'Modifié à la main, hors du studio', version: 'Version antérieure du projet', archive: 'Archive importée', modele: 'Modèle de départ' };
@@ -198,20 +204,25 @@ function perimetreTexte(perimetre) {
   }).join(' ; ');
 }
 
-/** Une ligne est à trancher quand elle porte un signalement (ajoutée par hypothèse, hors périmètre, suppression). */
-const aTrancher = (l) => (l.signalements ?? []).length > 0;
-
-/** Lignes cochées d'office : celles du périmètre de la demande, sans signalement. Les autres attendent une décision. */
-const selectionInitiale = (p) => new Set(p && p.statut === 'en attente' ? p.lignes.filter((l) => !aTrancher(l)).map((l) => l.indice) : []);
+/**
+ * Étiquettes d'une ligne à regarder de près : ses changements sensibles par leur nom (« Portée élargie »), puis les autres
+ * signalements. « Attente modifiée » et « Suppression » ne se répètent pas quand le changement sensible le dit déjà.
+ */
+function etiquettesLigne(l) {
+  const natures = new Set((l.sensibles ?? []).map((x) => x.nature));
+  const dits = new Set(['sensible', ...(natures.has('attente') ? ['attente modifiée'] : []), ...(natures.has('scenario') || (l.sensibles ?? []).some((x) => x.sens === 'moins') ? ['suppression'] : [])]);
+  return [
+    ...[...new Set((l.sensibles ?? []).map((x) => x.etiquette))].map((texte) => ({ texte, classe: 'est-sensible' })),
+    ...(l.signalements ?? []).filter((s) => !(l.sensibles?.length && dits.has(s))).map((s) => SIGNALEMENTS[s] ?? { texte: s, classe: '' }),
+  ];
+}
 
 /**
- * État de la revue : lignes retenues, points en attente, et si « Accepter » est permis.
- * Une ligne à trancher n'est ni cochée ni décochée d'office : il faut « Garder » ou « Écarter » chacune ;
- * tant qu'un point attend, ou si rien n'est retenu, on ne peut pas accepter.
- * @param {object} p proposition (lignes, statut)
- * @param {Set<number>} selection lignes du périmètre cochées
- * @param {Record<number, 'garder'|'ecarter'>} decisions décision sur chaque ligne à trancher
+ * Une ligne est à regarder de près quand elle porte un signalement : changement sensible (src/sensibles.js), ajout par
+ * hypothèse, hors périmètre, suppression. « Tout garder » ne la touche jamais.
  */
+const aTrancher = (l) => (l.signalements ?? []).length > 0;
+
 /**
  * Lignes à cocher avec la ligne `indice` (liens d'activation de la proposition, calculés par la plateforme :
  * conception-capacites.md, section 9) : la retenir retient les lignes qui activent les capacités dont elle se
@@ -233,39 +244,57 @@ function lignesLiees(p, indice, retenir) {
   return [...vues].sort((a, b) => a - b);
 }
 
+/** Décisions après « Tout garder » : les lignes ordinaires encore sans choix sont gardées, les autres restent telles quelles. */
+function toutGarder(p, decisions = {}) {
+  const r = { ...decisions };
+  for (const l of p?.lignes ?? []) if (!aTrancher(l) && !r[l.indice]) r[l.indice] = 'garder';
+  return r;
+}
+
 /** Liens d'activation rompus par les lignes retenues : une ligne retenue sans la ligne qui active sa capacité. */
 function liensRompus(p, retenues) {
   const r = new Set(retenues);
   return (p?.liens ?? []).filter((l) => !r.has(l.activation) && l.lignes.some((j) => r.has(j)));
 }
 
-function etatRevue(p, selection, decisions = {}) {
+/**
+ * État de la revue. Aucun choix n'est fait d'avance : chaque ligne se garde ou s'écarte ; tant qu'il en reste une sans
+ * choix, ou si rien n'est gardé, on ne peut pas accepter.
+ * @param {object} p proposition (lignes, statut)
+ * @param {Record<number, 'garder'|'ecarter'>} decisions choix de l'analyste, ligne par ligne
+ * @param {number[]} entrainees lignes écartées avec une autre, dont elles dépendent (rejeu des scénarios)
+ * Rend `composees`, la proposition telle qu'elle se compose : une ligne sans choix compte comme gardée.
+ */
+function etatRevue(p, decisions = {}, entrainees = []) {
   const lignes = p?.lignes ?? [];
-  const perimetre = lignes.filter((l) => !aTrancher(l));
+  const avec = new Set(entrainees);
+  const de = (l) => (avec.has(l.indice) ? 'ecarter' : ['garder', 'ecarter'].includes(decisions[l.indice]) ? decisions[l.indice] : null);
   const points = lignes.filter(aTrancher);
-  const enAttente = points.filter((l) => decisions[l.indice] !== 'garder' && decisions[l.indice] !== 'ecarter');
-  const retenues = [
-    ...perimetre.filter((l) => selection.has(l.indice)),
-    ...points.filter((l) => decisions[l.indice] === 'garder'),
-  ].map((l) => l.indice).sort((a, b) => a - b);
+  const enAttente = lignes.filter((l) => !de(l));
+  const pointsEnAttente = points.filter((l) => !de(l));
+  const retenues = lignes.filter((l) => de(l) === 'garder').map((l) => l.indice);
+  const composees = lignes.filter((l) => de(l) !== 'ecarter').map((l) => l.indice);
   const modifiable = p?.statut === 'en attente';
   const rompus = liensRompus(p, retenues);
   const raison = !modifiable ? 'décidée' : enAttente.length ? 'à trancher' : !retenues.length ? 'rien retenu' : rompus.length ? 'lignes liées' : null;
   return {
     total: lignes.length,
-    perimetre: perimetre.map((l) => l.indice),
+    perimetre: lignes.filter((l) => !aTrancher(l)).map((l) => l.indice),
     points: points.map((l) => l.indice),
     enAttente: enAttente.map((l) => l.indice),
     retenues,
+    composees,
+    voulues: lignes.filter((l) => decisions[l.indice] !== 'ecarter').map((l) => l.indice),
     pret: modifiable && raison === null,
     raison,
     liensRompus: rompus.map((l) => l.activation),
     libelle: raison === 'à trancher'
-      ? `Tranchez ${enAttente.length > 1 ? `les ${enAttente.length} points en attente` : 'le point en attente'}`
-      : raison === 'lignes liées'
-        ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
-        : `${pluriel(retenues.length, 'ligne retenue', 'lignes retenues')} sur ${lignes.length}`,
-    attente: points.length ? (enAttente.length ? `${enAttente.length} sur ${points.length} en attente de votre décision` : 'tout est tranché') : '',
+      ? `Il reste ${pluriel(enAttente.length, 'choix à faire', 'choix à faire')}`
+      : raison === 'rien retenu' ? 'Vous écartez tout : écartez plutôt la proposition'
+        : raison === 'lignes liées'
+          ? `Retenez aussi ${rompus.map((l) => `l'activation de la capacité « ${l.label ?? l.capacite} »`).join(', ')}, dont se servent des lignes retenues`
+          : `${pluriel(retenues.length, 'ligne gardée', 'lignes gardées')} sur ${lignes.length}`,
+    attente: points.length ? (pointsEnAttente.length ? `${pointsEnAttente.length} à trancher sur ${points.length}` : 'Tout est tranché') : '',
   };
 }
 
@@ -436,5 +465,5 @@ const majuscule = (t) => (t ? `${String(t)[0].toUpperCase()}${String(t).slice(1)
 
 export {
   phraseMasques, listeBornee, majuscule, phraseVoientAussi, horlogeEnClair,
-  OPERATIONS, SIGNALEMENTS, ORIGINES, libelleOrigine, ORIGINE_SAISIES, origineEtape, titreEtape, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, modulesDuModele, aTrancher, selectionInitiale, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences,
+  OPERATIONS, SIGNALEMENTS, ORIGINES, libelleOrigine, ORIGINE_SAISIES, origineEtape, titreEtape, SORTES, titreLigne, sorteLigne, perimetreTexte, pluriel, entreeMenu, itemsMenu, comptesModele, modulesDuModele, aTrancher, toutGarder, etiquettesLigne, etatRevue, lignesLiees, liensRompus, confirmationRetour, saisieAssistant, ligneTracabilite, listeExigences,
 };

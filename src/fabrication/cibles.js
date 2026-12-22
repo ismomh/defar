@@ -26,6 +26,12 @@
 //                                        chaque voie, et exige qu'elle refuse de démarrer.
 //   assembler({ dossierProjet, catalogue, sortie, essai }) → { dossier }
 //   construire({ dossier }) → { artefact? }
+//   essaiDeMiseAJour({ dossierProjet, catalogue, sortie, depart }) → { avant(), apres(instant) }   facultatif : la
+//                                        version en service (depart : { modele, essai, ressources }) puis la nouvelle, en
+//                                        mode essai sur une même base ; avant() la démarre sur une base neuve, apres()
+//                                        migre cette base et démarre la nouvelle, horloge figée à cet instant ; chacune
+//                                        rend { url, arreter() } et l'on arrête l'une avant de lancer l'autre. Sans elle,
+//                                        les scénarios de mise à jour ne sont pas joués et le bon le dit en réserve
 //   demarrer({ dossier, dossierProjet, catalogue, port, essai, configuration? }) → { url, arreter() }
 //                                        configuration : { <voie>: { VARIABLE: valeur } } ; lève (rejette)
 //                                        quand l'application refuse de démarrer

@@ -52,14 +52,15 @@ Recette et production sont de préférence deux serveurs. Sur un même serveur, 
 | 2. Installer en recette | Exploitant | `installer-version.sh <livraison> --controler`, puis `--confirmer` | `local/versions/journal.log` |
 | 3. Recetter | Structure propriétaire | Rejoue ses cas, lit le bon et **chaque réserve** | Fiche d'approbation |
 | 4. Approuver | Structure propriétaire, puis responsable de l'exploitation | Signent la fiche, qui porte l'empreinte | Fiche d'approbation |
-| 5. Installer en production | Exploitant, autre que l'approbateur si possible | `--controler` : l'empreinte affichée doit être celle de la fiche ; puis `--confirmer`, à l'heure convenue | `local/versions/journal.log` |
-| 6. Vérifier | Exploitant et une personne de la structure ; puis celui qui tient la fabrique | `exploitation/etat.sh`, une connexion, un cas réel ; puis `mettre-a-jour -- <projet> --en-service <version>` | Fiche complétée |
+| 5. Répéter la mise à jour | Exploitant, puis analyste | `exploitation/repeter.sh <sauvegarde du jour> <livraison>` ; l'analyste dépose `local/repetition.json` dans le studio (page « Versions livrées ») ou par `mettre-a-jour -- <projet> --repetition <fichier>` | `releases/<version>/rehearsal.json` |
+| 6. Installer en production | Exploitant, autre que l'approbateur si possible | `--controler` : l'empreinte affichée doit être celle de la fiche ; puis `--confirmer`, à l'heure convenue | `local/versions/journal.log` |
+| 7. Vérifier | Exploitant et une personne de la structure ; puis celui qui tient la fabrique | `exploitation/etat.sh`, une connexion, un cas réel ; puis `mettre-a-jour -- <projet> --en-service <version>` | Fiche complétée |
 
-`--confirmer` sauvegarde d'abord. Si la version ne démarre pas, ou si l'étape 6 échoue, `installer-version.sh --revenir --confirmer` remet la version d'avant et les données de cette sauvegarde : **ce qui a été saisi entre-temps est perdu**, donc décider vite.
+`--confirmer` sauvegarde d'abord. Si la version ne démarre pas, ou si l'étape 7 échoue, `installer-version.sh --revenir --confirmer` remet la version d'avant et les données de cette sauvegarde : **ce qui a été saisi entre-temps est perdu**, donc décider vite.
 
 Une correction urgente suit le même chemin. La recette peut être réduite au cas corrigé, jamais l'approbation ni la sauvegarde.
 
-Tant que la reprise des demandes en cours n'est pas réalisée (lot L3, [`conception-mise-a-jour.md`](conception-mise-a-jour.md)), ne pas installer une version qui modifie un circuit dont des demandes sont ouvertes : l'application refuse de démarrer si une demande ne retrouve plus son circuit, mais un approbateur changé sous le même libellé d'étape ne se voit pas.
+L'étape 5 ne concerne pas une première version, ni une version sans données en service. La nouvelle version y démarre sur une copie de la base, sans rien envoyer : elle éprouve la sauvegarde, compte les enregistrements et les demandes en cours, et mesure l'arrêt à annoncer ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M9 et M10). Un écart arrête la mise à jour. `--en-service` refuse une version non répétée, sauf `--sans-repetition "<motif>"`, gardé avec la version.
 
 ### Fiche d'approbation
 
@@ -73,6 +74,7 @@ Tant que la reprise des demandes en cours n'est pas réalisée (lot L3, [`concep
 - Recette : date, personnes, cas joués, écarts constatés
 - Approuvée pour la structure propriétaire : nom, fonction, date
 - Approuvée pour l'exploitation : nom, fonction, date
+- Répétition : date, sans écart, durée mesurée
 - Installation prévue : date et heure, interruption annoncée à
 - Installée : date et heure, par
 - Vérifiée : date, par, résultat ; retour à la version d'avant : oui / non

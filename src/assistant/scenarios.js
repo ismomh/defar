@@ -295,7 +295,8 @@ export function masquerProposition(p, avant, apres) {
       }
       changements.push(d);
     }
-    return { ...l, changements };
+    const sensibles = l.sensibles?.filter((x) => !x.tenu);
+    return { ...l, changements, ...(sensibles ? { sensibles } : {}) };
   });
   return { ...p, lignes, introduites: masquerAnomalies(p.introduites, apres, [avant]), corrigees: masquerAnomalies(p.corrigees, avant, [apres]) };
 }

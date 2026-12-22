@@ -6,21 +6,26 @@
 //   npm run mettre-a-jour -- <projet> --plan [--json]             le plan de la version préparée, ses questions numérotées
 //   npm run mettre-a-jour -- <projet> --decider <n>=<choix>[=<valeur>] --par "<nom>" [--perte-confirmee]
 //                                                                  répond à la question n du plan
-//   npm run mettre-a-jour -- <projet> --en-service <version>       la déclare en service : elle ne bouge plus
+//   npm run mettre-a-jour -- <projet> --repetition <fichier>       dépose le compte rendu de sa répétition sur une copie
+//                                                                  de la base (exploitation/repeter.sh, chez l'exploitant)
+//   npm run mettre-a-jour -- <projet> --en-service <version> [--sans-repetition "<motif>"]
+//                                                                  la déclare en service : elle ne bouge plus
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { formaterAnomalies } from '../src/anomalies.js';
 import { ErreurDecision } from '../src/mise-a-jour/decisions.js';
-import { deciderMiseAJour, declarerEnService, ErreurMiseAJour, planPrepare, preparerVersion, versionsArchivees } from '../src/mise-a-jour/versions.js';
+import { ECARTS, lignesDeLaRepetition } from '../src/mise-a-jour/repetition.js';
+import { deciderMiseAJour, declarerEnService, deposerRepetition, ErreurMiseAJour, planPrepare, preparerVersion, versionsArchivees } from '../src/mise-a-jour/versions.js';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     catalogue: { type: 'string', short: 'c' }, preparer: { type: 'boolean' }, plan: { type: 'boolean' }, decider: { type: 'string' }, par: { type: 'string' },
-    'perte-confirmee': { type: 'boolean' }, 'en-service': { type: 'string' }, json: { type: 'boolean' },
+    'perte-confirmee': { type: 'boolean' }, 'en-service': { type: 'string' }, repetition: { type: 'string' }, 'sans-repetition': { type: 'string' }, json: { type: 'boolean' },
   },
 });
-if (positionals.length !== 1 || ['preparer', 'plan', 'decider', 'en-service'].filter((o) => values[o] !== undefined).length > 1) {
-  console.error('Usage : npm run mettre-a-jour -- <dossier-du-projet> [--preparer [--catalogue <dossier>] [--json] | --plan [--json] | --decider <n>=<choix>[=<valeur>] --par "<nom>" [--perte-confirmee] | --en-service <version>]');
+if (positionals.length !== 1 || ['preparer', 'plan', 'decider', 'repetition', 'en-service'].filter((o) => values[o] !== undefined).length > 1) {
+  console.error('Usage : npm run mettre-a-jour -- <dossier-du-projet> [--preparer [--catalogue <dossier>] [--json] | --plan [--json] | --decider <n>=<choix>[=<valeur>] --par "<nom>" [--perte-confirmee] | --repetition <fichier> | --en-service <version> [--sans-repetition "<motif>"]]');
   process.exit(2);
 }
 const [dossier] = positionals;
@@ -76,8 +81,15 @@ try {
     }
     if (values.json) console.log(JSON.stringify(plan, null, 2));
     else direLePlan(plan);
+  } else if (values.repetition) {
+    let lu = null;
+    try { lu = JSON.parse(readFileSync(values.repetition, 'utf8')); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+    const rapport = deposerRepetition(dossier, lu);
+    console.log(rapport.succeeded ? '✔ répétition sans écart : la version peut être mise en service' : `✘ répétition avec écart : ${rapport.problems.map((c) => ECARTS[c]).join(' ; ')}`);
+    for (const { libelle, valeur } of lignesDeLaRepetition(rapport)) console.log(`  ${libelle} : ${valeur}`);
+    if (!rapport.succeeded) process.exitCode = 1;
   } else if (values['en-service']) {
-    const fiche = declarerEnService(dossier, values['en-service']);
+    const fiche = declarerEnService(dossier, values['en-service'], { sansRepetition: values['sans-repetition'] });
     console.log(`Version ${fiche.version} en service depuis le ${jour(fiche.inServiceAt)} : son archive ne bouge plus.`);
   } else {
     const versions = versionsArchivees(dossier);

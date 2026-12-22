@@ -20,7 +20,8 @@ export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXI
 export const ROUTES = [
   ['GET', /^\/api\/(projet|anomalies|propositions|conversation|conversations|saisies|besoin)$/, 'lire'],
   ['GET', /^\/api\/moteur$/, 'lire', { adapter: 'moteur' }],
-  ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu))?$/, 'lire'],
+  ['GET', /^\/api\/propositions\/p\d+(\/(vues|apercu|scenarios|effets))?$/, 'lire'],
+  ['GET', /^\/api\/automatismes\/(creation|format|essai)$/, 'lire'],
   ['GET', /^\/api\/modele\/(index|element|recherche|structures|apercu|explication)$/, 'lire'],
   ['GET', /^\/api\/(documents\/apercu|apercu\/historique|reprises\/essai)$/, 'lire'],
   ['GET', /^\/api\/brouillon(\/(relecture|vues|apercu))?$/, 'lire'],
@@ -46,7 +47,7 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
   ['GET', /^\/api\/mise-a-jour$/, 'lire'],
   ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
-  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte' } }],
+  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir|repetition)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte', repetition: 'Compte rendu de répétition déposé' } }],
   ['POST', /^\/api\/conversation$/, 'assistant'],
   ['POST', /^\/api\/conversation\/arreter$/, 'modifier'],
 ];

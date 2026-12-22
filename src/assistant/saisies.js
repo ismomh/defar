@@ -160,6 +160,8 @@ export function libelleElement(espace, element) {
     case 'module': return L.module(module);
     case 'parametre': return L.parametre(module, nom);
     case 'cycle': case 'automatisme': return lire(`modules/${module}/features/${element.fonctionnalite}/${nom}.json`)?.label ?? nom;
+    case 'numero': return `Numéro ${L.membre(module, element.entite, nom)}`;
+    case 'reaction': return lire(`modules/${module}/features/${element.fonctionnalite}/subscriptions.json`)?.subscriptions?.find((x) => x?.id === nom)?.label ?? nom;
     case 'transition': return (lire(`modules/${module}/features/${element.fonctionnalite}/${element.cycle}.json`)?.transitions ?? []).find((t) => t?.id === nom)?.label ?? nom;
     case 'ecran': { const d = lire(`modules/${module}/features/${element.fonctionnalite}/screens/${nom}.json`); return typeof d?.title === 'string' ? d.title : nom; }
     case 'regle': return L.regle(module, nom);

@@ -1,7 +1,7 @@
 // Opérations typées du type « service » (module integrations) et son résumé en phrase.
 // Chargées par l'outillage de defar comme le validateur et le traducteur (docs/types-elements.md,
 // « Opérations et migrations ») ; exposées à l'assistant sous les noms service.declarerService,
-// service.importerContrat et service.choisirOperations (docs/conception-primitives.md, section 14.3).
+// service.modifierService, service.importerContrat et service.choisirOperations (docs/conception-primitives.md, section 14.3).
 // Fonctions pures : elles rendent l'élément et le contrat réduit (fichier annexe que l'élément cite) ;
 // l'outillage les écrit dans une proposition tracée. Le contrat publié par le fournisseur est importé par
 // lib/import.js (YAML, OpenAPI 3.0, allOf), puis contrôlé par lib/contrat.js (sous-ensemble admis).
@@ -41,6 +41,29 @@ export default {
         fichiers: { [fichier]: contrat },
         compteRendu,
       };
+    },
+  },
+
+  modifierService: {
+    label: 'Modifier les réglages d\'un service',
+    description: 'Change le libellé, la description, la durée d\'attente ou le nombre de nouvelles tentatives d\'un service ; null revient au défaut. L\'adresse et les secrets viennent de la configuration.',
+    parametres: {
+      changements: {
+        type: 'object',
+        description: 'Ce qui change : label, description, delai (PT1S à PT60S), tentatives',
+        properties: { label: { type: 'string' }, description: { type: ['string', 'null'] }, delai: { type: ['string', 'null'] }, tentatives: { type: ['integer', 'null'], minimum: 0, maximum: 20 } },
+        additionalProperties: false,
+        minProperties: 1,
+      },
+    },
+    obligatoires: ['changements'],
+    appliquer(element, { changements }) {
+      const cles = { label: 'label', description: 'description', delai: 'timeout', tentatives: 'retries' };
+      const suivant = { ...element };
+      for (const [cle, valeur] of Object.entries(changements)) {
+        if (valeur === null) delete suivant[cles[cle]]; else suivant[cles[cle]] = valeur;
+      }
+      return suivant;
     },
   },
 
