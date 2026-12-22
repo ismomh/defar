@@ -146,7 +146,7 @@ Aucun ne bloque le travail ; la valeur par défaut retenue est indiquée.
 
 ## Feuille de route
 
-État au 15 décembre 2026. Une feuille de route consolidée en lots est proposée dans [`feuille-de-route.md`](feuille-de-route.md), à valider par Ismaël ; d'ici là, l'ordre ci-dessous fait foi.
+**La feuille de route qui fait foi est [`feuille-de-route.md`](feuille-de-route.md)**, validée par Ismaël le 22 décembre 2026. Le tableau et l'ordre ci-dessous gardent l'historique des étapes, à leur état du 15 décembre 2026.
 
 | Étape | État |
 |---|---|

@@ -11,7 +11,7 @@
 
 Lis ces documents avant toute tâche. En cas de doute ou de contradiction, signale-le plutôt que d'inventer.
 
-Charte, vision et gouvernance (consolidation du 15 décembre 2026, **proposée, à valider par Ismaël**) : principes d'architecture [`ARCHITECTURE-PRINCIPLES.md`](ARCHITECTURE-PRINCIPLES.md) (validés ; ne se modifient que par une décision au registre) ; vision [`VISION.md`](VISION.md) ; feuille de route en lots [`docs/feuille-de-route.md`](docs/feuille-de-route.md) ; registre des décisions [`docs/decisions/registre.md`](docs/decisions/registre.md) ; diagnostic, matrice des 96 recommandations de la revue v14, plan UX et briefs Claude Design, premier lot : [`docs/consolidation/`](docs/consolidation/README.md). Tant que la feuille de route n'est pas validée, l'ordre qui fait foi reste celui de « État des travaux et suite » ci-dessous.
+Charte, vision et gouvernance (consolidation du 15 décembre 2026) : principes d'architecture [`ARCHITECTURE-PRINCIPLES.md`](ARCHITECTURE-PRINCIPLES.md) (validés ; ne se modifient que par une décision au registre) ; vision [`VISION.md`](VISION.md) (proposée, à valider par Ismaël) ; feuille de route en lots [`docs/feuille-de-route.md`](docs/feuille-de-route.md) (**validée par Ismaël le 22 décembre 2026**) ; registre des décisions [`docs/decisions/registre.md`](docs/decisions/registre.md) ; diagnostic, matrice des 96 recommandations de la revue v14, plan UX et briefs Claude Design, premier lot : [`docs/consolidation/`](docs/consolidation/README.md). L'ordre des travaux est celui de la feuille de route ; « État des travaux et suite », ci-dessous, garde le détail de ce qui est réalisé rang par rang.
 
 ## Décisions déjà prises
 
@@ -25,7 +25,7 @@ Charte, vision et gouvernance (consolidation du 15 décembre 2026, **proposée, 
 - Écrans : vocabulaire repris du format JSON de la librairie de wireframes `ismomh/wf`.
 - Le modèle reste **indépendant de la stack** : rien de spécifique à une pile (Spring, .NET, et Jmix au départ) dans les schémas ; la correspondance vit dans le socle de chaque cible.
 - L'utilisateur final de la plateforme est un **analyste**, pas un développeur.
-- Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain).
+- Le moteur IA doit rester remplaçable (Claude aujourd'hui, autre modèle demain). Règles d'usage de l'IA (fournisseur, données permises, personnes autorisées ; retenues par délégation le 22 décembre 2026, DA-10) : [`docs/usage-ia.md`](docs/usage-ia.md), obligatoires avant le temps 2 du pilote et toute donnée réelle.
 - Le préfixe d'une référence inter-modules est le **nom du module** (`rh-socle:Agent`), sans alias.
 - Expressions : JSON Logic standard + **bibliothèque fermée d'opérateurs** de la plateforme ; tout opérateur inconnu est refusé.
 - Version des dépendances facultative pour un module local, obligatoire pour un module du catalogue.
@@ -100,7 +100,7 @@ Feuille de route dans `docs/orientation.md`. Fait (décembre 2026) : métamodèl
 
 **`dotnet-react` est en pause** (décision du porteur, 8 décembre 2026) : on y revient quand plusieurs autres aspects auront avancé. Ne pas y toucher d'ici là ; le portage commencé est rangé dans `cibles/dotnet-react/reprise/`.
 
-À faire, dans l'ordre **validé par Ismaël le 8 décembre 2026**, avec les six décisions de `docs/programme-version-utilisable.md` (constats, raisons ; note « seize chantiers ») ; chaque chantier commence par sa conception `docs/conception-<sujet>.md`, validée avant tout code :
+Ordre des travaux et avancement par lot : [`docs/feuille-de-route.md`](docs/feuille-de-route.md), qui fait foi. Détail par rang, dans l'ordre **validé par Ismaël le 8 décembre 2026**, avec les six décisions de `docs/programme-version-utilisable.md` (constats, raisons ; note « seize chantiers ») ; chaque chantier commence par sa conception `docs/conception-<sujet>.md`, validée avant tout code :
 
 0. Chantier 7 (renommages tracés) clos par la vérification ; ses trous (codes, états, transitions, `job`, `service`, trace versionnée) passent au chantier 8.
 1. Primitives d'exécution (`docs/conception-primitives.md`, section 19) : faites, étapes 1 à 8 (spring-react exécute minuteurs, appels sortants et transitions système ; `conges` en `defar-modele/2` ; opérations et migrations apportées par un type, vue « Automatismes » du studio). Restent en addendum `upsert/1` et l'émission par élément (second pilote), le renommage des événements, services et éléments typés.

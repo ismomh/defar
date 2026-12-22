@@ -72,6 +72,11 @@ Ismaël a demandé, le 18 décembre 2026, une recommandation pour chacune des de
 | Une règle `validation` s'applique d'office, sauf exemption nommée par une reprise (`notInPast` d'un membre repris, règles `validation` de l'entité du module), en réserve au bon ; **précisé** : l'exemption ne vaut que pour l'écriture par la reprise, une modification ultérieure rejuge les contrôles touchés | **confirmée le 18 déc. 2026** | `docs/conception-reprise.md`, section 0.9 | P-01, P-13, P-16, P-18 |
 | L'entité d'une dépendance ne se reprend que si son module l'exporte en `write`, sans exemption possible ; **précisé** : `write` est le consentement du fournisseur pour une écriture par un mécanisme du noyau (aujourd'hui la seule reprise), il n'accorde aucun droit ; tout autre usage demandera sa décision | **confirmée le 18 déc. 2026** ; écart corrigé : `rh-socle` 1.6.0 annoncé mais jamais livré, chemin éprouvé au validateur, puis à l'exécution le 22 déc. 2026 (`rh-socle` 1.6.0, DA-19) | `docs/conception-reprise.md`, section 0.9 | P-09, P-13, P-19, P-20 |
 
+### 3.4 Validation de la feuille de route et délégation (22 décembre 2026)
+
+- **Feuille de route validée** par Ismaël telle que proposée : [`feuille-de-route.md`](../feuille-de-route.md) devient la seule feuille de route.
+- **Délégation** d'Ismaël, le même jour, pour mener L5-1, `rh-socle`, les deux temps du pilote, puis L3 et L4 sans attendre une réponse à chaque question, avec un point court aux étapes clés. Elle nomme aussi deux sujets dont les recommandations sont à retenir sans lui : les règles d'usage de l'IA (DA-10) et la conception des rapports. Toute décision prise ainsi porte le statut « par délégation ». La charte ne change toujours que par une décision explicite d'Ismaël.
+
 ## 4. Décisions de la mission (validées le 15 décembre 2026, avec amendements)
 
 Chaque fiche : contexte, options, recommandation, conséquences, principes. Les décisions **DA-02, DA-04, DA-06 et DA-13** engagent fortement l'avenir.
@@ -144,6 +149,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Contexte :** le second pilote porte un besoin réel (dépôt privé) ; IA-02 est P0 dès que l'IA touche des données institutionnelles.
 - **Recommandation :** une page courte avant le temps 2 : quelles données peuvent aller au fournisseur (modèle, pas de données de production), fournisseur et contrat utilisés, ce qui est conservé, qui peut lancer l'assistant. Le reste d'IA-02 à IA-04 au L11.
 - **Principes :** P-05, P-06, P-15.
+- **Suite (22 déc. 2026), par délégation d'Ismaël :** la page est écrite, [`usage-ia.md`](../usage-ia.md). Anthropic est le seul fournisseur activé ; le modèle réel d'un projet demande un compte commercial et l'accord écrit de la structure propriétaire ; aucune donnée de production, personne réelle ni secret, quel que soit le compte ; l'analyste et le porteur nommés au journal lancent l'assistant. Options écartées : un compte personnel pour un projet réel (entraînement selon un réglage, conditions grand public) ; attendre un second fournisseur qualifié (le pilote n'en a pas besoin). Limite : règles d'usage, defar ne détecte pas une donnée interdite. Le temps 2 reste bloqué tant que la liste de la section 5 n'est pas cochée pour le projet.
 
 ### DA-11 — Livraison des événements
 - **Statut :** validée le 15 déc. 2026, amendée : décrire la garantie telle que le code la donne ; « au moins une fois » seulement après les tests de panne (L4) ([l'arbitrage du 15 décembre](arbitrage-revue-registre.md)).
@@ -213,7 +219,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Recommandation et raison :** (b). Le serveur calcule déjà les droits fiche par fiche ; un profil doublerait `scope` et `for` ; (c) n'est demandée par aucun cas réel.
 - **Conséquences :** aucun changement du modèle ni du code par cette décision. À venir, chacun avec sa conception : la structure d'une tâche (ajout additif au contrat) et l'option de circuit de D-H5 (`business-lifecycle`), sans effet sur les circuits existants. « Mes tâches » étant paginée par le serveur, le filtre de contexte de D-H2 y demandera un paramètre du serveur.
 - **Suite du 22 déc. 2026 :** l'option de D-H5 est conçue, validée par Ismaël (questions Q1 à Q4) et réalisée dans la référence, `spring-react` et le studio : `excludeApprovers` d'un circuit, `business-lifecycle` 2.6.0, capacité `excludedApprovers/1` ([conception-exclusion-approbateurs.md](../conception-exclusion-approbateurs.md)). Le même document porte le refus, par le validateur, des filtres qu'une base ne sait pas exécuter (`filtre-non-traduisible`, `champ-sans-personne`).
-- **Limite constatée :** un filtre de rôle `currentUser` sur une relation plusieurs-plusieurs (comité saisi comme liste de membres) est accepté par le validateur mais ne montre rien dans la référence. Un comité s'exprime aujourd'hui par un rôle applicatif. Le refus par le validateur n'est pas décidé.
+- **Limite constatée :** un filtre de rôle `currentUser` sur une relation plusieurs-plusieurs (comité saisi comme liste de membres) était accepté par le validateur mais ne montrait rien dans la référence. Un comité s'exprime aujourd'hui par un rôle applicatif. **Levée le 22 déc. 2026 :** le validateur refuse désormais ce filtre (`filtre-non-traduisible`), voir la suite ci-dessus.
 - **Principes :** P-13, P-14, P-15, P-20 ; grille EXT-02 : mécanismes existants suffisants pour D-H1, D-H2 et D-H6 (question 1).
 - **Preuves :** essais du 22 déc. 2026 sur le moteur de référence (section 10 de l'analyse) ; attendues : vecteurs ou scénarios et famille de contrôles pour chaque ajout.
 
