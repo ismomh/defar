@@ -250,6 +250,7 @@ export function optionsDeSaisie(membre) {
   if (membre.unique) o.push('unique');
   if (membre.maxLength) o.push(`${membre.maxLength} caractères au plus`);
   if (membre.minLength) o.push(`${membre.minLength} caractères au moins`);
+  if (membre.maxItems) o.push(`${membre.maxItems} lignes au plus`);
   if (membre.min !== undefined) o.push(`minimum ${membre.min}`);
   if (membre.max !== undefined) o.push(`maximum ${membre.max}`);
   if (membre.notInPast) o.push('pas dans le passé');

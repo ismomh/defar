@@ -2,8 +2,10 @@
   "format": "defar-modele/2",
   "capabilities": [
     "delegation/1",
+    "documentRows/1",
     "documents/1",
     "excludedApprovers/1",
+    "maxItems/1",
     "sequences/1"
   ],
   "app": {
@@ -415,6 +417,17 @@
           "name": "equipement",
           "label": "Équipement",
           "required": true
+        },
+        "complements": {
+          "kind": "relation",
+          "relation": "oneToMany",
+          "target": "materiel:LigneComplement",
+          "name": "complements",
+          "label": "Équipements complémentaires",
+          "description": "Dix au plus : le bon de sortie a dix rangées.",
+          "composition": true,
+          "maxItems": 10,
+          "inverse": "_DemandeSortie_complements"
         }
       },
       "constraints": [],
@@ -422,6 +435,62 @@
       "workflows": [
         "materiel:demander-sortie/workflow"
       ]
+    },
+    "materiel:LigneComplement": {
+      "module": "materiel",
+      "name": "LigneComplement",
+      "label": {
+        "singular": "Équipement complémentaire",
+        "plural": "Équipements complémentaires"
+      },
+      "description": "Équipement sorti avec celui de la demande ; chaque ligne remplit une rangée du bon de sortie.",
+      "display": null,
+      "key": null,
+      "referenceList": false,
+      "behaviors": {
+        "audit": true,
+        "softDelete": true,
+        "optimisticLock": true,
+        "history": false
+      },
+      "members": {
+        "quantite": {
+          "kind": "attribute",
+          "type": "integer",
+          "name": "quantite",
+          "label": "Quantité",
+          "required": true,
+          "default": 1,
+          "min": 1
+        },
+        "fragile": {
+          "kind": "attribute",
+          "type": "boolean",
+          "name": "fragile",
+          "label": "Fragile",
+          "default": false
+        },
+        "equipement": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "materiel:Equipement",
+          "name": "equipement",
+          "label": "Équipement",
+          "required": true
+        },
+        "_DemandeSortie_complements": {
+          "kind": "relation",
+          "relation": "manyToOne",
+          "target": "materiel:DemandeSortie",
+          "name": "_DemandeSortie_complements",
+          "label": "Demande de sortie",
+          "hidden": true,
+          "inverse": "complements"
+        }
+      },
+      "constraints": [],
+      "validations": [],
+      "workflows": []
     },
     "materiel:Specimen": {
       "module": "materiel",
@@ -1202,6 +1271,24 @@
           }
         },
         {
+          "card": {
+            "title": "Équipements complémentaires",
+            "content": [
+              {
+                "table": {
+                  "relation": "complements",
+                  "bind": [
+                    "equipement",
+                    "quantite",
+                    "fragile"
+                  ],
+                  "empty": "Aucun équipement complémentaire"
+                }
+              }
+            ]
+          }
+        },
+        {
           "field": {
             "bind": "motif"
           }
@@ -1391,6 +1478,24 @@
               {
                 "field": {
                   "bind": "dateSortie"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "card": {
+            "title": "Équipements complémentaires",
+            "content": [
+              {
+                "table": {
+                  "relation": "complements",
+                  "bind": [
+                    "equipement",
+                    "quantite",
+                    "fragile"
+                  ],
+                  "empty": "Aucun équipement complémentaire"
                 }
               }
             ]
@@ -2150,7 +2255,7 @@
       "description": "Bon remis au magasin : la demande, les visas du chef de service et du magasin, les signatures rendues depuis le registre des spécimens, le statut du document et son code de vérification.",
       "entity": "materiel:DemandeSortie",
       "template": {
-        "resource": "68fe4d94db63bec97da605e4c4bbe7630d3fa9395149057a7768ea5e6239fa41",
+        "resource": "23b467cb27100bedae491c1c3d561b0f83902077661fc740148196b5f77ee9fc",
         "name": "bon-de-sortie.pdf",
         "inventory": {
           "pages": 2,
@@ -2404,6 +2509,336 @@
                 161,
                 19
               ]
+            },
+            {
+              "name": "complements.1.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                519.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.1.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                519.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.1.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                519.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.2.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                491.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.2.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                491.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.2.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                491.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.3.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                463.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.3.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                463.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.3.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                463.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.4.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                435.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.4.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                435.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.4.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                435.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.5.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                407.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.5.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                407.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.5.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                407.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.6.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                379.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.6.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                379.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.6.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                379.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.7.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                351.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.7.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                351.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.7.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                351.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.8.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                323.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.8.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                323.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.8.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                323.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.9.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                295.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.9.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                295.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.9.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                295.5,
+                15,
+                15
+              ]
+            },
+            {
+              "name": "complements.10.equipement",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                209.5,
+                267.5,
+                221,
+                19
+              ]
+            },
+            {
+              "name": "complements.10.quantite",
+              "type": "text",
+              "page": 2,
+              "rect": [
+                439.5,
+                267.5,
+                51,
+                19
+              ]
+            },
+            {
+              "name": "complements.10.fragile",
+              "type": "checkbox",
+              "page": 2,
+              "rect": [
+                499.5,
+                267.5,
+                15,
+                15
+              ]
             }
           ]
         }
@@ -2490,6 +2925,222 @@
         },
         "code": {
           "verification": true
+        },
+        "complements.1.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 1
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.1.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 1
+          },
+          "value": "quantite"
+        },
+        "complements.1.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 1
+          },
+          "value": "fragile"
+        },
+        "complements.2.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 2
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.2.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 2
+          },
+          "value": "quantite"
+        },
+        "complements.2.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 2
+          },
+          "value": "fragile"
+        },
+        "complements.3.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 3
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.3.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 3
+          },
+          "value": "quantite"
+        },
+        "complements.3.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 3
+          },
+          "value": "fragile"
+        },
+        "complements.4.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 4
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.4.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 4
+          },
+          "value": "quantite"
+        },
+        "complements.4.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 4
+          },
+          "value": "fragile"
+        },
+        "complements.5.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 5
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.5.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 5
+          },
+          "value": "quantite"
+        },
+        "complements.5.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 5
+          },
+          "value": "fragile"
+        },
+        "complements.6.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 6
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.6.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 6
+          },
+          "value": "quantite"
+        },
+        "complements.6.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 6
+          },
+          "value": "fragile"
+        },
+        "complements.7.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 7
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.7.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 7
+          },
+          "value": "quantite"
+        },
+        "complements.7.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 7
+          },
+          "value": "fragile"
+        },
+        "complements.8.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 8
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.8.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 8
+          },
+          "value": "quantite"
+        },
+        "complements.8.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 8
+          },
+          "value": "fragile"
+        },
+        "complements.9.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 9
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.9.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 9
+          },
+          "value": "quantite"
+        },
+        "complements.9.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 9
+          },
+          "value": "fragile"
+        },
+        "complements.10.equipement": {
+          "row": {
+            "relation": "complements",
+            "index": 10
+          },
+          "value": "equipement.libelle"
+        },
+        "complements.10.quantite": {
+          "row": {
+            "relation": "complements",
+            "index": 10
+          },
+          "value": "quantite"
+        },
+        "complements.10.fragile": {
+          "row": {
+            "relation": "complements",
+            "index": 10
+          },
+          "value": "fragile"
+        }
+      },
+      "rows": {
+        "complements": {
+          "relation": "complements",
+          "count": 10
         }
       },
       "blank": [

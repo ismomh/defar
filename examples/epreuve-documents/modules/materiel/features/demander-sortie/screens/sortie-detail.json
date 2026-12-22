@@ -11,6 +11,7 @@
     { "row": { "content": [{ "field": { "bind": "reference" } }, { "field": { "bind": "numero" } }, { "field": { "bind": "demandeur" } }, { "field": { "bind": "beneficiaire" } }] } },
     { "row": { "content": [{ "field": { "bind": "equipement" } }, { "field": { "bind": "quantite" } }] } },
     { "row": { "content": [{ "field": { "bind": "dateSortie" } }, { "field": { "bind": "priorite" } }, { "field": { "bind": "urgent" } }] } },
+    { "card": { "title": "Équipements complémentaires", "content": [{ "table": { "relation": "complements", "bind": ["equipement", "quantite", "fragile"], "empty": "Aucun équipement complémentaire" } }] } },
     { "field": { "bind": "motif" } },
     { "field": { "bind": "motifRefus" } },
     { "field": { "bind": "bonSigne" } },

@@ -289,3 +289,59 @@ describe('spécimens de signature', () => {
     assert.deepEqual(Object.keys(lu.image).sort(), ['contentType', 'name', 'size']);
   });
 });
+
+describe('nombre de lignes au plus et lignes répétées (docs/conception-rapports.md, décision R7)', () => {
+  const LIGNES = '/api/data/materiel/LigneComplement';
+  const lignes = (ctx, n) => {
+    const equipement = ctx.ok('awa', 'GET', '/api/data/materiel/Equipement').items.find((e) => e.code === 'VID-01').id;
+    return Array.from({ length: n }, (_, i) => ({ equipement, quantite: i + 1 }));
+  };
+  const BON = '_documents/bon-de-sortie';
+  /** La ligne désigne sa demande par un membre visible, et le demandeur écrit les lignes elles-mêmes. */
+  const lignesEcritesPourElles = (p) => {
+    const m = p.modules.get('materiel');
+    m.domain.entities.LigneComplement.relations.demande = { kind: 'manyToOne', target: 'DemandeSortie', label: 'Demande' };
+    m.domain.entities.DemandeSortie.relations.complements.inverse = 'demande';
+    m.roles.roles.demandeur.entities.LigneComplement = 'write';
+  };
+
+  test('une liste plus longue que sa borne est refusée à la création et à la modification, sur le membre de la liste', () => {
+    const ctx = demarrer();
+    const id = demande(ctx, { soumettre: false });
+    ctx.ok('awa', 'PATCH', `${D}/${id}`, { complements: lignes(ctx, 10) });
+    const r = ctx.appel('awa', 'PATCH', `${D}/${id}`, { complements: lignes(ctx, 11) });
+    assert.equal(r.status, 422);
+    assert.deepEqual(r.corps.errors, [{ path: 'complements', code: 'maxItems', message: '« Équipements complémentaires » compte 11 lignes : 10 au plus' }]);
+    assert.equal(ctx.ok('awa', 'GET', `${D}/${id}`).complements.length, 10, 'rien n\'est écrit');
+  });
+
+  test('une ligne écrite pour elle-même est jugée sur la borne de la liste de son parent ; elle se modifie à la borne', () => {
+    const ctx = demarrer({ projet: lignesEcritesPourElles });
+    const id = demande(ctx, { soumettre: false });
+    ctx.ok('awa', 'PATCH', `${D}/${id}`, { complements: lignes(ctx, 9) });
+    const [ligne] = lignes(ctx, 1);
+    const dixieme = ctx.ok('awa', 'POST', LIGNES, { ...ligne, demande: id });
+    ctx.ok('awa', 'PATCH', `${LIGNES}/${dixieme.id}`, { quantite: 7 });
+    const r = ctx.appel('awa', 'POST', LIGNES, { ...ligne, demande: id });
+    assert.equal(r.status, 422);
+    assert.deepEqual(r.corps.errors, [{ path: 'demande', code: 'maxItems', message: '« Équipements complémentaires » compte 11 lignes : 10 au plus' }]);
+  });
+
+  test('plus de lignes que de rangées (écrites avant la borne) : le document est refusé, la fiche se lit et se corrige', () => {
+    const ctx = demarrer({ modele: (m) => { m.entities['materiel:DemandeSortie'].members.complements.maxItems = 12; } });
+    const id = demande(ctx, { soumettre: false });
+    ctx.ok('awa', 'PATCH', `${D}/${id}`, { complements: lignes(ctx, 11) });
+    const r = ctx.appel('awa', 'GET', `${D}/${id}/${BON}`, null, { format: 'values' });
+    assert.equal(r.status, 422);
+    assert.deepEqual(r.corps.errors, [{ path: 'complements', code: 'document', message: '« Bon de sortie de matériel » ne peut pas être produit : « Équipements complémentaires » compte 11 lignes, le gabarit en contient 10 au plus' }]);
+    ctx.ok('awa', 'PATCH', `${D}/${id}`, { complements: lignes(ctx, 2) });
+    const { fields } = ctx.ok('awa', 'GET', `${D}/${id}/${BON}`, null, { format: 'values' });
+    assert.deepEqual([fields['complements.1.quantite'], fields['complements.2.quantite'], fields['complements.3.quantite'], fields['complements.10.fragile']], ['1', '2', null, null]);
+  });
+
+  test('un moteur refuse un modèle qui s\'en sert sans la capacité', () => {
+    const sans = (c) => () => demarrer({ modele: (m) => { m.capabilities = m.capabilities.filter((x) => x !== c); } });
+    assert.throws(sans('maxItems/1'), /nombre de lignes au plus \(maxItems\) sans la capacité maxItems\/1 : materiel:DemandeSortie\.complements/);
+    assert.throws(sans('documentRows/1'), /lignes répétées d'un document \(rows\) sans la capacité documentRows\/1 : materiel:bon-de-sortie/);
+  });
+});

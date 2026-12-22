@@ -323,6 +323,77 @@
           }
         }
       ]
+    },
+    {
+      "id": "dix-equipements-dix-rangees",
+      "label": "Dix équipements complémentaires tiennent dans les dix rangées du bon ; un onzième est refusé à la saisie",
+      "covers": ["features.demander-sortie", "roles.demandeur", "entities.DemandeSortie.relations.complements"],
+      "steps": [
+        {
+          "label": "Awa saisit dix équipements : une rangée chacun, dans l'ordre de l'écran",
+          "as": "awa", "create": "DemandeSortie", "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0031", "equipement": "VID-01", "dateSortie": "2027-02-10", "motif": "Exposition fictive",
+            "complements": [
+              { "equipement": "VID-01", "quantite": 1, "fragile": true },
+              { "equipement": "PER-02", "quantite": 2 },
+              { "equipement": "ECH-03", "quantite": 3 },
+              { "equipement": "VID-01", "quantite": 4 },
+              { "equipement": "PER-02", "quantite": 5 },
+              { "equipement": "ECH-03", "quantite": 6 },
+              { "equipement": "VID-01", "quantite": 7 },
+              { "equipement": "PER-02", "quantite": 8 },
+              { "equipement": "ECH-03", "quantite": 9 },
+              { "equipement": "VID-01", "quantite": 10 }
+            ]
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "complements.1.equipement": "Vidéoprojecteur portable", "complements.1.quantite": "1", "complements.1.fragile": true,
+                "complements.2.equipement": "Perceuse à percussion", "complements.2.quantite": "2", "complements.2.fragile": false,
+                "complements.10.equipement": "Vidéoprojecteur portable", "complements.10.quantite": "10", "complements.10.fragile": false
+              }
+            }
+          }
+        },
+        {
+          "label": "Une demande à onze équipements ne s'enregistre pas",
+          "as": "awa", "create": "DemandeSortie",
+          "with": {
+            "reference": "DS-2027-0032", "equipement": "VID-01", "dateSortie": "2027-02-10", "motif": "Exposition fictive",
+            "complements": [
+              { "equipement": "VID-01", "quantite": 1, "fragile": true },
+              { "equipement": "PER-02", "quantite": 2 },
+              { "equipement": "ECH-03", "quantite": 3 },
+              { "equipement": "VID-01", "quantite": 4 },
+              { "equipement": "PER-02", "quantite": 5 },
+              { "equipement": "ECH-03", "quantite": 6 },
+              { "equipement": "VID-01", "quantite": 7 },
+              { "equipement": "PER-02", "quantite": 8 },
+              { "equipement": "ECH-03", "quantite": 9 },
+              { "equipement": "VID-01", "quantite": 10 },
+              { "equipement": "PER-02", "quantite": 11 }
+            ]
+          },
+          "expect": { "refused": "maxItems" }
+        },
+        {
+          "label": "Awa n'en garde que deux : les autres rangées se vident",
+          "as": "awa", "update": "sortie",
+          "with": { "complements": [{ "equipement": "ECH-03", "quantite": 4 }, { "equipement": "PER-02", "quantite": 5 }] },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "complements.1.equipement": "Échelle télescopique", "complements.1.quantite": "4", "complements.2.equipement": "Perceuse à percussion",
+                "complements.3.equipement": null, "complements.3.quantite": null, "complements.3.fragile": null, "complements.10.equipement": null
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -54,6 +54,21 @@
           "default": { "expr": { "currentUser": [] } }
         },
         "beneficiaire": { "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Bénéficiaire", "description": "Personne pour qui l'équipement sort, si ce n'est pas le demandeur ; elle ne vise jamais la demande." },
+        "equipement": { "kind": "manyToOne", "target": "Equipement", "label": "Équipement", "required": true },
+        "complements": {
+          "kind": "oneToMany", "target": "LigneComplement", "composition": true, "maxItems": 10, "label": "Équipements complémentaires",
+          "description": "Dix au plus : le bon de sortie a dix rangées."
+        }
+      }
+    },
+    "LigneComplement": {
+      "label": { "singular": "Équipement complémentaire", "plural": "Équipements complémentaires" },
+      "description": "Équipement sorti avec celui de la demande ; chaque ligne remplit une rangée du bon de sortie.",
+      "attributes": {
+        "quantite": { "label": "Quantité", "type": "integer", "required": true, "min": 1, "default": 1 },
+        "fragile": { "label": "Fragile", "type": "boolean", "default": false }
+      },
+      "relations": {
         "equipement": { "kind": "manyToOne", "target": "Equipement", "label": "Équipement", "required": true }
       }
     },

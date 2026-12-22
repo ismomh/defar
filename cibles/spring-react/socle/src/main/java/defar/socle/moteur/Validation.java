@@ -167,6 +167,15 @@ final class Validation {
     }
 
     /**
+     * @param parLaListe l'enregistrement est écrit par la liste de son parent, qui juge elle-même son nombre de lignes
+     *                   (docs/conception-rapports.md, décision R7)
+     */
+    List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites, Session auteur,
+            boolean parLaListe) {
+        return valider(entite, avant, apres, session, ecrites, auteur, Exemptions.AUCUNE, parLaListe);
+    }
+
+    /**
      * Contrôles levés par une reprise de données (docs/conception-reprise.md, décision 12) : {@code notInPast} des
      * membres nommés, règles {@code validation} nommées. Sans elles, la validation est inchangée.
      */
@@ -177,9 +186,14 @@ final class Validation {
     /** @param exemptions contrôles levés par une reprise de données */
     List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites, Session auteur,
             Exemptions exemptions) {
+        return valider(entite, avant, apres, session, ecrites, auteur, exemptions, false);
+    }
+
+    private List<Map<String, Object>> valider(Entite entite, Map<String, Object> avant, Map<String, Object> apres, Session session, Set<String> ecrites,
+            Session auteur, Exemptions exemptions, boolean parLaListe) {
         Set<String> change = changements(entite, avant, apres);
         change.addAll(ecrites);
-        Controle controle = new Controle(entite, avant, change, apres, session, auteur, exemptions);
+        Controle controle = new Controle(entite, avant, change, apres, session, auteur, exemptions, parLaListe);
         entite.membres().values().forEach(controle::membre);
         controle.organisation();
         entite.contraintes().forEach(controle::contrainte);
@@ -199,11 +213,13 @@ final class Validation {
         private final Map<String, Object> avant;
         private final Session auteur;
         private final Exemptions exemptions;
+        private final boolean parLaListe;
         private final List<Map<String, Object>> erreurs = new ArrayList<>();
 
         Controle(Entite entite, Map<String, Object> avant, Set<String> change, Map<String, Object> apres, Session session, Session auteur,
-                Exemptions exemptions) {
+                Exemptions exemptions, boolean parLaListe) {
             this.exemptions = exemptions;
+            this.parLaListe = parLaListe;
             this.entite = entite;
             this.creation = avant == null;
             this.avant = avant;
@@ -282,12 +298,23 @@ final class Validation {
                 refus(nom, "required", libelle + " est obligatoire");
                 return;
             }
+            // Nombre de lignes au plus (docs/conception-rapports.md, décision R7) : jugé quand la liste est écrite ; les
+            // lignes sont déjà en base, et la valeur du membre est vide (le lien est porté par la ligne).
+            lignesAuPlus(nom, entite, apres, m);
             if (Moteur.vide(v)) {
                 return;
             }
             if (m.estRelation()) {
                 if (!m.composition()) {
                     Entite cible = moteur.modele.entite(m.cible());
+                    // Une ligne écrite pour elle-même (son lien vers le parent est visible) : la liste du parent garde sa borne.
+                    if (!parLaListe && !(v instanceof List<?>)) {
+                        Membre liste = listeDuParent(cible, nom);
+                        Map<String, Object> parent = liste == null ? null : moteur.magasin.lire(cible, v);
+                        if (parent != null) {
+                            lignesAuPlus(nom, cible, parent, liste);
+                        }
+                    }
                     // Une cible nouvelle doit être visible de qui écrit (décision 9a) : sinon, même refus qu'une cible inexistante.
                     Object precedente = avant == null ? null : avant.get(nom);
                     Set<String> deja = new HashSet<>();
@@ -306,6 +333,23 @@ final class Validation {
                 return;
             }
             options(m, v, libelle);
+        }
+
+        /** Refuse, sur le membre cité, une composition bornée ({@code maxItems}) qui a trop de lignes. */
+        private void lignesAuPlus(String cite, Entite parente, Map<String, Object> parent, Membre liste) {
+            if (liste.option("maxItems") instanceof Number maximum) {
+                int lignes = moteur.lies(parente, parent, liste).size();
+                if (lignes > maximum.intValue()) {
+                    refus(cite, "maxItems", "« " + liste.libelle() + " » compte " + lignes + " lignes : " + maximum.intValue() + " au plus");
+                }
+            }
+        }
+
+        /** Composition bornée de l'entité parente dont les lignes sont de cette entité et la désignent par ce membre, ou {@code null}. */
+        private Membre listeDuParent(Entite parente, String inverse) {
+            return parente.membres().values().stream()
+                    .filter(x -> x.option("maxItems") != null && x.composition() && entite.ref().equals(x.cible()) && inverse.equals(x.inverse()))
+                    .findFirst().orElse(null);
         }
 
         private void options(Membre m, Object v, String libelle) {

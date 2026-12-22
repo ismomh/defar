@@ -22,6 +22,8 @@ const roles = (p) => mat(p).roles.roles;
 const production = (p) => mat(p).features.get('demander-sortie').elements.get('workflow.json').document.transitions[1].onComplete[0].produce;
 const scenarios = (p, f) => mat(p).features.get(f).scenarios.document.scenarios;
 const CHAMP = (nom, ...suite) => ['/documents/bon-de-sortie/fields', nom, ...suite].join('/');
+const RANGEES = '/documents/bon-de-sortie/rows/complements';
+const COLONNE = (nom, ...suite) => [RANGEES, 'fields', nom, ...suite].join('/');
 const M = 'modules/materiel';
 /** Fichier ajouté au projet en mémoire : il entre aussi dans projet.lus, que lit l'index « où est utilisé ». */
 const ajouter = (p, fichier, document) => { p.lus.set(fichier, document); return { fichier, document }; };
@@ -39,6 +41,13 @@ function attendre({ anomalies }, { code, fichier, chemin, gravite = 'erreur' }) 
   const retenues = anomalies.filter((a) => a.gravite === gravite);
   assert.equal(retenues.length, 1, `une seule anomalie « ${gravite} » attendue, obtenu :\n${formaterAnomalies(anomalies)}`);
   assert.deepEqual({ code: retenues[0].code, fichier: retenues[0].fichier, chemin: retenues[0].chemin }, { code, fichier, chemin }, formaterAnomalies(anomalies));
+  return retenues[0].message;
+}
+
+/** Les anomalies attendues, dans l'ordre du fichier : le champ simple, puis la colonne des lignes répétées. */
+function attendreAussiDansLesRangees({ anomalies }, { code, gravite = 'erreur' }) {
+  const retenues = anomalies.filter((a) => a.gravite === gravite);
+  assert.deepEqual(retenues.map((a) => [a.code, a.chemin]).sort(), [[code, CHAMP('equipement', 'value')], [code, COLONNE('equipement', 'value')]].sort(), formaterAnomalies(anomalies));
   return retenues[0].message;
 }
 
@@ -255,7 +264,7 @@ describe('validation des documents', () => {
 
     test('document-revele-membre : membre atteint par un chemin, à none', () => {
       const r = verifier((p) => { roles(p).chef.entities.Equipement = { access: 'read', attributes: { libelle: 'none' } }; });
-      assert.match(attendre(r, { code: 'document-revele-membre', fichier: DOCUMENTS, chemin: CHAMP('equipement', 'value'), gravite: 'avertissement' }), /« Equipement\.libelle »/);
+      assert.match(attendreAussiDansLesRangees(r, { code: 'document-revele-membre', gravite: 'avertissement' }), /« Equipement\.libelle »/);
       assert.equal(r.valide, true);
     });
 
@@ -318,13 +327,39 @@ describe('validation des documents', () => {
       assert.equal(r.anomalies.filter((a) => a.fichier === DOCUMENTS).length, 0, formaterAnomalies(r.anomalies));
     });
 
+    test('lignes répétées : liste sans borne ou plus longue que le gabarit : composition-non-bornee', () => {
+      const chemin = `${RANGEES}/count`;
+      assert.match(attendre(verifier((p) => { delete dom(p).DemandeSortie.relations.complements.maxItems; }), { code: 'composition-non-bornee', fichier: DOCUMENTS, chemin }), /n'a pas de nombre de lignes au plus/);
+      assert.match(attendre(verifier((p) => { dom(p).DemandeSortie.relations.complements.maxItems = 11; }), { code: 'composition-non-bornee', fichier: DOCUMENTS, chemin }), /admet 11 lignes \(maxItems\), le gabarit n'a que 10 rangée/);
+      assert.equal(verifier((p) => { dom(p).DemandeSortie.relations.complements.maxItems = 10; }).valide, true);
+    });
+
+    test('lignes répétées : relation inconnue, relation qui n\'est pas une composition, chemin inconnu depuis la ligne', () => {
+      attendre(verifier((p) => { doc(p).rows.complements.relation = 'absente'; }), { code: 'reference-inconnue', fichier: DOCUMENTS, chemin: `${RANGEES}/relation` });
+      assert.match(attendre(verifier((p) => { doc(p).rows.complements.relation = 'equipement'; }), { code: 'reference-inconnue', fichier: DOCUMENTS, chemin: `${RANGEES}/relation` }), /n'est pas une composition/);
+      attendre(verifier((p) => { doc(p).rows.complements.fields.quantite.value = 'motif'; }), { code: 'reference-inconnue', fichier: DOCUMENTS, chemin: COLONNE('quantite', 'value') });
+    });
+
+    test('lignes répétées : colonne absente du gabarit, sorte incompatible, champ rempli deux fois : une anomalie par colonne', () => {
+      assert.match(attendre(verifier((p) => { doc(p).rows.complements.fields.poids = { value: 'quantite' }; }), { code: 'champ-de-gabarit-inconnu', fichier: DOCUMENTS, chemin: COLONNE('poids') }), /et 7 autre\(s\)/);
+      attendre(verifier((p) => { doc(p).rows.complements.fields.fragile.value = 'quantite'; }), { code: 'source-incompatible', fichier: DOCUMENTS, chemin: COLONNE('fragile') });
+      attendre(verifier((p) => { doc(p).fields['complements.2.quantite'] = { value: 'quantite' }; }), { code: 'champ-de-gabarit-double', fichier: DOCUMENTS, chemin: COLONNE('quantite') });
+    });
+
+    test('lignes répétées retirées : les champs numérotés redeviennent libres (avertissement)', () => {
+      const r = verifier((p) => { delete doc(p).rows; for (const f of ['demander-sortie', 'viser-sorties']) for (const s of scenarios(p, f)) for (const e of s.steps) if (e.expect?.document?.fields) for (const c of Object.keys(e.expect.document.fields)) if (c.startsWith('complements.')) delete e.expect.document.fields[c]; });
+      const vus = r.anomalies.filter((a) => a.gravite !== 'information');
+      assert.deepEqual([vus.length, [...new Set(vus.map((a) => a.code))]], [30, ['champ-de-gabarit-libre']], formaterAnomalies(r.anomalies));
+      assert.equal(r.valide, true);
+    });
+
     test('document figé dont un chemin traverse une entité cloisonnée : document-chemin-cloisonne', () => {
-      const message = attendre(verifier((p) => {
+      const message = attendreAussiDansLesRangees(verifier((p) => {
         p.app.activations.organization = true;
         dom(p).Equipement.relations = { ...(dom(p).Equipement.relations ?? {}), structure: { kind: 'manyToOne', target: 'rh-socle:Structure', label: 'Structure' } };
         dom(p).Equipement.behaviors = { ...(dom(p).Equipement.behaviors ?? {}), dataScope: 'structure' };
         for (const r of Object.values(roles(p))) if (r.entities?.Equipement) r.scope = 'all';
-      }), { code: 'document-chemin-cloisonne', fichier: DOCUMENTS, chemin: CHAMP('equipement', 'value') });
+      }), { code: 'document-chemin-cloisonne' });
       assert.match(message, /recopiez la valeur sur l'enregistrement par un set de la transition/);
     });
   });

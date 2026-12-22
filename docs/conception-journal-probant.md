@@ -116,7 +116,7 @@ Précisions prises en réalisant les étapes 2 et 3 :
 - La clé et le libellé d'un enregistrement sont tus s'ils donneraient à lire une valeur tue.
 - La mise à jour d'une application d'une version à la suivante n'écrit rien au journal.
 - Donner ou retirer le droit de lire le journal est un changement sensible, signalé à la revue. Cesser de suivre un objet ne l'est pas encore : à traiter avec les écrans du studio (étape 5).
-- Le coût d'une écriture suivie n'est pas encore mesuré au banc de charge.
+- Le coût a été mesuré au banc de charge ([`tenue-en-charge.md`](tenue-en-charge.md), section 5 ter) : environ 1 ms par écriture suivie, et 105 Mo par an pour 100 000 demandes.
 
 Trois choix engagent le plus :
 

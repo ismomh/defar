@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +76,30 @@ class MigrationDesDocumentsTest {
         // La vérification du code (Documents.verifier) lit le document par cette marque dans le modèle en service.
         assertEquals("materiel:bon-sortie", documentDuCode());
         assertTrue(v2.documents().containsKey(documentDuCode()));
+    }
+
+    /** Borne posée ou abaissée sur une liste existante (docs/conception-rapports.md, R7) : dite, avec la requête qui compte les dépassements. */
+    @Test
+    void uneListeNouvellementBorneeEstDiteAvecSonDecompte() {
+        Modele sansBorne = Versions.de("epreuve-documents").avec(m -> complements(m).remove("maxItems")).charger();
+        Modele bornee = Versions.de("epreuve-documents").version("0.2.0").charger();
+        jdbc.execute(Migration.initiale(Schema.de(sansBorne), "v1").sql());
+        Migration migration = Migration.suivante(sansBorne, Schema.VERSION_SYSTEME, bornee, Renommages.AUCUN, "v2");
+        assertEquals(List.of(), migration.aDecider());
+        assertTrue(migration.sql().contains("« Équipements complémentaires » (materiel:DemandeSortie.complements) : 10 lignes au plus"), migration.sql());
+        String requete = migration.sql().lines().filter(l -> l.contains("SELECT count(*) FROM (")).findFirst().orElseThrow();
+        assertEquals(0, jdbc.queryForObject(requete.substring(requete.indexOf("SELECT")).replaceAll(";\\s*$", ""), Integer.class));
+        jdbc.execute(migration.sql());
+        // Une borne relevée, ou la même, n'a rien à dire.
+        Modele relevee = Versions.de("epreuve-documents").version("0.3.0").avec(m -> complements(m).put("maxItems", 12)).charger();
+        assertTrue(Migration.suivante(bornee, Schema.VERSION_SYSTEME, relevee, Renommages.AUCUN, "v3").vide());
+        assertTrue(!Migration.suivante(relevee, Schema.VERSION_SYSTEME, bornee, Renommages.AUCUN, "v4").vide(), "une borne abaissée se dit");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> complements(Map<String, Object> m) {
+        Map<String, Object> demande = (Map<String, Object>) ((Map<String, Object>) m.get("entities")).get("materiel:DemandeSortie");
+        return (Map<String, Object>) ((Map<String, Object>) demande.get("members")).get("complements");
     }
 
     @Test

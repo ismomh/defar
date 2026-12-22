@@ -110,6 +110,8 @@ export interface Membre {
   /** Vrai pour un attribut de type « reference » (liste de référence). */
   reference?: boolean;
   composition?: boolean;
+  /** Nombre de lignes au plus d'une composition ; le serveur refuse une liste plus longue (code « maxItems »). */
+  maxItems?: number;
   inverse?: string;
 }
 

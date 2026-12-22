@@ -615,6 +615,182 @@
       "feature": "materiel:demander-sortie"
     },
     {
+      "id": "materiel:dix-equipements-dix-rangees",
+      "label": "Dix équipements complémentaires tiennent dans les dix rangées du bon ; un onzième est refusé à la saisie",
+      "covers": [
+        "materiel:features.demander-sortie",
+        "materiel:roles.demandeur",
+        "materiel:entities.DemandeSortie.relations.complements"
+      ],
+      "steps": [
+        {
+          "label": "Awa saisit dix équipements : une rangée chacun, dans l'ordre de l'écran",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0031",
+            "equipement": "VID-01",
+            "dateSortie": "2027-02-10",
+            "motif": "Exposition fictive",
+            "complements": [
+              {
+                "equipement": "VID-01",
+                "quantite": 1,
+                "fragile": true
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 2
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 3
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 4
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 5
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 6
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 7
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 8
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 9
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 10
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "complements.1.equipement": "Vidéoprojecteur portable",
+                "complements.1.quantite": "1",
+                "complements.1.fragile": true,
+                "complements.2.equipement": "Perceuse à percussion",
+                "complements.2.quantite": "2",
+                "complements.2.fragile": false,
+                "complements.10.equipement": "Vidéoprojecteur portable",
+                "complements.10.quantite": "10",
+                "complements.10.fragile": false
+              }
+            }
+          }
+        },
+        {
+          "label": "Une demande à onze équipements ne s'enregistre pas",
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "with": {
+            "reference": "DS-2027-0032",
+            "equipement": "VID-01",
+            "dateSortie": "2027-02-10",
+            "motif": "Exposition fictive",
+            "complements": [
+              {
+                "equipement": "VID-01",
+                "quantite": 1,
+                "fragile": true
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 2
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 3
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 4
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 5
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 6
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 7
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 8
+              },
+              {
+                "equipement": "ECH-03",
+                "quantite": 9
+              },
+              {
+                "equipement": "VID-01",
+                "quantite": 10
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 11
+              }
+            ]
+          },
+          "expect": {
+            "refused": "maxItems"
+          }
+        },
+        {
+          "label": "Awa n'en garde que deux : les autres rangées se vident",
+          "as": "awa",
+          "update": "sortie",
+          "with": {
+            "complements": [
+              {
+                "equipement": "ECH-03",
+                "quantite": 4
+              },
+              {
+                "equipement": "PER-02",
+                "quantite": 5
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "name": "bon-de-sortie",
+              "fields": {
+                "complements.1.equipement": "Échelle télescopique",
+                "complements.1.quantite": "4",
+                "complements.2.equipement": "Perceuse à percussion",
+                "complements.3.equipement": null,
+                "complements.3.quantite": null,
+                "complements.3.fragile": null,
+                "complements.10.equipement": null
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:demander-sortie"
+    },
+    {
       "id": "materiel:visa-du-chef-dans-l-apercu",
       "label": "Moussa vise la demande : l'aperçu porte son visa, l'heure et sa signature ; le visa du magasin reste vide tant qu'il n'est pas donné",
       "covers": [
@@ -1328,6 +1504,161 @@
           "expect": {
             "values": {
               "statut": "VALIDEE"
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:equipements-complementaires-dans-le-bon-produit",
+      "label": "Le bon produit au visa du magasin porte les équipements complémentaires de la demande, une rangée chacun",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.chef",
+        "materiel:roles.magasinier"
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "create": "materiel:DemandeSortie",
+          "transition": "soumettre",
+          "name": "sortie",
+          "with": {
+            "reference": "DS-2027-0033",
+            "equipement": "ECH-03",
+            "dateSortie": "2027-02-11",
+            "motif": "Chantier fictif",
+            "complements": [
+              {
+                "equipement": "PER-02",
+                "quantite": 2,
+                "fragile": true
+              },
+              {
+                "equipement": "VID-01"
+              }
+            ]
+          }
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "values": {
+              "statut": "VALIDEE"
+            },
+            "document": {
+              "name": "bon-de-sortie",
+              "produced": true,
+              "fields": {
+                "complements.1.equipement": "Perceuse à percussion",
+                "complements.1.quantite": "2",
+                "complements.1.fragile": true,
+                "complements.2.equipement": "Vidéoprojecteur portable",
+                "complements.2.quantite": "1",
+                "complements.2.fragile": false,
+                "complements.3.equipement": null,
+                "statut_document": "Document définitif"
+              }
+            }
+          }
+        }
+      ],
+      "module": "materiel",
+      "feature": "materiel:viser-sorties"
+    },
+    {
+      "id": "materiel:bon-refuse-a-une-demande-trop-longue",
+      "label": "Une demande enregistrée avant la limite, avec onze équipements : le bon n'est pas produit, plutôt que d'en oublier un",
+      "covers": [
+        "materiel:features.viser-sorties",
+        "materiel:roles.magasinier"
+      ],
+      "given": [
+        {
+          "entity": "materiel:DemandeSortie",
+          "rows": [
+            {
+              "_ref": "sortie",
+              "reference": "DS-2026-0901",
+              "equipement": "VID-01",
+              "dateSortie": "2027-02-12",
+              "motif": "Demande ancienne (fictive)",
+              "demandeur": "A001",
+              "statut": "BROUILLON",
+              "complements": [
+                {
+                  "equipement": "VID-01"
+                },
+                {
+                  "equipement": "PER-02"
+                },
+                {
+                  "equipement": "ECH-03"
+                },
+                {
+                  "equipement": "VID-01"
+                },
+                {
+                  "equipement": "PER-02"
+                },
+                {
+                  "equipement": "ECH-03"
+                },
+                {
+                  "equipement": "VID-01"
+                },
+                {
+                  "equipement": "PER-02"
+                },
+                {
+                  "equipement": "ECH-03"
+                },
+                {
+                  "equipement": "VID-01"
+                },
+                {
+                  "equipement": "PER-02"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "as": "awa",
+          "transition": "soumettre",
+          "on": "sortie"
+        },
+        {
+          "as": "moussa",
+          "transition": "valider",
+          "on": "sortie"
+        },
+        {
+          "as": "fatou",
+          "transition": "valider",
+          "on": "sortie",
+          "expect": {
+            "refused": "document"
+          }
+        },
+        {
+          "label": "La demande reste soumise : elle attend toujours le visa du magasin",
+          "as": "fatou",
+          "read": "sortie",
+          "expect": {
+            "values": {
+              "statut": "SOUMISE"
             }
           }
         }

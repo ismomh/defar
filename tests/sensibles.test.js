@@ -88,6 +88,18 @@ describe('changements sensibles : conditions et délais', () => {
     assert.equal(c.avant, 'Obligatoire.');
     assert.equal(c.apres, 'Aucun contrôle sur ce point.');
   });
+  test('nombre de lignes au plus : relevé ou retiré, des listes refusées passeront ; abaissé, rien', () => {
+    const depart = ouvrirEspace(`${EXEMPLES}epreuve-documents`, { catalogue: CATALOGUE });
+    const avec = (n) => {
+      const e = clonerEspace(depart);
+      const r = e.fichiers.get('modules/materiel/domain.json').entities.DemandeSortie.relations.complements;
+      if (n === null) delete r.maxItems; else r.maxItems = n;
+      return releverSensibles(depart, e).map((x) => [x.avant, x.apres]);
+    };
+    assert.deepEqual(avec(20), [['Au plus 10 lignes.', 'Au plus 20 lignes.']]);
+    assert.deepEqual(avec(null), [['Au plus 10 lignes.', 'Aucun contrôle sur ce point.']]);
+    assert.deepEqual(avec(5), []);
+  });
   test('entraînement de deux conditions, sur leur forme', () => {
     const p = { '>=': [{ var: 'n' }, 5] };
     assert.ok(entraine(p, { '>=': [{ var: 'n' }, 3] }));
