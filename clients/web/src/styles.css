@@ -368,6 +368,12 @@ li.df-ligne-choisie { background: var(--df-accent-doux); }
 .df-decision p.df-decision-retard { color: var(--df-attention); font-weight: 500; }
 .df-decision-retard .anticon { margin-right: 4px; }
 .df-decision-repere { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--df-accent); color: var(--df-sur-accent); font-size: 12px; }
+.df-decision.is-bloquee { background: var(--df-attention-doux); }
+.df-decision.is-bloquee .df-decision-repere { background: var(--df-attention); color: var(--df-panneau); }
+.df-decision p.df-decision-remplacement { color: var(--df-texte); }
+.df-decision-action { margin-top: 10px; }
+.df-decision-lien { display: inline-block; margin-top: 8px; padding: 3px 12px; border: 1px solid var(--df-bordure-champ); border-radius: 6px; background: var(--df-panneau); color: var(--df-texte); }
+.df-etape-remplacant { display: block; }
 .df-decision-textes { flex: 1; min-width: 0; }
 .df-decision-avancement { flex: none; color: var(--df-texte-discret); font-variant-numeric: tabular-nums; }
 .df-approbation .ant-card-body { padding-top: 8px; }
@@ -516,3 +522,16 @@ circle.df-graphique-grille { stroke: var(--df-fond); stroke-dasharray: none; }
 .df-approbation-auteur { margin: 4px 0 8px; font-size: 13px; }
 .df-num { font-variant-numeric: tabular-nums; }
 .df-reprise-refusee-titre { font-size: 24px; margin: 0; font-weight: 600; }
+
+/* Remplacements d'un approbateur absent (maquette UX-I). */
+.df-remplacements h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.df-remplacements-note { margin: 8px 0 0; color: var(--df-texte-discret); }
+.df-remplacements-vide { background: var(--df-panneau); border: 1px solid var(--df-bordure); border-radius: 8px; padding: 16px 20px; color: var(--df-texte-discret); }
+.df-remplacement-champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.df-remplacement-champs > .is-large { grid-column: 1 / -1; }
+.df-remplacement-champs .ant-picker, .df-remplacement-champs .ant-select { width: 100%; }
+.df-remplacement-modules { padding-left: 24px; margin-top: 4px; }
+.df-remplacement-arret { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.df-remplace { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 8px; background: var(--df-accent-doux); }
+.df-remplace p { margin: 0; }
+@media (max-width: 719px) { .df-remplacements .df-cartes li > .ant-btn, .df-remplacement-arret { margin-top: 10px; } .df-remplacement-champs { grid-template-columns: minmax(0, 1fr); } .df-remplacement-arret { justify-content: flex-start; } }

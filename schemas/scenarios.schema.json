@@ -414,6 +414,10 @@
             { "type": "null" }
           ]
         },
+        "roles": {
+          "description": "Rôles de module au titre desquels la personne a agi (« module:rôle »), tous et dans un ordre quelconque ; [] : aucun rôle noté.",
+          "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-z0-9]*(-[a-z0-9]+)*$" }, "uniqueItems": true
+        },
         "source": { "enum": ["engine"] }
       },
       "required": ["kind"],

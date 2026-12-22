@@ -227,6 +227,11 @@ export interface MetaApplication {
    * n'en déclare aucun (docs/contrat-api.md, « Métadonnées »). Il décide de l'entrée « Paramètres » du menu.
    */
   settings?: Reference[];
+  /**
+   * Remplacements (docs/contrat-api.md, « Remplacements ») : modules dont un circuit admet un remplaçant, et ceux
+   * dont l'utilisateur gère les remplacements ; absent si aucun circuit n'en admet.
+   */
+  replacements?: { modules: { name: string; label: string }[]; managed: string[] };
 }
 
 // ---------------------------------------------------------------- données
@@ -245,10 +250,13 @@ export interface EtapeDApprobation {
   dueAt?: string;
   /** Échéance dépassée ; servi avec dueAt. */
   late?: boolean;
+  /** Qui a décidé ; onBehalfOf : la personne remplacée, si la décision est prise en remplacement. */
   by?: Acteur;
+  onBehalfOf?: Acteur;
   at?: string;
   since?: string;
-  approvers?: Acteur[];
+  /** Personnes attendues ; replacedBy : qui peut décider à leur place aujourd'hui. */
+  approvers?: (Acteur & { replacedBy?: Acteur[] })[];
 }
 
 export interface Approbation {
@@ -290,8 +298,12 @@ export interface EntreeDHistorique {
   /** Entrée de création par une reprise de données (source import) : la reprise, son libellé et le lot. */
   import?: string;
   importLabel?: string;
+  /** Rôles au titre desquels la personne a agi ; absent pour le système, une désignation par règle, ou une entrée antérieure. */
+  roles?: { name: string; label: string }[];
   at: string;
   by: Acteur;
+  /** Personne remplacée par « by » (entrées step et transition d'une décision prise en remplacement). */
+  onBehalfOf?: Acteur;
   source: string;
 }
 
@@ -474,6 +486,8 @@ export interface Tache {
   transitionLabel: string;
   reject: string | null;
   step: string;
+  /** Personne remplacée ; absent si l'utilisateur est attendu en son nom. */
+  onBehalfOf?: Acteur;
   since: string;
   /** Échéance, seulement si l'étape déclare un délai. */
   dueAt?: string;
@@ -481,6 +495,34 @@ export interface Tache {
   screen?: Reference | null;
   /** Structure de l'enregistrement : absente si l'entité n'est pas cloisonnée ou si la personne ne la lit pas, null s'il n'en a pas. */
   structure?: Lien | null;
+}
+
+/** Remplacement d'un approbateur absent, du jour from au jour to compris (docs/contrat-api.md, « Remplacements »). */
+export interface Remplacement {
+  id: string;
+  absent: Acteur;
+  replacement: Acteur;
+  from: string;
+  to: string;
+  /** Modules visés ; null pour tous. */
+  modules: string[] | null;
+  status: 'upcoming' | 'active' | 'ended' | 'stopped';
+  /** Le remplaçant est lui-même remplacé sur une partie de la période. */
+  replacementAbsent: boolean;
+  createdBy: Acteur;
+  createdAt: string;
+  stoppedBy?: Acteur;
+  stoppedAt?: string;
+  canStop: boolean;
+}
+
+/** Corps d'une déclaration ; absent : réservé à qui gère les remplacements. */
+export interface NouveauRemplacement {
+  absent?: string;
+  replacement: string;
+  from: string;
+  to: string;
+  modules?: string[];
 }
 
 export interface Notification {

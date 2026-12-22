@@ -240,6 +240,9 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
             const persona = o.onBehalfOf ? personaDe.get(o.onBehalfOf.login) ?? o.onBehalfOf.login : null;
             egal = persona === (v?.persona ?? null);
             montre = persona === null ? null : { persona };
+          } else if (champ === 'roles') {
+            montre = (o.roles ?? []).map((r) => r.name);
+            egal = ecrire([...v].sort()) === ecrire([...montre].sort());
           } else if (champ === 'values') {
             egal = estObjet(o.values) && Object.entries(v).every(([nom, x]) => Object.hasOwn(o.values, nom) && conforme(x, o.values[nom]));
           } else egal = conforme(v, o[champ]);

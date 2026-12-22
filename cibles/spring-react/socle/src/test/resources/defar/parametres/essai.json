@@ -1164,6 +1164,9 @@
                 "by": {
                   "persona": "moussa"
                 },
+                "roles": [
+                  "reservations:demandeur"
+                ],
                 "source": "engine"
               },
               {
@@ -1188,7 +1191,8 @@
                 "outcome": "approved",
                 "by": {
                   "persona": "ibrahima"
-                }
+                },
+                "roles": []
               },
               {
                 "kind": "step",
@@ -1198,7 +1202,10 @@
                 "outcome": "approved",
                 "by": {
                   "persona": "fatou"
-                }
+                },
+                "roles": [
+                  "reservations:gestionnaire"
+                ]
               },
               {
                 "kind": "step",
@@ -1208,7 +1215,8 @@
                 "outcome": "skipped",
                 "by": {
                   "system": true
-                }
+                },
+                "roles": []
               },
               {
                 "kind": "transition",
@@ -1218,7 +1226,10 @@
                 "toLabel": "Validée",
                 "by": {
                   "persona": "fatou"
-                }
+                },
+                "roles": [
+                  "reservations:gestionnaire"
+                ]
               },
               {
                 "kind": "closed",

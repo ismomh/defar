@@ -83,7 +83,7 @@ export function entreesEnClair(modele, ref, entrees) {
       const texte = format.valeur(v, m);
       return texte === '' ? null : `${m.label ?? nom} : ${texte}`;
     }).filter(Boolean),
-    par: e.by?.label ?? '',
+    par: `${e.by?.label ?? ''}${e.onBehalfOf ? `, en remplacement de ${e.onBehalfOf.label}` : ''}`,
     le: format.instant(e.at),
   }));
 }

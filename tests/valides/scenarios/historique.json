@@ -8,7 +8,7 @@
           "as": "fatou", "transition": "valider", "on": "point-projet",
           "expect": {
             "history": [
-              { "kind": "created", "by": { "persona": "awa" }, "source": "engine" },
+              { "kind": "created", "by": { "persona": "awa" }, "roles": ["reservations:demandeur"], "source": "engine" },
               { "kind": "transition", "transition": "soumettre", "transitionLabel": "Soumettre", "from": "BROUILLON", "fromLabel": "Brouillon", "to": "SOUMISE", "toLabel": "Soumise" },
               { "kind": "step", "circuit": "circuit-validation", "circuitLabel": "Validation", "step": "chef", "rank": 1, "stepLabel": "Chef de service", "openedAt": "2027-01-04T08:00:00Z", "outcome": "approved", "values": { "salle": "Baobab" }, "at": "2027-01-04T08:00:00Z", "by": { "persona": "moussa" } },
               { "kind": "step", "rank": 3, "outcome": "skipped", "openedAt": null, "by": { "system": true } },

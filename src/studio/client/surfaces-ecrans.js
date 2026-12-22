@@ -12,6 +12,7 @@ import { contenuPerime } from './dessin.js';
 import { etat, racine, route } from './etat.js';
 import { cleFiche, entiteDe, ficheDe, lienElement } from './modele.js';
 import { blocDe, deplacerDUnCran, natureDe, placeDe, placer, placerNouveau, planDeLEcran, recoit, typeDe } from './plan-ecran.js';
+import { seuleAction } from './clics.js';
 import { bandeauGarde, boutonGeste, champ, confirmation, constructeurs, enLecture, envoyer, formulaire, menuActions, optionsDeRegles, statutSaisie, valeurDuPanneau } from './saisie.js';
 import { zoneNouvelleRegle } from './surfaces-regles.js';
 import { reglagesDeListe } from './surfaces-vues.js';
@@ -410,10 +411,12 @@ export function choisirComposant(pointeur, { focus = false } = {}) {
 }
 
 /** Envoie un geste de déplacement sur la ligne choisie ou glissée ; la ligne garde le focus à sa nouvelle place. */
-async function envoyerDeplacement(e, c, args) {
+async function envoyerDeplacement(e, c, args, source) {
   if (enLecture()) return;
-  const r = await envoyer({ element: elementEcran(e), operation: (f) => constructeurs.composant(f, { pointeur: c.pointeur, type: typeDe(c), ...args }) });
-  if (r) majPlan({ focus: true });
+  await seuleAction('plan-deplacer', source, async () => {
+    const r = await envoyer({ element: elementEcran(e), operation: (f) => constructeurs.composant(f, { pointeur: c.pointeur, type: typeDe(c), ...args }) });
+    if (r) majPlan({ focus: true });
+  });
 }
 
 /** Actions du plan (data-action="plan-…"). */
@@ -422,7 +425,7 @@ export function agirPlan(action, bouton) {
   if (!e) return;
   if (action === 'plan-choisir') { choisirComposant(bouton.dataset.element, { focus: true }); return; }
   const c = choisi(e);
-  if (action === 'plan-deplacer' && c) envoyerDeplacement(e, c, { geste: bouton.dataset.sens });
+  if (action === 'plan-deplacer' && c) envoyerDeplacement(e, c, { geste: bouton.dataset.sens }, bouton);
 }
 
 /** Clavier dans le plan : ↑ et ↓ passent d'une ligne à l'autre, Alt + ↑ ou ↓ déplace la ligne. */
@@ -434,7 +437,7 @@ export function clavierDuPlan(ev) {
   const c = e?.composants.find((x) => x.pointeur === ligne.dataset.composant);
   if (ev.altKey) {
     const sens = ev.key === 'ArrowUp' ? 'monter' : 'descendre';
-    if (c && deplacerDUnCran(e.composants, c.pointeur, sens)) envoyerDeplacement(e, c, { geste: sens });
+    if (c && deplacerDUnCran(e.composants, c.pointeur, sens)) envoyerDeplacement(e, c, { geste: sens }, ligne);
     return true;
   }
   const lignes = [...ligne.parentElement.querySelectorAll('[data-composant]')];
@@ -497,7 +500,7 @@ export function glisserPlan(ev) {
   if (ev.type === 'dragover') { ev.dataTransfer.dropEffect = 'move'; d.ligne.dataset.depot = d.ou; return; }
   const c = glisse;
   glisse = null;
-  envoyerDeplacement(d.e, c, { geste: 'placer', cible: d.cible.pointeur, typeCible: typeDe(d.cible), ou: d.ou });
+  envoyerDeplacement(d.e, c, { geste: 'placer', cible: d.cible.pointeur, typeCible: typeDe(d.cible), ou: d.ou }, d.ligne);
 }
 
 // ---- Fiche ---------------------------------------------------------------------------------------------------------
