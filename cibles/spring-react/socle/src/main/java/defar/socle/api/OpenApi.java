@@ -794,7 +794,8 @@ final class OpenApi {
                 "required", List.of("id", "entity", "record", "transition", "transitionLabel", "reject", "step", "since", "late", "screen"),
                 "properties", o(
                         "id", chaine, "entity", chaine, "record", ref("Lien"), "transition", chaine, "transitionLabel", chaine,
-                        "reject", chaineOuNul, "step", chaine, "since", instant, "dueAt", instant, "late", o("type", "boolean"), "screen", chaineOuNul)));
+                        "reject", chaineOuNul, "step", chaine, "since", instant, "dueAt", instant, "late", o("type", "boolean"), "screen", chaineOuNul,
+                        "structure", o("anyOf", List.of(ref("Lien"), o("type", "null"))))));
         s.put("Notification", o("type", "object",
                 "properties", o(
                         "id", chaine, "template", chaine, "label", chaine, "channels", o("type", "array", "items", chaine),
