@@ -841,6 +841,7 @@ trois versions d'une vraie application démarrée (Spring, Flyway, vérification
 | active la suppression logique | `ADD COLUMN _supprime boolean NOT NULL DEFAULT false`, index uniques refaits en partiels | existants vivants |
 | retire la suppression logique | **À DÉCIDER** : `DELETE … WHERE _supprime` puis `DROP COLUMN` (encadré de `SET CONSTRAINTS ALL IMMEDIATE` et `ALL DEFERRED`, voir sous le tableau), ou `DROP COLUMN` pour les rendre visibles | tant qu'il reste des supprimés et que la colonne est là, la vérification refuse de démarrer : un supprimé ne redevient jamais visible sans décision |
 | renomme une entité ou un attribut **dans l'outillage** (studio, assistant) | `ALTER TABLE … RENAME TO` / `RENAME COLUMN`, index et contraintes renommés, colonne `entite` des tables du système mise à jour (voir « Renommages ») | données gardées sous le nouveau nom |
+| renomme un code d'une liste ou un état **dans l'outillage** (genre `code`) | contrainte des codes levée, `UPDATE` de chaque colonne qui porte la liste, contrainte refaite ; valeurs des paramètres et de leur journal, états et `valeurs` de l'historique (voir « Codes, états et cycles de vie renommés ») | données gardées sous le nouveau code |
 | renomme sans trace (fichiers édités à la main) | comme une suppression plus un ajout : **À DÉCIDER**, avec l'indice « si « X » la remplace (renommage non tracé) » et le SQL de la reprise (`UPDATE … SET nouvelle = ancienne` puis `DROP COLUMN` de l'ancienne, encadré comme ci-dessous, ou `DROP TABLE` de la nouvelle et `RENAME` de l'ancienne) | rien n'est perdu tant que ce n'est pas tranché : l'ancienne colonne ou table reste |
 | retire un attribut | **À DÉCIDER** : `DROP COLUMN` proposé ; la clé étrangère d'une relation retirée est supprimée d'office | valeurs gardées ; une fois tranchée (« gardée »), « colonne en trop » n'est qu'un avertissement |
 | retire une entité | **À DÉCIDER** : `DROP TABLE` proposé ; ses clés étrangères sont supprimées d'office (elle ne retient plus ce qu'elle désignait) | données gardées ; « table en trop » est un avertissement |
@@ -878,7 +879,7 @@ avec `3` sans rien construire tant qu'il en reste : c'est l'option d'une chaîne
 Le renommage est une opération tracée de l'outillage ([`edition.md`](../edition.md)) ; le modèle résolu
 (`defar-modele/1`) décrit un état et n'en dit rien. La fabrication lit la trace dans `renames.json`, à la racine
 du projet et versionné avec lui (`src/fabrication/renommages.js`) : les renommages d'entités, de membres, de
-paramètres et de documents (rôles et règles ne touchent pas la base), dans l'ordre où ils ont été faits. Les
+paramètres, de documents, de reprises, de codes et de noms des cycles de vie (rôles et règles ne touchent pas la base), dans l'ordre où ils ont été faits. Les
 propositions acceptées avant l'existence de ce fichier (`<projet>/.defar/propositions/*.json`) sont encore lues,
 avant lui. `--renommages <fichier>` y ajoute une trace écrite à part, dans ce format :
 
@@ -916,6 +917,26 @@ sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
   `--renommages`. Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
 - L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
   `V<n>.modele.json` et `V<n>.renommages.json`.
+
+### Codes, états et cycles de vie renommés
+
+Un code est une valeur : il est écrit dans les enregistrements. Un renommage tracé du genre `code`
+(`{ "genre": "code", "module": …, "enumeration": …, "ancien": …, "nouveau": … }`) reprend donc les valeurs, partout où
+la base porte cette liste et nulle part ailleurs (`CodesEnMigration`) : les colonnes des attributs de cette liste, les
+valeurs en service des paramètres de cette liste et leur journal, les états de départ et d'arrivée de l'historique
+d'une entité dont l'attribut d'état porte la liste, et les `valeurs` exigées gardées avec un acte. Un texte libre égal
+au code ne change pas. Les libellés figés à l'acte restent ceux d'alors. Un attribut qui change de liste entre les deux
+versions n'est pas suivi : ses codes retirés restent « À DÉCIDER ».
+
+Les **transitions**, **circuits** et **étapes nommées** renommés (genres `transition`, `circuit`, `etape`, avec `entite`,
+et `circuit` pour une étape) suivent de même dans `defar_approbation` et `defar_historique`, pour la seule entité
+concernée (`CycleRenomme`). Une demande en cours retrouve ainsi sa définition et finit sous les nouveaux noms ; sans la
+trace, l'application refuserait de démarrer (« Demandes en cours et mise à jour »). La personne, la date, l'issue et les
+libellés d'alors restent.
+
+« À SAVOIR » : un événement ou un appel sortant encore en attente au moment de la mise à jour garde l'ancien code dans
+son contenu, figé à l'émission. La migration ne le réécrit pas ; elle donne les requêtes qui les comptent. Il vaut
+mieux laisser les files se vider avant d'arrêter la version précédente.
 
 ### Paramètres applicatifs
 

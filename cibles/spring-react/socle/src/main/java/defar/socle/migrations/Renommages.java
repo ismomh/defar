@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import defar.socle.json.Json;
 
@@ -29,7 +30,11 @@ import defar.socle.json.Json;
  * document ({@code "genre": "document"}, module, ancien, nouveau) renomme la marque des documents déjà figés
  * ({@code defar_fichier.produit_document}), pour que leur code de vérification les retrouve. Une reprise de données
  * ({@code "genre": "reprise"}, module, ancien, nouveau) renomme la référence de ses lots déjà contrôlés ou appliqués
- * ({@code defar_reprise}, {@code defar_reprise_ligne}), pour que la reprise suivante les reconnaisse comme siens.
+ * ({@code defar_reprise}, {@code defar_reprise_ligne}), pour que la reprise suivante les reconnaisse comme siens. Un
+ * code d'une liste de valeurs, dont un état de cycle de vie ({@code "genre": "code"}, module, enumeration, ancien,
+ * nouveau), renomme la valeur dans les colonnes, les paramètres et l'historique qui portent cette liste. Une
+ * transition, un circuit ou une étape nommée ({@code transition}, {@code circuit}, {@code etape} ; module, entite, ancien,
+ * nouveau, et circuit pour une étape) renomme les circuits enregistrés et l'historique de l'entité.
  * Les autres genres ({@code role}, {@code regle}) ne touchent pas la base et sont ignorés.
  *
  * @param operations renommages, dans l'ordre où ils ont été faits
@@ -39,17 +44,26 @@ public record Renommages(List<Operation> operations) {
     /** Format du fichier de la trace. */
     public static final String FORMAT = "defar-renommages/1";
 
+    private static final Set<String> DES_CYCLES = Set.of("transition", "circuit", "etape");
+    private static final Set<String> GENRES = Set.of("entite", "membre", "parametre", "document", "reprise", "code", "transition", "circuit", "etape");
+
     /** Aucun renommage tracé. */
     public static final Renommages AUCUN = new Renommages(List.of());
 
     /**
      * Un renommage tracé.
      *
-     * @param genre  {@code entite}, {@code membre}, {@code parametre}, {@code document} ou {@code reprise}
-     * @param entite pour un membre : nom de son entité au moment du renommage ; sinon {@code null}
+     * @param genre  {@code entite}, {@code membre}, {@code parametre}, {@code document}, {@code reprise}, {@code code}, {@code transition}, {@code circuit} ou {@code etape}
+     * @param entite pour un membre, une transition, un circuit ou une étape : nom de l'entité au moment du renommage ; sinon {@code null}
+     * @param cadre  pour un code : nom de sa liste de valeurs ; pour une étape : son circuit, au moment du renommage ; sinon {@code null}
      * @param source d'où vient la trace (proposition, fichier), pour le dire dans la migration ; ou {@code null}
      */
-    public record Operation(String genre, String module, String entite, String ancien, String nouveau, String source) {
+    public record Operation(String genre, String module, String entite, String cadre, String ancien, String nouveau, String source) {
+
+        /** Renommage d'un élément qui ne vit ni dans une liste ni dans un circuit. */
+        public Operation(String genre, String module, String entite, String ancien, String nouveau, String source) {
+            this(genre, module, entite, null, ancien, nouveau, source);
+        }
 
         public boolean surEntite() {
             return "entite".equals(genre);
@@ -70,6 +84,15 @@ public record Renommages(List<Operation> operations) {
         public boolean surReprise() {
             return "reprise".equals(genre);
         }
+
+        public boolean surCode() {
+            return "code".equals(genre);
+        }
+
+        /** Nom d'un cycle de vie : transition, circuit ou étape. */
+        public boolean surCycle() {
+            return DES_CYCLES.contains(genre);
+        }
     }
 
     public Renommages {
@@ -88,18 +111,21 @@ public record Renommages(List<Operation> operations) {
                 throw new IllegalArgumentException(fichier + " : chaque renommage est un objet");
             }
             String genre = texte(op, "genre");
-            if (!"entite".equals(genre) && !"membre".equals(genre) && !"parametre".equals(genre) && !"document".equals(genre)
-                    && !"reprise".equals(genre)) {
+            if (genre == null || !GENRES.contains(genre)) {
                 continue; // rôles, règles : sans effet sur la base
             }
             String module = texte(op, "module");
             String ancien = texte(op, "ancien");
             String nouveau = texte(op, "nouveau");
             String entite = texte(op, "entite");
-            if (module == null || ancien == null || nouveau == null || ("membre".equals(genre) && entite == null)) {
-                throw new IllegalArgumentException(fichier + " : renommage incomplet (module, ancien, nouveau, et entite pour un membre) : " + Json.ecrire(op));
+            boolean dansUneEntite = "membre".equals(genre) || DES_CYCLES.contains(genre);
+            String cadre = "code".equals(genre) ? texte(op, "enumeration") : "etape".equals(genre) ? texte(op, "circuit") : null;
+            boolean encadre = "code".equals(genre) || "etape".equals(genre);
+            if (module == null || ancien == null || nouveau == null || (dansUneEntite && entite == null) || (encadre && cadre == null)) {
+                throw new IllegalArgumentException(fichier + " : renommage incomplet (module, ancien, nouveau ; entite pour un membre, une transition, un circuit ou une étape,"
+                        + " enumeration pour un code, circuit pour une étape) : " + Json.ecrire(op));
             }
-            operations.add(new Operation(genre, module, "membre".equals(genre) ? entite : null, ancien, nouveau, texte(op, "source")));
+            operations.add(new Operation(genre, module, dansUneEntite ? entite : null, cadre, ancien, nouveau, texte(op, "source")));
         }
         return new Renommages(operations);
     }
