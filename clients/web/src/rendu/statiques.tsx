@@ -404,8 +404,6 @@ export function Pastille({ c }: { c: Composant }) {
 export function Alerte({ c }: { c: Composant }) {
   const titre = texte(c, 'title');
   const corps = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
-  // Un message flottant de la maquette (« Commande passée ») annonce un acte : sans condition, il serait toujours là, et faux.
-  if (c.nom === 'toast' && booleen(c, 'floating') && texte(c, 'when') === undefined) return null;
   return <Alert className="df-alerte" type={TYPES_D_ALERTE[texte(c, 'variant') ?? 'info'] ?? 'info'} showIcon title={titre ?? corps} description={titre ? corps : undefined} closable={booleen(c, 'closable') ? true : undefined} />;
 }
 
@@ -580,6 +578,8 @@ export function Icone({ c }: { c: Composant }) {
 export function Message({ c }: { c: Composant }) {
   const titre = texte(c, 'title');
   const corps = c.contenu.length ? <Contenu noeuds={c.contenu} /> : null;
+  // Un message flottant de la maquette (« Commande passée ») annonce un acte : sans condition, il serait toujours là, et faux.
+  if (booleen(c, 'floating') && texte(c, 'when') === undefined) return null;
   return <Alert className="df-alerte" type={TYPES_D_ALERTE[texte(c, 'variant') ?? 'info'] ?? 'info'} showIcon title={titre ?? corps} description={titre ? corps : undefined} action={c.slots.actions?.length ? <Contenu noeuds={c.slots.actions} /> : undefined} />;
 }
 

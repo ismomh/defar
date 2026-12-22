@@ -215,7 +215,13 @@ ligne choisie, l'écran invite à en choisir une au lieu de montrer une fiche vi
   compteur mènent aux décisions attendues, avec l'étape qui attend la personne, la structure de la demande et
   l'échéance (deux colonnes qui ne paraissent que si une tâche de la page les remplit) ; une carte par tâche sur
   téléphone ; les états sont des pastilles colorées d'après le workflow.
-- **Historique** (`src/ecrans/Historique.tsx`) : sous le panneau d'approbation, un enregistrement d'une entité
+- **Fiche** (`src/ecrans/PageEcran.tsx`) : le nom de l'enregistrement en titre, sa nature et son état au-dessus ;
+  « Votre décision est attendue » en tête pour qui peut décider (`BandeauDeDecision`) ; la dernière rangée de
+  boutons reste en vue au bas. En pleine page et dès 1280 px, le circuit et l'historique (ouvert) sont à droite ;
+  sinon le circuit est avant le contenu, l'historique après.
+- **Points à corriger** (`src/ecrans/ResumeDesErreurs.tsx`) : les erreurs d'une saisie en tête, un lien par champ,
+  qui ouvre au besoin son onglet ; un assistant garde ses erreurs à leur étape.
+- **Historique** (`src/ecrans/Historique.tsx`) : avec le circuit, un enregistrement d'une entité
   qui a un workflow porte un panneau repliable « Historique ». Le journal (`GET …/{id}/_history`, 50 entrées
   par page) est lu **à l'ouverture du panneau**, pas avec l'enregistrement, puis relu quand `_version` change
   (transition, décision). Chaque acte s'y lit en une phrase avec les libellés figés (« « Soumettre » :

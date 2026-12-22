@@ -241,6 +241,12 @@ describe('ajouts de la plateforme', () => {
     expect((screen.getByLabelText('Libre') as HTMLInputElement).value).toBe('maquette');
   });
 
+  it("ne dessine pas un message flottant sans condition : il annoncerait un acte non fait", () => {
+    dessiner([{ toast: { title: 'Commande passée', floating: true } }, { toast: { title: 'À savoir' } }]);
+    expect(screen.queryByText('Commande passée')).toBeNull();
+    expect(screen.getByText('À savoir')).toBeTruthy();
+  });
+
   it("ne montre un bouton que si son action est permise maintenant", () => {
     dessiner([
       { button: { content: 'Enregistrer', operation: 'save' } },

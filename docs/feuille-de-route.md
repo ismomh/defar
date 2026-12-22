@@ -17,7 +17,7 @@
 | **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports conçus (DA-19), **export Excel fait** | délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
 | **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
 | **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
-| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait** : conteneurs de la fiche, vue partagée, colonnes réglables, vues d'une liste (DA-29) et leur saisie dans le studio ; **studio utilisable sans IA fait** (DA-26, DA-28) | comparaison avec la maquette UX-RT et corrections (clôture de L5-2), L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) ; L5-2 **fait** : conteneurs de la fiche, vue partagée, colonnes réglables, vues d'une liste (DA-29) et leur saisie dans le studio ; **studio utilisable sans IA fait** (DA-26, DA-28) ; comparé à la maquette et corrigé ([`comparaison-l5-2.md`](design/ux-rt/comparaison-l5-2.md)) | L5-3, tâches (D-H3), thème d'organisation (DA-16), automatismes et numérotation |
 | **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
 | **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
 | **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
@@ -31,7 +31,7 @@ Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent en
 |---|---|---|
 | **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
 | **B. Rapports et tâches** | export Excel (**fait**) → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
-| **C. Écrans des applications** | clôture de L5-2 (comparaison avec la maquette) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
+| **C. Écrans des applications** | L5-2 (**fait**) → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
 | **D. Studio sans IA** (**fait**) | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
 | **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
 | **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
@@ -191,7 +191,7 @@ L0, L1 (reprise), L5-1 et conception de L3 : faits
       │
       ├─ A. L3 ► G. journal probant
       ├─ B. export Excel (fait) ► tâches ► reste des rapports
-      ├─ C. clôture de L5-2 ► thème ► L5-3 et sélection de lignes
+      ├─ C. L5-2 (fait) ► thème ► L5-3 et sélection de lignes
       ├─ D. studio sans IA (fait)
       ├─ I. Studio Web (L7), étapes 1 et 2
       ├─ E. exploitation et livraison (L4)
