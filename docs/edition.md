@@ -77,10 +77,17 @@ Une opération est un objet JSON sérialisable : c'est la forme que prendront le
 | `ajouterEtape` | `module`, `scenario`, `etape`, `position` |
 | `ajouterEnregistrement` | `module`, `jeu` (fichier `data/<jeu>.json`), `entite` (pour créer le jeu), `sorte` (`sample` par défaut, ou `seed`), `valeurs` ; sans `module`, une ligne des données propres du jeu d'essai (`trial.json`, `data`), `entite` qualifiée (`rh-socle:Agent`) |
 | `ajouterPersona`, `modifierPersona` | `persona`, `label`, `login`, `roles` (rôles applicatifs connus) ; `changements` pour la modification |
+| `modifierEnregistrement` | l'enregistrement désigné par `module` et `jeu`, ou sans `module` par `entite` qualifiée (données de `trial.json`), `position` (0 pour le premier) et `attendu` (l'enregistrement tel que lu) ; `changements`, `null` retire une valeur |
+| `supprimerEnregistrement` | même désignation ; un jeu vidé est retiré |
+| `supprimerPersona` | `persona` ; le dernier emporte `trial.json` s'il ne porte rien d'autre |
 | `definirHorloge` | `horloge` (`2027-01-04T08:00`) — horloge du jeu d'essai |
 | `ajouterNotification` | `module`, `notification`, `definition` (forme de `notifications.json`) |
 | `ajouterEntreeMenu` | `module`, `fonctionnalite`, `entree` (`id`, `label`, `icon`, `category`, `screen` existant), `position` |
+| `modifierEntreeMenu` | `module`, `fonctionnalite`, `entree`, `changements` (`label`, `icon`, `category`, `screen`) |
+| `supprimerEntreeMenu` | `module`, `fonctionnalite`, `entree` ; l'entrée quitte aussi les groupes du menu de l'application, un groupe vidé est retiré |
 | `ajouterGroupeMenu` | `groupe`, `icone`, `depuis` (module) ou `entrees` (`module:entrée`), `position` — complète un groupe existant |
+| `modifierGroupeMenu` | `groupe`, `changements` (`group`, `icon`, `items` si le groupe ne reprend pas un module) |
+| `supprimerGroupeMenu` | `groupe` |
 | `definirAuthentification` | `fournisseur`, `entite` (qualifiée), `login`, `email`, `parametres` — `auth` de `app.json` |
 | `ajouterEvenement` | `module`, `evenement` (PascalCase, au passé), `label`, `description`, `entite` (sans entité : événement d'un minuteur sans `pourChaque`), `charge` (`{ champ: { type, from?, required? } }`, `from` exige l'entité), `version` (1), `externe`, `livraison` — crée `events.json` au besoin |
 | `ajouterAbonnement` | `module`, `fonctionnalite`, `abonnement` (identifiant kebab-case, unique dans le module), `label` (à l'infinitif : il compose les phrases du studio), `evenement` (`Nom` ou `module:Nom`), `quand`, `reaction` (une seule clé : `notify`, `create`, `callApi`, `transition`, `callService`, `toImplement`), `position` — crée `subscriptions.json` au besoin ; le modèle de notification, l'API, le service et la transition (du workflow de l'entité de l'événement, `system: true`) doivent exister |
@@ -163,6 +170,8 @@ L'`ErreurEdition` porte aussi un `code` quand l'opération en donne un (toutes c
 | `modifierVersionCatalogue` | `module-inconnu` (absent de `modules.catalog`), `version-obligatoire`, `version-non-satisfaite`, `parametres-invalides` (version inchangée) |
 | `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` | `identifiant-pris`, `exigence-inconnue`, `reference-inconnue`, `deja-lie`, `lien-inconnu`, `parametres-invalides` |
 | `ajouterComposant`, `retirerComposant`, `deplacerComposant`, `modifierComposant` | `ecran-inconnu`, `position-perimee` (composant ou conteneur attendu) |
+| `modifierEnregistrement`, `supprimerEnregistrement`, `supprimerPersona` | `jeu-inconnu`, `position-perimee`, `parametres-invalides` (plus aucune valeur), `persona-inconnu`, `dernier-persona` (le jeu d'essai porte encore des données) |
+| `modifierEntreeMenu`, `supprimerEntreeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` | `entree-menu-inconnue`, `ecran-inconnu`, `groupe-inconnu`, `groupe-existant`, `parametres-invalides` |
 | `ajouter`, `remplacer`, `supprimer` | `activation-reservee` (garde des capacités, sur `app.json`) |
 
 ## Capacités
@@ -510,7 +519,9 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 | Module | `ajouterEntite`, `modifierVersionCatalogue` sur sa fiche ; `ajouterFonctionnalite` et `ajouterParametre` depuis les vues du module (« Fonctionnalités et règles », « Paramètres ») |
 | Objet géré, attribut, relation, contrainte | `modifierEntite`, `ajouterAttribut`, `modifierAttribut`, `ajouterRelation`, `modifierRelation`, `ajouterContrainte`, `modifierContrainte`, `retirerContrainte`, `renommer`, `supprimerEntite`, `supprimerAttribut`, `supprimerRelation`, `ajouterEnumeration` (« Créer une liste pour cet attribut ») |
 | Liste de valeurs | `modifierEnumeration`, `modifierValeurEnumeration`, `ajouterValeurEnumeration`, `supprimerEnumeration` |
-| Fonctionnalité | `modifierFonctionnalite`, `ajouterWorkflow`, `ajouterRegle` |
+| Application (studio sans l'assistant, décembre 2026) | `ajouterModule`, `ajouterDependance`, `activerCapacite`, `desactiverCapacite`, `definirAuthentification`, `ajouterGroupeMenu`, `modifierGroupeMenu`, `supprimerGroupeMenu` |
+| Jeu d'essai, données d'un objet | `definirHorloge`, `ajouterPersona`, `modifierPersona`, `supprimerPersona` ; `ajouterEnregistrement`, `modifierEnregistrement`, `supprimerEnregistrement` |
+| Fonctionnalité | `modifierFonctionnalite`, `ajouterWorkflow`, `ajouterRegle`, `ajouterEntreeMenu` (avec `ajouterGroupeMenu` pour la ranger), `modifierEntreeMenu`, `supprimerEntreeMenu` |
 | Cycle de vie, transition | `modifierCycle`, `ajouterEtat`, `modifierEtat`, `ajouterTransition`, `modifierTransition`, `supprimerTransition` |
 | Circuit d'approbation | `ajouterEtapeApprobation` (avec `nouveauCircuit` pour le créer), `modifierCircuit`, `modifierEtapeApprobation`, `deplacerEtapeApprobation`, `retirerEtapeApprobation`, `supprimerCircuit` |
 | Droits d'un module, rôle | `ajouterRole` (matrice du module), `accorderFonctionnalite`, `retirerFonctionnalite`, `accorderParametre`, `retirerParametre`, `definirPortee`, `conditionnerRole`, `modifierDroits`, `retirerDroits`, `modifierRole`, `renommer`, `supprimerRole` |
@@ -521,7 +532,7 @@ Elle s'écrit dans le brouillon, ouvert d'office et nommé d'après l'élément 
 | Besoin | `ajouterExigence`, `modifierExigence`, `lierExigence`, `delierExigence`, `ajouterHypothese` (confirmer et rejeter gardent leurs routes) |
 | Document (étape 7 du chantier des documents) | `modifierDocument`, `lierChampDeDocument`, `delierChampDeDocument`, `laisserChampVide`, `autoriserDocument`, `retirerAutorisationDeDocument`, `produireALaCloture`, `retirerProductionALaCloture`, `supprimerDocument` ; depuis la vue « Documents » d'un module, `deposerGabarit` et `ajouterDocument` (l'approbation garde sa route) |
 
-Aucune surface n'envoie les opérations génériques, ni celles du projet et des modules (`creerApplication`, `ajouterModule`, `ajouterDependance`, `exporter`), des capacités (`activerCapacite`, `desactiverCapacite`), du cloisonnement d'une entité (`cloisonnerEntite`, `decloisonnerEntite`), des écrans nouveaux (`ajouterEcran`, faits dans l'éditeur de wf), du jeu d'essai, des scénarios, des menus, des événements, abonnements, notifications, API et simulations, ni les opérations des types d'éléments (`job.planifier`…, la fiche d'un automatisme garde « Proposer un changement ») : l'assistant les propose, et l'analyste en décide dans la revue.
+Aucune surface n'envoie les opérations génériques, ni celles de la création du projet et des éléments exportés (`creerApplication`, `exporter`), du cloisonnement d'une entité (`cloisonnerEntite`, `decloisonnerEntite`), des écrans nouveaux (`ajouterEcran`, faits dans l'éditeur de wf), des scénarios, des événements, abonnements, notifications, API et simulations, ni les opérations des types d'éléments (`job.planifier`…, la fiche d'un automatisme garde « Proposer un changement ») : l'assistant les propose, et l'analyste en décide dans la revue.
 
 ## Limites et suites
 

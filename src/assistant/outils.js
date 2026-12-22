@@ -92,6 +92,13 @@ const PARAMETRES = {
   ajouterEnregistrement: { module: texte('Module local du jeu de données ; absent : données propres du jeu d\'essai (trial.json)'), jeu: texte('Nom du jeu de données (fichier data/<jeu>.json)'), entite: texte('Entité (obligatoire pour créer le jeu ; qualifiée, ex. rh-socle:Agent, sans module)'), sorte: { type: 'string', enum: ['sample', 'seed'], description: 'sample : données d\'essai (défaut) ; seed : données de référence livrées' }, valeurs: objet('Valeurs de la ligne (relations par clé métier ou { ref }, _ref pour la nommer)') },
   ajouterPersona: { persona: texte('Identifiant du persona (kebab-case)'), label: texte('Qui est cette personne'), login: texte('Identifiant de connexion (clé de l\'entité des utilisateurs)'), roles: { type: 'array', items: { type: 'string' }, description: 'Rôles applicatifs' } },
   modifierPersona: { persona: texte('Identifiant du persona'), changements: objet('label, login ou roles') },
+  supprimerPersona: { persona: texte('Persona') },
+  modifierEnregistrement: { module: texte('Module du jeu ; absent : trial.json'), jeu: texte('Jeu de données du module'), entite: texte('Sans module : entité qualifiée'), position: { type: 'integer', minimum: 0 }, attendu: objet('Enregistrement lu à ce rang'), changements: objet('Valeurs ; null retire') },
+  supprimerEnregistrement: { module: texte('Module du jeu ; absent : trial.json'), jeu: texte('Jeu de données du module'), entite: texte('Sans module : entité qualifiée'), position: { type: 'integer', minimum: 0 }, attendu: objet('Enregistrement lu à ce rang') },
+  modifierEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée'), changements: objet('label, icon, category, screen') },
+  supprimerEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: texte('Entrée, retirée aussi des groupes') },
+  modifierGroupeMenu: { groupe: texte('Groupe'), changements: objet('group, icon, items') },
+  supprimerGroupeMenu: { groupe: texte('Groupe') },
   definirHorloge: { horloge: texte('Date et heure du jeu d\'essai (ex. 2027-01-04T08:00)') },
   ajouterNotification: { module: texte('Module local'), notification: texte('Nom du modèle (kebab-case)'), definition: objet('Forme de notifications.json (label, entity, channels, subject, body, screen)') },
   ajouterEntreeMenu: { module: texte('Module local'), fonctionnalite: texte('Fonctionnalité'), entree: objet('Entrée : id, label, icon, category, screen'), position: { type: 'integer', minimum: 0 } },
@@ -207,6 +214,9 @@ const OBLIGATOIRES = {
   ajouterScenario: ['module', 'fonctionnalite', 'scenario'], ajouterEtape: ['module', 'scenario', 'etape'],
   ajouterEnregistrement: ['valeurs'], ajouterPersona: ['persona', 'label', 'roles'], modifierPersona: ['persona', 'changements'], definirHorloge: ['horloge'],
   ajouterNotification: ['module', 'notification', 'definition'], ajouterEntreeMenu: ['module', 'fonctionnalite', 'entree'],
+  supprimerPersona: ['persona'], modifierEnregistrement: ['position', 'attendu', 'changements'], supprimerEnregistrement: ['position', 'attendu'],
+  modifierEntreeMenu: ['module', 'fonctionnalite', 'entree', 'changements'], supprimerEntreeMenu: ['module', 'fonctionnalite', 'entree'],
+  modifierGroupeMenu: ['groupe', 'changements'], supprimerGroupeMenu: ['groupe'],
   ajouterGroupeMenu: ['groupe'], definirAuthentification: ['fournisseur'],
   ajouterEvenement: ['module', 'evenement', 'label'], ajouterAbonnement: ['module', 'fonctionnalite', 'abonnement', 'evenement', 'reaction'],
   ajouterApi: ['module', 'fonctionnalite', 'api'], definirSimulation: ['module', 'service', 'operation', 'reponse'], migrerElements: ['module', 'type'],
@@ -307,8 +317,9 @@ function alleger(s) {
 const FICHIERS_APPLICATION = new Set(['app.json', 'trial.json', 'requirements.json', 'signoffs.json']);
 const OPERATIONS_BESOIN = new Set(['confirmerHypothese', 'rejeterHypothese', 'ajouterExigence', 'modifierExigence', 'lierExigence', 'delierExigence', 'ajouterHypothese']);
 
-const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'definirHorloge']);
-const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
+const OPERATIONS_JEU_D_ESSAI = new Set(['ajouterPersona', 'modifierPersona', 'supprimerPersona', 'definirHorloge']);
+const OPERATIONS_ENREGISTREMENT = new Set(['ajouterEnregistrement', 'modifierEnregistrement', 'supprimerEnregistrement']);
+const OPERATIONS_MANIFESTE = new Set(['creerApplication', 'ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification', 'modifierVersionCatalogue']);
 const OPERATIONS_DOCUMENTS_FICHIER = new Set(['ajouterDocument', 'modifierDocument', 'supprimerDocument', 'lierChampDeDocument', 'delierChampDeDocument', 'laisserChampVide']);
 const OPERATIONS_REPRISE = new Set(['ajouterReprise', 'modifierReprise', 'supprimerReprise', 'lierColonne', 'delierColonne', 'definirCorrespondanceDeValeurs', 'fixerValeur', 'retirerValeurFixe', 'admettreEtat', 'retirerEtat', 'ouvrirCircuitsALaReprise', 'nePasOuvrirCircuitsALaReprise', 'exempterDeControle', 'leverExemption']);
 const OPERATIONS_ECRAN = new Set(['modifierEcran', 'ajouterComposant', 'retirerComposant', 'deplacerComposant', 'modifierComposant', 'supprimerEcran']);
@@ -331,7 +342,7 @@ function fonctionnaliteOu(espace, module, predicat) {
  * sa fonctionnalité.
  */
 export function cibleDe(op, espace = null) {
-  if (OPERATIONS_JEU_D_ESSAI.has(op.op) || (op.op === 'ajouterEnregistrement' && !op.module)) return { module: null, fichier: 'trial.json' };
+  if (OPERATIONS_JEU_D_ESSAI.has(op.op) || (OPERATIONS_ENREGISTREMENT.has(op.op) && !op.module)) return { module: null, fichier: 'trial.json' };
   if (OPERATIONS_MANIFESTE.has(op.op)) return { module: null, fichier: 'app.json' };
   // Une activation écrit toujours app.json (activations ou modules.catalog) : elle vaut pour tout le projet ;
   // avec un module, elle touche aussi son module.json (dansPerimetre exige alors les deux).
@@ -341,7 +352,7 @@ export function cibleDe(op, espace = null) {
   if (op.op === 'modifierRegle' || op.op === 'supprimerRegle') return { module: op.module, regle: op.regle, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'rules.json' && Object.hasOwn(doc?.rules ?? {}, op.regle)) };
   if (op.op === 'ajouterEtape') return { module: op.module, fonctionnalite: fonctionnaliteOu(espace, op.module, (f, doc) => f === 'scenarios.json' && (doc?.scenarios ?? []).some((x) => x.id === op.scenario)) };
   if (op.op === 'ajouterNotification') return { module: op.module, fichier: 'notifications.json' };
-  if (op.op === 'ajouterEnregistrement' && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
+  if (OPERATIONS_ENREGISTREMENT.has(op.op) && !op.entite) return { module: op.module, entite: espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity };
   if (op.op === 'ajouterRegle') return { module: op.module, fonctionnalite: op.fonctionnalite, regle: op.regle };
   if (op.fichier) {
     const m = /^modules\/([^/]+)\/(.*)$/.exec(op.fichier);
@@ -413,6 +424,8 @@ export function dansPerimetre(op, perimetre, espace = null) {
       .filter(([, r]) => r?.settings && Object.hasOwn(r.settings, op.parametre)).map(([nom]) => nom);
     if (!roles.every((role) => perimetre.some((p) => p.module === op.module && p.role === role))) return false;
   }
+  // Une entrée de menu citée par un groupe du manifeste se retire aussi de lui : l'application doit être déclarée.
+  if (op.op === 'supprimerEntreeMenu' && (espace?.fichiers.get('app.json')?.menu ?? []).some((g) => g.items?.includes(`${op.module}:${op.entree}`)) && !perimetre.some((p) => p.application === true)) return false;
   // Les fichiers de la racine (manifeste app.json, jeu d'essai trial.json) n'appartiennent à aucun module :
   // ils sont couverts par { application: true }.
   if (c.module === null) return FICHIERS_APPLICATION.has(c.fichier) && perimetre.some((p) => p.application === true);
@@ -433,7 +446,9 @@ const SUPPRESSIONS = new Set(['supprimerEntite', 'supprimerAttribut', 'supprimer
   // Documents et ressources (docs/conception-documents.md, section 11).
   'supprimerDocument', 'delierChampDeDocument', 'retirerProductionALaCloture', 'retirerAutorisationDeDocument', 'leverReserveAuRendu', 'retirerRessource',
   // Références séquentielles (étape 8).
-  'retirerReferenceSequentielle', 'retirerAttributionDeReference']);
+  'retirerReferenceSequentielle', 'retirerAttributionDeReference',
+  // Menu et jeu d'essai.
+  'supprimerEntreeMenu', 'supprimerGroupeMenu', 'supprimerPersona', 'supprimerEnregistrement']);
 /** Retraits écrits avec null par une opération qui sait aussi écrire (portée ou condition de rattachement retirée), et rôles de module retirés d'un rôle applicatif. */
 const estSuppression = (op) => SUPPRESSIONS.has(op.op) || (op.op === 'definirPortee' && op.portee === null) || (op.op === 'conditionnerRole' && op.structure === null)
   // Un rôle de module que le rôle applicatif n'inclut plus : un retrait de droits.
@@ -816,13 +831,15 @@ export function elementDeLaFiche(element) {
   return element?.sorte === 'membre' ? { sorte: 'entite', module: element.module, nom: element.entite } : element;
 }
 
+const OPERATIONS_DE_L_APPLICATION = new Set(['ajouterModule', 'ajouterDependance', 'activerCapacite', 'desactiverCapacite', 'ajouterGroupeMenu', 'modifierGroupeMenu', 'supprimerGroupeMenu', 'definirAuthentification']);
 const OPERATIONS_ROLES_APPLICATIFS = new Set(['ajouterRoleApplication', 'modifierRoleApplication', 'supprimerRoleApplication']);
 /**
  * L'opération d'une saisie porte-t-elle sur l'élément gardé (section 5 : la garde If-Match ne vaut que pour lui) ?
  * Même module ; puis, selon la sorte : même entité (entité, membre ; une énumération ou une règle créée depuis un champ
  * s'y admettent), même énumération, même fonctionnalité (fonctionnalité, cycle, transition, automatisme, écran), même
  * écran, même rôle (une règle créée depuis son accès à un objet s'y admet), même paramètre, même règle ; le besoin n'admet que les exigences et hypothèses, les rôles
- * applicatifs que les opérations du manifeste sur eux. La fiche d'un module admet tout ce qui est dans le module, et
+ * applicatifs que les opérations du manifeste sur eux ; l'application, le jeu d'essai et les données d'un objet, une liste
+ * fermée chacun. La fiche d'un module admet tout ce qui est dans le module, et
  * la version d'un module du catalogue (section 6).
  */
 export function operationDansElement(op, element, espace = null) {
@@ -832,6 +849,22 @@ export function operationDansElement(op, element, espace = null) {
   if (s === 'droitsApplication') return OPERATIONS_ROLES_APPLICATIFS.has(op.op);
   if (s === 'roleApplicatif') return OPERATIONS_ROLES_APPLICATIFS.has(op.op) && (op.op === 'ajouterRoleApplication' || op.role === element.nom);
   if (s === 'module' && op.op === 'modifierVersionCatalogue') return true;
+  // Page « Application » : ses modules, ses capacités, son menu et sa connexion (tout ce qui s'écrit dans app.json, avec
+  // le module créé ou celui qui prend une dépendance). Jeu d'essai : les personas et l'horloge ; les données d'un objet,
+  // ses seuls enregistrements.
+  if (s === 'application') return OPERATIONS_DE_L_APPLICATION.has(op.op);
+  if (s === 'jeuEssai') return OPERATIONS_JEU_D_ESSAI.has(op.op);
+  if (s === 'donnees') {
+    if (!OPERATIONS_ENREGISTREMENT.has(op.op)) return false;
+    if (!op.module) return op.entite === `${element.module}:${element.nom}`;
+    // Un jeu existant dit son objet ; un jeu créé le reçoit de l'opération.
+    const objetDuJeu = espace?.fichiers.get(`modules/${op.module}/data/${op.jeu}.json`)?.entity ?? op.entite;
+    return op.module === element.module && objetDuJeu === element.nom;
+  }
+  if (s === 'fonctionnalite' && op.op === 'ajouterGroupeMenu') {
+    // L'entrée naît souvent du même geste (suite d'ajouterEntreeMenu) : elle n'est pas encore dans l'espace.
+    return !op.depuis && Array.isArray(op.entrees) && op.entrees.length > 0 && op.entrees.every((e) => String(e).startsWith(`${element.module}:`));
+  }
   const c = cibleDe(op, espace);
   if (!c || c.module !== element.module) return false;
   // Une règle se crée aussi depuis un champ de condition (section 6), sur toute fiche du module.
@@ -843,6 +876,7 @@ export function operationDansElement(op, element, espace = null) {
       return c.entite === entite || (c.entite === undefined && (c.enumeration !== undefined || regleCreee));
     }
     case 'enumeration': return c.enumeration === element.nom;
+    // La fonctionnalité range aussi ses propres entrées dans un groupe du menu de l'application (avant ce contrôle).
     case 'fonctionnalite': return c.fonctionnalite === element.nom || regleCreee;
     case 'cycle': case 'automatisme': return c.fonctionnalite === element.fonctionnalite || regleCreee;
     case 'transition': return (c.fonctionnalite === element.fonctionnalite && (typeof op.transition !== 'string' || op.transition === element.nom)) || regleCreee;

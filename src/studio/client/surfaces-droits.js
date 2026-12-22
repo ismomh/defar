@@ -144,6 +144,8 @@ ${m.lignes.map((l) => `    ${l.label.replace(/\|/g, '\\|')} | ${params.map((p) =
 </wf-table>` : '';
   return {
     menu,
+    // Bouton direct d'une matrice encore vide : le premier rôle ne se cherche pas dans un menu.
+    premierRole: ouvert(idR) ? '' : boutonPanneau(idR, 'Ajouter le premier rôle'),
     tete: `${bandeauGarde()}${statutSaisie(cle)}${ajout}`,
     caseFonctionnalite,
     casePortee: org ? casePortee : null,

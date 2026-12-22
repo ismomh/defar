@@ -27,15 +27,18 @@ import { chargerApercu, lireVues, vueRevue } from './vue-revue.js';
 import { vueRelecture } from './vue-relecture.js';
 import { vueNouvelle } from './vue-saisie.js';
 import { vueStructures } from './vue-structures.js';
+// Après les autres vues : leurs surfaces s'inscrivent dans saisie.js (derivations, constructeurs), qui doit être évalué.
+import { fichesApplication, vueApplication } from './vue-application.js';
+import { fichesEssai, vueEssai } from './vue-essai.js';
 
 // ---- Dessin par zone ------------------------------------------------------------------------------
 
 const VUES = {
   accueil: vueAccueil, anomalies: vueAnomalies, propositions: vuePropositions, revue: vueRevue, nouvelle: vueNouvelle, assistant: vueAssistant, brouillon: vueBrouillon, relecture: vueRelecture, besoin: vueBesoin,
-  objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles,
+  objets: vueObjets, cycles: vueCycles, ecrans: vueEcrans, droits: vueDroits, automatismes: vueAutomatismes, parametres: vueParametres, documents: vueDocuments, reprises: vueReprises, structures: vueStructures, regles: vueRegles, application: vueApplication, essai: vueEssai,
 };
 /** Fiches que lit chaque vue du groupe « Modèle » pour la route donnée (l'élément ouvert, ou le résumé d'un module). */
-const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, documents: fichesDocuments, reprises: fichesReprises, structures: () => [], regles: fichesRegles };
+const FICHES = { objets: fichesObjets, cycles: fichesCycles, ecrans: fichesEcrans, droits: fichesDroitsALire, automatismes: fichesAutomatismes, parametres: fichesParametres, documents: fichesDocuments, reprises: fichesReprises, structures: () => [], regles: fichesRegles, application: fichesApplication, essai: fichesEssai };
 /**
  * Fiches que lit la vue de la route ; plus, quand un formulaire de création de règle est ouvert près d'un champ de
  * condition (etat.panneauRegle, chantier 13, étape 8), la fiche de la fonctionnalité qui porte ses choix.

@@ -82,6 +82,14 @@ export function contenuElement(espace, { sorte, module, nom, fonctionnalite, cyc
     case 'reprise': return lire(`modules/${module}/imports.json`)?.imports?.[nom];
     // Le besoin (page Besoin, saisies des exigences et des hypothèses, conception-edition-directe.md, section 15).
     case 'besoin': return lire('requirements.json');
+    case 'application': return lire('app.json');
+    // Jeu d'essai : un projet qui n'en a pas encore a une fiche vide, d'où s'ajoute le premier persona.
+    case 'jeuEssai': { const t = lire('trial.json'); return { clock: t?.clock ?? null, personas: t?.personas ?? {} }; }
+    // Données d'essai d'un objet : ses jeux du module, et ses lignes de trial.json (objet du catalogue compris).
+    case 'donnees': return {
+      jeux: Object.fromEntries([...espace.fichiers].filter(([f, d]) => f.startsWith(`modules/${module}/data/`) && d?.entity === nom).sort(([a], [b]) => (a < b ? -1 : 1))),
+      essai: (lire('trial.json')?.data ?? []).filter((d) => d?.entity === `${module}:${nom}`),
+    };
     default: return undefined;
   }
 }

@@ -36,6 +36,10 @@ export function adresseDe(e) {
     case 'ecran': return fonctionnalite ? `#/modele/ecrans/${seg(module)}/${seg(fonctionnalite)}/${seg(nom)}` : null;
     case 'droits': return `#/modele/droits/${seg(module)}`;
     case 'droitsApplication': return '#/modele/droits';
+    // Page « Application » (modules, capacités, menu, connexion), jeu d'essai, et données d'essai d'un objet.
+    case 'application': return '#/modele/application';
+    case 'jeuEssai': return '#/modele/essai';
+    case 'donnees': return `#/modele/essai/${seg(module)}/${seg(nom)}`;
     case 'role': return `#/modele/droits/${seg(module)}/${seg(nom)}`;
     case 'roleApplicatif': return `#/modele/droits/${APPLICATION}/${seg(nom)}`;
     case 'parametre': return `#/modele/parametres/${seg(module)}/${seg(nom)}`;
@@ -79,6 +83,7 @@ export function elementDeLAdresse(adresse) {
   if (vue === 'parametres' && p.length === 2) return { sorte: 'parametre', module: p[0], nom: p[1] };
   if (vue === 'documents' && p.length === 2) return { sorte: 'document', module: p[0], nom: p[1] };
   if (vue === 'reprises' && p.length === 2) return { sorte: 'reprise', module: p[0], nom: p[1] };
+  if (vue === 'essai' && p.length === 2) return { sorte: 'donnees', module: p[0], nom: p[1] };
   if (vue === 'structures' && p.length === 1) return { sorte: 'structure', nom: p[0] };
   if (vue === 'automatismes' && p.length === 3) return { sorte: 'automatisme', module: p[0], fonctionnalite: p[1], nom: p[2] };
   if (vue === 'regles') {

@@ -162,6 +162,9 @@ export function libelleElement(espace, element) {
     case 'ecran': { const d = lire(`modules/${module}/features/${element.fonctionnalite}/screens/${nom}.json`); return typeof d?.title === 'string' ? d.title : nom; }
     case 'regle': return L.regle(module, nom);
     case 'besoin': return 'Besoin';
+    case 'application': return 'Application';
+    case 'jeuEssai': return 'Jeu d\'essai';
+    case 'donnees': return `Données d'essai : ${L.entite(module, nom)}`;
     default: return nom ?? sorte;
   }
 }

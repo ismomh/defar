@@ -554,6 +554,7 @@ function elementCree(op, v, element = null) {
   const o = remplir(op, v);
   if (o.op === 'ajouterWorkflow') return { sorte: 'cycle', module: o.module, fonctionnalite: o.fonctionnalite, nom: (o.fichier ?? 'workflow.json').slice(0, -5) };
   if (o.op === 'ajouterTransition' && element?.sorte === 'cycle') return { sorte: 'transition', module: o.module, fonctionnalite: o.fonctionnalite, cycle: element.nom, nom: o.transition?.id };
+  if (o.op === 'ajouterModule') return { sorte: 'module', module: o.module, nom: o.module };
   if (o.op === 'ajouterRole') return { sorte: 'role', module: o.module, nom: o.role };
   if (o.op === 'renommer' && o.genre === 'role') return { sorte: 'role', module: o.module, nom: o.nouveau };
   if (o.op === 'ajouterRoleApplication') return { sorte: 'roleApplicatif', nom: o.role };

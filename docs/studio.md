@@ -623,6 +623,17 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 - **Mesure** : saisies de la fiche sur `epreuve-reprise` en médiane 21 ms, la plus lente 49 ms (cible de 300 ms de l'édition directe) ; jugée par `tests/studio-reprises.test.js` quand `DEFAR_MESURES` est posé.
 - **Tests** : `tests/studio-reprises.test.js` (quatre tests du serveur et un parcours dans le navigateur à 1 360 et 390 px : menu, fiche, fichier tenu à l'écart proposé et marqué, compte rendu filtré par onglet et par colonne, saisie d'un rôle, création d'une reprise), joué par le job « Studio dans un navigateur ».
 
+### Studio sans l'assistant, première moitié
+
+**Réalisé le 22 décembre 2026** (lot L5, DA-26). Un analyste part d'un projet vide et arrive à une application qu'une personne ouvre sans l'assistant et sans écrire de JSON ; restent à l'assistant ou à l'éditeur de wf la création d'un écran et celle d'un scénario, à dessiner d'abord ([brief UX-S](design/ux-s/README.md)).
+
+- **Page « Application »** (`#/modele/application`, `client/vue-application.js`, `client/surfaces-application.js`, fiche `src/studio/fiche-application.js`) : créer un module (nom technique tiré du libellé), utiliser un module du catalogue en choisissant ce qu'il apporte, composer le menu (groupe qui reprend un module ou choisit ses entrées ; une entrée hors de tout groupe est signalée), dire qui se connecte, activer et désactiver une capacité (la désactivation se confirme et ses refus s'affichent).
+- **Page « Jeu d'essai »** (`#/modele/essai`, `client/vue-essai.js`) : date du jeu, personas choisis parmi les personnes enregistrées, avec leurs rôles applicatifs ; puis une adresse par objet (`#/modele/essai/<module>/<Entité>`) où ses enregistrements se saisissent par des champs de leur type, relations choisies parmi ce qui existe, lignes d'une composition sous leur enregistrement. Ce que livre un module du catalogue se lit seulement ; un ajout va dans `trial.json`. Un fichier d'essai se dépose toujours par `npm run deposer`.
+- **Premier rôle** : la matrice d'un module sans rôle s'ouvre, vide, avec « Ajouter le premier rôle » ; le premier rôle applicatif se crée au même endroit.
+- **Menu d'une fonctionnalité** : sa fiche liste ses entrées de menu et le groupe où chacune paraît, en ajoute (rangée dans un groupe par la même saisie), en modifie et en supprime.
+- **Limites** : des réglages particuliers du fournisseur de connexion (`auth.params`) ne se changent pas ici ; un groupe du menu s'ordonne en montant ses entrées, les groupes entre eux ne s'ordonnent pas ; un contenu non déposé (fichier, image) reste hors des formulaires.
+- **Tests** : `tests/edition-essai-menu.test.js` ; `tests/studio-application.test.js`, deux parcours dans le navigateur (d'un projet sans module à un persona, à 1 360 et 390 px ; menu, relation et lignes sur `suivi-achats`), joués par le job « Studio dans un navigateur ».
+
 ## Ordre de réalisation proposé
 
 1. ~~**API d'édition et diff sémantique**, sans interface~~ : fait, voir [`edition.md`](edition.md) (opérations typées, renommage, comparaison et résumés, propositions validées).

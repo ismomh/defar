@@ -3,8 +3,8 @@
 // de vues.js restreintes à cet élément, avec « Utilisé par » (index src/utilisations.js) et l'empreinte complète.
 // Seul un écran porte un rendu HTML. Seule la fiche porte son adresse : les éléments qu'elle cite (Utilisé par,
 // relations entrantes, rôles…) donnent sorte, module et nom, et le client en calcule l'adresse (adresses.js), comme
-// pour l'index. Rien n'est inventé : un élément introuvable est refusé ; le jeu d'essai et
-// les scénarios tenus à l'écart ne sont jamais lus.
+// pour l'index. Rien n'est inventé : un élément introuvable est refusé ; les scénarios tenus à l'écart ne sont jamais
+// lus, et le jeu d'essai ne l'est que par ses propres fiches (`jeuEssai`, `donnees`, fiche-application.js).
 import { lecteurEspace, libelles } from '../lieux.js';
 import { libelleParDefaut } from '../resolution.js';
 import { lecturesDuParametre, resoudre } from '../references.js';
@@ -19,14 +19,15 @@ import { ElementInconnu } from './modele.js';
 import { capaciteActive } from '../capacites.js';
 import { ficheDuDocument } from './fiche-document.js';
 import { ficheDeLaReprise, fichiersDEssai } from './fiche-reprise.js';
+import { entreesDeMenu, ficheDeLApplication, ficheDesDonnees, ficheDuJeuDEssai } from './fiche-application.js';
 import { bibliothequeDuModule, cheminsDeLEcran, composantsDeLEcran, membresDeLEntite, regleAppelee } from './fiches-saisie.js';
 
 // `enumeration` (liste de valeurs) : ajoutée au chantier 13, étape 6 (docs/conception-edition-directe.md, section 6) ;
 // sa fiche s'ouvre depuis l'attribut qui l'utilise et par la recherche, et porte l'empreinte qui garde ses saisies.
-export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise'];
+export const SORTES_FICHE = ['module', 'fonctionnalite', 'entite', 'cycle', 'transition', 'ecran', 'role', 'roleApplicatif', 'droits', 'droitsApplication', 'automatisme', 'parametre', 'regle', 'enumeration', 'document', 'reprise', 'application', 'jeuEssai', 'donnees'];
 const NOM = /^[A-Za-z0-9_-]{1,120}$/;
 const ACCES = { write: 'Écriture', read: 'Lecture', none: 'Aucun accès' };
-const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication']);
+const SANS_MODULE = new Set(['roleApplicatif', 'droitsApplication', 'application', 'jeuEssai']);
 const AVEC_FONCTIONNALITE = new Set(['cycle', 'transition', 'ecran', 'automatisme']);
 
 /** Élément désigné par la requête (sorte, module, nom, fonctionnalite, cycle), contrôlé. */
@@ -41,7 +42,7 @@ export function elementDemande(q) {
     e[cle] = v;
   };
   if (!SANS_MODULE.has(sorte)) exiger('module');
-  if (sorte === 'droitsApplication') { e.nom = 'application'; return e; }
+  if (sorte === 'droitsApplication' || sorte === 'application' || sorte === 'jeuEssai') { e.nom = sorte === 'jeuEssai' ? 'essai' : 'application'; return e; }
   if (sorte !== 'droits' && sorte !== 'module') exiger('nom');
   if (sorte === 'module') e.nom = e.module;
   if (AVEC_FONCTIONNALITE.has(sorte)) exiger('fonctionnalite');
@@ -160,7 +161,8 @@ const introuvable = (message) => { throw new ElementIntrouvable(message); };
  */
 export function ficheElement(espace, element, { index, modele = null }) {
   const fiche = calculerFiche(espace, element, { index, modele });
-  const contenu = fiche.catalogue ? fiche.contenuCatalogue : contenuElement(espace, element);
+  // `catalogue` ne dit « lu dans le catalogue » que d'un objet : la page « Application » en fait la liste de ses modules.
+  const contenu = fiche.catalogue && element.sorte === 'entite' ? fiche.contenuCatalogue : contenuElement(espace, element);
   delete fiche.contenuCatalogue;
   return { ...fiche, empreinte: empreinteDocument(fiche), empreinteElement: contenu == null ? null : empreinteDocument(contenu) };
 }
@@ -183,6 +185,14 @@ function calculerFiche(espace, element, { index, modele = null }) {
     // Matrice transverse des rôles applicatifs (décision 8, forme 8a) : sans élément choisi, la vue « Droits ».
     return { ...entete('Qui fait quoi : rôles applicatifs', { nom: 'application' }), ...matriceDesRolesApplicatifs(espace), rolesDisponibles: rolesDisponibles(espace, []) };
   }
+  // Page « Application », jeu d'essai et données d'un objet (qui peut être celui d'un module du catalogue).
+  if (sorte === 'application') return { ...entete('Application'), ...ficheDeLApplication(espace) };
+  if (sorte === 'jeuEssai') return { ...entete('Jeu d\'essai'), ...ficheDuJeuDEssai(espace) };
+  if (sorte === 'donnees') {
+    const donnees = ficheDesDonnees(espace, module, nom);
+    if (!donnees) introuvable(`l'objet « ${nom} » n'existe pas dans le module « ${module} »`);
+    return { ...entete(donnees.label), ...donnees };
+  }
   if (sorte !== 'roleApplicatif' && !local) {
     // Élément d'un module du catalogue : seule une entité a une fiche, lue dans le catalogue, en lecture.
     const lc = lecteurAvecCatalogue(espace);
@@ -201,7 +211,9 @@ function calculerFiche(espace, element, { index, modele = null }) {
   // Une fonctionnalité sans feature.json (dossier absent de module.json) a une fiche minimale, comme un module
   // sans module.json : l'index la liste, le validateur la signale.
   const orpheline = sorte === 'fonctionnalite' && contenu == null && [...espace.fichiers.keys()].some((f) => f.startsWith(`modules/${module}/features/${nom}/`));
-  if (contenu == null && sorte !== 'module' && !orpheline) introuvable(`${sorte === 'droits' ? `le module « ${module} » n'a pas de rôles` : `l'élément ${sorte} « ${nom} » n'existe pas${module ? ` dans le module « ${module} »` : ''}`}`);
+  // Un module qui n'a encore aucun rôle a sa matrice, vide : c'est d'elle que s'ajoute le premier.
+  const sansRole = sorte === 'droits' && contenu == null && espace.fichiers.has(`modules/${module}/module.json`);
+  if (contenu == null && sorte !== 'module' && !orpheline && !sansRole) introuvable(`${sorte === 'droits' ? `le module « ${module} » n'a pas de rôles` : `l'élément ${sorte} « ${nom} » n'existe pas${module ? ` dans le module « ${module} »` : ''}`}`);
 
   switch (sorte) {
     case 'module': {
@@ -245,6 +257,10 @@ function calculerFiche(espace, element, { index, modele = null }) {
         // Saisie (chantier 13, étape 8) : de quoi créer une règle (objets du module et leurs champs, règles de la
         // bibliothèque, rôles du module).
         ...choixDesRegles(espace, module),
+        // Ses entrées de menu, avec les groupes du menu de l'application qui les montrent.
+        menu: (contenu?.menu ?? []).map((e) => ({ ...e, groupes: entreesDeMenu(espace).find((x) => x.cle === `${module}:${e.id}`)?.groupes ?? [] })),
+        entreesDuModule: entreesDeMenu(espace).filter((x) => x.module === module).map((x) => x.cle.split(':')[1]),
+        groupesDuMenu: (lire('app.json')?.menu ?? []).filter((g) => g.items).map((g) => g.group),
         utilisePar: utilisePar(),
       };
     }
@@ -376,7 +392,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
       };
     }
     case 'droits': {
-      const [d] = vuesDroits(espace, espace, { tout: true, filtre: (m) => m === module });
+      const [d] = vuesDroits(espace, espace, { tout: true, vides: true, filtre: (m) => m === module });
       if (!d) introuvable(`le module « ${module} » n'a pas de rôles`);
       // Surfaces de saisie (chantier 13, étape 7) : chaque ligne porte la portée écrite et les paramètres du rôle.
       const defs = contenu?.roles ?? {};
@@ -388,7 +404,7 @@ function calculerFiche(espace, element, { index, modele = null }) {
       // de 22 Ko de la section 4 du chantier 14).
       const org = organisationPourSaisie(espace);
       return {
-        ...entete(d.label, { nom: module }), fonctionnalites: { ...d.fonctionnalites, lignes }, entites: d.entites, saisissable: Boolean(contenu),
+        ...entete(d.label, { nom: module }), fonctionnalites: { ...d.fonctionnalites, lignes }, entites: d.entites, saisissable: Boolean(contenu) || sansRole,
         parametresModule: parametresDuModule(lecteurEspace(espace), module),
         organisation: org?.active ? org : null,
       };

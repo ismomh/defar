@@ -298,6 +298,17 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-18, P-03, P-04, P-05, P-07, P-14, P-16, P-17 ; aucun n'est modifié ; grille EXT-02 en section 11 de la conception.
 - **Preuves attendues :** section 10 de la conception (vecteurs du plan, quatre cas de circuit sur PostgreSQL, projet cloné, reprise après échec, montée de `rh-socle`).
 
+## 4 quinquies. Studio sans l'assistant
+
+### DA-26 — Le studio se suffit sans l'assistant, sauf pour créer un écran ou un scénario
+- **Statut :** **par délégation le 22 déc. 2026** ; première moitié réalisée le même jour, seconde moitié en attente de la maquette UX-S. Ismaël peut revenir dessus.
+- **Contexte :** l'édition directe (chantier 13) laissait à l'assistant les modules, les capacités, le menu, le jeu d'essai, les écrans nouveaux et les scénarios ; sur un module sans rôle, le premier ne pouvait pas se créer. Sans IA, un projet vide ne menait à rien.
+- **Options :** (a) des formulaires pour tout, d'un coup ; (b) d'abord ce qui n'est qu'une saisie, puis les écrans et les scénarios après une maquette ; (c) laisser l'assistant obligatoire.
+- **Recommandation et raison :** (b). Créer un écran ou un scénario est un geste de conception, pas une fiche à remplir : la règle « maquette validée avant le code » s'y applique. (c) rend un projet dépendant d'une IA que les règles d'usage (`docs/usage-ia.md`) n'admettent pas toujours.
+- **Choix associés :** deux pages (« Application », « Jeu d'essai ») plutôt que des gestes dispersés ; toute saisie reste une opération typée, gardée par l'empreinte de sa fiche et rangée au brouillon ; ce que livre le catalogue se lit seulement ; pas de dépôt de fichier d'essai dans ces formulaires.
+- **Conséquences :** sept opérations typées de plus (`docs/edition.md`), trois sortes de fiches ; ni le modèle ni le contrat ne changent.
+- **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
