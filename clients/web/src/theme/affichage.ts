@@ -4,19 +4,22 @@ import { useSyncExternalStore } from 'react';
 import type { Reference } from '../api/types';
 
 /** Où s'ouvre la fiche d'une ligne. La pleine page n'en est pas un : c'est l'adresse propre de l'enregistrement. */
-export type Conteneur = 'cote' | 'centre';
-export const CONTENEURS: readonly Conteneur[] = ['cote', 'centre'];
+export type Conteneur = 'cote' | 'partage' | 'centre';
+export const CONTENEURS: readonly Conteneur[] = ['cote', 'partage', 'centre'];
+export type LargeurReglee = 'largeurDuPanneau' | 'largeurPartagee';
 
 export interface AffichageDEcran { conteneur: Conteneur }
 export interface Affichage {
   /** Largeur du panneau latéral, en pixels ; null : celle que la page propose. */
   largeurDuPanneau: number | null;
+  /** Largeur de la fiche en vue partagée, liste ou maître-détail ; null : celle que la page propose. */
+  largeurPartagee: number | null;
   ecrans: Record<Reference, AffichageDEcran>;
 }
 
 export const LARGEUR_MINIMALE = 400;
 const ECRAN_PAR_DEFAUT: AffichageDEcran = { conteneur: 'cote' };
-const PAR_DEFAUT: Affichage = { largeurDuPanneau: null, ecrans: {} };
+const PAR_DEFAUT: Affichage = { largeurDuPanneau: null, largeurPartagee: null, ecrans: {} };
 
 const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
@@ -24,13 +27,13 @@ const objet = (v: unknown): Record<string, unknown> => (v && typeof v === 'objec
 export function relireAffichage(brut: string | null): Affichage {
   let lu: Record<string, unknown> = {};
   try { lu = objet(JSON.parse(brut ?? '{}')); } catch { /* préférences illisibles : défaut */ }
-  const largeur = lu.largeurDuPanneau;
+  const largeur = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= LARGEUR_MINIMALE ? Math.round(v) : null);
   const ecrans: Affichage['ecrans'] = {};
   for (const [ref, v] of Object.entries(objet(lu.ecrans))) {
     const conteneur = CONTENEURS.find((c) => c === objet(v).conteneur);
     if (conteneur) ecrans[ref] = { conteneur };
   }
-  return { largeurDuPanneau: typeof largeur === 'number' && Number.isFinite(largeur) && largeur >= LARGEUR_MINIMALE ? Math.round(largeur) : null, ecrans };
+  return { largeurDuPanneau: largeur(lu.largeurDuPanneau), largeurPartagee: largeur(lu.largeurPartagee), ecrans };
 }
 
 let cleDeStockage = '';
@@ -55,8 +58,8 @@ export const affichage = {
   changerLEcran(ref: Reference, changement: Partial<AffichageDEcran>): void {
     garder({ ...courant, ecrans: { ...courant.ecrans, [ref]: { ...ECRAN_PAR_DEFAUT, ...courant.ecrans[ref], ...changement } } });
   },
-  changerLaLargeur(largeurDuPanneau: number): void {
-    garder({ ...courant, largeurDuPanneau: Math.round(largeurDuPanneau) });
+  changerLaLargeur(sorte: LargeurReglee, largeur: number): void {
+    garder({ ...courant, [sorte]: Math.round(largeur) });
   },
   abonner(f: () => void): () => void {
     abonnes.add(f);

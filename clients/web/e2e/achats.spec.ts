@@ -105,3 +105,21 @@ test('suppression d\'un brouillon depuis son formulaire : retour à la liste, sa
   await expect(lignes(page).filter({ hasText: 'Ramettes de papier' })).toHaveCount(0);
   await page.waitForTimeout(500);
 });
+
+test('maître-détail : liste et fiche côte à côte, circuit avec la fiche, largeur gardée', async ({ page }) => {
+  await connecter(page, 'fatou', '/e/achats/demande-approbation');
+  const fiche = page.locator('.df-partage-fiche');
+  await expect(fiche.locator('.df-champ').first()).toBeVisible();
+  await expect(fiche.getByText('Circuit d\'approbation')).toBeVisible();
+  const bord = page.getByRole('separator', { name: 'Largeur de la fiche' });
+  const avant = (await fiche.boundingBox())!.width;
+  await bord.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await fiche.boundingBox())?.width).toBe(avant - 24);
+  await page.reload();
+  await expect.poll(async () => (await fiche.boundingBox())?.width).toBe(avant - 24);
+  // Sous 1025 px, les deux colonnes se suivent.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(bord).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
+});
