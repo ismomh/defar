@@ -69,7 +69,7 @@ describe('capacités du noyau', () => {
 describe('relevé des projets de référence', () => {
   const attendus = {
     'gestion-salles': ['notifications:oui:niveau:4', 'files:oui:niveau:1', 'externalApi:oui:niveau:1', 'business-lifecycle:oui:modules.catalog:1'],
-    'suivi-achats': ['notifications:oui:niveau:10', 'files:oui:niveau:1', 'externalApi:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:1'],
+    'suivi-achats': ['notifications:oui:niveau:10', 'aggregates:oui:niveau:1', 'files:oui:niveau:1', 'externalApi:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:1'],
     conges: ['notifications:oui:niveau:4', 'aggregates:oui:niveau:6', 'settings:oui:niveau:2', 'business-lifecycle:oui:modules.catalog:2', 'planification:oui:modules.catalog:1', 'integrations:oui:modules.catalog:2'],
     'epreuve-primitives': ['notifications:oui:niveau:4', 'business-lifecycle:oui:modules.catalog:3', 'planification:oui:modules.catalog:2', 'integrations:oui:modules.catalog:2'],
   };
@@ -123,7 +123,7 @@ describe('relevé des projets de référence', () => {
     const r = verifier(reference, activer({ aggregates: true }));
     assert.deepEqual(r.anomalies, [], formaterAnomalies(r.anomalies));
     assert.deepEqual(r.releve.capacites.find((c) => c.capacite === 'aggregates'),
-      { capacite: 'aggregates', label: 'Agrégats', level: 'default', origine: 'noyau', activee: true, source: 'activations', verifiee: true, execution: [], usages: [] });
+      { capacite: 'aggregates', label: 'Agrégats', level: 'default', origine: 'noyau', activee: true, source: 'activations', verifiee: true, execution: ['stepDurations/1'], usages: [] });
   });
 
   test('désactivation écrite et inutilisée : au relevé, sans anomalie', () => {
