@@ -1269,6 +1269,34 @@ données. Il refuse donc de démarrer sur une base qui porte l'historique des mi
 `dotnet-react`) : « Le profil « essai » refuse de démarrer : la base porte la table « flyway_schema_history »… »
 (`DemarrageEssai`). Pointé par erreur sur une base réelle, il s'arrête sans rien toucher.
 
+### Demandes en cours et mise à jour
+
+Un circuit d'approbation ouvert garde ses étapes par leur rang, et le moteur lit leur définition au même rang du
+modèle en service. Après la vérification de la base, le socle contrôle donc chaque circuit ouvert
+(`defar.socle.processus.CircuitsAuDemarrage`) : son entité, sa transition et son circuit existent encore, ses étapes
+ont le même nombre, le même ordre et les mêmes libellés, et la transition part encore de l'état de l'enregistrement.
+Sinon l'application **refuse de démarrer** et donne le nombre de demandes par écart, sans aucune valeur saisie :
+
+```text
+1 demande(s) en cours d'approbation ne correspondent plus au modèle « gestion-salles » version 0.2.0 : …
+  - 1 × « reservations:Reservation », transition « valider », circuit « circuit-validation » : étapes
+    « Chef de service », « Gestionnaire des salles », « Directeur » à l'ouverture, « Chef de service », « Sécurité »,
+    « Gestionnaire des salles », « Directeur » dans le modèle
+```
+
+- **Que faire :** remettre en service la version précédente, laisser finir ces demandes, puis livrer la nouvelle. Le
+  contrôle passe après Flyway : si une migration a changé la base, il faut d'abord restaurer la sauvegarde. Mieux
+  vaut donc compter les circuits ouverts avant de livrer
+  (`SELECT "workflow", "circuit", count(*) FROM "defar_approbation" WHERE "statut" = 'open' GROUP BY 1, 2`).
+- Corriger le seul libellé d'une étape suffit au refus : rien ne distingue, dans la base, un libellé corrigé d'une
+  étape remplacée.
+- **Ce qu'il ne voit pas :** un approbateur, une condition ou un délai changés à libellés égaux. La demande suit alors
+  la nouvelle définition.
+- `defar.base.verifier=false` ne lève pas ce refus. Les enregistrements supprimés ne comptent pas. Le mode essai,
+  qui recrée ses données, n'est pas concerné.
+
+`DemarrageApresMigrationTest.unCircuitOuvertQuiNeRetrouvePasSaDefinitionEmpecheDeDemarrer` l'éprouve sur PostgreSQL.
+
 ### Revenir en arrière
 
 Les migrations ne vont que vers l'avant : le socle n'écrit pas de migration descendante. Une version
@@ -1344,13 +1372,10 @@ L'atelier (`npm run implementer`) remet à l'agent le contrat de l'usage par `ci
 
 ## Limites connues
 
-- **Circuits ouverts et mise à jour.** Une approbation en cours garde ses étapes par leur rang et les relit dans
-  le modèle courant. Si une version ajoute, retire ou déplace une étape, ou renomme la transition, une étape peut
-  être validée par la mauvaise personne, ou la fiche répondre par une erreur ; **la migration n'en dit rien**
-  (essayé le 22 décembre 2026). Avant de livrer un tel changement, laisser finir les circuits concernés
-  (`SELECT "workflow", "circuit", count(*) FROM "defar_approbation" WHERE "statut" = 'open' GROUP BY 1, 2`).
-  Correction conçue, pas encore réalisée : [`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M4 et M7.
-
+- **Circuits ouverts et mise à jour.** Une version qui modifie les étapes d'un circuit ne démarre pas tant que des
+  demandes l'attendent (« Demandes en cours et mise à jour ») : il faut les laisser finir sous la version précédente.
+  Les laisser finir sous la nouvelle est conçu, pas encore réalisé
+  ([`conception-mise-a-jour.md`](../conception-mise-a-jour.md), M7).
 - Repli en mémoire des listes et des agrégats sur attribut calculé borné à 10 000 candidats (et de la
   recherche simple quand un de ses chemins ne se traduit pas en SQL, voir « Recherche simple »).
 - Annuaire : il ne connaît que les personnes qui se sont présentées au moins une fois avec un jeton (ou

@@ -53,6 +53,7 @@ import defar.socle.moteur.AnnuairePersistant;
 import defar.socle.moteur.CompteursAuDemarrage;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ReglagesAnnuaire;
+import defar.socle.processus.CircuitsAuDemarrage;
 import defar.socle.processus.ConfigurationDesServices;
 import defar.socle.processus.Expediteur;
 import defar.socle.processus.InstallationDesMinuteurs;
@@ -179,6 +180,17 @@ public class SocleMoteurAutoConfiguration {
     @Profile("!" + PROFIL_ESSAI)
     Expediteur expediteur(Moteur moteur, Environment environnement, ConfigurationDesServices.Verifiee verifiee) {
         return new Expediteur(moteur, environnement::getProperty, environnement.getProperty("defar.appels.paralleles", Integer.class, 4));
+    }
+
+    /**
+     * Hors essai : tout circuit d'approbation ouvert doit retrouver sa définition dans le modèle, sinon l'application
+     * refuse de démarrer (docs/conception-mise-a-jour.md, M4).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @Profile("!" + PROFIL_ESSAI)
+    CircuitsAuDemarrage circuitsAuDemarrage(JdbcTemplate jdbc, Modele modele, ObjectProvider<VerificationAuDemarrage> verification) {
+        return new CircuitsAuDemarrage(jdbc, modele, verification.getIfAvailable());
     }
 
     /** Hors essai : état des minuteurs initialisé au démarrage, après la vérification de la base. */
