@@ -1,0 +1,5 @@
+# Ajouté à compose.yaml par essai.mjs seul : l'essai ne publie ses ports que sur 127.0.0.1. Les machines d'intégration
+# continue ont parfois un programme à elles sur 127.0.0.2:443, qui interdit de prendre le port sur toutes les adresses.
+services:
+  mandataire:
+    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]
