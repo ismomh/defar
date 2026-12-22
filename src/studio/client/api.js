@@ -3,8 +3,14 @@
 
 export const JETON = new URLSearchParams(location.search).get('jeton') ?? '';
 
+/**
+ * Adresse d'une route de l'API depuis cette page : à la racine en local, sous le chemin du projet dans le Studio Web
+ * (/p/<projet>/, src/studio-web/), dont la page est servie avec un « / » final.
+ */
+export const adresseApi = (chemin) => `${location.pathname.replace(/\/[^/]*$/, '')}${chemin}`;
+
 export async function appeler(methode, chemin, corps) {
-  const r = await fetch(chemin, {
+  const r = await fetch(adresseApi(chemin), {
     method: methode,
     headers: { 'x-defar-jeton': JETON, ...(corps !== undefined ? { 'content-type': 'application/json' } : {}) },
     body: corps !== undefined ? JSON.stringify(corps) : undefined,
@@ -52,7 +58,7 @@ export async function ecrireSaisie(chemin, corps, ecritures) {
  * (ETag), le serveur répond 304 sans corps si elle n'a pas changé. Rend { inchangee: true } ou { fiche }.
  */
 export async function appelerFiche(chemin, etag) {
-  const r = await fetch(chemin, { headers: { 'x-defar-jeton': JETON, ...(etag ? { 'if-none-match': etag } : {}) }, cache: 'no-store' });
+  const r = await fetch(adresseApi(chemin), { headers: { 'x-defar-jeton': JETON, ...(etag ? { 'if-none-match': etag } : {}) }, cache: 'no-store' });
   if (r.status === 304) return { inchangee: true };
   const donnees = await r.json().catch(() => ({}));
   if (!r.ok) {

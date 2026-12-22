@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { acteurCourant, avecActeur, ENTETE_ACTEUR, lireActeur } from '../acteur.js';
 import { ErreurEcriture, existe, transaction } from '../ecriture.js';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -271,9 +272,10 @@ function resumerPourLaPage(espace, session, analyse, empreinte, bon = null) {
  * Crée le studio d'un projet. Rend { serveur (non démarré), jeton, fermer }.
  * Options : catalogue, wf (dossier d'une copie locale de wf ; sinon le CDN à la version du registre),
  * jeton (imposé, pour les tests), moteur (nom du moteur d'IA : claude-code, api, simule, ou un objet
- * moteur ; défaut DEFAR_MOTEUR, sinon claude-code), optionsMoteur, limites ({ dureeMax (s), coutMax (USD) }).
+ * moteur ; défaut DEFAR_MOTEUR, sinon claude-code), optionsMoteur, limites ({ dureeMax (s), coutMax (USD) }),
+ * acteurs (Studio Web : la passerelle nomme la personne de chaque requête par un en-tête, src/acteur.js).
  */
-export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {}, flux: optionsFlux = {} } = {}) {
+export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes(18).toString('base64url'), moteur = null, optionsMoteur = {}, limites = {}, flux: optionsFlux = {}, acteurs = false } = {}) {
   // Session tolérante : un fichier JSON illisible devient l'anomalie json-illisible au lieu de faire tomber l'API.
   const session = ouvrirSession(dossier, { catalogue, enregistrer: true, source: 'studio', tolerant: true });
   // Flux poussé : la veille ne tourne que tant qu'une page au moins est abonnée.
@@ -917,7 +919,8 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
    */
   async function approuverRendu(corps) {
     const { module, nom, scenario, enregistrement, persona } = corps;
-    const par = typeof corps.par === 'string' ? corps.par.trim() : '';
+    // Dans le Studio Web, l'approbation porte la personne connectée, jamais un nom saisi.
+    const par = acteurCourant()?.nom ?? (typeof corps.par === 'string' ? corps.par.trim() : '');
     if (!par) throw new ErreurHttp(400, 'approbation : votre nom (par) est attendu', { code: 'parametres-invalides' });
     if (par.length > 120) throw new ErreurHttp(400, 'nom trop long (120 caractères au plus)');
     if (!corps.valeurs || typeof corps.valeurs !== 'object' || Array.isArray(corps.valeurs)) throw new ErreurHttp(400, 'approbation : les valeurs du rendu montré (valeurs) sont attendues', { code: 'parametres-invalides' });
@@ -1318,7 +1321,7 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
         // Seul le dépôt d'une ressource reçoit un corps multipart (il le contrôle lui-même) ; toute autre écriture, du JSON.
         if (req.method === 'POST' && chemin !== '/api/ressources' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new ErreurHttp(415, 'corps JSON attendu (content-type: application/json)');
         let r;
-        try { r = await api(req.method, chemin, req); } finally {
+        try { r = await avecActeur(acteurs ? lireActeur(req.headers[ENTETE_ACTEUR]) : null, () => api(req.method, chemin, req)); } finally {
           // Une écriture du studio (même refusée en partie) : les pages abonnées en sont averties sans attendre.
           if (req.method === 'POST' && chemin !== '/api/flux/ticket') veille.verifier();
         }

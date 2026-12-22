@@ -2,7 +2,7 @@
 // unique (EventSource n'envoie pas d'en-tête), ouvre le flux et se met à jour sur événement. Si le flux tombe, elle se
 // reconnecte d'elle-même (attente croissante, un nouveau ticket à chaque fois) et, en attendant, interroge lentement
 // le serveur (repli). Aucun redessin sous une saisie en cours.
-import { appeler, ecrituresEnVol } from './api.js';
+import { adresseApi, appeler, ecrituresEnVol } from './api.js';
 import { charger, contenuPerime, dessiner } from './dessin.js';
 import { etat, racine } from './etat.js';
 import { zoneConversation } from './vue-assistant.js';
@@ -101,7 +101,7 @@ export async function ouvrirFlux() {
   if (typeof EventSource !== 'function') { marquerFlux('repli'); demarrerRepli(); return; }
   let ticket;
   try { ({ ticket } = await appeler('POST', '/api/flux/ticket', {})); } catch (e) { fluxTombe(e.status === 401); return; }
-  const source = new EventSource(`/api/flux?ticket=${encodeURIComponent(ticket)}`);
+  const source = new EventSource(adresseApi(`/api/flux?ticket=${encodeURIComponent(ticket)}`));
   liaison.source = source;
   const ecouter = (type, f) => source.addEventListener(type, (m) => {
     surveillerSilence();

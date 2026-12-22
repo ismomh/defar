@@ -1,7 +1,7 @@
 // Studio, client : bon de livraison (maquette UX-A, docs/design/maquettes/UX-A-B-C-L5) : le résultat de la dernière
 // fabrication en mots de l'analyste, les réserves à lire une par une, ce qui a été vérifié, puis les signatures. La vue
 // d'ensemble en montre un résumé. Tous les textes viennent du serveur (src/studio/bon.js, reserves.js).
-import { JETON, appeler } from './api.js';
+import { JETON, adresseApi, appeler } from './api.js';
 import { dateLongue, echapper, lienLigne, messages, pluriel } from './commun.js';
 import { charger, dessiner } from './dessin.js';
 import { etat } from './etat.js';
@@ -211,7 +211,7 @@ function telecharger(contenu, fichier) {
 
 /** « Exporter la page » : le bon en un fichier HTML, sans les scénarios tenus à l'écart. */
 export async function exporterBon() {
-  const r = await fetch('/api/bon/page', { headers: { 'x-defar-jeton': JETON } });
+  const r = await fetch(adresseApi('/api/bon/page'), { headers: { 'x-defar-jeton': JETON } });
   if (!r.ok) { await refuse('La page n\'a pas été exportée', new Error((await r.json().catch(() => ({}))).erreur ?? `erreur ${r.status}`)); return; }
   const fichier = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'bon-de-livraison.html';
   telecharger(await r.arrayBuffer(), fichier);

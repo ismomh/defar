@@ -14,6 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acteurCourant, champActeur } from '../acteur.js';
 import { copierSansCaches, transaction } from '../ecriture.js';
 import { ouvrirEspace } from '../espace.js';
 import { comparer } from '../comparaison.js';
@@ -381,14 +382,16 @@ export function creerBons({ racine, catalogue = null, section, etat, publier = (
   }
 
   async function signer({ bon: id, role, nom }) {
-    const signataire = typeof nom === 'string' ? nom.replace(/\s+/g, ' ').trim() : '';
+    // Dans le Studio Web, la signature porte la personne connectée, jamais un nom saisi.
+    const saisi = acteurCourant()?.nom ?? nom;
+    const signataire = typeof saisi === 'string' ? saisi.replace(/\s+/g, ' ').trim() : '';
     if (!Object.hasOwn(SIGNATAIRES, role ?? '')) throw new RefusBon('signature-refusee', 'signataire inconnu');
     if (!signataire || signataire.length > 120) throw new RefusBon('signature-refusee', 'écrivez le nom du signataire (120 caractères au plus)');
     await changer(id, (fiche, d) => {
       const s = d.signatures.find((x) => x.role === role);
       if (s.signe) throw new RefusBon('signature-refusee', `ce bon est déjà signé par ${s.signe.nom}`);
       if (s.motif) throw new RefusBon('signature-refusee', s.motif);
-      fiche.signatures[role] = { nom: signataire, date: new Date().toISOString(), modele: fiche.bon.modele?.empreinte ?? null };
+      fiche.signatures[role] = { nom: signataire, date: new Date().toISOString(), modele: fiche.bon.modele?.empreinte ?? null, ...champActeur() };
     });
     publier();
     return lire();

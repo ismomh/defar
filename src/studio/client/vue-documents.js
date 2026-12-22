@@ -3,7 +3,7 @@
 // gauche l'inventaire du gabarit, au centre la correspondance en phrases, à droite l'aperçu du spécimen rendu par la
 // référence à la fin d'un scénario ordinaire que l'analyste choisit, pour un persona, et « Approuver ce rendu ».
 // Sans document choisi, le résumé du module : déposer un gabarit, ajouter un document. Saisies : surfaces-documents.js.
-import { appeler, JETON } from './api.js';
+import { adresseApi, appeler, JETON } from './api.js';
 import { echapper, elementFil, pluriel } from './commun.js';
 import { etat, route } from './etat.js';
 import {
@@ -152,7 +152,7 @@ function zoneApercuDocument(element, d) {
 </div>
 ${etatApprobation}
 ${valeurs}
-${rendu.ok ? `<p class="studio-petit"><a href="/api/documents/apercu?${echapper(parametres.toString())}" download data-telecharger-apercu>Télécharger le PDF de cet aperçu</a> (« Document non définitif »).</p>
+${rendu.ok ? `<p class="studio-petit"><a href="${echapper(adresseApi(`/api/documents/apercu?${parametres}`))}" download data-telecharger-apercu>Télécharger le PDF de cet aperçu</a> (« Document non définitif »).</p>
 <div class="studio-approbation" data-approbation>
   <wf-input data-document-par label="Votre nom" value="${echapper(nom)}" hint="Consigné dans l'approbation (signoffs.json)"></wf-input>
   <wf-button primary icon="check" data-action="approuver-rendu" data-module="${echapper(d.module)}" data-nom="${echapper(d.nom)}">${memeChoix ? 'Approuver de nouveau ce rendu' : 'Approuver ce rendu'}</wf-button>

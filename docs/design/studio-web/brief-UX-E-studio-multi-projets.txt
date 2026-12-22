@@ -8,6 +8,8 @@ Dossier docs/design/studio-web/captures/ du dépôt defar :
  1. studio-04-vue-d-ensemble.png         vue d'ensemble actuelle d'un projet
  2. studio-01-projet-presque-vide.png    un projet qui commence
  3. studio-08-brouillon.png              page Brouillon actuelle, sans brouillon
+    studio-09-connexion.png             page de connexion déjà en place, à améliorer
+    studio-10-mot-de-passe.png          choix du mot de passe, thème sombre
 Dossier docs/captures/studio/ :
  4. 25-brouillon-saisies.png             brouillon avec ses étapes
  5. 13-theme-sombre.png                  thème sombre
@@ -19,7 +21,7 @@ PROMPT
 ==================================================================
 
 Contexte
-Le Studio « Atelier » sert à concevoir des applications de gestion interne sans code. Aujourd'hui, il s'ouvre sur un seul projet, installé sur le poste d'une seule personne. Il devient un service web : on s'y connecte avec le compte de son organisation et on y retrouve ses projets, depuis n'importe quel poste. Je veux les écrans qui entourent un projet, et la petite barre qui dit où l'on est. L'intérieur d'un projet existe déjà : ne le redessine pas.
+Le Studio « Atelier » sert à concevoir des applications de gestion interne sans code. Aujourd'hui, il s'ouvre sur un seul projet, installé sur le poste d'une seule personne. Il devient un service web : on s'y connecte sur sa propre page, avec un identifiant et un mot de passe, et on y retrouve ses projets, depuis n'importe quel poste. Je veux les écrans qui entourent un projet, et la petite barre qui dit où l'on est. L'intérieur d'un projet existe déjà : ne le redessine pas.
 
 Utilisateurs
 - Concepteur : une personne du métier qui ne développe pas. Elle travaille sur un à cinq projets.
@@ -31,7 +33,7 @@ Utilisateurs
 Système de design joint ; menu latéral repliable ; sobriété ; une seule action d'accent par vue ; aucune donnée inventée ; aucun mot de Git (ni « commit », ni « branche », ni « dépôt »). Vocabulaire : brouillon, publier, version. « Publier » veut dire : la version de référence du projet. Cela ne met RIEN en service auprès des utilisateurs ; l'écran doit l'expliquer une fois, clairement.
 
 Écrans
-1. Entrée : connexion par l'organisation (un seul bouton) ; compte non admis ; session expirée pendant un travail (le brouillon est gardé, on revient au même endroit).
+1. Entrée : page de connexion du studio (identifiant, mot de passe, erreur, trop d'essais avec l'attente) ; bouton facultatif « Continuer avec le compte de l'organisation », présent seulement si le studio est réglé ainsi ; choix du mot de passe depuis un lien d'invitation, lien expiré ; changer son mot de passe ; compte non admis ; session expirée pendant un travail (le brouillon est gardé, on revient au même endroit).
 2. Accueil « Mes projets » : reprendre là où j'en étais ; pour chaque projet : nom, mon droit, brouillon en cours et par qui, dernière version, erreurs du modèle, scénarios en échec. Recherche. Doit convenir à 1 projet comme à 40. Aucun compteur décoratif.
 3. Nouveau projet : nom ; « vide » ou « à partir d'un modèle de départ » (copié, sans lien ensuite) ; ou importer un projet exporté. Pas plus d'un écran. Après création, on arrive dans le projet avec les premières choses à faire.
 4. Import : fichier déposé, contrôle, ce qu'il contient, ce qui est refusé et pourquoi (trop gros, contient du code, module absent du studio). Vers un projet existant : montrer les différences, jamais écraser.
@@ -45,7 +47,7 @@ Système de design joint ; menu latéral repliable ; sobriété ; une seule acti
 7. Publier : ce qui change en phrases, contrôles réussis ou non, une phrase obligatoire, puis confirmation. Cas où le projet exige une autre personne : « Demander la publication ».
 8. Versions : liste (date, personne, phrase), différences entre deux versions en phrases, « Repartir de cette version » (ouvre un brouillon ; l'historique reste), exporter une version.
 9. Membres : personne, droit (Lecteur, Concepteur, Responsable), autorisation séparée d'utiliser l'assistant ; ajouter, changer, retirer. Impossible de retirer le dernier responsable.
-10. Administration, sobre : personnes admises, projets (nom, responsables, taille, état, sans leur contenu), limites, assistant autorisé ou non avec dépense du mois et plafond, journal des actes.
+10. Administration, sobre : personnes admises (ajouter une personne donne un lien à lui transmettre soi-même, à copier, montré une seule fois ; nouveau lien si elle a oublié son mot de passe), projets (nom, responsables, taille, état, sans leur contenu), limites, assistant autorisé ou non avec dépense du mois et plafond, journal des actes.
 11. Assistant non autorisé : l'entrée disparaît du menu du projet. Montrer un projet complet et confortable sans aucun assistant.
 12. États : chargement, projet qui s'ouvre (une seconde), projet archivé, projet introuvable ou non autorisé (même message), service indisponible (« vos saisies enregistrées sont gardées »), limite atteinte.
 
