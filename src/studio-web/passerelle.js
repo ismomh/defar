@@ -272,7 +272,7 @@ export function creerPasserelle(config) {
    * Ouvre l'archive reçue dans un dossier temporaire, le temps de `f(dossier, compte rendu)`. Un processus à part, borné
    * en temps et en mémoire, la contrôle ; une seule à la fois pour tout le studio.
    */
-  async function avecArchive(req, { sansCode }, f) {
+  async function avecArchive(req, f) {
     if (!/^application\/zip\b/.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'une archive .zip est attendue');
     const octets = await lireOctets(req, LIMITES_ARCHIVE.taille);
     const temporaire = mkdtempSync(join(tmpdir(), 'defar-archive-'));
@@ -281,7 +281,7 @@ export function creerPasserelle(config) {
       writeFileSync(archive, octets, { mode: 0o600 });
       mkdirSync(dossier);
       const lu = await enFile(' archives', () => new Promise((ok) => {
-        execFile(process.execPath, ['--max-old-space-size=512', EXTRAIRE, JSON.stringify({ archive, dossier, catalogue: config.catalogue, sansCode })], { env: environnementDUnProjet(), timeout: limites.requete, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (e, sortie) => {
+        execFile(process.execPath, ['--max-old-space-size=512', EXTRAIRE, JSON.stringify({ archive, dossier, catalogue: config.catalogue })], { env: environnementDUnProjet(), timeout: limites.requete, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }, (e, sortie) => {
           if (e) console.error(`archive non lue : ${e.signal ?? e.code}`);
           ok(e ? null : JSON.parse(sortie));
         });
@@ -307,7 +307,7 @@ export function creerPasserelle(config) {
   /** Archive importée : un projet neuf, ou un brouillon du projet montré en différences ; jamais un remplacement. */
   async function importer(req, projet, { personne, recherche }) {
     if (!projet) {
-      return avecArchive(req, { sansCode: false }, async (source, { fichiers, ignores, anomalies }) => {
+      return avecArchive(req, async (source, { fichiers, ignores, anomalies }) => {
         const p = await registre.creerProjet({ libelle: recherche.get('libelle') }, personne, (cible) => cpSync(source, cible, { recursive: true }));
         await enFile(p.id, () => revisions.preparer(p.id, personne));
         registre.journaliser('import', { par: personne, projet: p.id });
@@ -316,9 +316,9 @@ export function creerPasserelle(config) {
     }
     const droit = registre.droit(projet, personne.id);
     if (!droit) throw new Refus(404, 'projet introuvable');
-    if (!permet(droit, 'modifier')) throw new Refus(403, 'votre droit sur ce projet ne permet pas de le modifier', 'droit-insuffisant');
+    if (!permet(droit, 'importer')) throw new Refus(403, 'seul un responsable peut importer dans ce projet', 'droit-insuffisant');
     if (mains.prendre(projet, personne)) registre.journaliser('main-prise', { par: personne, projet });
-    return avecArchive(req, { sansCode: true }, (source, { fichiers, ignores, anomalies }) => ecrireDans(projet, personne, 'modifier', async () => {
+    return avecArchive(req, (source, { fichiers, ignores, anomalies }) => ecrireDans(projet, personne, 'importer', async () => {
       const cible = await processus.ouvrir(projet);
       const nom = 'Import d\'une archive';
       const r = await processus.demander(cible.projet, 'repartir', { source, nom, demande: nom, origine: 'archive', acteur: personne });

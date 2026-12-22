@@ -91,7 +91,7 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET /studio/projets/<p>/assistant` ; `GET /studio/assistant` (dépense de tous les projets) | membre ; administrateur |
 | `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
 | `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
-| `POST /studio/projets/<p>/importer` (corps `application/zip`) | concepteur ; brouillon à relire, refusé si un brouillon est ouvert |
+| `POST /studio/projets/<p>/importer` (corps `application/zip`) | responsable ; brouillon à relire, refusé si un brouillon est ouvert |
 | `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
 | `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
@@ -120,8 +120,8 @@ Règles : [`usage-ia.md`](usage-ia.md), validées pour l'usage partagé le 22 d�
 **Importer** crée un projet neuf, ou un brouillon du projet présent, montré en différences. Rien n'est jamais remplacé sans publication.
 
 - 20 Mio au plus, 60 Mio une fois ouvert, 3 000 fichiers ; seulement des fichiers du modèle et des ressources à leur place (`src/ressources.js`), vérifiés par leur contenu. Un chemin qui sort, un fichier caché, un lien ou un fichier de code fait refuser l'archive entière, avec les raisons.
-- Un projet qui a des parties à implémenter n'entre pas comme projet neuf : l'exploitant l'installe (`installer`). Vers un projet existant, le code de l'archive est laissé de côté et celui du projet reste.
-- Les fichiers `.md` et `.txt` sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
+- Une archive qui contient des parties à implémenter est refusée, vers un projet neuf comme vers un projet existant : l'exploitant l'installe (`installer`). Dans un projet existant, seul un responsable importe, et le code déjà présent reste.
+- Les fichiers `.md` et `.txt`, et les versions livrées (`releases/`), sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
 - Le contrôle se fait dans un processus à part, borné en temps et en mémoire.
 
 ## Code et tests

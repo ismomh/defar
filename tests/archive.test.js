@@ -73,6 +73,11 @@ describe('archive d\'un projet', () => {
     assert.deepEqual([[...fichiers.keys()], ignores], [['app.json'], ['LISEZ-MOI.md']]);
   });
 
+  test('versions livrées et trace des renommages : la trace entre, l\'histoire de l\'application d\'origine reste dehors', () => {
+    const { fichiers, ignores } = lireArchive(ecrireZip([['app.json', APP], ['renames.json', '{"renames":[]}'], ['releases/0.1.0/model.json', '{}']]));
+    assert.deepEqual([[...fichiers.keys()], ignores], [['app.json', 'renames.json'], ['releases/0.1.0/model.json']]);
+  });
+
   test('un modèle qui n\'a pas la forme attendue est refusé ; un modèle à compléter est admis', async () => {
     await assert.rejects(extraireArchive(ecrireZip([['app.json', '{"name":3}']]), vide(), { catalogue }), (e) => e.code === 'archive-refusee' && e.refus.length > 0);
     const app = JSON.stringify({ ...JSON.parse(APP), modules: { local: ['absent'] } });

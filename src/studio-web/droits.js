@@ -7,7 +7,7 @@ export const DROITS = ['lecteur', 'concepteur', 'responsable'];
 export const LIBELLES_DROITS = { lecteur: 'Lecteur', concepteur: 'Concepteur', responsable: 'Responsable' };
 
 /** Droit exigé par chaque acte. L'assistant demande en plus une autorisation à part (section 7). */
-const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable', gerer: 'responsable', assistant: 'concepteur' };
+const EXIGES = { lire: 'lecteur', modifier: 'concepteur', publier: 'responsable', importer: 'responsable', gerer: 'responsable', assistant: 'concepteur' };
 
 export const permet = (droit, acte) => DROITS.indexOf(droit) >= 0 && acte in EXIGES && DROITS.indexOf(droit) >= DROITS.indexOf(EXIGES[acte]);
 

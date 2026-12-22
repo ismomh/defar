@@ -3,7 +3,7 @@
 // n'accepte que le modèle et ses ressources, à leurs emplacements fermés : jamais du code, un lien ou un chemin qui sort.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { cheminDeProjetValide, estImplementation, ouvrirEspace, validerEspace } from './espace.js';
+import { cheminDeProjetValide, DOSSIER_VERSIONS, estImplementation, ouvrirEspace, validerEspace } from './espace.js';
 import { controlerRessource, sousRacineDeRessources, tailleLisible } from './ressources.js';
 import { ecrireZip } from './tableur/ecrire-zip.js';
 import { ErreurZip, ouvrirZip } from './tableur/zip.js';
@@ -50,11 +50,8 @@ function defautDuDocument(doc) {
 /** Texte montrable d'un nom venu de l'archive. */
 const montrer = (nom) => `« ${nom.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '?').slice(0, 120)} »`;
 
-/**
- * Contenu d'une archive, contrôlé : { fichiers: Map(chemin → octets), ignores: [chemin] }. `sansCode` : les parties à
- * implémenter sont laissées de côté au lieu de faire refuser l'archive (import vers un projet qui garde les siennes).
- */
-export function lireArchive(octets, { sansCode = false } = {}) {
+/** Contenu d'une archive, contrôlé : { fichiers: Map(chemin → octets), ignores: [chemin] }. */
+export function lireArchive(octets) {
   if (octets.length > LIMITES_ARCHIVE.taille) throw new ErreurArchive(`archive trop grande : ${tailleLisible(LIMITES_ARCHIVE.taille)} au plus`);
   let zip;
   try { zip = ouvrirZip(octets, { decompressionMax: LIMITES_ARCHIVE.decompressee }); } catch (e) {
@@ -78,9 +75,11 @@ export function lireArchive(octets, { sansCode = false } = {}) {
     if (rel.length > LIMITES_ARCHIVE.chemin) { refuser('chemin trop long'); continue; }
     if (/[\\:\u0000-\u001f\u007f]/.test(nom) || nom.split('/').some((s) => s === '' || s.startsWith('.'))) { refuser('chemin non admis ou fichier caché'); continue; }
     if (estImplementation(rel)) {
-      if (sansCode) ignores.push(rel); else refuser('partie à implémenter : un projet qui contient du code est installé par l\'exploitant du studio');
+      refuser('partie à implémenter : un projet qui contient du code est installé par l\'exploitant du studio');
       continue;
     }
+    // Versions livrées : l'histoire de l'application d'origine, qu'un import ne reprend pas.
+    if (rel.startsWith(`${DOSSIER_VERSIONS}/`)) { ignores.push(rel); continue; }
     const ressource = sousRacineDeRessources(rel);
     if (!ressource && /\.(md|txt)$/i.test(rel)) { ignores.push(rel); continue; }
     if (!ressource && !cheminDeProjetValide(rel)) { refuser('ni un fichier du modèle, ni une ressource à sa place'); continue; }
@@ -112,8 +111,8 @@ export function lireArchive(octets, { sansCode = false } = {}) {
  * Écrit le contenu contrôlé d'une archive dans un dossier vide, et vérifie qu'il s'ouvre : un modèle à compléter est
  * admis (le studio montre ses anomalies), un fichier que ses schémas refusent ne l'est pas. Rend { fichiers, ignores }.
  */
-export async function extraireArchive(octets, dossier, { catalogue, sansCode = false } = {}) {
-  const { fichiers, ignores } = lireArchive(octets, { sansCode });
+export async function extraireArchive(octets, dossier, { catalogue } = {}) {
+  const { fichiers, ignores } = lireArchive(octets);
   for (const [rel, contenu] of fichiers) {
     mkdirSync(dirname(join(dossier, rel)), { recursive: true });
     writeFileSync(join(dossier, rel), contenu, { flag: 'wx' });
