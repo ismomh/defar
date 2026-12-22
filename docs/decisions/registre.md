@@ -309,6 +309,16 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Conséquences :** sept opérations typées de plus (`docs/edition.md`), trois sortes de fiches ; ni le modèle ni le contrat ne changent.
 - **Preuves :** `tests/studio-application.test.js` part d'un projet sans module et finit sur une personne d'essai, sans anomalie ; brief [UX-S](../design/ux-s/README.md).
 
+### DA-28 — Créer un écran dans le studio : tout sur une page
+- **Statut :** **validée par Ismaël le 22 déc. 2026**, pour la seule disposition de la création d'un écran. Sans code.
+- **Contexte :** l'analyste modifie déjà un écran par des formulaires, mais passe par l'assistant pour en créer un ou pour écrire un scénario ; brief UX-S et [maquette](../design/maquettes/UX-S/README.md).
+- **Options :** (a) disposition A : objet, forme, titre et contenu sur une page, rendu à côté ; (b) disposition B : trois pas successifs.
+- **Recommandation et raison :** (a) : le rendu change à chaque choix, l'analyste voit tout de suite ce qu'il obtient ; (b) le montre trop tard.
+- **Numéro :** écrite DA-24 sur la branche de la maquette, renumérotée le même jour (DA-24 est prise par la feuille de route).
+- **Restent à confirmer :** les scénarios en vue du groupe « Modèle », les deux composants nouveaux (rendu sélectionnable, étape de scénario), le fond de la ligne sélectionnée, et le rang du chantier dans la feuille de route.
+- **Conséquences :** aucune sur le modèle ni sur les cibles. La conception [`conception-ecrans-scenarios.md`](../conception-ecrans-scenarios.md), proposée le même jour, attend la validation d'Ismaël avant tout code.
+- **Preuves attendues :** à fixer par la conception ; au moins le parcours de la maquette rejoué dans un navigateur, clavier et glisser-déposer compris.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown
