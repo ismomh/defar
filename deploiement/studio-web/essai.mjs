@@ -105,7 +105,7 @@ try {
   await page.goto(`${STUDIO}/connexion`);
   await page.getByLabel('Identifiant').fill(ADMIN);
   await page.getByLabel('Mot de passe').fill(PHRASE);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.getByRole('button', { name: 'Se reconnecter' }).click(); // le navigateur a encore son ancienne session
   await page.getByRole('link', { name: 'Reprendre Prêt de matériel' }).waitFor();
   await page.goto(`${STUDIO}/pages.css`);
   const { corps: { versions } } = await reussi('GET', `/studio/projets/${projet.id}/versions`);

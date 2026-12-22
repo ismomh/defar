@@ -188,8 +188,8 @@ test('dans deux navigateurs : demander, relire et publier, comparer, exporter, r
 
     // Exporter, puis repartir de la version de départ : un brouillon s'ouvre, et la comparaison au brouillon est offerte.
     const [fichier] = await Promise.all([m.waitForEvent('download'), m.getByRole('button', { name: 'Exporter' }).click()]);
-    assert.equal(fichier.suggestedFilename(), 'gestion-salles-v2.zip');
-    await m.getByText('Fichier « gestion-salles-v2.zip » préparé.').waitFor();
+    assert.match(fichier.suggestedFilename(), /^gestion-salles-\d{4}-\d\d-\d\d\.zip$/);
+    await m.getByText(`Fichier « ${fichier.suggestedFilename()} » préparé.`).waitFor();
     await m.getByRole('button', { name: /Version de départ/ }).click();
     await m.getByRole('button', { name: 'Repartir de cette version…' }).click();
     await m.getByRole('button', { name: 'Ouvrir le brouillon' }).click();

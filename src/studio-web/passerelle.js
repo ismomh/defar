@@ -6,7 +6,7 @@
 // projet, route connue et droit (droits.js), origine de la page pour une écriture, main.
 import { execFile } from 'node:child_process';
 import { createServer, request } from 'node:http';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +19,10 @@ import { creerConnexion } from './connexion.js';
 import { LIBELLES_DROITS, permet, regleDeLaRoute } from './droits.js';
 import { creerAdministration } from './administration.js';
 import { creerMains } from './main.js';
-import { accueilEnDeux, pageAccueil, pageEtat, pageNouveau } from './pages-projets.js';
+import { accueilEnDeux, pageAccueil, pageEtat, pageImporter, pageNouveau, POLITIQUE_IMPORT } from './pages-projets.js';
 import { pageChange, pageChanger, pageConnexion, pageMessage, pageMotDePasse, POLITIQUE_PAGES } from './pages.js';
 import { pageEssai, POLITIQUE_ESSAI } from './page-essai.js';
-import { copierModele, MODELES } from './modeles.js';
+import { copierModele, MODELES, nommerProjet } from './modeles.js';
 import { ancreSure, creerPositions } from './positions.js';
 import { creerPublications, lirePhrase } from './publications.js';
 import { creerProcessus, environnementDUnProjet } from './processus.js';
@@ -149,15 +149,19 @@ export function creerPasserelle(config) {
     return siens.map((p) => ({ ...p, main: mains.lire(p.id), resume: resumes.lire(p.id), demande: registre.demande(p.id) }));
   }
 
-  /** Crée un projet vide ou à partir d'un modèle de départ : jamais publié, un premier brouillon ouvert, et la main à son auteur. */
-  async function creerProjet({ libelle, depart = 'vide', modele }, personne) {
-    if (depart !== 'vide' && depart !== 'modele') throw new Refus(400, 'point de départ attendu : vide ou modele');
+  /** Crée un projet vide, à partir d'un modèle de départ, ou de l'archive ouverte dans le dossier `archive` : jamais publié, un premier brouillon ouvert, et la main à son auteur. */
+  async function creerProjet({ libelle, depart = 'vide', modele }, personne, archive = null) {
+    if (!archive && depart !== 'vide' && depart !== 'modele') throw new Refus(400, 'point de départ attendu : vide ou modele');
     if (depart === 'modele' && !Object.hasOwn(MODELES, String(modele))) throw new Refus(400, 'modèle de départ inconnu');
-    const p = await registre.creerProjet({ libelle, depart: depart === 'vide' ? 'vide' : modele }, personne);
+    const p = await registre.creerProjet({ libelle, depart: archive ? 'importe' : depart === 'vide' ? 'vide' : modele }, personne);
     await enFile(p.id, () => revisions.preparer(p.id, personne, { neuf: true }));
     await ecrireDans(p.id, personne, 'modifier', async () => {
       const cible = await processus.ouvrir(p.id);
       const nom = 'Premier brouillon';
+      if (archive) {
+        nommerProjet(archive, { nom: p.id, libelle: p.libelle });
+        return processus.demander(cible.projet, 'repartir', { source: archive, nom, demande: 'Import d\'un fichier', origine: 'archive', acteur: personne });
+      }
       if (depart === 'vide') return appeler(cible, 'POST', '/api/brouillon/ouvrir', { nom }, personne);
       const temporaire = mkdtempSync(join(tmpdir(), 'defar-modele-'));
       try {
@@ -333,7 +337,7 @@ export function creerPasserelle(config) {
     let fichier = null;
     if (FICHIERS_RACINE.includes(chemin.slice(1))) fichier = new URL(`.${chemin}`, STUDIO);
     if (chemin === '/pages.css') fichier = new URL('./pages.css', import.meta.url);
-    if (['/entree.js', '/theme.js', '/essai.js', '/administration.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
+    if (['/entree.js', '/theme.js', '/essai.js', '/administration.js', '/import.js'].includes(chemin)) fichier = new URL(`./client${chemin}`, import.meta.url);
     const client = /^\/client\/([a-z-]+)\.js$/.exec(chemin)?.[1];
     if (client && MODULES_CLIENT.includes(client)) fichier = new URL(`./client/${client}.js`, STUDIO);
     const wf = /^\/wf\/([a-z][a-z.-]*\.(?:js|css))$/.exec(chemin)?.[1];
@@ -364,7 +368,7 @@ export function creerPasserelle(config) {
         });
       }));
       if (!lu) throw new Refus(422, 'cette archive n\'a pas pu être lue dans les limites permises', 'archive-refusee');
-      if (lu.refus) { const r = new Refus(422, lu.refus.message, 'archive-refusee'); r.details = lu.refus.details; throw r; }
+      if (lu.refus) { const r = new Refus(422, lu.refus.message, lu.refus.code); r.details = lu.refus.details; throw r; }
       return await f(dossier, lu.rendu);
     } finally { rmSync(temporaire, { recursive: true, force: true }); }
   }
@@ -376,18 +380,48 @@ export function creerPasserelle(config) {
     const versions = await revisions.lister(projet, { limite: 10000 });
     const version = id ? versions.find((v) => v.id === id) : versions[0];
     if (!version) throw new Refus(404, id ? 'version introuvable' : 'ce projet n\'a pas encore de version : publiez-le d\'abord');
-    const octets = await revisions.avecContenu(projet, version.id, (dossier) => archiverProjet(dossier, projet));
+    const octets = await revisions.avecContenu(projet, version.id, (dossier) => archiverProjet(dossier, projet, { version }));
     registre.journaliser('export', { par: personne, projet, version: version.id, numero: version.numero });
-    return { octets, entetes: { 'content-disposition': `attachment; filename="${projet}-v${version.numero}.zip"` } };
+    return { octets, entetes: { 'content-disposition': `attachment; filename="${projet}-${version.date.slice(0, 10)}.zip"` } };
+  }
+
+  /** Contrôle une archive sans rien créer ni prendre la main : son contenu et, pour un projet présent, ce qui y changerait. */
+  async function controler(req, projet, personne) {
+    if (projet) {
+      const occupe = await importEmpeche(projet, personne);
+      if (occupe) throw occupe;
+    }
+    return avecArchive(req, async (apres, { ignores, anomalies, contenu }) => {
+      if (!projet) return { corps: { contenu, ignores, anomalies } };
+      const cible = await processus.ouvrir(projet);
+      return { corps: { contenu, ignores, anomalies, ...await processus.demander(cible.projet, 'comparer', { apres, importe: true }) } };
+    });
+  }
+
+  /** Raison pour laquelle cette personne ne peut pas importer maintenant dans ce projet, ou null ; un droit manquant est jeté. */
+  async function importEmpeche(projet, personne) {
+    const droit = registre.droit(projet, personne.id);
+    if (!droit) throw new Refus(404, 'projet introuvable', 'projet-introuvable');
+    if (!permet(droit, 'importer')) throw new Refus(403, 'seul un responsable peut importer dans ce projet', 'droit-insuffisant');
+    registre.exigerOuvert(projet);
+    const { corps } = await appeler(await processus.ouvrir(projet), 'GET', '/api/brouillon');
+    if (corps.ouvert) return new Refus(409, 'un brouillon est en cours dans ce projet', 'brouillon-ouvert');
+    const main = mains.lire(projet);
+    return main && main.id !== personne.id ? new Refus(409, `${main.nom} a la main sur ce projet`, 'main-prise') : null;
+  }
+
+  /** Page « Importer dans ce projet ». */
+  async function servirImport(res, projet, personne) {
+    const empeche = await importEmpeche(projet, personne);
+    const [version] = await revisions.lister(projet, { limite: 1 });
+    return html(res, 200, pageImporter({ personne, motDePasse: aUnMotDePasse(personne), projet: registre.projet(projet), version, taille: registre.limites().tailleProjet, empeche: empeche && { code: empeche.code, texte: phraseDe(empeche.message) } }), { 'content-security-policy': POLITIQUE_IMPORT });
   }
 
   /** Archive importée : un projet neuf, ou un brouillon du projet montré en différences ; jamais un remplacement. */
   async function importer(req, projet, { personne, recherche }) {
     if (!projet) {
       return avecArchive(req, async (source, { fichiers, ignores, anomalies }) => {
-        const p = await registre.creerProjet({ libelle: recherche.get('libelle') }, personne, (cible) => cpSync(source, cible, { recursive: true }));
-        await enFile(p.id, () => revisions.preparer(p.id, personne));
-        resumes.prevoir(p.id);
+        const p = await creerProjet({ libelle: recherche.get('libelle') }, personne, source);
         registre.journaliser('import', { par: personne, projet: p.id });
         return { status: 201, corps: { ...p, fichiers, ignores, anomalies } };
       });
@@ -557,6 +591,7 @@ export function creerPasserelle(config) {
     if (chemin === '/studio/deconnexion' && req.method === 'POST') { const { url, entetes } = await deconnecter(personne, session); return { corps: { url }, entetes }; }
     if (chemin === '/studio/projets' && lire) return { corps: { projets: await projetsVus(personne) } };
     if (chemin === '/studio/projets' && req.method === 'POST') return { status: 201, corps: await creerProjet(await lireJson(req), personne) };
+    if (chemin === '/studio/projets/controler' && req.method === 'POST') return controler(req, null, personne);
     if (chemin === '/studio/projets/importer' && req.method === 'POST') return importer(req, null, { personne, recherche });
     // Dépense de l'assistant, en USD : l'administrateur voit les montants par projet, jamais leur contenu.
     if (chemin === '/studio/assistant' && lire) {
@@ -580,8 +615,9 @@ export function creerPasserelle(config) {
       // Archivé, un projet se lit : les gestes qui l'écriraient ne sont offerts à personne.
       return { corps: { ...p, droit: p.archive ? 'lecteur' : droit, autrePersonne, demande: registre.demande(m[1]), assistant: !p.archive && assistantActif() && registre.assistantPermis(m[1], personne.id), main: mains.lire(m[1]), version: version ?? null } };
     }
-    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer)$/.exec(chemin);
+    m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(archive|importer|controler)$/.exec(chemin);
     if (m && m[2] === 'archive' && lire) return exporter(m[1], personne, recherche.get('version'));
+    if (m && m[2] === 'controler' && req.method === 'POST') return controler(req, m[1], personne);
     if (m && m[2] === 'importer' && req.method === 'POST') return importer(req, m[1], { personne, recherche });
     m = /^\/studio\/projets\/([a-z0-9-]{1,60})\/(membres|main)$/.exec(chemin);
     if (m) {
@@ -739,9 +775,10 @@ export function creerPasserelle(config) {
   async function servirNouveau(req, res, personne) {
     const formulaire = req.method === 'POST' ? await lireFormulaire(req) : null;
     const lu = { nom: formulaire?.get('nom') ?? '', depart: formulaire?.get('depart') ?? 'vide', modele: formulaire?.get('modele') ?? Object.keys(MODELES)[0] };
-    const afficher = (status, erreur = null) => html(res, status, pageNouveau({ personne, motDePasse: aUnMotDePasse(personne), ...lu, erreur }));
+    const afficher = (status, erreur = null) => html(res, status, pageNouveau({ personne, motDePasse: aUnMotDePasse(personne), taille: registre.limites().tailleProjet, ...lu, erreur }), { 'content-security-policy': POLITIQUE_IMPORT });
     if (!formulaire) return afficher(200);
     if (!lu.nom.trim()) return afficher(400, 'Donnez un nom au projet pour continuer.');
+    if (lu.depart === 'importe') return afficher(400, 'L\'import d\'un fichier demande JavaScript dans votre navigateur.');
     let p;
     try { p = await creerProjet({ libelle: lu.nom, depart: lu.depart, modele: lu.modele }, personne); } catch (e) {
       if (!(e instanceof Refus)) throw e;
@@ -876,7 +913,7 @@ export function creerPasserelle(config) {
     const session = sessions.lire(secret);
     const personne = session ? registre.personne(session.personne) : null;
     if (!personne) {
-      if (req.method === 'GET' && (chemin === '/' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
+      if (req.method === 'GET' && (chemin === '/' || chemin.startsWith('/administration') || chemin === '/mot-de-passe' || chemin === '/nouveau' || chemin.startsWith('/importer/') || /^\/p\/[^/]+\/$/.test(chemin))) return renvoyer(res, `/connexion?suite=${encodeURIComponent(chemin)}`);
       throw new Refus(401, 'votre session est terminée : rechargez la page pour vous reconnecter', 'session-terminee');
     }
     req.connecte = { personne, motDePasse: aUnMotDePasse(personne) };
@@ -885,6 +922,8 @@ export function creerPasserelle(config) {
     }
     if (/^\/administration(\/|$)/.test(chemin) && (req.method === 'GET' || req.method === 'POST')) return administration.servir(req, res, url, personne);
     if (chemin === '/nouveau' && (req.method === 'GET' || req.method === 'POST')) return servirNouveau(req, res, personne);
+    const vers = /^\/importer\/([a-z0-9-]{1,60})$/.exec(chemin)?.[1];
+    if (vers && req.method === 'GET') return servirImport(res, vers, personne);
     if (chemin === '/deconnexion' && req.method === 'POST') {
       await lireFormulaire(req);
       const { url: vers, entetes } = await deconnecter(personne, secret);

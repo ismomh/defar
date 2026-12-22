@@ -14,6 +14,11 @@ export const dossierDuModele = (id) => join(DOSSIER, id);
 /** Copie un modèle de départ dans `cible`, au nom du projet. */
 export function copierModele(id, cible, { nom, libelle }) {
   cpSync(dossierDuModele(id), cible, { recursive: true });
+  nommerProjet(cible, { nom, libelle });
+}
+
+/** Met au nom d'un projet le contenu dont il part. */
+export function nommerProjet(cible, { nom, libelle }) {
   const fichier = join(cible, 'app.json');
   writeFileSync(fichier, `${JSON.stringify({ ...JSON.parse(readFileSync(fichier, 'utf8')), name: nom, label: libelle }, null, 2)}\n`);
 }

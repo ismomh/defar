@@ -3,7 +3,7 @@
 // heures à l'horloge de la personne.
 import { LIBELLES_DROITS } from './droits.js';
 import { MODELES } from './modeles.js';
-import { document, echapper, GRILLE, icone } from './pages.js';
+import { document, echapper, GRILLE, icone, POLITIQUE_PAGES } from './pages.js';
 
 /** Au-delà, la liste se resserre et se filtre. */
 const GRANDE_LISTE = 10;
@@ -119,14 +119,34 @@ ${archives.length ? `<details class="archives"><summary class="det">${pluriel(ar
 
 const choix = (nom, valeur, coche, { libelle, texte }) => `<label class="choix"><input type="radio" name="${nom}" value="${valeur}"${coche ? ' checked' : ''}><span><span class="fort">${echapper(libelle)}</span><span class="det">${echapper(texte)}</span></span></label>`;
 
+export const POLITIQUE_IMPORT = `${POLITIQUE_PAGES}; connect-src 'self'`;
+/** Dépôt, contrôle et compte rendu d'un projet exporté : dessinés par client/import.js. `taille` en Mo. */
+const zoneDImport = (taille, intact) => `<section class="groupe import" aria-labelledby="titre-import" data-taille="${taille}" data-intact="${echapper(intact)}"><h2 id="titre-import">Projet exporté</h2>
+<div class="depot" data-depot><p>Déposez ici le fichier .zip exporté d'un studio.<span class="cap">${taille} Mo au plus. Rien n'est créé avant votre accord.</span></p><button type="button" class="b" data-choisir>Choisir un fichier</button><input type="file" accept=".zip,application/zip" aria-label="Fichier exporté" hidden></div>
+<div data-resultat aria-live="polite"></div></section>`;
+
+/** « Importer dans … » : `empeche` { code, texte } dit pourquoi ce n'est pas possible maintenant. */
+export function pageImporter({ personne, motDePasse, projet, version, taille, empeche }) {
+  const retour = `/p/${projet.id}/#/versions`;
+  const annuler = `<a class="b est-nu" href="${retour}">Annuler</a>`;
+  return pageConnectee({ titre: `Importer dans ${projet.libelle}`, personne, motDePasse, scripts: ['/import.js'], corps: `<main class="etroite">
+<div><a href="${retour}">Revenir aux versions</a><h1>Importer dans ${echapper(projet.libelle)}</h1><p class="det">Le contenu importé est comparé au projet, puis placé dans un brouillon.</p></div>
+${empeche ? `<section class="note est-neutre">${empeche.code === 'brouillon-ouvert' ? '<p class="fort">Un brouillon est en cours dans ce projet.</p><p class="det">Publiez-le ou abandonnez-le avant d\'importer : un import ne se mélange jamais à un travail en cours.</p>' : `<p class="fort">${echapper(empeche.texte)}</p><p class="det">Attendez que la main soit rendue, ou reprenez-la depuis la barre du projet, puis revenez ici.</p>`}</section><div class="gestes">${annuler}</div>`
+    : `<form novalidate data-importer="/studio/projets/${projet.id}">${zoneDImport(taille, 'Votre projet n\'a pas changé.')}
+<div class="groupe" data-differences hidden><h2>Ce qui changerait dans ${echapper(projet.libelle)}</h2><p class="det">${version ? `Par rapport à la version du ${jour(version.date)}. ` : ''}Rien n'est écrasé : ces changements entrent dans un brouillon, que vous relisez avant de publier.</p><ul class="puces"></ul></div>
+<div class="gestes"><button type="submit" class="b est-accent" hidden>Ouvrir un brouillon avec ce contenu</button>${annuler}</div></form><noscript><p class="note">L'import d'un fichier demande JavaScript dans votre navigateur.</p></noscript>`}
+</main>` });
+}
+
 /** « Nouveau projet » : le nom et le point de départ ; `erreur` porte sur le nom. */
-export function pageNouveau({ personne, motDePasse, nom = '', depart = 'vide', modele, erreur = null }) {
-  return pageConnectee({ titre: 'Nouveau projet', personne, motDePasse, corps: `<main class="etroite">
+export function pageNouveau({ personne, motDePasse, nom = '', depart = 'vide', modele, taille, erreur = null }) {
+  return pageConnectee({ titre: 'Nouveau projet', personne, motDePasse, scripts: ['/import.js'], corps: `<main class="etroite">
 <div><a href="/">Mes projets</a><h1>Nouveau projet</h1><p class="det">Vous en serez le responsable. Le nom se change plus tard.</p></div>
-<form method="post" action="/nouveau" novalidate>
+<form method="post" action="/nouveau" novalidate data-importer="/studio/projets">
 <div class="champ"><label for="nom">Nom du projet</label><input id="nom" name="nom" maxlength="80" autocomplete="off" value="${echapper(nom)}" required${erreur ? ' autofocus aria-invalid="true"' : ''} aria-describedby="aide-nom"><p id="aide-nom" class="${erreur ? 'faute' : 'cap'}">${echapper(erreur ?? 'Le nom que verront ses membres, par exemple « Demandes de matériel ».')}</p></div>
-<fieldset><legend>Point de départ</legend><div class="boite">${choix('depart', 'vide', depart !== 'modele', { libelle: 'Vide', texte: 'Vous décrivez tout vous-même.' })}${choix('depart', 'modele', depart === 'modele', { libelle: 'À partir d\'un modèle de départ', texte: 'Son contenu est copié dans votre projet. Aucun lien ensuite : si le modèle change, votre projet ne bouge pas.' })}</div></fieldset>
+<fieldset><legend>Point de départ</legend><div class="boite">${choix('depart', 'vide', depart === 'vide', { libelle: 'Vide', texte: 'Vous décrivez tout vous-même.' })}${choix('depart', 'modele', depart === 'modele', { libelle: 'À partir d\'un modèle de départ', texte: 'Son contenu est copié dans votre projet. Aucun lien ensuite : si le modèle change, votre projet ne bouge pas.' })}<div data-avec-script hidden>${choix('depart', 'importe', false, { libelle: 'Importer un projet exporté', texte: 'Un fichier obtenu par « Exporter », ici ou dans un autre studio.' })}</div></div></fieldset>
 <fieldset class="modeles"><legend>Modèle de départ</legend><div class="boite">${Object.entries(MODELES).map(([id, m]) => choix('modele', id, id === modele, m)).join('')}</div></fieldset>
+${zoneDImport(taille, 'Rien n\'a été créé.')}
 <div class="gestes"><button type="submit" class="b est-accent">Créer le projet</button><a class="b est-nu" href="/">Annuler</a></div>
 </form></main>` });
 }

@@ -239,15 +239,15 @@ describe('Studio Web : projets, membres et travail', () => {
     const G = '/studio/projets/gestion-salles';
     const export1 = await qui.fatou.archive('GET', `${G}/archive`);
     assert.equal(export1.status, 200, 'un lecteur exporte aussi');
-    assert.match(export1.entetes.get('content-disposition'), /^attachment; filename="gestion-salles-v\d+\.zip"$/);
+    assert.match(export1.entetes.get('content-disposition'), /^attachment; filename="gestion-salles-\d{4}-\d\d-\d\d\.zip"$/);
     assert.equal((await qui.paul.archive('GET', `${G}/archive`)).status, 404);
     assert.equal((await qui.fatou.archive('GET', `${G}/archive?version=${'0'.repeat(40)}`)).status, 404);
 
     // Ce projet contient du code : il n'entre pas comme projet neuf, et le code du projet présent n'est pas touché.
     const refuse = await qui.awa.archive('POST', '/studio/projets/importer?libelle=Salles', export1.octets);
-    assert.deepEqual([refuse.status, refuse.corps.code], [422, 'archive-refusee']);
-    assert.match(refuse.corps.details[0], /contient du code/);
-    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, export1.octets)).corps.code, 'archive-refusee');
+    assert.deepEqual([refuse.status, refuse.corps.code], [422, 'contient-du-code']);
+    assert.ok(refuse.corps.details.length);
+    assert.equal((await qui.moussa.archive('POST', `${G}/importer`, export1.octets)).corps.code, 'contient-du-code');
 
     const { noms, lire } = ouvrirZip(export1.octets);
     const sansCode = noms.filter((n) => !n.includes('/implementations/')).map((n) => [n, n.endsWith('/reservations/domain.json') ? lire(n).toString().replace('"singular": "Salle"', '"singular": "Salle de réunion"') : lire(n)]);
@@ -257,11 +257,31 @@ describe('Studio Web : projets, membres et travail', () => {
     for (const p of ['fatou', 'awa']) assert.deepEqual(await qui[p].archive('POST', `${G}/importer`, archive).then((x) => [x.status, x.corps.code]), [403, 'droit-insuffisant'], `${p} n'importe pas dans ce projet`);
     assert.equal((await qui.moussa.archive('POST', `${G}/importer`, archive, { origin: 'https://ailleurs.exemple' })).status, 403);
     const avant = source('gestion-salles', 'modules/reservations/domain.json');
+
+    // Le contrôle dit ce que contient le fichier et ce qui changerait, sans rien créer ni prendre la main.
+    await qui.moussa.appeler('POST', `${G}/main`, { action: 'rendre' });
+    const projets = readdirSync(join(banc.donnees, 'projets'));
+    const controle = await qui.moussa.archive('POST', `${G}/controler`, archive);
+    assert.equal(controle.status, 200, JSON.stringify(controle.corps));
+    assert.match(controle.corps.changements.map((c) => c.resume).join('\n'), /Salle de réunion/);
+    assert.ok(!/implémentation/i.test(JSON.stringify(controle.corps.changements)), 'le code du projet reste');
+    assert.deepEqual((await qui.moussa.archive('POST', `${G}/controler`, identique)).corps.changements, []);
+    const { contenu } = (await qui.awa.archive('POST', '/studio/projets/controler', archive)).corps;
+    assert.equal(contenu.libelle, 'Gestion des salles');
+    assert.match(contenu.version.date, /^\d{4}-/);
+    assert.ok(contenu.entites && contenu.ecrans && contenu.roles && contenu.partages.length === 2);
+    assert.equal((await qui.awa.archive('POST', `${G}/controler`, archive)).status, 403);
+    assert.equal((await qui.paul.archive('POST', `${G}/controler`, archive)).status, 404);
+    assert.equal((await qui.moussa.appeler('GET', `${G}/main`)).corps.main, null);
+    assert.equal((await qui.moussa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert, null);
+    assert.deepEqual(readdirSync(join(banc.donnees, 'projets')), projets);
+
     const brouillon = await qui.moussa.archive('POST', `${G}/importer`, archive);
     assert.equal(brouillon.status, 201, JSON.stringify(brouillon.corps));
     assert.match(brouillon.corps.changements.join('\n'), /Salle de réunion/);
     assert.equal(source('gestion-salles', 'modules/reservations/domain.json'), avant);
     assert.ok(existsSync(join(banc.donnees, 'projets/gestion-salles/.defar/brouillon/projet/modules/reservations/implementations')), 'le code du projet reste');
+    assert.equal((await qui.moussa.archive('POST', `${G}/controler`, archive)).corps.code, 'brouillon-ouvert');
     await qui.moussa.appeler('POST', `${P}/api/brouillon/abandonner`);
     await qui.moussa.appeler('POST', `${G}/main`, { action: 'rendre' });
 
@@ -269,8 +289,10 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal(neuf.status, 201, JSON.stringify(neuf.corps));
     assert.deepEqual([neuf.corps.id, neuf.corps.droit], ['salles-importees', 'responsable']);
     const { versions } = (await qui.awa.appeler('GET', '/studio/projets/salles-importees/versions')).corps;
-    assert.deepEqual(versions.map((v) => v.par.nom), ['Awa Exemple']);
-    assert.equal((await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).status, 200);
+    assert.deepEqual(versions, [], 'jamais publié : son contenu est dans un premier brouillon');
+    const projet = (await qui.awa.appeler('GET', '/p/salles-importees/api/projet')).corps;
+    assert.deepEqual([projet.app.nom, projet.app.label, projet.validation.erreurs], ['salles-importees', 'Salles importées', 0]);
+    assert.equal((await qui.awa.appeler('GET', '/studio/projets/salles-importees')).corps.depart, 'importe');
     assert.equal((await qui.awa.archive('POST', '/studio/projets/importer?libelle=X', Buffer.alloc(51 * 1024 * 1024))).status, 413);
     assert.ok(!existsSync(join(banc.donnees, 'projets/x')));
   });

@@ -70,7 +70,7 @@ function parOuCommencer({ depart, droit }, aUnCycle) {
     ? [['#/besoin', 'list-check', 'Écrire le besoin', 'Ce que l\'application doit permettre, en quelques phrases.'], ['#/modele/objets', 'box', 'Créer un premier objet géré', 'Ce que l\'on suit : une demande, un matériel, un dossier.'], ['#/modele/ecrans', 'monitor', 'Créer un écran', 'Une liste ou une fiche, à partir de l\'objet.']]
     : [['#/modele/objets', 'box', 'Relire les objets gérés', 'Renommez-les et ajustez leurs attributs.'], aUnCycle ? ['#/modele/cycles', 'flow', 'Relire le cycle de vie', 'Les états, et qui valide.'] : ['#/modele/ecrans', 'monitor', 'Relire les écrans', 'Ce que chacun voit et saisit.'], ['#/modele/droits', 'shield', 'Relire les droits', 'Qui voit et fait quoi dans l\'application.']];
   return `<section class="studio-section" aria-labelledby="studio-commencer" data-arrivee><h2 id="studio-commencer">Par où commencer</h2>
-<p>${vide ? 'Le projet est vide. Voici dans quel ordre commencer ; rien n\'est obligatoire.' : 'Le contenu du modèle de départ est copié dans votre brouillon. Il est à vous : adaptez-le librement.'}</p>
+<p>${vide ? 'Le projet est vide. Voici dans quel ordre commencer ; rien n\'est obligatoire.' : `Le contenu ${depart === 'importe' ? 'du fichier importé' : 'du modèle de départ'} est copié dans votre brouillon. Il est à vous : adaptez-le librement.`}</p>
 <div class="studio-liste">${lignes.map((l) => lienLigne(...l)).join('')}</div>
 <p class="studio-petit">Tout s'enregistre dans le brouillon. Quand il vous convient, publiez une première version.${droit === 'responsable' ? ' Vous êtes responsable du projet.' : ''}</p></section>
 `;

@@ -4,7 +4,7 @@
 // Passerelle d'essai sur des données temporaires (tests/studio-web/banc.js), personnes et projets fictifs. Demande
 // Playwright. Étapes 1 à 5 du travail P7 : connexion et mots de passe, accueil et création, barre de
 // contexte et prise en main, essai (`3bis`, demande clients/web/dist), publication et versions (4), membres (5), administration (6),
-// états (7). `--etape 3` : cette
+// états (7), import (8). `--etape 3` : cette
 // étape seule.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { creerComptes } from '../src/studio-web/comptes.js';
 import { Refus } from '../src/studio-web/registre.js';
+import { archivesDEssai } from '../tests/studio-web/archives.js';
 import { ouvrirBanc } from '../tests/studio-web/banc.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -412,6 +413,68 @@ try {
       banc.registre.retirerMembre(id, banc.idDe('awa'), banc.registre.personne(banc.idDe('moussa')));
       await page.getByRole('heading', { name: 'Vous n\'êtes plus membre' }).waitFor();
       await prendre('55-retrait');
+      await contexte.close();
+    }
+  }
+
+  // Étape 8 : import d'un projet exporté, projet neuf puis projet présent.
+  if (themes('8').length) {
+    const salles = await banc.installer('gestion-salles', { awa: 'responsable' }, 'Réservation de salles');
+    const fichiers = archivesDEssai();
+    for (const [theme, colorScheme] of themes('8')) {
+      const { page, contexte } = await session('awa', { colorScheme });
+      const prendre = (n) => page.screenshot({ path: join(sortie, `${n}-${theme}.jpg`), type: 'jpeg', quality: 80, fullPage: true });
+      const deposer = (f) => page.locator('input[type="file"]').setInputFiles({ name: f.nom, mimeType: 'application/zip', buffer: f.octets });
+      const autre = () => page.getByRole('button', { name: 'Choisir un autre fichier' }).click();
+      const titre = (name) => page.getByRole('heading', { name }).waitFor();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${adresse}/nouveau`);
+      await page.getByLabel('Importer un projet exporté').check();
+      await prendre('57-import-depot');
+      await page.route('**/controler', async (r) => { await new Promise((ok) => { setTimeout(ok, 1500); }); await r.continue(); });
+      await deposer(fichiers.accepte);
+      await page.getByText('Contrôle du fichier en cours').waitFor();
+      await prendre('58-import-controle');
+      await titre('Ce fichier peut être importé');
+      await page.unroute('**/controler');
+      await prendre('59-import-accepte');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await prendre('66-import-telephone');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByRole('button', { name: 'Changer de fichier' }).click();
+      const limites = banc.registre.limites();
+      for (const [n, f, attendu] of [
+        ['60-import-code', fichiers.code, 'Le fichier contient du code'],
+        ['61-import-module', fichiers.module, 'Un module manque dans ce studio'],
+        ['62-import-format', { nom: 'photos-du-site.zip', octets: Buffer.from('pas une archive') }, 'Ce n\'est pas un projet exporté'],
+      ]) {
+        await deposer(f);
+        await titre(attendu);
+        await prendre(n);
+        await autre();
+      }
+      banc.registre.definirLimites({ ...limites, tailleProjet: 2 });
+      await page.reload();
+      await page.getByLabel('Importer un projet exporté').check();
+      await deposer({ nom: 'plans-des-sites.zip', octets: Buffer.alloc(3 * 1024 * 1024) });
+      await titre('Le fichier est trop gros');
+      await prendre('63-import-taille');
+      banc.registre.definirLimites(limites);
+      await page.goto(`${adresse}/importer/${salles}`);
+      await deposer(fichiers.accepte);
+      await titre('Ce qui changerait dans');
+      await prendre('64-import-existant');
+      await page.getByRole('button', { name: 'Ouvrir un brouillon avec ce contenu' }).click();
+      await page.waitForURL(/#\/brouillon$/);
+      await page.goto(`${adresse}/importer/${salles}`);
+      await page.getByText('Un brouillon est en cours').waitFor();
+      await prendre('65-import-occupe');
+      await page.goto(`${adresse}/p/${salles}/`);
+      await page.evaluate(async (p) => fetch(`/p/${p}/api/brouillon/abandonner`, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-defar-jeton': '' } }), salles);
+      await page.goto(`${adresse}/p/${salles}/#/versions`);
+      await page.getByRole('link', { name: 'Importer dans ce projet…' }).waitFor();
+      await page.getByText('Lecture des versions').waitFor({ state: 'detached' });
+      await page.screenshot({ path: join(sortie, `67-versions-importer-${theme}.jpg`), type: 'jpeg', quality: 80 });
       await contexte.close();
     }
   }

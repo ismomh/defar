@@ -52,7 +52,7 @@
 
 ### Publication et versions
 
-> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; le fichier exporté porte le numéro de la version (`<projet>-v3.zip`) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » est dans l'écran « Membres ». « Importer dans ce projet » viendra avec l'import.
+> **Étape faite le 22 décembre 2026** (captures 26 à 33). Différences avec la maquette : la barre du haut ne dit pas « 1 scénario en échec » (la page Publier et la liste des versions le disent) ; l'icône du menu « Versions » est une horloge ; deux versions du même jour se distinguent par leur heure ; la phrase « Version publiée » s'affiche en bandeau au-dessus du titre. La case « Faire publier par une autre personne » est dans l'écran « Membres ». « Importer dans ce projet » est venu avec l'import.
 
 | Sujet | État | Ce qui manque côté serveur |
 |---|---|---|
@@ -100,6 +100,8 @@
 | Projet archivé, taille atteinte | Absent | voir Administration |
 
 ### Export et import
+
+> **Étape faite le 22 décembre 2026** (captures 57 à 67). Différences avec la maquette : le module absent est nommé par son nom technique, le seul que porte le fichier ; un projet neuf naît « Jamais publié », son contenu dans un premier brouillon ; un message de plus quand une autre personne a la main, et quand le fichier est identique au projet. L'import demande JavaScript ; sans lui, l'option ne s'affiche pas.
 
 **La partie serveur est déjà écrite**, avec l'export et l'import de `docs/studio-web.md`. L'import n'a donc pas à attendre, une fois ces points repris :
 

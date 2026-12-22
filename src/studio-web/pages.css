@@ -121,7 +121,8 @@ legend { padding: 0 0 8px; font-weight: 500; }
 .choix input { flex-shrink: 0; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
 .choix span span { display: block; }
 /* Les modèles ne se montrent qu'avec leur point de départ. */
-form:has(input[name="depart"][value="vide"]:checked) .modeles { display: none; }
+form:has(input[name="depart"]:not([value="modele"]):checked) .modeles { display: none; }
+form:has(input[name="depart"]):not(:has(input[value="importe"]:checked)) .import { display: none; }
 .gestes { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 @media (max-width: 760px) {
   .large { padding: 24px 16px 48px; }
@@ -159,6 +160,28 @@ body.essai { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
   .essai-vide { padding: 16px; }
   .essai-vide .boite { padding: 20px 16px; }
 }
+
+/* Import d'un projet exporté. */
+[data-differences] h2 { font-size: 15px; line-height: 20px; font-weight: 600; }
+[data-avec-script] { border-top: 1px solid var(--hairline); }
+.depot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 24px; border: 1px dashed var(--field-border); border-radius: 12px; }
+.depot.est-survole { border-color: var(--accent); background: var(--surface-muted); }
+.depot p { flex: 1 1 260px; }
+.depot .cap { display: block; }
+[data-resultat]:empty { position: absolute; }
+.resultat { padding: 20px; display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.resultat h3 { font-size: 15px; line-height: 20px; font-weight: 600; }
+.resultat h3:focus { outline: none; }
+.resultat-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.resultat-tete > div { flex: 1 1 260px; }
+.resultat > .b { align-self: flex-start; margin-top: 4px; }
+.resultat dl { display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); gap: 7px 16px; margin-top: 4px; }
+.resultat dt { color: var(--ink-secondary); }
+.puces { display: flex; flex-direction: column; gap: 7px; list-style: none; overflow-wrap: anywhere; }
+.puces li { display: flex; gap: 10px; }
+.puces li::before { content: ""; flex-shrink: 0; width: 5px; height: 5px; margin-top: 7px; border-radius: 50%; background: var(--ink-secondary); }
+.etroite .b:disabled { border-color: transparent; background: var(--surface-control); color: var(--ink-secondary); opacity: 1; }
+@media (max-width: 760px) { .etroite .b { min-height: 44px; } }
 
 /* États : projet introuvable, trop de projets ouverts, projet qui s'ouvre, chargement de l'accueil. */
 .studio { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }

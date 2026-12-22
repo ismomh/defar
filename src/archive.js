@@ -11,18 +11,20 @@ import { ErreurZip, ouvrirZip } from './tableur/zip.js';
 const MIO = 1024 * 1024;
 export const LIMITES_ARCHIVE = { taille: 20 * MIO, decompressee: 60 * MIO, fichiers: 3000, chemin: 240, profondeur: 100 };
 const REFUS_MONTRES = 10;
+/** À la racine d'une archive exportée d'un studio : la version qu'elle contient, en clair. Jamais relue comme du modèle. */
+const FICHE_VERSION = 'VERSION.txt';
 
 /** Archive refusée ; `refus` : une phrase par fichier en cause. */
 export class ErreurArchive extends Error {
   constructor(message, { refus = [], code = 'archive-refusee' } = {}) { super(message); this.name = 'ErreurArchive'; this.refus = refus; this.code = code; }
 }
 
-/** Octets de l'archive d'un dossier de projet, rangé sous `racine/` : fichiers cachés, liens et node_modules exclus. */
-export function archiverProjet(dossier, racine) {
-  const entrees = [];
+/** Octets de l'archive d'un dossier de projet, rangé sous `racine/` : fichiers cachés, liens et node_modules exclus. `version` : { date, phrase }. */
+export function archiverProjet(dossier, racine, { version = null } = {}) {
+  const entrees = version ? [[`${racine}/${FICHE_VERSION}`, Buffer.from(`Date : ${version.date}\nVersion : ${version.phrase}\n`)]] : [];
   const parcourir = (rel) => {
     for (const e of readdirSync(join(dossier, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+      if (e.name.startsWith('.') || e.name === 'node_modules' || (version && !rel && e.name === FICHE_VERSION)) continue;
       const chemin = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) parcourir(chemin);
       else if (e.isFile()) entrees.push([`${racine}/${chemin}`, readFileSync(join(dossier, chemin))]);
@@ -47,15 +49,35 @@ function defautDuDocument(doc) {
   return null;
 }
 
-/** Texte montrable d'un nom venu de l'archive. */
-const montrer = (nom) => `« ${nom.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '?').slice(0, 120)} »`;
+/** Libellé des parties à développer d'un document du modèle, où qu'elles soient. */
+function partiesADevelopper(doc) {
+  const noms = [];
+  const pile = [[doc, null, null]];
+  while (pile.length) {
+    const [v, cle, parent] = pile.pop();
+    const label = typeof v.label === 'string' ? v.label : null;
+    if (v.toImplement === true) noms.push(label ?? parent ?? cle);
+    for (const [k, x] of Object.entries(v)) if (x && typeof x === 'object') pile.push([x, k, label]);
+  }
+  return noms.filter(Boolean);
+}
 
-/** Contenu d'une archive, contrôlé : { fichiers: Map(chemin → octets), ignores: [chemin] }. */
+/** Version écrite dans l'archive par l'export, si elle se lit : { date, phrase }. */
+function lireFicheVersion(contenu) {
+  const [, date, phrase] = /^Date : (\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d))\nVersion : (.{1,300})\n?$/.exec(contenu.toString('utf8')) ?? [];
+  return phrase && !Number.isNaN(Date.parse(date)) ? { date, phrase: net(phrase) } : null;
+}
+
+const net = (texte) => texte.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '?');
+/** Texte montrable d'un nom venu de l'archive. */
+const montrer = (nom) => `« ${net(nom).slice(0, 120)} »`;
+
+/** Contenu d'une archive, contrôlé : { fichiers: Map(chemin → octets), ignores: [chemin], version }. */
 export function lireArchive(octets, { taille = LIMITES_ARCHIVE.taille, decompressee = LIMITES_ARCHIVE.decompressee } = {}) {
   if (octets.length > taille) throw new ErreurArchive(`archive trop grande : ${tailleLisible(taille)} au plus`);
   let zip;
   try { zip = ouvrirZip(octets, { decompressionMax: decompressee }); } catch (e) {
-    if (e instanceof ErreurZip) throw new ErreurArchive('ce fichier n\'est pas une archive .zip lisible');
+    if (e instanceof ErreurZip) throw new ErreurArchive('ce fichier n\'est pas une archive .zip lisible', { code: 'pas-un-projet' });
     throw e;
   }
   // Dossiers, et fichiers qu'un poste ajoute en refaisant l'archive : sans contenu pour nous.
@@ -64,22 +86,27 @@ export function lireArchive(octets, { taille = LIMITES_ARCHIVE.taille, decompres
   // Le projet est à la racine de l'archive, ou dans son unique dossier.
   const premier = noms[0]?.split('/')[0];
   const prefixe = !noms.includes('app.json') && noms.every((n) => n.startsWith(`${premier}/`)) ? `${premier}/` : '';
-  if (!noms.includes(`${prefixe}app.json`)) throw new ErreurArchive('cette archive ne contient pas de projet : app.json est introuvable');
+  if (!noms.includes(`${prefixe}app.json`)) throw new ErreurArchive('cette archive ne contient pas de projet : app.json est introuvable', { code: 'pas-un-projet' });
 
   const fichiers = new Map();
   const ignores = [];
   const refus = [];
+  const parties = new Set();
+  let codes = 0;
+  let version = null;
   for (const nom of noms) {
     const rel = nom.slice(prefixe.length);
     const refuser = (raison) => refus.push(`${montrer(rel)} : ${raison}`);
     if (rel.length > LIMITES_ARCHIVE.chemin) { refuser('chemin trop long'); continue; }
     if (/[\\:\u0000-\u001f\u007f]/.test(nom) || nom.split('/').some((s) => s === '' || s.startsWith('.'))) { refuser('chemin non admis ou fichier caché'); continue; }
     if (estImplementation(rel)) {
+      codes += 1;
       refuser('partie à implémenter : un projet qui contient du code est installé par l\'exploitant du studio');
       continue;
     }
     // Versions livrées : l'histoire de l'application d'origine, qu'un import ne reprend pas.
     if (rel.startsWith(`${DOSSIER_VERSIONS}/`)) { ignores.push(rel); continue; }
+    if (rel === FICHE_VERSION) { try { version = lireFicheVersion(zip.lire(nom)); } catch (e) { if (!(e instanceof ErreurZip)) throw e; } continue; }
     const ressource = sousRacineDeRessources(rel);
     if (!ressource && /\.(md|txt)$/i.test(rel)) { ignores.push(rel); continue; }
     if (!ressource && !cheminDeProjetValide(rel)) { refuser('ni un fichier du modèle, ni une ressource à sa place'); continue; }
@@ -98,21 +125,25 @@ export function lireArchive(octets, { taille = LIMITES_ARCHIVE.taille, decompres
       try { doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(contenu)); } catch { refuser('JSON illisible'); continue; }
       const defaut = defautDuDocument(doc);
       if (defaut) { refuser(defaut); continue; }
+      for (const p of partiesADevelopper(doc)) parties.add(net(p).slice(0, 120));
     }
     fichiers.set(rel, contenu);
   }
   // Deux chemins où l'un est le dossier de l'autre ne peuvent pas être écrits ensemble.
   for (const rel of fichiers.keys()) for (let i = rel.indexOf('/'); i > 0; i = rel.indexOf('/', i + 1)) if (fichiers.has(rel.slice(0, i))) refus.push(`${montrer(rel)} : ${montrer(rel.slice(0, i))} est aussi un fichier`);
+  // Du code seul en cause : les parties à développer se nomment mieux que ses fichiers.
+  if (codes && refus.length === codes) throw new ErreurArchive('ce projet contient du code écrit par un développeur, qui n\'entre pas par un import', { refus: [...parties].sort((a, b) => a.localeCompare(b, 'fr')).slice(0, REFUS_MONTRES), code: 'contient-du-code' });
   if (refus.length) throw new ErreurArchive(`archive refusée : ${refus.length} fichier${refus.length > 1 ? 's' : ''} en cause`, { refus: refus.slice(0, REFUS_MONTRES) });
-  return { fichiers, ignores };
+  return { fichiers, ignores, version };
 }
 
 /**
  * Écrit le contenu contrôlé d'une archive dans un dossier vide, et vérifie qu'il s'ouvre : un modèle à compléter est
- * admis (le studio montre ses anomalies), un fichier que ses schémas refusent ne l'est pas. Rend { fichiers, ignores }.
+ * admis (le studio montre ses anomalies) ; un fichier que ses schémas refusent, ou un module du catalogue absent d'ici, ne
+ * l'est pas. Rend { fichiers, ignores, version, anomalies }.
  */
 export async function extraireArchive(octets, dossier, { catalogue, taille, decompressee } = {}) {
-  const { fichiers, ignores } = lireArchive(octets, { taille, decompressee });
+  const { fichiers, ignores, version } = lireArchive(octets, { taille, decompressee });
   for (const [rel, contenu] of fichiers) {
     mkdirSync(dirname(join(dossier, rel)), { recursive: true });
     writeFileSync(join(dossier, rel), contenu, { flag: 'wx' });
@@ -120,5 +151,14 @@ export async function extraireArchive(octets, dossier, { catalogue, taille, deco
   const { anomalies } = await validerEspace(ouvrirEspace(dossier, { catalogue }));
   const formes = anomalies.filter((a) => a.code === 'schema' && a.gravite === 'erreur');
   if (formes.length) throw new ErreurArchive('le modèle de cette archive n\'a pas la forme attendue', { refus: formes.slice(0, REFUS_MONTRES).map((a) => `${montrer(a.fichier)} ${a.chemin} : ${a.message}`) });
-  return { fichiers: fichiers.size, ignores, anomalies: anomalies.filter((a) => a.gravite === 'erreur').length };
+  const manquants = anomalies.filter((a) => a.fichier === 'app.json' && ['module-catalogue-introuvable', 'version-incompatible'].includes(a.code));
+  if (manquants.length) {
+    const { catalog } = JSON.parse(fichiers.get('app.json')).modules;
+    const nommer = (a) => {
+      const m = catalog[Number(a.chemin.split('/')[3])];
+      return `${m.name}, version ${m.version}${a.code === 'version-incompatible' ? ` (ce studio a la ${JSON.parse(readFileSync(join(catalogue, m.name, 'module.json'), 'utf8')).version})` : ''}`;
+    };
+    throw new ErreurArchive('le projet s\'appuie sur un module partagé que ce studio n\'a pas', { refus: [...new Set(manquants.map(nommer))].slice(0, REFUS_MONTRES), code: 'module-absent' });
+  }
+  return { fichiers: fichiers.size, ignores, version, anomalies: anomalies.filter((a) => a.gravite === 'erreur').length };
 }
