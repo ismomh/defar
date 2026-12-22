@@ -346,7 +346,8 @@ public class SocleMoteurAutoConfiguration {
 
         @Bean
         DemarrageEssai demarrageEssai(Magasin magasin, Moteur moteur, Environment environnement) {
-            return new DemarrageEssai(magasin, moteur, environnement.getProperty("spring.flyway.table", "flyway_schema_history"));
+            return new DemarrageEssai(magasin, moteur, environnement.getProperty("spring.flyway.table", "flyway_schema_history"),
+                    environnement.getProperty("defar.essai.reprendre"));
         }
     }
 }

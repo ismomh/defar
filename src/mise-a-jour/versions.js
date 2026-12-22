@@ -4,6 +4,9 @@
 //
 //   releases/<version>/release.json   version, statut (« prepared » ou « inService »), dates, départ, empreintes
 //   releases/<version>/model.json     modèle résolu livré
+//   releases/<version>/trial.json     son jeu d'essai (données fictives, personas), sans les scénarios
+//   releases/<version>/scenarios.json scénarios joués à cheval sur la mise à jour (./scenarios.js) ; ils attendent dans
+//                                     releases/scenarios.json jusqu'à la mise en service
 //   releases/<version>/update.json    décisions de l'analyste pour y passer depuis la version en service (./decisions.js)
 //   releases/<version>/rehearsal.json compte rendu de sa répétition sur une copie de la base (./repetition.js) ; il
 //                                     attend dans releases/rehearsal.json jusqu'à la mise en service
@@ -24,6 +27,7 @@ import { verifierProjet } from '../validateur.js';
 import { comparer, lireVersion } from '../versions.js';
 import { avecCircuitsGardes, circuitsGardes } from './circuits.js';
 import { decider, FORMAT_DECISIONS, plierLesDecisions } from './decisions.js';
+import { traducteur } from './noms.js';
 import { calculerPlan, renommagesDepuis } from './plan.js';
 import { compteRenduConforme, empreinteDuPlan, feuilleDeRepetition } from './repetition.js';
 
@@ -32,6 +36,8 @@ const FICHIERS = { model: 'model.json', renames: 'renames.json' };
 const FICHIER_DECISIONS = 'update.json';
 const FICHIER_REPETITION = 'rehearsal.json';
 const FICHIER_A_VENIR = 'decisions.json';
+const FICHIER_ESSAI = 'trial.json';
+export const FICHIER_SCENARIOS = 'scenarios.json';
 
 export class ErreurMiseAJour extends Error {
   constructor(message, code, details = {}) {
@@ -72,8 +78,8 @@ function verifierArchive(racine, nom) {
     const chemin = join(racine, nom, fichier);
     if (!existsSync(chemin) || empreinte(readFileSync(chemin, 'utf8')) !== fiche.fingerprints?.[cle]) refuser(`a un ${fichier} absent ou modifié`);
   }
-  // Facultatifs : aucune décision prise, pas encore de répétition, ou une archive d'avant elles.
-  for (const [cle, fichier] of [['update', FICHIER_DECISIONS], ['rehearsal', FICHIER_REPETITION]]) {
+  // Facultatifs : aucune décision prise, pas encore de répétition, aucun scénario, ou une archive d'avant eux.
+  for (const [cle, fichier] of [['update', FICHIER_DECISIONS], ['rehearsal', FICHIER_REPETITION], ['trial', FICHIER_ESSAI], ['scenarios', FICHIER_SCENARIOS]]) {
     const chemin = join(racine, nom, fichier);
     if ((existsSync(chemin) ? empreinte(readFileSync(chemin, 'utf8')) : undefined) !== fiche.fingerprints[cle]) refuser(`a un ${fichier} absent ou modifié`);
   }
@@ -135,6 +141,24 @@ export function livraisonArchivee(dossierProjet, modele) {
     feuille: feuilleDeRepetition({ ...entre, modele: fiche.fingerprints.model }),
     depuis: fiche.from, statut: fiche.status, decisions: arrivee.decisions, modele: avecCircuitsGardes(modele, gardesDe(dossierProjet, fiche.version)),
     enAttente: plan.lines.filter((l) => l.kind === 'approval' && l.question && !l.decision).map(({ code, element, text }) => ({ code, element, choice: 'pending', value: text })),
+  };
+}
+
+/**
+ * La version en service telle qu'elle a été livrée, pour la rejouer à l'essai : son modèle avec les circuits qu'il
+ * garde, son jeu d'essai (null pour une archive d'avant lui), et de quoi suivre une entité jusqu'à la version préparée.
+ */
+export function departDeLaMiseAJour(dossierProjet) {
+  const prepare = planPrepare(dossierProjet);
+  if (!prepare) return null;
+  const { from } = prepare.fiche;
+  const essai = join(dossierProjet, DOSSIER_VERSIONS, from, FICHIER_ESSAI);
+  const { modele, renommages } = lireArchive(dossierProjet, from);
+  return {
+    modele: avecCircuitsGardes(modele, gardesDe(dossierProjet, from)),
+    essai: existsSync(essai) ? { ...JSON.parse(readFileSync(essai, 'utf8')), scenarios: [] } : null,
+    renommages,
+    entiteDe: traducteur(modele, prepare.renommages).entiteDe,
   };
 }
 
@@ -225,11 +249,11 @@ export function deciderMiseAJour(dossierProjet, reponse, { maintenant = () => ne
 const decisionsManquantes = (version, n) => new ErreurMiseAJour(`la version ${version} attend encore ${n} décision${n > 1 ? 's' : ''} : répondez-y d'abord`, 'decisions-manquantes');
 
 /** Modèle résolu d'un projet valide ; erreur projet-invalide sinon, avec les anomalies. */
-async function modeleDuProjet(dossierProjet, catalogue) {
+async function resoudreLeProjet(dossierProjet, catalogue) {
   const projet = await chargerProjet(dossierProjet, { catalogue });
   const { valide, anomalies } = verifierProjet(projet);
   if (!valide) throw new ErreurMiseAJour('le projet est invalide : corrigez-le avant de préparer une version', 'projet-invalide', { anomalies: anomalies.filter((a) => a.gravite === 'erreur') });
-  return resoudreProjet(projet).modele;
+  return resoudreProjet(projet);
 }
 
 /**
@@ -239,9 +263,10 @@ async function modeleDuProjet(dossierProjet, catalogue) {
  * @returns {Promise<{ fiche: object, remplacees: string[], plan: object | null }>} plan depuis la version en service (./plan.js)
  */
 export async function preparerVersion(dossierProjet, { catalogue, complete: entiere = false, maintenant = () => new Date() } = {}) {
-  const modele = await modeleDuProjet(dossierProjet, catalogue);
+  const { modele, essai } = await resoudreLeProjet(dossierProjet, catalogue);
   const trace = traceDesRenommages(dossierProjet);
-  const textes = { model: enTexte(modele), renames: enTexte(trace) };
+  const { scenarios: _, ...donneesDEssai } = essai;
+  const textes = { model: enTexte(modele), renames: enTexte(trace), trial: enTexte(donneesDEssai) };
   const { name, version } = modele.app;
   return transaction(dossierProjet, (tx) => {
     const versions = versionsArchivees(dossierProjet);
@@ -258,7 +283,7 @@ export async function preparerVersion(dossierProjet, { catalogue, complete: enti
     const fiche = {
       format: FORMAT_VERSION, application: name, version, status: 'prepared', preparedAt: maintenant().toISOString(),
       from: enService?.version ?? null,
-      fingerprints: { model: empreinte(textes.model), renames: empreinte(textes.renames) },
+      fingerprints: { model: empreinte(textes.model), renames: empreinte(textes.renames), trial: empreinte(textes.trial) },
     };
     const depart = enService && lireArchive(dossierProjet, enService.version);
     const prises = decisionsConnues(dossierProjet, versions);
@@ -270,6 +295,7 @@ export async function preparerVersion(dossierProjet, { catalogue, complete: enti
     for (const v of remplacees) if (v !== version) tx.supprimer(join(dossierProjet, DOSSIER_VERSIONS, v));
     const dossier = join(dossierProjet, DOSSIER_VERSIONS, version);
     for (const [cle, fichier] of Object.entries(FICHIERS)) tx.ecrire(join(dossier, fichier), textes[cle]);
+    tx.ecrire(join(dossier, FICHIER_ESSAI), textes.trial);
     if (gardees.length) tx.ecrire(join(dossier, FICHIER_DECISIONS), texteDesDecisions(fiche, gardees));
     else if (existsSync(join(dossier, FICHIER_DECISIONS))) tx.supprimer(join(dossier, FICHIER_DECISIONS));
     tx.ecrire(join(dossier, 'release.json'), enTexte(fiche));
@@ -339,6 +365,16 @@ export function declarerEnService(dossierProjet, version, { maintenant = () => n
         tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, FICHIER_REPETITION), texte);
       }
       tx.supprimer(fichierDeRepetition(dossierProjet));
+    }
+    // Les scénarios de cette mise à jour ne valent que pour elle : ils la suivent.
+    const scenarios = join(dossierProjet, DOSSIER_VERSIONS, FICHIER_SCENARIOS);
+    if (existsSync(scenarios)) {
+      const texte = readFileSync(scenarios, 'utf8');
+      if (fiche.from && JSON.parse(texte).from === fiche.from) {
+        declaree.fingerprints = { ...declaree.fingerprints, scenarios: empreinte(texte) };
+        tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, FICHIER_SCENARIOS), texte);
+      }
+      tx.supprimer(scenarios);
     }
     tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), enTexte(declaree));
     return declaree;

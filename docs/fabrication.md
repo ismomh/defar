@@ -268,9 +268,10 @@ Dès que le modèle déclare une reprise, le bon porte `reprise` (`src/fabricati
 
 Quand une version est en service et que le modèle fabriqué en diffère, le bon porte `miseAJour` (`src/fabrication/bon-mise-a-jour.js`, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), M11) : version de départ, réponses de l'analyste avec leur auteur et les pertes, renommages, changements faits d'office, répétition.
 
-- **Réserves** : version non préparée, décision en attente, répétition absente, périmée ou avec un écart, circuit ou état changé sans scénario de mise à jour. La répétition suit la livraison : elle manque donc d'ordinaire au premier bon.
+- **Réserves** : version non préparée, décision en attente, répétition absente, périmée ou avec un écart, circuit ou état changé qu'aucun scénario de mise à jour réussi n'éprouve, scénarios que la cible n'a pas pu jouer.
+- **Scénarios de mise à jour** ([`scenarios.md`](scenarios.md)) : joués au rang 3 par une cible qui a `essaiDeMiseAJour` (`spring-react`) ; un échec fait échouer le rang. Deux applications de plus sont construites, sous `<sortie>/mise-a-jour/`. La répétition suit la livraison : elle manque donc d'ordinaire au premier bon.
 - **Hors du champ** : le volume et la qualité des données réelles. Sans version en service, une ligne dit que l'application est supposée partir d'une base vide.
-- **Vérification** : `tests/bon-mise-a-jour.test.js`.
+- **Vérification** : `tests/bon-mise-a-jour.test.js`, `tests/scenarios-mise-a-jour.test.js`, et sur une vraie base `cibles/spring-react/outils/mise-a-jour-bout-en-bout.mjs` (CI).
 
 ## Cibles
 

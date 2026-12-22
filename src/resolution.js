@@ -689,6 +689,39 @@ function workflow(doc, M, F, nom, { expression, qualifierRegle, parametres }) {
   });
 }
 
+/**
+ * Étape d'un scénario du module M, références qualifiées. `qualifierRegle` vient des écritures du modèle ;
+ * `citerFichierDImport(etape)` rend la reprise et le fichier d'une étape import.
+ */
+export function resoudreEtape(M, e, { qualifierRegle, citerFichierDImport }) {
+  const q = (nom) => qualifier(M, nom);
+  const cible = (c) => (typeof c === 'string' ? c : { entity: q(c.entity), key: c.key });
+  const etape = { ...e };
+  for (const cle of ['create', 'list', 'emit', 'setting']) if (etape[cle]) etape[cle] = q(etape[cle]);
+  for (const cle of ['update', 'delete', 'read', 'on']) if (etape[cle] !== undefined) etape[cle] = cible(etape[cle]);
+  if (etape.screen) etape.screen = `${M}:${etape.screen}`;
+  if (etape.aggregate) {
+    const a = { ...etape.aggregate };
+    if (a.screen) a.screen = `${M}:${a.screen}`;
+    if (a.entity) a.entity = q(a.entity);
+    if (a.filter) a.filter = qualifierRegle(M, a.filter);
+    etape.aggregate = a;
+  }
+  for (const cle of ['calendar', 'validate', 'export']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
+  if (etape.export?.filter) etape.export.filter = qualifierRegle(M, etape.export.filter);
+  if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
+  if (etape.import) Object.assign(etape, citerFichierDImport(etape));
+  if (etape.expect) {
+    const x = { ...etape.expect };
+    for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);
+    if (x.emitted) x.emitted = x.emitted.map(q);
+    if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
+    if (x.notified) x.notified = x.notified.map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
+    etape.expect = x;
+  }
+  return etape;
+}
+
 /** Jeu d'essai : horloge, personas, données d'essai (des modules, puis propres au projet) et scénarios, références qualifiées. */
 function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
   const citer = (entity, rows, base) => citerFichiersDEssai(projet, modele, ressources, entity, rows, base);
@@ -706,7 +739,16 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
     for (const jeu of m.data.values()) {
       if (jeu.document && jeu.document.kind !== 'seed') essai.data.push({ entity: q(jeu.document.entity), rows: citer(q(jeu.document.entity), jeu.document.rows, `modules/${M}/`) });
     }
-    const cible = (c) => (typeof c === 'string' ? c : { entity: q(c.entity), key: c.key });
+    const citerFichierDImport = (e) => {
+      // Reprise de données : le fichier d'import d'essai, rangé sous imports/ du module de la reprise, devient
+      // { resource: <empreinte>, name, mediaType } ; ses octets voyagent avec l'essai (ressources).
+      const reprise = q(e.import);
+      const rel = `modules/${reprise.split(':')[0]}/imports/${e.file}`;
+      const r = projet.ressources?.get(rel);
+      if (!r) throw new ErreurResolution(`fichier d'import d'essai introuvable : ${rel}`);
+      if (!ressources.has(r.empreinte)) ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type), essaiSeulement: true });
+      return { import: reprise, file: { resource: r.empreinte, name: e.file, mediaType: r.type } };
+    };
     for (const [nomFeature, f] of m.features) {
       for (const s of f.scenarios?.document?.scenarios ?? []) {
         essai.scenarios.push(sansVide({
@@ -718,41 +760,7 @@ function jeuDEssai(projet, modele, { qualifierRegle, ressources }) {
           given: s.given?.map((g) => ({ entity: q(g.entity), rows: g.rows })),
           services: s.services ? Object.fromEntries(Object.entries(s.services).map(([k, v]) => [q(k), v])) : undefined,
           settings: s.settings ? Object.fromEntries(Object.entries(s.settings).map(([k, v]) => [q(k), v])) : undefined,
-          steps: s.steps.map((e) => {
-            const etape = { ...e };
-            for (const cle of ['create', 'list', 'emit', 'setting']) if (etape[cle]) etape[cle] = q(etape[cle]);
-            for (const cle of ['update', 'delete', 'read', 'on']) if (etape[cle] !== undefined) etape[cle] = cible(etape[cle]);
-            if (etape.screen) etape.screen = `${M}:${etape.screen}`;
-            if (etape.aggregate) {
-              const a = { ...etape.aggregate };
-              if (a.screen) a.screen = `${M}:${a.screen}`;
-              if (a.entity) a.entity = q(a.entity);
-              if (a.filter) a.filter = qualifierRegle(M, a.filter);
-              etape.aggregate = a;
-            }
-            for (const cle of ['calendar', 'validate', 'export']) if (etape[cle]) etape[cle] = { ...etape[cle], screen: `${M}:${etape[cle].screen}` };
-            if (etape.export?.filter) etape.export.filter = qualifierRegle(M, etape.export.filter);
-            if (etape.filter) etape.filter = qualifierRegle(M, etape.filter);
-            if (etape.import) {
-              // Reprise de données : le fichier d'import d'essai, rangé sous imports/ du module de la reprise, devient
-              // { resource: <empreinte>, name, mediaType } ; ses octets voyagent avec l'essai (ressources).
-              etape.import = q(etape.import);
-              const rel = `modules/${etape.import.split(':')[0]}/imports/${e.file}`;
-              const r = projet.ressources?.get(rel);
-              if (!r) throw new ErreurResolution(`fichier d'import d'essai introuvable : ${rel}`);
-              if (!ressources.has(r.empreinte)) ressources.set(r.empreinte, { octets: r.octets, mediaType: r.type, extension: extensionDuTransport(r.type), essaiSeulement: true });
-              etape.file = { resource: r.empreinte, name: e.file, mediaType: r.type };
-            }
-            if (etape.expect) {
-              const x = { ...etape.expect };
-              for (const cle of ['contains', 'excludes']) if (x[cle]) x[cle] = x[cle].map(cible);
-              if (x.emitted) x.emitted = x.emitted.map(q);
-              if (x.called) x.called = x.called.map((c) => (c.service ? { ...c, service: q(c.service) } : c));
-              if (x.notified) x.notified = x.notified.map((n) => ({ to: n.to, template: Object.hasOwn(NOTIFICATIONS_INTEGREES, n.template) ? n.template : `${M}:${n.template}` }));
-              etape.expect = x;
-            }
-            return etape;
-          }),
+          steps: s.steps.map((e) => resoudreEtape(M, e, { qualifierRegle, citerFichierDImport })),
         }));
       }
     }

@@ -1,7 +1,7 @@
 // Ce que le bon de livraison dit de la mise à jour d'une application en service (docs/conception-mise-a-jour.md, M11 ;
 // docs/fabrication.md, « Mise à jour ») : la section « Mise à jour » quand une version est en service, avec ce que
 // deviennent les données, les réponses de l'analyste et la répétition sur une copie de la base. Tout se lit dans les
-// archives du projet (releases/) ; la chaîne, elle, n'a pas de base à mettre à jour.
+// archives du projet (releases/), sauf les scénarios de mise à jour, que la chaîne joue au rang 3.
 import { ECARTS, lignesDeLaRepetition } from '../mise-a-jour/repetition.js';
 import { miseAJourAVenir, repetitionDeposee } from '../mise-a-jour/versions.js';
 
@@ -23,9 +23,11 @@ function decision({ text: question, choices, decision: d }) {
 
 /**
  * Section « Mise à jour », réserves et lignes « Hors du champ » du modèle fabriqué.
+ * @param {{ dossierProjet: string, modele: object, scenarios?: { resultats: object[], raison?: string } }} options
+ *   scenarios : ce qu'en a joué la chaîne (src/mise-a-jour/scenarios.js)
  * @returns {{ section: object|null, reserves: string[], horsChamp: string[] }} section null sans version en service, ou si c'est elle qu'on fabrique
  */
-export function decrireMiseAJour({ dossierProjet, modele }) {
+export function decrireMiseAJour({ dossierProjet, modele, scenarios = { resultats: [] } }) {
   const { enService, aJour, plan, modeles } = miseAJourAVenir(dossierProjet, { modele });
   if (!enService) return { section: null, reserves: [], horsChamp: [SANS_VERSION] };
   if (JSON.stringify(modeles.avant) === JSON.stringify(modele)) return { section: null, reserves: [], horsChamp: [] };
@@ -41,11 +43,13 @@ export function decrireMiseAJour({ dossierProjet, modele }) {
     renommages: phrases((l) => l.effect === 'automatic' && renommee(l)),
     automatiques: phrases((l) => l.effect === 'automatic' && !renommee(l)),
     repetition: vaut ? { le: deposee.rapport.at, reussie: deposee.rapport.succeeded, lignes: lignesDeLaRepetition(deposee.rapport) } : null,
+    scenarios: scenarios.resultats.map(({ id, label, ok }) => ({ id, label, ok })),
     lignes: [RETOUR],
   };
 
   const de = `Mise à jour de la version ${depuis}`;
-  const sensibles = plan.lines.filter((l) => l.question && SUR_LES_DEMANDES_EN_COURS.has(l.kind)).length;
+  const eprouves = new Set(scenarios.resultats.filter((s) => s.ok).flatMap((s) => s.covers));
+  const sensibles = plan.lines.filter((l) => l.question && SUR_LES_DEMANDES_EN_COURS.has(l.kind) && !eprouves.has(l.element)).length;
   const reserves = [
     ...(aJour ? [] : [`${de} : la version ${vers} n'est pas préparée sur ce modèle (\`mettre-a-jour --preparer\`), ses décisions et sa répétition ne sont donc pas arrêtées.`]),
     ...(plan.pending ? [`${de} : ${pluriel(plan.pending, 'décision')} de l'analyste en attente sur les données existantes.`] : []),
@@ -53,6 +57,7 @@ export function decrireMiseAJour({ dossierProjet, modele }) {
     ...(deposee && !vaut ? [`${de} : répétition périmée, le modèle ou une décision a changé depuis ; à refaire avant la mise en service.`] : []),
     ...(vaut && !deposee.rapport.succeeded ? [`${de} : la répétition a trouvé un écart, la version ne doit pas être mise en service en l'état — ${deposee.rapport.problems.map((c) => ECARTS[c]).join(' ; ')}.`] : []),
     ...(sensibles ? [`${de} : ${pluriel(sensibles, 'changement')} de circuit ou d'état ${accord(sensibles, 'touche', 'touchent')} des demandes en cours, sans scénario de mise à jour ; seule la répétition ${accord(sensibles, 'l\'éprouve', 'les éprouve')}.`] : []),
+    ...(scenarios.raison ? [`${de} : scénarios de mise à jour non joués, ${scenarios.raison}.`] : []),
   ];
   return { section, reserves, horsChamp: [VOLUMES] };
 }
@@ -73,6 +78,7 @@ export function miseAJourEnMarkdown(s) {
   l.push(s.repetition
     ? `Répétée sur une copie de la base le ${s.repetition.le.slice(0, 10)}, ${s.repetition.reussie ? 'sans écart' : '**avec un écart**'} : ${s.repetition.lignes.map((x) => `${x.libelle.charAt(0).toLowerCase()}${x.libelle.slice(1)}, ${x.valeur}`).join(' ; ')}.`
     : 'Pas de répétition qui vaille pour cette version.');
+  if (s.scenarios.length) l.push('', 'Scénarios joués à cheval sur les deux versions, base mise à jour par ses vraies migrations :', '', ...s.scenarios.map((x) => `- ${x.ok ? '✔' : '✘'} ${x.label}`));
   l.push('', ...s.lignes.map((x) => `- ${x}`), '');
   return l;
 }

@@ -76,7 +76,7 @@ class DemarrageEssaiTest {
     void leModeEssaiNeRecreePasLeSchemaDUneBaseMeneeParFlyway() {
         jdbc.execute("CREATE TABLE flyway_schema_history (installed_rank integer PRIMARY KEY, version varchar(50))");
         IllegalStateException refus = assertThrows(IllegalStateException.class,
-                () -> new DemarrageEssai(magasin, moteur, "flyway_schema_history").afterSingletonsInstantiated());
+                () -> new DemarrageEssai(magasin, moteur, "flyway_schema_history", null).afterSingletonsInstantiated());
         assertTrue(refus.getMessage().contains("« flyway_schema_history »"), refus.getMessage());
         assertEquals(1, donneesDeProduction(), "rien n'est effacé");
     }
@@ -84,19 +84,31 @@ class DemarrageEssaiTest {
     @Test
     void laTableDHistoriqueSeRegleEtCelleDeDotnetReactCompteAussi() {
         jdbc.execute("CREATE TABLE historique_migrations (installed_rank integer PRIMARY KEY)");
-        assertThrows(IllegalStateException.class, () -> new DemarrageEssai(magasin, moteur, "historique_migrations").afterSingletonsInstantiated());
+        assertThrows(IllegalStateException.class, () -> new DemarrageEssai(magasin, moteur, "historique_migrations", null).afterSingletonsInstantiated());
         jdbc.execute("DROP TABLE historique_migrations");
         jdbc.execute("CREATE TABLE defar_migration (version integer PRIMARY KEY)");
         IllegalStateException refus = assertThrows(IllegalStateException.class,
-                () -> new DemarrageEssai(magasin, moteur, "flyway_schema_history").afterSingletonsInstantiated());
+                () -> new DemarrageEssai(magasin, moteur, "flyway_schema_history", null).afterSingletonsInstantiated());
         assertTrue(refus.getMessage().contains("« defar_migration »"), refus.getMessage());
         assertEquals(1, donneesDeProduction());
     }
 
     @Test
     void sansHistoriqueDeMigrationsLeSchemaDEssaiEstRecree() {
-        new DemarrageEssai(magasin, moteur, "flyway_schema_history").afterSingletonsInstantiated();
+        new DemarrageEssai(magasin, moteur, "flyway_schema_history", null).afterSingletonsInstantiated();
         assertEquals(0, donneesDeProduction(), "schéma recréé, jeu d'essai chargé");
         assertTrue(jdbc.queryForObject("SELECT count(*) FROM reservations_type_salle", Long.class) > 0);
+    }
+
+    @Test
+    void unScenarioDeMiseAJourReprendLaBaseTelleQuElleEst() {
+        jdbc.execute("ALTER TABLE reservations_salle RENAME TO ailleurs");
+        IllegalStateException refus = assertThrows(IllegalStateException.class,
+                () -> new DemarrageEssai(magasin, moteur, "flyway_schema_history", "2027-01-05T09:00:00Z").afterSingletonsInstantiated());
+        assertTrue(refus.getMessage().contains("reservations_salle"), refus.getMessage());
+        jdbc.execute("ALTER TABLE ailleurs RENAME TO reservations_salle");
+        new DemarrageEssai(magasin, moteur, "flyway_schema_history", "2027-01-05T09:00:00Z").afterSingletonsInstantiated();
+        assertEquals(1, donneesDeProduction(), "rien n'est effacé");
+        assertEquals("2027-01-05T09:00:00.000Z", moteur.instant());
     }
 }

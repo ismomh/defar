@@ -77,6 +77,7 @@ const FORMES = [
     if (/en attente/.test(t)) return { ...base, titre: 'Des données existantes attendent votre décision', explication: `La fabrication ne sait pas ce que deviennent certaines données de la version ${m[1]}.`, consequence: 'À trancher avant de livrer.' };
     if (/^non répétée/.test(t)) return { ...base, titre: 'La mise à jour n\'a pas été essayée sur une copie des données', explication: 'L\'exploitant le fait à partir d\'une sauvegarde, puis vous rend un compte rendu.', consequence: 'À faire avant la mise en service.' };
     if (/^répétition périmée/.test(t)) return { ...base, titre: 'L\'essai sur une copie des données est à refaire', explication: 'Le modèle ou une décision a changé depuis.', consequence: 'À refaire avant la mise en service.' };
+    if (/^scénarios de mise à jour non joués/.test(t)) return { ...base, titre: 'Des scénarios de mise à jour n\'ont pas été joués', explication: point(majuscule(t.split(', ').slice(1).join(', '))) };
     if (/a trouvé un écart/.test(t)) return { ...base, titre: 'L\'essai sur une copie des données a trouvé un écart', explication: point(majuscule(t.split(' — ')[1])), consequence: 'La version ne doit pas être mise en service en l\'état.' };
     return { ...base, titre: 'Des demandes en cours changent de chemin', explication: 'Un circuit ou un état change pendant qu\'elles attendent. Aucun scénario ne joue leur passage d\'une version à l\'autre : seul l\'essai sur une copie des données l\'éprouve.' };
   }],

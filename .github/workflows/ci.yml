@@ -355,3 +355,5 @@ jobs:
         run: mvn -B -f cibles/spring-react/pom.xml install -DskipTests
       - name: Renommages de bout en bout
         run: node cibles/spring-react/outils/renommages-bout-en-bout.mjs
+      - name: Scénario de mise à jour de bout en bout
+        run: node cibles/spring-react/outils/mise-a-jour-bout-en-bout.mjs

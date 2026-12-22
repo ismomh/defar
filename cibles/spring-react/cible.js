@@ -483,13 +483,15 @@ const cible = {
    *   migrations : dossier de l'historique des migrations (par défaut `<sortie>/migrations`) ;
    *   versionSocle : version publiée du socle (publierSocle), pour une livraison ; par défaut, celle de développement ;
    *   renommages : fichier de trace des renommages (defar-renommages/1) à ajouter à celle du projet (propositions acceptées)
+   *   resolu : { modele, essai, ressources } à livrer à la place du projet, une version archivée (essaiDeMiseAJour) ; les
+   *   parties à implémenter restent celles du projet
    */
-  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations, renommages, versionSocle }) {
+  async assembler({ dossierProjet, catalogue, sortie, essai = false, packaging, migrations, renommages, versionSocle, resolu: donne = null }) {
     if (!sortie) throw new Error('la cible spring-react assemble dans un dossier de sortie');
     const projet = await chargerProjet(dossierProjet, { catalogue });
     const { valide } = verifierProjet(projet);
     if (!valide) throw new Error('le projet est invalide : rien à assembler (npm run valider)');
-    const resolu = resoudreProjet(projet);
+    const resolu = donne ?? resoudreProjet(projet);
     const valeurs = valeursDuGabarit(resolu, { essai, packaging, versionSocle });
     const { paquetage, packaging: conditionnement } = valeurs;
     const app = resolu.modele.app;
@@ -527,7 +529,7 @@ const cible = {
     // Modèle résolu et jeu d'essai (seulement si demandé). Le document OpenAPI n'est pas joint : le socle
     // le produit depuis le modèle, pour chaque utilisateur (GET /api/openapi.json).
     // Livré par une mise à jour préparée, le modèle porte aussi les circuits que ses demandes en cours suivent encore.
-    const livraison = livraisonArchivee(dossierProjet, resolu.modele);
+    const livraison = donne ? null : livraisonArchivee(dossierProjet, resolu.modele);
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
     ecrire(relative(sortie, modeleResolu), `${JSON.stringify(livraison?.modele ?? resolu.modele, null, 2)}\n`);
     // Ce que la répétition de cette mise à jour doit compter (exploitation/repeter.sh) ; absent d'une première version.
@@ -559,7 +561,7 @@ const cible = {
     // Migrations : historique, puis copie dans les ressources.
     const chemin = preparerSocle();
     const historique = resolve(migrations ?? join(sortie, 'migrations'));
-    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: traceDesRenommages(dossierProjet, renommages) });
+    const migration = ecrireMigrations({ livraison, historique, modeleResolu, chemin, trace: donne ? { renommages: [] } : traceDesRenommages(dossierProjet, renommages) });
     for (const fichier of migration.versions) {
       ecrire(join('src', 'main', 'resources', 'db', 'migration', fichier), readFileSync(join(historique, fichier)));
     }
@@ -603,6 +605,38 @@ const cible = {
     const archive = join(dossier, 'target', `${fiche.artifactId}-image.tar`);
     if (!existsSync(archive)) throw new Error(`Jib n'a pas écrit ${archive}`);
     return { artefact, image: archive, imageNom: image.nom ?? fiche.image.nom, imageBase: image.base ?? fiche.image.base };
+  },
+
+  /**
+   * Version en service et nouvelle version, en mode essai sur une même base (scénarios de mise à jour, contrat dans
+   * src/fabrication/cibles.js). La base passe de l'une à l'autre par les migrations de la nouvelle version, telles
+   * qu'elles seront livrées.
+   */
+  async essaiDeMiseAJour({ dossierProjet, catalogue, sortie, depart }) {
+    const [ancien, nouveau] = ['depart', 'arrivee'].map((nom) => resolve(sortie, nom));
+    for (const dossier of [ancien, nouveau]) rmSync(dossier, { recursive: true, force: true });
+    const avant = await cible.assembler({ dossierProjet, catalogue, sortie: ancien, essai: true, resolu: depart });
+    // Traces déjà consommées par la version en service : seuls les renommages faits depuis sont à rejouer.
+    writeFileSync(join(ancien, 'migrations', 'V1.renommages.json'), `${JSON.stringify({ renommages: depart.renommages })}\n`);
+    cpSync(join(ancien, 'migrations'), join(nouveau, 'migrations'), { recursive: true });
+    const { migration } = await cible.assembler({ dossierProjet, catalogue, sortie: nouveau, essai: true });
+    if (migration.aDecider.length) throw new Error(`la migration attend encore une décision : ${migration.aDecider.join(' ; ')}`);
+    for (const dossier of [ancien, nouveau]) await cible.construire({ dossier });
+    const { baseEssai } = JSON.parse(readFileSync(join(nouveau, FICHE), 'utf8'));
+    const base = `${baseEssai}_mise_a_jour`;
+    const adresse = baseEssaiLocale(base);
+    const aJouer = migration.versions.filter((f) => !avant.migration.versions.includes(f)).map((f) => join(nouveau, 'migrations', f));
+    const lancer = (dossier, environnement) => cible.demarrer({ dossier, essai: true, environnement: { ...environnement, DEFAR_ESSAI_JDBC_URL: adresse } });
+    return {
+      avant: () => {
+        psqlLocal(base, ['-c', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public']);
+        return lancer(ancien, {});
+      },
+      apres: (instant) => {
+        for (const fichier of aJouer) psqlLocal(base, ['-1', '-f', fichier]);
+        return lancer(nouveau, { DEFAR_ESSAI_REPRENDRE: instant });
+      },
+    };
   },
 
   /**
@@ -681,12 +715,25 @@ function portLibre() {
   });
 }
 
-/** Base d'essai sur la grappe locale (outils/postgres-local.sh), créée si elle n'existe pas. */
-function baseEssaiLocale(base) {
-  const bin = process.env.DEFAR_PG_BIN ?? '/usr/lib/postgresql/16/bin';
+function grappeLocale() {
   const portPg = process.env.DEFAR_PG_PORT ?? '55432';
   const utilisateur = process.env.DEFAR_PG_UTILISATEUR ?? 'defar';
-  const connexion = ['-h', '127.0.0.1', '-p', portPg, '-U', utilisateur];
+  return { bin: process.env.DEFAR_PG_BIN ?? '/usr/lib/postgresql/16/bin', portPg, utilisateur, connexion: ['-h', '127.0.0.1', '-p', portPg, '-U', utilisateur] };
+}
+
+/** Commande psql sur une base de la grappe locale ; la première erreur l'arrête. */
+function psqlLocal(base, args) {
+  const { bin, connexion } = grappeLocale();
+  try {
+    execFileSync(join(bin, 'psql'), [...connexion, '-d', base, '-X', '-q', '-v', 'ON_ERROR_STOP=1', ...args], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+  } catch (e) {
+    throw new Error(`la base d'essai n'a pas pu être mise à jour : ${String(e.stderr ?? e.message).trim()}`, { cause: e });
+  }
+}
+
+/** Base d'essai sur la grappe locale (outils/postgres-local.sh), créée si elle n'existe pas. */
+function baseEssaiLocale(base) {
+  const { bin, portPg, utilisateur, connexion } = grappeLocale();
   const existe = execFileSync(join(bin, 'psql'), [...connexion, '-d', 'postgres', '-tAc', `SELECT 1 FROM pg_database WHERE datname = '${base}'`], { encoding: 'utf8' }).trim();
   if (existe !== '1') execFileSync(join(bin, 'createdb'), [...connexion, '-E', 'UTF8', '--locale=C.UTF-8', '-T', 'template0', base]);
   return `jdbc:postgresql://127.0.0.1:${portPg}/${base}?user=${utilisateur}`;

@@ -257,7 +257,10 @@ Arrêter, sauvegarder, mettre à jour, vérifier, rouvrir. La répétition donne
 
 ### M11. Preuves et bon
 
-**Section du bon réalisée le 22 décembre 2026** (`src/fabrication/bon-mise-a-jour.js`). Reste le scénario de mise à jour ; d'ici là, chaque circuit ou état changé est une réserve.
+**Réalisé le 22 décembre 2026** : section du bon (`src/fabrication/bon-mise-a-jour.js`) et scénarios de mise à jour (`src/mise-a-jour/scenarios.js`, [`scenarios.md`](scenarios.md)). Deux écarts avec ce qui suit :
+
+- Les scénarios vivent dans `releases/scenarios.json`, pas à côté des autres. Ils ne valent que pour une mise à jour et leurs premières étapes portent les noms de la version en service, qu'un renommage du projet ne doit pas réécrire ; ils suivent la version à sa mise en service.
+- La version de départ se rejoue avec le jeu d'essai archivé avec elle (`releases/<version>/trial.json`), mais avec les parties à implémenter du projet courant : l'archive ne les garde pas.
 
 
 - **Scénario de mise à jour**, à côté des autres : des étapes jouées sur la version en service, puis `"update": true`, puis des étapes et des constats sur la nouvelle. La chaîne le joue sur la vraie cible, base comprise. Il est obligatoire pour chaque circuit modifié ou état retiré, sinon réserve.
@@ -304,7 +307,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
 4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
-5. **Répéter et prouver** (M9 à M11). Fait le 22 décembre 2026, sauf le scénario de mise à jour.
+5. **Répéter et prouver** (M9 à M11). Fait le 22 décembre 2026.
 6. **Studio** (M12), après la maquette UX-D. Fait le 22 décembre 2026 ; le compte rendu de répétition s'y dépose et donne les nombres.
 7. **Sur un cas :** gabarits (M13), renommage de `job`, `service` et événements.
 

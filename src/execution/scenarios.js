@@ -111,6 +111,9 @@ function memesElements(a, b) {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
+/** Persona de chaque identifiant de connexion du jeu d'essai. */
+const personasDe = (essai) => new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+
 /**
  * Joue des scénarios.
  * @param {{ modele: object, essai: object, transport: Function, scenarios?: object[], historique?: boolean }} options
@@ -124,15 +127,18 @@ function memesElements(a, b) {
  *   detail : chaque étape jouée rend aussi ses attentes une à une (attentes), son refus (refus) et ce que l'application
  *   a constaté (constats) : voir docs/scenarios.md, « Compte rendu détaillé ». Le verdict et les messages sont les mêmes ;
  *   seules des lectures s'ajoutent.
+ *   mettreAJour : (instant) → { modele, essai, transport, entiteDe }, joue l'étape { update: true } d'un scénario de mise à
+ *   jour (src/mise-a-jour/scenarios.js) : la suite se joue sur la nouvelle version, dont entiteDe rend le nom d'une
+ *   entité. Un seul scénario par appel, puisque l'application change en route.
  * @returns {Promise<{ ok: boolean, total: number, reussis: number, resultats: object[], historiqueNonRejoue: number }>}
  */
-export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null, detail = false }) {
+export async function jouerScenarios({ modele, essai, transport, scenarios = essai.scenarios, historique = true, apres = null, ressources = null, detail = false, mettreAJour = null }) {
   let historiqueNonRejoue = 0;
-  const fuseau = modele.app.locale?.timezone ?? 'UTC';
-  const personaDe = new Map(Object.entries(essai.personas ?? {}).map(([id, p]) => [p.login ?? id, id]));
+  let fuseau = modele.app.locale?.timezone ?? 'UTC';
+  let personaDe = personasDe(essai);
   // Le journal des appels n'est lu que pour un modèle qui déclare des services : une cible sans appels
   // sortants n'a pas à servir /api/essai/appels.
-  const avecAppels = Object.keys(modele.services ?? {}).length > 0;
+  let avecAppels = Object.keys(modele.services ?? {}).length > 0;
 
   async function jouer(scenario) {
     const noms = new Map();
@@ -485,7 +491,22 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
       };
       const avant = detail ? await etatAvant(etape) : null;
 
-      if (etape.create) {
+      if (etape.update === true) {
+        action = 'mise à jour';
+        const { instant } = await exiger('GET', '/api/essai/horloge', {}, 'lecture de l\'horloge');
+        const suite = await mettreAJour(instant);
+        ({ modele, essai, transport } = suite);
+        fuseau = modele.app.locale?.timezone ?? 'UTC';
+        avecAppels = Object.keys(modele.services ?? {}).length > 0;
+        personaDe = personasDe(essai);
+        for (const [nom, c] of noms) noms.set(nom, { ...c, entity: suite.entiteDe(c.entity) });
+        // Les journaux de l'essai repartent avec la nouvelle version : rien de son démarrage n'est imputé à l'étape suivante.
+        for (const journal of ['evenements', 'notifications', 'echecs', ...(avecAppels ? ['appels'] : [])]) {
+          reperes[journal] = 0;
+          await nouveaux(journal);
+        }
+        return { action, erreurs };
+      } else if (etape.create) {
         action = `create ${etape.create}${etape.transition ? ` puis ${etape.transition}` : ''}`;
         reponse = await appel('POST', cheminDe(etape.create), { persona, corps: await valeursPour(etape.create, etape.with), requete: etape.transition ? { transition: etape.transition } : {} });
         if (reponse.status < 300) {
