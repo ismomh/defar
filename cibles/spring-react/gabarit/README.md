@@ -120,6 +120,39 @@ Chaque nuit, et un exercice chaque semaine sur la dernière sauvegarde (`crontab
 Ces scripts servent l'installation par compose. Avec une base gérée ailleurs, sauvegarder la base d'abord, le dossier
 des fichiers ensuite, dans cet ordre.
 
+## Mettre à jour
+
+La nouvelle version s'essaie d'abord sur une copie des données, puis remplace l'ancienne pendant un arrêt court.
+
+1. **Répéter**, l'application restant en service :
+
+   ```sh
+   docker load -i {{artifactId}}-image.tar                    # la nouvelle version ; l'ancienne reste chargée
+   exploitation/sauvegarder.sh
+   exploitation/repeter.sh local/sauvegardes/<la dernière> <nouvelle image>
+   ```
+
+   La nouvelle version démarre sur une copie de la base, sans envoyer ni appel, ni échéance, ni notification, puis la
+   copie est effacée. Rendre `local/repetition.json` à l'analyste : il ne contient que des nombres et des noms du modèle.
+   La sauvegarde, elle, ne quitte jamais l'exploitation. Sans accord de l'analyste, ou avec un écart, s'arrêter là.
+2. **Annoncer l'arrêt** : la durée de la répétition, plus celle d'une sauvegarde et de vos vérifications.
+3. **Mettre à jour** :
+
+   ```sh
+   docker compose stop application
+   exploitation/sauvegarder.sh --a-garder                     # le seul retour en arrière
+   # .env : DEFAR_IMAGE=<nouvelle image>
+   docker compose up -d --wait application
+   exploitation/etat.sh
+   ```
+
+   Si la migration échoue, elle est annulée en entier et la base reste intacte : remettre l'ancienne image dans `.env`,
+   puis redémarrer.
+4. **Vérifier avant de rouvrir** : se connecter, ouvrir « Mes tâches » et un dossier en cours.
+
+Une fois la nouvelle version ouverte, revenir à l'ancienne veut dire restaurer la sauvegarde de l'étape 3 : **tout ce qui
+a été saisi depuis est perdu**. Rien ne le fait automatiquement.
+
 ## Superviser
 
 `exploitation/etat.sh` dit en une fois ce qui tourne et ce qui demande une intervention : conteneurs, version et modèle en

@@ -8,10 +8,10 @@ import { traducteur } from './noms.js';
 export const FORMAT_FEUILLE = 'defar-feuille-de-repetition/1';
 export const FORMAT_REPETITION = 'defar-repetition/1';
 
-/** Empreinte du plan et des réponses : refaire l'un ou changer l'autre périme la répétition. L'auteur et la date n'y comptent pas. */
-export function empreinteDuPlan(plan) {
+/** Empreinte du modèle livré, du plan et des réponses : en changer un périme la répétition. L'auteur et la date n'y comptent pas. */
+export function empreinteDuPlan(plan, modele) {
   const lignes = plan.lines.map(({ code, element, text, decision: d }) => JSON.stringify([code, element, text, d?.choice ?? null, d?.value ?? null])).sort();
-  return createHash('sha256').update(JSON.stringify([plan.application, plan.from, plan.to, lignes])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([plan.application, plan.from, plan.to, modele, lignes])).digest('hex');
 }
 
 const couper = (element) => { const i = element.lastIndexOf('.'); return [element.slice(0, i), element.slice(i + 1)]; };
@@ -53,11 +53,11 @@ function compte(ligne, { avant, suivi }) {
   return null;
 }
 
-/** Feuille emportée par la version livrée : l'empreinte du plan et, par question, ce qu'il faut compter. */
-export function feuilleDeRepetition({ plan, modeles, renommages }) {
+/** Feuille emportée par la version livrée : l'empreinte du plan (avec celle du modèle, `modele`) et, par question, ce qu'il faut compter. */
+export function feuilleDeRepetition({ plan, modeles, renommages, modele }) {
   const noms = traducteur(modeles.avant, renommages);
   return {
-    format: FORMAT_FEUILLE, application: plan.application, from: plan.from, to: plan.to, plan: empreinteDuPlan(plan),
+    format: FORMAT_FEUILLE, application: plan.application, from: plan.from, to: plan.to, plan: empreinteDuPlan(plan, modele),
     questions: plan.lines.filter((l) => l.question).map((l) => ({ question: l.question, count: compte(l, noms) })),
   };
 }
@@ -93,3 +93,22 @@ const CONFORME = objet({
 
 /** Vrai pour un compte rendu lisible et fermé : aucune clé ni aucun texte de plus, donc aucune valeur saisie. */
 export const compteRenduConforme = (rapport) => CONFORME(rapport) && rapport.succeeded === (rapport.problems.length === 0);
+
+const nombre = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
+const duree = (ms) => (ms < 60000 ? nombre(Math.max(1, Math.round(ms / 1000)), 'seconde') : nombre(Math.ceil(ms / 60000), 'minute'));
+
+/** Ce qu'une répétition a compté, en lignes « libellé, valeur » : pour la commande, le studio et le bon. */
+export function lignesDeLaRepetition({ tables, approvals: a, reading: r, durations: d }) {
+  const communes = tables.filter((t) => t.before !== null && t.after !== null);
+  const total = (quand) => communes.reduce((n, t) => n + t[quand], 0);
+  const ligne = (libelle, valeur) => ({ libelle, valeur });
+  return [
+    ligne('Enregistrements avant et après', `${total('before')} et ${total('after')}`),
+    ...communes.filter((t) => t.before !== t.after).map((t) => ligne(`Table ${t.table}, avant et après`, `${t.before} et ${t.after}`)),
+    ...(a.before ? [ligne('Demandes en cours retrouvées', `${a.kept + a.closed} sur ${a.before}`)] : []),
+    ...(a.closed ? [ligne('Dont l\'approbation recommence ou s\'arrête', String(a.closed))] : []),
+    ...(a.moved ? [ligne('Enregistrements sortis d\'un état retiré', String(a.moved))] : []),
+    ...(r.records ? [ligne('Dossiers en cours relus', `${r.records - r.unreadableRecords} sur ${r.records}`)] : []),
+    ligne('Durée de la mise à jour', duree(d.migration + d.start)),
+  ];
+}

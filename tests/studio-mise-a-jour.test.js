@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dossierBrouillon } from '../src/assistant/brouillon.js';
-import { declarerEnService, planPrepare, preparerVersion, versionsArchivees } from '../src/mise-a-jour/versions.js';
+import { declarerEnService, lireArchive, livraisonArchivee, planPrepare, preparerVersion, versionsArchivees } from '../src/mise-a-jour/versions.js';
 import { demarrerStudio } from '../src/studio/serveur.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
@@ -49,6 +49,16 @@ async function avecStudio(fn, { plus = () => {}, options = {} } = {}) {
 }
 const question = (corps, texte) => corps.questions.find((q) => q.texte.includes(texte));
 
+/** Compte rendu que l'exploitant rapporterait pour la 0.2.0 préparée : chaque question touche 14 enregistrements. */
+function rapportDe(dossier, plus = {}) {
+  const f = livraisonArchivee(dossier, lireArchive(dossier, '0.2.0').modele).feuille;
+  return {
+    format: 'defar-repetition/1', application: f.application, from: f.from, to: f.to, plan: f.plan, at: '2027-01-12T10:00:00Z', durations: { migration: 2000, start: 9000 },
+    tables: [{ table: 'reservations_reservation', before: 214, after: 214 }], approvals: { before: 12, kept: 12, closed: 0, reopened: 0, moved: 0 },
+    reading: { people: 3, unreadableTasks: 0, records: 12, unreadableRecords: 0 }, states: [], questions: f.questions.map((q) => ({ question: q.question, records: 14 })), problems: [], succeeded: true, ...plus,
+  };
+}
+
 test('le brouillon dit son effet, la réponse survit à la publication, et la version se prépare', () => avecStudio(async ({ dossier, appeler }) => {
   const vu = (await appeler('GET', '/api/mise-a-jour?etat=brouillon')).corps;
   assert.deepEqual([vu.enService.version, vu.enAttente, vu.preparee, vu.brouillon], ['0.1.0', 1, null, true]);
@@ -77,9 +87,15 @@ test('le brouillon dit son effet, la réponse survit à la publication, et la ve
   assert.equal(planPrepare(dossier).plan.pending, 0);
   assert.ok(!existsSync(join(dossier, 'releases/decisions.json')), 'les réponses sont dans la version');
 
+  // Le compte rendu de la répétition : ses nombres, puis leur péremption.
+  assert.deepEqual([preparee.corps.repetition, question(preparee.corps, 'Étage').touches], [null, null]);
+  assert.equal((await appeler('POST', '/api/mise-a-jour/repetition', { rapport: { note: 'x' } })).corps.code, 'repetition-illisible');
+  const depose = (await appeler('POST', '/api/mise-a-jour/repetition', { rapport: rapportDe(dossier) })).corps;
+  assert.deepEqual([depose.repetition.etat, depose.repetition.lignes[0], question(depose, 'Étage').touches], ['conforme', { libelle: 'Enregistrements avant et après', valeur: '214 et 214' }, 14]);
+
   // Une réponse changée ensuite : la version préparée n'est plus à jour, et l'est de nouveau une fois refaite.
   const change = await appeler('POST', '/api/mise-a-jour/decider', { etat: 'projet', question: q.id, choix: 'leaveEmpty', par: 'Awa Exemple' });
-  assert.equal(change.corps.preparee.aJour, false);
+  assert.deepEqual([change.corps.preparee.aJour, change.corps.repetition.etat, question(change.corps, 'Étage').touches], [false, 'perimee', 14]);
   assert.equal((await appeler('POST', '/api/mise-a-jour/preparer', { version: '0.2.0' })).corps.preparee.aJour, true);
   assert.equal(planPrepare(dossier).decisions[0].choice, 'leaveEmpty');
   const rouverte = (await appeler('POST', '/api/mise-a-jour/rouvrir', {})).corps;
@@ -174,12 +190,25 @@ test('navigateur : décider depuis la relecture, confirmer une perte, publier, p
       await page.getByRole('button', { name: 'Préparer la version' }).click();
       await page.getByText('Préparée, pas encore en service.').waitFor();
       assert.equal(planPrepare(dossier).plan.pending, 0);
+      // L'exploitant rend son compte rendu : un écart d'abord, puis une répétition conforme.
+      const deposer = async (rapport) => {
+        await page.getByLabel('Compte rendu de l\'exploitant').setInputFiles({ name: 'repetition.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rapport)) });
+        await page.getByRole('button', { name: /^Déposer le/ }).click();
+      };
+      await deposer(rapportDe(dossier, { problems: ['definition'], succeeded: false }));
+      await page.getByText('1 écart à comprendre').waitFor();
+      await capture('4-essai-ecart');
+      await deposer(rapportDe(dossier));
+      await page.getByText('Tout est conforme').waitFor();
+      assert.match(await page.locator('[data-version]').textContent(), /Demandes en cours retrouvées\s*12 sur 12/);
+      await capture('4-essai-conforme');
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(await debordement(page), 0);
       await capture('4-version-etroite');
       await page.goto(`${studio.adresse}#/versions/effet`);
       await zone.waitFor();
       assert.equal(await debordement(page), 0);
+      assert.equal(await zone.getByText('14 enregistrements concernés').count(), 3);
       await capture('5-effet-etroit');
       await page.goto(`${studio.adresse}#/versions`);
       await page.getByRole('button', { name: 'Rouvrir la préparation' }).click();

@@ -716,6 +716,7 @@ wf-accordion.studio-groupe { margin: 0 0 var(--atelier-space-1); }
 .studio-maj-champ { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
 .studio-maj-champ label { font-weight: 500; }
 .studio-maj-champ :is(input, select) { height: var(--atelier-size-control); padding: 0 10px; border: 1px solid var(--atelier-field-border); border-radius: var(--atelier-radius-md); background: var(--atelier-bg); color: inherit; font: inherit; }
+.studio-maj-champ input[type="file"] { height: auto; padding: 0; border: 0; }
 .studio-maj-reponse { display: flex; align-items: flex-start; gap: 10px; padding: var(--atelier-space-3) 14px; border-radius: var(--atelier-radius-lg); background: var(--atelier-surface-muted); }
 .studio-maj-reponse > div { flex: 1; min-width: 0; }
 .studio-maj-reponse strong { font-weight: 500; }

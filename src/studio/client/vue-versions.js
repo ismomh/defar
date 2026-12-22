@@ -1,7 +1,7 @@
 // Studio, client : préparation d'une version (docs/conception-mise-a-jour.md, M1 et M12 ; maquette UX-D, « Version ») :
 // ce qui change, les décisions, la préparation, puis l'essai et la mise en service, qui se font hors du studio.
 import { appeler } from './api.js';
-import { date, echapper, entete, messages, page } from './commun.js';
+import { date, echapper, entete, page, pluriel } from './commun.js';
 import { dessiner } from './dessin.js';
 import { effetSurLesDonnees, decisionsAPrendre, resumeDeLEffet } from './effet-donnees.js';
 import { etat } from './etat.js';
@@ -15,6 +15,24 @@ function numeroPropose(m) {
 }
 
 const etape = (n, titre, corps, faite) => `<li class="${faite ? 'est-faite' : ''}"><span class="studio-version-rang" aria-hidden="true">${n}</span><div><h2>${echapper(titre)}</h2>${corps}</div></li>`;
+
+const TITRES_D_ESSAI = { conforme: 'Tout est conforme', perimee: 'À refaire' };
+const CLASSES_D_ESSAI = { conforme: 'est-decide', ecart: 'est-perte', perimee: 'est-a-decider' };
+
+/** Essai sur une copie des données : fait chez l'exploitant, son compte rendu est déposé ici. */
+function essai({ enService, repetition: r }, faite) {
+  if (!enService) return '<p class="studio-petit">Sans objet pour une première version : elle part d\'une base vide.</p>';
+  const depot = faite ? `<div class="studio-version-preparer" data-depot-repetition><div class="studio-maj-champ"><label for="maj-repetition">Compte rendu de l'exploitant</label><input type="file" id="maj-repetition" accept="application/json,.json"></div><wf-button data-action="maj-repetition">${r ? 'Déposer le nouveau compte rendu' : 'Déposer le compte rendu'}</wf-button></div>` : '';
+  if (!r) return `<p class="studio-petit">L'exploitant essaie la mise à jour sur une copie des données, puis vous rend un compte rendu.${faite ? '' : ' Préparez d\'abord la version.'}</p>${depot}`;
+  const suite = {
+    conforme: '', ecart: `<p>${echapper(`${r.ecarts.join('. ')}. La version ne doit pas être mise en service en l'état.`)}</p>`,
+    perimee: `<p>${echapper(`Le modèle ou une décision a changé depuis l'essai du ${date(r.le)}. Ses nombres restent affichés, avec leur date.`)}</p>`,
+  }[r.etat];
+  return `<p data-essai="${r.etat}"><strong class="studio-maj-effet ${CLASSES_D_ESSAI[r.etat]}">${echapper(TITRES_D_ESSAI[r.etat] ?? `${pluriel(r.ecarts.length, 'écart')} à comprendre`)}</strong> <span class="studio-petit">${echapper(`Essai du ${date(r.le)}`)}</span></p>
+${suite}
+<ul class="studio-maj-lignes">${r.lignes.map((l) => `<li><span>${echapper(l.libelle)}</span><span>${echapper(l.valeur)}</span></li>`).join('')}</ul>
+${depot}`;
+}
 
 export function vueVersions() {
   const m = etat.miseAJour;
@@ -32,13 +50,12 @@ export function vueVersions() {
   const preparer = `${faite ? '' : `<div class="studio-version-preparer"><wf-input data-maj-version label="Numéro de la version" value="${echapper(numero)}"></wf-input><wf-button primary data-action="maj-preparer"${raison ? ' disabled' : ''}>${preparee ? 'Préparer de nouveau' : 'Préparer la version'}</wf-button>${raison ? `<span class="studio-maj-effet est-a-decider">${echapper(raison)}</span>` : ''}</div>`}
 ${preparee ? `<div class="studio-actions"><span>${echapper(`Préparée le ${date(preparee.le)}`)}</span><wf-button ghost data-action="maj-rouvrir">Rouvrir la préparation</wf-button></div>` : ''}`;
   return page(`${entete(`Version ${numero}`, situation)}
-${messages()}
 ${m.brouillon ? '<wf-alert variant="info" title="Un brouillon est ouvert">Ses changements n\'entreront dans la version qu\'une fois publiés. <a href="#/brouillon">Voir le brouillon</a></wf-alert>' : ''}
 <ol class="studio-version" data-version>
 ${etape(1, enService ? `Ce qui change depuis la version ${enService.version}` : 'Première version', enService ? `<p>${echapper(resumeDeLEffet(m))}.</p><p><a href="#/versions/effet">Voir l'effet sur les données</a></p>` : '<p class="studio-petit">Elle part d\'une base vide : il n\'y a pas de données à reprendre.</p>', true)}
 ${etape(2, 'Décisions', decisions, !m.enAttente)}
 ${etape(3, 'Préparer la version', `<p class="studio-petit">Préparer fige le contenu de la version. Rien n'est mis en service${enService ? ` : les utilisateurs continuent en ${echapper(enService.version)}` : ''}.</p>${preparer}`, faite)}
-${etape(4, 'Essai sur une copie des données', '<p class="studio-petit">Fait par l\'exploitant, hors du studio, une fois la version préparée.</p>', false)}
+${etape(4, 'Essai sur une copie des données', essai(m, faite), m.repetition?.etat === 'conforme')}
 ${etape(5, 'Mise en service', '<p class="studio-petit">Faite par l\'exploitant, hors du studio. La date sera notée ici, et la version ne pourra plus changer.</p>', false)}
 </ol>`);
 }
@@ -46,8 +63,20 @@ ${etape(5, 'Mise en service', '<p class="studio-petit">Faite par l\'exploitant, 
 /** Page « Effet sur les données » du projet publié, d'où l'analyste décide sans brouillon ouvert. */
 export const vueEffet = () => page(`${entete('Effet sur les données', 'Ce que devient l\'application en service avec le projet publié')}<p><a href="#/versions">Revenir à la version</a></p>${effetSurLesDonnees()}`);
 
-/** Préparer ou rouvrir ; rend true si l'action en est une. */
+/** Préparer, rouvrir ou déposer un compte rendu ; rend true si l'action en est une. */
 export async function agirSurLaVersion(action) {
+  if (action === 'maj-repetition') {
+    const fichier = document.getElementById('maj-repetition')?.files?.[0];
+    if (!fichier) throw new Error('choisissez d\'abord le compte rendu rendu par l\'exploitant');
+    let rapport = null;
+    try { rapport = JSON.parse(await fichier.text()); } catch { /* le serveur refuse ce qui n'est pas un compte rendu */ }
+    etat.miseAJour = await appeler('POST', '/api/mise-a-jour/repetition', { rapport });
+    etat.message = etat.miseAJour.repetition.etat === 'ecart'
+      ? { variant: 'warning', titre: 'Compte rendu déposé, avec un écart', texte: 'La version ne doit pas être mise en service en l\'état.' }
+      : { variant: 'success', titre: 'Compte rendu déposé', texte: 'La mise à jour a été répétée sans écart sur une copie des données.' };
+    dessiner();
+    return true;
+  }
   if (action !== 'maj-preparer' && action !== 'maj-rouvrir') return false;
   const preparer = action === 'maj-preparer';
   const version = (etat.majVersion ?? document.querySelector('wf-input[data-maj-version] input')?.value ?? '').trim();

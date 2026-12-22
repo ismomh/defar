@@ -39,7 +39,7 @@ const DOSSIER_ILOTS = 'spring-react';
 const GARDES_A_LA_REFABRICATION = ['migrations', 'target', '.env', 'local'];
 /** Fichiers de déploiement rendus depuis le gabarit, tels quels dans la sortie ; ceux de SCRIPTS sont exécutables. */
 export const FICHIERS_DE_DEPLOIEMENT = ['Dockerfile', 'compose.yaml', 'integration.env', 'production.env.exemple', 'README.md', 'mandataire/Caddyfile',
-  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/etat.sh',
+  'exploitation/commun.sh', 'exploitation/sauvegarder.sh', 'exploitation/restaurer.sh', 'exploitation/repeter.sh', 'exploitation/etat.sh',
   'exploitation/admettre-autorite.sh'];
 const SCRIPTS = FICHIERS_DE_DEPLOIEMENT.filter((f) => /^exploitation\/(?!commun)/.test(f));
 const OUTIL_MIGRATIONS = 'defar.socle.migrations.OutilMigrations';
@@ -470,6 +470,10 @@ const cible = {
     const livraison = livraisonArchivee(dossierProjet, resolu.modele);
     const modeleResolu = join(sortie, 'src', 'main', 'resources', 'defar', 'modele.json');
     ecrire(relative(sortie, modeleResolu), `${JSON.stringify(livraison?.modele ?? resolu.modele, null, 2)}\n`);
+    // Ce que la répétition de cette mise à jour doit compter (exploitation/repeter.sh) ; absent d'une première version.
+    const feuille = join('src', 'main', 'resources', 'defar', 'repetition.json');
+    if (livraison) ecrire(feuille, `${JSON.stringify(livraison.feuille, null, 2)}\n`);
+    else rmSync(join(sortie, feuille), { force: true });
     if (essai) ecrire('src/main/resources/defar/essai.json', `${JSON.stringify(resolu.essai, null, 2)}\n`);
     // Ressources du modèle (gabarits, logos, polices ; fichiers d'essai seulement avec le jeu d'essai), sous
     // <empreinte>.<extension> : le socle les vérifie au démarrage (docs/modele-resolu.md, « Ressources »).

@@ -5,6 +5,8 @@
 //   releases/<version>/release.json   version, statut (« prepared » ou « inService »), dates, départ, empreintes
 //   releases/<version>/model.json     modèle résolu livré
 //   releases/<version>/update.json    décisions de l'analyste pour y passer depuis la version en service (./decisions.js)
+//   releases/<version>/rehearsal.json compte rendu de sa répétition sur une copie de la base (./repetition.js) ; il
+//                                     attend dans releases/rehearsal.json jusqu'à la mise en service
 //   releases/decisions.json           réponses données dans le studio, reprises par la prochaine préparation
 //   releases/<version>/renames.json   trace des renommages à ce moment ; ce qui s'y ajoute ensuite concerne la version suivante
 //
@@ -23,10 +25,12 @@ import { comparer, lireVersion } from '../versions.js';
 import { avecCircuitsGardes, circuitsGardes } from './circuits.js';
 import { decider, FORMAT_DECISIONS, plierLesDecisions } from './decisions.js';
 import { calculerPlan, renommagesDepuis } from './plan.js';
+import { compteRenduConforme, empreinteDuPlan, feuilleDeRepetition } from './repetition.js';
 
 export const FORMAT_VERSION = 'defar-version/1';
 const FICHIERS = { model: 'model.json', renames: 'renames.json' };
 const FICHIER_DECISIONS = 'update.json';
+const FICHIER_REPETITION = 'rehearsal.json';
 const FICHIER_A_VENIR = 'decisions.json';
 
 export class ErreurMiseAJour extends Error {
@@ -68,9 +72,11 @@ function verifierArchive(racine, nom) {
     const chemin = join(racine, nom, fichier);
     if (!existsSync(chemin) || empreinte(readFileSync(chemin, 'utf8')) !== fiche.fingerprints?.[cle]) refuser(`a un ${fichier} absent ou modifié`);
   }
-  // Facultatif : aucune décision prise, ou une archive d'avant les décisions.
-  const decisions = join(racine, nom, FICHIER_DECISIONS);
-  if ((existsSync(decisions) ? empreinte(readFileSync(decisions, 'utf8')) : undefined) !== fiche.fingerprints.update) refuser(`a un ${FICHIER_DECISIONS} absent ou modifié`);
+  // Facultatifs : aucune décision prise, pas encore de répétition, ou une archive d'avant elles.
+  for (const [cle, fichier] of [['update', FICHIER_DECISIONS], ['rehearsal', FICHIER_REPETITION]]) {
+    const chemin = join(racine, nom, fichier);
+    if ((existsSync(chemin) ? empreinte(readFileSync(chemin, 'utf8')) : undefined) !== fiche.fingerprints[cle]) refuser(`a un ${fichier} absent ou modifié`);
+  }
   return fiche;
 }
 
@@ -101,8 +107,9 @@ function gardesDe(dossierProjet, version) {
 /** Plan d'une version à une autre, avec les choix offerts et les décisions déjà prises. */
 function planEntre(depart, arrivee, decisions, gardes) {
   const modeles = { avant: depart.modele, apres: arrivee.modele };
-  const plan = calculerPlan({ ...modeles, renommages: renommagesDepuis(depart.renommages, arrivee.renommages), gardes });
-  return { modeles, plan: plierLesDecisions(plan, decisions, modeles) };
+  const renommages = renommagesDepuis(depart.renommages, arrivee.renommages);
+  const plan = calculerPlan({ ...modeles, renommages, gardes });
+  return { modeles, renommages, plan: plierLesDecisions(plan, decisions, modeles) };
 }
 
 /** Plan de la version préparée, depuis les seules archives : null si rien n'est préparé, ou si c'est la première version. */
@@ -115,15 +122,17 @@ export function planPrepare(dossierProjet) {
 
 /**
  * Mise à jour archivée qui livre exactement ce modèle : sa version de départ, son statut, ses décisions, les questions
- * sur les circuits encore sans réponse et le modèle à livrer, avec les circuits gardés. Null si le modèle n'est pas celui
+ * sur les circuits encore sans réponse, ce que sa répétition doit compter et le modèle à livrer, avec les circuits gardés. Null si le modèle n'est pas celui
  * d'une archive, ou si c'est la première version : la cible pose alors elle-même ses questions.
  */
 export function livraisonArchivee(dossierProjet, modele) {
   const fiche = versionsArchivees(dossierProjet).find((v) => v.version === modele.app.version);
   if (!fiche?.from || fiche.fingerprints.model !== empreinte(enTexte(modele))) return null;
   const arrivee = lireArchive(dossierProjet, fiche.version);
-  const { plan } = planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions, gardesDe(dossierProjet, fiche.from));
+  const entre = planEntre(lireArchive(dossierProjet, fiche.from), arrivee, arrivee.decisions, gardesDe(dossierProjet, fiche.from));
+  const { plan } = entre;
   return {
+    feuille: feuilleDeRepetition({ ...entre, modele: fiche.fingerprints.model }),
     depuis: fiche.from, statut: fiche.status, decisions: arrivee.decisions, modele: avecCircuitsGardes(modele, gardesDe(dossierProjet, fiche.version)),
     enAttente: plan.lines.filter((l) => l.kind === 'approval' && l.question && !l.decision).map(({ code, element, text }) => ({ code, element, choice: 'pending', value: text })),
   };
@@ -269,15 +278,68 @@ export async function preparerVersion(dossierProjet, { catalogue, complete: enti
   }, { ecrivain: 'la préparation d\'une version' });
 }
 
-/** Déclare en service une version préparée, dont toutes les décisions sont prises : elle ne bouge plus. */
-export function declarerEnService(dossierProjet, version, { maintenant = () => new Date() } = {}) {
+const fichierDeRepetition = (dossierProjet) => join(dossierProjet, DOSSIER_VERSIONS, FICHIER_REPETITION);
+const empreinteDe = ({ fiche, plan }) => empreinteDuPlan(plan, fiche.fingerprints.model);
+
+/**
+ * Dernière répétition déposée depuis la mise en service, ou null : `perimee` si le modèle ou une réponse a changé
+ * depuis, `valable` si elle est à jour et sans écart.
+ */
+export function repetitionDeposee(dossierProjet) {
+  const chemin = fichierDeRepetition(dossierProjet);
+  if (!existsSync(chemin)) return null;
+  const rapport = JSON.parse(readFileSync(chemin, 'utf8'));
+  if (!compteRenduConforme(rapport)) throw new ErreurMiseAJour(`${DOSSIER_VERSIONS}/${FICHIER_REPETITION} n'est pas un compte rendu de répétition : déposez-le de nouveau`, 'repetition-illisible');
+  const prepare = planPrepare(dossierProjet);
+  const perimee = !prepare || rapport.plan !== empreinteDe(prepare);
+  return { rapport, perimee, valable: !perimee && rapport.succeeded };
+}
+
+/**
+ * Dépose le compte rendu d'une répétition, rapporté par l'exploitant. Un fichier qui porterait autre chose que les
+ * nombres attendus est refusé : aucune valeur de la base en service n'entre dans le projet.
+ */
+export function deposerRepetition(dossierProjet, rapport) {
+  return transaction(dossierProjet, (tx) => {
+    const prepare = planPrepare(dossierProjet);
+    if (!prepare) throw new ErreurMiseAJour('aucune mise à jour n\'est préparée', 'version-inconnue');
+    if (!compteRenduConforme(rapport)) throw new ErreurMiseAJour('ce fichier n\'est pas un compte rendu de répétition', 'repetition-illisible');
+    const { application, version, from } = prepare.fiche;
+    if (rapport.application !== application || rapport.to !== version || rapport.from !== from) {
+      throw new ErreurMiseAJour(`ce compte rendu est celui de « ${rapport.application} », de la ${rapport.from} à la ${rapport.to} ; la version préparée est « ${application} », de la ${from} à la ${version}`, 'repetition-d-une-autre-version');
+    }
+    if (rapport.plan !== empreinteDe(prepare)) throw new ErreurMiseAJour('le modèle ou une décision a changé depuis cette répétition : fabriquez de nouveau la version, puis répétez-la', 'repetition-perimee');
+    tx.ecrire(fichierDeRepetition(dossierProjet), enTexte(rapport));
+    return rapport;
+  }, { ecrivain: 'le dépôt d\'une répétition' });
+}
+
+/**
+ * Déclare en service une version préparée, dont toutes les décisions sont prises : elle ne bouge plus. Une mise à jour a
+ * été répétée sans écart sur une copie de la base, ou l'exploitant dit pourquoi il s'en passe.
+ */
+export function declarerEnService(dossierProjet, version, { maintenant = () => new Date(), sansRepetition } = {}) {
   return transaction(dossierProjet, (tx) => {
     const fiche = versionsArchivees(dossierProjet).find((v) => v.version === version);
     if (!fiche) throw new ErreurMiseAJour(`la version ${version} n'est pas préparée`, 'version-inconnue');
     if (fiche.status === 'inService') throw new ErreurMiseAJour(`la version ${version} est déjà en service`, 'version-deja-en-service');
     const attente = planPrepare(dossierProjet)?.plan.pending ?? 0;
     if (attente) throw decisionsManquantes(version, attente);
-    const declaree = { ...fiche, status: 'inService', inServiceAt: maintenant().toISOString() };
+    const motif = sansRepetition?.trim();
+    const repetition = fiche.from ? repetitionDeposee(dossierProjet) : null;
+    if (fiche.from && !motif && !repetition?.valable) {
+      throw new ErreurMiseAJour(`la mise à jour vers la version ${version} n'a pas été répétée avec succès sur une copie de la base : déposez le compte rendu de sa répétition, ou dites pourquoi vous vous en passez`, 'repetition-manquante');
+    }
+    const declaree = { ...fiche, status: 'inService', inServiceAt: maintenant().toISOString(), ...(motif ? { withoutRehearsal: motif } : {}) };
+    if (repetition) {
+      // Une répétition périmée ne prouve rien de cette version : elle ne la suit pas.
+      if (!repetition.perimee) {
+        const texte = enTexte(repetition.rapport);
+        declaree.fingerprints = { ...fiche.fingerprints, rehearsal: empreinte(texte) };
+        tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, FICHIER_REPETITION), texte);
+      }
+      tx.supprimer(fichierDeRepetition(dossierProjet));
+    }
     tx.ecrire(join(dossierProjet, DOSSIER_VERSIONS, version, 'release.json'), enTexte(declaree));
     return declaree;
   }, { ecrivain: 'la mise en service d\'une version' });

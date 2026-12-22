@@ -56,8 +56,14 @@ function corpsDUneQuestion(q) {
   return `${radios}${choisi?.saisie ? champDe(q, choisi, s.valeur) : ''}<div class="studio-actions"><wf-button data-action="maj-decider" data-question="${echapper(q.id)}"${manque ? ' disabled' : ''}>${choisi?.perte ? `${echapper(choisi.titre)}…` : 'Confirmer ce choix'}</wf-button>${q.decision ? `<wf-button ghost data-action="maj-garder" data-question="${echapper(q.id)}">Garder la réponse actuelle</wf-button>` : ''}</div>`;
 }
 
+/** D'où viennent les nombres affichés, ou pourquoi il n'y en a pas. */
+const sourceDesNombres = (m) => (m.repetition
+  ? ` Nombres relevés le ${date(m.repetition.le)}, lors d'un essai sur une copie des données.`
+  : ' Aucun essai n\'a encore été fait sur une copie des données : le studio ne peut donc pas dire combien d\'enregistrements sont touchés. Vous pouvez décider quand même.');
+
 const question = (m, q) => `<article class="studio-maj-question" id="maj-${echapper(q.id)}" tabindex="-1" data-maj-question="${echapper(q.id)}">
 <header><h3>${echapper(q.texte)}</h3><span class="studio-maj-effet ${q.decision ? (q.decision.perte ? 'est-perte' : 'est-decide') : 'est-a-decider'}">${q.decision ? (q.decision.perte ? 'Perte' : 'Décidé') : 'À décider'}</span></header>
+${q.touches === null ? '' : `<p class="studio-petit" data-maj-touches>${echapper(q.touches ? pluriel(q.touches, 'enregistrement concerné', 'enregistrements concernés') : 'Aucun enregistrement concerné')}</p>`}
 ${q.circuits ? `<div class="studio-maj-circuits">${circuit(m.enService.version, q.circuits.avant)}${circuit('à venir', q.circuits.apres)}</div>` : ''}
 ${corpsDUneQuestion(q)}
 </article>`;
@@ -71,7 +77,7 @@ export function effetSurLesDonnees() {
   const erreur = etat.majErreur ? `<wf-alert variant="error" title="Rien n'est enregistré" data-maj-erreur>${echapper(etat.majErreur)}</wf-alert>` : '';
   return `<div class="studio-maj" data-effet-donnees>
 <h2>${echapper(resumeDeLEffet(m))}</h2>
-<p class="studio-petit">${echapper(`Par rapport à la version ${m.enService.version}, en service depuis le ${date(m.enService.depuis)}.`)}${m.questions.length ? ' Aucun essai n\'a encore été fait sur une copie des données : le studio ne peut donc pas dire combien d\'enregistrements sont touchés. Vous pouvez décider quand même.' : ''}</p>
+<p class="studio-petit">${echapper(`Par rapport à la version ${m.enService.version}, en service depuis le ${date(m.enService.depuis)}.`)}${m.questions.length ? sourceDesNombres(m) : ''}</p>
 ${erreur}
 ${m.questions.length ? `<section aria-labelledby="maj-decisions"><h4 id="maj-decisions">Décisions</h4>${m.acteur ? '' : `<wf-input data-document-par label="Votre nom" value="${echapper(nomRetenu())}" hint="Gardé avec chaque décision"></wf-input>`}${m.questions.map((q) => question(m, q)).join('\n')}</section>` : ''}
 ${m.automatiques.length ? `<section aria-labelledby="maj-automatiques"><h4 id="maj-automatiques">Automatique</h4><ul class="studio-maj-lignes">${m.automatiques.map((t) => `<li>${echapper(t)}</li>`).join('')}</ul></section>` : ''}
