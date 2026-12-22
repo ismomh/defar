@@ -91,7 +91,7 @@ describe('liste et fiche à côté', () => {
     ouvrir('/e/atelier/commande-list');
     fireEvent.click(await screen.findByRole('button', { name: `Actions sur ${String(deuxieme._display)}` }));
     const noms = (await screen.findAllByRole('menuitem')).map((e) => e.textContent);
-    expect(noms).toEqual(['Ouvrir', 'Ouvrir au centre', 'Ouvrir en pleine page', 'Copier le lien', 'Valider', 'Refuser']);
+    expect(noms).toEqual(['Ouvrir', 'Ouvrir en vue partagée', 'Ouvrir au centre', 'Ouvrir en pleine page', 'Copier le lien', 'Valider', 'Refuser']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Refuser' }));
     // Le refus exige une note : la même fenêtre que dans la fiche.
     expect((await screen.findByRole('dialog')).textContent).toContain('Note');
@@ -157,8 +157,8 @@ describe('conteneurs de la fiche', () => {
   });
 
   it('ignore des préférences illisibles ou inconnues', () => {
-    expect(relireAffichage('{')).toEqual({ largeurDuPanneau: null, ecrans: {} });
-    expect(relireAffichage('{"largeurDuPanneau":12,"ecrans":{"a:b":{"conteneur":"lune"},"a:c":{"conteneur":"centre"}}}')).toEqual({ largeurDuPanneau: null, ecrans: { 'a:c': { conteneur: 'centre' } } });
+    expect(relireAffichage('{')).toEqual({ largeurDuPanneau: null, largeurPartagee: null, ecrans: {} });
+    expect(relireAffichage('{"largeurDuPanneau":12,"ecrans":{"a:b":{"conteneur":"lune"},"a:c":{"conteneur":"centre"}}}')).toEqual({ largeurDuPanneau: null, largeurPartagee: null, ecrans: { 'a:c': { conteneur: 'centre' } } });
   });
 });
 

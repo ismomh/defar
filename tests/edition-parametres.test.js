@@ -279,7 +279,7 @@ describe('trace des renommages et assistant', () => {
     assert.equal(p.valide, true);
     await session.accepter(p.id);
     const { renommages } = renommagesDuProjet(dossier);
-    assert.deepEqual(renommages.map(({ date, ...r }) => r), [{ genre: 'parametre', module: 'conges', ancien: 'seuilValidationDrh', nouveau: 'seuilDrh', source: `proposition ${p.id}, ligne 1` }]);
+    assert.deepEqual(renommages.map(({ date, ...r }) => r), [{ genre: 'parametre', module: 'conges', ancien: 'seuilValidationDrh', nouveau: 'seuilDrh', source: 'renames.json, ligne 1' }]);
   });
 
   test('lireRenommages accepte le genre parametre', () => {

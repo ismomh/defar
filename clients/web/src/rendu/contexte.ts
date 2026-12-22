@@ -16,6 +16,13 @@ export interface FicheEnPanneau {
   fermer(): void;
 }
 
+export interface PartageDeColonnes {
+  colonnes: Noeud;
+  /** Rang de la colonne qui porte la fiche. */
+  fiche: 0 | 1;
+  complements: ReactNode;
+}
+
 export interface ContexteDEcran {
   ref: Reference;
   ecran: Ecran;
@@ -34,6 +41,8 @@ export interface ContexteDEcran {
   compter(total: number | null): void;
   /** Fiche ouverte à côté de sa liste : on la ferme au lieu de changer de page. Null en pleine page. */
   panneau: { quitter(): void; fermer(): void } | null;
+  /** Maître-détail : les deux colonnes à montrer en vue partagée, et ce que la plateforme ajoute en tête de la fiche. */
+  partage?: PartageDeColonnes | null;
   /** Fenêtres et panneaux ouverts par un élément « opens ». */
   ouverts: ReadonlySet<string>;
   ouvrir(id: string): void;

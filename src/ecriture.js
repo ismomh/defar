@@ -383,11 +383,11 @@ export const verrouDetenu = (racine) => detentionDe(racineDuVerrou(racine));
 const temporaireDe = (destination, jeton) => join(dirname(destination), `.${basename(destination)}${MARQUE_TEMPORAIRE}${jeton}`);
 const dansDossier = (chemin, dossier) => chemin === dossier || chemin.startsWith(dossier + sep);
 
-/** Copie récursive d'un dossier sans les noms cachés (dont les temporaires) ni node_modules. */
-export function copierSansCaches(source, cible) {
+/** Copie récursive d'un dossier sans les noms cachés (dont les temporaires), ni node_modules, ni les noms de `sauf` à sa racine. */
+export function copierSansCaches(source, cible, { sauf = [] } = {}) {
   fs.mkdirSync(cible, { recursive: true });
   for (const e of fs.readdirSync(source, { withFileTypes: true })) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+    if (e.name.startsWith('.') || e.name === 'node_modules' || sauf.includes(e.name)) continue;
     if (e.isDirectory()) copierSansCaches(join(source, e.name), join(cible, e.name));
     else if (e.isFile()) fs.copyFileSync(join(source, e.name), join(cible, e.name));
   }
