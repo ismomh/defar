@@ -1,6 +1,7 @@
 // Famille « cloisonnement » : accès direct refusé à ce qu'une liste ne montre pas (lire, modifier,
-// déclencher une transition, supprimer un enregistrement qu'un autre persona voit).
-import { cheminDe, dire } from './contexte.js';
+// déclencher une transition, supprimer, et par les voies détournées : validations à blanc, éléments liés, conditions d'un
+// écran) un enregistrement qu'un autre persona voit.
+import { cheminDe, dire, parcourirEcran } from './contexte.js';
 
 export async function controlerCloisonnement({ modele, personas, entites, appel, noter, reinitialiser, lister }) {
   await reinitialiser();
@@ -16,10 +17,18 @@ export async function controlerCloisonnement({ modele, personas, entites, appel,
       const attendu = sansAcces ? 403 : 404;
       for (const id of invisibles) {
         const transition = modele.workflows.find((w) => w.entity === ref)?.transitions[0]?.id;
+        const relation = Object.entries(modele.entities[ref].members).find(([, m]) => m.kind === 'relation' && !m.hidden && ['oneToMany', 'manyToMany'].includes(m.relation))?.[0];
+        // Conditions d'un écran que le persona ouvre : l'id du brouillon désigne un enregistrement (sans « when », il n'est pas lu).
+        const fonctionnalites = new Set(persona.module.flatMap((r) => modele.moduleRoles[r]?.features ?? []));
+        const ecran = Object.entries(modele.screens).find(([, s]) => s.entity === ref && fonctionnalites.has(s.feature) && parcourirEcran(s.content, { retenu: (_, corps) => Boolean(corps.when) }).length)?.[0];
         const essais = [
           ['GET', `${cheminDe(ref)}/${id}`, null, 'lire'],
           ['PATCH', `${cheminDe(ref)}/${id}`, {}, 'modifier'],
           ...(transition ? [['POST', `${cheminDe(ref)}/${id}/transitions/${transition}`, {}, `déclencher « ${transition} » sur`]] : []),
+          ...(transition ? [['POST', `${cheminDe(ref)}/${id}/transitions/${transition}/validate`, {}, `valider à blanc « ${transition} » sur`]] : []),
+          ['POST', `${cheminDe(ref)}/validate`, { id }, 'valider à blanc (corps avec id)'],
+          ...(relation ? [['GET', `${cheminDe(ref)}/${id}/${relation}`, null, `lire « ${relation} » par`]] : []),
+          ...(ecran ? [['POST', `/api/screens/${ecran.replace(':', '/')}/conditions`, { id }, `évaluer les conditions de ${ecran} sur`]] : []),
           ['DELETE', `${cheminDe(ref)}/${id}`, null, 'supprimer'],
         ];
         let ecrit = false;

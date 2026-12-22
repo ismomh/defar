@@ -365,5 +365,6 @@ export function creerApi(moteur) {
     }
   }
 
-  return { traiter, moteur };
+  // Liste des routes ({ methode, motif, anonyme }), que tests/voies-acces.test.js compare à la matrice des voies d'accès.
+  return { traiter, moteur, routes: routes.map((r) => ({ methode: r.methode, motif: r.segments.join('/'), anonyme: r.anonyme })) };
 }
