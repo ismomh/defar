@@ -1,6 +1,6 @@
 # `rh-socle` 1.6.0 : données du personnel et reprise de l'annuaire
 
-> **Statut :** réalisée le 22 décembre 2026, sur la feuille de route validée par Ismaël le même jour (mandat de mener les lots sans attendre chaque question). Le besoin est la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), validée le 8 décembre 2026 ; les choix de détail ci-dessous sont retenus par délégation (DA-19, [registre](decisions/registre.md)).
+> **Statut :** réalisée le 22 décembre 2026, sur la feuille de route validée par Ismaël le même jour (mandat de mener les lots sans attendre chaque question). Le besoin est la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), validée le 8 décembre 2026 ; les choix de détail ci-dessous sont retenus par délégation (DA-20, [registre](decisions/registre.md)).
 > **Périmètre :** le module `examples/catalogue/rh-socle` et le projet d'épreuve `examples/epreuve-reprise`. Ni le métamodèle ni le contrat d'API ne changent ; deux défauts de la reprise sont corrigés au passage (section 3). Données fictives seulement.
 
 ## 1. Ce qui est ajouté

@@ -70,7 +70,7 @@ Ismaël a demandé, le 18 décembre 2026, une recommandation pour chacune des de
 | Décision | Statut | Source | Principes |
 |---|---|---|---|
 | Une règle `validation` s'applique d'office, sauf exemption nommée par une reprise (`notInPast` d'un membre repris, règles `validation` de l'entité du module), en réserve au bon ; **précisé** : l'exemption ne vaut que pour l'écriture par la reprise, une modification ultérieure rejuge les contrôles touchés | **confirmée le 18 déc. 2026** | `docs/conception-reprise.md`, section 0.9 | P-01, P-13, P-16, P-18 |
-| L'entité d'une dépendance ne se reprend que si son module l'exporte en `write`, sans exemption possible ; **précisé** : `write` est le consentement du fournisseur pour une écriture par un mécanisme du noyau (aujourd'hui la seule reprise), il n'accorde aucun droit ; tout autre usage demandera sa décision | **confirmée le 18 déc. 2026** ; écart corrigé : `rh-socle` 1.6.0 annoncé mais jamais livré, chemin éprouvé au validateur, puis à l'exécution le 22 déc. 2026 (`rh-socle` 1.6.0, DA-19) | `docs/conception-reprise.md`, section 0.9 | P-09, P-13, P-19, P-20 |
+| L'entité d'une dépendance ne se reprend que si son module l'exporte en `write`, sans exemption possible ; **précisé** : `write` est le consentement du fournisseur pour une écriture par un mécanisme du noyau (aujourd'hui la seule reprise), il n'accorde aucun droit ; tout autre usage demandera sa décision | **confirmée le 18 déc. 2026** ; écart corrigé : `rh-socle` 1.6.0 annoncé mais jamais livré, chemin éprouvé au validateur, puis à l'exécution le 22 déc. 2026 (`rh-socle` 1.6.0, DA-20) | `docs/conception-reprise.md`, section 0.9 | P-09, P-13, P-19, P-20 |
 
 ### 3.4 Validation de la feuille de route et délégation (22 décembre 2026)
 
@@ -245,7 +245,7 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 
 ## 4 ter. Catalogue
 
-### DA-19 — `rh-socle` 1.6.0 : données du personnel et annuaire exporté en écriture
+### DA-20 — `rh-socle` 1.6.0 : données du personnel et annuaire exporté en écriture
 - **Statut :** par délégation (22 déc. 2026, feuille de route validée par Ismaël le même jour) ; le besoin est la décision 17 du second pilote, validée le 8 déc. 2026.
 - **Contexte :** le temps 1 du pilote préremplit des formulaires avec la fonction, le poste, la date d'embauche et la prise de service, et doit faire entrer l'organigramme et les fiches dans l'annuaire.
 - **Options :** (a) une entité propre au projet, comme `FicheAgent` de `guichet-epreuve` ; (b) des champs facultatifs sur `rh-socle:Agent`, et l'export en `write` ; (c) les mêmes champs, obligatoires.
