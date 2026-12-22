@@ -77,6 +77,8 @@ public final class Magasin {
     private final Modele modele;
     private final ZoneId fuseau;
     private final TransactionTemplate requise;
+    /** Lecture seule sur une image des données. */
+    private final TransactionTemplate image;
     private final TransactionTemplate imbriquee;
     private final StockageFichiers fichiers;
     private final Map<String, Table> tables = new ConcurrentHashMap<>();
@@ -155,6 +157,9 @@ public final class Magasin {
         this.modele = modele;
         this.fuseau = modele.app().fuseau();
         this.requise = new TransactionTemplate(transactions);
+        this.image = new TransactionTemplate(transactions);
+        this.image.setReadOnly(true);
+        this.image.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.imbriquee = new TransactionTemplate(transactions);
         this.imbriquee.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
@@ -175,13 +180,25 @@ public final class Magasin {
 
     /** Exécute une action dans une transaction : tout ou rien. Une transaction déjà ouverte est poursuivie. */
     public <T> T transaction(Supplier<T> action) {
+        return transaction(requise, action);
+    }
+
+    /**
+     * Exécute une lecture sur une seule image des données ({@code REPEATABLE READ}, lecture seule) : deux requêtes y
+     * voient les mêmes enregistrements, et une écriture y échoue. Une transaction déjà ouverte est poursuivie.
+     */
+    public <T> T lectureSurUneImage(Supplier<T> action) {
+        return transaction(image, action);
+    }
+
+    private <T> T transaction(TransactionTemplate gabarit, Supplier<T> action) {
         if (unite.get() != null) {
             return action.get();
         }
         Unite ouverte = new Unite();
         unite.set(ouverte);
         try {
-            return requise.execute(statut -> {
+            return gabarit.execute(statut -> {
                 T resultat = action.get();
                 if (ouverte.vouee != null) {
                     throw new IllegalStateException("écriture incomplète que la validation aurait dû refuser : " + ouverte.vouee);

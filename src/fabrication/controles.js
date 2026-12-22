@@ -30,6 +30,7 @@ import { controlerNumerotation } from './controles/numerotation.js';
 import { controlerReprise } from './controles/reprise.js';
 import { controlerValidation } from './controles/validation.js';
 import { controlerAgregats } from './controles/agregats.js';
+import { controlerExports } from './controles/exports.js';
 import { controlerCalendriers } from './controles/calendriers.js';
 import { controlerAssistants } from './controles/assistants.js';
 import { controlerMinuteurs } from './controles/minuteurs.js';
@@ -53,6 +54,7 @@ const FAMILLES_JOUEES = [
   { nom: 'reprise', titre: 'Reprise de données : lancée selon la rubrique imports (403, liste, OpenAPI), fenêtre fermée (409), contrôle à blanc sans écriture, compte rendu égal à celui de la référence, application refusée sur un autre fichier, un autre plan, un autre opérateur ou un lot qui a des refus, application sans événement ni notification ni appel, marque et historique, valeurs égales à celles de la référence, second passage inchangé', jouer: controlerReprise },
   { nom: 'validation', titre: 'Contraintes des attributs et membres obligatoires', jouer: controlerValidation },
   { nom: 'agregats', titre: 'Agrégats : composants servis selon les droits, comptes cohérents avec les listes, cloisonnement', jouer: controlerAgregats },
+  { nom: 'exports', titre: 'Export d\'un tableau d\'écran : exactement les lignes et les colonnes que la personne voit (portée et droits compris), classeur Excel relu, écran non servi refusé', jouer: controlerExports },
   { nom: 'calendriers', titre: 'Calendriers : servis selon les droits, la fenêtre d\'une période retient exactement les éléments qui la touchent', jouer: controlerCalendriers },
   { nom: 'assistants', titre: 'Assistants : validation par étape, erreurs rendues à leur étape, toutes à la dernière', jouer: controlerAssistants },
   { nom: 'minuteurs', titre: 'Minuteurs : rien à l\'initialisation, prochaine échéance calculée, une exécution par échéance, échéances manquées fusionnées', jouer: controlerMinuteurs },

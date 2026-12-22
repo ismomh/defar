@@ -4,7 +4,7 @@ import { normaliserContenu } from '../rendu/noeuds';
 import { META, REGION, espaces } from '../tests/modele';
 import {
   colonnesLiees, designation, libelleDEnumeration, libelleDeChemin, libelleParDefaut, membresLies, reglesDAffichage, resoudreChemin,
-  tableauPrincipal, tableauxDe, tonDEtat, valeurAuChemin,
+  tableauAExporter, tableauPrincipal, tableauxDe, tonDEtat, valeurAuChemin,
 } from './modele';
 import { corpsDEcriture, estVide, texteDeValeur, valeursEgales, versEcriture } from './valeurs';
 
@@ -83,6 +83,16 @@ describe("tableaux d'un écran", () => {
     expect(tableauPrincipal(ecran, COMMANDE)?.attributs.filter).toBe('atelier:enCours');
     expect(tableauPrincipal(ecran, 'atelier:Client')?.nom).toBe('list');
     expect(tableauPrincipal(ecran, 'atelier:Ligne')).toBeNull();
+  });
+
+  it("choisit le tableau d'un export comme le serveur : première liste, sinon première synthèse, ou celui de target", () => {
+    const synthese = { table: { id: 'par-client', entity: 'atelier:Commande', group: 'client', measure: ['count'] } };
+    const contenu = normaliserContenu([synthese, { card: { content: [{ table: { bind: ['nom'], relation: 'livraisons' } }] } }, { table: { id: 'liste', bind: ['objet'] } }]);
+    expect(tableauAExporter(contenu)?.attributs.id).toBe('liste');
+    expect(tableauAExporter(contenu, 'par-client')?.attributs.id).toBe('par-client');
+    expect(tableauAExporter(contenu, 'inconnu')).toBeNull();
+    expect(tableauAExporter(normaliserContenu([synthese]))?.attributs.id).toBe('par-client');
+    expect(tableauAExporter(normaliserContenu([{ table: { bind: ['nom'], relation: 'livraisons' } }]))).toBeNull();
   });
 
   it('relève les règles when et les membres liés', () => {

@@ -3,15 +3,17 @@
 // dont seule la condition n'est pas remplie est montrée désactivée, avec son motif.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
-import type { Enregistrement, Valeurs } from '../api/types';
-import { adresses, useApplication } from '../contexte';
-import { ecransDeLEntite, estFormulaire, transitionDe } from '../modele/modele';
+import { Alert, App, Button, Dropdown, Form, Modal, Tooltip } from 'antd';
+import { estErreurApi } from '../api/client';
+import type { Enregistrement, FormatDExport, Valeurs } from '../api/types';
+import { adresses, useApplication, useSocle } from '../contexte';
+import { ecransDeLEntite, estFormulaire, tableauAExporter, tableauPrincipal, transitionDe } from '../modele/modele';
 import { estVide } from '../modele/valeurs';
+import { telecharger } from '../outils';
 import { useAssistant, useEcran } from './contexte';
 import { useRetourALaListe } from './etatDeListe';
 import { icone } from './icones';
-import { LoadingOutlined } from '@ant-design/icons';
+import { DownOutlined, LoadingOutlined } from '@ant-design/icons';
 
 /**
  * Attente dessinée par le client plutôt que par la propriété loading d'Ant Design, qui restait parfois
@@ -53,8 +55,7 @@ export function Bouton({ c }: { c: Composant }) {
   const ecran = useEcran();
   const assistant = useAssistant();
   const naviguer = useNavigate();
-  const { modal, message } = App.useApp();
-  const [exportEnCours, setExportEnCours] = useState(false);
+  const { modal } = App.useApp();
 
   const operation = texte(c, 'operation');
   const transition = texte(c, 'transition');
@@ -128,24 +129,7 @@ export function Bouton({ c }: { c: Composant }) {
     };
     return <Button {...apparence} onClick={annuler}>{contenu ?? 'Annuler'}</Button>;
   }
-  if (operation === 'export') {
-    const exporter = async () => {
-      const liste = ecran.listePrincipale.current;
-      if (!liste) {
-        message.info("Cet écran n'a pas de liste à exporter");
-        return;
-      }
-      setExportEnCours(true);
-      try {
-        await liste.exporter();
-      } catch {
-        message.error("L'export n'a pas abouti");
-      } finally {
-        setExportEnCours(false);
-      }
-    };
-    return <Button {...apparence} {...enAttente(exportEnCours, apparence.icon)} disabled={apparence.disabled || exportEnCours} onClick={() => void exporter()}>{contenu ?? 'Exporter'}</Button>;
-  }
+  if (operation === 'export') return <BoutonDExport apparence={apparence} contenu={contenu} cible={texte(c, 'target')} />;
   if (operation === 'print') return <Button {...apparence} onClick={() => window.print()}>{contenu ?? 'Imprimer'}</Button>;
 
   // ---- navigation
@@ -161,6 +145,62 @@ export function Bouton({ c }: { c: Composant }) {
 }
 
 interface ApparenceDeBouton { danger: boolean; disabled: boolean; icon: ReactNode; [prop: string]: unknown }
+
+/**
+ * Export d'un tableau de l'écran : le serveur écrit le fichier, en Excel ou en CSV, avec les critères du
+ * moment. Un serveur qui n'annonce aucun format laisse le navigateur écrire son CSV.
+ */
+function BoutonDExport({ apparence, contenu, cible }: { apparence: ApparenceDeBouton; contenu: ReactNode; cible?: string }) {
+  const { api } = useSocle();
+  const { meta } = useApplication();
+  const ecran = useEcran();
+  const { message } = App.useApp();
+  const [enCours, setEnCours] = useState(false);
+  const formats = (meta.exports ?? []).filter((f) => LIBELLES_DES_FORMATS[f]);
+
+  const lancer = async (travail: () => Promise<void>) => {
+    setEnCours(true);
+    try {
+      await travail();
+    } catch (e) {
+      message.error(estErreurApi(e) ? e.detail : "L'export n'a pas abouti");
+    } finally {
+      setEnCours(false);
+    }
+  };
+  const sansTableau = () => { message.info("Cet écran n'a pas de liste à exporter"); };
+  const parLeServeur = (format: FormatDExport) => {
+    const tableau = tableauAExporter(ecran.contenu, cible);
+    if (!tableau) { sansTableau(); return; }
+    void lancer(async () => {
+      // Un tableau pas encore affiché (onglet jamais ouvert) n'a pas de critère : il s'exporte en entier.
+      const fichier = await api.exporter(ecran.ref, { format, table: cible, ...ecran.exportables.get(tableau)?.criteres });
+      const nom = fichier.nom ?? `${ecran.ecran.title}.${format}`;
+      telecharger(fichier.contenu, nom);
+      message.success(`Fichier téléchargé : ${nom}`);
+    });
+  };
+  const parLeNavigateur = () => {
+    const tableau = tableauAExporter(ecran.contenu, cible) ?? (cible || !ecran.entite ? null : tableauPrincipal(ecran.ecran, ecran.entite, ecran.contenu));
+    const enCsv = tableau ? ecran.exportables.get(tableau)?.enCsv : undefined;
+    if (enCsv) void lancer(enCsv);
+    else sansTableau();
+  };
+
+  const bouton = (
+    <Button {...apparence} {...enAttente(enCours, apparence.icon)} disabled={apparence.disabled || enCours} onClick={formats.length ? undefined : parLeNavigateur}>
+      {contenu ?? 'Exporter'}{formats.length ? <DownOutlined aria-hidden /> : null}
+    </Button>
+  );
+  if (!formats.length) return bouton;
+  return (
+    <Dropdown trigger={['click']} disabled={apparence.disabled || enCours} menu={{ items: formats.map((f) => ({ key: f, label: LIBELLES_DES_FORMATS[f] })), onClick: ({ key }) => parLeServeur(key as FormatDExport) }}>
+      {bouton}
+    </Dropdown>
+  );
+}
+
+const LIBELLES_DES_FORMATS: Record<FormatDExport, string> = { xlsx: 'Excel (.xlsx)', csv: 'CSV (.csv)' };
 
 interface ProprietesDeTransition {
   transition: string;

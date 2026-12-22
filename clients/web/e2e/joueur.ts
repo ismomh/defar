@@ -1031,6 +1031,31 @@ export class Joueur {
     }
   }
 
+  /** Export d'un tableau (GET /api/screens/…/export, format values) : colonnes et lignes se comparent par l'API. */
+  private async exporter(etape: Etape): Promise<void> {
+    const { screen, table, filter, search } = etape.export as Objet;
+    const x = etape.expect ?? {};
+    const [module, nom] = this.refEcran(await this.meta(etape.as!), String(screen)).split(':') as [string, string];
+    const r = await this.appel('GET', `/api/screens/${module}/${nom}/export`, {
+      persona: etape.as, requete: { format: 'values', table, q: search, filter: filter ? JSON.stringify({ rule: filter }) : undefined },
+    });
+    if (x.refused !== undefined && x.refused !== false) {
+      expect(r.status, 'l\'export devait être refusé').toBeGreaterThanOrEqual(400);
+      if (typeof x.refused === 'string') expect(motifs(r.corps)).toContain(x.refused);
+      this.note('action', 'api', 'refus vérifié par l\'API');
+      return;
+    }
+    expect(r.status, `l'export a été refusé : ${r.corps?.code} — ${r.corps?.detail}`).toBe(200);
+    this.note('action', 'api', 'le contenu d\'un export se compare par l\'API (le menu et le fichier sont vérifiés par les parcours)');
+    const titres = (r.corps!.columns as Objet[]).map((c) => c.label as string);
+    const rangees = r.corps!.rows as unknown[][];
+    if (x.count !== undefined) expect(rangees.length, 'lignes exportées').toBe(x.count);
+    if (x.columns) expect(titres, 'colonnes exportées').toEqual(x.columns);
+    for (const ligne of (x.lines ?? []) as Objet[]) {
+      expect(rangees.some((v) => Object.entries(ligne).every(([t, attendu]) => titres.some((titre, i) => titre === t && JSON.stringify(v[i]) === JSON.stringify(attendu)))), `ligne exportée ${JSON.stringify(ligne)}`).toBe(true);
+    }
+  }
+
   private async modifier(etape: Etape, instance: Instance): Promise<void> {
     const x = etape.expect ?? {};
     const refus = x.refused !== undefined && x.refused !== false;
@@ -1562,6 +1587,8 @@ export class Joueur {
       await this.validerEtape(etape);
     } else if (etape.aggregate) {
       await this.agreger(etape);
+    } else if (etape.export) {
+      await this.exporter(etape);
     } else if (etape.setting) {
       await this.regler(etape);
     } else {

@@ -143,7 +143,7 @@ export function decisionsEnAttente(historique) {
 }
 
 /** Ce que renomme une ligne de trace. Un même renommage peut revenir (le nom a été repris) : les lignes se comptent. */
-const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau]);
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? r.enumeration ?? null, r.circuit ?? null, r.ancien, r.nouveau]);
 
 /**
  * Lignes de la trace des renommages que l'historique n'a pas encore consommées. Chaque migration écrite garde la
@@ -326,7 +326,7 @@ const cible = {
    * Personnes écartées des approbateurs d'un circuit (docs/conception-exclusion-approbateurs.md) : à l'ouverture, à
    * l'escalade et à chaque décision.
    */
-  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de

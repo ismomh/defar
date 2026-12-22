@@ -121,6 +121,7 @@
         "read": { "description": "Consulte l'instance.", "$ref": "#/$defs/target" },
         "list": { "description": "Liste les instances de cette entité visibles par le persona.", "$ref": "#/$defs/entityRef" },
         "aggregate": { "$ref": "#/$defs/aggregate" },
+        "export": { "$ref": "#/$defs/export" },
         "wait": { "description": "Laisse passer du temps (durée ISO 8601, ex. P3D, PT2H, P1W ; un mois vaut 30 jours, une année 365) : relances et échéances se déclenchent.", "type": "string", "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+W)?(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" },
         "setting": { "description": "Modifie la valeur de ce paramètre applicatif (nom court ou « module:nom ») par l'API (PUT /api/settings/{module}/{nom}), avec la valeur de value ; refusée par forbidden (droit absent), range (hors des bornes), format (mauvais type, code inconnu) ou conflict (version périmée).", "$ref": "../settings/v1.json#/$defs/settingRef" },
         "value": { "description": "Avec setting : la nouvelle valeur." },
@@ -166,6 +167,18 @@
       "required": ["screen", "component", "period"],
       "additionalProperties": false
     },
+    "export": {
+      "description": "Exporte un tableau d'un écran comme le persona (GET /api/screens/{module}/{écran}/export) : le tableau principal, ou celui d'id donné par table, filtré par une règle de type filter et une recherche. Le constat porte sur les lignes et les colonnes du fichier.",
+      "type": "object",
+      "properties": {
+        "screen": { "$ref": "../module/v1.json#/$defs/kebabName" },
+        "table": { "description": "Attribut id du tableau dans l'écran.", "type": "string", "minLength": 1 },
+        "filter": { "description": "Règle de type filter ajoutée à celle du tableau.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
+        "search": { "description": "Texte cherché (une liste seulement).", "type": "string" }
+      },
+      "required": ["screen"],
+      "additionalProperties": false
+    },
     "validate": {
       "description": "Valide à blanc l'étape d'un assistant (POST /api/screens/{module}/{écran}/validate?step=n) avec les valeurs de with ; on désigne l'enregistrement en modification. Rend les erreurs jugeables à cette étape.",
       "type": "object",
@@ -187,13 +200,14 @@
         { "required": ["list"] },
         { "required": ["aggregate"] },
         { "required": ["calendar"] },
+        { "required": ["export"] },
         { "required": ["validate"] },
         { "required": ["wait"] },
         { "required": ["emit"] },
         { "required": ["setting", "value"] },
         { "required": ["import", "file"] }
       ],
-      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, validate, wait, emit, setting (avec value), import (avec file)",
+      "message": "une étape contient une seule action parmi create (éventuellement avec transition), update, delete, transition, read, list, aggregate, calendar, export, validate, wait, emit, setting (avec value), import (avec file)",
       "dependentRequired": { "value": ["setting"], "version": ["setting"], "file": ["import"], "apply": ["import"] },
       "additionalProperties": false
     },
@@ -246,7 +260,14 @@
         },
         "contains": { "description": "Avec list ou calendar : instances qui doivent y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
         "excludes": { "description": "Avec list ou calendar : instances qui ne doivent pas y figurer.", "type": "array", "items": { "$ref": "#/$defs/target" }, "minItems": 1 },
-        "count": { "description": "Avec list ou calendar : nombre d'instances.", "type": "integer", "minimum": 0 },
+        "count": { "description": "Avec list ou calendar : nombre d'instances ; avec export : nombre de lignes.", "type": "integer", "minimum": 0 },
+        "columns": { "description": "Avec export : titres des colonnes du fichier, dans l'ordre et en même nombre.", "type": "array", "items": { "type": "string" } },
+        "lines": {
+          "description": "Avec export : lignes que le fichier doit contenir, dans un ordre quelconque ; chaque ligne ne compare que les colonnes qu'elle cite par leur titre. Valeur telle qu'elle est écrite : libellé d'une énumération ou d'un enregistrement lié, nombre, AAAA-MM-JJ, AAAA-MM-JJTHH:MM à l'heure de l'application, HH:MM, vrai ou faux, null pour une cellule vide.",
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean", "null"] }, "minProperties": 1 },
+          "minItems": 1
+        },
         "lanes": { "description": "Avec calendar : lignes du planning, dans l'ordre ; chacune par la clé métier (ou { \"ref\": nom }) d'une relation, le code d'une énumération, la valeur, ou null pour la ligne « Non renseigné ».", "type": "array" },
         "errors": {
           "description": "Avec validate : ensemble exact des erreurs rendues, chacune { path, code } ou { rule } (avec ou sans module), step facultatif ; [] : aucune erreur.",

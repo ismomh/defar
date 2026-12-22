@@ -101,6 +101,11 @@ public final class Agregation {
         return agreger(session, ref, params, false);
     }
 
+    /** Agrégat d'un export (docs/conception-rapports.md, décision R3), qui admet plus de groupes que l'API. */
+    Map<String, Object> agreger(Session session, String ref, Parametres params, int limiteMax) {
+        return agreger(session, ref, params, false, limiteMax);
+    }
+
     /** Refus 403 si la session n'a aucun droit sur l'entité (avant toute lecture de la requête). */
     public void exigerAcces(Session session, String ref) {
         Entite e = moteur.entite(ref);
@@ -111,11 +116,15 @@ public final class Agregation {
 
     /** Même calcul ; {@code enMemoire} force le chemin en mémoire (tests de conformité des deux chemins). */
     Map<String, Object> agreger(Session session, String ref, Parametres params, boolean enMemoire) {
+        return agreger(session, ref, params, enMemoire, LIMITE_MAX);
+    }
+
+    private Map<String, Object> agreger(Session session, String ref, Parametres params, boolean enMemoire, int limiteMax) {
         Entite e = moteur.entite(ref);
         if (!session.systeme() && moteur.rolesSur(session, ref).isEmpty()) {
             throw moteur.sansAcces(e);
         }
-        Analyse analyse = analyser(e, params.group(), params.measure(), params.sort(), params.limit());
+        Analyse analyse = analyser(e, params.group(), params.measure(), params.sort(), params.limit(), limiteMax);
         Object filtre = params.filter();
         List<String> citesFiltre = filtre == null ? List.of()
                 : Validation.variablesDe(filtre).stream().filter(nom -> !nom.equals(Validation.TOUT) && !nom.equals(Magasin.ID)).toList();
@@ -223,6 +232,10 @@ public final class Agregation {
 
     /** Analyse et contrôle une requête contre une entité ; refus 400 sinon (messages de la référence). */
     Analyse analyser(Entite e, List<String> groupes, List<String> mesures, List<String> sort, String limit) {
+        return analyser(e, groupes, mesures, sort, limit, LIMITE_MAX);
+    }
+
+    private Analyse analyser(Entite e, List<String> groupes, List<String> mesures, List<String> sort, String limit, int limiteMax) {
         if (groupes.size() > MAX_REGROUPEMENTS) {
             throw Probleme.mauvaiseRequete("au plus " + MAX_REGROUPEMENTS + " regroupements (group), pas " + groupes.size());
         }
@@ -249,10 +262,10 @@ public final class Agregation {
                 colonnes.add(col);
             }
         }
-        int limite = LIMITE_MAX;
+        int limite = limiteMax;
         if (limit != null && !limit.isEmpty()) {
-            if (!limit.matches("\\d+") || limit.length() > 4 || Integer.parseInt(limit) < 1 || Integer.parseInt(limit) > LIMITE_MAX) {
-                throw Probleme.mauvaiseRequete("limit : un entier de 1 à " + LIMITE_MAX + " est attendu");
+            if (!limit.matches("\\d+") || limit.length() > 9 || Integer.parseInt(limit) < 1 || Integer.parseInt(limit) > limiteMax) {
+                throw Probleme.mauvaiseRequete("limit : un entier de 1 à " + limiteMax + " est attendu");
             }
             limite = Integer.parseInt(limit);
         }

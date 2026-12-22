@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.LongConsumer;
 
 import defar.socle.donnees.ErreurFiltre;
 import defar.socle.donnees.Filtre;
@@ -128,6 +129,11 @@ public final class Lecture {
      * @param enfant enfant d'une composition : complet, sans {@code _allowed} ni {@code _approval}
      */
     Map<String, Object> presenter(Session session, Entite e, Map<String, Object> enr, Acces acces, List<String> champs, boolean enfant) {
+        return presenter(session, e, enr, acces, champs, enfant, false);
+    }
+
+    /** @param valeurs les valeurs seules, sans {@code _allowed} ni {@code _approval} (export) */
+    private Map<String, Object> presenter(Session session, Entite e, Map<String, Object> enr, Acces acces, List<String> champs, boolean enfant, boolean valeurs) {
         String ref = e.ref();
         Vue vue = moteur.vue(e, enr, session);
         Map<String, Object> sortie = new LinkedHashMap<>();
@@ -144,7 +150,7 @@ public final class Lecture {
             presente.put("updatedAt", audit.get("updatedAt"));
             sortie.put("_audit", presente);
         }
-        if (!enfant) {
+        if (!enfant && !valeurs) {
             boolean modifiable = moteur.modifiable(ref, enr);
             Map<String, Object> permis = new LinkedHashMap<>();
             permis.put("update", acces.modification() && modifiable);
@@ -224,7 +230,21 @@ public final class Lecture {
 
     /** Liste paginée des enregistrements d'une entité que voit la session. */
     public Map<String, Object> lister(Session session, String ref, ParametresDeListe params) {
-        return lister(session, moteur.entite(ref), params, null);
+        return lister(session, moteur.entite(ref), params, null, null);
+    }
+
+    /**
+     * Liste entière d'un export (docs/conception-rapports.md, décision R3) : mêmes droits, mêmes filtres et même tri qu'une
+     * liste, sans page, ni actions permises ni circuit en cours sur chaque enregistrement.
+     *
+     * @param recherche attributs où chercher {@code q}, d'après l'écran, ou {@code null}
+     * @param nombre    reçoit le nombre d'enregistrements avant leur lecture, et refuse s'il est trop grand
+     */
+    Map<String, Object> listerTout(Session session, String ref, ParametresDeListe params, List<String> recherche, LongConsumer nombre) {
+        return lister(session, moteur.entite(ref), params, null, new Export(recherche, nombre));
+    }
+
+    private record Export(List<String> recherche, LongConsumer nombre) {
     }
 
     /** Liste des enregistrements liés à un enregistrement par une relation vers plusieurs éléments. */
@@ -246,14 +266,15 @@ public final class Lecture {
                 }
                 Membre inverse = m.inverse() == null ? null : cible.membre(m.inverse());
                 return inverse == null ? Fragment.FAUX : moteur.magasin.designe(requete, inverse, id);
-            });
+            }, null);
         });
     }
 
     /**
-     * @param parmi condition qui limite la liste à un ensemble d'enregistrements (ceux d'une relation), ou {@code null}
+     * @param parmi  condition qui limite la liste à un ensemble d'enregistrements (ceux d'une relation), ou {@code null}
+     * @param export liste entière d'un export ; {@code null} pour une page
      */
-    private Map<String, Object> lister(Session session, Entite e, ParametresDeListe params, Function<Requete, Fragment> parmi) {
+    private Map<String, Object> lister(Session session, Entite e, ParametresDeListe params, Function<Requete, Fragment> parmi, Export export) {
         String ref = e.ref();
         List<RoleSur> roles = moteur.rolesSur(session, ref);
         if (!session.systeme() && roles.isEmpty()) {
@@ -262,10 +283,11 @@ public final class Lecture {
         List<String> tri = params.sort();
         String regle = params.rule();
         // Règle d'un filtre du client (décision 9b) : refusée si son expression traverse une relation vers une entité cloisonnée.
-        if (regle != null && moteur.avecCloisonnement()) {
+        // Celle d'un export vient de l'écran.
+        if (regle != null && export == null && moteur.avecCloisonnement()) {
             controlerRegleCloisonnee(regle, ref, new HashSet<>());
         }
-        List<String> recherche = null;
+        List<String> recherche = export == null ? null : export.recherche();
         if (params.screen() != null) {
             Map<?, ?> tableau = tableauDe(session, params.screen(), ref);
             if (tableau.get("filter") instanceof String filtre && !filtre.isEmpty()) {
@@ -364,15 +386,22 @@ public final class Lecture {
                 List<Magasin.Ligne> retenues = enMemoire(session, e, requete, enMemoire, triEnMemoire ? cles : List.of(),
                         aFaire == null ? null : (ligne, vue) -> aFaire.retient(vue, accesDeLigne(session, roles, approbateur != null, ligne.drapeaux())));
                 total = retenues.size();
-                tranche = retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
+                if (export != null) {
+                    export.nombre().accept(total);
+                }
+                tranche = export != null ? retenues : retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
             } else {
                 total = moteur.magasin.compter(requete);
-                requete.tranche(taille, (long) (page - 1) * taille);
+                if (export == null) {
+                    requete.tranche(taille, (long) (page - 1) * taille);
+                } else {
+                    export.nombre().accept(total);
+                }
                 tranche = moteur.magasin.lignes(requete);
             }
             List<Map<String, Object>> items = new ArrayList<>();
             for (Magasin.Ligne ligne : tranche) {
-                items.add(presenter(session, e, ligne.enr(), accesDeLigne(session, roles, approbateur != null, ligne.drapeaux()), params.fields(), false));
+                items.add(presenter(session, e, ligne.enr(), accesDeLigne(session, roles, approbateur != null, ligne.drapeaux()), params.fields(), false, export != null));
             }
             Map<String, Object> sortie = new LinkedHashMap<>();
             sortie.put("items", items);
@@ -993,11 +1022,15 @@ public final class Lecture {
         return composant.get("slots") instanceof Map<?, ?> emplacements && emplacements.values().stream().anyMatch(c -> parcourir(c, visiteur));
     }
 
-    /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+    /**
+     * Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. C'est le premier de l'écran
+     * tel que l'utilisateur le reçoit : un tableau réservé à d'autres rôles n'impose pas son filtre au sien.
+     */
     private Map<?, ?> tableauDe(Session session, String refEcran, String ref) {
         Map<String, Object> ecran = ecran(session, refEcran);
         Map<?, ?>[] trouve = {Map.of()};
-        parcourir(ecran.get("content"), composant -> {
+        Object contenu = session.systeme() ? ecran.get("content") : Ecrans.filtrer(ecran.get("content"), new HashSet<>(session.roles()), c -> true, c -> true);
+        parcourir(contenu, composant -> {
             Object entite = composant.get("entity") != null ? composant.get("entity") : ecran.get("entity");
             boolean tableau = composant.get("bind") instanceof List<?> && ref.equals(entite) && !Valeurs.estVrai(composant.get("relation"));
             if (tableau) {

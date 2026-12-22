@@ -19,6 +19,7 @@ import { agreger as calculerAgregat } from './agregats.js';
 import { filtrerContenu } from './meta.js';
 import * as minuteurs from './minuteurs.js';
 import { CAPACITES_D_EXECUTION, motifsRefuses } from '../primitives.js';
+import { designeUnTableauAExporter } from '../tableaux-exportes.js';
 import * as parametres from './parametres.js';
 import * as organisation from './organisation.js';
 import * as reprise from './reprise.js';
@@ -104,6 +105,11 @@ export function controlerModele(modele) {
       const { probleme } = analyserFormat(m.sequence?.format);
       if (probleme) throw new Error(`référence séquentielle ${ref}.${nom} : ${probleme}`);
     }
+  }
+  // Export d'un tableau désigné (docs/conception-rapports.md, décision R1) : un moteur qui l'ignorerait exporterait un autre tableau.
+  if (!(modele.capabilities ?? []).includes('exports/1')) {
+    const usages = Object.entries(modele.screens ?? {}).filter(([, s]) => designeUnTableauAExporter(s.content)).map(([ref]) => `écran ${ref}`);
+    if (usages.length) throw new Error(`export d'un tableau désigné (target) sans la capacité exports/1 : ${usages.join(', ')}`);
   }
   // Reprise de données (docs/conception-reprise.md, section 11) : rubrique imports refusée sans la capacité import/1.
   if (Object.keys(modele.imports ?? {}).length && !(modele.capabilities ?? []).includes('import/1')) {
@@ -193,6 +199,8 @@ export class Moteur {
     this.implementations = new Map([...flux.ILOTS_INTEGRES, ...implementations]);
     this.essai = essai;
     this.modeEssai = essai !== null;
+    // Bornes d'un export (exports.js, LIGNES_MAX et COLONNES_MAX) ; un test en pose de plus petites.
+    this.bornesDExport = undefined;
     this.nonImplementes = new Set();
     this.magasin = new Magasin();
     this.horlogeFigee = null;
@@ -1401,7 +1409,7 @@ export class Moteur {
   }
 
   /** Enregistrement tel que le voit la session (docs/contrat-api.md, « Enregistrement »). */
-  presenter(session, ref, enr, acces = this.acces(session, ref, enr), { champs = null, enfant = false } = {}) {
+  presenter(session, ref, enr, acces = this.acces(session, ref, enr), { champs = null, enfant = false, lecture = false } = {}) {
     const e = this.modele.entities[ref];
     const vue = this.vue(ref, enr, session);
     const sortie = { id: enr.id, _display: this.affichage(ref, enr) };
@@ -1410,7 +1418,7 @@ export class Moteur {
       const qui = (login) => (login === 'système' ? { login: null, label: 'Système' } : { login, label: this.nomDe(login) });
       sortie._audit = { createdBy: qui(enr._audit.createdBy), createdAt: enr._audit.createdAt, updatedBy: qui(enr._audit.updatedBy), updatedAt: enr._audit.updatedAt };
     }
-    if (!enfant) {
+    if (!enfant && !lecture) {
       const modifiable = flux.modifiable(this, ref, enr);
       const { transitions, unavailable } = flux.transitionsPermises(this, session, ref, enr, acces);
       sortie._allowed = { update: acces.update && modifiable, delete: acces.delete && modifiable, transitions, unavailable };
@@ -1479,15 +1487,18 @@ export class Moteur {
   /**
    * Liste paginée. params : page, size, sort (liste), q, filter (expression), fields (liste),
    * rule (règle de type filter), screen (écran dont on reprend le tableau : filtre, tri, recherche),
-   * parmi (ensemble d'identifiants auquel se limiter : liste d'une relation).
+   * parmi (ensemble d'identifiants auquel se limiter : liste d'une relation). Un export (exports.js) passe recherche
+   * (attributs où chercher q) et complet : la liste entière, sans page ni actions permises, une fois son nombre admis
+   * par complet(total).
    */
   lister(session, ref, params = {}) {
     const e = this.entite(ref);
     if (!session.systeme && !this.rolesSur(session, ref).length) interdit(`vous n'avez pas accès aux ${e.label.plural.toLowerCase()}`);
     let { sort = [], rule = null } = params;
     // Règle d'un filtre du client (décision 9b) : refusée si son expression traverse une relation vers une entité cloisonnée.
-    if (rule && this.avecCloisonnement) this.controlerRegleCloisonnee(rule, ref);
-    let recherche = null;
+    // Celle d'un export vient de l'écran.
+    if (rule && !params.complet && this.avecCloisonnement) this.controlerRegleCloisonnee(rule, ref);
+    let recherche = params.recherche ?? null;
     if (params.screen) {
       const tableau = this.tableauDe(session, params.screen, ref);
       if (tableau.filter) rule = tableau.filter;
@@ -1546,6 +1557,10 @@ export class Moteur {
       const ordre = new Map(this.trier(lignes.map((l) => l.vue), sort).map((v, i) => [v.id, i]));
       lignes.sort((a, b) => ordre.get(a.enr.id) - ordre.get(b.enr.id));
     }
+    if (params.complet) {
+      params.complet(lignes.length);
+      return { items: lignes.map((l) => this.presenter(session, ref, l.enr, l.acces, { champs: params.fields, lecture: true })), total: lignes.length };
+    }
     const size = Math.min(Math.max(entierLu(params.size) || 20, 1), 200);
     const page = Math.max(entierLu(params.page) || 1, 1);
     const tranche = lignes.slice((page - 1) * size, page * size);
@@ -1558,11 +1573,14 @@ export class Moteur {
   }
 
   /** Agrégat vu par la session (src/execution/agregats.js) : { entity, columns, rows, total, truncated }. */
-  agreger(session, ref, params = {}) {
-    return calculerAgregat(this, session, ref, params);
+  agreger(session, ref, params = {}, options = {}) {
+    return calculerAgregat(this, session, ref, params, options);
   }
 
-  /** Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. */
+  /**
+   * Tableau (ou liste) d'un écran qui affiche une entité : ses ajouts filter, sort, search. C'est le premier de l'écran
+   * tel que l'utilisateur le reçoit : un tableau réservé à d'autres rôles n'impose pas son filtre au sien.
+   */
   tableauDe(session, refEcran, ref) {
     const ecran = this.modele.screens[refEcran];
     if (!ecran) introuvable(`écran inconnu : ${refEcran}`);
@@ -1578,7 +1596,7 @@ export class Moteur {
       visiter(corps.content);
       for (const c of Object.values(corps.slots ?? {})) visiter(c);
     };
-    visiter(ecran.content);
+    visiter(session.systeme ? ecran.content : filtrerContenu(ecran.content, new Set(session.roles ?? [])));
     return trouve ?? {};
   }
 

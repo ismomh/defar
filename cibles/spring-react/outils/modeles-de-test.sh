@@ -62,6 +62,9 @@ for (const persona of Object.keys(api.traiter({ methode: 'GET', chemin: '/api/es
   writeFileSync(sortie + '/' + persona + '.json', JSON.stringify(doc, null, 2) + '\n');
 }
 " "$CIBLE/socle/src/test/resources/defar/gestion-salles/openapi"
+# Tableaux exportés par le moteur de référence (GET /api/screens/{module}/{écran}/export?format=values), un document par
+# projet : chaque écran pour chaque persona, et le refus quand il y en a un. Le socle doit rendre les mêmes (ExportsTest).
+node "$CIBLE/outils/exports-de-reference.mjs" "$CIBLE/socle/src/test/resources/defar"
 # Modèle des vecteurs d'agrégats (tests/vecteurs/agregats.json), rejoués par VecteursAgregatsTest.
 node --input-type=module -e "
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

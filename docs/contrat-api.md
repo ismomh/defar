@@ -116,7 +116,7 @@ En écriture, on envoie les seuls attributs à créer ou modifier ; une relation
 | `q` | Recherche simple, insensible à la casse : « contient », sur l'attribut d'affichage et les attributs `text` (ou sur les chemins `search` du tableau de l'écran donné par `screen`). `q` vide vaut l'absence de recherche ; tout autre texte, blancs compris (`q=%20`), est cherché tel quel |
 | `filter` | Expression JSON Logic, encodée dans l'URL, limitée au sous-ensemble traduisible en requête (`docs/expressions.md`). Une règle de type `filter` s'y appelle par `{"rule":"module:nom"}` |
 | `fields` | Attributs à renvoyer, séparés par des virgules ; un chemin (`salle.capacite`) ajoute la valeur dans l'objet de la relation, sous la clé du reste du chemin. Un chemin qui mène à **plusieurs** enregistrements (`salle.reservations`) est omis : il citerait des enregistrements que l'utilisateur ne voit pas ; un membre inconnu au-delà d'une relation vaut `null`. Paramètre de liste seulement : la lecture d'un enregistrement l'ignore |
-| `screen` | Référence d'un écran (`reservations:reservation-list`) : la liste reprend le filtre (`filter`), le tri par défaut (`sort`) et les chemins de recherche (`search`) du tableau de cet écran qui affiche l'entité. L'utilisateur doit avoir accès à l'écran |
+| `screen` | Référence d'un écran (`reservations:reservation-list`) : la liste reprend le filtre (`filter`), le tri par défaut (`sort`) et les chemins de recherche (`search`) du premier tableau de cet écran qui affiche l'entité, parmi ceux que l'utilisateur reçoit (un tableau réservé à d'autres rôles ne compte pas). L'utilisateur doit avoir accès à l'écran |
 
 Réponse : `{ "items": [ … ], "page": 1, "size": 20, "total": 134 }`. Sans `sort`, l'ordre est celui de création.
 
@@ -203,6 +203,23 @@ Une entité **cloisonnée** (modèle résolu : `behaviors.dataScope`, capacité 
 - **Plusieurs-plusieurs** (décision 9d) : une relation plusieurs-plusieurs vers une entité cloisonnée ne sert que ses cibles visibles ; à l'écriture, les cibles que l'utilisateur ne voit pas, qu'il n'a donc pas reçues, restent liées.
 - **Désignations** (décision 9c) : les approbateurs, escalades et destinataires désignés par un rôle, et `roleMembers`, sont réduits aux porteurs dont la portée couvre l'enregistrement : `GET /api/tasks` et `canDecide` le reflètent, et un approbateur dont la portée ne couvre plus l'enregistrement ne décide plus (`403`).
 - Sans entité cloisonnée dans le modèle, rien de cela ne s'applique.
+
+### Export d'un tableau
+
+`GET /api/screens/{module}/{écran}/export` : un tableau d'un écran, liste ou synthèse, tel que l'utilisateur le voit, toutes pages comprises ([`conception-rapports.md`](conception-rapports.md), R1 à R5). C'est ce qu'appelle un bouton `"operation": "export"`.
+
+| Paramètre | Rôle |
+|---|---|
+| `format` | `xlsx` (défaut), `csv`, ou `values` : les valeurs canoniques en JSON ; toute autre valeur : `400` |
+| `table` | `id` du tableau ; absent : la première liste de l'écran, à défaut sa première synthèse. Un tableau de lignes liées (`relation`) ne s'exporte pas |
+| `filter`, `q`, `sort` | Les choix de l'utilisateur, avec la grammaire de la liste ou de l'agrégat ; `q` sur une synthèse : `400`. `filter` se combine par « et » avec celui du tableau ; `sort` remplace son tri |
+
+- **Lignes et colonnes** : celles de l'écran que reçoit l'utilisateur (`/api/meta/app`), avec les mêmes droits, la même portée et le même filtre que la liste ou l'agrégat. Une colonne qu'il ne lit pas est absente. La requête ne choisit jamais une colonne. Une condition d'affichage (`when`) sur le tableau est sans effet : elle présente l'écran, elle ne protège rien.
+- **Refus** : écran inconnu, ou sans tableau de cet `id` pour cet utilisateur, `404` ; écran fermé, ou aucune colonne lisible, `403` ; plus de 20 000 lignes ou de 100 colonnes, `422` de code `export-too-large`, dont le `detail` donne les deux nombres. Rien n'est jamais coupé en silence. Une synthèse n'est pas limitée à 500 groupes ; un tableau qui déclare `limit` garde sa limite.
+- **Fichier** : `Content-Disposition` porte le nom (`<titre de l'écran> <AAAA-MM-JJ>.xlsx`), `Cache-Control: no-store`. Le classeur a deux feuilles, « Données » et « À propos » (application, écran, date, personne, filtres en clair, nombre de lignes). Le CSV a le contenu de « Données » : point-virgule, marque d'ordre des octets, formules neutralisées.
+- **`format=values`** : `{ "format": "defar-tableau/1", "screen", "title", "table", "columns": [{ "key", "label", "type", "scale"?, "currency"?, "kind"? }], "rows": [[…]], "total", "limit"?, "filters": ["…"] }`. `type` vaut `text`, `integer`, `decimal`, `amount`, `date`, `datetime`, `time` ou `boolean` ; une énumération et une relation sont leur libellé ; une date-heure est locale au fuseau de l'application, à la minute (`2027-02-03T09:05`). C'est la forme que comparent les vecteurs, les scénarios et les contrôles, jamais les octets d'un fichier.
+
+Un serveur qui sait exporter l'annonce par `"exports": ["xlsx", "csv"]` dans `/api/meta/app`. Sans cette clé, le client écrit son propre CSV dans le navigateur.
 
 ## Workflow
 
@@ -372,6 +389,7 @@ Dans `/api/meta/session` :
 - pour chaque attribut ou relation : `access` (`read` ou `write`) ; un attribut calculé porte `computed: true` (son expression n'est pas servie) ; une valeur par défaut calculée n'est pas servie (on la demande à `/defaults`) ;
 - pour chaque workflow : `id`, `label`, `entity`, `stateField`, `initial`, `final`, `editableStates`, et ses transitions (`id`, `label`, `from`, `to`, `requires`, `approval`, `reject`) ;
 - pour une entité qui a des documents : `documents`, `[{ "name", "label" }]` dans l'ordre du modèle (tous les documents de l'entité ; ce que l'utilisateur obtient sur un enregistrement se lit dans son `_allowed.documents`) ;
+- `exports` : les formats de l'export d'un tableau (`["xlsx", "csv"]`, « Export d'un tableau ») ; absent d'un serveur qui n'exporte pas ;
 - `settings` (dernière clé, présente seulement si le modèle déclare des paramètres applicatifs) : la liste des paramètres que l'utilisateur peut modifier (`["conges:seuilValidationDrh"]`, dans l'ordre du modèle, éventuellement vide) ; elle décide de l'entrée de menu de la page `/parametres` du client. Les valeurs se lisent par `GET /api/settings`.
 
 Forme exacte (une seconde cible la compare en boîte noire à la référence) :
@@ -513,6 +531,7 @@ Toutes les erreurs suivent la RFC 9457 (`application/problem+json`) :
 | 405 | `bad-request` | Méthode non admise sur ce chemin |
 | 409 | `conflict` (verrou optimiste), `not-editable` (état non modifiable), `transition-not-available`, `in-use` (suppression d'un enregistrement référencé) | État incompatible |
 | 422 | `validation` | Types, contraintes, règles de validation, attributs exigés |
+| 422 | `export-too-large` | Export d'un tableau de plus de 20 000 lignes ou de 100 colonnes |
 | 500 | `internal` ; `not-implemented` pour une partie « à implémenter » absente | Erreur inattendue |
 
 `type` vaut `https://fabrique.local/problems/<code>` et `title` dépend du seul `code` : `bad-request` « Requête invalide », `unauthenticated` « Authentification requise », `forbidden` « Action non autorisée », `attribute-not-writable` « Attribut non modifiable », `transition-forbidden` « Transition non autorisée », `not-found` « Introuvable », `conflict` « Enregistrement modifié entre-temps », `not-editable` « Enregistrement non modifiable dans cet état », `transition-not-available` « Transition impossible dans cet état », `in-use` « Enregistrement utilisé ailleurs », `validation` « Données invalides », `not-implemented` « Partie non implémentée », `internal` « Erreur inattendue ». `errors` est toujours présent (liste vide hors `422`).

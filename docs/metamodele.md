@@ -239,6 +239,7 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - composant `field` : champ dont le composant de saisie, le libellé et le caractère obligatoire se déduisent du domaine ;
   - `bind` : lien d'un champ, d'une colonne ou d'un composant vers un attribut de l'entité, éventuellement à travers des relations (`salle.nom`) ; une liste pour les colonnes d'un tableau ou d'une liste ;
   - `transition` ou `operation` (`create`, `save`, `delete`, `cancel`, `export`, `print`) sur un bouton ;
+  - `target` sur un bouton `"operation": "export"` : l'`id` du tableau à exporter, liste ou synthèse de l'écran. Sans lui, le bouton exporte la première liste, à défaut la première synthèse ; un tableau de lignes liées (`relation`) ne s'exporte pas. L'utilisateur choisit Excel ou CSV et reçoit les lignes qu'il voit, avec ses filtres ;
   - `roles` : rôles **du module** qui voient le composant.
   - `group`, `measure`, `limit` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
   - `from`, `to`, `lane`, `color` sur `calendar` : **calendrier** (ci-dessous) ;

@@ -2,7 +2,7 @@
 // graphiques calculés par GET …/aggregate, pour la DRH (tous les services) et pour un chef de service
 // (le sien), en grand écran et à 390 px ; filtre choisi au-dessus d'un tableau agrégé.
 import type { Locator, Page } from '@playwright/test';
-import { changerDePersona, connecter, expect, menu, test } from './outils';
+import { changerDePersona, connecter, expect, exporter, menu, test } from './outils';
 
 const composant = (page: Page, id: string): Locator => page.locator(`[data-id="${id}"]`);
 const cellules = async (bloc: Locator): Promise<string[][]> => bloc.locator('tbody tr.ant-table-row').evaluateAll((rangees) =>
@@ -121,4 +121,18 @@ test('à 390 px, le calendrier des absences se lit en liste, sans débordement',
   await expect(calendrier(page).getByRole('heading', { level: 2 })).toHaveText('Janvier 2027');
   const defilement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(defilement).toBeLessThanOrEqual(0);
+});
+
+test('la synthèse par service s\'exporte avec le filtre choisi au-dessus d\'elle', async ({ page }) => {
+  await ouvrirLeTableauDeBord(page, 'khady');
+  const bloc = composant(page, 'absences-par-service');
+  await bloc.getByRole('combobox', { name: 'Filtrer par type de congé' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+  const { octets, requete } = await exporter(page, 'Exporter la synthèse', 'CSV (.csv)');
+  expect(requete.get('table')).toBe('absences-par-service');
+  expect(requete.get('filter')).toContain('"type"');
+  expect(requete.get('filter')).not.toContain('rule');
+  const [titres, ...rangees] = octets.toString('utf8').replace(/^\ufeff/, '').trim().split('\r\n').map((l) => l.split(';'));
+  expect(titres).toEqual(['Service', 'Demandes', 'Agents absents', 'Jours ouvrés']);
+  await expect.poll(() => cellules(bloc)).toEqual(rangees);
 });

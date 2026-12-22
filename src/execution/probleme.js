@@ -15,6 +15,7 @@ const TITRES = {
   'not-implemented': 'Partie à implémenter absente',
   internal: 'Erreur inattendue',
   'too-large': 'Fichier trop volumineux',
+  'export-too-large': 'Export trop volumineux',
   'import-closed': 'Reprise de données fermée',
   'import-busy': 'Reprise de données déjà en cours',
   'import-not-yours': "Lot contrôlé par une autre personne",

@@ -29,6 +29,7 @@ import defar.socle.modele.PartieAImplementer;
 import defar.socle.modele.Ressources;
 import defar.socle.moteur.Agregation;
 import defar.socle.moteur.Cles;
+import defar.socle.moteur.Exports;
 import defar.socle.moteur.Moteur;
 import defar.socle.moteur.ParametresDeListe;
 import defar.socle.moteur.Probleme;
@@ -190,6 +191,21 @@ public final class Routeur {
                 c -> Reponse.ok(moteur.ecriture().validerEtape(c.session(), c.p().get("module") + ":" + c.p().get("ecran"), c.requete().get("step"), c.corps())));
         route("POST", "screens/:module/:ecran/conditions",
                 c -> Reponse.ok(moteur.lecture().conditions(c.session(), c.p().get("module") + ":" + c.p().get("ecran"), c.corps() == null ? Map.of() : c.corps())));
+
+        // Export d'un tableau de l'écran (docs/contrat-api.md, « Export d'un tableau ») : le format d'abord (400), puis l'écran.
+        route("GET", "screens/:module/:ecran/export", c -> {
+            String format = Exports.format(c.requete().get("format"));
+            String ecran = c.p().get("module") + ":" + c.p().get("ecran");
+            String tableau = c.requete().get("table");
+            ParametresDeListe p = parametresDeListe(c.requete());
+            long debut = System.nanoTime();
+            Exports.Fichier fichier = moteur.exports().exporter(c.session(), ecran, format, tableau == null || tableau.isEmpty() ? null : tableau, p.filter(), p.q(), p.sort());
+            // Trace technique, sans donnée métier : ni filtre, ni recherche, ni valeur (le journal probant viendra, DA-05).
+            JOURNAL.info("Export de l'écran {} en {} par {} : {} lignes, {} colonnes, {} ms", ecran, format, c.session().login(), fichier.lignes(), fichier.colonnes(),
+                    (System.nanoTime() - debut) / 1_000_000);
+            return fichier.valeurs() != null ? Reponse.ok(fichier.valeurs())
+                    : new Reponse(200, null, fichier.type(), fichier.octets(), fichier.nom(), "no-store");
+        });
 
         // Paramètres applicatifs (docs/contrat-api.md, « Paramètres applicatifs ») : routes servies seulement si le
         // modèle déclare un paramètre ; sinon le chemin est inconnu (404), comme avant la capacité.

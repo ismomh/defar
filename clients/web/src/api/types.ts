@@ -198,6 +198,11 @@ export interface MetaApplication {
   enums: Record<Reference, Enumeration>;
   workflows: Workflow[];
   /**
+   * Formats dans lesquels le serveur exporte lui-même un tableau d'écran (docs/contrat-api.md, « Export d'un
+   * tableau ») ; absent d'un serveur qui ne sait pas le faire : le client écrit alors son CSV dans le navigateur.
+   */
+  exports?: FormatDExport[];
+  /**
    * Paramètres applicatifs que l'utilisateur peut modifier, dans l'ordre du modèle ; absent si le modèle
    * n'en déclare aucun (docs/contrat-api.md, « Métadonnées »). Il décide de l'entrée « Paramètres » du menu.
    */
@@ -337,6 +342,24 @@ export interface ParametresDeListe {
   fields?: string[];
   /** Référence de l'écran dont on reprend le tableau (filtre, tri par défaut, recherche). */
   screen?: Reference;
+}
+
+export type FormatDExport = 'xlsx' | 'csv';
+
+/** Export d'un tableau d'écran : les critères de l'utilisateur seuls, le serveur applique la règle et le tri du tableau. */
+export interface ParametresDExport {
+  format: FormatDExport;
+  /** Identifiant du tableau, quand le bouton en désigne un. */
+  table?: string;
+  filter?: unknown;
+  q?: string;
+  sort?: string[];
+}
+
+/** Fichier rendu par le serveur, avec le nom qu'il lui donne. */
+export interface FichierRecu {
+  contenu: Blob;
+  nom: string | null;
 }
 
 /** Paramètres d'un agrégat (docs/contrat-api.md, « Agrégat »). */

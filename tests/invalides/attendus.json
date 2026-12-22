@@ -195,6 +195,8 @@
   "domain/cloisonnement-chemin-mal-forme.json": { "chemin": "/entities/DemandeMateriel/behaviors/dataScope", "motCle": "pattern" },
   "module/parametre-exporte-mal-nomme.json": { "chemin": "/exports/settings/0", "motCle": "pattern" },
   "scenarios/version-sans-parametre.json": { "chemin": "/scenarios/0/steps/0", "motCle": "dependentRequired" },
+  "scenarios/export-sans-ecran.json": { "chemin": "/scenarios/0/steps/0/export", "motCle": "required" },
+  "scenarios/export-ligne-vide.json": { "chemin": "/scenarios/0/steps/0/expect/lines/0", "motCle": "minProperties" },
   "scenarios/historique-champ-inconnu.json": { "chemin": "/scenarios/0/steps/0/expect/history/0", "motCle": "additionalProperties" },
   "scenarios/historique-sorte-inconnue.json": { "chemin": "/scenarios/0/steps/0/expect/history/0/kind", "motCle": "enum" },
   "scenarios/historique-suffixe-vide.json": { "chemin": "/scenarios/0/steps/0/expect/history/last", "motCle": "minItems" },
@@ -237,6 +239,8 @@
   "signoffs/empreinte-courte.json": { "chemin": "/documents/materiel:bon-de-sortie/template", "motCle": "pattern" },
   "signoffs/propriete-inconnue.json": { "chemin": "/documents/materiel:bon-de-sortie", "motCle": "additionalProperties" },
   "signoffs/instant-faux.json": { "chemin": "/documents/materiel:bon-de-sortie/at", "motCle": "format" },
+  "renames/etape-sans-circuit.json": { "chemin": "/renames/0", "motCle": "required" },
+  "renames/code-sans-liste.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/membre-sans-entite.json": { "chemin": "/renames/0", "motCle": "required" },
   "renames/sorte-inconnue.json": { "chemin": "/renames/0/kind", "motCle": "enum" },
   "renames/sans-nouveau-nom.json": { "chemin": "/renames/0", "motCle": "required" }

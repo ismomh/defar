@@ -10,7 +10,7 @@ import { useApplication, useSocle } from '../contexte';
 import { cleDeGroupe, donneesDeGraphique, estNumerique, texteDeCellule } from '../modele/agregats';
 import { resoudreChemin } from '../modele/modele';
 import { cles } from '../outils';
-import { useEcran } from './contexte';
+import { useEcran, useExportable } from './contexte';
 import { Graphique, sorteDe } from './Graphique';
 import { icone } from './icones';
 import { booleen, liste, nombre, texte, type Composant } from './noeuds';
@@ -27,6 +27,8 @@ interface LectureDAgregat {
   relire(): void;
   criteres: CriteresProposes;
   critereActif: boolean;
+  /** Critères de l'utilisateur seuls, sans la règle du composant. */
+  choisis: unknown;
 }
 
 /** Lecture de l'agrégat d'un composant, avec les critères choisis par l'utilisateur. */
@@ -38,18 +40,17 @@ export function useAgregat(c: Composant): LectureDAgregat {
   const [filtres, setFiltres] = useState<Record<string, unknown>>({});
   const cheminsDeFiltre = useMemo(() => cheminsFiltrables(meta, entite, liste(c, 'filters')), [c, entite, meta]);
   const regle = texte(c, 'filter');
+  const choisis = useMemo(() => conjonction(cheminsDeFiltre.map((chemin) => expressionDeFiltre(chemin, resoudreChemin(meta, entite, chemin).membre, filtres[chemin], region.fuseau))), [cheminsDeFiltre, entite, filtres, meta, region.fuseau]);
   const parametres = useMemo<ParametresDAgregat>(() => {
-    const choisis = cheminsDeFiltre.map((chemin) => expressionDeFiltre(chemin, resoudreChemin(meta, entite, chemin).membre, filtres[chemin], region.fuseau));
-    if (regle) choisis.unshift({ rule: regle });
     const p: ParametresDAgregat = { group: liste(c, 'group'), measure: liste(c, 'measure') };
     const tri = liste(c, 'sort');
     if (tri.length) p.sort = tri;
     const limite = nombre(c, 'limit');
     if (limite !== undefined) p.limit = limite;
-    const filtre = conjonction(choisis);
+    const filtre = regle ? conjonction([{ rule: regle }, choisis]) : choisis;
     if (filtre !== undefined) p.filter = filtre;
     return p;
-  }, [c, cheminsDeFiltre, entite, filtres, meta, regle, region.fuseau]);
+  }, [c, choisis, regle]);
   const lisible = entite !== null && meta.entities[entite] !== undefined;
   const lecture = useQuery({
     queryKey: cles.agregat(cle, entite ?? '', parametres),
@@ -72,6 +73,7 @@ export function useAgregat(c: Composant): LectureDAgregat {
       filtres,
       filtrer: (chemin, valeur) => setFiltres((avant) => ({ ...avant, [chemin]: valeur })),
     },
+    choisis,
     critereActif: Object.values(filtres).some((v) => v !== undefined && v !== null && v !== ''),
   };
 }
@@ -94,7 +96,8 @@ export function TableauAgrege({ c }: { c: Composant }) {
   const { meta } = useApplication();
   const { region } = useSocle();
   const lecture = useAgregat(c);
-  const { agregat } = lecture;
+  const { agregat, choisis } = lecture;
+  useExportable(c, useMemo(() => ({ criteres: { filter: choisis } }), [choisis]));
   if (lecture.erreur) return <Panne lecture={lecture} />;
   const colonnes = agregat?.columns ?? [];
   const titres = liste(c, 'columns');

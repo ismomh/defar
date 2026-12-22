@@ -1,5 +1,7 @@
 # Temps 1 du pilote : mode d'emploi
 
+> **Reporté le 22 décembre 2026** : le pilote se fera avec le produit fini (DA-24 du [registre](decisions/registre.md)). Ce mode d'emploi est gardé tel quel et sera relu à ce moment. Rien n'est à préparer d'ici là.
+
 > **Statut :** préparé le 22 décembre 2026 (DA-21), puis **rendu fictif le même jour, à la demande d'Ismaël** : pas de compte commercial, donc rien de réel (DA-22 du [registre](decisions/registre.md)). Périmètre fonctionnel d'origine : [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md), sections 5 et 9.
 > **Règle :** rien de réel dans ce dépôt, ni dans une conversation avec une IA. D'après [`usage-ia.md`](usage-ia.md), un compte personnel n'admet que du contenu fictif : cela vaut pour les **formulaires et leurs circuits**, pas seulement pour les personnes.
 

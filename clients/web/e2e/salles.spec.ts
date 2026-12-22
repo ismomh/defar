@@ -1,7 +1,6 @@
 // Parcours d'administration : salles (création, modification, photo), listes (tri, recherche,
 // filtres, export), liste de référence sans écran de saisie.
-import { readFile } from 'node:fs/promises';
-import { champ, choisirLien, connecter, expect, lignes, menu, message, test, filtrer } from './outils';
+import { champ, choisirLien, connecter, expect, exporter, lignes, menu, message, test, filtrer } from './outils';
 
 /** Image PNG d'un pixel. */
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -121,12 +120,11 @@ test('export CSV de la liste affichée', async ({ page }) => {
   await expect(lignes(page)).toHaveCount(4);
   await page.getByLabel('Rechercher dans la liste').fill('bâtiment a');
   await expect(lignes(page)).toHaveCount(2);
-  const telechargement = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter' }).click();
-  const fichier = await telechargement;
-  expect(fichier.suggestedFilename()).toBe('Salles.csv');
-  const contenu = await readFile(await fichier.path(), 'utf8');
-  expect(contenu.replace(/^﻿/, '').trim().split('\r\n')).toEqual([
+  const fichier = await exporter(page, 'Exporter', 'CSV (.csv)');
+  expect(fichier.nom).toMatch(/^Salles.*\.csv$/);
+  expect(fichier.requete.get('q')).toBe('bâtiment a');
+  await expect(message(page, 'Fichier téléchargé')).toBeVisible();
+  expect(fichier.octets.toString('utf8').replace(/^﻿/, '').trim().split('\r\n')).toEqual([
     'Nom;Type;Capacité;Active',
     'Baobab;Salle de réunion;12;Oui',
     'Fromager;Salle de réunion;8;Oui',

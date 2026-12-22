@@ -189,4 +189,9 @@ final class Versions {
         }
         return new Renommages(operations);
     }
+
+    /** Trace d'un code renommé, d'une liste du module {@code reservations}. */
+    static Renommages traceDuCode(String enumeration, String ancien, String nouveau) {
+        return new Renommages(List.of(new Renommages.Operation("code", "reservations", null, enumeration, ancien, nouveau, "test")));
+    }
 }
