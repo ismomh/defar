@@ -91,6 +91,8 @@ export async function exporter(page: Page, bouton: string, format: 'Excel (.xlsx
 
 /** Aucune violation WCAG 2.1 A ou AA relevée par axe sur la page, ou dans la seule partie donnée (sélecteur). */
 export async function verifierAccessibilite(page: Page, dans?: string): Promise<void> {
+  // Un fondu en cours n'a pas les couleurs qu'on lira : on attend sa fin (pas celle d'une animation sans fin).
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity));
   const axe = new AxeBuilder({ page });
   const { violations } = await (dans ? axe.include(dans) : axe).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} — ${n.failureSummary ?? v.help}`)), 'accessibilité (axe)').toEqual([]);
