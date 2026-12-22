@@ -7,18 +7,24 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoderInitializationException;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 
 import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -34,6 +40,8 @@ import com.nimbusds.jwt.proc.DefaultJWTProcessor;
  * eux, un jeton délivré par un autre locataire ou pour une autre application serait accepté.
  */
 final class DecodeurDeJetons {
+
+    private static final Logger JOURNAL = LoggerFactory.getLogger(DecodeurDeJetons.class);
 
     private DecodeurDeJetons() {
     }
@@ -52,7 +60,7 @@ final class DecodeurDeJetons {
         String cles = reglages.jwkSetUri();
         NimbusJwtDecoder decodeur;
         if (!ReglagesOidc.present(cles)) {
-            decodeur = NimbusJwtDecoder.withIssuerLocation(reglages.issuer()).build();
+            return parDecouverte(reglages);
         } else if (cles.startsWith("file:") || cles.startsWith("classpath:")) {
             decodeur = new NimbusJwtDecoder(processeurLocal(cles));
         } else {
@@ -60,6 +68,36 @@ final class DecodeurDeJetons {
         }
         decodeur.setJwtValidator(validateur(reglages));
         return decodeur;
+    }
+
+    /**
+     * Clés trouvées par la découverte OIDC de l'émetteur, essayée au démarrage puis, tant qu'elle échoue, à chaque
+     * jeton : un fournisseur d'identité arrêté n'empêche pas l'application de démarrer (redémarrage du serveur, ordre
+     * des services), et elle le retrouve seule. D'ici là, aucun jeton n'est accepté.
+     */
+    private static JwtDecoder parDecouverte(ReglagesOidc reglages) {
+        SupplierJwtDecoder decodeur = new SupplierJwtDecoder(() -> {
+            NimbusJwtDecoder trouve = NimbusJwtDecoder.withIssuerLocation(reglages.issuer()).build();
+            trouve.setJwtValidator(validateur(reglages));
+            return trouve;
+        });
+        JwtDecoder patient = jeton -> {
+            try {
+                return decodeur.decode(jeton);
+            } catch (JwtDecoderInitializationException e) {
+                // Panne du fournisseur, et non jeton refusé (BadJwtException) : 503, voir EmetteurInjoignable.
+                throw new JwtException("découverte OIDC impossible", e);
+            }
+        };
+        try {
+            patient.decode("");
+        } catch (BadJwtException e) {
+            JOURNAL.debug("Découverte OIDC de {} réussie", reglages.issuer());
+        } catch (JwtException e) {
+            JOURNAL.warn("Le fournisseur d'identité {} ne répond pas ou son adresse est fausse ({}) : personne ne peut se connecter ; nouvel essai à "
+                    + "chaque requête.", reglages.issuer(), EmetteurInjoignable.racine(e));
+        }
+        return patient;
     }
 
     private static OAuth2TokenValidator<Jwt> validateur(ReglagesOidc reglages) {

@@ -4,19 +4,19 @@
 
 ## 1. Résultat
 
-La cible est tenue, sur une base qui porte **trois ans** de demandes fictives (près de 300 000 demandes, 1,3 Go) et une machine de 4 processeurs partagée entre la base, l'application (1 Go de mémoire) et le banc.
+La cible est tenue, à une liste près dans un cas extrême, sur une base qui porte **trois ans** de demandes fictives (près de 300 000 demandes, 1,3 Go) et une machine de 4 processeurs partagée entre la base, l'application (1 Go de mémoire) et le banc.
 
 | Mesure du 22 décembre 2026 | Formulaires (`pilote-formulaires`) | Demandes cloisonnées par structure (`epreuve-cloisonnement`) |
 |---|---|---|
-| Dix personnes **sans aucune pause** | 26 opérations sur 26 sous les seuils ; la plus lente, la recherche dans une liste de 135 000 demandes : 351 ms (p95) | 25 sur 26 ; au-delà : la liste d'un gestionnaire de site, 722 ms (p95) pour 500 |
-| Dix personnes, **1 s de pause** avant chaque appel | non mesuré, plus facile | 26 sur 26 ; la plus lente : 422 ms (p95) |
-| Débit sans pause | 175 appels et 5,9 demandes créées par seconde | 152 appels et 7 demandes créées par seconde |
+| Dix personnes **sans aucune pause** | 26 opérations sur 26 sous les seuils ; la plus lente, la recherche dans une liste de 135 000 demandes : 278 ms (p95) | 25 sur 26 ; au-delà : la liste d'un gestionnaire de site, 722 ms (p95) pour 500 |
+| Dix personnes, **1 s de pause** avant chaque appel | non mesuré, plus facile | 25 sur 26 ; la même liste : 612 ms (p95) ; toutes les autres sous 150 ms |
+| Débit sans pause | 222 appels et 7,4 demandes créées par seconde | 152 appels et 7 demandes créées par seconde |
 | Démarrage sur la base pleine | 5 s | 5,5 s |
 | Erreurs | 0 | 0 |
 
 100 000 demandes par an font environ 50 demandes par heure ouvrée. Sans pause, l'application en crée plus de 20 000 à l'heure, en répondant à tout le reste.
 
-**La liste au-dessus du seuil.** Un gestionnaire voit les demandes de son site et celles dont il a été approbateur. Dans la base du banc, deux gestionnaires se partagent toutes les approbations : chacun en a signé 147 000. Compter sa liste demande de réunir les deux ensembles, soit 0,3 s de calcul. C'est le seul cas où l'usage sans pause dépasse le seuil ; il n'y a rien à faire avant qu'une personne signe des dizaines de milliers de demandes. S'il se présente, la piste est un nombre total approché au-delà d'un plafond, ce qui change le contrat.
+**La liste au-dessus du seuil.** Un gestionnaire voit les demandes de son site et celles dont il a été approbateur. Dans la base du banc, deux gestionnaires se partagent toutes les approbations : chacun en a signé 147 000. Compter sa liste demande de réunir les deux ensembles, soit 0,3 s de calcul avant tout le reste. Un premier passage avec pauses l'avait donnée à 422 ms, le suivant à 612 : elle est à la limite, donc comptée comme non tenue. Le cas suppose une personne qui signe près de 200 demandes par jour ouvré ; un gestionnaire ordinaire en est loin. S'il se présente, la piste est un nombre total approché au-delà d'un plafond, ce qui change le contrat.
 
 ## 2. Seuils
 

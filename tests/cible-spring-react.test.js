@@ -1,12 +1,13 @@
 // Contrat de la cible spring-react vu de l'atelier : nom du fichier d'un îlot Java ; conditionnement.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import cible, { classeDeLIlot, rendre, royaumeDIntegration, valeursDuGabarit } from '../cibles/spring-react/cible.js';
+import cible, { classeDeLIlot, FICHIERS_DE_DEPLOIEMENT, rendre, royaumeDIntegration, valeursDuGabarit } from '../cibles/spring-react/cible.js';
 
 test("le fichier d'un îlot Java porte le nom de sa classe publique", () => {
   const attendus = {
@@ -52,7 +53,7 @@ test('le pom d\'un jar porte Jib (image OCI sans démon Docker) ; celui d\'un wa
   assert.match(jar, /<mainClass>org\.exemple\.salles\.Application<\/mainClass>/, 'classe de lancement du paquetage de l\'application');
   assert.match(jar, /<user>10001:0<\/user>/);
   assert.match(jar, /<defar\.image\.base>eclipse-temurin:21-jre<\/defar\.image\.base>/);
-  assert.match(jar, /<defar\.image\.nom>gestion-salles:0\.1\.0<\/defar\.image\.nom>/);
+  assert.match(jar, /<defar\.image\.nom>localhost\/gestion-salles:0\.1\.0<\/defar\.image\.nom>/);
   assert.match(jar, /<tar>\$\{project\.build\.directory\}\/gestion-salles-image\.tar<\/tar>/);
   assert.doesNotMatch(jar, /<!--(?:(?!-->)[\s\S])*--(?!>)(?:(?!-->)[\s\S])*-->/, 'pas de « -- » dans un commentaire XML');
   const war = rendre(lireGabarit('pom.xml'), valeursDuGabarit(resolu, { packaging: 'war' }));
@@ -65,7 +66,7 @@ test('compose.yaml, integration.env et le royaume d\'intégration se répondent'
   const compose = rendre(lireGabarit('compose.yaml'), valeurs);
   assert.doesNotMatch(compose, /\{\{|\t/, 'gabarit entièrement rendu, sans tabulation (YAML)');
   for (const service of ['base', 'application', 'keycloak']) assert.match(compose, new RegExp(`^  ${service}:$`, 'm'));
-  assert.match(compose, /image: \$\{DEFAR_IMAGE:-gestion-salles:0\.1\.0\}/);
+  assert.match(compose, /image: \$\{DEFAR_IMAGE:-localhost\/gestion-salles:0\.1\.0\}/);
   assert.match(compose, /profiles: \[integration\]/);
   assert.match(compose, /--hostname=http:\/\/localhost:\$\{DEFAR_KEYCLOAK_PORT:-8180\}/);
   assert.match(compose, /\/actuator\/health\/readiness/);
@@ -96,6 +97,25 @@ test('compose.yaml, integration.env et le royaume d\'intégration se répondent'
   for (const nom of ['firstName', 'lastName']) {
     assert.deepEqual(profil.attributes.find((a) => a.name === nom).permissions.edit, ['admin'], nom);
   }
+});
+
+test('installation : gabarits d\'exploitation rendus, scripts lisibles par bash, variables de production.env.exemple connues du compose', async () => {
+  const valeurs = valeursDuGabarit(await resoudreGestionSalles());
+  const rendus = Object.fromEntries(FICHIERS_DE_DEPLOIEMENT.map((f) => [f, rendre(lireGabarit(f), valeurs)]));
+  for (const [fichier, texte] of Object.entries(rendus)) {
+    assert.doesNotMatch(texte.replaceAll("'{{.Config.Image}}'", ''), /\{\{/, `${fichier} : gabarit entièrement rendu`);
+    if (fichier.endsWith('.sh')) execFileSync('bash', ['-n'], { input: texte });
+  }
+  assert.match(rendus['exploitation/sauvegarder.sh'], /--format '\{\{\.Config\.Image\}\}'/, 'format de docker inspect rendu tel quel');
+  const compose = rendus['compose.yaml'];
+  const exemple = rendus['production.env.exemple'];
+  for (const [, variable] of exemple.matchAll(/^#?(DEFAR_\w+)=/gm)) assert.ok(compose.includes(`\${${variable}`), `${variable} : lue par compose.yaml`);
+  // Toute variable que compose exige est demandée par l'exemple.
+  for (const [, variable] of compose.matchAll(/\$\{(DEFAR_\w+):\?/g)) assert.match(exemple, new RegExp(`^${variable}=$`, 'm'));
+  assert.match(exemple, /^COMPOSE_PROFILES=https$/m);
+  // L'application croit les en-têtes du mandataire : elle n'est publiée que sur l'hôte lui-même.
+  assert.match(compose, /"\$\{DEFAR_ADRESSE_ECOUTE:-127\.0\.0\.1\}:\$\{DEFAR_PORT_PUBLIC:-8080\}:8080"/);
+  assert.doesNotMatch(compose, /^ {4}build:/m, 'une image absente est une erreur, jamais une construction');
 });
 
 /** Archive tar minimale (ustar) : [{ nom, donnees?, dossier?, mode?, uid?, gid? }]. */
