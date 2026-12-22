@@ -272,9 +272,9 @@ Total : 96. Les quatre recommandations ANA-02 à ANA-05 sont traitées dans une 
 ## 6. Sécurité
 
 ### SEC-01 — Centraliser et vérifier toutes les voies d'accès (P0)
-- **Statut :** partielle.
+- **Statut :** couverte depuis le 22 décembre 2026 ([`matrice-acces.md`](../matrice-acces.md), table fermée `src/fabrication/voies-acces.js`, familles `voies`, `fichiers` et `personnel`).
 - **Preuves :** droits appliqués par le serveur (`403`/`404`, visibilité traduite en SQL) ; canaux 9a à 9d du cloisonnement (identifiant invisible = identifiant inexistant, chemins, agrégats, désignations) ; familles de contrôles `droits`, `portee`, `anonyme`, `documents` au rang 4 ; `when` n'est jamais une frontière (`docs/execution.md`).
-- **Écarts et actions :** pas de matrice unique « surface × point d'application × contrôle » ; l'établir à partir des familles existantes (document seulement), puis combler les trous qu'elle révèle.
+- **Écarts et actions :** (constat d'origine) pas de matrice unique « surface × point d'application × contrôle » ; l'établir à partir des familles existantes (document seulement), puis combler les trous qu'elle révèle.
 - **Principes :** P-13, P-16.
 - **Acceptation :** matrice renseignée avec symboles et contrôles, aucune surface sans test négatif.
 - **Rattachement :** L4 (amorce possible en L0).

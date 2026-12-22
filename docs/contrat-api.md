@@ -303,7 +303,7 @@ Une entrée :
 
 Une notification : `{ "id", "template": "reservations:reservation-validee", "label", "channels": ["inApp", "email"], "subject", "body", "entity", "record", "screen", "at", "read" }`. `record` est l'identifiant de l'enregistrement concerné et `screen` l'écran où l'ouvrir (ou `null`).
 
-Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contrôler `accept` et `maxSize`, les champs `entity` (référence qualifiée) et `attribute`. L'objet reçu en réponse est la valeur à donner à l'attribut.
+Dépôt d'un fichier : `multipart/form-data` avec le champ `file` et, pour contrôler `accept` et `maxSize`, les champs `entity` (référence qualifiée) et `attribute`. L'objet reçu en réponse est la valeur à donner à l'attribut. `accept` admet un type MIME, une famille (`image/*`) ou une extension (`.docx`). À l'écriture d'un enregistrement, un fichier que l'attribut ne porte pas déjà est contrôlé à son tour : `422`, code `format` « fichier inconnu » si la personne ne le lit pas, `format` ou `max` s'il sort de `accept` ou `maxSize`.
 
 ## Paramètres applicatifs
 

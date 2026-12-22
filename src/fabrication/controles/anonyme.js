@@ -1,8 +1,9 @@
-// Famille « anonyme » : rien n'est servi sans authentification, hormis /api/meta/public et, s'il en cite, le logo et
+// Famille « anonyme » : aucune voie de la matrice des accès n'est servie sans authentification, hormis /api/meta/public et, s'il en cite, le logo et
 // la police du système de design par GET /api/meta/assets/{empreinte} (docs/contrat-api.md, « Métadonnées ») ; cette
 // route ne sert aucune autre ressource transportée (gabarit, fichier d'essai) ni une empreinte inconnue (404).
 import { createHash } from 'node:crypto';
 import { cheminDe, dire } from './contexte.js';
+import { VOIES, voieServie } from '../voies-acces.js';
 
 /** Empreintes citées sous une clé « resource », à toute profondeur (fichiers d'essai du jeu d'essai). */
 function empreintesCitees(valeur, sortie = new Set()) {
@@ -22,6 +23,19 @@ export async function controlerAnonyme({ modele, essai, entites, appel, noter, r
   for (const chemin of chemins) {
     const r = await appel('GET', chemin, {});
     noter(`sans authentification, GET ${chemin} est refusé (401)`, r.status === 401, `réponse : ${dire(r)}`);
+  }
+  // Toute autre voie qui n'est pas anonyme (../voies-acces.js), avec des segments plausibles : 401, lecture ou écriture.
+  const [module, entite] = (entites[0] ?? 'inconnu:Inconnue').split(':');
+  const deLaRubrique = (rubrique) => (Object.keys(modele[rubrique] ?? {})[0] ?? 'inconnu:inconnu').split(':');
+  for (const voie of VOIES) {
+    if (voie.acces === 'anonyme' || !voieServie(voie, modele)) continue;
+    const [m, nom] = voie.si ? deLaRubrique(voie.si) : voie.motif.startsWith('screens/') ? deLaRubrique('screens') : [module, entite];
+    const segments = { ':module': m, ':entite': entite, ':ecran': nom, ':nom': nom, ':id': 'inconnu', ':version': 'v1' };
+    const chemin = `/api/${voie.motif.split('/').map((s) => (s.startsWith(':') ? segments[s] ?? 'inconnu' : s)).join('/')}`;
+    const methode = voie.methode === '*' ? 'POST' : voie.methode;
+    if (methode === 'GET' && chemins.includes(chemin)) continue;
+    const r = await appel(methode, chemin, { corps: ['GET', 'DELETE'].includes(methode) ? null : {} });
+    noter(`sans authentification, ${methode} /api/${voie.motif} est refusé (401)`, r.status === 401, `réponse : ${dire(r)}`);
   }
   const r = await appel('GET', '/api/meta/public', {});
   noter('GET /api/meta/public répond sans authentification', r.status === 200, `réponse : ${dire(r)}`);
