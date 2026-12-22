@@ -1,5 +1,9 @@
 {
-  "format": "defar-modele/1",
+  "format": "defar-modele/2",
+  "capabilities": [
+    "exports/1",
+    "stepDurations/1"
+  ],
   "app": {
     "name": "suivi-achats",
     "label": "Suivi des achats",
@@ -4265,6 +4269,51 @@
           }
         },
         {
+          "card": {
+            "title": "Délais d'approbation",
+            "content": [
+              {
+                "table": {
+                  "id": "delais-d-approbation",
+                  "source": "steps",
+                  "entity": "achats:DemandeAchat",
+                  "group": [
+                    "circuit",
+                    "step"
+                  ],
+                  "measure": [
+                    "count",
+                    "avg:duration",
+                    "max:duration"
+                  ],
+                  "columns": [
+                    "Circuit",
+                    "Étape",
+                    "Décisions",
+                    "Délai moyen",
+                    "Délai le plus long"
+                  ],
+                  "filters": [
+                    "decidedAt",
+                    "categorie"
+                  ],
+                  "empty": "Aucune étape décidée"
+                }
+              }
+            ],
+            "slots": {
+              "actions": {
+                "button": {
+                  "icon": "download",
+                  "operation": "export",
+                  "target": "delais-d-approbation",
+                  "content": "Exporter les délais"
+                }
+              }
+            }
+          }
+        },
+        {
           "placeholder": {
             "kind": "chart",
             "label": "Montants approuvés par catégorie",
@@ -5658,6 +5707,8 @@
       }
     }
   ],
+  "timers": [],
+  "services": {},
   "notifications": {
     "approval-requested": {
       "id": "approval-requested",

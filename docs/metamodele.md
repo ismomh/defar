@@ -244,7 +244,7 @@ Ces éléments vivent dans le dossier de chaque fonctionnalité. Chacun est un *
   - `views` sur `table` ou `list` : de deux à huit **vues** de la liste, en onglets au-dessus d'elle ; la première est ouverte d'office. Une vue a un `name` (kebab-case, unique dans la liste, repris dans l'adresse et par un scénario), un `label`, un `filter` facultatif (règle `filter` de l'entité, ajoutée par « et » à celle du composant) et un `sort` facultatif, qui remplace le tri du composant. Elle restreint ce que la personne lit déjà et ne donne ni ne retire aucun droit : une restriction de sécurité reste dans `roles.json`. Pas de vues sur des lignes liées (`relation`), un tableau agrégé (`measure`) ou `selectable` ;
   - `open` sur `table` ou `list` : où s'ouvre une ligne tant que la personne n'a rien choisi pour cet écran, `side` (à côté, par défaut), `split` (vue partagée), `center` ou `page`. La ligne doit mener à un écran `form` de la même entité ou à la fiche générée. Sur un petit écran, la fiche prend toujours la page. Conception : [`conception-vues-et-ouverture.md`](conception-vues-et-ouverture.md) ;
   - `header`, à la racine d'un écran `form` (pas dans `content`) : **en-tête de la fiche**, c'est-à-dire `reference`, `marks`, `subtitle` et `values`, des chemins d'attributs montrés autour du titre. De l'affichage seulement, sans effet sur les droits ([`conception-en-tete-de-fiche.md`](conception-en-tete-de-fiche.md)) ;
-  - `group`, `measure`, `limit` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
+  - `group`, `measure`, `limit`, `source` sur `table`, `kpi` et `chart` : **agrégats** (ci-dessous) ;
   - `from`, `to`, `lane`, `color` sur `calendar` : **calendrier** (ci-dessous) ;
   - `id` (attribut global de wf) : nom d'un composant, unique dans l'écran, par lequel un scénario désigne un agrégat ou un calendrier.
 - Le modèle d'écran (`template`) dit quel est le composant principal : `calendar` pour un écran calendrier, `wizard` (et ses `step`) pour un assistant ; les autres modèles n'imposent pas de composant.
@@ -323,6 +323,25 @@ chemin       := membre ("." membre)*
 ```
 
 Le tableau de bord complet est celui de `conges` (`features/tableau-de-bord/screens/tableau-absences.json`) ; le comportement garanti (tri, groupes vides, moyennes, fuseau) est décrit dans [`contrat-api.md`](contrat-api.md#agrégat).
+
+#### Délais par étape
+
+`"source": "steps"` sur un composant agrégé compte les **étapes décidées** des circuits d'approbation de l'entité, au lieu de ses enregistrements. `group`, `measure` et `filters` citent alors aussi les membres d'une étape : `step`, `circuit`, `outcome`, `round`, `openedAt`, `decidedAt`, `duration`.
+
+```json
+{ "table": {
+    "id": "delais-d-approbation", "source": "steps", "entity": "DemandeAchat",
+    "group": ["circuit", "step"],
+    "measure": ["count", "avg:duration", "max:duration"],
+    "columns": ["Circuit", "Étape", "Décisions", "Délai moyen", "Délai le plus long"],
+    "filters": ["decidedAt", "categorie"]
+} }
+```
+
+- La règle `filter` du composant reste une règle de l'entité : elle ne lit pas les membres d'une étape. Pour choisir une période, proposer `decidedAt` dans `filters`.
+- Une durée se compte en heures écoulées et s'affiche « 45 min », « 5 h 30 » ou « 3 j 4 h ». Il n'y a pas de délai par personne.
+- L'entité a un circuit (`source-sans-circuit`), et aucun de ses membres ne porte le nom d'un membre d'une étape (`source-ambigue`).
+- Capacité d'exécution : `stepDurations/1`. Sémantique : [`contrat-api.md`](contrat-api.md#délais-par-étape). Exemple : `pilotage-achats` de `suivi-achats`.
 
 ### Calendrier
 
@@ -895,7 +914,7 @@ Décidé le 8 décembre 2026 ([`conception-capacites.md`](conception-capacites.m
 | Capacité | Fournie par | Niveau | Capacités d'exécution que son usage peut requérir |
 |---|---|---|---|
 | `notifications` (`notifications.json`, réaction `notify`) | noyau | par défaut | aucune |
-| `aggregates` (`measure`, `group` : tableau, `kpi` ou graphique agrégés) | noyau | par défaut | aucune |
+| `aggregates` (`measure`, `group` : tableau, `kpi` ou graphique agrégés) | noyau | par défaut | `stepDurations/1`, pour les seuls délais par étape (`source`) |
 | `files` (types `file`, `image`) | noyau | par défaut | aucune |
 | `externalApi` (API `visibility: "external"`) | noyau | par défaut | aucune |
 | `settings` (`settings.json`, opérateur `setting`) | noyau | par défaut | `settings/1` |

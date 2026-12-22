@@ -1,7 +1,7 @@
 // Agrégats servis par l'API (docs/contrat-api.md, « Agrégat ») : mise en forme des cellules selon le
 // type décrit par le serveur, et passage des rangées aux données d'un graphique (second regroupement
 // = séries).
-import type { Agregat, ColonneDAgregat, Membre, MetaApplication } from '../api/types';
+import type { Agregat, ColonneDAgregat, Membre, MetaApplication, Reference } from '../api/types';
 import { formaterDate } from '../formats/dates';
 import { formaterNombre } from '../formats/nombres';
 import type { DonneesDeGraphique } from '../rendu/graphique';
@@ -11,6 +11,36 @@ import { texteDeValeur, type Regionalisation } from './valeurs';
 export const NON_RENSEIGNE = 'Non renseigné';
 
 const estNombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Source des délais : une rangée comptée par étape décidée (docs/contrat-api.md, « Délais par étape »). */
+export const SOURCE_DES_ETAPES = 'steps';
+
+const membreDEtape = (label: string, type: string, plus: object = {}): Membre => ({ kind: 'attribute', type, label, ...plus }) as unknown as Membre;
+const MEMBRES_DES_ETAPES: Record<string, Membre> = {
+  step: membreDEtape('Étape', 'text'),
+  circuit: membreDEtape('Circuit', 'text'),
+  outcome: membreDEtape('Décision', 'text'),
+  round: membreDEtape('Tour', 'integer'),
+  openedAt: membreDEtape('Attendue depuis', 'datetime'),
+  decidedAt: membreDEtape('Décidée le', 'datetime'),
+  duration: membreDEtape('Délai', 'decimal', { scale: 2 }),
+};
+
+/** Métadonnées vues par un composant agrégé : avec la source des étapes, son entité porte aussi les membres d'une étape. */
+export function metaDeLaSource(meta: MetaApplication, entite: Reference | null, source: string | undefined): MetaApplication {
+  const e = entite ? meta.entities[entite] : undefined;
+  if (source !== SOURCE_DES_ETAPES || !entite || !e) return meta;
+  return { ...meta, entities: { ...meta.entities, [entite]: { ...e, members: { ...e.members, ...MEMBRES_DES_ETAPES } } } };
+}
+
+/** Durée en heures : « 45 min », « 5 h 30 », « 3 j 4 h » (un jour y vaut 24 heures, comme les échéances des étapes). */
+export function texteDeDuree(heures: number): string {
+  const minutes = Math.round(heures * 60);
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, '0')}` : ''}`;
+  const h = Math.round(minutes / 60);
+  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
+}
 
 /** Membre équivalent à une colonne, pour reprendre la mise en forme des valeurs d'enregistrement. */
 function membreDe(col: ColonneDAgregat): Membre {
@@ -40,6 +70,7 @@ export function texteDePeriode(granularite: string, valeur: string, langue: stri
 export function texteDeCellule(meta: MetaApplication, col: ColonneDAgregat, valeur: unknown, region: Regionalisation): string {
   if (valeur === null || valeur === undefined || valeur === '') return col.kind === 'group' ? NON_RENSEIGNE : '—';
   if (col.granularity && typeof valeur === 'string') return texteDePeriode(col.granularity, valeur, region.langue);
+  if (col.unit === 'hours' && estNombre(valeur)) return texteDeDuree(valeur);
   if (col.type === 'decimal' && estNombre(valeur)) return formaterNombre(valeur, region.langue, col.scale);
   return texteDeValeur(meta, membreDe(col), valeur, region) || '—';
 }

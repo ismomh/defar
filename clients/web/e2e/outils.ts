@@ -89,8 +89,9 @@ export async function exporter(page: Page, bouton: string, format: 'Excel (.xlsx
   return { nom: fichier.suggestedFilename(), octets: await readFile(await fichier.path()), requete: new URL((await demande).url()).searchParams };
 }
 
-/** Aucune violation WCAG 2.1 A ou AA relevée par axe sur la page. */
-export async function verifierAccessibilite(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+/** Aucune violation WCAG 2.1 A ou AA relevée par axe sur la page, ou dans la seule partie donnée (sélecteur). */
+export async function verifierAccessibilite(page: Page, dans?: string): Promise<void> {
+  const axe = new AxeBuilder({ page });
+  const { violations } = await (dans ? axe.include(dans) : axe).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} — ${n.failureSummary ?? v.help}`)), 'accessibilité (axe)').toEqual([]);
 }

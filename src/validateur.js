@@ -20,6 +20,7 @@ import {
 } from './validateur-execution.js';
 import { verifierBesoin } from './validateur-besoin.js';
 import { verifierCapacites, messageDependanceAbsente, messageTypeInconnu } from './validateur-capacites.js';
+import { libelleDEtape } from './delais.js';
 import { verifierAgregat, verifierIdsComposants } from './validateur-agregats.js';
 import { verifierCalendrier, verifierModeleEcran } from './validateur-ecrans-modeles.js';
 import { verifierParametres, resoudreParametre, verifierTypesDesParametres } from './validateur-parametres.js';
@@ -46,7 +47,7 @@ function fuseauConnu(fuseau) {
 const REGISTRE_WF = JSON.parse(readFileSync(new URL('./wf-registre.json', import.meta.url), 'utf8'));
 // Icônes connues de wf (registre importé de wf, depuis la 0.8.0) ; registre sans liste : pas de contrôle.
 const ICONES_WF = new Set(REGISTRE_WF.icones ?? []);
-export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'limit', 'from', 'to', 'lane', 'color']);
+export const ATTRIBUTS_PLATEFORME = new Set(['bind', 'transition', 'operation', 'roles', 'screen', 'entity', 'relation', 'filter', 'sort', 'search', 'filters', 'views', 'when', 'group', 'measure', 'source', 'limit', 'from', 'to', 'lane', 'color']);
 /** Attributs propres à un tableau ou à une liste ; open existe aussi dans wf, avec un autre sens, sur d'autres composants. */
 export const ATTRIBUTS_LISTE = new Set(['open']);
 const COMPOSANTS_LISTE = new Set(['wf-table', 'wf-list']);
@@ -1462,6 +1463,7 @@ class Verification {
           return;
         }
         if (!local.entite) return;
+        if (attribut === 'filters' && libelleDEtape(corps.source, valeur) !== undefined) return;
         const probleme = this.problemeDeChemin(local.m, local.entite, local.nomEntite, attribut === 'sort' ? valeur.replace(/^-/, '') : valeur);
         if (probleme) this.erreur('reference-inconnue', fichier, ptr, `${probleme} (${attribut} « ${valeur} »)`);
       });

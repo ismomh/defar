@@ -564,7 +564,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
               reponse = { status: 403, corps: { code: 'forbidden', detail: `le composant « ${a.component} » de l'écran « ${a.screen} » n'est pas servi à ${persona}`, errors: [] } };
             } else {
               const c = trouve.corps;
-              def = { entity: c.entity ?? ecran.entity, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
+              def = { source: c.source, entity: c.entity ?? ecran.entity, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
             }
           }
         }
@@ -572,7 +572,7 @@ export async function jouerScenarios({ modele, essai, transport, scenarios = ess
           const joindre = (v) => (v === undefined || v === null ? undefined : [].concat(v).join(','));
           reponse = await appel('GET', `${cheminDe(def.entity)}/aggregate`, {
             persona,
-            requete: { group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? ecrire({ rule: def.filter }) : undefined },
+            requete: { source: def.source, group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? ecrire({ rule: def.filter }) : undefined },
           });
         }
       } else if (etape.calendar) {
