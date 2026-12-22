@@ -223,6 +223,7 @@
   "domain/sequence-jeton-inconnu.json": { "chemin": "/entities/Demande/attributes/numero/sequence/format", "motCle": "pattern" },
   "domain/sequence-hors-texte.json": { "chemin": "/entities/Demande/attributes/numero", "motCle": "unevaluatedProperties" },
   "domain/sequence-sans-format.json": { "chemin": "/entities/Demande/attributes/numero/sequence", "motCle": "required" },
+  "workflow/exclusion-vide.json": { "chemin": "/approvals/circuit/excludeApprovers", "motCle": "minItems" },
   "workflow/attribuer-un-objet.json": { "chemin": "/transitions/0/onComplete/0/assign", "motCle": "type" },
   "workflow/produire-sans-attribut.json": { "chemin": "/transitions/0/onComplete/0/produce", "motCle": "required" },
   "scenarios/document-sans-nom.json": { "chemin": "/scenarios/0/steps/0/expect/document", "motCle": "required" },

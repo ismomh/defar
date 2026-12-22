@@ -254,6 +254,17 @@ describe('cycles de vie et circuits', () => {
     refus(salles, { op: 'supprimerTransition', module: M, fonctionnalite: F, transition: 'inconnue' }, 'transition-inconnue');
   });
 
+  test('modifierCircuit écarte des personnes, dit lesquelles, et les retire ; une relation qui n\'est pas une personne est une anomalie', async () => {
+    const change = (depart, excludeApprovers) => valide(depart, [{ op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: C, changements: { excludeApprovers } }]);
+    const { espace, resumes } = await change(salles, ['demandeur']);
+    assert.deepEqual(lire(espace, WORKFLOW).approvals[C].excludeApprovers, ['demandeur']);
+    assert.deepEqual(resumes, ['Circuit d\'approbation « Validation d\'une réservation » : personnes écartées des approbateurs « demandeur » ajoutées.']);
+    const retour = await change(espace, null);
+    assert.equal(lire(retour.espace, WORKFLOW).approvals[C].excludeApprovers, undefined);
+    const p = await proposer(salles, [{ op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: C, changements: { excludeApprovers: ['salle'] } }]);
+    assert.ok(JSON.stringify(p).includes('exclusion-invalide'));
+  });
+
   test('circuits : circuit inconnu ou utilisé, dernière étape, étapes réservées', () => {
     refus(salles, { op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: 'inconnu', changements: { label: 'x' } }, 'circuit-inconnu');
     refus(salles, { op: 'modifierCircuit', module: M, fonctionnalite: F, circuit: C, changements: { steps: [] } }, 'propriete-reservee', /ajouterEtapeApprobation/);

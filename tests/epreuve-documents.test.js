@@ -35,10 +35,10 @@ describe('projet d\'épreuve des documents', () => {
     assert.deepEqual(anomalies, [], formaterAnomalies(anomalies));
   });
 
-  test('résolu en defar-modele/2 avec documents/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
+  test('résolu en defar-modele/2 avec documents/1, excludedApprovers/1 et sequences/1 : un document, son gabarit inventorié, son registre de spécimens, une référence séquentielle', async () => {
     const { modele } = await preparer();
     assert.equal(modele.format, 'defar-modele/2');
-    assert.deepEqual(modele.capabilities, ['documents/1', 'sequences/1']);
+    assert.deepEqual(modele.capabilities, ['documents/1', 'excludedApprovers/1', 'sequences/1']);
     // Référence séquentielle (étape 8) : unique et en lecture seule d'office, attribuée à la soumission.
     const numero = modele.entities['materiel:DemandeSortie'].members.numero;
     assert.deepEqual([numero.sequence, numero.readOnly, numero.unique, numero.required], [{ format: 'DS-{year}-{n:4}' }, true, true, undefined]);
@@ -56,7 +56,7 @@ describe('projet d\'épreuve des documents', () => {
   test('tous les scénarios sont verts sur la référence, celui tenu à l\'écart compris', async () => {
     const { modele, essai, transport } = await preparer();
     const bilan = await jouerScenarios({ modele, essai, transport });
-    assert.equal(bilan.total, 20);
+    assert.equal(bilan.total, 21);
     assert.ok(bilan.resultats.some((r) => r.ok && r.id === 'materiel:bon-de-mariama-sans-specimen'));
     assert.ok(bilan.resultats.some((r) => r.ok && r.id === 'materiel:inventaire-a-la-creation'));
     assert.ok(bilan.ok, JSON.stringify(bilan.resultats.filter((r) => !r.ok), null, 2));

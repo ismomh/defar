@@ -163,3 +163,12 @@ export function problemeDuChampUtilisateur(v, m, nomEntite, champ) {
 
 /** La règle appelée est-elle currentUser de la plateforme ? */
 export const estUtilisateurCourant = (def) => def === REGLES_PLATEFORME.currentUser;
+
+/** Pourquoi un membre ne désigne pas une seule personne, à lire sur l'enregistrement (excludeApprovers d'un circuit), ou null. */
+export function problemeDePersonne(v, m, nomEntite, nom) {
+  const relation = m.domain.entities[nomEntite]?.relations?.[nom];
+  if (!v.app.auth?.user?.entity) return 'le manifeste ne dit pas quelle entité représente les utilisateurs (auth.user)';
+  if (!relation) return `« ${nom} » n'est pas une relation vers une personne`;
+  if (!VERS_UN.has(relation.kind)) return `« ${nom} » désigne plusieurs enregistrements`;
+  return problemeDuChampUtilisateur(v, m, nomEntite, nom) ? `« ${nom} » ne mène pas à une personne (${v.app.auth.user.entity})` : null;
+}

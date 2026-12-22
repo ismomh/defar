@@ -629,6 +629,8 @@ function reglesDuModule(espace, module) {
 /** Rôles d'un module local : [{ nom, label }]. */
 const rolesDuModule = (espace, module) => Object.entries(espace.fichiers.get(`modules/${module}/roles.json`)?.roles ?? {}).map(([nom, d]) => ({ nom, label: d?.label ?? nom }));
 
+const qualifie = (ref, module) => (ref.includes(':') ? ref : `${module}:${ref}`);
+
 /** Champs de la fiche d'un cycle : membres de son objet, rôles et règles du module. */
 function choixDuCycle(espace, module, w) {
   const ent = typeof w?.entity === 'string' ? resoudre(w.entity, module) : null;
@@ -636,6 +638,9 @@ function choixDuCycle(espace, module, w) {
   return {
     definition: w,
     membres: [...Object.entries(def?.attributes ?? {}), ...Object.entries(def?.relations ?? {})].map(([nom, d]) => ({ nom, label: d?.label ?? libelleParDefaut(nom) })),
+    // Relations vers une seule personne : celles qu'un circuit peut écarter de ses approbateurs (excludeApprovers).
+    personnes: Object.entries(def?.relations ?? {}).filter(([, d]) => (d?.kind === 'manyToOne' || d?.kind === 'oneToOne') && typeof d.target === 'string' && ent
+      && qualifie(d.target, ent.module) === qualifie(espace.fichiers.get('app.json')?.auth?.user?.entity ?? '', module)).map(([nom, d]) => ({ nom, label: d.label ?? libelleParDefaut(nom) })),
     rolesModule: rolesDuModule(espace, module),
     // Les seules règles qui portent sur l'objet du cycle, ou sur aucun objet (relecture de l'étape 9 du chantier 13,
     // remarque 3) : une règle d'un autre objet ne désignerait jamais l'approbateur (entite-regle-incompatible).

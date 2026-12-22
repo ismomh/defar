@@ -507,6 +507,7 @@ export function contenuProcessus(modele, w, format) {
       c.onReject ? `rejet : transition « ${w.transitions.find((t) => t.id === c.onReject)?.label ?? c.onReject} »` : null,
       c.onNoApprover ? `sans approbateur : ${({ skip: 'étape passée', block: 'blocage', fail: 'erreur' })[c.onNoApprover] ?? c.onNoApprover}` : null,
       c.allowSelfApproval === false ? 'le demandeur n\'approuve pas sa propre demande' : null,
+      c.excludeApprovers?.length ? `n'approuvent jamais : ${c.excludeApprovers.map((r) => modele.entities[w.entity]?.members[r]?.label ?? r).join(', ')}` : null,
     ].filter(Boolean);
     contenu.push({ card: { title: `Circuit d'approbation : ${c.label ?? c.id}`, subtitle: regles.join(' ; '), content: [
       { stepper: { steps: c.steps.map((s) => elementDeListe(s.label)), current: '1' } },

@@ -92,6 +92,12 @@ export function controlerModele(modele) {
     ];
     if (usages.length) throw new Error(`références séquentielles sans la capacité sequences/1 : ${usages.join(', ')}`);
   }
+  // Personnes écartées des approbateurs (docs/conception-exclusion-approbateurs.md, décision 11) : une séparation des
+  // tâches promise n'est jamais ignorée, y compris dans un modèle /1.
+  if (!(modele.capabilities ?? []).includes('excludedApprovers/1')) {
+    const usages = (modele.workflows ?? []).flatMap((w) => Object.entries(w.approvals ?? {}).filter(([, c]) => c?.excludeApprovers !== undefined).map(([id]) => `circuit ${w.id}/${id}`));
+    if (usages.length) throw new Error(`personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : ${usages.join(', ')}`);
+  }
   for (const [ref, e] of Object.entries(modele.entities ?? {})) {
     for (const [nom, m] of Object.entries(e?.members ?? {})) {
       if (m?.sequence === undefined) continue;

@@ -53,6 +53,7 @@
           "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Demandeur", "required": true, "readOnly": true,
           "default": { "expr": { "currentUser": [] } }
         },
+        "beneficiaire": { "kind": "manyToOne", "target": "rh-socle:Agent", "label": "Bénéficiaire", "description": "Personne pour qui l'équipement sort, si ce n'est pas le demandeur ; elle ne vise jamais la demande." },
         "equipement": { "kind": "manyToOne", "target": "Equipement", "label": "Équipement", "required": true }
       }
     },

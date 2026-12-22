@@ -314,8 +314,10 @@ const cible = {
    * (import-busy), lots journalisés (defar_reprise, defar_reprise_ligne, auteur déclaré des circuits dans
    * defar_approbation, tables du système version 9), fenêtre fixée par DEFAR_REPRISE_DE_DONNEES_JUSQUA et son motif
    * par DEFAR_REPRISE_DE_DONNEES_MOTIF.
+   * Personnes écartées des approbateurs d'un circuit (docs/conception-exclusion-approbateurs.md) : à l'ouverture, à
+   * l'escalade et à chaque décision.
    */
-  capacites: ['dataScope/1', 'documents/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['dataScope/1', 'documents/1', 'excludedApprovers/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de

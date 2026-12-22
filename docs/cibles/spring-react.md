@@ -133,6 +133,15 @@ Portage de `src/execution/workflow.js`, `evenements.js` et des routes de process
 - **API déclarées** : `/api/services/…` (opérations du modèle, et `custom` par un îlot `IlotApi`, dans une
   transaction suivie de la livraison des événements) et `/api/external/…`.
 
+### Personnes écartées des approbateurs
+
+`excludeApprovers` d'un circuit ([`conception-exclusion-approbateurs.md`](../conception-exclusion-approbateurs.md), capacité
+`excludedApprovers/1`) : `MoteurDeWorkflow.designer` retire des approbateurs l'auteur, l'auteur déclaré d'une reprise et
+les personnes que désignent ces relations, à l'ouverture d'une étape, à l'escalade et dans la prévision des circuits
+d'une reprise ; `attend` relit l'exclusion sur l'enregistrement à chaque décision. Une étape que l'exclusion a vidée
+reste ouverte, même avec `onNoApprover: skip`. `ChargeurModele` refuse l'option sans la capacité. Rien ne change en
+base. Tests : `ExclusionDesApprobateursTest`.
+
 ## Documents d'un enregistrement
 
 Étape 5 de [`conception-documents.md`](../conception-documents.md) (section 12), portage de

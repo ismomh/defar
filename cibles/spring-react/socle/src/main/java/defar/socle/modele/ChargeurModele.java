@@ -118,6 +118,7 @@ public final class ChargeurModele {
             }
         }
         verifierDocuments((Map<String, Object>) document, capacites, origine);
+        verifierExclusions((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
         Map<String, Map<String, Object>> services = racine.tableBrute("services");
@@ -205,6 +206,30 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : documents sans la capacité documents/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Personnes écartées des approbateurs (docs/conception-exclusion-approbateurs.md, décision 11) : {@code excludeApprovers}
+     * d'un circuit refusé sans la capacité {@code excludedApprovers/1}, y compris dans un modèle /1. Même message que le
+     * moteur de référence.
+     */
+    private static void verifierExclusions(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> usages = new ArrayList<>();
+        if (!capacites.contains("excludedApprovers/1") && document.get("workflows") instanceof List<?> workflows) {
+            for (Object w : workflows) {
+                if (w instanceof Map<?, ?> workflow && workflow.get("approvals") instanceof Map<?, ?> circuits) {
+                    circuits.forEach((id, c) -> {
+                        if (c instanceof Map<?, ?> circuit && circuit.containsKey("excludeApprovers")) {
+                            usages.add("circuit " + workflow.get("id") + "/" + id);
+                        }
+                    });
+                }
+            }
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : personnes écartées des approbateurs (excludeApprovers) sans la capacité excludedApprovers/1 : "
+                    + String.join(", ", usages));
         }
     }
 

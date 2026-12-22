@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -189,16 +188,25 @@ final class MoteurDeWorkflow {
      * reconnecté peut donc y figurer. Quand l'étape ne désigne ses approbateurs que par des rôles
      * ({@code approver: { role }} et, après escalade, {@code escalateTo: { role }}), l'utilisateur doit porter
      * l'un d'eux dans sa session (son jeton du moment) ; une désignation nominative ou par règle ne se
-     * revérifie pas. À l'essai, les rôles des personas ne changent pas : rien ne change.
+     * revérifie pas, sauf pour une personne que le circuit écarte ({@code excludeApprovers}). À l'essai, les rôles des personas ne changent pas : rien ne change.
      */
     private boolean attend(Session session, Approbation a, int i) {
         Approbation.Etape etape = a.etapes.get(i);
         if (!etape.attend(login(session))) {
             return false;
         }
-        Workflows.Etape def = definition(a).circuit().etapes().get(i);
+        Circuit circuit = definition(a).circuit();
+        Workflows.Etape def = circuit.etapes().get(i);
         boolean autreDesignation = false;
         Map<String, Object> enr = null;
+        // Personne écartée (excludeApprovers), relue à chaque décision : le champ a pu changer depuis l'ouverture de l'étape.
+        if (!circuit.ecartees().isEmpty()) {
+            Entite e = moteur.modele().entite(a.entite);
+            enr = moteur.magasin().lire(e, a.enregistrement);
+            if (exclus(circuit, moteur.vue(e, enr, Session.SYSTEME)).contains(login(session))) {
+                return false;
+            }
+        }
         for (Map<String, Object> source : etape.escaladee ? Arrays.asList(def.approbateur(), def.escaladeVers()) : Arrays.asList(def.approbateur())) {
             if (source == null) {
                 continue;
@@ -460,18 +468,45 @@ final class MoteurDeWorkflow {
         return List.copyOf(logins);
     }
 
-    /** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf auto-approbation permise). */
-    private List<String> approbateursDe(Circuit circuit, Workflows.Etape etape, Approbation a, Vue vue) {
-        return approbateursDe(circuit, etape, a.ouvertePar, a.auteurDeclare, vue);
+    /**
+     * Approbateurs désignés.
+     *
+     * @param logins          ceux qui restent, l'auteur et les personnes écartées retirés
+     * @param videParExclusion il n'en reste aucun, mais il y en aurait sans {@code excludeApprovers}
+     */
+    private record Designation(List<String> logins, boolean videParExclusion) {
     }
 
-    /** Approbateurs d'une étape, moins l'auteur de la demande et l'auteur déclaré d'une reprise (sauf auto-approbation permise). */
-    private List<String> approbateursDe(Circuit circuit, Workflows.Etape etape, String ouvertePar, String auteurDeclare, Vue vue) {
-        List<String> designes = resoudreApprobateurs(etape.approbateur(), vue);
-        if (circuit.autoApprobation()) {
-            return designes;
+    /**
+     * Personnes que désignent les relations {@code excludeApprovers} du circuit sur l'enregistrement (le bénéficiaire
+     * d'une demande faite pour lui ; docs/conception-exclusion-approbateurs.md), par identifiant de connexion.
+     * L'auto-approbation ne les rétablit pas ; un champ vide n'écarte personne.
+     */
+    private Set<String> exclus(Circuit circuit, Vue vue) {
+        Set<String> logins = new LinkedHashSet<>();
+        for (String nom : circuit.ecartees()) {
+            String login = vue == null ? null : moteur.loginDe(vue.get(nom));
+            if (login != null) {
+                logins.add(login);
+            }
         }
-        return designes.stream().filter(login -> !login.equals(ouvertePar) && !login.equals(auteurDeclare)).toList();
+        return logins;
+    }
+
+    /**
+     * Approbateurs que désigne {@code approver} ou {@code escalateTo}, moins l'auteur de la demande et l'auteur déclaré
+     * d'une reprise (sauf auto-approbation permise) et les personnes écartées par le circuit.
+     */
+    private Designation designer(Circuit circuit, Map<String, Object> approbateur, String ouvertePar, String auteurDeclare, Vue vue) {
+        List<String> admis = resoudreApprobateurs(approbateur, vue).stream()
+                .filter(login -> circuit.autoApprobation() || !login.equals(ouvertePar) && !login.equals(auteurDeclare)).toList();
+        Set<String> exclus = exclus(circuit, vue);
+        List<String> logins = admis.stream().filter(login -> !exclus.contains(login)).toList();
+        return new Designation(logins, logins.isEmpty() && !admis.isEmpty());
+    }
+
+    private Designation designer(Circuit circuit, Map<String, Object> approbateur, Approbation a, Vue vue) {
+        return designer(circuit, approbateur, a.ouvertePar, a.auteurDeclare, vue);
     }
 
     /**
@@ -495,7 +530,7 @@ final class MoteurDeWorkflow {
                     if (def.quand() != null && !Valeurs.estVrai(moteur.evaluer(def.quand(), vue, Session.SYSTEME, null))) {
                         return "circuit-franchi";
                     }
-                    if (approbateursDe(circuit, def, ouvertePar, auteurDeclare, vue).isEmpty()) {
+                    if (designer(circuit, def.approbateur(), ouvertePar, auteurDeclare, vue).logins().isEmpty()) {
                         return "circuit-sans-approbateur";
                     }
                 }
@@ -618,13 +653,14 @@ final class MoteurDeWorkflow {
             passer(a, i, session);
             return;
         }
-        List<String> logins = approbateursDe(circuit, definition, a, vue);
-        if (logins.isEmpty() && circuit.passerSansApprobateur()) {
+        Designation designation = designer(circuit, definition.approbateur(), a, vue);
+        // Une étape vidée par excludeApprovers attend un autre approbateur : la passer ferait valider sans accord (décision 5).
+        if (designation.logins().isEmpty() && circuit.passerSansApprobateur() && !designation.videParExclusion()) {
             passer(a, i, session);
             return;
         }
         etape.statut = Approbation.Etape.OUVERTE;
-        etape.approbateurs = new ArrayList<>(logins);
+        etape.approbateurs = new ArrayList<>(designation.logins());
         etape.ouverteLe = moteur.instant();
         nouvelles.add(etape);
     }
@@ -966,7 +1002,7 @@ final class MoteurDeWorkflow {
             }
             Workflows.Etape def = circuit.etapes().get(i);
             if (etape.approbateurs.isEmpty()) {
-                List<String> trouves = approbateursDe(circuit, def, a, vue);
+                List<String> trouves = designer(circuit, def.approbateur(), a, vue).logins();
                 if (!trouves.isEmpty()) {
                     etape.approbateurs = new ArrayList<>(trouves);
                     change = true;
@@ -988,8 +1024,7 @@ final class MoteurDeWorkflow {
             } else if ("escalate".equals(def.aEcheance()) && ecoulees >= 1 && !etape.escaladee) {
                 // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
                 Set<String> deja = new LinkedHashSet<>(etape.approbateurs);
-                List<String> ajoutes = resoudreApprobateurs(def.escaladeVers(), vue).stream()
-                        .filter(login -> !deja.contains(login) && (circuit.autoApprobation() || !Objects.equals(login, a.ouvertePar))).toList();
+                List<String> ajoutes = designer(circuit, def.escaladeVers(), a, vue).logins().stream().filter(login -> !deja.contains(login)).toList();
                 etape.escaladee = true;
                 etape.approbateurs.addAll(ajoutes);
                 change = true;

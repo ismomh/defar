@@ -226,3 +226,8 @@ Ajoutés le 5 décembre 2026 (les schémas existaient, sans cas dédiés) :
 - **`roles`** : rubrique `imports` d'un rôle, liste non vide et sans doublon de noms de reprises du module.
 - **`scenarios`** : étape `import` (nom court ou `module:nom`) avec `file` (nom de fichier seul, en `.csv` ou `.xlsx`, rangé sous `imports/` du module de la reprise) et `apply` facultatif (`file` et `apply` demandent `import`) ; constat `import` de l'étape (`created`, `updated`, `unchanged`, `rejected`, `warnings` entiers ; `errors` et `lineWarnings`, listes de `{ line, code, column? }`), au moins une propriété ; `importClosed` booléen du scénario. Cas : `tests/valides/scenarios/reprise.json` ; `tests/invalides/scenarios/` : `reprise-sans-fichier` (`required`), `reprise-fichier-avec-dossier` (`pattern`), `reprise-erreur-sans-ligne` (`required`), `reprise-apply-sans-import` (`dependentRequired`).
 - **`app`** : `activations` admet `import` (capacité du noyau « Reprise de données », au besoin). **`primitives`** : `import/1` entre dans le motif des capacités d'exécution.
+
+## Personnes écartées des approbateurs (22 décembre 2026)
+
+- **`workflow`** (`business-lifecycle` 2.6.0) : `excludeApprovers` d'un circuit, liste non vide et sans doublon de noms de membres ; le module déclare sa référence (genre `membre`, `/approvals/*/excludeApprovers/*`). Une contrainte du projet qui s'en sert s'écrit `^2.6`. Cas : `tests/valides/workflow/personnes-ecartees.json` ; `tests/invalides/workflow/exclusion-vide.json` (`minItems`).
+- **`primitives`** : `excludedApprovers/1` entre dans le motif des capacités d'exécution.

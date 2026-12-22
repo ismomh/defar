@@ -51,13 +51,16 @@ const definition = (moteur, a) => {
  * approbateurs que par des rôles de module (approver: { role } et, après escalade, escalateTo: { role }),
  * l'utilisateur doit encore porter l'un d'eux dans la session de la requête : un rôle réservé à une structure
  * (for) qu'il a perdu en changeant de rattachement ne lui laisse plus décider. Une désignation par personne
- * ({ user }) ou par règle ({ rule }) reste acquise (docs/execution.md, « Approbateur désigné par rôle » ;
+ * ({ user }) ou par règle ({ rule }) reste acquise, sauf à la personne que le circuit écarte (excludeApprovers) (docs/execution.md, « Approbateur désigné par rôle » ;
  * même règle que MoteurDeWorkflow.attend(session, a, i) de spring-react).
  */
 function attend(moteur, session, a, i) {
   const etape = a.steps[i];
   if (!session || session.systeme || !attendLogin(etape, session.login ?? null)) return false;
-  const def = definition(moteur, a).circuit.steps[i];
+  const { circuit } = definition(moteur, a);
+  // Personne écartée (excludeApprovers), relue à chaque décision : le champ a pu changer depuis l'ouverture de l'étape.
+  if (circuit.excludeApprovers && exclus(moteur, circuit, moteur.vue(a.entity, moteur.magasin.lire(a.entity, a.record))).has(session.login)) return false;
+  const def = circuit.steps[i];
   const sources = etape.escalated ? [def.approver, def.escalateTo] : [def.approver];
   let autreDesignation = false;
   let enr;
@@ -324,10 +327,25 @@ function resoudreApprobateurs(moteur, approbateur, vue) {
  */
 const ecarte = (circuit, a, login) => !circuit.allowSelfApproval && Boolean(login) && (login === a.openedBy || login === a.declaredAuthor);
 
-/** Approbateurs d'une étape : ceux que désigne sa définition, moins l'auteur de la demande (sauf allowSelfApproval). */
-function approbateursDe(moteur, circuit, etape, a, vue) {
-  return resoudreApprobateurs(moteur, etape.approver, vue).filter((login) => !ecarte(circuit, a, login));
+/**
+ * Personnes que désignent les relations excludeApprovers du circuit sur l'enregistrement (le bénéficiaire d'une demande
+ * faite pour lui ; docs/conception-exclusion-approbateurs.md), par identifiant de connexion. allowSelfApproval ne les
+ * rétablit pas ; un champ vide n'écarte personne.
+ */
+const exclus = (moteur, circuit, vue) => new Set((circuit.excludeApprovers ?? []).map((nom) => moteur.loginDe(vue?.[nom])).filter(Boolean));
+
+/**
+ * Approbateurs désignés (approver ou escalateTo), moins l'auteur de la demande (sauf allowSelfApproval) et les personnes
+ * écartées par le circuit : { logins, videParExclusion } ; videParExclusion : il n'en reste aucun, mais il y en aurait
+ * sans excludeApprovers.
+ */
+function designer(moteur, circuit, approbateur, a, vue) {
+  const admis = resoudreApprobateurs(moteur, approbateur, vue).filter((login) => !ecarte(circuit, a, login));
+  const ecartes = exclus(moteur, circuit, vue);
+  const logins = admis.filter((login) => !ecartes.has(login));
+  return { logins, videParExclusion: !logins.length && admis.length > 0 };
 }
+const approbateursDe = (moteur, circuit, etape, a, vue) => designer(moteur, circuit, etape.approver, a, vue).logins;
 
 /**
  * Reprise de données (docs/conception-reprise.md, section 0.2, décision 6) : les circuits que l'ouverture d'une
@@ -418,8 +436,9 @@ function avancer(moteur, idApprobation, session, { silencieux = false, profondeu
     // Une étape passée à son ouverture l'est à l'instant où elle est devenue attendue (historique : openedAt).
     const passer = () => { etape.status = 'skipped'; historique.etape(moteur, session, a, i, 'skipped', { openedAt: moteur.instant() }); };
     if (def.when !== undefined && !estVrai(moteur.evaluer(def.when, vue))) { passer(); return; }
-    const logins = approbateursDe(moteur, circuit, def, a, vue);
-    if (!logins.length && circuit.onNoApprover === 'skip') { passer(); return; }
+    const { logins, videParExclusion } = designer(moteur, circuit, def.approver, a, vue);
+    // Une étape vidée par excludeApprovers attend un autre approbateur : la passer ferait valider sans accord (décision 5).
+    if (!logins.length && circuit.onNoApprover === 'skip' && !videParExclusion) { passer(); return; }
     Object.assign(etape, { status: 'pending', approvers: logins, openedAt: moteur.instant() });
     nouvelles.push(etape);
   };
@@ -643,8 +662,7 @@ export function echeances(moteur, { livrer = true } = {}) {
           }
         } else if (def.onTimeout === 'escalate' && ecoulees >= 1 && !etape.escalated) {
           // L'escalade ajoute des approbateurs : ceux de départ peuvent toujours décider.
-          const ajoutes = resoudreApprobateurs(moteur, def.escalateTo, vue)
-            .filter((login) => !etape.approvers.includes(login) && !ecarte(circuit, a, login));
+          const ajoutes = designer(moteur, circuit, def.escalateTo, a, vue).logins.filter((login) => !etape.approvers.includes(login));
           etape.escalated = true;
           etape.approvers.push(...ajoutes);
           change = true;

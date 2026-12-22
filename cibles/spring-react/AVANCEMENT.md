@@ -2364,3 +2364,16 @@ fenêtre et motif, OpenAPI et session.
 - xlsx et compositions (différés par la section 0.8).
 - Renommage d'une reprise (nom qualifié) dans les migrations : avec l'outillage, étape 5 du chantier.
 - Famille de contrôles `reprise` et section du bon : étape 4.
+
+## Personnes écartées des approbateurs (22 décembre 2026)
+
+`excludeApprovers` d'un circuit (`docs/conception-exclusion-approbateurs.md`, capacité `excludedApprovers/1`) :
+`Workflows.Circuit.ecartees`, `MoteurDeWorkflow.designer`, `exclus` et `attend`, refus de `ChargeurModele` sans la
+capacité. Aucune table ni colonne nouvelle.
+
+Écart corrigé au passage : l'escalade n'écartait que l'auteur de la soumission ; l'auteur déclaré d'une reprise
+pouvait y devenir approbateur, contrairement à la référence et à `docs/conception-reprise.md`. Éprouvé par
+`ExclusionDesApprobateursTest.uneRepriseEcarteLAuteurDeclareALEscaladeEtAppliqueLExclusion`, qui échoue sur l'ancienne
+écriture.
+
+À reporter sur `dotnet-react` (à sa reprise) : l'option et la capacité, qu'il refuse d'ici là.

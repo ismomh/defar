@@ -265,6 +265,15 @@ test('navigateur : cycle de vie sur guichet-epreuve (transition, état, circuit,
       await page.waitForFunction(() => document.querySelectorAll('[data-circuit="controle"] [data-etape-circuit]').length === 1);
       await calme(page);
       assert.deepEqual(W().approvals.controle.steps.map((e) => e.label), ['Contrôleur']);
+      // Personnes écartées des approbateurs : seules les relations vers une personne sont proposées.
+      const ecartes = page.locator('[data-circuit="controle"] [data-circuit-ecartes] wf-checkbox');
+      const cles = (await ecartes.evaluateAll((l) => l.map((x) => x.getAttribute('data-cle-champ').split(':').at(-1))));
+      const relations = domaine().entities[W().entity].relations;
+      assert.deepEqual(cles, Object.keys(relations).filter((r) => relations[r].target === 'rh-socle:Agent' && ['manyToOne', 'oneToOne'].includes(relations[r].kind)));
+      assert.equal(await saisie(page, () => ecartes.first().locator('input').check()), 200);
+      assert.deepEqual(W().approvals.controle.excludeApprovers, [cles[0]]);
+      assert.equal(await saisie(page, () => ecartes.first().locator('input').uncheck()), 200);
+      assert.equal(W().approvals.controle.excludeApprovers, undefined);
       // Réglage du circuit : en même temps.
       assert.equal(await saisie(page, () => page.locator('[data-cle-champ="circuit:acces:badge-visiteur:controle:mode"] select').selectOption({ label: 'En même temps' })), 200);
       assert.equal(W().approvals.controle.mode, 'parallel');
