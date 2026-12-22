@@ -25,7 +25,7 @@ import { changementsDuBrouillon, dossierBrouillon, ecartHorsEtapes, etapeCourant
 import { ouvrirEspace } from '../espace.js';
 import { journalDesRenommages, relectureDuBrouillon } from './revue-brouillon.js';
 import { vueMiseAJour } from './mise-a-jour.js';
-import { deciderAVenir, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
+import { deciderAVenir, deposerRepetition, ErreurMiseAJour, miseAJourAVenir, preparerVersion, rouvrirPreparation, versionEnService, versionsArchivees } from '../mise-a-jour/versions.js';
 import { ErreurDecision } from '../mise-a-jour/decisions.js';
 import { comparer as comparerVersions, lireVersion } from '../versions.js';
 import { creerMoteurIA } from '../assistant/moteurs/index.js';
@@ -1329,6 +1329,11 @@ export function creerStudio(dossier, { catalogue, wf = null, jeton = randomBytes
     if (methode === 'GET' && chemin === '/api/mise-a-jour') return miseAJourCourante(req);
     if (methode === 'POST' && chemin === '/api/mise-a-jour/decider') return deciderLaMiseAJour(await lireCorps(req));
     if (methode === 'POST' && chemin === '/api/mise-a-jour/preparer') return preparerLaVersion(await lireCorps(req));
+    if (methode === 'POST' && chemin === '/api/mise-a-jour/repetition') {
+      const { rapport } = await lireCorps(req);
+      await session.section(() => deposerRepetition(session.dossier, rapport));
+      return repondreMiseAJour(await etatDeMiseAJour('projet'));
+    }
     if (methode === 'POST' && chemin === '/api/mise-a-jour/rouvrir') {
       await lireCorps(req);
       await session.section(() => rouvrirPreparation(session.dossier));

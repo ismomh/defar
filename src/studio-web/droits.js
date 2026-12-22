@@ -46,7 +46,7 @@ export const ROUTES = [
   ['POST', /^\/api\/brouillon\/publier$/, 'publier'],
   ['GET', /^\/api\/mise-a-jour$/, 'lire'],
   ['POST', /^\/api\/mise-a-jour\/decider$/, 'modifier'],
-  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte' } }],
+  ['POST', /^\/api\/mise-a-jour\/(preparer|rouvrir|repetition)$/, 'publier', { version: { preparer: 'Version préparée', rouvrir: 'Préparation rouverte', repetition: 'Compte rendu de répétition déposé' } }],
   ['POST', /^\/api\/conversation$/, 'assistant'],
   ['POST', /^\/api\/conversation\/arreter$/, 'modifier'],
 ];

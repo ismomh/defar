@@ -494,6 +494,54 @@ class DemarrageApresMigrationTest {
         }
     }
 
+    /**
+     * Répéter une mise à jour sur une copie de la base (docs/conception-mise-a-jour.md, M9) : la version démarre, compte,
+     * relit les dossiers en cours et rend des nombres, sans rien envoyer ni traiter d'échéance.
+     */
+    @Test
+    void uneRepetitionNeRendQueDesNombres() throws Exception {
+        Modele v1 = salles("0.1.0").charger();
+        demandeEnCours(v1);
+        Modele v2 = salles("0.2.0").avec(m -> {
+            garder(m, "0.1.0");
+            etapes(m).add(0, new HashMap<>(Map.of("label", "Sécurité", "approver", Map.of("user", "gestion"))));
+        }).charger();
+        ecrire("V2__version_0_2_0.sql", migrer(v1, v2, new Decisions.Reponse("circuit-change", CIRCUIT, "finish", null)).sql()
+                + "\nDELETE FROM rh_socle_agent WHERE matricule = 'direction';\n");
+        Path feuille = migrations.resolve("feuille.json");
+        Files.writeString(feuille, Json.ecrire(Map.of("format", "defar-feuille-de-repetition/1", "application", "gestion-salles", "from", "0.1.0", "to", "0.2.0",
+                "plan", "0".repeat(64), "questions", List.of(
+                        Map.of("question", "a".repeat(16), "count", Map.of("what", "approvals", "entity", RESERVATION, "transition", "valider")),
+                        Map.of("question", "b".repeat(16), "count", Map.of("what", "value", "value", "SOUMISE", "fields",
+                                List.of(Map.of("module", "reservations", "entity", "Reservation", "member", "statut")))),
+                        Map.of("question", "c".repeat(16), "count", Map.of("what", "filled", "module", "reservations", "entity", "Salle", "member", "type", "link", true)),
+                        Map.of("question", "d".repeat(16), "count", Map.of("what", "empty", "module", "reservations", "entity", "Salle", "member", "localisation"))))));
+        java.io.PrintStream console = System.out;
+        java.io.ByteArrayOutputStream ecrit = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(ecrit, true, StandardCharsets.UTF_8));
+        try (ConfigurableApplicationContext application = demarrer(v2, Map.of("spring.profiles.active", "repetition", "defar.repetition.feuille", "file:" + feuille))) {
+            assertEquals(0, application.getBeanNamesForType(defar.socle.processus.ReprisePeriodique.class).length, "aucune échéance traitée");
+            assertEquals(0, application.getBeanNamesForType(defar.socle.processus.Expediteur.class).length, "aucun envoi");
+            assertEquals(0, application.getBeanNamesForType(defar.socle.processus.ExpediteurDeCourriels.class).length,
+                    "aucun courriel : la file de la base copiée s'adresse à de vraies personnes");
+        } finally {
+            System.setOut(console);
+        }
+        String ligne = ecrit.toString(StandardCharsets.UTF_8).lines().filter(l -> l.startsWith(defar.socle.processus.Repetition.MARQUE)).findFirst().orElseThrow();
+        String json = ligne.substring(defar.socle.processus.Repetition.MARQUE.length());
+        for (String valeur : List.of("Baobab", "awa", "Awa", "Séminaire", "Structure fictive")) {
+            assertFalse(json.contains(valeur), "aucune valeur saisie : " + json);
+        }
+        Map<String, Object> rendu = objet(Json.lire(json));
+        assertEquals("{\"before\":1,\"kept\":1,\"closed\":0,\"reopened\":0,\"moved\":0}", Json.ecrire(rendu.get("approvals")));
+        assertEquals("{\"people\":1,\"unreadableTasks\":0,\"records\":1,\"unreadableRecords\":0}", Json.ecrire(rendu.get("reading")));
+        assertEquals("[1,1,1,1]", Json.ecrire(((List<?>) rendu.get("questions")).stream().map(q -> ((Map<?, ?>) q).get("records")).toList()));
+        // Une ligne perdue par la migration, que personne n'a décidée, se voit.
+        assertEquals("[\"rows\"]", Json.ecrire(rendu.get("problems")));
+        assertEquals(false, rendu.get("succeeded"));
+        assertTrue(json.contains("{\"table\":\"rh_socle_agent\",\"before\":4,\"after\":3}"), json);
+    }
+
     private static final String CIRCUIT = "reservations:reserver-salle/workflow.valider";
 
     private static Migration migrer(Modele v1, Modele v2, Decisions.Reponse reponse) {
@@ -572,6 +620,11 @@ class DemarrageApresMigrationTest {
         assertTrue(cause(refus).contains("1 demande(s) en cours d'approbation ne correspondent plus au modèle « gestion-salles » version 0.2.0"), cause(refus));
         assertTrue(cause(refus).contains("1 × « reservations:Reservation », transition « valider », circuit « circuit-validation » : "), cause(refus));
         assertTrue(cause(refus).contains(motif), cause(refus));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> objet(Object lu) {
+        return (Map<String, Object>) lu;
     }
 
     private static String cause(Throwable erreur) {

@@ -22,6 +22,8 @@ import { HORS_CHAMP_ENVOI, HORS_CHAMP_REMISE, decrireCourriels } from './bon-cou
 import { decrireHistorique } from './bon-historique.js';
 import { decrireDocuments } from './bon-documents.js';
 import { decrireReprise } from './bon-reprise.js';
+import { decrireMiseAJour } from './bon-mise-a-jour.js';
+import { jouerMiseAJour } from '../mise-a-jour/scenarios.js';
 import { lecteurDeProjet } from '../approbation.js';
 import { couvertureExigence } from '../tracabilite.js';
 import { ouvrirEspace } from '../espace.js';
@@ -44,7 +46,6 @@ const HORS_CHAMP = [
   'Sécurité de l\'infrastructure et configuration réelle du fournisseur d\'identité (les contrôles se font en mode essai).',
   'Rendu des écrans dans le navigateur : il est vérifié par les tests de l\'interface générique, une fois pour toutes les applications.',
   HORS_CHAMP_ENVOI,
-  'Migration des données d\'une version antérieure de l\'application (chantier 8).',
   'Contraintes que ni un scénario ni un contrôle dérivé n\'exerce (formes de texte, bornes de dates, contraintes entre attributs).',
 ];
 
@@ -116,6 +117,7 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
   };
 
   let projet; let modele; let essai; let ressources; let cible; let application = null; let bilanCible = null; let nonImplementes = null;
+  let misesAJour = { resultats: [] };
   let implementationsDeReference = null; let bilanReference = null; let releveDuProjet = null;
   // Ce qui vient d'un module du catalogue et que ce projet ne revérifie pas, par module.
   const catalogue_ = new Map();
@@ -232,7 +234,15 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
       if (bilanCible.courrielsNonRejoues) {
         bon.reserves.push(`Courriels : ${bilanCible.courrielsNonRejoues} constat(s) emailed des scénarios non rejoué(s) sur la cible « ${cible.nom} », qui ne déclare pas envoyer les courriels (contrat \`courriels\` des cibles) ; ils sont vérifiés par la référence au rang 1.`);
       }
-      return { ok: bilanCible.ok, resume: `${bilanCible.reussis} scénario(s) sur ${bilanCible.total}`, echecs: echecsDeScenarios(bilanCible) };
+      // Scénarios à cheval sur la version en service et celle-ci (releases/scenarios.json), sur une base à eux.
+      misesAJour = await jouerMiseAJour({ cible, dossierProjet, catalogue, sortie: sortie && join(sortie, 'mise-a-jour'), modele, essai, ressources, transport: transportHttp });
+      const n = misesAJour.resultats.length;
+      const reussis = misesAJour.resultats.filter((r) => r.ok).length;
+      return {
+        ok: bilanCible.ok && reussis === n,
+        resume: `${bilanCible.reussis} scénario(s) sur ${bilanCible.total}${n ? `, ${reussis} scénario(s) de mise à jour sur ${n}` : ''}`,
+        echecs: [...echecsDeScenarios(bilanCible), ...echecsDeScenarios(misesAJour)],
+      };
     });
 
     // Rang 4 — ce que le modèle implique sans qu'un analyste l'écrive.
@@ -362,6 +372,11 @@ export async function fabriquer({ dossierProjet, catalogue, cible: nomCible = ci
     if (reprise.section) bon.reprise = reprise.section;
     bon.reserves.push(...reprise.reserves);
     bon.horsChamp.push(...reprise.horsChamp);
+    // Mise à jour de la version en service (docs/conception-mise-a-jour.md, M11) : section, réserves, hors du champ.
+    const miseAJour = decrireMiseAJour({ dossierProjet, modele, scenarios: misesAJour });
+    if (miseAJour.section) bon.miseAJour = miseAJour.section;
+    bon.reserves.push(...miseAJour.reserves);
+    bon.horsChamp.push(...miseAJour.horsChamp);
     tracerLeBesoin(bon, projet, bilanCible ?? bilanReference, bilanCible ? 3 : 1);
     if (nomCible === cibleDeReference.nom) bon.reserves.push('Cible « reference » : aucune application de production n\'a été fabriquée ; ce bon vaut pour le modèle et son aperçu.');
   }

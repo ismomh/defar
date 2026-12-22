@@ -145,7 +145,7 @@ test('depuis les archives : la livraison porte le circuit gardé, ou la question
     repondre();
     l = await livraison();
     assert.deepEqual([l.enAttente, l.modele.formerCircuits.map((g) => g.version)], [[], ['1.0.0']]);
-    declarerEnService(dossier, '1.1.0');
+    declarerEnService(dossier, '1.1.0', { sansRepetition: 'base d\'essai vide' });
     await passer('1.2.0', ajouter('Accueil'));
     repondre();
     assert.deepEqual((await livraison()).modele.formerCircuits.map((g) => [g.version, g.approval.steps.length]), [['1.0.0', 3], ['1.1.0', 4]]);
