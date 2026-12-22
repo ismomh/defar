@@ -369,6 +369,10 @@ public final class Lecture {
                         aFaire == null ? null : (ligne, vue) -> aFaire.retient(vue, accesDeLigne(session, roles, approbateur != null, ligne.drapeaux())));
                 total = retenues.size();
                 tranche = retenues.subList((int) Math.min(total, (long) (page - 1) * taille), (int) Math.min(total, (long) page * taille));
+            } else if (simple != null) {
+                Magasin.Page trouvee = moteur.magasin.chercher(requete, taille, (long) (page - 1) * taille);
+                total = trouvee.total();
+                tranche = trouvee.lignes();
             } else {
                 total = moteur.magasin.compter(requete);
                 requete.page(taille, (long) (page - 1) * taille, total);

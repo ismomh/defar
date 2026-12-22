@@ -38,6 +38,7 @@ public final class Requete {
     private Integer limite;
     private long decalage;
     private Long total;
+    private Fragment trouvees;
 
     public Requete(Modele modele, Entite entite) {
         this.entite = entite;
@@ -89,6 +90,7 @@ public final class Requete {
         this.limite = nombre;
         this.decalage = aPartirDe;
         this.total = null;
+        this.trouvees = null;
         return this;
     }
 
@@ -105,7 +107,18 @@ public final class Requete {
     }
 
     boolean estUnePage() {
-        return total != null;
+        return total != null || trouvees != null;
+    }
+
+    /** « SELECT identifiant, nombre total … » d'une tranche, en un seul passage sur la table : voir {@link Magasin#chercher}. */
+    Fragment tranchePuisTotal() {
+        return Fragment.assembler("SELECT ", colonne(Nommage.ID), ", count(*) OVER ()", source(), ordonner(false, " + 0"),
+                " LIMIT " + limite + " OFFSET " + decalage);
+    }
+
+    /** La tranche est déjà trouvée : ces enregistrements-là, dans l'ordre de la requête. */
+    void trouvees(List<String> identifiants) {
+        trouvees = Fragment.de(colonne(Nommage.ID) + " = ANY (CAST(? AS uuid[]))").avec(Identifiants.tableau(identifiants));
     }
 
     List<Fragment> drapeaux() {
@@ -127,6 +140,9 @@ public final class Requete {
      * lignes passées. À assembler après les drapeaux et le tri, comme {@link #source}.
      */
     Fragment sourceDeLaPage() {
+        if (trouvees != null) {
+            return Fragment.assembler(source(trouvees), ordonner(false, ""));
+        }
         long nombre = Math.min(limite, total - decalage);
         long apres = total - decalage - nombre;
         boolean aLEnvers = apres < decalage;

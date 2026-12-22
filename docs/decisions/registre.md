@@ -310,6 +310,18 @@ Chaque fiche : contexte, options, recommandation, conséquences, principes. Les 
 - **Principes :** P-04, P-05, P-06, P-07, P-11, P-13, P-14, P-15, P-17, P-20 ; aucun n'est modifié ; grille EXT-02 : aucun concept nouveau au métamodèle.
 - **Preuves attendues :** matrice des routes par droit, deux personnes et deux projets sans fuite, arrêt brutal sans perte, projet exporté puis rejoué en local, restauration jouée en CI.
 
+## 4 sexies. Exploitation
+
+### DA-30 — Tenue en charge : cible, seuils et réglages de la base
+- **Statut :** cible donnée par Ismaël le 22 déc. 2026 (10 personnes en même temps, 100 000 demandes par an et par application) ; seuils et corrections **par délégation** le même jour, réalisés ([tenue-en-charge.md](../tenue-en-charge.md)).
+- **Contexte :** chantier 10, PERF-01 à PERF-05. Sur trois ans de demandes fictives, les compteurs, les tâches et les listes dépassaient les seuils.
+- **Options :** (a) corriger les requêtes, ajouter des index et régler la connexion ; (b) un cache dans l'application ; (c) des tables de synthèse tenues à chaque écriture.
+- **Recommandation et raison :** (a). Il suffit, et rien n'est recopié : (b) risque de mêler les droits de deux personnes et ment entre deux instances ; (c) a été essayé pour les approbateurs, sans gain mesurable.
+- **Conséquences :** tables du système en version 10 (index seuls) ; `plan_cache_mode` et `random_page_cost` fixés par connexion ; contrat inchangé. Le banc se lance à la main, hors de l'intégration continue ; `TenueEnChargeTest` y garde le nombre de requêtes par page.
+- **Limite connue :** la liste d'une personne qui a signé près de 150 000 demandes dépasse le seuil quand dix personnes travaillent sans aucune pause.
+- **Principes :** P-02, P-13, P-16, P-20 ; aucun n'est modifié.
+- **Preuves attendues :** banc rejoué sur le serveur réel avant la première mise en service.
+
 ## 5. Modèle de fiche pour une décision future
 
 ```markdown

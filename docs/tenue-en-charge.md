@@ -1,0 +1,75 @@
+# Tenue en charge d'une application fabriquée (`spring-react`)
+
+> **Statut :** réalisé le 22 décembre 2026 (lot L4, chantier 10, DA-30). Cible donnée par Ismaël le même jour : **10 personnes en même temps et 100 000 demandes par an, par application**.
+
+## 1. Résultat
+
+La cible est tenue, sur une base qui porte **trois ans** de demandes fictives (près de 300 000 demandes, 1,3 Go) et une machine de 4 processeurs partagée entre la base, l'application (1 Go de mémoire) et le banc.
+
+| Mesure du 22 décembre 2026 | Formulaires (`pilote-formulaires`) | Demandes cloisonnées par structure (`epreuve-cloisonnement`) |
+|---|---|---|
+| Dix personnes **sans aucune pause** | 26 opérations sur 26 sous les seuils ; la plus lente, la recherche dans une liste de 135 000 demandes : 351 ms (p95) | 25 sur 26 ; au-delà : la liste d'un gestionnaire de site, 722 ms (p95) pour 500 |
+| Dix personnes, **1 s de pause** avant chaque appel | non mesuré, plus facile | 26 sur 26 ; la plus lente : 422 ms (p95) |
+| Débit sans pause | 175 appels et 5,9 demandes créées par seconde | 152 appels et 7 demandes créées par seconde |
+| Démarrage sur la base pleine | 5 s | 5,5 s |
+| Erreurs | 0 | 0 |
+
+100 000 demandes par an font environ 50 demandes par heure ouvrée. Sans pause, l'application en crée plus de 20 000 à l'heure, en répondant à tout le reste.
+
+**La liste au-dessus du seuil.** Un gestionnaire voit les demandes de son site et celles dont il a été approbateur. Dans la base du banc, deux gestionnaires se partagent toutes les approbations : chacun en a signé 147 000. Compter sa liste demande de réunir les deux ensembles, soit 0,3 s de calcul. C'est le seul cas où l'usage sans pause dépasse le seuil ; il n'y a rien à faire avant qu'une personne signe des dizaines de milliers de demandes. S'il se présente, la piste est un nombre total approché au-delà d'un plafond, ce qui change le contrat.
+
+## 2. Seuils
+
+Fixés **avant la première mesure**, dans `cibles/spring-react/outils/banc-charge/seuils.mjs`, et jamais relevés depuis.
+
+| | 95 % des appels | Tous les appels |
+|---|---|---|
+| Lecture (liste, fiche, compteur, tâches) | 500 ms | 3 s |
+| Écriture (créer, soumettre, valider) | 1 s | 3 s |
+
+Aucune erreur, ni reçue ni au journal ; démarrage en moins de 60 s sur la base pleine.
+
+## 3. Ce que fait le banc
+
+`cibles/spring-react/outils/banc-charge/banc.mjs`, sans dépendance de plus :
+
+1. fabrique l'application **en production** (jetons signés, migrations, annuaire persistant, reprise périodique) ;
+2. crée par l'API un annuaire et quelques demandes modèles dans chaque état, puis les recopie en SQL avec leurs circuits, leur historique, leurs notifications et leurs événements, répartis sur les années et entre 3 000 agents. **Toutes les données sont fictives** ;
+3. redémarre l'application sur la base pleine et fait travailler dix personnes, avec les appels que fait le client web : agents qui déposent, responsables qui visent, services qui traitent ;
+4. compare chaque opération aux seuils et sort en erreur si l'un est dépassé.
+
+```bash
+cibles/spring-react/outils/postgres-local.sh demarrer
+node cibles/spring-react/outils/banc-charge/banc.mjs --rapport /tmp/charge.json
+node cibles/spring-react/outils/banc-charge/banc.mjs --projet epreuve-cloisonnement --pause 1
+```
+
+Compter trois à quatre minutes. `--garder-la-base` réutilise la base remplie, `--sans-construire` l'application. Le banc ne tourne pas dans l'intégration continue : ses durées dépendent de la machine. Ce qui n'en dépend pas y est vérifié à chaque modification par `TenueEnChargeTest` : le nombre de requêtes d'une page est le même pour 3 ou 12 lignes, les compteurs et les pages disent la même chose que la liste entière.
+
+## 4. Ce que la première mesure a trouvé, et ce qui a changé
+
+Avant correction, quatre opérations dépassaient le seuil : le compteur des notifications (p95 1 517 ms), le compteur des tâches (1 054), « mes tâches » (1 030) et « mes demandes » (721), avec 158 requêtes SQL par appel. Le banc demandait alors des listes presque vides aux services traitants (le paramètre `screen` imposait le filtre d'un onglet réservé à d'autres rôles) : elles n'ont pas de mesure « avant ». Il refuse maintenant une liste vide là où elle devrait être pleine.
+
+| Cause | Correction dans le socle |
+|---|---|
+| Tous les circuits ouverts, et leurs enregistrements un par un, lus pour trouver les tâches d'une personne | La base retient les circuits qui l'attendent (index `ix_defar_approbation_etapes`), puis les enregistrements sont lus ensemble |
+| Toutes les notifications d'une personne lues pour les compter ou en montrer vingt | Comptées et paginées en base (`ix_defar_notification_boite`, `ix_defar_notification_non_lues`) |
+| Une lecture par lien, par circuit et par tour de circuit pour chaque ligne d'une page (PERF-02) | Lus en une fois pour la page : `Magasin.precharger`, `Moteur.prechargerLesLiens`, `prechargerLesCircuits`. Les droits se jugent ensuite comme avant, ligne par ligne |
+| Après cinq exécutions, PostgreSQL gardait un plan général, mauvais pour qui a peu de lignes | `plan_cache_mode = force_custom_plan` sur chaque connexion |
+| La base croyait qu'une lecture dispersée coûte quatre fois une lecture suivie, et relisait tout | `random_page_cost = 1.1` sur chaque connexion, le réglage d'un disque sans plateau |
+| Pour trouver une page, tout était calculé pour chaque ligne passée | Les identifiants de la page d'abord, depuis le bout de la liste le plus proche ; le reste pour ces lignes seulement (`Requete.sourceDeLaPage`) |
+| Une recherche lisait la table deux fois, pour compter puis pour montrer | Un seul passage (`Magasin.chercher`) |
+
+Les tables du système passent en **version 10**. La migration n'ajoute que des index, sans décision à prendre ; sur la base du banc elle a pris moins de 2 s.
+
+Le contrat de l'API ne change pas.
+
+@@EXPORT@@
+
+## 6. Ce que la mesure ne dit pas
+
+- Les pièces jointes, les documents PDF et les appels à d'autres systèmes ne sont pas dans les parcours.
+- Une seule instance de l'application, sans mandataire HTTPS ni réseau entre la personne et le serveur.
+- Un filtre ou un tri sur un attribut calculé se fait en mémoire, avec son plafond de 10 000 lignes : à ce volume il demande un filtre de plus.
+- Le coût des conditions d'affichage sur un écran très riche (PERF-04) n'est pas mesuré à part.
+- Le serveur réel n'est pas connu : rejouer le banc sur lui avant la première mise en service.

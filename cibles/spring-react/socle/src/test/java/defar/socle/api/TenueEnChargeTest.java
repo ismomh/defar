@@ -123,8 +123,8 @@ class TenueEnChargeTest {
     /** Une page se cherche depuis le bout le plus proche : toutes les pages, mises bout à bout, redonnent la liste entière, triée ou non. */
     @Test
     void lesPagesDUneListeSeSuiventDansLOrdreDeLaListeEntiere() {
-        for (String tri : List.of("", "objet", "-debut", "salle,-objet", "commentaire")) {
-            Map<String, String> requete = tri.isEmpty() ? Map.of() : Map.of("sort", tri);
+        for (String tri : List.of("", "objet", "-debut", "salle,-objet", "commentaire", "recherche")) {
+            Map<String, String> requete = tri.isEmpty() ? Map.of() : "recherche".equals(tri) ? Map.of("q", "charge") : Map.of("sort", tri);
             Map<String, String> tout = new LinkedHashMap<>(requete);
             tout.put("size", "200");
             Reponse entiere = socle.lire(R, "fatou", tout);
@@ -135,7 +135,8 @@ class TenueEnChargeTest {
                 une.put("page", String.valueOf(p));
                 parPages.addAll(items(socle.lire(R, "fatou", une)));
             }
-            assertTrue(parPages.size() > DEMANDES, tri);
+            assertTrue(parPages.size() >= DEMANDES, tri);
+            assertEquals(total(entiere), parPages.size(), tri);
             assertEquals(Json.ecrire(items(entiere)), Json.ecrire(parPages), "tri « " + tri + " »");
         }
     }

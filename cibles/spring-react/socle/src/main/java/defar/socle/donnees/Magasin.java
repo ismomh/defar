@@ -363,6 +363,30 @@ public final class Magasin {
         }, sql.parametres().toArray());
     }
 
+    /** Tranche d'une requête, et le nombre d'enregistrements de la requête entière. */
+    public record Page(long total, List<Ligne> lignes) {
+    }
+
+    /**
+     * Tranche d'une requête dont la condition coûte cher à évaluer (recherche dans des textes) : la page et le nombre
+     * total viennent du même passage sur la table, au lieu d'un passage pour chacun.
+     */
+    public Page chercher(Requete requete, int nombre, long aPartirDe) {
+        requete.tranche(nombre, aPartirDe);
+        Fragment sql = requete.tranchePuisTotal();
+        List<String> identifiants = new ArrayList<>();
+        long[] total = {0};
+        jdbc.query(sql.sql(), (org.springframework.jdbc.core.RowCallbackHandler) ligne -> {
+            identifiants.add(ligne.getString(1));
+            total[0] = ligne.getLong(2);
+        }, sql.parametres().toArray());
+        if (identifiants.isEmpty()) {
+            return new Page(aPartirDe == 0 ? 0 : compter(requete), List.of());
+        }
+        requete.trouvees(identifiants);
+        return new Page(total[0], lignes(requete));
+    }
+
     /** Enregistrements d'une requête, dans son ordre. */
     public List<Map<String, Object>> enregistrements(Requete requete) {
         return lignes(requete).stream().map(Ligne::enr).toList();

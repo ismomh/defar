@@ -10,11 +10,13 @@ const requete = (chemin, p) => `${chemin}?${new URLSearchParams(Object.entries(p
 const statut = (code) => ({ '==': [{ var: 'statut' }, code] });
 const auHasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
 
+/** Colonnes, filtre et tri des tableaux des écrans ; une réponse vide rendrait la mesure sans objet, `lister` la refuse. */
 const LISTES = {
-  titres: { chemin: TITRES, ecran: 'formulaires:titres-transport-list', fields: 'demandeur.nomComplet,lieuDestination,dateDepart,dateSoumission,statut,agentTraitant.nomComplet' },
-  famille: { chemin: FAMILLE, ecran: 'formulaires:situation-famille-list', fields: 'demandeur.nomComplet,natureEvenement,dateEvenement,dateSoumission,statut,agentTraitant.nomComplet' },
-  acces: { chemin: ACCES, ecran: 'formulaires:niveau-acces-list', fields: 'demandeur.nomComplet,niveauDemande,dateDebut,dateSoumission,statut' },
+  titres: { chemin: TITRES, entite: 'DemandeTitresTransport', fields: 'demandeur.nomComplet,demandeur.structure.libelle,lieuDestination,dateDepart,dateSoumission,statut,agentTraitant.nomComplet' },
+  famille: { chemin: FAMILLE, entite: 'SituationFamille', fields: 'demandeur.nomComplet,natureEvenement,dateEvenement,dateSoumission,statut,agentTraitant.nomComplet' },
+  acces: { chemin: ACCES, entite: 'NiveauAcces', fields: 'demandeur.nomComplet,niveauDemande,dateDebut,dateSoumission,statut' },
 };
+const cheminDe = (entity) => `/data/${entity.replace(':', '/')}`;
 
 /** Ouverture de l'application : session, modèle, compteurs de la barre du haut (relus ensuite toutes les 30 s). */
 async function ouvrir(m, qui) {
@@ -24,7 +26,12 @@ async function ouvrir(m, qui) {
 const compteurs = (m, qui) => Promise.all([
   m('compteur des tâches', 'lecture', qui, 'GET', '/tasks/count'), m('compteur des notifications', 'lecture', qui, 'GET', '/notifications/count'),
 ]);
-const lister = (m, qui, nom, { chemin, ecran, fields }, p = {}) => m(nom, 'lecture', qui, 'GET', requete(chemin, { page: 1, size: 20, screen: ecran, fields, ...p }));
+async function lister(m, qui, nom, { chemin, entite, fields }, regle, { filter, ...p } = {}, admetVide = false) {
+  const filtre = { rule: `formulaires:${regle}${entite}` };
+  const page = await m(nom, 'lecture', qui, 'GET', requete(chemin, { page: 1, size: 20, fields, sort: '-dateSoumission', filter: filter ? { and: [filtre, filter] } : filtre, ...p }));
+  if (!admetVide && !page.items.length) throw new Error(`« ${nom} » de ${qui} est vide : la mesure ne porterait sur rien.`);
+  return page;
+}
 async function ouvrirUneFiche(m, qui, chemin, id) {
   const fiche = await m('fiche', 'lecture', qui, 'GET', `${chemin}/${id}`);
   await m('historique', 'lecture', qui, 'GET', `${chemin}/${id}/_history`);
@@ -49,16 +56,15 @@ async function agent(m, qui) {
 /** Un responsable : ses tâches, sa liste à valider, une fiche, un visa (deux fois sur trois), un refus sinon. */
 const responsable = (...listes) => async function visa(m, qui) {
   await ouvrir(m, qui);
-  await m('mes tâches', 'lecture', qui, 'GET', '/tasks?page=1&size=20');
-  const liste = auHasard(listes);
-  const { items } = await lister(m, qui, 'liste à valider', LISTES[liste]);
+  const { items } = await m('mes tâches', 'lecture', qui, 'GET', '/tasks?page=1&size=20');
+  await lister(m, qui, 'liste à valider', LISTES[auHasard(listes)], 'aValider', {}, true);
   if (!items.length) return;
-  const { chemin } = LISTES[liste];
-  const { id } = auHasard(items);
-  const fiche = await ouvrirUneFiche(m, qui, chemin, id);
+  const { entity, record } = auHasard(items);
+  const chemin = cheminDe(entity);
+  const fiche = await ouvrirUneFiche(m, qui, chemin, record.id);
   const permises = fiche._allowed.transitions;
-  if (permises.includes('valider') && Math.random() < 0.67) await m('valider', 'ecriture', qui, 'POST', `${chemin}/${id}/transitions/valider`, { _version: fiche._version }, [409]);
-  else if (permises.includes('refuser')) await m('refuser', 'ecriture', qui, 'POST', `${chemin}/${id}/transitions/refuser`, { values: { motifRefus: 'Dates à revoir' }, _version: fiche._version }, [409]);
+  if (permises.includes('valider') && Math.random() < 0.67) await m('valider', 'ecriture', qui, 'POST', `${chemin}/${record.id}/transitions/valider`, { _version: fiche._version }, [409]);
+  else if (permises.includes('refuser')) await m('refuser', 'ecriture', qui, 'POST', `${chemin}/${record.id}/transitions/refuser`, { values: { motifRefus: 'Dates à revoir' }, _version: fiche._version }, [409]);
   await compteurs(m, qui);
 };
 
@@ -67,13 +73,13 @@ const traitant = (...listes) => async function traitement(m, qui) {
   await ouvrir(m, qui);
   const liste = auHasard(listes);
   const l = LISTES[liste];
-  const premiere = await lister(m, qui, 'liste à traiter', l);
-  await lister(m, qui, 'liste à traiter, page 2', l, { page: 2 });
-  await lister(m, qui, 'liste à traiter, dernière page', l, { page: Math.max(1, Math.ceil(premiere.total / 20)) });
-  await lister(m, qui, 'liste à traiter, triée par nom', l, { sort: 'demandeur.nomComplet' });
-  await lister(m, qui, 'liste à traiter, recherche', l, { q: `fictif ${Math.floor(Math.random() * 3000)}` });
+  const premiere = await lister(m, qui, 'liste à traiter', l, 'transmises');
+  await lister(m, qui, 'liste à traiter, page 2', l, 'transmises', { page: 2 });
+  await lister(m, qui, 'liste à traiter, dernière page', l, 'transmises', { page: Math.max(1, Math.ceil(premiere.total / 20)) });
+  await lister(m, qui, 'liste à traiter, triée par nom', l, 'transmises', { sort: 'demandeur.nomComplet' });
+  await lister(m, qui, 'liste à traiter, recherche', l, 'transmises', { q: `fictif ${Math.floor(Math.random() * 3000)}` }, true);
   await m('nombre par statut', 'lecture', qui, 'GET', requete(`${l.chemin}/aggregate`, { group: 'statut', measure: 'count' }));
-  const { items } = await lister(m, qui, 'liste à traiter, par statut', l, { filter: statut(liste === 'famille' ? 'SOUMISE' : 'VALIDEE') });
+  const { items } = await lister(m, qui, 'liste à traiter, par statut', l, 'transmises', { filter: statut(liste === 'famille' ? 'SOUMISE' : 'VALIDEE') }, true);
   if (!items.length) return;
   const { id } = auHasard(items);
   const fiche = await ouvrirUneFiche(m, qui, l.chemin, id);

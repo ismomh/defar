@@ -953,9 +953,18 @@ déjà présente). Une ligne déjà dans la base (même identifiant ou même cl�
 ligne modifiée ou supprimée ensuite par l'exploitation n'est jamais rétablie, même après le renommage de son
 entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le profil essai a son propre jeu.
 
+### Réglages de la base et listes longues
+
+Chaque connexion règle deux paramètres de PostgreSQL (`spring.datasource.hikari.connection-init-sql`) : les requêtes sont
+planifiées avec leurs valeurs, et une lecture dispersée est comptée comme sur un disque sans plateau. Une page de liste se
+cherche en deux temps, les identifiants puis le contenu, et les liens et circuits de ses lignes sont lus ensemble : le nombre
+de requêtes ne dépend pas de la taille de la page. Cible, seuils, mesures et banc : [`../tenue-en-charge.md`](../tenue-en-charge.md).
+
 ### Tables du système et outil
 
-- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **8** depuis le 15 décembre 2026 :
+- **Tables du système** : elles ont une version (`Schema.VERSION_SYSTEME`, **10** depuis le 22 décembre 2026 : index
+  de la [tenue en charge](../tenue-en-charge.md), aucune colonne ; 9 depuis le 17 décembre 2026 : tables `defar_reprise` et
+  `defar_reprise_ligne`, colonne `auteur_declare` de `defar_approbation` ; 8 depuis le 15 décembre 2026 :
   table `defar_compteur` des références séquentielles, créée pour toute application ; 7 depuis le 15 décembre 2026 :
   colonnes `produit_document`, `produit_enregistrement`, `produit_sha256`, `produit_code` (facultatives, index
   sur le code) et `specimen` (`boolean NOT NULL DEFAULT false`) de `defar_fichier`, ajoutées d'office par
@@ -969,7 +978,7 @@ entité. `defar.donnees-de-reference.installer=false` coupe l'installation ; le 
   tables `defar_minuteur`, `defar_appel`, `defar_tentative`, colonne `profondeur` de `defar_evenement`,
   `defar_echec` aux colonnes `abonnement`, `evenement`, `evenement_id` facultatives et à colonne `minuteur` ;
   3 depuis le 7 décembre 2026 : `defar_donnee_initiale`), écrite dans l'en-tête de chaque migration
-  (`-- Tables du système : version 8.`). Une colonne devenue facultative (même défaut) se migre d'office par
+  (`-- Tables du système : version 10.`). Une colonne devenue facultative (même défaut) se migre d'office par
   `ALTER COLUMN … DROP NOT NULL` ; la vérification au démarrage signale une colonne d'une table du système
   encore `NOT NULL` dans la base alors que le modèle la veut facultative.
   La fabrication relit celle de la dernière migration (1 si l'en-tête ne la dit pas : migration écrite avant
