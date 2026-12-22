@@ -110,7 +110,7 @@ test('la route : réponse, modèle invalide, jeu d\'essai absent', async () => {
 const EXIGE = process.env.DEFAR_NAVIGATEUR === 'obligatoire';
 let playwright = null;
 try { playwright = createRequire(import.meta.url)('playwright'); } catch { /* pas de navigateur */ }
-const cheminWf = [process.env.WF_DIR, join(racine, '..', 'wf')].find((c) => c && existsSync(join(c, 'lib/wf.js')));
+const cheminWf = [process.env.DEFAR_WF, join(racine, '..', 'wf')].find((c) => c && existsSync(join(c, 'lib/wf.js')));
 const raison = !playwright ? 'Playwright absent' : !cheminWf ? 'clone de wf absent' : null;
 if (raison && EXIGE) test('navigateur obligatoire', () => assert.fail(raison));
 
