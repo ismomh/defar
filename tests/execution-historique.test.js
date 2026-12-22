@@ -56,10 +56,10 @@ describe('journal du moteur de référence', () => {
     ]);
     // Forme d'une entrée : sans champ interne, at, by et source en dernier ; run désigne le circuit ouvert.
     const etape = items[2];
-    assert.deepEqual(Object.keys(etape), ['kind', 'circuit', 'circuitLabel', 'run', 'rank', 'stepLabel', 'openedAt', 'outcome', 'at', 'by', 'source']);
+    assert.deepEqual(Object.keys(etape), ['kind', 'circuit', 'circuitLabel', 'run', 'round', 'rank', 'stepLabel', 'openedAt', 'outcome', 'at', 'by', 'source']);
     assert.equal(etape.run, s.moteur.magasin.tous('_approvals').find((a) => a.record === r.id).id);
     assert.deepEqual(items[4].by, { login: null, label: 'Système' });
-    assert.deepEqual(Object.keys(items[6]), ['kind', 'circuit', 'circuitLabel', 'run', 'outcome', 'closedBy', 'at', 'by', 'source']);
+    assert.deepEqual(Object.keys(items[6]), ['kind', 'circuit', 'circuitLabel', 'run', 'round', 'outcome', 'closedBy', 'at', 'by', 'source']);
     assert.equal(items[6].circuitLabel, etape.circuitLabel);
     assert.equal(items[6].closedBy, 'valider');
   });

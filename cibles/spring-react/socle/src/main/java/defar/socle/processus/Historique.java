@@ -62,6 +62,8 @@ final class Historique {
     static final String TRANSITION = "transition";
     static final String ETAPE = "step";
     static final String CLOTURE = "closed";
+    /** Sortes admises par le paramètre {@code kind} de la lecture, dans l'ordre du contrat. */
+    static final List<String> SORTES = List.of(CREATION, TRANSITION, ETAPE, CLOTURE);
     /** Ce qui a clos les circuits d'un enregistrement supprimé. */
     static final String SUPPRESSION = "deleted";
 
@@ -302,18 +304,40 @@ final class Historique {
      * l'entité), ancien approbateur et portée compris. Les valeurs sont filtrées par le niveau de lecture du
      * membre ; un enregistrement lié est servi comme le lien de la fiche ({@code { id, _display }}), même supprimé
      * depuis ; une plusieurs-plusieurs ne garde que ses cibles vivantes et visibles. Paginé (page à partir de 1,
-     * {@code size} 50 par défaut, 200 au plus), le plus ancien d'abord.
+     * {@code size} 50 par défaut, 200 au plus), le plus ancien d'abord sauf {@code order=desc} ; {@code kind} retient
+     * certaines sortes, avant la pagination ; une valeur inconnue de l'un ou de l'autre est refusée (400) avant tout
+     * contrôle d'accès. Les entrées {@code step} et {@code closed} portent le tour de leur circuit ({@code round}),
+     * calculé à la lecture (docs/conception-suivi-contrat.md, E5 et E6).
      */
-    Map<String, Object> lire(Session session, String ref, String id, String page, String taille) {
+    Map<String, Object> lire(Session session, String ref, String id, String page, String taille, String ordre, String sortesLues) {
         Entite e = moteur.modele().entite(ref);
         if (!aUnCycleDeVie(ref)) {
             throw Probleme.introuvable("« " + e.nom() + " » n'a pas de cycle de vie, donc pas d'historique");
         }
+        if (ordre != null && !"asc".equals(ordre) && !"desc".equals(ordre)) {
+            throw Probleme.mauvaiseRequete("order admis : asc ou desc");
+        }
+        java.util.Set<String> sortes = null;
+        if (sortesLues != null) {
+            sortes = new java.util.HashSet<>();
+            for (String x : sortesLues.split(",", -1)) {
+                if (!x.trim().isEmpty()) {
+                    sortes.add(x.trim());
+                }
+            }
+            if (sortes.isEmpty() || !SORTES.containsAll(sortes)) {
+                throw Probleme.mauvaiseRequete("kind admis : " + String.join(", ", SORTES) + ", séparés par des virgules");
+            }
+        }
         Lecture.Visible visible = moteur.lecture().visible(session, e, id);
         Acces acces = visible.acces();
         List<Map<String, Object>> toutes = new ArrayList<>();
+        Map<String, Integer> tours = new Approbations(jdbc).tours(ref, id);
         for (Ligne ligne : lignes(ref, id)) {
-            toutes.add(servir(e, ligne, valeurs -> {
+            if (sortes != null && !sortes.contains(ligne.sorte())) {
+                continue;
+            }
+            toutes.add(servir(e, ligne, tours, valeurs -> {
                 Map<String, Object> sortie = new LinkedHashMap<>();
                 valeurs.forEach((nom, v) -> {
                     Membre m = e.membre(nom);
@@ -324,6 +348,9 @@ final class Historique {
                 });
                 return sortie;
             }));
+        }
+        if ("desc".equals(ordre)) {
+            java.util.Collections.reverse(toutes);
         }
         int size = Math.min(Math.max(Lecture.nombre(taille, TAILLE_PAR_DEFAUT), 1), TAILLE_MAXIMALE);
         int numero = Math.max(Lecture.nombre(page, 1), 1);
@@ -366,7 +393,7 @@ final class Historique {
         Entite e = moteur.modele().entite(ref);
         List<Map<String, Object>> sortie = new ArrayList<>();
         for (Ligne ligne : lignes(ref, id)) {
-            sortie.add(servir(e, ligne, valeurs -> {
+            sortie.add(servir(e, ligne, Map.of(), valeurs -> {
                 Map<String, Object> lues = new LinkedHashMap<>();
                 valeurs.forEach((nom, v) -> {
                     Membre m = e.membre(nom);
@@ -411,7 +438,7 @@ final class Historique {
      * Forme servie d'une entrée (docs/contrat-api.md, « Historique ») : {@code kind}, ses champs propres, {@code values}
      * (mises en forme par {@code presenter}, omises s'il ne reste rien), puis {@code at}, {@code by}, {@code source}.
      */
-    private Map<String, Object> servir(Entite e, Ligne l, java.util.function.Function<Map<String, Object>, Map<String, Object>> presenter) {
+    private Map<String, Object> servir(Entite e, Ligne l, Map<String, Integer> tours, java.util.function.Function<Map<String, Object>, Map<String, Object>> presenter) {
         Map<String, Object> sortie = new LinkedHashMap<>();
         sortie.put("kind", l.sorte());
         switch (l.sorte()) {
@@ -427,6 +454,9 @@ final class Historique {
                 sortie.put("circuit", l.circuit());
                 sortie.put("circuitLabel", l.libelles().get("circuitLabel"));
                 sortie.put("run", l.run());
+                if (tours.containsKey(l.run())) {
+                    sortie.put("round", tours.get(l.run()));
+                }
                 if (l.etape() != null) {
                     sortie.put("step", l.etape());
                 }
@@ -439,6 +469,9 @@ final class Historique {
                 sortie.put("circuit", l.circuit());
                 sortie.put("circuitLabel", l.libelles().get("circuitLabel"));
                 sortie.put("run", l.run());
+                if (tours.containsKey(l.run())) {
+                    sortie.put("round", tours.get(l.run()));
+                }
                 sortie.put("outcome", l.issue());
                 if (l.transition() != null) {
                     sortie.put("closedBy", l.transition());

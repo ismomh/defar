@@ -9,7 +9,11 @@
 //  - les valeurs servies ne citent que des membres que la fiche du même persona montre (un membre à none en est
 //    absent), et une valeur qui désigne un enregistrement lié est un lien { id, _display }, sans les membres de
 //    la cible ;
-//  - l'ancien approbateur lit : qui a décidé une étape lit encore l'enregistrement et son historique.
+//  - l'ancien approbateur lit : qui a décidé une étape lit encore l'enregistrement et son historique ;
+//  - lecture (docs/conception-suivi-contrat.md, E5 et E6), après chaque acte : order=desc rend exactement l'inverse
+//    de order=asc (et l'absence d'order vaut asc), kind un sous-ensemble ordonné dont total compte les seules entrées
+//    retenues, un order ou un kind inconnu est refusé (400) ; round numérote les circuits de même nom dans l'ordre où
+//    leur run paraît, et _approval porte le run et le round du circuit en cours.
 // Le journal d'un enregistrement s'observe sans droits par POST /api/essai/observer (history: true). Les
 // attendus se déduisent du modèle et du jeu d'essai, jamais du moteur de référence.
 import { cheminDe, dire, droitsSur, niveauMaximal } from './contexte.js';
@@ -110,6 +114,52 @@ export async function controlerHistorique({ modele, essai, personas, appel, note
     }
   }
 
+  /**
+   * Ordre, filtre et tours de l'historique lu par le persona (E5, E6). Les tours s'attendent par circuit dans
+   * l'ordre où chaque run paraît au journal : un circuit sans entrée ne peut être que le dernier ouvert ; ils ne
+   * sont jugés que si aucun nom de circuit n'est partagé par deux workflows de l'entité.
+   */
+  async function lecture({ persona, ref, x, quoi }) {
+    const route = `${cheminDe(ref)}/${x.id}/_history`;
+    const lire = (requete) => appel('GET', route, { persona: persona.id, requete: { size: 200, ...requete } });
+    const sans = await lire({});
+    if (sans.status !== 200 || !Array.isArray(sans.corps?.items)) return;
+    const asc = await lire({ order: 'asc' });
+    const desc = await lire({ order: 'desc' });
+    noter(`${quoi}, order=asc est l'ordre par défaut de l'historique`, JSON.stringify(asc.corps?.items) === JSON.stringify(sans.corps.items), `asc : ${dire(asc)}`);
+    noter(`${quoi}, order=desc rend exactement l'inverse de order=asc`,
+      desc.status === 200 && JSON.stringify(desc.corps?.items) === JSON.stringify([...sans.corps.items].reverse()), `desc : ${resumer(desc.corps?.items ?? [])}`);
+    const sortes = ['step', 'closed'];
+    const filtre = await lire({ kind: sortes.join(',') });
+    const attendues = sans.corps.items.filter((n) => sortes.includes(n.kind));
+    noter(`${quoi}, kind=step,closed rend les seules étapes et clôtures, dans l'ordre, et total les compte`,
+      filtre.status === 200 && JSON.stringify(filtre.corps?.items) === JSON.stringify(attendues) && filtre.corps?.total === attendues.length,
+      `kind : ${dire(filtre)}`);
+    const refus = [await lire({ order: 'recent' }), await lire({ kind: 'etape' })];
+    noter(`${quoi}, un order ou un kind inconnu est refusé (400)`, refus.every((y) => y.status === 400), refus.map(dire).join(', '));
+
+    const w = modele.workflows.filter((y) => y.entity === ref);
+    const noms = w.flatMap((y) => Object.keys(y.approvals ?? {}));
+    if (new Set(noms).size !== noms.length) return;
+    const tours = new Map();
+    const compte = new Map();
+    for (const n of sans.corps.items) {
+      if (!['step', 'closed'].includes(n.kind) || !n.run || tours.has(n.run)) continue;
+      const k = (compte.get(n.circuit) ?? 0) + 1;
+      compte.set(n.circuit, k);
+      tours.set(n.run, k);
+    }
+    const faux = sans.corps.items.filter((n) => ['step', 'closed'].includes(n.kind) && n.run && n.round !== tours.get(n.run));
+    if (tours.size) noter(`${quoi}, chaque étape et clôture porte le tour (round) de son circuit`, faux.length === 0, `entrées : ${JSON.stringify(faux.slice(0, 2))}`);
+    const fiche = await appel('GET', `${cheminDe(ref)}/${x.id}`, { persona: persona.id });
+    const enCours = fiche.corps?._approval;
+    if (fiche.status === 200 && enCours) {
+      const attendu = tours.get(enCours.run) ?? (compte.get(enCours.circuit) ?? 0) + 1;
+      noter(`${quoi}, le circuit en cours porte son run et son tour (round ${attendu})`, typeof enCours.run === 'string' && enCours.round === attendu,
+        `_approval : run ${JSON.stringify(enCours.run)}, round ${JSON.stringify(enCours.round)}`);
+    }
+  }
+
   async function acte({ persona, ref, x, t, valeurs }) {
     const e = modele.entities[ref];
     const nom = x._display ?? x.id;
@@ -165,6 +215,8 @@ export async function controlerHistorique({ modele, essai, personas, appel, note
       const h = await appel('GET', `${cheminDe(ref)}/${x.id}/_history`, { persona: persona.id });
       noter(`${persona.id}, qui a décidé une étape de « ${nom} » (${ref}), lit encore sa fiche et son historique`, fiche.status === 200 && h.status === 200, `fiche : ${dire(fiche)}, historique : ${dire(h)}`);
     }
+
+    await lecture({ persona, ref, x, quoi });
 
     // Nom figé : la personne change de nom après l'acte ; son entrée garde le nom du moment (une fois par jeu).
     if (!nomFigeControle && renommeur) {

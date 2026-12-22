@@ -293,6 +293,22 @@ final class MoteurDeWorkflow {
         return motif;
     }
 
+    /**
+     * Échéance d'une étape attendue qui déclare un délai (docs/conception-suivi-contrat.md, E3) : {@code dueAt}
+     * (ouverture + délai, durée fixe) et {@code late} (échéance atteinte à l'horloge de l'application) ; vide sans délai.
+     */
+    private Map<String, Object> echeance(Object delaiDeclare, String ouverteLe) {
+        Map<String, Object> sortie = new LinkedHashMap<>();
+        Long delai = Temps.dureeEnMs(delaiDeclare);
+        if (delai == null || delai <= 0 || ouverteLe == null) {
+            return sortie;
+        }
+        long due = Instant.parse(ouverteLe).toEpochMilli() + delai;
+        sortie.put("dueAt", Temps.iso(Instant.ofEpochMilli(due)));
+        sortie.put("late", moteur.maintenant().toEpochMilli() >= due);
+        return sortie;
+    }
+
     /** Circuit d'approbation en cours sur l'enregistrement, tel que le voit l'utilisateur ({@code _approval}), ou {@code null}. */
     Map<String, Object> approbationEnCours(Session session, String id) {
         List<Approbation> ouvertes = approbations.ouvertes(id, false);
@@ -302,7 +318,8 @@ final class MoteurDeWorkflow {
         Approbation a = ouvertes.get(0);
         Definition d = definition(a);
         List<Map<String, Object>> etapes = new ArrayList<>();
-        for (Approbation.Etape s : a.etapes) {
+        for (int i = 0; i < a.etapes.size(); i++) {
+            Approbation.Etape s = a.etapes.get(i);
             boolean ouverte = Approbation.Etape.OUVERTE.equals(s.statut);
             Map<String, Object> etape = new LinkedHashMap<>();
             etape.put("label", s.libelle);
@@ -315,6 +332,7 @@ final class MoteurDeWorkflow {
             }
             if (ouverte) {
                 etape.put("since", s.ouverteLe);
+                etape.putAll(echeance(d.circuit().etapes().get(i).delai(), s.ouverteLe));
                 etape.put("approvers", s.approbateurs.stream().map(this::utilisateur).toList());
             }
             etapes.add(etape);
@@ -324,6 +342,11 @@ final class MoteurDeWorkflow {
         approbation.put("transitionLabel", d.t().libelle());
         approbation.put("circuit", a.circuit);
         approbation.put("label", d.circuit().libelle());
+        approbation.put("run", a.id);
+        Integer tour = approbations.tours(a.entite, a.enregistrement).get(a.id);
+        if (tour != null) {
+            approbation.put("round", tour);
+        }
         approbation.put("since", a.ouverteLe);
         approbation.put("steps", etapes);
         approbation.put("canDecide", !session.systeme() && attend(session, a));
@@ -396,9 +419,11 @@ final class MoteurDeWorkflow {
                 tache.put("reject", d.circuit().refus());
                 tache.put("step", s.libelle);
                 tache.put("since", s.ouverteLe);
-                Long delai = Temps.dureeEnMs(d.circuit().etapes().get(i).delai());
-                tache.put("late", delai != null && delai > 0
-                        && moteur.maintenant().toEpochMilli() - Instant.parse(s.ouverteLe).toEpochMilli() >= delai);
+                Map<String, Object> echeance = echeance(d.circuit().etapes().get(i).delai(), s.ouverteLe);
+                if (echeance.containsKey("dueAt")) {
+                    tache.put("dueAt", echeance.get("dueAt"));
+                }
+                tache.put("late", echeance.getOrDefault("late", false));
                 tache.put("screen", ecranDe(session, a.entite));
                 liste.add(tache);
             }

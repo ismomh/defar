@@ -195,8 +195,8 @@ function cheminsEntite(meta, ref, e) {
     chemins[`${base}/{id}/_history`] = {
       parameters: [id],
       get: operation(`historique.${n}`, `Historique : ${libelle}`, e.module, {
-        parameters: [PARAMETRE('page'), PARAMETRE('tailleHistorique')],
-        responses: { 200: reponse('Entrées du journal, la plus ancienne d\'abord', page(REF('EntreeHistorique'))), default: PROBLEME },
+        parameters: [PARAMETRE('page'), PARAMETRE('tailleHistorique'), PARAMETRE('ordreHistorique'), PARAMETRE('sortesHistorique')],
+        responses: { 200: reponse('Entrées du journal, dans l\'ordre demandé (la plus ancienne d\'abord par défaut)', page(REF('EntreeHistorique'))), default: PROBLEME },
       }),
     };
   }
@@ -316,6 +316,7 @@ const COMPOSANTS = {
     type: 'object',
     properties: {
       transition: { type: 'string' }, transitionLabel: { type: 'string' }, circuit: { type: 'string' }, label: { type: 'string' },
+      run: { type: 'string' }, round: { type: 'integer', minimum: 1 },
       since: { type: 'string', format: 'date-time' }, canDecide: { type: 'boolean' }, declaredAuthor: REF('Utilisateur'),
       steps: {
         type: 'array',
@@ -323,7 +324,8 @@ const COMPOSANTS = {
           type: 'object', required: ['label', 'status'],
           properties: {
             label: { type: 'string' }, status: { enum: ['waiting', 'pending', 'approved', 'skipped', 'rejected', 'cancelled'] },
-            by: REF('Utilisateur'), at: { type: 'string' }, since: { type: 'string' }, approvers: { type: 'array', items: REF('Utilisateur') },
+            by: REF('Utilisateur'), at: { type: 'string' }, since: { type: 'string' },
+            dueAt: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, approvers: { type: 'array', items: REF('Utilisateur') },
           },
         },
       },
@@ -362,7 +364,7 @@ const COMPOSANTS = {
       kind: { type: 'string', enum: ['created', 'transition', 'step', 'closed'] },
       transition: { type: 'string' }, transitionLabel: { type: 'string' },
       from: { type: 'string' }, fromLabel: { type: 'string' }, to: { type: 'string' }, toLabel: { type: 'string' },
-      circuit: { type: 'string' }, circuitLabel: { type: 'string' }, run: { type: 'string' },
+      circuit: { type: 'string' }, circuitLabel: { type: 'string' }, run: { type: 'string' }, round: { type: 'integer', minimum: 1 },
       step: { type: 'string' }, rank: { type: 'integer', minimum: 1 }, stepLabel: { type: 'string' },
       openedAt: { type: ['string', 'null'] },
       outcome: { type: 'string', enum: ['approved', 'rejected', 'skipped', 'cancelled'] },
@@ -377,7 +379,7 @@ const COMPOSANTS = {
     required: ['id', 'entity', 'record', 'transition', 'transitionLabel', 'reject', 'step', 'since', 'late', 'screen'],
     properties: {
       id: { type: 'string' }, entity: { type: 'string' }, record: REF('Lien'), transition: { type: 'string' }, transitionLabel: { type: 'string' },
-      reject: { type: ['string', 'null'] }, step: { type: 'string' }, since: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, screen: { type: ['string', 'null'] },
+      reject: { type: ['string', 'null'] }, step: { type: 'string' }, since: { type: 'string', format: 'date-time' }, dueAt: { type: 'string', format: 'date-time' }, late: { type: 'boolean' }, screen: { type: ['string', 'null'] },
     },
   },
   Notification: {
@@ -415,6 +417,8 @@ const PARAMETRES = {
   page: { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 }, description: 'Page, à partir de 1' },
   size: { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 20 }, description: 'Taille de la page' },
   tailleHistorique: { name: 'size', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, description: "Taille de la page de l'historique" },
+  ordreHistorique: { name: 'order', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'asc' }, description: "Ordre des entrées : asc, la plus ancienne d'abord ; desc, la plus récente d'abord" },
+  sortesHistorique: { name: 'kind', in: 'query', schema: { type: 'string' }, description: 'Sortes retenues, séparées par des virgules : created, transition, step, closed' },
   sort: { name: 'sort', in: 'query', schema: { type: 'string' }, description: 'Attributs séparés par des virgules, - devant pour décroissant' },
   q: { name: 'q', in: 'query', schema: { type: 'string' }, description: 'Recherche simple' },
   filter: { name: 'filter', in: 'query', schema: { type: 'string' }, description: 'Expression JSON Logic (sous-ensemble traduisible en requête)' },

@@ -84,6 +84,25 @@ final class Approbations {
                 lignes -> lignes.next() ? approbation(lignes) : null, Identifiants.uuid(id));
     }
 
+    /**
+     * Tour de chaque circuit ouvert sur un enregistrement, clos compris (docs/conception-suivi-contrat.md, E5) : rang à
+     * partir de 1 parmi les circuits du même workflow et du même nom, dans l'ordre d'ouverture. Calculé, jamais stocké.
+     */
+    Map<String, Integer> tours(String entite, String enregistrement) {
+        Map<String, Integer> tours = new java.util.HashMap<>();
+        UUID id = Identifiants.uuid(enregistrement);
+        if (id == null) {
+            return tours;
+        }
+        Map<String, Integer> compte = new java.util.HashMap<>();
+        jdbc.query("SELECT CAST(\"id\" AS text), \"workflow\", \"circuit\" FROM " + TABLE + " WHERE \"entite\" = ? AND \"enregistrement\" = ? ORDER BY \"rang\"",
+                (org.springframework.jdbc.core.RowCallbackHandler) ligne -> {
+                    int n = compte.merge(ligne.getString(2) + "\u0000" + ligne.getString(3), 1, Integer::sum);
+                    tours.put(ligne.getString(1), n);
+                }, entite, id);
+        return tours;
+    }
+
     /** Tous les circuits ouverts, dans l'ordre d'ouverture, sans verrou (lecture). */
     List<Approbation> toutesOuvertes() {
         return jdbc.query("SELECT " + COLONNES + " FROM " + TABLE + " WHERE " + OUVERTE + " ORDER BY \"rang\"", (ligne, n) -> approbation(ligne));

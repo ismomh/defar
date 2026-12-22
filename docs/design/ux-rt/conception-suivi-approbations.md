@@ -125,10 +125,10 @@ Le repère « nouveau » de la maquette marque chacun de ces points.
 |---|---|---|---|
 | E1 | `_approval` ne sert que le premier circuit ouvert | servir `_approvals` (liste) en gardant `_approval` | 8 (migration) ou lot UX |
 | E2 | ni `name`, ni `when`, ni forme (`mode`, `quorum`) dans `_approval` | ajouter `name`, `mode`, `quorum` au circuit, `condition` (phrase) à l'étape | lot UX |
-| E3 | échéance non servie | `dueAt` et `late` par étape, depuis `openedAt` et `timeout` (déjà calculés pour `GET /api/tasks`) | lot UX |
+| E3 | échéance non servie | `dueAt` et `late` par étape, depuis `openedAt` et `timeout` (déjà calculés pour `GET /api/tasks`) | **servi le 21 déc. 2026** ([`conception-suivi-contrat.md`](../../conception-suivi-contrat.md)) ; composant au lot UX |
 | E4 | raison d'un `skipped` absente | `reason` : `condition`, `noApprover`, `quorumReached` | lot UX |
-| E5 | tour (`run`) et circuits clos non servis | `run` dans `_approval` ; tours passés reconstruits depuis `_history` (aucune route nouvelle) | lot UX |
-| E6 | `_history` le plus ancien d'abord, sans filtre | paramètres additifs `order=desc` et `kind=` | lot UX |
+| E5 | tour (`run`) et circuits clos non servis | `run` dans `_approval` ; tours passés reconstruits depuis `_history` (aucune route nouvelle) | **servi le 21 déc. 2026** : `run` et `round` dans `_approval`, `round` dans les entrées `step` et `closed` ; composant au lot UX |
+| E6 | `_history` le plus ancien d'abord, sans filtre | paramètres additifs `order=desc` et `kind=` | **servi le 21 déc. 2026** ; composant au lot UX |
 | E7 | relances et escalades absentes de l'historique | entrées `reminder` et `escalated` de source `system` | lot UX, avec la référence et `spring-react` |
 | E8 | escalade non servie | `escalated` et `escalatedTo` sur l'étape | lot UX |
 | E9 | version décidée inconnue | `_version` de l'enregistrement dans l'entrée `step` | chantier 8 |

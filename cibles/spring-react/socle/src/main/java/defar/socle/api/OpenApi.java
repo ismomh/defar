@@ -362,8 +362,9 @@ final class OpenApi {
         if (meta.get("workflows") instanceof List<?> tous && tous.stream().anyMatch(w -> ref.equals(table(w).get("entity")))) {
             chemins.put(base + "/{id}/_history", o("parameters", List.of(id),
                     "get", operation("historique." + n, "Historique : " + libelle, module, op -> {
-                        op.put("parameters", List.of(parametre("page"), parametre("tailleHistorique")));
-                        op.put("responses", reponses(200, reponse("Entrées du journal, la plus ancienne d'abord", page(ref("EntreeHistorique")))));
+                        op.put("parameters", List.of(parametre("page"), parametre("tailleHistorique"), parametre("ordreHistorique"), parametre("sortesHistorique")));
+                        op.put("responses", reponses(200, reponse("Entrées du journal, dans l'ordre demandé (la plus ancienne d'abord par défaut)",
+                                page(ref("EntreeHistorique")))));
                     })));
         }
 
@@ -755,12 +756,14 @@ final class OpenApi {
         s.put("Approbation", o("type", "object",
                 "properties", o(
                         "transition", chaine, "transitionLabel", chaine, "circuit", chaine, "label", chaine,
+                        "run", chaine, "round", o("type", "integer", "minimum", 1),
                         "since", instant, "canDecide", o("type", "boolean"), "declaredAuthor", ref("Utilisateur"),
                         "steps", o("type", "array",
                                 "items", o("type", "object", "required", List.of("label", "status"),
                                         "properties", o(
                                                 "label", chaine, "status", o("enum", List.of("waiting", "pending", "approved", "skipped", "rejected", "cancelled")),
-                                                "by", ref("Utilisateur"), "at", chaine, "since", chaine, "approvers", o("type", "array", "items", ref("Utilisateur"))))))));
+                                                "by", ref("Utilisateur"), "at", chaine, "since", chaine,
+                                                "dueAt", instant, "late", o("type", "boolean"), "approvers", o("type", "array", "items", ref("Utilisateur"))))))));
         s.put("PermissionsCreation", o("type", "object",
                 "required", List.of("create", "transitions", "unavailable"),
                 "properties", o(
@@ -780,7 +783,7 @@ final class OpenApi {
                 "properties", o(
                         "kind", o("type", "string", "enum", List.of("created", "transition", "step", "closed")),
                         "transition", chaine, "transitionLabel", chaine, "from", chaine, "fromLabel", chaine, "to", chaine, "toLabel", chaine,
-                        "circuit", chaine, "circuitLabel", chaine, "run", chaine, "step", chaine, "rank", o("type", "integer", "minimum", 1),
+                        "circuit", chaine, "circuitLabel", chaine, "run", chaine, "round", o("type", "integer", "minimum", 1), "step", chaine, "rank", o("type", "integer", "minimum", 1),
                         "stepLabel", chaine, "openedAt", o("type", List.of("string", "null")),
                         "outcome", o("type", "string", "enum", List.of("approved", "rejected", "skipped", "cancelled")),
                         "closedBy", chaine, "values", o("type", "object"),
@@ -791,7 +794,7 @@ final class OpenApi {
                 "required", List.of("id", "entity", "record", "transition", "transitionLabel", "reject", "step", "since", "late", "screen"),
                 "properties", o(
                         "id", chaine, "entity", chaine, "record", ref("Lien"), "transition", chaine, "transitionLabel", chaine,
-                        "reject", chaineOuNul, "step", chaine, "since", instant, "late", o("type", "boolean"), "screen", chaineOuNul)));
+                        "reject", chaineOuNul, "step", chaine, "since", instant, "dueAt", instant, "late", o("type", "boolean"), "screen", chaineOuNul)));
         s.put("Notification", o("type", "object",
                 "properties", o(
                         "id", chaine, "template", chaine, "label", chaine, "channels", o("type", "array", "items", chaine),
@@ -823,6 +826,10 @@ final class OpenApi {
                 "size", o("name", "size", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 200, "default", 20), "description", "Taille de la page"),
                 "tailleHistorique", o("name", "size", "in", "query", "schema", o("type", "integer", "minimum", 1, "maximum", 200, "default", 50),
                         "description", "Taille de la page de l'historique"),
+                "ordreHistorique", o("name", "order", "in", "query", "schema", o("type", "string", "enum", List.of("asc", "desc"), "default", "asc"),
+                        "description", "Ordre des entrées : asc, la plus ancienne d'abord ; desc, la plus récente d'abord"),
+                "sortesHistorique", o("name", "kind", "in", "query", "schema", chaine,
+                        "description", "Sortes retenues, séparées par des virgules : created, transition, step, closed"),
                 "sort", o("name", "sort", "in", "query", "schema", chaine, "description", "Attributs séparés par des virgules, - devant pour décroissant"),
                 "q", o("name", "q", "in", "query", "schema", chaine, "description", "Recherche simple"),
                 "filter", o("name", "filter", "in", "query", "schema", chaine, "description", "Expression JSON Logic (sous-ensemble traduisible en requête)"),

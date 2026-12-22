@@ -1525,11 +1525,17 @@
           },
           {
             "$ref": "#/components/parameters/tailleHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/ordreHistorique"
+          },
+          {
+            "$ref": "#/components/parameters/sortesHistorique"
           }
         ],
         "responses": {
           "200": {
-            "description": "Entrées du journal, la plus ancienne d'abord",
+            "description": "Entrées du journal, dans l'ordre demandé (la plus ancienne d'abord par défaut)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2644,6 +2650,13 @@
           "label": {
             "type": "string"
           },
+          "run": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
           "since": {
             "type": "string",
             "format": "date-time"
@@ -2684,6 +2697,13 @@
                 },
                 "since": {
                   "type": "string"
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "late": {
+                  "type": "boolean"
                 },
                 "approvers": {
                   "type": "array",
@@ -2822,6 +2842,10 @@
           "run": {
             "type": "string"
           },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
           "step": {
             "type": "string"
           },
@@ -2919,6 +2943,10 @@
             "type": "string"
           },
           "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dueAt": {
             "type": "string",
             "format": "date-time"
           },
@@ -3748,6 +3776,27 @@
           "default": 50
         },
         "description": "Taille de la page de l'historique"
+      },
+      "ordreHistorique": {
+        "name": "order",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "asc"
+        },
+        "description": "Ordre des entrées : asc, la plus ancienne d'abord ; desc, la plus récente d'abord"
+      },
+      "sortesHistorique": {
+        "name": "kind",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Sortes retenues, séparées par des virgules : created, transition, step, closed"
       },
       "sort": {
         "name": "sort",

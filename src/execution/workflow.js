@@ -2,7 +2,7 @@
 // (docs/execution.md, « Workflow »). Un circuit s'ouvre quand un enregistrement entre dans l'état de
 // départ d'une transition soumise à approbation ; il vit dans la table _approvals.
 import { estVrai } from '../evaluation.js';
-import { estObjet, vide, sansVide, dureeEnMs, ENTITE } from './commun.js';
+import { estObjet, vide, sansVide, dureeEnMs, isoDe, ENTITE } from './commun.js';
 import { refuser, interdit, invalide, mauvaiseRequete } from './probleme.js';
 import * as faits from './evenements.js';
 import * as historique from './historique.js';
@@ -13,6 +13,32 @@ const MAX_TRANSITIONS_AUTOMATIQUES = 20;
 
 const approbations = (moteur) => moteur.magasin.tous('_approvals');
 const ouvertes = (moteur, id) => approbations(moteur).filter((a) => a.record === id && a.status === 'open');
+
+/**
+ * Numéros de tour des circuits ouverts sur un enregistrement (docs/conception-suivi-contrat.md, décision 5) :
+ * pour chaque circuit ouvert (run), son rang, à partir de 1, parmi ceux du même circuit (même workflow, même
+ * circuit) ouverts sur l'enregistrement, dans l'ordre d'ouverture, clos compris. Calculé, jamais stocké.
+ */
+export function toursDe(moteur, ref, id) {
+  const tours = new Map();
+  const compte = new Map();
+  for (const a of approbations(moteur)) {
+    if (a.entity !== ref || a.record !== id) continue;
+    const cle = `${a.workflow}\u0000${a.circuit}`;
+    const n = (compte.get(cle) ?? 0) + 1;
+    compte.set(cle, n);
+    tours.set(a.id, n);
+  }
+  return tours;
+}
+
+/** Échéance d'une étape ouverte (décision 1) : { dueAt, late } si l'étape du modèle déclare un délai, sinon {}. */
+function echeanceDe(moteur, def, openedAt) {
+  const delai = dureeEnMs(def.timeout);
+  if (!delai || !openedAt) return {};
+  const due = Date.parse(openedAt) + delai;
+  return { dueAt: isoDe(due), late: moteur.maintenant() >= due };
+}
 /** L'étape figée attend-elle une décision de ce login (sans regarder ses rôles) ? */
 const attendLogin = (etape, login) => etape.status === 'pending' && login !== null && login !== undefined && etape.approvers.includes(login);
 const definition = (moteur, a) => {
@@ -213,13 +239,17 @@ export function approbationEnCours(moteur, session, ref, id) {
     transitionLabel: t.label,
     circuit: a.circuit,
     label: circuit.label,
+    // Tour (docs/conception-suivi-contrat.md, décisions 4 et 5) : run est celui des entrées de l'historique.
+    run: a.id,
+    round: toursDe(moteur, a.entity, a.record).get(a.id),
     since: a.openedAt,
-    steps: a.steps.map((s) => sansVide({
+    steps: a.steps.map((s, i) => sansVide({
       label: s.label,
       status: s.status,
       by: s.by ? { login: s.by, label: moteur.nomDe(s.by) } : undefined,
       at: s.at ?? undefined,
       since: s.status === 'pending' ? s.openedAt : undefined,
+      ...(s.status === 'pending' ? echeanceDe(moteur, circuit.steps[i], s.openedAt) : {}),
       approvers: s.status === 'pending' ? s.approvers.map((login) => ({ login, label: moteur.nomDe(login) })) : undefined,
     })),
     canDecide: !session.systeme && attendUneEtape(moteur, session, a),
@@ -255,7 +285,7 @@ export function taches(moteur, session) {
     const { t, circuit } = definition(moteur, a);
     a.steps.forEach((s, i) => {
       if (!attend(moteur, session, a, i)) return;
-      const delai = dureeEnMs(circuit.steps[i].timeout);
+      const { dueAt, late = false } = echeanceDe(moteur, circuit.steps[i], s.openedAt);
       liste.push(sansVide({
         id: `${a.id}.${i}`,
         entity: a.entity,
@@ -265,7 +295,8 @@ export function taches(moteur, session) {
         reject: circuit.onReject ?? null,
         step: s.label,
         since: s.openedAt,
-        late: delai ? moteur.maintenant() - Date.parse(s.openedAt) >= delai : false,
+        dueAt,
+        late,
         screen: ecranDe(moteur, session, a.entity),
       }));
     });

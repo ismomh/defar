@@ -283,6 +283,24 @@ class ProcessusTest {
         assertEquals(List.of("A002 → approval-reminder", "A002 → approval-reminder"), notifiees(notifications),
                 "le point projet des données d'essai et la nouvelle réservation");
         assertEquals(true, valeur(socle.lire("/api/tasks", "moussa"), "items.0.late"));
+        // Échéance de l'étape (docs/conception-suivi-contrat.md, E3) : la même dans la tâche et dans _approval, après since.
+        Reponse vue = socle.lire(R + "/" + id, "moussa");
+        assertEquals(List.of("label", "status", "since", "dueAt", "late", "approvers"),
+                new java.util.ArrayList<>(((Map<?, ?>) valeur(vue, "_approval.steps.0")).keySet()));
+        assertEquals(true, valeur(vue, "_approval.steps.0.late"));
+        assertEquals(java.time.Instant.parse((String) valeur(vue, "_approval.steps.0.since")).plus(java.time.Duration.ofDays(2)),
+                java.time.Instant.parse((String) valeur(vue, "_approval.steps.0.dueAt")));
+        assertTrue(valeur(vue, "_approval.run") instanceof String);
+        assertEquals(1, valeur(vue, "_approval.round"));
+        boolean trouvee = false;
+        for (Object t : (List<?>) valeur(socle.lire("/api/tasks", "moussa"), "items")) {
+            Map<?, ?> tache = (Map<?, ?>) t;
+            if (id.equals(((Map<?, ?>) tache.get("record")).get("id"))) {
+                assertEquals(valeur(vue, "_approval.steps.0.dueAt"), tache.get("dueAt"));
+                trouvee = true;
+            }
+        }
+        assertTrue(trouvee);
         socle.appeler("POST", "/api/essai/horloge", null, Map.of("avancer", "PT1H"));
         assertEquals(2, notifiees(notifications).size(), "pas de nouvelle relance avant le délai suivant");
     }

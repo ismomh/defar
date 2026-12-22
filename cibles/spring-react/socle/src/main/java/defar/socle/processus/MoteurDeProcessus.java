@@ -301,8 +301,8 @@ public final class MoteurDeProcessus implements Processus {
     }
 
     @Override
-    public Map<String, Object> historique(Session session, String entite, String id, String page, String taille) {
-        return moteur.transaction(() -> historique.lire(session, entite, id, page, taille));
+    public Map<String, Object> historique(Session session, String entite, String id, String page, String taille, String ordre, String sortes) {
+        return moteur.transaction(() -> historique.lire(session, entite, id, page, taille, ordre, sortes));
     }
 
     @Override
