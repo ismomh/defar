@@ -1,6 +1,6 @@
 // Tableaux et listes reliés aux données (attribut bind = colonnes) : lecture paginée par l'API, tri,
 // recherche, filtres proposés, ouverture d'une ligne, lignes liées par une relation, export CSV.
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Alert, App, Avatar, Button, DatePicker, Empty, Input, Pagination, Popover, Segmented, Select, Skeleton, Table } from 'antd';
@@ -15,6 +15,7 @@ import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/fil
 import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
+import { useAffichageDEcran } from '../theme/affichage';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
 import type { Densite } from '../theme/jetons';
 import { useAujourdhui } from './aujourdhui';
@@ -147,6 +148,8 @@ interface Donnees {
   ouvrirACote(id: string | null): void;
   /** Ouvre la ligne voisine, d'une page à l'autre ; null s'il n'y en a pas. */
   voisine(pas: 1 | -1): (() => void) | null;
+  /** La fiche ouverte partage la largeur avec la liste, qui se resserre. */
+  partagee: boolean;
   /** Fiche ouverte à côté, déjà dessinée dans son panneau. */
   fiche: ReactNode;
   choisie: string | null;
@@ -298,6 +301,26 @@ function useDonnees(c: Composant): Donnees {
       if (id && (document.activeElement === document.body || document.activeElement === null)) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(id)}"]`)?.focus();
     }, 50);
   }, [ouvrirACote]);
+  // Vue partagée : on traite les dossiers à la suite. Quand une action fait sortir la ligne ouverte de la liste, celle
+  // qui la suivait s'ouvre ; la dernière laisse place à celle d'avant, et une liste vidée ferme la fiche.
+  const partagee = useAffichageDEcran(ecran.ref).conteneur === 'partage' && large && ouverte !== null;
+  const [traitee, setTraitee] = useState<{ id: string; rang: number; suivantes: string[]; depuis: number } | null>(null);
+  const luLe = lecture.dataUpdatedAt;
+  const noterTraitee = (): boolean => {
+    if (ouverte === null || rang < 0) return false;
+    setTraitee({ id: ouverte, rang, suivantes: lignes.slice(rang + 1).map((l) => l.id), depuis: luLe });
+    return true;
+  };
+  useEffect(() => {
+    if (!traitee || lecture.isFetching || lecture.isPlaceholderData || luLe <= traitee.depuis) return;
+    setTraitee(null);
+    if (ouverte !== traitee.id || lignes.some((l) => l.id === traitee.id)) return;
+    const suivante = traitee.suivantes.find((id) => lignes.some((l) => l.id === id)) ?? lignes[Math.min(traitee.rang, lignes.length - 1)]?.id ?? null;
+    ouvrirACote(suivante);
+    // Le bouton de l'action a disparu avec sa fiche : le clavier repart de la ligne qui vient de s'ouvrir.
+    if (suivante) document.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(suivante)}"]`)?.focus({ preventScroll: true });
+    message.info(suivante ? 'Élément suivant ouvert' : 'Plus rien à traiter dans cette liste');
+  }, [lecture.isFetching, lecture.isPlaceholderData, lignes, luLe, message, ouverte, ouvrirACote, traitee]);
   const etatDeCible = useMemo(() => (principale ? { depuis: ecran.ref } : undefined), [ecran.ref, principale]);
   const fiche = ouverte !== null && definitionDeFiche && !selectionnable ? (
     <Panneau
@@ -310,7 +333,7 @@ function useDonnees(c: Composant): Donnees {
       etatDePleinePage={etatDeCible}
       fermer={fermer}
     >
-      {ecran.dessinerFiche?.({ ecran: ecranDeFiche, id: ouverte, fermer })}
+      {ecran.dessinerFiche?.({ ecran: ecranDeFiche, id: ouverte, fermer, traitee: partagee ? noterTraitee : undefined })}
     </Panneau>
   ) : null;
 
@@ -378,6 +401,7 @@ function useDonnees(c: Composant): Donnees {
     ouverte,
     ouvrirACote,
     voisine,
+    partagee,
     fiche,
     partirDe: (id) => { derniere.current = id; retenir(id); },
     choisie: selectionnable ? selection?.id ?? null : null,
@@ -567,6 +591,13 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   const zone = useRef<HTMLDivElement>(null);
   const [appel, setAppel] = useState<Appel | null>(null);
   const reglage = useColonnesReglees(d.colonnes, d.principale);
+  // Le tableau cède la place à des lignes serrées, ou l'inverse : le lien qui avait le focus est remplacé, on le lui rend.
+  const { partagee, ouverte } = d;
+  useLayoutEffect(() => {
+    if (partagee && ouverte && document.activeElement === document.body) zone.current?.querySelector<HTMLElement>(`[data-ligne="${CSS.escape(ouverte)}"]`)?.focus({ preventScroll: true });
+    // Au seul changement de forme : ensuite, le focus appartient à la personne.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partagee]);
   if (d.enAttenteDeCreation) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Les éléments liés s'afficheront une fois l'enregistrement créé" />;
 
   const enPleinePage = (id: string) => {
@@ -658,7 +689,9 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
   let corps: ReactNode;
   if (d.erreur) corps = <Panne d={d} />;
   else if (d.chargement) corps = <Squelette lignes={d.taille} />;
-  else if (enCartes) {
+  else if (d.partagee) {
+    corps = <LignesSerrees d={d} colonnes={reglage.visibles} classeDeLigne={classeDeLigne} auClic={auClic} auClicDroit={auClicDroit} lien={lienDeLigne} actions={avecMenu ? boutonDActions : null} pages={<Pagination className="df-liste-pages" size="small" {...pagination} showSizeChanger={false} onChange={(p) => d.changerDePage(p, d.taille)} />} />;
+  } else if (enCartes) {
     const [titre, ...autres] = reglage.visibles;
     corps = d.lignes.length === 0 ? <ListeVide d={d} /> : (
       <>
@@ -745,6 +778,49 @@ function TableauLu({ c, naviguer }: { c: Composant; naviguer: ReturnType<typeof 
       </div>
       {avecMenu ? <MenuDeLigne entite={d.entite!} appel={appel} fermer={() => setAppel(null)} ouvrir={ouvrir} adresse={d.cible} aCote={d.aCote} pleinePage={enPleinePage} /> : null}
       {d.fiche}
+    </>
+  );
+}
+
+interface ProprietesDeLignesSerrees {
+  d: Donnees;
+  colonnes: Colonne[];
+  classeDeLigne(id: string): string;
+  auClic(id: string): (e: MouseEvent<HTMLElement>) => void;
+  auClicDroit(ligne: Enregistrement): (e: MouseEvent<HTMLElement>) => void;
+  lien(ligne: Enregistrement, contenu: ReactNode): ReactNode;
+  actions: ((ligne: Enregistrement) => ReactNode) | null;
+  pages: ReactNode;
+}
+
+/** Vue partagée : deux lignes par élément, la première colonne et le premier nombre en tête, le reste dessous. */
+function LignesSerrees({ d, colonnes, classeDeLigne, auClic, auClicDroit, lien, actions, pages }: ProprietesDeLignesSerrees) {
+  if (d.lignes.length === 0) return <ListeVide d={d} />;
+  const [titre, ...autres] = colonnes;
+  const chiffre = autres.find((col) => col.numerique);
+  const dessous = autres.filter((col) => col !== chiffre);
+  const valeur = (col: Colonne, ligne: Enregistrement) => <ValeurLue membre={col.resolu.membre} entite={col.resolu.entite} valeur={valeurAuChemin(ligne, col.chemin)} />;
+  // Une date, un oui ou un non ne se comprend pas seul : son libellé reste visible.
+  const muette = (col: Colonne) => ['date', 'datetime', 'time', 'boolean', 'integer', 'decimal', 'amount'].includes(col.resolu.membre?.type ?? '');
+  return (
+    <>
+      <ul className="df-serrees">
+        {d.lignes.map((ligne) => (
+          <li key={ligne.id} className={classeDeLigne(ligne.id)} onClick={d.cible(ligne.id) ? auClic(ligne.id) : undefined} onContextMenu={auClicDroit(ligne)}>
+            <div className="df-serree-tete">
+              {titre ? lien(ligne, valeur(titre, ligne)) : null}
+              {chiffre ? <span className="df-serree-chiffre"><span className="df-masque">{chiffre.libelle} : </span>{valeur(chiffre, ligne)}</span> : null}
+              {actions?.(ligne)}
+            </div>
+            <dl>
+              {dessous.filter((col) => { const v = valeurAuChemin(ligne, col.chemin); return v !== null && v !== undefined && v !== ''; }).map((col) => (
+                <div key={col.chemin}><dt className={muette(col) ? undefined : 'df-masque'}>{col.libelle}</dt><dd>{valeur(col, ligne)}</dd></div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      {pages}
     </>
   );
 }

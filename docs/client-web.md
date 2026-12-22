@@ -141,7 +141,10 @@ conteneur change, par les boutons de son en-tête ou le menu de la ligne (`rendu
 
 - **À côté** (par défaut) : panneau posé à droite, qui ne bloque pas la liste et ne la rétrécit pas ; la liste défile de ce qu'il recouvre. Son bord
   se tire à la souris ou aux flèches (`rendu/Separateur.tsx`).
-- **Vue partagée** : la liste se rétrécit, rien ne la recouvre, et chaque côté défile pour lui.
+- **Vue partagée** : la liste se rétrécit, rien ne la recouvre, et chaque côté défile pour lui. Le tableau y devient une liste
+  serrée : la première colonne et le premier nombre en tête, les autres valeurs dessous, dans l'ordre réglé par la personne. Les dossiers s'y
+  traitent à la suite : quand une action fait sortir de la liste la ligne ouverte, celle qui la suivait s'ouvre, annoncée par un message, le
+  clavier posé sur elle ; à défaut celle d'avant, et la fiche se ferme quand la page n'a plus rien. Une ligne qui reste dans la liste reste ouverte.
 - **Au centre** : fenêtre modale, le reste de la page hors d'atteinte.
 - **En pleine page** : l'adresse propre de l'enregistrement, d'où l'on peut revenir à côté ou au centre.
 
