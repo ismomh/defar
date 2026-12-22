@@ -333,6 +333,26 @@ describe('ajouts de la plateforme', () => {
     expect(appel).not.toContain('sort=');
   });
 
+  it("ne prend le compte et la page de l'adresse que pour la liste de l'entité de l'écran", async () => {
+    const page = (total: number, items: unknown[]) => ({ items, page: 1, size: 20, total });
+    const { appels, compter } = dessiner([
+      { table: { bind: ['objet'], paged: true } },
+      { table: { entity: 'atelier:Client', bind: ['nom'], paged: true } },
+    ], {
+      template: 'list', adresse: '/?page=2',
+      reponses: {
+        'GET /api/data/atelier/Commande': page(43, [COMMANDE]),
+        'GET /api/data/atelier/Client': page(1, [{ id: 'k1', _display: 'Teranga Conseil', nom: 'Teranga Conseil' }]),
+      },
+    });
+    await screen.findByText('Papier');
+    await screen.findByText('Teranga Conseil');
+    await waitFor(() => expect(compter).toHaveBeenLastCalledWith(43));
+    expect(compter).not.toHaveBeenCalledWith(1);
+    expect(appels.find((a) => a.startsWith('GET /api/data/atelier/Commande?'))).toContain('page=2');
+    expect(appels.find((a) => a.startsWith('GET /api/data/atelier/Client?'))).toContain('page=1');
+  });
+
   it("compte les enregistrements d'un indicateur lié à une règle de filtre", async () => {
     const { container, appels } = dessiner([{ kpi: { label: 'En cours', entity: 'atelier:Commande', filter: 'atelier:enCours' } }], {
       entite: null, reponses: { 'GET /api/data/atelier/Commande/aggregate': { entity: 'atelier:Commande', columns: [{ key: 'count', kind: 'measure', function: 'count', type: 'integer' }], rows: [{ count: 7 }], total: 1, truncated: false } },

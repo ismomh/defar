@@ -12,7 +12,7 @@ import { adresses, useApplication, useSocle } from '../contexte';
 import { localVersInstant } from '../formats/dates';
 import { deduireChamp } from '../modele/champs';
 import { cheminsDeFiltres, expressionDuFiltre, type Filtre } from '../modele/filtres';
-import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
+import { colonnesLiees, estFormulaire, horsDeVue, libelleDeChemin, listePrincipale, resoudreChemin, tableauPrincipal, valeurAuChemin, type CheminResolu } from '../modele/modele';
 import { texteDeValeur } from '../modele/valeurs';
 import { cles, initiales, telecharger } from '../outils';
 import { apparence, useApparence, useMedia } from '../theme/apparence';
@@ -198,7 +198,7 @@ function useDonnees(c: Composant): Donnees {
   const cheminsDeFiltre = useMemo(() => cheminsDeFiltres(meta, entite, liste(c, 'filters')), [c, entite, meta]);
   const triables = useMemo(() => colonnes.filter((col) => col.triable).map((col) => col.chemin), [colonnes]);
   // Un tableau posé dans une fiche garde son état pour lui : l'adresse est celle de l'enregistrement.
-  const principale = principal && !ecran.panneau && !estFormulaire(ecran.ecran);
+  const principale = principal && listePrincipale(ecran.ecran, ecran.contenu) === c && !ecran.panneau && !estFormulaire(ecran.ecran);
   const vues = useMemo(() => vuesDe(c), [c]);
   const autresVues = useMemo(() => vues.slice(1).map((v) => v.name), [vues]);
   const [etat, changer] = useEtatDeListe({ vues: autresVues, meta, entite, dansLAdresse: principale, taille: Math.min(Math.max(tailleInitiale, 1), 200), cheminsDeFiltre, triables });
