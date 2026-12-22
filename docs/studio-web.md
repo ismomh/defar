@@ -2,8 +2,8 @@
 
 Le Studio Web sert le studio de l'analyste à plusieurs personnes et sur plusieurs projets, dans un navigateur. Raisons et suite : [`conception-studio-web.md`](conception-studio-web.md) (DA-25). Le studio local (`npm run studio`) ne change pas.
 
-**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte.
-**Pas encore :** export et import, accueil et écrans des membres (maquette UX-E), image à déployer. L'assistant est éteint. À n'utiliser qu'avec du contenu fictif tant que ces points manquent.
+**Fait :** la passerelle (page de connexion et comptes du studio, fournisseur d'identité en option, droits, main, projets, un processus par projet, essai sur sa propre adresse, journal), les versions et le nom de la personne sur chaque acte, l'export et l'import.
+**Pas encore :** accueil et écrans des membres (maquette UX-E), image à déployer. L'assistant est éteint. À n'utiliser qu'avec du contenu fictif tant que ces points manquent.
 
 ## Lancer
 
@@ -50,7 +50,7 @@ npm run studio-web -- installer examples/conges "Gestion des congés" --responsa
 - **Essai et maquettes** sur leur adresse, par un lien valable une minute et une fois. L'essai est commun aux membres d'un projet : le relancer repart du jeu d'essai pour tous. Un navigateur n'essaie qu'un projet à la fois.
 - **Isolement.** Un processus par projet, sans aucun secret dans son environnement. Une requête de plus de 60 secondes arrête le processus de ce projet seul ; le brouillon est sur le disque. Ce n'est pas une barrière contre du code hostile (section 6 de la conception).
 - **Arrêt en pleine publication.** Le projet est écrit en entier ou pas du tout. S'il l'est, la version est faite à la relance, avec sa phrase et son auteur.
-- **Journal** `studio/journal.ndjson`, en ajout seul : connexions, projets, membres, main, publications, reprises d'une version. Jamais le contenu d'une saisie.
+- **Journal** `studio/journal.ndjson`, en ajout seul : connexions, projets, membres, main, publications, reprises d'une version, exports, imports. Jamais le contenu d'une saisie.
 
 ## API de la passerelle
 
@@ -64,6 +64,9 @@ Toute écriture exige l'origine du studio et l'en-tête `x-defar-jeton` (vide), 
 | `GET`, `POST /studio/projets/<p>/main` (`{ action }` : `prendre`, `rendre`, `reprendre`) | lire : membre ; prendre : concepteur ; reprendre : responsable |
 | `GET /studio/projets/<p>/versions`, `GET …/versions/<id>/changements[?depuis=<id>]` | membre |
 | `POST /studio/projets/<p>/versions/<id>/repartir` | responsable ; refusé si un brouillon est ouvert |
+| `GET /studio/projets/<p>/archive[?version=<id>]` | membre |
+| `POST /studio/projets/importer?libelle=<nom>` (corps `application/zip`) | toute personne admise ; projet neuf |
+| `POST /studio/projets/<p>/importer` (corps `application/zip`) | concepteur ; brouillon à relire, refusé si un brouillon est ouvert |
 | `POST /p/<projet>/api/brouillon/publier` (`{ phrase }`, le nom du brouillon à défaut) | responsable |
 | `POST /studio/mot-de-passe` (`{ actuel, nouveau }`) | toute personne admise |
 | `GET`, `POST /studio/personnes`, `DELETE /studio/personnes/<id>`, `POST …/<id>/invitation` | administrateur ; le lien d'invitation n'est rendu qu'une fois |
@@ -75,9 +78,20 @@ La page `/` est une simple liste des projets, en attendant la maquette UX-E.
 
 Chaque projet est un dépôt Git ordinaire (`projets/<p>/.git`, branche `main`), que le serveur seul écrit. L'auteur d'une révision est `<nom> <<id>@studio.invalid>` : le courriel n'y figure pas. Les dossiers cachés (`.defar`) n'y entrent pas. Une modification faite hors du studio reçoit sa propre version, « Modifications faites hors du studio », avant la publication suivante. Git 2.28 ou plus récent est nécessaire.
 
+## Exporter et importer
+
+**Exporter** donne un `.zip` de la version publiée, ou d'une autre : modèle, ressources, parties à implémenter, versions des modules (dans `app.json`). Ni brouillon, ni conversation, ni historique, ni fichier caché. Décompressé, il s'ouvre en local par `npm run studio -- <dossier>`.
+
+**Importer** crée un projet neuf, ou un brouillon du projet présent, montré en différences. Rien n'est jamais remplacé sans publication.
+
+- 20 Mio au plus, 60 Mio une fois ouvert, 3 000 fichiers ; seulement des fichiers du modèle et des ressources à leur place (`src/ressources.js`), vérifiés par leur contenu. Un chemin qui sort, un fichier caché, un lien ou un fichier de code fait refuser l'archive entière, avec les raisons.
+- Un projet qui a des parties à implémenter n'entre pas comme projet neuf : l'exploitant l'installe (`installer`). Vers un projet existant, le code de l'archive est laissé de côté et celui du projet reste.
+- Les fichiers `.md` et `.txt` sont laissés de côté. Un modèle incomplet est admis, et le nombre d'erreurs est rendu.
+- Le contrôle se fait dans un processus à part, borné en temps et en mémoire.
+
 ## Code et tests
 
-`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `pages.js`, `configuration.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
+`src/studio-web/` : `passerelle.js` (HTTP), `comptes.js` (mots de passe et invitations), `connexion.js` (OIDC, `openid-client`), `droits.js` (table), `registre.js` (personnes, projets, journal), `main.js`, `sessions.js`, `processus.js` et `ouvrier.js`, `revisions.js` (versions), `extraire.js` (archive reçue), `pages.js`, `configuration.js`. L'archive elle-même est dans `src/archive.js`, testée par `tests/archive.test.js`. L'auteur d'un acte vient de `src/acteur.js`, que le studio local laisse vide. Le client du studio trouve son API par `adresseApi` (`src/studio/client/api.js`), à la racine en local et sous `/p/<projet>/` ici.
 
 `tests/studio-web-droits.test.js` joue chaque route avec chaque droit ;
 `tests/studio-web-comptes.test.js` la page de connexion et les comptes ; `tests/studio-web.test.js` la connexion par l'organisation, les retours falsifiés, la main, les versions, l'arrêt en pleine publication, l'essai, l'isolement et un parcours dans un navigateur. Le fournisseur d'identité y est simulé : l'essai contre un vrai Keycloak reste à faire avec l'image.

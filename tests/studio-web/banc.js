@@ -53,6 +53,12 @@ export async function ouvrirBanc({ limites = {}, wf = null, comptes = false, org
       },
       /** Appel comme le fait la page du studio : origine et en-tête du client. */
       appeler: (methode, chemin, corps) => n.aller(chemin, { methode, corps: methode === 'GET' || methode === 'DELETE' ? undefined : corps ?? {}, entetes: { 'x-defar-jeton': '', ...(methode === 'GET' ? {} : { origin: config.adresse }) } }),
+      /** Envoi ou réception d'une archive. */
+      async archive(methode, chemin, octets, entetes = {}) {
+        const r = await fetch(new URL(chemin, config.adresse), { method: methode, body: octets, headers: { cookie: [...cookies.get(new URL(config.adresse).host)].map(([k, v]) => `${k}=${v}`).join('; '), 'x-defar-jeton': '', origin: config.adresse, ...(octets ? { 'content-type': 'application/zip' } : {}), ...entetes } });
+        const recu = Buffer.from(await r.arrayBuffer());
+        return { status: r.status, entetes: r.headers, octets: recu, corps: /json/.test(r.headers.get('content-type')) ? JSON.parse(recu) : null };
+      },
       /** Envoi d'un formulaire d'une page du studio. */
       envoyer: (chemin, formulaire, entetes = {}) => n.aller(chemin, { methode: 'POST', formulaire, entetes: { origin: config.adresse, ...entetes } }),
       async connecter(personne) { fournisseur.connecte = personne; return n.aller('/connexion', { suivre: true }); },

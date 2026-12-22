@@ -23,9 +23,9 @@ const lire = (d) => ouvrirEspace(d, { catalogue, tolerant: true });
 const COMMANDES = {
   /** Changements d'une version à l'autre, en phrases. */
   comparer: ({ avant, apres }) => ({ changements: comparer(lire(avant), lire(apres)).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
-  /** Brouillon ouvert avec le contenu d'une version antérieure. */
-  repartir: async ({ source, nom, demande, acteur }) => {
-    const r = await avecActeur(acteur, () => studio.session.section(() => repartirDUneVersion(dossier, source, { nom, demande, catalogue, ecrivain: 'studio web' })));
+  /** Brouillon ouvert avec le contenu d'une version antérieure ou d'une archive. */
+  repartir: async ({ source, nom, demande, origine, acteur }) => {
+    const r = await avecActeur(acteur, () => studio.session.section(() => repartirDUneVersion(dossier, source, { nom, demande, origine, catalogue, ecrivain: 'studio web' })));
     studio.session.actualiser();
     studio.veille.verifier();
     return { brouillon: { id: r.fiche.id, nom: r.fiche.nom }, changements: r.etape.changements };
