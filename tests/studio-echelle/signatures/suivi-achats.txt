@@ -3253,7 +3253,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 510b432553bb4460 (227 éléments)
+== revue b99d7c9699f3be43 (227 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3435,18 +3435,18 @@ body [class="studio-app"]
         span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-42-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
-         button [aria-controls="wf-42-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-42-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-n1-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-42-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
             div [class="studio-rejeu-bilan est-valide" data-rejeu-bilan="" role="status"]
              strong « 46 réussis sur 46 »
              span « Vos choix ne contredisent aucun scénario. »
-         wf-tab [aria-labelledby="wf-42-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3477,7 +3477,7 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"]
-         wf-tab [aria-labelledby="wf-42-t2" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
@@ -3678,7 +3678,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 132f247ed092626a (220 éléments)
+== relecture-brouillon 868e746ea2230c6c (220 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3861,10 +3861,10 @@ body [class="studio-app"]
         span [class="studio-petit"] « Après publication du brouillon, par rapport au projet »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-52-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-52-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-52-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             div [class="studio-vu-par"]
@@ -3895,7 +3895,7 @@ body [class="studio-app"]
                  span [class="studio-petit"]
                 div [data-rendu-indirect=""]
             p [class="studio-petit"] « Aperçu rendu par le moteur de référence avec le jeu d'essai, figé : champs, boutons et liens désactivés. Les repères de chaque changement, écran par écran et sans données, sont dans l'onglet « Modèle ». »
-         wf-tab [aria-labelledby="wf-52-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

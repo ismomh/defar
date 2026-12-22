@@ -453,6 +453,9 @@ export async function atteindre(page, { entite = 45, ecran = 68 } = {}) {
     const z = t.getBoundingClientRect();
     return z.top >= 0 && z.bottom <= innerHeight ? { haut: Math.round(z.top), texte: t.textContent.trim() } : { haut: Math.round(z.top), texte: t.textContent.trim(), horsFenetre: true };
   });
+  // La fiche se lit au serveur : sur une machine lente, la page paraît stable avant sa réponse. On attend donc la fiche
+  // demandée, cinq secondes au plus ; non venue, elle compte comme non atteinte.
+  const ficheVenue = (libelle) => page.waitForFunction((l) => document.querySelector('[data-modele-detail] [data-titre-fiche]')?.textContent.includes(l), libelle, { timeout: 5000 }).then(() => attendreStable(page), () => {});
   const parcourir = async (vue, sorte, rang) => {
     await entrerDansVue(page, '#/');
     await page.evaluate(() => scrollTo(0, 0));
@@ -468,6 +471,7 @@ export async function atteindre(page, { entite = 45, ecran = 68 } = {}) {
     await ligne.scrollIntoViewIfNeeded();
     let defilement = await page.evaluate(() => scrollY);
     await cliquer(ligne, compte);
+    await ficheVenue(libelle);
     const t = await titreFiche();
     defilement = Math.max(defilement, await page.evaluate(() => scrollY));
     const atteinte = Boolean(t && !t.horsFenetre && t.texte.includes(libelle)) && (await page.evaluate(() => location.hash)) === adresse;
@@ -490,6 +494,7 @@ export async function atteindre(page, { entite = 45, ecran = 68 } = {}) {
       });
       if (!visible) { await resultat.scrollIntoViewIfNeeded(); r.clics += 1; }
       await cliquer(resultat, r);
+      await ficheVenue(libelle);
       const tr = await titreFiche();
       if (tr && !tr.horsFenetre && tr.texte.includes(libelle) && (await page.evaluate(() => location.hash)) === adresse) recherche = r.clics;
     } catch { recherche = null; }
@@ -582,8 +587,12 @@ export async function mesurerRedessin(page, dossier, { adresse = '#/modele/objet
 export async function signatureDom(page) {
   return page.evaluate(() => {
     const lignes = [];
+    // wf numérote ses composants à chaque dessin : le numéro dit combien de fois la page s'est redessinée, ce qui dépend de
+    // la machine. La signature garde les liens entre un onglet et son panneau, par l'ordre d'apparition.
+    const rangs = new Map();
     const normaliser = (s) => s.replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:PORT').replace(/jeton=[A-Za-z0-9_-]+/g, 'jeton=JETON')
-      .replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/g, 'JJ/MM/AAAA HH:MM');
+      .replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/g, 'JJ/MM/AAAA HH:MM')
+      .replace(/\bwf-(\d+)(?=-)/g, (_, n) => { if (!rangs.has(n)) rangs.set(n, rangs.size + 1); return `wf-n${rangs.get(n)}`; });
     const visite = (el, profondeur) => {
       const tag = el.tagName.toLowerCase();
       const garde = (n) => n.startsWith('data-') || n.startsWith('aria-') || ['href', 'class', 'role', 'disabled'].includes(n);
