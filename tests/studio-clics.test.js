@@ -2,7 +2,7 @@
 // distance : aucun ne se perd en silence, et une décision n'est jamais rejouée. Job « Studio dans un navigateur ».
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,30 +43,74 @@ test('à distance, un clic fait pendant une action est gardé, signalé ou expli
     });
     const avis = page.locator('[data-avis-clic]');
 
-    // Un geste sans conséquence : gardé, annoncé, puis fait quand le scénario est joué.
-    await page.goto(`${studio.adresse}#/modele/scenarios/reservations/reserver-salle/reservation-nominale`);
-    const jouer = page.locator('.studio-scenario [data-action="scenario-jouer"]');
-    const ajouter = page.locator('.studio-scenario [data-panneau^="etape-apres:"]', { hasText: 'Ajouter une étape' }).last();
+    // Un geste sans conséquence : gardé, annoncé, puis fait quand les maquettes sont prêtes.
+    await page.goto(`${studio.adresse}#/modele/objets/reservations/Salle`);
+    const maquettes = page.locator('wf-button[data-action="maquettes"]').first();
+    const attribut = page.locator('[data-action="panneau-ouvrir"][data-panneau="attribut:Salle"]').first();
+    // Le bouton est dans le menu « Actions » de la fiche, ouvert par le navigateur seul.
+    const choisirAttribut = async () => {
+      await page.locator('details[data-menu-actions]', { has: attribut }).locator('summary').click();
+      await attribut.click();
+    };
+    const formulaire = page.locator('[data-formulaire="attribut:Salle"]');
     retenir();
-    await jouer.click();
-    await ajouter.click();
-    await avis.getByText('Votre clic sur « Ajouter une étape » est gardé').waitFor();
+    await maquettes.click();
+    await choisirAttribut();
+    await avis.getByText('est gardé : il se fera à la fin de l\'action en cours').waitFor();
     laisser();
-    await page.locator('.studio-scenario .est-formulaire').waitFor();
-    await jouer.filter({ hasText: 'Rejouer' }).waitFor();
+    await formulaire.waitFor();
     assert.equal(await avis.textContent(), '');
-    await page.locator('.studio-scenario .est-formulaire [data-action="panneau-fermer"]').click();
-    await page.locator('.studio-scenario .est-formulaire').waitFor({ state: 'detached' });
+    await formulaire.locator('[data-action="panneau-fermer"]').click();
+    await formulaire.waitFor({ state: 'detached' });
 
     // La personne est partie sur une autre page : le geste n'a plus de sens, et l'avis le dit.
     retenir();
-    await jouer.click();
-    await ajouter.click();
-    await page.evaluate(() => { location.hash = '#/modele/objets/reservations/Salle'; });
+    await maquettes.click();
+    await choisirAttribut();
+    await page.evaluate(() => { location.hash = '#/modele/scenarios/reservations/reserver-salle/reservation-nominale'; });
     laisser();
     await avis.getByText('n\'a pas été fait : la page a changé entre-temps').waitFor();
+    assert.equal(await formulaire.count(), 0);
+
+    // Un bouton qui vise une ligne par son rang n'est pas gardé : après l'action, ce rang peut être celui d'une autre.
+    retenir();
+    await page.locator('.studio-scenario [data-action="scenario-jouer"]').click();
+    await page.locator('.studio-scenario [data-panneau^="etape-apres:"]', { hasText: 'Ajouter une étape' }).last().click();
+    await avis.getByText('Cliquez de nouveau sur « Ajouter une étape »').waitFor();
+    laisser();
+    await page.locator('.studio-scenario [data-action="scenario-jouer"]', { hasText: 'Rejouer' }).waitFor();
+    await page.waitForTimeout(2 * DELAI);
+    assert.equal(await page.locator('.studio-scenario .est-formulaire').count(), 0);
+
+    // Déplacer un champ d'un écran, puis « Retirer… » avant la réponse : le rang du champ est déjà celui du suivant.
+    await page.goto(`${studio.adresse}#/modele/ecrans/reservations/reserver-salle/reservation-detail`);
+    const lignes = page.locator('[data-plan-lignes] [data-composant] button');
+    await lignes.filter({ hasText: 'Objet' }).first().click();
+    const descendre = page.locator('wf-button[data-action="plan-deplacer"][data-sens="descendre"]');
+    const retirer = page.locator('wf-button[data-action="saisie-geste"]', { hasText: 'Retirer…' });
+    const confirmation = page.locator('[data-confirmation]');
+    const deplacee = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
+    retenir();
+    await descendre.click();
+    await descendre.click();
+    await avis.getByText('« Descendre » est déjà en cours').waitFor();
+    await retirer.click();
+    await avis.getByText(/Cliquez de nouveau sur « Retirer…/).waitFor();
+    laisser();
+    await deplacee;
+    await page.waitForTimeout(4 * DELAI);
+    assert.equal(await confirmation.count(), 0);
+    await retirer.click();
+    await confirmation.getByText('Objet').first().waitFor();
+    const retiree = page.waitForResponse((r) => r.url().endsWith('/api/saisies'));
+    await confirmation.locator('wf-button[data-action="confirmation-valider"]').click();
+    await retiree;
+    const ecran = readFileSync(join(projet, '.defar/brouillon/projet/modules/reservations/features/reserver-salle/screens/reservation-detail.json'), 'utf8');
+    assert.doesNotMatch(ecran, /"bind": "objet"/);
+    assert.match(ecran, /"bind": "salle"/);
 
     // Une décision n'est pas rejouée sur une page qui vient de changer.
+    await page.goto(`${studio.adresse}#/modele/objets/reservations/Salle`);
     const champ = page.locator('[data-modele-detail] textarea').first();
     for (const texte of ['Salle du siège.', 'Salle du siège, avec écran.']) {
       const ecrite = page.waitForResponse((r) => r.url().endsWith('/api/saisies') && r.request().method() === 'POST');

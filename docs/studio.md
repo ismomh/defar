@@ -734,7 +734,7 @@ API : `GET /api/automatismes/creation`, `/format` et `/essai`. Tests : `tests/st
 
 ### Clics pendant qu'une action recharge la page
 
-Une seule action s'exécute à la fois. À distance (Studio Web), elle peut durer : un clic fait entre-temps n'est jamais ignoré en silence (`src/studio/client/clics.js`). Un geste sans conséquence est gardé, puis fait dès que l'action se termine, si le même bouton est toujours là. Une décision (accepter, publier, supprimer, annuler une saisie…) n'est jamais rejouée, car la page a pu changer : un avis demande de cliquer de nouveau. Un avis le dit aussi quand un clic gardé n'a pas pu être fait. **Une action nouvelle qui décide ou supprime s'ajoute à la liste `DECISIONS` de ce module.** Tests : `tests/studio-clics.test.js`.
+Une seule action s'exécute à la fois. À distance (Studio Web), elle peut durer : un clic fait entre-temps n'est jamais ignoré en silence (`src/studio/client/clics.js`). Un geste sans conséquence (liste fermée `GARDES`) est gardé, puis fait dès que l'action se termine, si le même bouton est toujours là. Tout autre geste n'est jamais rejoué : une décision ou une écriture se prend sur ce que la page montre, et un bouton qui vise une ligne par son rang peut en viser une autre après l'action. Un avis demande alors de cliquer de nouveau. Un avis le dit aussi quand un clic gardé n'a pas pu être fait. Déplacer une ligne du plan d'un écran suit la même règle (`seuleAction`), et une confirmation valide l'opération jouée à blanc, jamais une opération reconstruite sur une fiche changée entre-temps. Une action nouvelle n'est pas gardée tant qu'elle n'entre pas dans cette liste. Tests : `tests/studio-clics.test.js`.
 
 ## Ordre de réalisation proposé
 

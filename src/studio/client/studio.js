@@ -6,6 +6,7 @@
 // d'interface (menu, lignes à trancher, confirmation d'un retour en arrière) sont dans ../interface.js.
 // Ici : écoute des événements de la page (clics, choix, saisies, ancre) et premier chargement.
 import { agir } from './actions.js';
+import { brancherLesClics } from './clics.js';
 import { nommerReperes } from './cadre.js';
 import { echapper, estEtroit, etroit, telephone } from './commun.js';
 import { premierAvis } from './contexte.js';
@@ -62,6 +63,7 @@ document.addEventListener('click', (ev) => {
   if (cible.dataset.action.startsWith('automatisme-')) { agirAutomatisme(cible.dataset.action, cible); return; }
   agir(cible.dataset.action, cible);
 });
+brancherLesClics(agir);
 for (const type of ['dragstart', 'dragover', 'drop', 'dragend']) document.addEventListener(type, glisserPlan);
 document.addEventListener('wf-change', (ev) => {
   if (ev.target.closest('wf-segmented[data-creation-montre]')) { montrerEcranCree(ev.detail.index); return; }

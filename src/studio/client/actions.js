@@ -533,6 +533,6 @@ export async function agir(action, element) {
     else dessiner();
   } finally {
     etat.occupe = false;
-    reprendreLesClics(agir);
+    reprendreLesClics();
   }
 }
