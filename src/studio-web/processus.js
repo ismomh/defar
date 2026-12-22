@@ -32,6 +32,20 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
     return o;
   }
 
+  /** Commande par message (ouvrier.js) ; un refus revient comme un Refus, un délai dépassé tue le processus. */
+  function demander(o, commande, donnees) {
+    return new Promise((ok, ko) => {
+      const id = `${Date.now()}-${Math.random()}`;
+      const liberer = this.occuper(o);
+      const delai = setTimeout(() => this.tuer(o), limites.requete);
+      const finir = (f, v) => { clearTimeout(delai); o.enfant.off('message', surMessage); liberer(); f(v); };
+      const surMessage = (m) => { if (m.id === id) finir(...(m.refus ? [ko, new Refus(m.refus.status, m.refus.message, m.refus.code)] : [ok, m.rendu])); };
+      o.enfant.on('message', surMessage);
+      o.fini.then(() => finir(ko, new Refus(503, 'le projet a été interrompu : réessayez', 'projet-indisponible')));
+      o.enfant.send({ id, commande, donnees }, (e) => { if (e) finir(ko, new Refus(503, 'le projet a été interrompu : réessayez', 'projet-indisponible')); });
+    });
+  }
+
   const arreter = async (o) => {
     o.enfant.kill('SIGTERM');
     const force = setTimeout(() => o.enfant.kill('SIGKILL'), 5000);
@@ -62,8 +76,14 @@ export function creerProcessus({ dossierDuProjet, catalogue, wf, limites }) {
     },
     /** Compte une requête en cours : un projet qui travaille n'est jamais arrêté pour inactivité. */
     occuper(o) { o.enCours += 1; let rendu = false; return () => { if (!rendu) { rendu = true; o.enCours -= 1; o.vu = Date.now(); } }; },
+    demander,
     /** Tue le processus d'un projet qui ne répond plus ; le brouillon est sur le disque. */
-    tuer(o) { o.enfant.kill('SIGKILL'); return o.fini; },
+    tuer(o) {
+      // Retiré tout de suite : la requête suivante en lance un neuf, sans tomber sur celui qui meurt.
+      for (const [projet, x] of ouverts) if (x === o) ouverts.delete(projet);
+      o.enfant.kill('SIGKILL');
+      return o.fini;
+    },
     ouvert: (projet) => ouverts.get(projet) ?? null,
     async fermer() { ferme = true; clearInterval(horloge); await Promise.all([...ouverts.values()].map(arreter)); },
   };

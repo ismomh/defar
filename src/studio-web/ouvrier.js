@@ -1,5 +1,10 @@
 // Processus d'un projet ouvert (W1) : le studio d'un projet tel quel (src/studio/serveur.js), sur 127.0.0.1, avec un
-// jeton que seule la passerelle connaît. Lancé par processus.js ; s'arrête avec la passerelle.
+// jeton que seule la passerelle connaît. Lancé par processus.js ; s'arrête avec la passerelle. Les calculs sur les
+// versions, que le studio local n'a pas, sont demandés par message : ils n'occupent que le processus de leur projet.
+import { avecActeur } from '../acteur.js';
+import { repartirDUneVersion } from '../assistant/brouillon.js';
+import { comparer } from '../comparaison.js';
+import { ouvrirEspace } from '../espace.js';
 import { demarrerStudio } from '../studio/serveur.js';
 
 const { dossier, catalogue, wf } = JSON.parse(process.argv[2]);
@@ -12,8 +17,32 @@ const moteur = {
   async lancer() { throw new Error('l\'assistant n\'est pas activé sur ce studio'); },
 };
 
-const studio = await demarrerStudio(dossier, { catalogue, wf, moteur });
+const studio = await demarrerStudio(dossier, { catalogue, wf, moteur, acteurs: true });
+const lire = (d) => ouvrirEspace(d, { catalogue, tolerant: true });
+
+const COMMANDES = {
+  /** Changements d'une version à l'autre, en phrases. */
+  comparer: ({ avant, apres }) => ({ changements: comparer(lire(avant), lire(apres)).map(({ resume, nature, bloc }) => ({ resume, nature, bloc })) }),
+  /** Brouillon ouvert avec le contenu d'une version antérieure. */
+  repartir: async ({ source, nom, demande, acteur }) => {
+    const r = await avecActeur(acteur, () => studio.session.section(() => repartirDUneVersion(dossier, source, { nom, demande, catalogue, ecrivain: 'studio web' })));
+    studio.session.actualiser();
+    studio.veille.verifier();
+    return { brouillon: { id: r.fiche.id, nom: r.fiche.nom }, changements: r.etape.changements };
+  },
+};
+
 const arreter = () => { studio.fermer().finally(() => process.exit(0)); };
 process.once('disconnect', arreter);
 process.once('SIGTERM', arreter);
+process.on('message', async ({ id, commande, donnees }) => {
+  try {
+    process.send({ id, rendu: await COMMANDES[commande](donnees) });
+  } catch (e) {
+    // Un refus est dit à la personne ; le reste va au journal du serveur.
+    const refus = e?.name === 'ErreurEdition' || e?.name === 'ErreurEcriture';
+    if (!refus) console.error(e);
+    process.send({ id, refus: { message: refus ? e.message : 'erreur inattendue du studio', code: refus ? e.code ?? null : null, status: refus ? 409 : 500 } });
+  }
+});
 process.send({ port: studio.port, jeton: studio.jeton });

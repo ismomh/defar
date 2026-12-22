@@ -5,6 +5,7 @@
 // Une proposition déclare son périmètre (ce que la demande de l'analyste touche) ; chaque opération
 // porte sa justification et dit si elle est faite par hypothèse. La plateforme calcule, opération par
 // opération, les changements, et signale ce qui sort du périmètre, ce qui est supposé, ce qui supprime.
+import { champActeur } from '../acteur.js';
 import { appliquerOperations, ErreurEdition, NOMS_OPERATIONS, proposer } from '../edition.js';
 import { chargerTableDesTypes, definitionsDeLOperation, elementDuModule, schemaDeLOperation, tableDesTypes } from '../operations-types.js';
 import { clonerEspace, ecrireEspace, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
@@ -1021,7 +1022,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
     if (!preparee) actualiser();
     const p = preparee ?? await preparerProposition(espace, entree);
     const b = cible() === 'brouillon' ? brouillonOuvert(racine) : null;
-    const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
+    const contenu = { statut: 'en attente', date: new Date().toISOString(), source: origine, ...champActeur(), ...(conversation ? { conversation } : {}), ...p, operations: entree.operations, empreinte: empreinteEspace(espace), preparee: b ? { sur: 'brouillon', brouillon: b.id } : { sur: 'projet' } };
     let id;
     // Enregistrement sous le verrou, attendu sans bloquer (le studio sert d'autres requêtes pendant ce temps).
     if (registre) id = await sousVerrou(racine, verrou, () => registre.creer(contenu));
@@ -1096,7 +1097,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
       const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, avant, ecrivain }) : null;
       const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
-      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), indices: choisis, ...resultat } });
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), ...champActeur(), indices: choisis, ...resultat } });
       return resultat;
     };
     // Fichiers, étape du brouillon et décision : une seule intention (sans registre, une écriture sous verrou).
@@ -1429,7 +1430,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (!p.revue?.demandes?.length) throw new ErreurEdition(`la revue de la proposition ${id} n'a pas été demandée`);
       if ((p.revue.retours?.length ?? 0) >= RETOURS_MAX) throw new ErreurEdition(`la proposition ${id} a déjà ${RETOURS_MAX} retours au plus : regroupez les retours suivants dans un seul`);
-      const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte }] };
+      const revue = { ...p.revue, retours: [...(p.revue.retours ?? []), { date, auteur, texte, ...champActeur() }] };
       marquer(id, { revue });
       return revue;
     }),
@@ -1459,7 +1460,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const p = trouver(id);
       if (!p) throw new ErreurEdition(`proposition inconnue : ${id}`);
       if (p.statut !== 'en attente') throw new ErreurEdition(`la proposition ${id} est déjà ${p.statut}`);
-      marquer(id, { statut: 'refusée', decision: { date: new Date().toISOString() } });
+      marquer(id, { statut: 'refusée', decision: { date: new Date().toISOString(), ...champActeur() } });
       return { id, statut: 'refusée' };
     }),
   };

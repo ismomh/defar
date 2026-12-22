@@ -2,14 +2,16 @@
 // avant toute écriture, essai sur son adresse, isolement des processus. Personnes et projets fictifs.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lireConfiguration } from '../src/studio-web/configuration.js';
 import { creerMains } from '../src/studio-web/main.js';
 import { environnementDUnProjet } from '../src/studio-web/processus.js';
 import { nomTechnique } from '../src/studio-web/registre.js';
+import { creerRevisions } from '../src/studio-web/revisions.js';
 import { creerMagasin } from '../src/studio-web/sessions.js';
-import { compte, ouvrirBanc, RACINE } from './studio-web/banc.js';
+import { compte, ouvrirBanc } from './studio-web/banc.js';
 
 const P = '/p/gestion-salles';
 
@@ -174,6 +176,48 @@ describe('Studio Web : projets, membres et travail', () => {
     assert.equal((await qui.fatou.appeler('GET', '/studio/projets/gestion-salles/main')).corps.main, null);
   });
 
+  test('la publication est une version, au nom de qui publie, et chaque acte dit sa personne', async () => {
+    const V = '/studio/projets/gestion-salles/versions';
+    const { versions } = (await qui.fatou.appeler('GET', V)).corps;
+    assert.deepEqual(versions.map((v) => [v.numero, v.par.nom, v.phrase]), [[2, 'Moussa Exemple', 'Modifications de « Salle »'], [1, 'Studio defar', 'Version de départ']]);
+    const changements = (await qui.fatou.appeler('GET', `${V}/${versions[0].id}/changements`)).corps;
+    assert.equal(changements.depuis, versions[1].id);
+    assert.match(changements.changements[0].resume, /Note/);
+    assert.deepEqual((await qui.fatou.appeler('GET', `${V}/${versions[1].id}/changements`)).corps, { depuis: null, changements: [] });
+    const fiche = JSON.parse(readFileSync(join(banc.donnees, 'projets/gestion-salles/.defar/brouillons/b1.json'), 'utf8'));
+    assert.deepEqual([fiche.acteur.nom, fiche.etapes[0].acteur.nom, fiche.fermePar.nom], ['Awa Exemple', 'Awa Exemple', 'Moussa Exemple']);
+    // Le nom vient de la session : une page ne peut pas se dire quelqu'un d'autre.
+    const faux = Buffer.from(JSON.stringify({ id: 'x', nom: 'Faux' })).toString('base64url');
+    await qui.awa.aller(`${P}/api/brouillon/ouvrir`, { methode: 'POST', corps: { nom: 'Le mien' }, entetes: { origin: banc.config.adresse, 'x-defar-jeton': '', 'x-defar-acteur': faux } });
+    assert.equal((await qui.awa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert.acteur.nom, 'Awa Exemple');
+    await qui.awa.appeler('POST', `${P}/api/brouillon/abandonner`);
+    await qui.awa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
+  });
+
+  test('repartir d\'une version ouvre un brouillon, sans réécrire l\'historique', async () => {
+    const V = '/studio/projets/gestion-salles/versions';
+    const depart = (await qui.moussa.appeler('GET', V)).corps.versions.at(-1);
+    const avant = source('gestion-salles', 'modules/reservations/domain.json');
+    assert.equal((await qui.awa.appeler('POST', `${V}/${depart.id}/repartir`)).status, 403);
+    assert.equal((await qui.moussa.appeler('POST', `${V}/${'0'.repeat(40)}/repartir`)).status, 404);
+    const r = await qui.moussa.appeler('POST', `${V}/${depart.id}/repartir`);
+    assert.equal(r.status, 201, r.texte);
+    assert.ok(r.corps.changements.length);
+    assert.equal(source('gestion-salles', 'modules/reservations/domain.json'), avant);
+    assert.equal((await qui.moussa.appeler('POST', `${V}/${depart.id}/repartir`)).corps.code, 'brouillon-ouvert');
+    for (const c of ['', '/relecture', '/vues']) assert.equal((await qui.moussa.appeler('GET', `${P}/api/brouillon${c}`)).status, 200, c);
+    for (const phrase of ['', '  ', 'x'.repeat(201)]) assert.equal((await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`, { phrase })).status, 400);
+    const publie = await qui.moussa.appeler('POST', `${P}/api/brouillon/publier`, { phrase: 'Retire la note\n--author=x' });
+    assert.equal(publie.status, 200, publie.texte);
+    assert.equal(publie.corps.version.phrase, 'Retire la note --author=x');
+    const versions = (await qui.moussa.appeler('GET', V)).corps.versions;
+    assert.equal(versions.length, 3);
+    assert.deepEqual((await qui.moussa.appeler('GET', `${V}/${versions[0].id}/changements?depuis=${depart.id}`)).corps.changements, [], 'le contenu de départ est revenu');
+    assert.equal((await qui.moussa.appeler('POST', `${V}/${depart.id}/repartir`)).corps.code, 'version-identique');
+    assert.equal((await qui.paul.appeler('GET', V)).status, 404);
+    await qui.moussa.appeler('POST', '/studio/projets/gestion-salles/main', { action: 'rendre' });
+  });
+
   test('sans brouillon, une décision en ouvre un au lieu d\'écrire dans le projet', async () => {
     assert.equal((await qui.awa.appeler('GET', `${P}/api/brouillon`)).corps.ouvert, null);
     const avant = source('gestion-salles', 'modules/reservations/domain.json');
@@ -255,15 +299,62 @@ describe('Studio Web : projets, membres et travail', () => {
 
   test('le journal dit qui a fait quoi, sans contenu saisi', () => {
     const lignes = readFileSync(banc.registre.journalFichier, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    for (const acte of ['connexion', 'projet-cree', 'membre-defini', 'membre-retire', 'main-prise', 'main-reprise', 'publication', 'personne-ecartee']) assert.ok(lignes.some((l) => l.acte === acte), acte);
+    for (const acte of ['connexion', 'projet-cree', 'membre-defini', 'membre-retire', 'main-prise', 'main-reprise', 'publication', 'version-reprise', 'personne-ecartee']) assert.ok(lignes.some((l) => l.acte === acte), acte);
     assert.equal(lignes.find((l) => l.acte === 'publication').par.nom, 'Moussa Exemple');
     assert.ok(!JSON.stringify(lignes).includes('Étage'));
   });
 });
 
+describe('Studio Web : versions et arrêts brutaux', () => {
+  let donnees;
+  let r;
+  const par = { id: 'uaaaaaaaaaaaa', nom: 'Awa <Exemple>' };
+  const fichier = () => join(donnees, 'projets/p/app.json');
+  before(() => {
+    donnees = mkdtempSync(join(tmpdir(), 'defar-test-revisions-'));
+    mkdirSync(join(donnees, 'projets/p/.defar'), { recursive: true });
+    mkdirSync(join(donnees, 'studio'), { recursive: true });
+    writeFileSync(join(donnees, 'projets/p/.defar/secret.json'), '{}');
+    writeFileSync(fichier(), '{"v":1}');
+    r = creerRevisions({ donnees, dossierDuProjet: (p) => join(donnees, 'projets', p) });
+  });
+  after(() => rmSync(donnees, { recursive: true, force: true }));
+
+  test('interrompue après l\'écriture, la publication est terminée avec son auteur ; avant, elle n\'a pas eu lieu', async () => {
+    await assert.rejects(r.publier('p', { par, phrase: 'Coupée après' }, async () => { writeFileSync(fichier(), '{"v":2}'); throw new Error('arrêt'); }));
+    assert.equal((await r.lister('p')).length, 1);
+    assert.equal(await r.terminer('p'), true);
+    assert.equal(await r.terminer('p'), null);
+    let v = await r.lister('p');
+    assert.deepEqual([v[0].phrase, v[0].par], ['Coupée après', { id: par.id, nom: 'Awa  Exemple' }]);
+    await assert.rejects(r.publier('p', { par, phrase: 'Coupée avant' }, async () => { throw new Error('arrêt'); }));
+    assert.equal(await r.terminer('p'), false);
+    assert.equal((await r.lister('p')).length, 2);
+
+    // Un changement fait hors du studio n'est pas attribué à la personne qui publie ensuite.
+    writeFileSync(fichier(), '{"v":3}');
+    assert.equal(await r.publier('p', { par, phrase: 'Quatre' }, async () => writeFileSync(fichier(), '{"v":4}')), true);
+    v = await r.lister('p');
+    assert.deepEqual(v.map((x) => [x.numero, x.phrase]), [[4, 'Quatre'], [3, 'Modifications faites hors du studio'], [2, 'Coupée après'], [1, 'Version de départ']]);
+    await r.avecContenu('p', v[2].id, (d) => {
+      assert.equal(readFileSync(join(d, 'app.json'), 'utf8'), '{"v":2}');
+      assert.ok(!existsSync(join(d, '.defar')), 'l\'atelier n\'entre pas dans une version');
+    });
+  });
+
+  test('les crochets du dépôt ne s\'exécutent pas', async () => {
+    const crochets = join(donnees, 'projets/p/.git/hooks');
+    mkdirSync(crochets, { recursive: true });
+    writeFileSync(join(crochets, 'post-commit'), `#!/bin/sh\ntouch ${join(donnees, 'execute')}\n`, { mode: 0o755 });
+    await r.publier('p', { par, phrase: 'Cinq' }, async () => writeFileSync(fichier(), '{"v":5}'));
+    assert.equal((await r.lister('p'))[0].phrase, 'Cinq');
+    assert.ok(!existsSync(join(donnees, 'execute')));
+  });
+});
+
 describe('Studio Web : isolement des projets', () => {
   let banc;
-  before(async () => { banc = await ouvrirBanc({ limites: { requete: 1500, projetsOuverts: 2 } }); banc.admettre('awa'); });
+  before(async () => { banc = await ouvrirBanc({ limites: { requete: 4000, projetsOuverts: 2 } }); banc.admettre('awa'); });
   after(() => banc.fermer());
 
   test('un processus tué se relance, brouillon intact ; un calcul sans fin est arrêté ; le plafond ferme le plus ancien', async () => {

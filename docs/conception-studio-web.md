@@ -1,6 +1,6 @@
 # Studio Web centralisé : conception (lot L7)
 
-> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travail P1 réalisé le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
+> **Statut :** conception du 22 décembre 2026, **par délégation** (DA-25 du [registre](decisions/registre.md)). Travaux P1 et P2 réalisés le même jour : [`studio-web.md`](studio-web.md) dit ce qui est fait. Ismaël a avancé ce lot avant le pilote le même jour. Il précise DA-06, validée le 15 décembre 2026, sans la changer. Aucun principe de la charte n'est modifié.
 > **Restent à Ismaël :** les quatre points de la section 10. Aucun ne bloque les premiers travaux.
 > **Maquettes :** briefs [UX-E](design/studio-web/brief-UX-E-studio-multi-projets.txt) (accueil, membres, versions) et UX-S (`docs/design/ux-s/`, PR #18 : écrans et scénarios sans IA), à passer dans Claude Design.
 
@@ -196,7 +196,7 @@ L'assistant partagé (section 7) peut se faire dès l'étape 2, si Ismaël l'aut
 | Travail | Dossiers | Attend |
 |---|---|---|
 | **P1. Passerelle** : connexion, table des routes, processus, session, journal | `src/studio-web/` (neuf), `bin/studio-web.js` | rien |
-| **P2. Révisions et auteurs** : Git, qui a fait quoi, reprise après arrêt | `src/revisions.js` (neuf), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` | rien |
+| **P2. Révisions et auteurs** : Git, qui a fait quoi, reprise après arrêt | `src/studio-web/revisions.js` et `src/acteur.js` (neufs), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` | rien |
 | **P3. Studio sans IA, première moitié** : module, rôle, menu, personnes, données, capacités | `src/edition.js`, `src/assistant/outils.js`, `src/studio/client/` | rien ; **en cours** depuis le 22 décembre 2026 (« Rendre le studio utilisable sans IA ») |
 | **P4. Archive** : export et import contrôlés | `src/archive.js` (neuf) | rien ; l'écriture du zip de l'export Excel (DA-19) est à reprendre si elle convient |
 | **P5. Image, Compose, sauvegarde, CI** | `deploiement/studio-web/` (neuf), `.github/workflows/` | P1 pour le parcours complet |
