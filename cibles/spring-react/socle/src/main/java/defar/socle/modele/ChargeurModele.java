@@ -122,6 +122,7 @@ public final class ChargeurModele {
         verifierRemplacements((Map<String, Object>) document, capacites, origine);
         verifierExports((Map<String, Object>) document, capacites, origine);
         verifierJournal((Map<String, Object>) document, capacites, origine);
+        verifierDelais((Map<String, Object>) document, capacites, origine);
         verifierSequences((Map<String, Object>) document, capacites, origine);
         verifierImports((Map<String, Object>) document, capacites, origine);
         if (racine.a("formerCircuits") != capacites.contains("formerCircuits/1")) {
@@ -315,6 +316,25 @@ public final class ChargeurModele {
         }
         if (!usages.isEmpty()) {
             throw new ErreurModele("modèle résolu (" + origine + ") : journal des modifications (behaviors.history) sans la capacité changes/1 : " + String.join(", ", usages));
+        }
+    }
+
+    /**
+     * Délais par étape (docs/conception-rapports.md, décision R6) : source {@code steps} refusée sans la capacité
+     * {@code stepDurations/1} (un socle qui l'ignorerait compterait les enregistrements). Même message que le moteur de
+     * référence.
+     */
+    private static void verifierDelais(Map<String, Object> document, List<String> capacites, String origine) {
+        List<String> usages = new ArrayList<>();
+        if (!capacites.contains(SourceDesEtapes.CAPACITE) && document.get("screens") instanceof Map<?, ?> ecrans) {
+            ecrans.forEach((ref, ecran) -> {
+                if (ecran instanceof Map<?, ?> e && Tableaux.calculeDesDelais(e.get("content"))) {
+                    usages.add("écran " + ref);
+                }
+            });
+        }
+        if (!usages.isEmpty()) {
+            throw new ErreurModele("modèle résolu (" + origine + ") : délais par étape (source « steps ») sans la capacité stepDurations/1 : " + String.join(", ", usages));
         }
     }
 

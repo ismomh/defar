@@ -139,12 +139,13 @@
         "filter": { "description": "Avec list : règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
         "search": { "description": "Avec list : texte cherché.", "type": "string" },
         "aggregate": {
-      "description": "Calcule un agrégat comme le voit le persona : soit le composant d'un écran (screen et component, l'id du composant), tel que /api/meta/app le sert au persona ; soit un agrégat libre (entity, group, measure, filter, sort, limit).",
+      "description": "Calcule un agrégat comme le voit le persona : soit le composant d'un écran (screen et component, l'id du composant), tel que /api/meta/app le sert au persona ; soit un agrégat libre (entity, source, group, measure, filter, sort, limit).",
       "type": "object",
       "properties": {
         "screen": { "$ref": "../module/v1.json#/$defs/kebabName" },
         "component": { "description": "Attribut id du composant agrégé dans l'écran.", "type": "string", "minLength": 1 },
         "entity": { "$ref": "#/$defs/entityRef" },
+        "source": { "$ref": "../screen/v1.json#/$defs/attributes/properties/source" },
         "group": { "$ref": "../screen/v1.json#/$defs/attributes/properties/group" },
         "measure": { "$ref": "../screen/v1.json#/$defs/attributes/properties/measure" },
         "filter": { "description": "Règle de type filter appliquée.", "$ref": "../rules/v1.json#/$defs/ruleRef" },
@@ -152,10 +153,10 @@
         "limit": { "$ref": "../screen/v1.json#/$defs/attributes/properties/limit" }
       },
       "oneOf": [
-        { "required": ["screen", "component"], "not": { "anyOf": [{ "required": ["entity"] }, { "required": ["group"] }, { "required": ["measure"] }, { "required": ["filter"] }, { "required": ["sort"] }, { "required": ["limit"] }] } },
+        { "required": ["screen", "component"], "not": { "anyOf": [{ "required": ["entity"] }, { "required": ["source"] }, { "required": ["group"] }, { "required": ["measure"] }, { "required": ["filter"] }, { "required": ["sort"] }, { "required": ["limit"] }] } },
         { "required": ["entity", "measure"], "not": { "anyOf": [{ "required": ["screen"] }, { "required": ["component"] }] } }
       ],
-      "message": "un agrégat désigne soit le composant d'un écran (screen et component), soit une entité et ses mesures (entity, measure, et group, filter, sort, limit)",
+      "message": "un agrégat désigne soit le composant d'un écran (screen et component), soit une entité et ses mesures (entity, measure, et source, group, filter, sort, limit)",
       "additionalProperties": false
     },
     "calendar": {

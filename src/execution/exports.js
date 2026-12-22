@@ -4,6 +4,7 @@
 // tri, jamais une colonne de plus.
 import { estAgrege } from '../agregats.js';
 import { heureLocale, lireDate, lireInstant } from '../operateurs.js';
+import { entiteDeLaSource } from '../delais.js';
 import { tableauAExporter } from '../tableaux-exportes.js';
 import { ecrireCsv, ecrireXlsx, nombreEnClair } from '../tableur/ecrire-xlsx.js';
 import { cheminsDe, estObjet } from './commun.js';
@@ -66,8 +67,8 @@ function colonneCanonique(cle, label, m) {
 // ---------------------------------------------------------------- filtres en clair
 
 /** Membre au bout d'un chemin qui ne traverse que des relations vers un enregistrement, et son libellé. */
-function resoudreChemin(modele, ref, chemin) {
-  let e = modele.entities[ref];
+function resoudreChemin(modele, ref, chemin, source) {
+  let e = entiteDeLaSource(modele.entities[ref], source);
   let m = null;
   const libelles = [];
   let cible = null;
@@ -92,7 +93,7 @@ const AVANCE = 'filtre avancé';
  * Phrase d'un filtre (expression JSON Logic) pour la feuille « À propos ». Ce que la phrase ne sait pas dire est
  * annoncé comme « filtre avancé » ; un enregistrement que la personne ne voit pas n'est jamais nommé.
  */
-function phrase(moteur, session, ref, expr, imbriquee = false) {
+function phrase(moteur, session, ref, expr, source, imbriquee = false) {
   if (!estObjet(expr)) return AVANCE;
   const [op] = Object.keys(expr);
   const args = expr[op];
@@ -102,11 +103,11 @@ function phrase(moteur, session, ref, expr, imbriquee = false) {
     return regle ? `« ${regle.label ?? regle.name ?? nom} »` : AVANCE;
   }
   if ((op === 'and' || op === 'or') && Array.isArray(args) && args.length) {
-    const texte = args.map((a) => phrase(moteur, session, ref, a, args.length > 1)).join(op === 'and' ? ' et ' : ' ou ');
+    const texte = args.map((a) => phrase(moteur, session, ref, a, source, args.length > 1)).join(op === 'and' ? ' et ' : ' ou ');
     return imbriquee && args.length > 1 ? `(${texte})` : texte;
   }
   if (!Array.isArray(args) || args.length !== 2) return AVANCE;
-  const chemin = (x) => (estObjet(x) && typeof x.var === 'string' && Object.keys(x).length === 1 ? resoudreChemin(moteur.modele, ref, x.var) : null);
+  const chemin = (x) => (estObjet(x) && typeof x.var === 'string' && Object.keys(x).length === 1 ? resoudreChemin(moteur.modele, ref, x.var, source) : null);
   const [gauche, droite] = args;
   if (op === 'in' && typeof gauche === 'string') {
     const c = chemin(droite);
@@ -151,7 +152,7 @@ function filtresEnClair(moteur, session, ref, corps, { filter, q }) {
   if (corps.filter) phrases.push(`Filtre de l'écran : ${phrase(moteur, session, ref, { rule: corps.filter })}`);
   if (filter !== undefined && filter !== null) {
     const termes = estObjet(filter) && Array.isArray(filter.and) && filter.and.length && Object.keys(filter).length === 1 ? filter.and : [filter];
-    for (const t of termes) phrases.push(phrase(moteur, session, ref, t));
+    for (const t of termes) phrases.push(phrase(moteur, session, ref, t, corps.source));
   }
   if (q) phrases.push(`Recherche : « ${q} »`);
   return phrases;
@@ -202,7 +203,7 @@ function tableauDeSynthese(moteur, session, ref, corps, params, bornes) {
   const liste = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   const termes = [...(corps.filter ? [{ rule: corps.filter }] : []), ...(params.filter === undefined || params.filter === null ? [] : [params.filter])];
   const agregat = moteur.agreger(session, ref, {
-    group: liste(corps.group), measure: liste(corps.measure), sort: params.sort.length ? params.sort : corps.sort ?? [], limit: corps.limit,
+    source: corps.source, group: liste(corps.group), measure: liste(corps.measure), sort: params.sort.length ? params.sort : corps.sort ?? [], limit: corps.limit,
     filter: termes.length > 1 ? { and: termes } : termes[0] ?? null,
   }, { limiteMax: bornes.lignes });
   if (corps.limit === undefined) verifierLignes(agregat.total, bornes.lignes);
@@ -210,7 +211,9 @@ function tableauDeSynthese(moteur, session, ref, corps, params, bornes) {
   verifierColonnes(agregat.columns.length, bornes.colonnes);
   const colonnes = agregat.columns.map((c, i) => {
     const m = c.granularity === 'day' ? { type: 'date' } : c;
-    const colonne = colonneCanonique(c.key, (titres.length === agregat.columns.length && titres[i]) || c.label, m);
+    const titre = (titres.length === agregat.columns.length && titres[i]) || c.label;
+    // Un tableur reçoit le nombre : son titre dit l'unité.
+    const colonne = colonneCanonique(c.key, c.unit === 'hours' ? `${titre}, en heures` : titre, m);
     if (c.kind === 'group') colonne.kind = 'group';
     return { cle: c.key, colonne, membre: m, mois: c.granularity === 'month' };
   });

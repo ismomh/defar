@@ -1222,6 +1222,16 @@
             "description": "Mesures séparées par des virgules (1 à 8) : count, ou countDistinct:, sum:, avg:, min:, max: devant un chemin. Nombres (sum, avg, min, max) : participants, duree ; dates et heures (min, max) : debut, fin."
           },
           {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "steps"
+              ]
+            },
+            "description": "steps : compter les étapes décidées des circuits, avec leur délai, au lieu des enregistrements. group, measure et filter citent alors aussi step, circuit, outcome, round, openedAt, decidedAt et duration (heures)"
+          },
+          {
             "$ref": "#/components/parameters/filter"
           },
           {
@@ -3040,6 +3050,11 @@
           },
           "scale": {
             "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "hours"
+            ]
           }
         }
       },

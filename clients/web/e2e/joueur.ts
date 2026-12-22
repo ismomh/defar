@@ -1000,12 +1000,12 @@ export class Joueur {
         return;
       }
       const c = trouve.attributs;
-      def = { entity: c.entity ?? ecran!.entity, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
+      def = { entity: c.entity ?? ecran!.entity, source: c.source, group: c.group, measure: c.measure, filter: c.filter, sort: c.sort, limit: c.limit };
     }
     const joindre = (v: unknown) => (v === undefined || v === null ? undefined : ([] as unknown[]).concat(v).join(','));
     const r = await this.appel('GET', `${cheminDe(String(def.entity))}/aggregate`, {
       persona: etape.as,
-      requete: { group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? JSON.stringify({ rule: def.filter }) : undefined },
+      requete: { source: def.source as string | undefined, group: joindre(def.group), measure: joindre(def.measure), sort: joindre(def.sort), limit: def.limit, filter: def.filter ? JSON.stringify({ rule: def.filter }) : undefined },
     });
     expect(r.status, `erreur de l'application : ${r.corps?.detail}`).toBeLessThan(500);
     if (refus) {

@@ -448,7 +448,7 @@ const cible = {
    * version 14.
    * Journal des modifications (docs/conception-journal-probant.md) : defar_modification, tables du système version 15.
    */
-  capacites: ['changes/1', 'dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'],
+  capacites: ['changes/1', 'dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'formerCircuits/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'],
   /**
    * Historique des actes du cycle de vie (docs/conception-documents.md, étape 2 du chantier 18) : defar_historique
    * (tables du système version 6) écrite dans la transaction de l'acte, GET …/{id}/_history et history de

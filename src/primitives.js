@@ -3,6 +3,7 @@
 // et la résolution — JSON canonique, empreintes, gel en profondeur, réécritures des références
 // (qualification par le module), contexte et appel vérifié d'un traducteur, nom des variables de
 // configuration d'un service, version d'un élément typé.
+import { calculeDesDelais } from './delais.js';
 import { designeUnTableauAExporter } from './tableaux-exportes.js';
 import { createHash } from 'node:crypto';
 import { ajvPartage, valider } from './schemas.js';
@@ -281,7 +282,7 @@ export function empreinteDesLectures(lus) {
 // ------------------------------------------------------------------ capacités
 
 /** Capacités d'exécution connues d'un modèle defar-modele/2 (rubrique capabilities), hors capacités d'éléments non traduits ; à ne pas confondre avec les capacités que le projet active (docs/conception-capacites.md). */
-export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'systemTransitions/1', 'timers/1'];
+export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1', 'documents/1', 'excludedApprovers/1', 'exports/1', 'import/1', 'organization/1', 'sequences/1', 'services/1', 'settings/1', 'stepDurations/1', 'systemTransitions/1', 'timers/1'];
 
 /**
  * Capacités requises par un modèle résolu (section 5.2), triées : timers/1, services/1,
@@ -292,6 +293,7 @@ export const CAPACITES_D_EXECUTION = ['changes/1', 'dataScope/1', 'delegation/1'
  * delegation/1 (un circuit qui admet un remplaçant, docs/conception-remplacements.md, D14),
  * exports/1 (un bouton d'export qui désigne son tableau par target, docs/conception-rapports.md, décision R1),
  * changes/1 (une entité suivie par behaviors.history, docs/conception-journal-probant.md, J2),
+ * stepDurations/1 (un composant agrégé de source « steps », même document, décision R6),
  * organization/1 (un rôle de module réservé à une structure par for, docs/conception-cloisonnement.md,
  * décision 11), dataScope/1 avec organization/1 (une entité cloisonnée par behaviors.dataScope, ou un rôle qui
  * porte scope), element:<module fournisseur>:<type>/<version>.
@@ -321,6 +323,8 @@ export function capacitesRequises(modele) {
   if ((modele.workflows ?? []).some((w) => Object.values(w.approvals ?? {}).some((c) => c.delegation))) requises.add('delegation/1');
   // exports/1 : un socle qui ignorerait target exporterait le tableau principal à la place du tableau désigné.
   if (Object.values(modele.screens ?? {}).some((s) => designeUnTableauAExporter(s.content))) requises.add('exports/1');
+  // stepDurations/1 : un socle qui ignorerait source compterait les enregistrements à la place des étapes.
+  if (Object.values(modele.screens ?? {}).some((s) => calculeDesDelais(s.content))) requises.add('stepDurations/1');
   // import/1 (docs/conception-reprise.md, décision 19) : une reprise de données déclarée.
   if (Object.keys(modele.imports ?? {}).length) requises.add('import/1');
   const reactions = (modele.subscriptions ?? []).map((a) => a.reaction ?? {});
