@@ -628,7 +628,7 @@ Mesures sur `guichet-epreuve` (banc du 14 et du 13, `tests/studio-echelle.test.j
 
 Une fois une version en service, la relecture d'un brouillon a un troisième onglet, « Effet sur les données » : les questions auxquelles seul l'analyste répond, puis ce qui est automatique et ce qui ne touche pas les données. Une perte se confirme à part. On peut publier le brouillon sans répondre : seule la version attend.
 
-La page « Versions » (`#/versions`) prépare la mise à jour en cinq étapes ; les deux dernières, l'essai sur une copie et la mise en service, se font chez l'exploitant. Le studio n'a pas accès à la base en service : les nombres d'enregistrements touchés viennent du compte rendu que l'exploitant rend et que l'analyste dépose à l'étape 4 ; sans lui, le studio dit qu'il les ignore. Un changement ensuite marque l'essai « À refaire », ses nombres restent affichés avec leur date. Règles et fichiers : [`conception-mise-a-jour.md`](conception-mise-a-jour.md), M12.
+La page « Versions livrées » (`#/livrees`, à ne pas confondre avec les « Versions » du Studio Web, une par publication) prépare la mise à jour en cinq étapes ; les deux dernières, l'essai sur une copie et la mise en service, se font chez l'exploitant. Le studio n'a pas accès à la base en service : les nombres d'enregistrements touchés viennent du compte rendu que l'exploitant rend et que l'analyste dépose à l'étape 4 ; sans lui, le studio dit qu'il les ignore. Un changement ensuite marque l'essai « À refaire », ses nombres restent affichés avec leur date. Règles et fichiers : [`conception-mise-a-jour.md`](conception-mise-a-jour.md), M12.
 
 
 ### Studio sans l'assistant, première moitié

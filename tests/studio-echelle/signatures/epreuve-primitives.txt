@@ -1,4 +1,4 @@
-== accueil e1c718b2bef4d88b (309 éléments)
+== accueil d0989f869d81d1c8 (309 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -108,9 +108,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -308,7 +308,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Une capacité s'active ou se désactive sur la page , ou par une proposition de l'assistant que vous acceptez ; une capacité « au besoin » demande quelque chose à l'exploitation (le bon de livraison le dit). »
         a [href="#/modele/application"] « Application »
  noscript
-== besoin 0b67fc04184c8228 (531 éléments)
+== besoin c5359084f3f5f660 (531 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -420,9 +420,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -840,7 +840,7 @@ body [class="studio-app"]
              svg [aria-hidden="true" class="wf-ico"]
              span
  noscript
-== anomalies 8c5b5a66c9d2140e (154 éléments)
+== anomalies 99660f2d83abf620 (154 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -952,9 +952,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -995,7 +995,7 @@ body [class="studio-app"]
            tr
             td [class="wf-td-empty"] « Aucune anomalie : le modèle est valide. »
  noscript
-== objets f5d8ac1d0c6a18ae (204 éléments)
+== objets 643c1ebe9c604dc3 (204 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1107,9 +1107,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1200,7 +1200,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== cycles e064d44d274ecc76 (178 éléments)
+== cycles 5e9272655999d46b (178 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1312,9 +1312,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1379,7 +1379,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== ecrans bee52a178c91a9fb (190 éléments)
+== ecrans c8bd64e64cb644b3 (190 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1491,9 +1491,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1570,7 +1570,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== droits 5149aa73c96ae742 (215 éléments)
+== droits 763e431613373807 (215 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1682,9 +1682,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1786,7 +1786,7 @@ body [class="studio-app"]
            p [class="studio-petit"] « : rôles de module, portée, paramètres et accès aux objets. »
             a [href="#/modele/droits/fournitures"] « Matrice du module Fournitures »
  noscript
-== automatismes ad07bf1b52954efd (187 éléments)
+== automatismes a544924a4e505c59 (187 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -1898,9 +1898,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -1974,7 +1974,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== parametres ecbb168b0bd86bee (159 éléments)
+== parametres 18fb6c9861421ed6 (159 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2086,9 +2086,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2134,7 +2134,7 @@ body [class="studio-app"]
          h3 « Utilisé par »
          p [class="studio-petit"] « Aucun autre élément du modèle ne le cite. »
  noscript
-== structures 081353de9e2f6922 (139 éléments)
+== structures 21ed2de910c61c1a (139 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2246,9 +2246,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2274,7 +2274,7 @@ body [class="studio-app"]
          div « Aucun module ne déclare l'organigramme : la vue Structures est vide. »
           strong « Arbre des structures indisponible »
  noscript
-== assistant 447f9909e52a4fcf (154 éléments)
+== assistant 911b5569777cb64c (154 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2386,9 +2386,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2429,7 +2429,7 @@ body [class="studio-app"]
        p [class="studio-petit"] « Limites : 900 s et 3 USD par conversation, une conversation à la fois. L'assistant ne peut ni accepter ses propositions, ni confirmer une hypothèse : c'est vous qui décidez. »
         span [data-aide-mode=""] « Les propositions se préparent sur le projet ; vous choisirez de les accepter dans un brouillon ou dans le projet. »
  noscript
-== propositions 776acefb725bccac (137 éléments)
+== propositions 18d4616e589481ab (137 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2541,9 +2541,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2567,7 +2567,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Écrire à l'assistant »
  noscript
-== brouillon 2fbdad74b280a896 (137 éléments)
+== brouillon 716252aa94c462aa (137 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2679,9 +2679,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2705,7 +2705,7 @@ body [class="studio-app"]
            svg [aria-hidden="true" class="wf-ico"]
            span « Ouvrir un brouillon vide »
  noscript
-== nouvelle 6deade4a477bce4f (193 éléments)
+== nouvelle ec5ee5c130cab52e (193 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -2819,9 +2819,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -2899,7 +2899,7 @@ body [class="studio-app"]
                td « Modifier un traitement planifié »
                td « Traitements planifiés »
  noscript
-== ecran-choisi 1c1781241f6dfce3 (277 éléments)
+== ecran-choisi 1f0ccb4f6f76e4e5 (277 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3013,9 +3013,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3177,7 +3177,7 @@ body [class="studio-app"]
             a [href="#/modele/regles/fournitures/commander-fournitures"] « Commander les fournitures »
             span [class="studio-petit"] « par entrée de menu · Fournitures »
  noscript
-== propositions-en-attente 5b4e835b2d9ffaaa (152 éléments)
+== propositions-en-attente 92228edc323d3818 (152 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3290,9 +3290,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3330,7 +3330,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 094338b66c4a01af (213 éléments)
+== revue e09a8afe9298879c (213 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3448,9 +3448,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3544,7 +3544,7 @@ body [class="studio-app"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript
-== brouillon-ouvert 640ffa8963391f3e (196 éléments)
+== brouillon-ouvert dfafe96658dc7e6e (196 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3657,9 +3657,9 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -3741,7 +3741,7 @@ body [class="studio-app"]
           span « Abandonner le brouillon »
         p [class="studio-petit"] « Publier vérifie de nouveau le brouillon puis reporte ses changements dans le projet. Abandonner ne touche pas au projet. Dans les deux cas, le brouillon reste dans l'historique. »
  noscript
-== relecture-brouillon 2669f01b7105d970 (222 éléments)
+== relecture-brouillon 78e115552355f41d (222 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -3859,9 +3859,9 @@ body [class="studio-app"]
           span [class="wf-sidebar-label"] « Brouillon »
           span [aria-hidden="true" class="wf-sidebar-badge"] « 1 étape »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »

@@ -184,7 +184,7 @@ test('navigateur : décider depuis la relecture, confirmer une perte, publier, p
 
       await page.locator('wf-button[data-action="brouillon-publier"]').click();
       await page.waitForURL(/#\/brouillon$/);
-      await page.goto(`${studio.adresse}#/versions`);
+      await page.goto(`${studio.adresse}#/livrees`);
       await page.getByRole('heading', { name: 'Version 0.2.0' }).waitFor();
       await capture('3-version');
       await page.getByRole('button', { name: 'Préparer la version' }).click();
@@ -205,12 +205,12 @@ test('navigateur : décider depuis la relecture, confirmer une perte, publier, p
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(await debordement(page), 0);
       await capture('4-version-etroite');
-      await page.goto(`${studio.adresse}#/versions/effet`);
+      await page.goto(`${studio.adresse}#/livrees/effet`);
       await zone.waitFor();
       assert.equal(await debordement(page), 0);
       assert.equal(await zone.getByText('14 enregistrements concernés').count(), 3);
       await capture('5-effet-etroit');
-      await page.goto(`${studio.adresse}#/versions`);
+      await page.goto(`${studio.adresse}#/livrees`);
       await page.getByRole('button', { name: 'Rouvrir la préparation' }).click();
       await page.getByRole('button', { name: 'Préparer la version' }).waitFor();
       assert.equal(planPrepare(dossier), null);

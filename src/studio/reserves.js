@@ -71,7 +71,7 @@ const FORMES = [
     groupe: 'production', titre: 'La mise à jour des données attend une décision', explication: point(m[1]), consequence: 'À trancher avant de livrer.',
   })],
   [/^Mise à jour de la version (\S+) : ([\s\S]*)$/, (m) => {
-    const base = { groupe: 'production', liens: [['Voir la version', '#/versions']] };
+    const base = { groupe: 'production', liens: [['Voir la version', '#/livrees']] };
     const t = m[2];
     if (/n'est pas préparée/.test(t)) return { ...base, titre: 'La mise à jour n\'est pas préparée', explication: `La version ${m[1]} est en service. Préparer la suivante fige son contenu et vos réponses sur ses données.` };
     if (/en attente/.test(t)) return { ...base, titre: 'Des données existantes attendent votre décision', explication: `La fabrication ne sait pas ce que deviennent certaines données de la version ${m[1]}.`, consequence: 'À trancher avant de livrer.' };

@@ -1,4 +1,4 @@
-== anomalies d0e6c9e395127854 (177 éléments)
+== anomalies edb5b82936c5e0ea (177 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -105,9 +105,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -176,7 +176,7 @@ body [class="studio-app"]
                li
                 code
  noscript
-== ecran-choisi d8f9a9bf6bccaaf3 (351 éléments)
+== ecran-choisi 31ea5ba595b9c83a (351 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -285,9 +285,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -528,7 +528,7 @@ body [class="studio-app"]
             a [href="#/modele/ecrans/reservations/gerer-salles/salle-list"] « Salles »
             span [class="studio-petit"] « par lien vers l'écran · Réservations »
  noscript
-== propositions-en-attente d07b381d1601bdd7 (147 éléments)
+== propositions-en-attente 5211eb7941fefa0f (147 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -636,9 +636,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »
@@ -676,7 +676,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 97855e35e1f00630 (183 éléments)
+== revue fc598652e82599d0 (183 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -789,9 +789,9 @@ body [class="studio-app"]
           svg [aria-hidden="true" class="wf-ico"]
           span [class="wf-sidebar-label"] « Brouillon »
         li
-         a [class="wf-sidebar-link" href="#/versions"]
+         a [class="wf-sidebar-link" href="#/livrees"]
           svg [aria-hidden="true" class="wf-ico"]
-          span [class="wf-sidebar-label"] « Versions »
+          span [class="wf-sidebar-label"] « Versions livrées »
        button [aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\" class="wf-sidebar-toggle"]
         svg [aria-hidden="true" class="wf-ico"]
         span [class="wf-sidebar-label"] « Replier le panneau »

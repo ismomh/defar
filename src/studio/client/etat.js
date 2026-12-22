@@ -1,6 +1,6 @@
 // Studio, client : état de la page (projet, propositions, vue ouverte, saisies en cours…), racine du dessin et route
 // tirée de l'ancre (#/, #/anomalies[?gravite=&module=&fonctionnalite=], #/besoin, #/bon (bon de livraison), #/assistant, #/brouillon,
-// #/brouillon/revue (relecture du brouillon entier), #/versions, #/versions/effet, #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
+// #/brouillon/revue (relecture du brouillon entier), #/livrees, #/livrees/effet, #/propositions, #/propositions/p3, #/nouvelle, et le groupe « Modèle » : #/modele/<vue>[/<adresse d'un élément>]).
 // L'adresse d'un élément du modèle se lit par ../adresses.js, partagé avec le serveur (décision 3).
 import { elementDeLAdresse } from '../adresses.js';
 
@@ -8,6 +8,7 @@ export const racine = document.getElementById('studio');
 
 export const etat = {
   projet: null,
+  projetWeb: null, // Studio Web seulement (contexte.js) : { id, libelle, moi, droit, main, version, depart, assistant } ; null en local
   propositions: [],
   proposition: null, // proposition affichée (complète)
   // Version relue (conception-edition-directe.md, section 12) : celle de la revue réellement dessinée, { id, version }.
@@ -87,13 +88,27 @@ export const etat = {
   creation: null, // écran en cours de création (vue-creation-ecran.js) : choix faits et dernière préparation du serveur
 };
 
+/** Studio Web : pourquoi le projet est en lecture (« retire » : la personne n'en est plus membre ; « archive » : le projet est archivé ; « lecteur » : son droit ; « main » : une autre personne le modifie), ou null. */
+export const lectureWeb = () => {
+  const w = etat.projetWeb;
+  if (!w) return null;
+  if (w.retire) return 'retire';
+  if (w.archive) return 'archive';
+  if (w.droit === 'lecteur') return 'lecteur';
+  return w.main && w.main.id !== w.moi.id ? 'main' : null;
+};
+/** Studio Web : l'assistant n'est pas offert à cette personne sur ce projet. */
+export const sansAssistant = () => Boolean(etat.projetWeb && !etat.projetWeb.assistant);
+
 /**
  * Vues du groupe « Modèle » (#/modele/<vue>…). « parametres » et « structures » n'ont d'entrée au menu que si le
  * modèle s'en sert ; « application » (modules, capacités, menu, connexion) et « essai » (personas et données d'essai)
  * portent sur tout le projet ; « regles » (fonctionnalités et règles) n'en a pas : on y vient par les liens et la recherche.
  */
 export const VUES_MODELE = ['objets', 'cycles', 'ecrans', 'droits', 'automatismes', 'parametres', 'documents', 'reprises', 'structures', 'regles', 'application', 'essai', 'scenarios'];
-const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/versions': 'versions', '/versions/effet': 'effet', '/besoin': 'besoin', '/bon': 'bon' };
+const PAGES_SIMPLES = { '/': 'accueil', '/propositions': 'propositions', '/nouvelle': 'nouvelle', '/assistant': 'assistant', '/brouillon': 'brouillon', '/brouillon/revue': 'relecture', '/livrees': 'livrees', '/livrees/effet': 'effet', '/besoin': 'besoin', '/bon': 'bon' };
+/** Pages du Studio Web seulement (publication.js, membres.js) : dans le studio local, leur adresse ouvre la vue d'ensemble. */
+const PAGES_WEB = { '/publier': 'publier', '/versions': 'versions', '/membres': 'membres' };
 
 /**
  * Route de l'ancre : { vue, … }. Groupe « Modèle » : { vue, element } où element est l'élément de l'adresse (null
@@ -153,5 +168,5 @@ export const route = () => {
     const element = elementDeLAdresse(`#${h}`);
     return element ? { vue: v[1], element } : { vue: v[1], element: null, adresseInvalide: true };
   }
-  return { vue: PAGES_SIMPLES[h] ?? 'accueil' };
+  return { vue: PAGES_SIMPLES[h] ?? (etat.projetWeb ? PAGES_WEB[h] : null) ?? 'accueil' };
 };

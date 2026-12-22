@@ -275,7 +275,7 @@ Un onglet de la revue d'un brouillon et de la préparation d'une version : un r�
 
 **Réalisé le 22 décembre 2026**, selon la maquette UX-D validée ([`design/maquettes/UX-D/`](design/maquettes/UX-D/README.md)) : `src/studio/mise-a-jour.js`, `client/effet-donnees.js`, `client/vue-versions.js`.
 
-- L'onglet « Effet sur les données » paraît dans la relecture d'un brouillon dès qu'une version est en service. La page « Versions » suit la préparation : ce qui change, les décisions, le numéro et la préparation. Sans brouillon ouvert, on décide depuis `#/versions/effet`.
+- L'onglet « Effet sur les données » paraît dans la relecture d'un brouillon dès qu'une version est en service. La page « Versions livrées » suit la préparation : ce qui change, les décisions, le numéro et la préparation. Sans brouillon ouvert, on décide depuis `#/livrees/effet`.
 - Une réponse donnée dans le studio est gardée dans `releases/decisions.json`, avant toute préparation ; la préparation la range dans `update.json` et retire ce fichier. Une réponse changée ensuite fait dire que la version est à préparer de nouveau.
 - Le studio refuse de préparer tant qu'une question attend. La commande, elle, prépare et liste les questions ; la mise en service reste refusée dans les deux cas.
 - Dans le Studio Web, un concepteur décide et un responsable prépare ; la décision porte le nom de la personne connectée. L'assistant n'a aucun outil pour décider.

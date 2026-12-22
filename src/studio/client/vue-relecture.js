@@ -5,6 +5,7 @@
 // verra l'utilisateur » et « Modèle », calculés sur cette différence (colonne de la revue, vue-revue.js).
 import * as S from '../interface.js';
 import { date, echapper, messages, page, pluriel } from './commun.js';
+import { boutonPublier } from './contexte.js';
 import { etat } from './etat.js';
 import { tableAnomalies, lieuAnomalie } from './vue-anomalies.js';
 import { decisionsAPrendre } from './effet-donnees.js';
@@ -140,7 +141,7 @@ export function vueRelecture() {
     <span class="studio-compte">${echapper(erreurs ? `Le brouillon a ${pluriel(erreurs, 'erreur')} : à corriger avant de publier` : pluriel(r.changements.length, 'changement à publier', 'changements à publier'))}</span>${etat.miseAJour?.enAttente ? `
     <span class="studio-petit" data-maj-attente>${echapper(`${decisionsAPrendre(etat.miseAJour.enAttente)} sur les données : vous pouvez publier maintenant et décider plus tard, seule la version attendra.`)}</span>` : ''}
     <wf-button ghost icon="arrow-left" href="#/brouillon">Revenir au brouillon</wf-button>
-    <span class="studio-pied-accepter"><wf-button primary icon="upload" data-action="brouillon-publier"${erreurs ? ' disabled' : ''}>Publier dans le projet</wf-button></span>
+    <span class="studio-pied-accepter">${boutonPublier(erreurs)}</span>
   </div>
 </section>`;
   return `<div class="studio-revue" data-relecture>

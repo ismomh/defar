@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fabrique.local/schemas/module/v1.json",
+  "name": "demandes",
+  "label": "Demandes",
+  "version": "0.1.0",
+  "dependsOn": [
+    {
+      "module": "rh-socle",
+      "uses": [
+        "entities.Agent"
+      ]
+    },
+    {
+      "module": "business-lifecycle",
+      "uses": [
+        "elementTypes.workflow"
+      ]
+    }
+  ],
+  "exports": {
+    "roles": [
+      "demandeur",
+      "valideur"
+    ]
+  },
+  "features": [
+    "traiter-demandes"
+  ]
+}

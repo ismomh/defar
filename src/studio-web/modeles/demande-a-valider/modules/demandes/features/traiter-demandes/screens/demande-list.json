@@ -1,0 +1,46 @@
+{
+  "$schema": "https://fabrique.local/schemas/screen/v1.json",
+  "id": "demande-list",
+  "title": "Demandes",
+  "template": "list",
+  "entity": "Demande",
+  "content": [
+    {
+      "heading": {
+        "title": "Demandes",
+        "content": [
+          {
+            "button": {
+              "primary": true,
+              "icon": "plus",
+              "content": "Nouvelle demande",
+              "operation": "create",
+              "screen": "demande-detail"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "table": {
+        "bind": [
+          "objet",
+          "demandeur",
+          "statut"
+        ],
+        "sort": [
+          "objet"
+        ],
+        "search": [
+          "objet"
+        ],
+        "filters": [
+          "statut"
+        ],
+        "screen": "demande-detail",
+        "paged": true,
+        "empty": "Aucune demande"
+      }
+    }
+  ]
+}

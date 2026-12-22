@@ -52,7 +52,7 @@ Recette et production sont de préférence deux serveurs. Sur un même serveur, 
 | 2. Installer en recette | Exploitant | `installer-version.sh <livraison> --controler`, puis `--confirmer` | `local/versions/journal.log` |
 | 3. Recetter | Structure propriétaire | Rejoue ses cas, lit le bon et **chaque réserve** | Fiche d'approbation |
 | 4. Approuver | Structure propriétaire, puis responsable de l'exploitation | Signent la fiche, qui porte l'empreinte | Fiche d'approbation |
-| 5. Répéter la mise à jour | Exploitant, puis analyste | `exploitation/repeter.sh <sauvegarde du jour> <livraison>` ; l'analyste dépose `local/repetition.json` dans le studio (page « Versions ») ou par `mettre-a-jour -- <projet> --repetition <fichier>` | `releases/<version>/rehearsal.json` |
+| 5. Répéter la mise à jour | Exploitant, puis analyste | `exploitation/repeter.sh <sauvegarde du jour> <livraison>` ; l'analyste dépose `local/repetition.json` dans le studio (page « Versions livrées ») ou par `mettre-a-jour -- <projet> --repetition <fichier>` | `releases/<version>/rehearsal.json` |
 | 6. Installer en production | Exploitant, autre que l'approbateur si possible | `--controler` : l'empreinte affichée doit être celle de la fiche ; puis `--confirmer`, à l'heure convenue | `local/versions/journal.log` |
 | 7. Vérifier | Exploitant et une personne de la structure ; puis celui qui tient la fabrique | `exploitation/etat.sh`, une connexion, un cas réel ; puis `mettre-a-jour -- <projet> --en-service <version>` | Fiche complétée |
 
