@@ -70,6 +70,16 @@ const FORMES = [
   [/^Migration de la base de production : .*? — ([\s\S]*)$/, (m) => ({
     groupe: 'production', titre: 'La mise à jour des données attend une décision', explication: point(m[1]), consequence: 'À trancher avant de livrer.',
   })],
+  [/^Mise à jour de la version (\S+) : ([\s\S]*)$/, (m) => {
+    const base = { groupe: 'production', liens: [['Voir la version', '#/versions']] };
+    const t = m[2];
+    if (/n'est pas préparée/.test(t)) return { ...base, titre: 'La mise à jour n\'est pas préparée', explication: `La version ${m[1]} est en service. Préparer la suivante fige son contenu et vos réponses sur ses données.` };
+    if (/en attente/.test(t)) return { ...base, titre: 'Des données existantes attendent votre décision', explication: `La fabrication ne sait pas ce que deviennent certaines données de la version ${m[1]}.`, consequence: 'À trancher avant de livrer.' };
+    if (/^non répétée/.test(t)) return { ...base, titre: 'La mise à jour n\'a pas été essayée sur une copie des données', explication: 'L\'exploitant le fait à partir d\'une sauvegarde, puis vous rend un compte rendu.', consequence: 'À faire avant la mise en service.' };
+    if (/^répétition périmée/.test(t)) return { ...base, titre: 'L\'essai sur une copie des données est à refaire', explication: 'Le modèle ou une décision a changé depuis.', consequence: 'À refaire avant la mise en service.' };
+    if (/a trouvé un écart/.test(t)) return { ...base, titre: 'L\'essai sur une copie des données a trouvé un écart', explication: point(majuscule(t.split(' — ')[1])), consequence: 'La version ne doit pas être mise en service en l\'état.' };
+    return { ...base, titre: 'Des demandes en cours changent de chemin', explication: 'Un circuit ou un état change pendant qu\'elles attendent. Aucun scénario ne joue leur passage d\'une version à l\'autre : seul l\'essai sur une copie des données l\'éprouve.' };
+  }],
   [/^Historique : (\d+) constat/, (m) => ({
     groupe: 'production', titre: 'L\'historique des actes n\'est pas vérifié sur l\'application', explication: `La cible ne le sert pas. ${m[1] === '1' ? 'Une vérification n\'a été faite' : `${m[1]} vérifications n'ont été faites`} que sur l'aperçu.`,
   })],

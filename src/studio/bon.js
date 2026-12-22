@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acteurCourant, champActeur } from '../acteur.js';
 import { copierSansCaches, transaction } from '../ecriture.js';
-import { ouvrirEspace } from '../espace.js';
+import { DOSSIER_VERSIONS, ouvrirEspace } from '../espace.js';
 import { comparer } from '../comparaison.js';
 import { empreinteDossier, empreinteImplementations } from '../empreintes.js';
 import { empreinteEspace } from '../assistant/propositions.js';
@@ -60,6 +60,7 @@ const LIMITES = [
   [/^Rendu des écrans dans le navigateur/, 'L\'affichage des écrans dans le navigateur, vérifié une fois pour toutes les applications.'],
   [/^Envoi réel des notifications/, 'L\'envoi réel des courriels.'],
   [/^Migration des données d'une version antérieure/, 'Le passage des données d\'une version à la suivante.'],
+  [/^Mise à jour : le volume et la qualité/, 'Le volume et la qualité des données réelles, lors de la mise à jour.'],
   [/^Contraintes que ni un scénario/, 'Les formats de texte et les bornes de dates qu\'aucun scénario ne joue.'],
 ];
 
@@ -310,6 +311,9 @@ export function creerBons({ racine, catalogue = null, section, etat, publier = (
       Object.assign(lancement, await section(() => {
         const e = etat();
         copierSansCaches(e.espace.dossier, copie);
+        // Un brouillon ne copie pas les versions livrées ; le bon en a besoin pour dire l'effet de la mise à jour.
+        const versions = join(racine, DOSSIER_VERSIONS);
+        if (e.brouillon && existsSync(versions)) copierSansCaches(versions, join(copie, DOSSIER_VERSIONS));
         return { brouillon: e.brouillon, empreinte: empreinteEspace(ouvrirEspace(copie, { catalogue, tolerant: true })), ...appuis(e.espace.dossier) };
       }));
       if (ferme) throw new RefusBon('fabrication-en-cours', 'le studio s\'arrête');

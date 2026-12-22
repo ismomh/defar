@@ -218,6 +218,15 @@ La décision 4 du pilote veut que « le document reste vrai ». Une demande soum
 
 ### M9. Répéter sur une copie
 
+**Réalisé le 22 décembre 2026** (`src/mise-a-jour/repetition.js`, `defar.socle.processus.Repetition`, `exploitation/repeter.sh`). Trois précisions :
+
+- La commande est un script livré avec l'application, `exploitation/repeter.sh <sauvegarde> <livraison>`, et non `mettre-a-jour --repeter` : l'exploitant n'a ni le dépôt defar ni les outils PostgreSQL.
+- C'est la nouvelle version elle-même qui migre, compte et relit, sous le profil `repetition`, puis s'arrête. La fabrication lui joint ce qu'il y a à compter (`defar/repetition.json`).
+- Un état sans sortie est rapporté sans faire échouer : il l'était déjà avant, ou l'analyste l'a accepté.
+
+Le compte rendu se dépose dans le studio ou par `mettre-a-jour --repetition <fichier>`. Sa forme est fermée : un texte de plus le fait refuser. Il attend dans `releases/rehearsal.json`, puis suit la version à sa mise en service, qu'il conditionne ; `--sans-repetition "<motif>"` s'en passe, et le motif reste avec la version.
+
+
 `npm run mettre-a-jour -- <projet> --repeter <sauvegarde>`, chez l'exploitant :
 
 1. crée une base neuve et y restaure la sauvegarde. La commande prend un **fichier**, pas une adresse : elle ne peut pas viser la production, et elle éprouve la sauvegarde au passage ;
@@ -239,11 +248,17 @@ Le compte rendu, `defar-repetition/1`, porte l'empreinte du plan, des nombres et
 
 ### M10. Un arrêt court
 
+**Réalisé le 22 décembre 2026** par `exploitation/installer-version.sh` ([`livraison.md`](livraison.md), lot L4), qui sauvegarde, met en service et sait revenir. La répétition donne la durée ; le bon dit ce que coûte un retour.
+
+
 Arrêter, sauvegarder, mettre à jour, vérifier, rouvrir. La répétition donne la durée à annoncer. La migration reste une seule transaction : un échec laisse la base intacte et l'ancienne version redémarre. Une fois la nouvelle version ouverte, revenir en arrière veut dire restaurer la sauvegarde et **perdre les saisies faites depuis** : c'est écrit au bon, pas présenté comme automatique (P-18).
 
 *Écarté :* la mise à jour sans arrêt, avec deux versions sur la même base. Aucune application interne visée ne la demande.
 
 ### M11. Preuves et bon
+
+**Section du bon réalisée le 22 décembre 2026** (`src/fabrication/bon-mise-a-jour.js`). Reste le scénario de mise à jour ; d'ici là, chaque circuit ou état changé est une réserve.
+
 
 - **Scénario de mise à jour**, à côté des autres : des étapes jouées sur la version en service, puis `"update": true`, puis des étapes et des constats sur la nouvelle. La chaîne le joue sur la vraie cible, base comprise. Il est obligatoire pour chaque circuit modifié ou état retiré, sinon réserve.
 - La référence n'a pas de migration, et n'en aura pas : son modèle ne change jamais en service. Elle exécute `formerCircuits` pour rester l'oracle des étapes d'après.
@@ -277,7 +292,7 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 | M6, liste des choix | un changement fréquent n'y est pas, ou l'analyste ne comprend pas la question sans aide |
 | M5, sortes renommables | l'analyste renomme surtout des écrans ou des fonctionnalités, pas des états |
 | Plan par entité | le chantier 22 (membres communs à plusieurs formulaires) demande une décision pour dix formulaires à la fois |
-| M9, répétition obligatoire | la personne qui exploite n'a pas les outils PostgreSQL : il faudrait une commande fournie avec l'image |
+| M9, répétition obligatoire | l'exploitant n'a pas la place d'une seconde base sur son serveur, ou répéter lui coûte plus qu'il n'y gagne sur une petite mise à jour |
 
 **Ce que le pilote ne dira pas**, étant fictif (DA-22) : l'état de vraies données (doublons, champs vides), les volumes, la durée d'un arrêt. Ces points passent au L4.
 
@@ -289,8 +304,8 @@ Le pilote est reporté après la fin du produit : ces points s'éprouvent d'ici 
 2. **Renommer** (M5), une sorte à la fois : codes et états, transitions, circuits et étapes, fonctionnalités. Codes et états faits le 22 décembre 2026, dans l'outillage et dans `spring-react` ; un événement ou un appel en attente garde l'ancien code dans son contenu, la migration le signale. Le renommage d'une reprise de données, que la cible savait suivre mais que la trace ne transmettait pas, part désormais avec les autres. Transitions, circuits et étapes nommées faits le même jour, des deux côtés : une demande en cours finit sous les nouveaux noms. Fonctionnalités faites le même jour, des deux côtés. `job`, `service` et événements viennent à l'étape 7.
 3. **Décider** (M6, M8) : `update.json`, traduction par `spring-react`, entrée `migrated`. Fait le 22 décembre 2026.
 4. **Finir comme prévu** (M7), dans `spring-react`. Fait le 22 décembre 2026. Le moteur de référence n'a pas de version précédente : il ne connaît pas les circuits gardés.
-5. **Répéter et prouver** (M9 à M11).
-6. **Studio** (M12), après la maquette UX-D. Fait le 22 décembre 2026, sauf ce qui dépend du compte rendu de répétition.
+5. **Répéter et prouver** (M9 à M11). Fait le 22 décembre 2026, sauf le scénario de mise à jour.
+6. **Studio** (M12), après la maquette UX-D. Fait le 22 décembre 2026 ; le compte rendu de répétition s'y dépose et donne les nombres.
 7. **Sur un cas :** gabarits (M13), renommage de `job`, `service` et événements.
 
 **Risque levé à l'étape 4 :** la forme résolue d'un ancien circuit suit les renommages sans sa source (`src/mise-a-jour/noms.js`).
