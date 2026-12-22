@@ -3,23 +3,58 @@
 > **Statut :** proposée le 15 décembre 2026, **validée par Ismaël le 22 décembre 2026 telle que proposée**. C'est désormais **la seule feuille de route** : elle fixe l'ordre des travaux. `CLAUDE.md` et [`orientation.md`](orientation.md) y renvoient ; ils gardent le détail de ce qui a été réalisé rang par rang.
 > **Origine :** elle prolonge l'ordre validé le 8 décembre 2026 ([`programme-version-utilisable.md`](programme-version-utilisable.md)) ; elle n'en crée pas un autre. Les rangs 0 à 13 et les numéros de chantier (1 à 23) sont conservés tels quels. Les recommandations de la revue v14 y sont rattachées, et ce qu'elles ajoutent forme des lots nouveaux, placés **après** les rangs existants sauf justification. Compléments du 15 décembre 2026 après la revue du registre ([arbitrage](decisions/arbitrage-revue-registre.md)) : DA-01 à DA-14 validées avec amendements.
 > **Conduite :** le 22 décembre 2026, Ismaël a aussi donné délégation pour mener L5-1, `rh-socle`, les deux temps du pilote, puis L3 et L4 sans attendre une réponse à chaque question, avec un point court aux étapes clés. Une décision prise ainsi est notée « par délégation » au [registre](decisions/registre.md).
+> **Changement d'ordre, 22 décembre 2026 :** Ismaël reporte le pilote après la fin du produit et demande de mener en parallèle tout ce qui peut l'être ([DA-24](decisions/registre.md)). Les numéros de lots ne changent pas ; leur ordre, oui. Quand un document plus ancien dit « pendant le pilote » ou « selon le pilote », c'est la présente page qui fait foi.
 
 ## 0. Où en est-on (22 décembre 2026)
 
-| Lot | État | Ce qui reste |
+**Ordre :** finir le produit (L3, L4, L5, compléments retenus de L6, et le Studio Web centralisé, L7) → pilote (L2) → confrontation au réel → première mise en production.
+
+### Ce qui sépare `main` d'un produit fini
+
+| Lot | État | Ce qui reste avant de dire « fini » |
 |---|---|---|
-| **L0** Gouvernance et hygiène | **Fait** (15 décembre) | — |
-| **L1** Fin du rang 7 | **Reprise de données faite** (17 décembre, en CSV) | rapports conçus (DA-19), à réaliser : export Excel d'abord ; xlsx et compositions de la reprise, différés |
-| **L5-1** Nouveaux écrans des applications | **Fait** (22 décembre, DA-18), avancé avant le pilote | L5-2 pendant le pilote, L5-3 selon le pilote |
-| **L2** Second pilote | **Temps 1 prêt à commencer**, sur des données et des formulaires fictifs (22 décembre, DA-21 et DA-22) | un analyste non développeur, à trouver par Ismaël ([`pilote-temps-1.md`](pilote-temps-1.md)) ; puis temps 2, lui aussi fictif |
-| **L3** Évolution en service | **Conçu, sans code** (22 décembre, [`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23) | relire la conception avec les leçons du pilote, puis réaliser ; l'étape 1 passe avant le passage du temps 1 au temps 2 de l'application du pilote, si elle a des demandes en cours |
-| **L4** Maturité pour la production | À faire | après L3 ; reçoit la confrontation au réel que le pilote fictif ne fait plus (DA-22) |
-| **L5** (reste), **L6** | Au fil du pilote | — |
-| **L7 à L12** | Plus tard | — |
+| **L0** Gouvernance | **Fait** | — |
+| **L1** Reprise et rapports | Reprise **faite** en CSV ; rapports **conçus** (DA-19) | export Excel (lancé), puis délais par étape et lignes répétées dans un PDF ; xlsx et compositions de la reprise restent différés |
+| **L3** Évolution en service | **Conçu** (DA-23), en cours ; garde des circuits ouverts, trace des renommages et archive des versions faites | les six premières étapes de [`conception-mise-a-jour.md`](conception-mise-a-jour.md) ; la septième attend un cas |
+| **L4** Maturité pour la production | À faire | charge (cible : 10 personnes en même temps, 100 000 demandes par an et par application), contrôles plus larges, sécurité et journal probant, livraison identifiée, exploitation éprouvée, trois vues du studio |
+| **L5** Écrans des applications et studio complet | L5-1 **fait** (DA-18) | L5-2, L5-3, tâches (D-H3), thème d'organisation (DA-16), **studio utilisable sans IA**, automatismes et numérotation |
+| **L6** Compléments | À faire | retenus : envoi des courriels (17), délégation et intérim (20), actions sur plusieurs lignes (21) ; les autres attendent un cas |
+| **L7** Studio Web centralisé | **Avancé avant le pilote** par Ismaël (DA-24), **conçu** ([`conception-studio-web.md`](conception-studio-web.md), DA-25), premières parties en cours | étapes 1 et 2 : un studio à distance avec connexion unique, puis plusieurs projets, droits de conception, brouillons et révisions gardés par le serveur |
+| **L2** Pilote | **Reporté**, dossier prêt et gardé ([`pilote/`](../pilote), DA-21, DA-22) | se fait avec le produit fini |
+| **L8 à L12** | Après le produit | portail des applications (L10) compris |
+
+### Ce qui peut avancer en même temps
+
+Deux travaux d'une même ligne se suivent ; deux lignes différentes avancent ensemble.
+
+| Ligne | Travaux, dans l'ordre | Code touché |
+|---|---|---|
+| **A. Mise à jour** | L3, étapes 1 à 5 | `src/fabrication/`, `src/execution/workflow.js`, `socle/migrations`, `socle/processus` |
+| **B. Rapports et tâches** | export Excel → structure dans « Mes tâches » (D-H3) → délais par étape → lignes répétées | `src/execution/` (`api.js`, `agregats.js`, `documents.js`), `src/tableur/`, `socle/api`, `socle/moteur`, `socle/tableur`, `Agregat.tsx`, `Taches.tsx` |
+| **C. Écrans des applications** | L5-2 → thème d'organisation → L5-3 et sélection de lignes (21) | `clients/web/src/rendu/`, `ecrans/`, `theme/` |
+| **D. Studio sans IA** | rôle d'un module vide, module, menu, personne d'essai → écrans et scénarios, maquette validée | `src/edition.js`, `src/assistant/outils.js`, `src/studio/`, `src/studio/client/` |
+| **E. Exploitation et livraison** | versions du socle et du client, manifeste, Compose et HTTPS, restauration | `cibles/spring-react/gabarit/`, `fabriquer.js`, `.github/workflows/` |
+| **F. Charge** | banc (lancé) → corrections mesurées | dossier neuf, puis `socle/donnees`, une fois A et B calmes sur ces fichiers |
+| **G. Contrôles et sécurité** | matrice des voies d'accès, contrôles plus larges (9) → journal probant avec rôle exercé (D-H4) | `src/fabrication/controles/` (un fichier par famille), puis `src/execution/historique.js` et `socle/processus`, **après A** |
+| **I. Studio Web (L7)** | passerelle de connexion, révisions Git et auteurs, archive d'un projet, ensemble dès maintenant → image et sauvegarde → client sous une adresse par projet → accueil, après maquette | dossiers et fichiers neufs (`src/studio-web/`, `src/revisions.js`, `src/archive.js`), `src/assistant/brouillon.js`, `saisies.js`, `propositions.js` |
+| **H. Conceptions, sans code** | délégation et intérim (20), courriels (17), briefs de maquettes | `docs/` |
+
+**Points de contact à surveiller :** B et C se croisent dans `clients/web/src/rendu/` (l'export passe d'abord) ; A et G dans les circuits et l'historique (A d'abord) ; D et I dans `src/assistant/` (I y ajoute l'auteur d'abord, par une petite PR) et dans le serveur du studio (D d'abord) ; les versions des tables du système et des capacités se prennent une par une, au moment de fusionner.
+
+### Ce qui attend Ismaël
+
+Depuis le 22 décembre 2026, **Claude dessine les maquettes**, avec le système de design Atelier et les écrans de référence ; Ismaël les valide avant le code ([registre](decisions/registre.md), section 3.5). Il n'a donc plus rien à produire, seulement à regarder.
+
+| Sujet | Attendu | Bloque |
+|---|---|---|
+| Effet d'une mise à jour sur les données | valider la maquette UX-D (confiée au fil du L3) | l'étape 6 de L3 |
+| Studio Web (L7) | valider la maquette UX-E (confiée au fil du L7) ; répondre aux points de la section 10 de [sa conception](conception-studio-web.md), dont l'hébergement | l'accueil et la mise en ligne, pas les premiers travaux |
+| Vue du bon, explication des droits, revue des nouveaux scénarios | valider les maquettes UX-A, UX-B, UX-C (à dessiner) | les trois vues du studio de L4 |
+| Automatismes et numérotation | valider la maquette UX-L5 (à dessiner) | ces surfaces du studio |
+
+La maquette UX-S (écrans et scénarios sans IA) est validée. L5-2, L5-3, la sélection de lignes et le thème d'organisation ont déjà leur maquette, UX-RT ([`design/maquettes/UX-RT/`](design/maquettes/UX-RT/README.md)).
 
 Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'un circuit, ordre et filtre de l'historique ([`conception-suivi-contrat.md`](conception-suivi-contrat.md), DA-15) ; personnes écartées des approbateurs et filtres non traduisibles ([`conception-exclusion-approbateurs.md`](conception-exclusion-approbateurs.md), DA-17).
-
-**Ordre jusqu'à la mise en production :** `rh-socle` → temps 1 du pilote → temps 2 → L3 → L4. L'export Excel peut avancer en parallèle : le pilote n'en dépend pas. La conception du chantier 8 est faite ; son code attend la relecture du pilote.
 
 ## 1. Rapprochement : rangs validés et lots
 
@@ -31,7 +66,7 @@ Faits hors lot, à la suite des décisions UX : échéance d'une étape, tour d'
 | **L3** Évolution en service | rang 9 : migration des données (8), trous du 7 | MIG-01 à MIG-04, UX-02 (impact données), UX-06 (trace), DEL-05 (en partie) | Maturité pour la production |
 | **L4** Maturité pour la production | rang 10 : contrôles dérivés plus larges (9), rang de charge (10), HTTPS et Compose, vue du bon dans le studio | PERF-01 à PERF-05, ARCH-01, ARCH-03, SEC-01, SEC-03, SEC-04 (critique), EXT-03, VER-02, VER-04, OPS-01 (minimum), OPS-02, OPS-07 (restauration), DEL-01, DEL-02, DEL-03 (procédure manuelle), DEL-04 (Compose), UX-12, UX-13, UX-14 | Maturité pour la production |
 | **L5** Thème et expérience des applications | rang 11 : thème et design des cibles (16), reste du 13 (automatismes, numérotation) | UX-16, UX-01, EXT-01 (guide) | Consolidation |
-| **L6** Selon le pilote | rang 12 : 6, 11, 12, 20, 21, 23, et 17 (courriels) | EXT-04, EXT-05, OPS-03 à OPS-05, ASYNC-02 (exploitation), ASYNC-03, DEL-06, BUS-01, BUS-02, DAT-02, SEC-04 (enrichi), SEC-07 (si exigée) | Enrichissements |
+| **L6** Compléments | rang 12 : 6, 11, 12, 20, 21, 23, et 17 (courriels) | EXT-04, EXT-05, OPS-03 à OPS-05, ASYNC-02 (exploitation), ASYNC-03, DEL-06, BUS-01, BUS-02, DAT-02, SEC-04 (enrichi), SEC-07 (si exigée) | Enrichissements |
 | **L7** Studio Web centralisé et collaboratif | nouveau | UX-04 à UX-11, UX-15, PERF-06, GOV-02 (studio) | Studio Web |
 | **L8** Industrialisation de la livraison | nouveau | DEL-03 à DEL-06, GOV-01, GOV-02, OPS-07 | Delivery |
 | **L9** Écosystème ouvert | nouveau | INT-01, INT-02, INT-04, INT-05, INT-07, POS-04, MIG-04, GOV-03, DAT-01 | Interopérabilité |
@@ -43,7 +78,7 @@ Rien de ce qui est fait ou engagé n'est retiré : les chantiers 1, 4, 5, 13, 14
 
 ## 2. Les lots
 
-Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisions d'Ismaël. Un chantier garde sa règle : **conception validée avant tout code**, et pour une évolution UX/UI importante, **maquettes Claude Design validées avant l'implémentation** ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md)).
+Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisions d'Ismaël. Un chantier garde sa règle : **conception validée avant tout code**, et pour une évolution UX/UI importante, **maquettes validées par Ismaël avant l'implémentation** ([`consolidation/F-plan-ux-ui.md`](consolidation/F-plan-ux-ui.md)).
 
 ### L0 — Gouvernance et hygiène (quelques jours)
 
@@ -57,7 +92,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 ### L1 — Fin du rang 7 : reprise de données, puis conception des rapports
 
-**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel, peut se réaliser pendant le pilote ; les délais par étape et les lignes répétées attendent un cas du pilote, qui n'en dépend pas.
+**Reprise de données faite du 15 au 17 décembre 2026** (six étapes, première version en CSV seul ; maquettes UX-R1 et UX-R2 validées). **Rapports conçus le 22 décembre 2026** ([`conception-rapports.md`](conception-rapports.md), DA-19, par délégation). Leur première étape, l'export Excel, est lancée ; les délais par étape et les lignes répétées suivent, éprouvés sur les projets fictifs du dépôt puisque le pilote vient après (DA-24).
 
 - **Objectif :** permettre de démarrer une application avec ses données existantes (DAT-03), puis concevoir le reste des rapports.
 - **Contenu :** les six étapes de [`conception-reprise.md`](conception-reprise.md) ; brief Claude Design de la page `/reprise` avant l'étape qui la dessine ; ensuite `conception-rapports.md` (export Excel, synthèses, rapports périodiques, `.docx`).
@@ -65,23 +100,25 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 - **Sortie :** voir [`consolidation/G-premier-lot.md`](consolidation/G-premier-lot.md).
 - **Arbitrages :** maquettes Claude Design de la page `/reprise` (UX-R1, avant la page définitive) et de l'éditeur de reprises du studio (UX-R2, avant l'étape 5).
 
-### L2 — Second pilote (rang 8)
+### L2 — Second pilote (rang 8), après le produit fini
+
+**Reporté le 22 décembre 2026** (DA-24) : il se fait quand L3, L4, L5 et les compléments retenus sont réalisés. Le dossier préparé est gardé tel quel et sera relu à ce moment. Rien n'est attendu d'Ismaël d'ici là, pas même un analyste.
 
 **Préalable levé.** `rh-socle` 1.6.0, livré le 22 décembre 2026, porte les données du personnel (fonction, poste, date d'embauche, prise de service) et la règle « structure désignée = la mienne » (`myStructure`), comme le demandait la décision 17 de [`analyse-pilote-formulaires.md`](analyse-pilote-formulaires.md). Il ouvre `Agent` et `Structure` à la reprise (`write`), éprouvée à l'exécution dans les deux moteurs ([`conception-rh-socle-1-6.md`](conception-rh-socle-1-6.md), DA-20). Le temps 1 est préparé : mode d'emploi, contrôle local de l'organigramme et répétition fictive des trois formulaires ([`pilote-temps-1.md`](pilote-temps-1.md), DA-21). **Le pilote est fictif depuis le 22 décembre 2026** (DA-22, choix d'Ismaël : pas de compte commercial) : besoins inventés, dossier de départ [`pilote/`](../pilote), un seul attendu, l'analyste.
 
-- **Objectif :** éprouver defar avec un analyste qui n'est pas l'auteur du moteur, sur un besoin fictif. La confrontation à un besoin réel passe au L4 (DA-22).
+- **Objectif :** éprouver defar avec un analyste qui n'est pas l'auteur du moteur, sur un besoin fictif. La confrontation à un besoin réel vient ensuite, avant tout utilisateur réel (DA-22, DA-24).
 - **Contenu :** temps 1 et 2 sur du contenu fictif, sans dépôt privé ; conception du chantier 22 ; mesures de valeur (POS-02) ; tests d'autonomie avec un ou deux analystes sur six parcours (UX-03) ; politique minimale d'usage de l'IA ([`usage-ia.md`](usage-ia.md)), appliquée dès le temps 1 : compte personnel, contenu fictif seulement (DA-10) ; conception dédiée des dimensions seulement sur un cas réel multi-sites ou multi-rattachements (DA-04 amendée).
-- **Dépendances :** L1 si le pilote doit reprendre des données.
+- **Dépendances :** le produit fini (section 0). La conception du chantier 22 et le contexte de travail (D-H2) restent après le pilote.
 - **Sortie :** trois formulaires de la saisie au document signé sur `spring-react`, bon sans réserve cachée ; bilan classant les difficultés (modèle, studio, runtime, modules, documentation) ; matrice de couverture (POS-05) mise à jour.
 - **Arbitrages :** ce qu'on généralise du pilote.
 
 ### L3 — Évolution d'une application en service (rang 9, chantier 8)
 
-**Conçu le 22 décembre 2026, par délégation** ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23), sans code. Un essai y a montré un défaut de `spring-react` : modifier un circuit alors que des demandes y sont en cours peut faire valider une étape par la mauvaise personne, sans avertissement. L'étape 1 de la réalisation le ferme ; d'ici là, on ne met pas à jour une application dans ce cas.
+**Conçu le 22 décembre 2026, par délégation** ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), DA-23) ; la réalisation est lancée sans attendre le pilote (DA-24). Un essai y a montré un défaut de `spring-react` : modifier un circuit alors que des demandes y sont en cours peut faire valider une étape par la mauvaise personne, sans avertissement. **Fermé le même jour** (M4) : l'application refuse désormais de démarrer si un circuit ouvert ne retrouve plus sa définition.
 
 - **Objectif :** mettre à jour une application qui a des données et des dossiers en cours sans rien perdre (P-18).
 - **Contenu :** conception du chantier 8 ; trace des renommages versionnée dans le projet (DA-02) ; contrôle d'immuabilité du `name` contre la version précédente (DA-01) ; renommage des codes d'énumération, états, transitions, `job`, `service` ; politique des workflows en cours (MIG-03) ; plan de migration lisible et simulation sur une copie ; impact sur les données montré dans la revue du studio (UX-02, brief UX-D) ; montée de version d'un module du catalogue (MIG-04).
-- **Dépendances :** L2 (cas de mise à jour : l'application du temps 1 devenue celle du temps 2, avec des dossiers fictifs en cours) ; peut commencer en conception pendant L2.
+- **Dépendances :** aucune depuis le report du pilote (DA-24). Les cas de mise à jour viennent des projets fictifs du dépôt en deux versions (`epreuve-documents`, `pilote-formulaires`), comme le prévoit la section 10 de la conception. Les points de sa section 9 (« Ce que le pilote peut remettre en cause ») restent des risques acceptés, à relire au pilote.
 - **Sortie :** un projet cloné migre ses renommages sans décision ; une base avec circuits ouverts migre selon une politique écrite et testée ; un changement destructif reste bloqué sans décision explicite ; reprise après échec démontrée.
 - **Arbitrages :** politique des instances en cours, retenue par délégation dans le sens de la décision du 8 décembre 2026 : un circuit ouvert finit comme prévu à son ouverture (DA-23, M7) ; maquette UX-D.
 
@@ -89,35 +126,39 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 
 - **Objectif :** remplir les critères de passage de la revue (section 12) qui concernent une application seule, sans Workspace ni Analytics.
 - **Contenu :**
-  - confrontation au réel, reçue du L2 (DA-22), **bloquante avant tout utilisateur réel** : organigramme réel contrôlé (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04), au moins un formulaire réel confirmé par sa structure propriétaire, annuaire réel repris sur un serveur de l'organisation ;
-  - charge : profil par couche, N+1, plans de la portée, banc reproductible et seuils fixés avant exécution (chantier 10) ;
+  - charge : profil par couche, N+1, plans de la portée, banc reproductible, seuils fixés avant exécution pour **10 personnes en même temps et 100 000 demandes par an et par application** (cible donnée par Ismaël le 22 décembre 2026 ; chantier 10) ;
   - contrôles dérivés plus larges (chantier 9) ; invariants indépendants de l'oracle ;
   - sécurité : matrice des voies d'accès (SEC-01), modèle de menace et audit des dépendances Maven (SEC-03), journal probant minimal des mutations critiques (SEC-04), politique de confiance des îlots (EXT-03) ;
   - livraison : socle et client versionnés, bon lié à l'image par un manifeste détaché, profil obligatoire pour la production (DA-03), SBOM ; socle minimal d'observabilité (identité, versions, corrélation, journaux structurés, DA-09) ; tests de panne de la livraison des événements (DA-11) ; environnements test / recette / production décrits (DEL-02) ; procédure manuelle d'approbation et de promotion (DEL-03) ;
   - exploitation : Compose éprouvé avec un vrai moteur de conteneurs, HTTPS derrière un mandataire, restauration exercée, observabilité minimale (version du modèle et du socle dans les journaux et la santé) ;
   - studio : vue du bon (décision 15 du chantier 14), explication des droits, revue des nouveaux scénarios (briefs UX-A, UX-B, UX-C).
-- **Dépendances :** L3 pour les migrations ; pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
-- **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée pour le pilote, chaque case avec sa preuve, ou explicitement hors champ.
-- **Arbitrages :** seuils de charge ; politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
+- **Dépendances :** L3 pour les migrations seulement ; charge, exploitation et matrice des accès peuvent commencer tout de suite. Pour le modèle réel avec l'assistant, un compte commercial et l'accord écrit de la structure (DA-10).
+- **Sortie :** liste de contrôle de la revue (section 12, « Critères de passage ») cochée sur une application fictive du dépôt, chaque case avec sa preuve, ou explicitement hors champ ou renvoyée à la confrontation au réel.
+- **Arbitrages :** politique d'audit et de conservation ; contenu du manifeste ; maquettes des trois vues.
+
+**Après le pilote, bloquant avant tout utilisateur réel** (DA-22, DA-24) : organigramme réel contrôlé (réserve de la décision 3, `includeDescendants`) et décision sur site et pays (DA-04) ; au moins un formulaire réel confirmé par sa structure propriétaire ; annuaire réel repris sur un serveur de l'organisation. Cela ne retient pas les travaux du L4.
 
 ### L5 — Thème et expérience des applications (rang 11)
 
 - **Objectif :** applications présentables à leurs utilisateurs ; fin des surfaces du studio prévues au 13.
-- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026, avant le temps 1 du pilote**, DA-18 ; L5-2 pendant le pilote et L5-3 selon le pilote, chacun avec sa conception ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
+- **Contenu :** chantier 16 (tous les jetons, maquettes et aperçu, mode sombre), étendu par la recommandation [UX du runtime](design/runtime-ux-recommandations.md) (DataGrid, fiche et ses conteneurs, thèmes et densités ; découpage L5-0 à L5-3 proposé dans [`design/runtime-ux-analyse.md`](design/runtime-ux-analyse.md), section 6 ; **L5-1 validé et réalisé le 22 décembre 2026**, DA-18 ; L5-2 puis L5-3 avant le pilote désormais (DA-24), chacun avec sa conception courte et la maquette UX-RT déjà validée ; thème d'organisation et en-tête de fiche, DA-16, après L5-1) ; surfaces des automatismes et de la numérotation ; guide « trois niveaux » pour l'analyste.
+- **Tâches (D-H3) :** « Mes tâches » montre la structure du dossier et, si l'étape en déclare une, l'échéance ; ajout additif au contrat, déjà décidé (DA-17).
+- **Studio utilisable sans IA** (ajouté le 22 décembre 2026) : aujourd'hui un analyste ne peut pas créer sans l'assistant un module, un écran, le menu, une personne ou des données d'essai, un scénario, ni activer une capacité, ni créer le premier rôle d'un module. Les opérations typées existent déjà pour l'essentiel (`ajouterEcran`, `ajouterScenario`, `ajouterPersona`, `ajouterEntreeMenu`, `ajouterModule`, `ajouterRole`, `activerCapacite`) : il manque les formulaires. Rôle, module, menu, personne d'essai et capacité suivent les composants existants ; l'écran et le scénario suivent la maquette UX-S ([brief](design/ux-s/README.md)), validée.
 - **Sortie :** deux applications aux conventions communes ; parcours d'analyste sans JSON sur ces sujets.
-- **Arbitrages :** maquettes Claude Design du thème des applications et des surfaces.
+- **Arbitrages :** maquettes du thème des applications et des surfaces.
 
-### L6 — Selon le pilote (rang 12)
+### L6 — Compléments (rang 12)
 
 - Chantiers 6 (composant d'écran), 11 (documents dérivés), 12 (retour de la production : événements sémantiques, mesures, exploitation des files), 20 (délégation et intérim), 21 (actions sur plusieurs lignes), 23 (données sensibles et conservation), 17 (envoi des courriels).
-- **Règle :** un chantier n'y entre que si le pilote ou une application en service l'exige ; sinon il attend.
+- **Retenus dans le produit fini** (DA-24), chacun après sa conception : **17**, parce que rien n'est envoyé hors de l'application aujourd'hui et qu'un approbateur absent de l'application n'est pas prévenu ; **20**, parce que tout circuit d'approbation rencontre des absences ; **21**, dont la maquette est validée (UX-RT, étape 4).
+- **En attente d'un cas :** 6, 11, 12 et 23, ainsi que l'interface d'entités (22). La règle d'origine leur reste applicable : un chantier n'entre que si le pilote ou une application en service l'exige. Le 23 redevient obligatoire avant toute donnée sensible réelle.
 
 ### L7 — Studio Web centralisé et collaboratif
 
 - **Objectif :** un analyste travaille depuis un navigateur seul, sur plusieurs projets, avec d'autres, sans installer Node.js ni Git (UX-04 à UX-09).
 - **Approche :** faire évoluer le serveur du studio actuel (DA-06) : authentification OIDC, espaces de travail par projet côté serveur, fichiers canoniques sous Git géré par le serveur, droits de conception distincts des droits des applications, isolation des aperçus et de l'assistant par projet ; mode local conservé.
 - **Étapes :** (1) un projet à distance, SSO, export ; (2) plusieurs projets, droits de conception, brouillons persistants, révisions Git guidées ; (3) collaboration asynchrone et revue, création assistée, demande de fabrication ; (4) qualification multi-utilisateurs.
-- **Dépendances :** conception possible dès la fin de L4 ; réalisation après une première application en service, sauf si l'organisation exige plus tôt un accès sans installation.
+- **Dépendances :** aucune pour commencer (DA-24, qui avance le calendrier de DA-06 ; conception DA-25). Réalisation des étapes 1 et 2 avant le pilote, sur décision d'Ismaël ; elle avance à côté de la ligne D, sauf le passage du client sous une adresse par projet, qui attend que D ne touche plus au serveur du studio. Étapes 3 et 4 après le pilote.
 - **Sortie :** critères d'UX-04, UX-05 et UX-08 de la revue.
 - **Arbitrages :** stockage des brouillons, forge Git, hébergement ; maquettes (briefs UX-E et UX-F).
 
@@ -133,7 +174,7 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ### L10 — Workspace et Analytics
 
 - Contrat de tâche en lecture, portail qui agrège à la demande, indicateurs locaux définis, publications vers la plateforme décisionnelle existante (INT-03, INT-06, ANA-01 à ANA-06).
-- **Règle :** aucune application n'en dépend ; rien n'est lancé sans une seconde application en service.
+- **Règle :** aucune application n'en dépend ; rien n'est lancé sans une seconde application en service, ni avant le pilote (DA-24).
 
 ### L11 — IA institutionnelle
 
@@ -147,19 +188,28 @@ Pour chaque lot : objectif, contenu, dépendances, critères de sortie, décisio
 ## 3. Enchaînement
 
 ```text
-L0 ─► L1 (reprise) ─► L5-1 ─► L2 ─────────────► L4 ─► (première mise en production)
-      │                       │   L3 (conception pendant L2, réalisation après) ─┘
-      │                       └─ reste de L5 et L6 au fil du pilote
-      └─ export Excel (DA-19), en parallèle
-L4 ─► L7 (conception) ─► L7 (réalisation) ─► L8
-L4 + une seconde application en service ─► L9 ─► L10
-L11 : minimum au L2, le reste avec L7
+L0, L1 (reprise), L5-1 et conception de L3 : faits
+      │
+      ├─ A. L3 ► G. journal probant
+      ├─ B. export Excel ► tâches ► reste des rapports
+      ├─ C. L5-2 ► thème ► L5-3 et sélection de lignes
+      ├─ D. studio sans IA
+      ├─ I. Studio Web (L7), étapes 1 et 2
+      ├─ E. exploitation et livraison (L4)
+      ├─ F. charge (L4)
+      ├─ G. matrice des accès, contrôles (L4)
+      └─ H. conceptions 20, 17 ► leur réalisation
+      │
+      ▼
+produit fini ─► L2 pilote ─► confrontation au réel ─► première mise en production
+Ensuite : L7 (étapes 3 et 4) ─► L8 ; avec une seconde application en service : L9 ─► L10
+L11 : minimum fait (DA-10), le reste avec L7
 ```
 
 ## 4. Ce qui reste adaptable
 
-- L'ordre L5 / L6 dépend du pilote.
-- L7 peut passer avant L4 si l'organisation exige qu'un analyste travaille sans installation avant la première mise en production ; c'est un arbitrage, pas un défaut.
+- Le contenu du « produit fini » (section 0) est retenu par délégation : Ismaël peut en retirer ou y ajouter un lot sans remettre en cause les travaux en parallèle.
+- Finir avant le pilote repousse le moment où un analyste montre ce qui le bloque. Les défauts trouvés alors coûteront plus cher ; c'est le prix accepté du report.
 - Les priorités P0 à P3 de la revue ne sont pas un ordre de réalisation : elles servent à juger ce qui est **requis** avant la production (L4) et ce qui ne l'est pas.
 - Chaque lot se clôt par un bilan court (ce qui est fait, preuves, écarts, décisions) et une relecture de [`VISION.md`](../VISION.md).
 
