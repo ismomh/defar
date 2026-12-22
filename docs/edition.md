@@ -249,6 +249,8 @@ Un module fournisseur non déclaré n'empêche pas l'opération d'être offerte,
 
 `renommer` met à jour, en une étape, la définition et toutes les références, y compris dans les autres modules du projet, le manifeste et les éléments typés. Le journal garde la liste des modifications (fichier, pointeur, avant, après). Ce sera la trace rejouée à l'intégration d'un autre brouillon et suivie par les commentaires et les tickets.
 
+**Trace versionnée.** Renommer une entité, un membre, un paramètre applicatif ou un document ajoute une ligne à `renames.json`, à la racine du projet ([`conception-mise-a-jour.md`](conception-mise-a-jour.md), M2). C'est l'opération qui l'écrit : la ligne suit le modèle dans le brouillon, à sa publication et dans Git, et disparaît avec un brouillon abandonné ou une saisie annulée. Les opérations génériques y sont refusées (`renommages-reserves`). La comparaison ne redit pas une ligne ajoutée par un renommage, mais signale une trace réécrite ou retirée. L'archive des versions livrées (`releases/`, [`fabrication.md`](fabrication.md), « Versions livrées ») n'est pas chargée dans l'espace. Lecture : `renommagesDuProjet` (`src/fabrication/renommages.js`), qui lit d'abord les propositions acceptées avant ce fichier. Tests : `tests/renommages-fabrication.test.js`.
+
 Les références sont décrites de façon déclarative dans `REFERENCES_NOYAU` (`src/references.js`), par sorte de fichier :
 
 ```js

@@ -142,9 +142,8 @@ export function decisionsEnAttente(historique) {
       .map((m) => `${f} : ${m[1].trim().replace(/\.$/, '')}`));
 }
 
-/** Identité d'une ligne de trace : ce qu'elle renomme, quand, et la proposition d'où elle vient (pas le chemin d'un fichier). */
-const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau, r.date ?? null,
-  /^proposition /.test(r.source ?? '') ? r.source : null]);
+/** Ce que renomme une ligne de trace. Un même renommage peut revenir (le nom a été repris) : les lignes se comptent. */
+const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? null, r.ancien, r.nouveau]);
 
 /**
  * Lignes de la trace des renommages que l'historique n'a pas encore consommées. Chaque migration écrite garde la
@@ -153,13 +152,23 @@ const cleDeRenommage = (r) => JSON.stringify([r.genre, r.module, r.entite ?? nul
  * @returns {{ format: string, renommages: object[] }}
  */
 export function renommagesNonConsommes(historique, trace) {
-  const consommees = new Set();
+  // Chaque trace gardée est entière : la plus fournie dit combien de fois chaque renommage a été consommé.
+  const consommees = new Map();
   if (existsSync(historique)) {
     for (const f of readdirSync(historique).filter((n) => /^V\d+\.renommages\.json$/.test(n))) {
-      for (const r of JSON.parse(readFileSync(join(historique, f), 'utf8')).renommages ?? []) consommees.add(cleDeRenommage(r));
+      const comptes = new Map();
+      for (const r of JSON.parse(readFileSync(join(historique, f), 'utf8')).renommages ?? []) comptes.set(cleDeRenommage(r), (comptes.get(cleDeRenommage(r)) ?? 0) + 1);
+      for (const [cle, n] of comptes) consommees.set(cle, Math.max(n, consommees.get(cle) ?? 0));
     }
   }
-  return { ...trace, renommages: (trace?.renommages ?? []).filter((r) => !consommees.has(cleDeRenommage(r))) };
+  return {
+    ...trace,
+    renommages: (trace?.renommages ?? []).filter((r) => {
+      const reste = consommees.get(cleDeRenommage(r)) ?? 0;
+      if (reste > 0) consommees.set(cleDeRenommage(r), reste - 1);
+      return reste === 0;
+    }),
+  };
 }
 
 /**

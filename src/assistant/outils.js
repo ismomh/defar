@@ -1097,7 +1097,7 @@ export function ouvrirSession(dossier, { catalogue, enregistrer = false, source 
       const ecrits = ecrireEspace(clonerEspace(nouveau), { supprimer: fichiersRetires(avant, nouveau), ecrivain });
       const etape = ou === 'brouillon' ? enregistrerEtape(racine, { proposition: id, demande: p.demande ?? null, source: p.source ?? null, indices: choisis, catalogue, apres: nouveau, avant, ecrivain }) : null;
       const resultat = { acceptees: gardees.length, rejetees: p.operations.length - gardees.length, valide, erreurs: anomalies.filter((a) => a.gravite === 'erreur'), ...ecrits, cible: ou, ...(etape ? { brouillon: etape.fiche.id, etape: etape.etape.numero } : {}) };
-      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), ...champActeur(), indices: choisis, ...resultat } });
+      if (registre) marquer(id, { statut: 'acceptée', decision: { date: new Date().toISOString(), ...champActeur(), indices: choisis, renommagesConsignes: true, ...resultat } });
       return resultat;
     };
     // Fichiers, étape du brouillon et décision : une seule intention (sans registre, une écriture sous verrou).

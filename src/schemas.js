@@ -26,6 +26,7 @@ export const SCHEMA_PAR_FICHIER = {
   'trial.json': 'https://fabrique.local/schemas/trial/v1.json',
   'requirements.json': 'https://fabrique.local/schemas/requirements/v1.json',
   'signoffs.json': 'https://fabrique.local/schemas/signoffs/v1.json',
+  'renames.json': 'https://fabrique.local/schemas/renames/v1.json',
 };
 
 let partagee = null;

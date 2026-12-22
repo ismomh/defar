@@ -752,6 +752,14 @@ const COMPARATEURS = {
       modification: (ref, a, b) => emettre({ nature: 'modification', chemin: pointeur('documents', ref), resume: `Nouvelle approbation du rendu du document ${D(ref)} par ${b.by}, ${sur(b)}.` }),
     });
   },
+  // Trace des renommages (renames.json) : comparer n'appelle ce comparateur que pour une ligne retirée ou réécrite (une
+  // ligne ajoutée ne se dit pas, le renommage lui-même est déjà résumé) : à la mise à jour, les données de l'élément ne suivraient plus son nom.
+  renames(L, module, fichier, avant, apres, sortie) {
+    const a = avant.renames ?? [];
+    const b = apres.renames ?? [];
+    sortie({ nature: 'modification', bloc: 'autre', fichier, chemin: '/renames',
+      resume: 'Trace des renommages réécrite : à la mise à jour d\'une application en service, des données pourraient ne plus suivre leur nouveau nom.', technique: technique(a, b, 'renames') });
+  },
   // Paramètres applicatifs (settings.json ; docs/conception-parametres.md, section 10) : défaut livré, bornes, type.
   settings(L, module, fichier, avant, apres, sortie) {
     const bloc = 'parametres';
@@ -1700,6 +1708,7 @@ export function comparer(avant, apres, { journal = [], phrasesSur = null } = {})
     const b = apres.fichiers.get(fichier);
     if (egal(a, b)) continue;
     const { sorte, module } = sorteDeFichier(fichier);
+    if (sorte === 'renames' && b && (a?.renames ?? []).every((r, i) => egal(r, b.renames?.[i]))) continue; // renommages ajoutés : déjà dits
     const comparateur = COMPARATEURS[sorte];
     const avantFichier = changements.length;
     if (comparateur) comparateur(L, module, fichier, a ?? {}, b ?? {}, sortie, ctx);

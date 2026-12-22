@@ -865,11 +865,11 @@ avec `3` sans rien construire tant qu'il en reste : c'est l'option d'une chaîne
 ### Renommages
 
 Le renommage est une opération tracée de l'outillage ([`edition.md`](../edition.md)) ; le modèle résolu
-(`defar-modele/1`) décrit un état et n'en dit rien. La fabrication recueille la trace dans les propositions
-acceptées du projet (`<projet>/.defar/propositions/*.json`, studio ou assistant ; `src/fabrication/renommages.js`) :
-les lignes `renommer` des genres `entite`, `membre`, `parametre` et `document` (rôles et règles ne touchent pas la base), dans l'ordre
-des décisions, sans les lignes refusées ni celles d'un brouillon abandonné ou non publié. `--renommages
-<fichier>` y ajoute une trace écrite à part, au même format :
+(`defar-modele/1`) décrit un état et n'en dit rien. La fabrication lit la trace dans `renames.json`, à la racine
+du projet et versionné avec lui (`src/fabrication/renommages.js`) : les renommages d'entités, de membres, de
+paramètres et de documents (rôles et règles ne touchent pas la base), dans l'ordre où ils ont été faits. Les
+propositions acceptées avant l'existence de ce fichier (`<projet>/.defar/propositions/*.json`) sont encore lues,
+avant lui. `--renommages <fichier>` y ajoute une trace écrite à part, dans ce format :
 
 ```json
 { "format": "defar-renommages/1", "renommages": [
@@ -891,17 +891,18 @@ de la migration (`V<n>.renommages.json`).
 
 **Trace consommée** : chaque migration écrite garde à côté d'elle (`V<n>.renommages.json`) toute la trace
 connue quand elle l'a été ; son modèle (`V<n>.modele.json`) porte déjà ces renommages. Une fabrication
-suivante ne rejoue que les lignes qu'aucune de ces traces ne contient (même genre, module, entité, ancien et
-nouveau nom ; `renommagesNonConsommes` de `cible.js`). Sans cela, la trace entière, relue dans les
+suivante ne rejoue que les lignes que ces traces ne contiennent pas (même genre, module, entité, ancien et
+nouveau nom ; `renommagesNonConsommes` de `cible.js`). Les lignes se comptent : un renommage refait à
+l'identique après que son ancien nom a été repris est une ligne de plus, donc rejouée. Sans cela, la trace entière, relue dans les
 propositions à chaque fabrication, était rejouée à chaque version : `remarque` renommé `note` en V3, puis
 `note` retiré et un nouveau `remarque` ajouté en V4, puis ce `remarque` retiré et un `note` sans rapport
 ajouté en V5 donnait en V5 un `RENAME COLUMN "remarque" TO "note"` (les valeurs de l'un versées dans l'autre
 sans décision). Désormais V5 garde « À DÉCIDER ». Conséquences :
 
-- La trace vient de `<projet>/.defar/propositions/`. Le `.gitignore` du dépôt écarte `.defar/` : pour qu'une
-  autre machine (ou la CI) fabrique les mêmes migrations, **versionner** `.defar/propositions/` du projet
-  (`git add -f <projet>/.defar/propositions`), ou garder une trace à part et la passer par `--renommages`.
-  Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
+- `renames.json` se versionne avec le projet : une autre machine, ou la CI, fabrique les mêmes migrations depuis
+  un simple clone. Seuls les renommages faits avant ce fichier restent dans `.defar/propositions/`, que Git
+  ignore : tant qu'une migration ne les a pas consommés, fabriquer sur le poste qui les a, ou les passer par
+  `--renommages`. Sans trace, un renommage retombe sur « À DÉCIDER » : rien n'est perdu, mais il faut trancher à la main.
 - L'historique des migrations (`<sortie>/migrations`, ou `--migrations`) se versionne lui aussi, avec ses
   `V<n>.modele.json` et `V<n>.renommages.json`.
 

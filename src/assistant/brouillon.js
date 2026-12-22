@@ -14,7 +14,7 @@
 // <projet>/.defar/brouillons/<id>.json une fois publié ou abandonné (format defar-brouillon/1).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clonerEspace, ecrireEspace, estImplementation, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
+import { clonerEspace, DOSSIER_VERSIONS, ecrireEspace, estImplementation, fichiersRetires, ouvrirEspace, validerEspace } from '../espace.js';
 import { copierSansCaches, existe, lireTexte, sousVerrou, transaction, transactionAsync } from '../ecriture.js';
 import { comparer } from '../comparaison.js';
 import { ErreurEdition } from '../edition.js';
@@ -96,7 +96,8 @@ export function ouvrirBrouillon(dossierProjet, { nom, catalogue, ecrivain } = {}
       etapes: [],
     };
     tx.placerDossier(racine, (dossier) => {
-      copierSansCaches(dossierProjet, join(dossier, 'projet'));
+      // Les versions livrées ne sont pas du modèle : elles restent dans le projet.
+      copierSansCaches(dossierProjet, join(dossier, 'projet'), { sauf: [DOSSIER_VERSIONS] });
       copierSansCaches(join(dossier, 'projet'), join(dossier, 'etapes', '0'));
       ecrireFiche(join(dossier, 'brouillon.json'), fiche);
     });
