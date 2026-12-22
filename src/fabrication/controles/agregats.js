@@ -52,7 +52,8 @@ export async function controlerAgregats({ modele, personas, entites, appel, note
         if (!attendu || !present) continue;
         const r = await appel('GET', `${cheminDe(entite)}/aggregate`, { persona: persona.id, requete: requeteAgregat(corps) });
         if (!noter(`${persona.id} : ${nomComposant} se calcule`, r.status === 200 && Array.isArray(r.corps?.rows), `réponse : ${dire(r)}`)) continue;
-        if ([].concat(corps.measure).includes('count') && !r.corps.truncated) {
+        // Une source « steps » compte des étapes, pas des enregistrements : la famille « delais » les juge.
+        if (corps.source === undefined && [].concat(corps.measure).includes('count') && !r.corps.truncated) {
           const somme = r.corps.rows.reduce((t, x) => t + (x.count ?? 0), 0);
           const liste = await appel('GET', cheminDe(entite), { persona: persona.id, requete: { page: 1, size: 1, filter: corps.filter ? JSON.stringify({ rule: corps.filter }) : undefined } });
           noter(`${persona.id} : ${nomComposant}, la somme des comptes est le total de la liste de même filtre`, liste.status === 200 && liste.corps.total === somme, `somme ${somme}, liste : ${liste.status === 200 ? liste.corps.total : dire(liste)}`);

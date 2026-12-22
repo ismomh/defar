@@ -1,10 +1,11 @@
 // Validateur des agrégats d'écran (group, measure, limit sur table, kpi et chart) : docs/validateur.md,
 // codes agregat-composant, agregat-sans-entite, chemin-vers-plusieurs, regroupement-invalide,
-// mesure-invalide, tri-hors-agregat, id-composant-en-double, valeur-ignoree, agregat-illisible.
+// mesure-invalide, tri-hors-agregat, source-sans-circuit, source-ambigue, id-composant-en-double, valeur-ignoree, agregat-illisible.
 import { pointeur } from './anomalies.js';
 import {
   COMPOSANTS_AGREGES, composantParId, analyserColonne, analyserTri, listeDe, estAgrege, parcourirChemin, problemeRegroupement, problemeMesure, triPrefixe,
 } from './agregats.js';
+import { MEMBRES_DES_ETAPES, membreAmbigu } from './delais.js';
 
 /** Accès au domaine d'un projet chargé, sous la forme commune des membres (src/agregats.js). */
 export function accesProjet(v) {
@@ -26,6 +27,25 @@ export function accesProjet(v) {
       return entite ? { m: mod, entite } : null;
     },
   };
+}
+
+/** Accès au domaine quand le composant compte les étapes décidées (source « steps ») : leurs membres s'ajoutent à ceux de l'entité de départ. */
+export function accesDeLaSource(acces, source, depart) {
+  if (source === undefined) return acces;
+  return { ...acces, membre: (ctx, nom) => (ctx === depart && Object.hasOwn(MEMBRES_DES_ETAPES, nom) ? MEMBRES_DES_ETAPES[nom] : acces.membre(ctx, nom)) };
+}
+
+/**
+ * source-sans-circuit, source-ambigue : compter les étapes décidées demande un circuit sur l'entité, et des noms
+ * de membres distincts de ceux d'une étape (src/delais.js).
+ */
+export function verifierSource(v, source, { m, entite, nomEntite }, fichier, ptr) {
+  if (source === undefined || !entite) return;
+  const avecCircuit = [...(m.features?.values() ?? [])].some((f) => [...(f.elements?.values() ?? [])]
+    .some(({ document: d }) => d?.type === 'workflow' && d.entity === nomEntite && Object.keys(d.approvals ?? {}).length > 0));
+  if (!avecCircuit) v.erreur('source-sans-circuit', fichier, ptr, `source « ${source} » : « ${nomEntite} » n'a pas de circuit d'approbation, donc aucune étape à compter`);
+  const ambigu = membreAmbigu([...Object.keys(entite.attributes ?? {}), ...Object.keys(entite.relations ?? {})]);
+  if (ambigu) v.erreur('source-ambigue', fichier, ptr, `source « ${source} » : « ${ambigu} » désigne à la fois un membre de « ${nomEntite} » et un membre d'une étape ; renommez celui de l'objet`);
 }
 
 /**
@@ -84,15 +104,17 @@ export function verifierAgregat(v, nom, nomWf, corps, chemin, ctx, local) {
   }
   if (!local.entite) return true;
 
-  const acces = accesProjet(v);
   const depart = { m: local.m, entite: local.entite };
+  const acces = accesDeLaSource(accesProjet(v), corps.source, depart);
+  verifierSource(v, corps.source, local, fichier, pointeur(...chemin, 'source'));
   const cites = new Set();
   const verifierColonne = (texte, sorte, ptr) => {
     const col = analyserColonne(texte, sorte);
     if (!col || !col.chemin) return;
     const { dernier, probleme } = parcourirChemin(col.chemin, depart, nomEntite, acces);
     if (probleme) { v.erreur(probleme.code, fichier, ptr, `${probleme.message} (${sorte} « ${texte} »)`); return; }
-    cites.add(col.chemin.split('.')[0]);
+    // Les membres d'une étape se lisent avec l'enregistrement, comme son historique : aucun rôle ne les ferme.
+    if (corps.source === undefined || !Object.hasOwn(MEMBRES_DES_ETAPES, col.chemin)) cites.add(col.chemin.split('.')[0]);
     if (!dernier) return;
     const p = sorte === 'group' ? problemeRegroupement(col, dernier) : problemeMesure(col, dernier);
     if (p) v.erreur(sorte === 'group' ? 'regroupement-invalide' : 'mesure-invalide', fichier, ptr, p);

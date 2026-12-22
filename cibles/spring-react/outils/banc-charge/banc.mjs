@@ -9,6 +9,7 @@
 // Le second projet refait la mesure sur des demandes cloisonnées par structure (portées des rôles calculées en base).
 // --pause <s> : temps moyen que chacun prend avant chaque appel ; sans lui, personne ne réfléchit jamais, bien plus dur que l'usage.
 // Demande une base PostgreSQL 16 locale (outils/postgres-local.sh demarrer ; DEFAR_PG_BIN, DEFAR_PG_PORT).
+// --delais : les lecteurs du second projet demandent aussi les délais par étape sur toute la base, sans période (section 5 bis du document).
 // --garder-la-base : réutilise la base déjà remplie par un passage précédent, pour comparer deux versions du socle.
 // Si l'extension pg_stat_statements est chargée par le serveur, le rapport donne aussi les requêtes les plus coûteuses.
 import { execFileSync } from 'node:child_process';
@@ -34,6 +35,7 @@ const { values } = parseArgs({
     port: { type: 'string', default: '18230' },
     'sans-construire': { type: 'boolean', default: false },
     'garder-la-base': { type: 'boolean', default: false },
+    delais: { type: 'boolean', default: false },
   },
 });
 /** Projets du banc : les personnes et leurs parcours (`PERSONNES`), et le remplissage de la base (`preparer`). */

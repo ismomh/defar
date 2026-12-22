@@ -19,8 +19,8 @@ const preparer = () => demarrer(PROJET, { catalogue: CATALOGUE });
 const reference = await preparer();
 
 describe('scénarios de suivi-achats', () => {
-  test('le projet a ses 45 scénarios, dont 7 tenus à l\'écart, et toutes ses parties à implémenter', () => {
-    assert.equal(reference.essai.scenarios.length, 45);
+  test('le projet a ses 46 scénarios, dont 7 tenus à l\'écart, et toutes ses parties à implémenter', () => {
+    assert.equal(reference.essai.scenarios.length, 46);
     assert.equal(reference.essai.scenarios.filter((s) => s.holdout).length, 7);
     assert.deepEqual(reference.absentes, []);
   });

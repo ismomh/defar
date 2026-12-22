@@ -111,7 +111,7 @@ describe('capacités activables : chaîne et bon', () => {
       SANS_VERSION,
     ]);
     const markdown = bonEnMarkdown(desactive);
-    assert.ok(markdown.includes('| **Agrégats** (`aggregates`) | par défaut | noyau | **désactivée** par activations d\'app.json — interdite dans le modèle ; l\'application garde ses routes | inutilisée | — |'));
+    assert.ok(markdown.includes('| **Agrégats** (`aggregates`) | par défaut | noyau | **désactivée** par activations d\'app.json — interdite dans le modèle ; l\'application garde ses routes | inutilisée | `stepDurations/1` (non requise) |'));
     assert.ok(markdown.includes('Capacité « Agrégats » désactivée : routes gardées par l\'application — GET /api/data/{module}/{Entité}/aggregate.'));
     assert.equal(desactive.reserves.length, bon.reserves.length, 'désactiver une capacité inutilisée n\'ajoute aucune réserve');
   });
@@ -123,7 +123,7 @@ describe('capacités activables : chaîne et bon', () => {
     assert.deepEqual({ activee: agregats.activee, source: agregats.source, usages: agregats.usages, exploitation: agregats.exploitation }, { activee: true, source: 'activations', usages: [], exploitation: [] });
     assert.ok(!('routesGardees' in agregats));
     assert.equal(active.horsChamp.length, HORS_CHAMP_FIXE + 3);
-    assert.ok(bonEnMarkdown(active).includes('| **Agrégats** (`aggregates`) | par défaut | noyau | activée par activations d\'app.json | inutilisée | — |'));
+    assert.ok(bonEnMarkdown(active).includes('| **Agrégats** (`aggregates`) | par défaut | noyau | activée par activations d\'app.json | inutilisée | `stepDurations/1` (non requise) |'));
   });
 
   test('cloisonnement sans la capacité organization (dataScope, sorti du différé) : le rang 0 échoue sur capacite-non-activee', async () => {

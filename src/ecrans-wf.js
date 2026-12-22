@@ -25,6 +25,7 @@ import { ouvrirSession } from './assistant/outils.js';
 import { brouillonOuvert, dossierBrouillon } from './assistant/brouillon.js';
 import { proposer } from './edition.js';
 import { elementDeListe } from './maquettes/html.js';
+import { libelleDEtape } from './delais.js';
 import { analyserColonne, libelleColonne, listeDe } from './agregats.js';
 
 /** Vocabulaire d'extension de defar pour wf (copié en defar.extensions.json à côté de chaque app.json). */
@@ -130,8 +131,8 @@ function colonnesAgregees(modele, contenu, refEntite, sortie = []) {
     if (!corps || typeof corps !== 'object') return;
     const local = typeof corps.entity === 'string' ? (modele.entities[corps.entity] ? corps.entity : null) : ref;
     if (corps.measure !== undefined && local) {
-      for (const g of listeDe(corps.group)) sortie.push([local, g, 'group']);
-      for (const m of listeDe(corps.measure)) sortie.push([local, m, 'measure']);
+      for (const g of listeDe(corps.group)) sortie.push([local, g, 'group', corps.source]);
+      for (const m of listeDe(corps.measure)) sortie.push([local, m, 'measure', corps.source]);
     }
     visiter(corps.content, ref);
     for (const s of Object.values(corps.slots ?? {})) visiter(s, ref);
@@ -141,10 +142,12 @@ function colonnesAgregees(modele, contenu, refEntite, sortie = []) {
 }
 
 /** Libellé neutre d'une colonne d'agrégat (« Jours ouvrés (total) »), d'après le domaine. */
-function libelleAgrege(modele, ref, texte, sorte) {
+function libelleAgrege(modele, ref, texte, sorte, source) {
   const col = analyserColonne(texte, sorte);
   if (!col) return null;
   if (!col.chemin) return libelleColonne(col);
+  const etape = libelleDEtape(source, col.chemin);
+  if (etape) return libelleColonne(col, etape);
   const membres = membresDuChemin(modele, ref, col.chemin);
   return membres ? libelleColonne(col, membres.at(-1).label ?? membres.at(-1).name) : null;
 }
@@ -164,9 +167,9 @@ export function lookupDeLEcran(modele, ecran) {
   for (const [ref, chemin] of cheminsLies(modele, ecran.content, ecran.entity ?? null)) ajouter(ref, chemin);
   // Colonnes d'agrégat : un libellé chacune (lookup.group["agent.structure"], lookup.measure["sum:joursOuvres"]).
   const agreges = { group: {}, measure: {} };
-  for (const [ref, texte, sorte] of colonnesAgregees(modele, ecran.content, ecran.entity ?? null)) {
+  for (const [ref, texte, sorte, source] of colonnesAgregees(modele, ecran.content, ecran.entity ?? null)) {
     if (Object.hasOwn(agreges[sorte], texte)) continue;
-    const label = libelleAgrege(modele, ref, texte, sorte);
+    const label = libelleAgrege(modele, ref, texte, sorte, source);
     if (label) agreges[sorte][texte] = { label };
   }
   const lookup = {};

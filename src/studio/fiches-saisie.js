@@ -170,6 +170,16 @@ export function ajoutsDeLEcran(espace, module, doc) {
   return { boutons, filtrables, lignes: saisie ? o.lignes.map(({ relation, label, colonnes }) => ({ relation, label, colonnes })) : [], etats };
 }
 
+/** Objets du module qui ont un circuit d'approbation : [{ entite, label }], ceux dont un écran peut montrer les délais par étape. */
+export function objetsACircuit(espace, module) {
+  const domaine = espace.fichiers.get(`modules/${module}/domain.json`);
+  const noms = new Set();
+  for (const [f, d] of espace.fichiers) {
+    if (f.startsWith(`modules/${module}/features/`) && d?.type === 'workflow' && Object.keys(d.approvals ?? {}).length && domaine?.entities?.[d.entity]) noms.add(d.entity);
+  }
+  return [...noms].map((entite) => ({ entite, label: domaine.entities[entite].label?.plural ?? domaine.entities[entite].label ?? entite }));
+}
+
 // ---- Composants d'un écran (section 7) ----------------------------------------------------------------------------
 
 /** Conteneurs où un champ peut s'ajouter (leur contenu est une liste de composants). */

@@ -115,12 +115,15 @@ async function gestionnaire(m, qui) {
   const fiche = await m('fiche', 'lecture', qui, 'GET', `${DEMANDE}/${id}`);
   await m('accorder', 'ecriture', qui, 'POST', `${DEMANDE}/${id}/transitions/accorder`, { _version: fiche._version }, [409]);
 }
+/** Délais par étape sur toutes les années : le tableau de bord le plus lourd, demandé par --delais. */
+const DELAIS = process.argv.includes('--delais');
 const lecteur = (portee) => async function lecture(m, qui) {
   await ouvrir(m, qui);
   const premiere = await lister(m, qui, portee);
   await lister(m, qui, `${portee}, dernière page`, { page: Math.max(1, Math.ceil(premiere.total / 20)) });
   await lister(m, qui, `${portee}, recherche`, { q: `Matériel ${Math.floor(Math.random() * 500)}` });
   await m(`nombre par statut, ${portee}`, 'lecture', qui, 'GET', requete(`${DEMANDE}/aggregate`, { group: 'statut', measure: 'count' }));
+  if (DELAIS) await m(`délais par étape, ${portee}`, 'lecture', qui, 'GET', requete(`${DEMANDE}/aggregate`, { source: 'steps', group: 'circuit,step', measure: 'count,avg:duration,max:duration' }));
   await ouvrirUneFiche(m, qui, premiere.items);
 };
 

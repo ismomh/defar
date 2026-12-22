@@ -79,7 +79,7 @@ class VecteursAgregatsTest {
                 return null;
             });
             Map<String, Object> requete = (Map<String, Object>) vecteur.get("requete");
-            Agregation.Parametres params = new Agregation.Parametres(liste(requete.get("group")), liste(requete.get("measure")), liste(requete.get("sort")),
+            Agregation.Parametres params = new Agregation.Parametres((String) requete.get("source"), liste(requete.get("group")), liste(requete.get("measure")), liste(requete.get("sort")),
                     requete.get("limit") == null ? null : Moteur.texte(requete.get("limit")), null);
             Object attendues = avecDesUuid(vecteur.get("rangees"));
             for (boolean enMemoire : List.of(false, true)) {

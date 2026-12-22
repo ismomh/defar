@@ -730,7 +730,7 @@ body [class="studio-app"]
             td « 1 »
             td « — »
  noscript
-== revue 49b62771e04a80d0 (207 éléments)
+== revue a5e2b6189ecd25b8 (207 éléments)
 body [class="studio-app"]
  div
   wf-layout
@@ -912,11 +912,11 @@ body [class="studio-app"]
         span [class="studio-petit"] « Sans ce que vous écartez »
        wf-tabs [data-onglets="revue"]
         div [aria-label="Vue" class="wf-tabs-head is-segmented" role="tablist"]
-         button [aria-controls="wf-30-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
-         button [aria-controls="wf-30-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
-         button [aria-controls="wf-30-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
+         button [aria-controls="wf-n1-p0" aria-selected="true" class="wf-tab-btn is-active" role="tab"] « Scénarios »
+         button [aria-controls="wf-n1-p1" aria-selected="false" class="wf-tab-btn" role="tab"] « Ce que verra l'utilisateur »
+         button [aria-controls="wf-n1-p2" aria-selected="false" class="wf-tab-btn" role="tab"] « Modèle »
         div [class="wf-tabs-body"]
-         wf-tab [aria-labelledby="wf-30-t0" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t0" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [class="studio-rejeu" data-rejeu-zone=""]
             p [class="studio-petit"] « Joués sur la proposition telle que vous la composez. Un changement sans choix compte comme gardé. »
@@ -926,7 +926,7 @@ body [class="studio-app"]
              ul
               li « l'entité « SalleInexistante » n'existe pas dans le module « reservations » »
               li « la fonctionnalité « fonctionnalite-absente » n'est pas déclarée dans module.json »
-         wf-tab [aria-labelledby="wf-30-t1" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t1" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [aria-live="polite" data-apercu=""]
             wf-alert
@@ -934,7 +934,7 @@ body [class="studio-app"]
               svg [aria-hidden="true" class="wf-ico"]
               div
                strong
-         wf-tab [aria-labelledby="wf-30-t2" class="wf-is-hidden" role="tabpanel"]
+         wf-tab [aria-labelledby="wf-n1-t2" class="wf-is-hidden" role="tabpanel"]
           div [class="wf-tab-panel"]
            div [data-vues-zone=""]
  noscript

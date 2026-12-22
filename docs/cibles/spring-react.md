@@ -706,6 +706,15 @@ deux fois (SQL et mémoire forcée) sur PostgreSQL ; `AgregatsTest` couvre l'ord
 partout », la cohérence avec le total d'une liste, le repli en mémoire, le retrait de `/api/meta/app` et
 OpenAPI.
 
+## Délais par étape
+
+`…/aggregate?source=steps` (capacité `stepDurations/1` ; [contrat](../contrat-api.md#délais-par-étape)). `modele/SourceDesEtapes`
+décrit les membres d'une étape ; `Jointures` joint à la table de l'entité les étapes décidées de `defar_historique`
+(`Historique.etapesDecidees`), si bien que les droits, la portée, les filtres et les regroupements restent ceux d'un
+agrégat ordinaire, en une requête. Un filtre ou une mesure sur un attribut calculé passe en mémoire, comme sans source.
+Aucune table du système ne change. Tests : `DelaisParEtapeTest` rejoue les actes et compare 76 lectures à celles de la
+référence (`defar/suivi-achats/delais.json`, écrit par `outils/delais-de-reference.mjs`), refus compris.
+
 ## Export d'un tableau
 
 `GET /api/screens/{module}/{écran}/export` (capacité `exports/1` ; [`conception-rapports.md`](../conception-rapports.md), R1 à R5) : même comportement et mêmes valeurs que la référence.
