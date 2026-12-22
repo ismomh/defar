@@ -1,6 +1,6 @@
 # Maquettes UX-A, UX-B, UX-C et UX-L5 du studio
 
-Dessinées le 22 décembre 2026 par Claude, à la demande d'Ismaël, avec le système Atelier (`docs/design/systeme-atelier/`) et les écrans de référence UX-S. **Statut : proposées, à valider par Ismaël. Aucun écran n'est codé avant sa validation.**
+Dessinées le 22 décembre 2026 par Claude, à la demande d'Ismaël, avec le système Atelier (`docs/design/systeme-atelier/`) et les écrans de référence UX-S. **Statut : validées par Ismaël le 22 décembre 2026, avec les points listés plus bas. Les écrans peuvent être codés.**
 
 Canevas navigable : <https://claude.ai/artifact/6ZVyFQMqaMgJkiChx9wNAB> (une page par maquette, des notes autocollantes donnent le parcours à suivre). Les briefs sont dans [`docs/consolidation/F-plan-ux-ui.md`](../../../consolidation/F-plan-ux-ui.md), sections 7 à 10. UX-D et UX-E sont faites ailleurs.
 
@@ -20,7 +20,7 @@ Chaque maquette a ses moments clés, un thème sombre, une largeur de 1024 px et
 - UX-C : proposition construite avec les opérations typées ; les scénarios ont été joués pour chacune des combinaisons de choix qui changent un résultat.
 - UX-L5 : `examples/epreuve-primitives`. Le « Numéro de demande » est ajouté pour la maquette : ce projet n'en a pas.
 
-## À confirmer par Ismaël
+## Points validés par Ismaël le 22 décembre 2026
 
 **UX-A**
 1. L'entrée « Bon de livraison » est dans le groupe « Projet » du menu.
